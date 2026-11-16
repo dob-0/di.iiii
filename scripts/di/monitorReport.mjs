@@ -100,21 +100,36 @@ export const rulesPanel = ({ home = os.homedir() } = {}) => {
 
 /** The tool and its subcommand only: `python3 -I -B /x/di-hooks resume-guard 2>/dev/null` -> `di-hooks resume-guard`. */
 export const hookName = (command) => {
-    // quotes are stripped from every word first, so a quoted `bash -c "KEY=value …"` cannot carry a value past skipEnv
-    const words = String(command || '').trim().split(/\s+/).map((w) => w.replace(/^["']+|["']+$/g, '')).filter(Boolean)
-    let i = 0
-    const skipEnv = () => { while (i < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i])) i += 1 } // env values never leave
-    skipEnv()
-    while (i < words.length && INTERPRETERS.has(path.basename(words[i]))) {
-        i += 1
-        while (i < words.length && (words[i].startsWith('-') || /^\d+$/.test(words[i]))) i += 1 // flags and their numbers (nice -n 19)
-        skipEnv()
+    // quote-aware split: a quoted run stays ONE word, so a value with spaces cannot be cut in half
+    const raw = []
+    const src = String(command || '')
+    let cur = ''; let quote = null; let hasQuote = false; let has = false
+    const push = () => { if (has) raw.push({ text: cur, drop: hasQuote || cur.includes('=') }); cur = ''; hasQuote = false; has = false }
+    for (const ch of src) {
+        if (quote) { if (ch === quote) quote = null; else cur += ch; continue }
+        if (ch === '"' || ch === "'") { quote = ch; hasQuote = true; has = true; continue }
+        if (/\s/.test(ch)) { push(); continue }
+        cur += ch; has = true
     }
-    if (i >= words.length) return 'unknown'
+    push()
+    // a word with `=` or a quote never leaves (env values, quoted code, URLs with keys)
+    const words = raw.filter((w) => !w.drop && w.text).map((w) => w.text)
+    const inline = (flag) => /^-[A-Za-z]*[ce]$/.test(flag) || flag === '--eval' || flag === '--command'
+    let i = 0
+    let last = null
+    while (i < words.length && INTERPRETERS.has(path.basename(words[i]))) {
+        last = path.basename(words[i])
+        i += 1
+        while (i < words.length && (words[i].startsWith('-') || /^\d+$/.test(words[i]))) {
+            if (inline(words[i])) return `${last} (inline)`
+            i += 1 // flags and their numbers (nice -n 19)
+        }
+    }
+    if (i >= words.length) return last || 'unknown'
     const tool = path.basename(words[i]).slice(0, 60)
-    if (!tool || tool.includes('=')) return 'unknown' // never a value, whatever the shape
+    if (!tool) return 'unknown'
     const sub = words[i + 1]
-    return /^[a-z][a-z0-9-]{0,30}$/.test(sub || '') ? `${tool} ${sub}` : tool
+    return /^[a-z][a-z-]{0,19}$/.test(sub || '') ? `${tool} ${sub}` : tool // no digits: a token or id is never a subcommand
 }
 
 /** hook rows { scope, event, matcher|null, name } from a parsed settings object. */

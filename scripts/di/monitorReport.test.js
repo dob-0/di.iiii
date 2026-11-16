@@ -156,14 +156,30 @@ describe('rules, hooks and helpers panels (made-up files)', () => {
         claudeHome(home, { 'CLAUDE.md': '# A (2026-02-03)\nbody\n# B\nmore' })
         expect(rulesPanel({ home })).toMatchObject({ ok: true, file: '~/.claude/CLAUDE.md', count: 2, rows: [{ title: 'A (2026-02-03)' }, { title: 'B' }] })
     })
+    it('hookName never lets a made-up secret through (quoted values, inline code, id-like subcommands)', () => {
+        const probes = [
+            'AUTH="Bearer FAKESECRET123" /x/hook',
+            `bash -c "AUTH='Bearer FAKESECRET123' /x/hook send"`,
+            "env API_KEY='two words-FAKESECRET123' node /x/h.js",
+            `node -e "fetch('https://h.example/T0/B0/FAKESECRET123')"`,
+            'notify-send tokenabc123fake',
+            '/x/hook "FAKESECRET123"',
+        ]
+        for (const c of probes) expect(hookName(c)).not.toMatch(/FAKESECRET|fakeTok|abc123/i)
+        expect(hookName('AUTH="Bearer FAKESECRET123" /x/hook')).toBe('hook')
+        expect(hookName(`node -e "fetch('https://h.example/T0/B0/FAKESECRET123')"`)).toBe('node (inline)')
+        expect(hookName('notify-send tokenabc123fake')).toBe('notify-send')
+        expect(hookName("env API_KEY='two words-FAKESECRET123' node /x/h.js")).toBe('h.js')
+    })
+
     it('hookName keeps the tool and subcommand only, never a path, env value, redirect or flag value', () => {
         expect(hookName('python3 -I -B /home/x/secret-dir/di-hooks resume-guard')).toBe('di-hooks resume-guard')
         expect(hookName('TOKEN=hunter2 /opt/a/b/tool 2>/dev/null || true')).toBe('tool')
         expect(hookName('env KEY=abc node /p/q/run.mjs intake --token abc')).toBe('run.mjs intake')
         expect(hookName('/p/q/script /etc/passwd')).toBe('script')
         expect(hookName('')).toBe('unknown')
-        expect(hookName('bash -c "TOKEN=hunter2 curl -H x https://a/b?k=abc"')).toBe('curl')
-        expect(hookName("sh -c 'KEY=abc /p/q/tool run'")).toBe('tool run')
+        expect(hookName('bash -c "TOKEN=hunter2 curl -H x https://a/b?k=abc"')).toBe('bash (inline)')
+        expect(hookName("sh -c 'KEY=abc /p/q/tool run'")).toBe('sh (inline)')
         expect(hookName('nice -n 19 node /p/q/a.js')).toBe('a.js')
         expect(hookName('"A=hunter2"')).toBe('unknown')
         for (const c of ['TOKEN=hunter2 /opt/a/b/tool', 'python3 /home/x/secret-dir/t sub --token abc', 'bash -c "TOKEN=hunter2 x"', "sh -c 'A=abc b'"]) expect(hookName(c)).not.toMatch(/hunter2|secret-dir|abc|\//)
