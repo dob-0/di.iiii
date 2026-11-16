@@ -188,6 +188,7 @@ function createMonitorStore({
     // two login dirs can share one projects/ folder through a symlink: count
     // its sessions once, but keep each dir's own live records (its sessions/).
     const countedProjects = new Set()
+    let failedDirs = 0
     for (const dir of homes) {
       if (!boardStores.has(dir)) boardStores.set(dir, createAgentBoardStore({ claudeHome: dir }))
       const account = path.basename(dir)
@@ -197,6 +198,7 @@ function createMonitorStore({
         board = await boardStores.get(dir).getBoard()
         projectsReal = fs.realpathSync(path.join(dir, 'projects'))
       } catch {
+        failedDirs += 1
         continue // one broken login dir greys itself, not the whole panel
       }
       if (!countedProjects.has(projectsReal)) {
@@ -218,6 +220,8 @@ function createMonitorStore({
         })
       }
     }
+    // every login dir failed: that is "the chat list did not answer", never "0 live, 0 total"
+    if (homes.length > 0 && failedDirs === homes.length) throw new Error('chat list did not answer')
     const seen = new Set()
     const localRows = live.filter((r) => (seen.has(r.sessionId) ? false : seen.add(r.sessionId)))
     const remotes = await remoteAgents(config)

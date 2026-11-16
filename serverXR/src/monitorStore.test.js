@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 const require = createRequire(import.meta.url)
 const { createMonitorStore, findClaudeHomes, REMOTE_SESSIONS_COMMAND } = require('./monitorStore.js')
@@ -122,6 +122,20 @@ describe('monitor snapshot', () => {
     const { panels } = await store.getMonitor()
     expect(panels.agents.accounts.sort()).toEqual(['.claude', '.claude-two'])
     expect(panels.agents.total).toBe(1)
+  })
+
+  it('agents part fails (ok false) when every login dir fails to read, never 0 live and 0 total', async () => {
+    const home = tmp()
+    const projects = path.join(home, '.claude', 'projects')
+    fs.mkdirSync(path.join(projects, 'p1'), { recursive: true })
+    fs.writeFileSync(path.join(projects, 'p1', 'aaaaaaaa-1111.jsonl'), '{"type":"user","timestamp":"2026-11-13T10:00:00Z"}\n')
+    const spy = vi.spyOn(fs, 'realpathSync').mockImplementation(() => { throw new Error('EACCES') }) // the dir is found, but cannot be read
+    try {
+      const store = createMonitorStore({ home, runCommand: fakeRun({ tailscale: () => tailscale }), fetchImpl: null })
+      const { panels } = await store.getMonitor()
+      expect(panels.agents.ok).toBe(false)
+      expect(panels.agents.error).toMatch(/chat list did not answer/)
+    } finally { spy.mockRestore() }
   })
 
   it('lists who is connected per space and project from the hub maps', async () => {

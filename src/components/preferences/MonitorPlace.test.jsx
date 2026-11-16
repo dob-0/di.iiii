@@ -86,6 +86,17 @@ describe('Monitor, one place', () => {
         expect(document.querySelector('[data-box="dock"]').textContent).toContain('Fake builder')
     })
 
+    it('when the agents part failed it says "chat list did not answer", never "No live agent sessions" or a 0', async () => {
+        const snap = snapshot()
+        snap.panels.agents = { ok: false, error: 'chat list did not answer', rows: [] }
+        getMonitor.mockResolvedValue(snap)
+        await open()
+        expect(document.querySelector('[data-sessions="down"]')).toBeTruthy()
+        expect(document.querySelector('[data-box="dock"]').textContent).toMatch(/chat list did not answer/)
+        expect(document.body.textContent).not.toMatch(/No live agent sessions/)
+        expect(document.querySelector('[data-sessions="1"]')).toBeNull()
+    })
+
     it('a knowledge node opens its Work list in the panel, and Back closes the panel', async () => {
         await open()
         const know = document.querySelector('[data-map-node^="know:"]')

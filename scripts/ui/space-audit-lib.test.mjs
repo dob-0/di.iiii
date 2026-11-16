@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { area, clipRect, unionArea, paddingShare, emptyShare, emptyArea, countLines, classifyTarget, mainViewStart, rankOffenders, median, toMarkdownTable } from './space-audit-lib.mjs'
+import { area, clipRect, unionArea, paddingShare, emptyShare, emptyArea, countLines, classifyTarget, mainViewStart, rankOffenders, median, toMarkdownTable, resolveBrowserPaths } from './space-audit-lib.mjs'
 
 const R = (x, y, w, h) => ({ x, y, w, h })
 
@@ -61,5 +61,11 @@ describe('space-audit-lib', () => {
         expect(median([3, 1, 2])).toBe(2)
         expect(median([1, 2, 3, 4])).toBe(2.5)
         expect(toMarkdownTable(['a', 'b'], [[1, 'x|y']])).toBe('| a | b |\n| --- | --- |\n| 1 | x\\|y |')
+    })
+
+    it('browser paths come from flags or env, never a default, and a missing one is a clear error', () => {
+        expect(resolveBrowserPaths({ playwright: '/p/index.mjs', chrome: '/c/chromium' }, {})).toEqual({ playwright: '/p/index.mjs', chrome: '/c/chromium' })
+        expect(resolveBrowserPaths({}, { SPACE_AUDIT_PLAYWRIGHT: '/e/p.mjs', SPACE_AUDIT_CHROME: '/e/c' })).toEqual({ playwright: '/e/p.mjs', chrome: '/e/c' })
+        expect(() => resolveBrowserPaths({}, {})).toThrow(/playwright.*Chromium/)
     })
 })

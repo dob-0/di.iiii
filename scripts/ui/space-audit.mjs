@@ -7,7 +7,7 @@
 // Metrics: see MEASURES below and scripts/ui/space-audit-lib.mjs (pure, unit-tested).
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { area, clipRect, unionArea, paddingShare, emptyArea, countLines, classifyTarget, mainViewStart, median, toMarkdownTable } from './space-audit-lib.mjs'
+import { area, clipRect, unionArea, paddingShare, emptyArea, countLines, classifyTarget, mainViewStart, median, toMarkdownTable, resolveBrowserPaths } from './space-audit-lib.mjs'
 
 export const VIEWPORTS = [
     { name: 'phone-360x780', w: 360, h: 780, pointer: 'coarse' },
@@ -262,19 +262,20 @@ async function main() {
     const args = process.argv.slice(2)
     const flag = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : d }
     const [base, outdir] = args.filter((a, i) => !a.startsWith('--') && !(args[i - 1] || '').startsWith('--'))
-    if (!base || !outdir) { console.error('usage: space-audit.mjs <base> <outdir> [--viewports a,b] [--label before] [--settle ms]'); process.exit(2) }
+    if (!base || !outdir) { console.error('usage: space-audit.mjs <base> <outdir> [--viewports a,b] [--label before] [--settle ms] [--playwright <index.mjs>] [--chrome <exe>]'); process.exit(2) }
     const only = flag('viewports', '') ? flag('viewports').split(',') : null
     const label = flag('label', 'before'), settle = Number(flag('settle', 2500))
     const layout = flag('layout', 'tabs')
     const STATE_SET = layout === 'place' ? PLACE_STATES : STATES
-    const pwPath = process.env.SPACE_AUDIT_PLAYWRIGHT || '/home/dob/work/di.iiii-monitor-map/node_modules/playwright/index.mjs'
-    const { chromium } = await import(pwPath)
+    let paths
+    try { paths = resolveBrowserPaths({ playwright: flag('playwright', ''), chrome: flag('chrome', '') }, process.env) } catch (e) { console.error(e.message); process.exit(2) }
+    const { chromium } = await import(paths.playwright)
     const origin = new URL(base).origin
     const vps = VIEWPORTS.filter((v) => !only || only.some((o) => v.name === o || v.name.startsWith(o)))
     mkdirSync(outdir, { recursive: true })
     for (const vp of vps) {
         if (!onMains()) { console.error('ADP1/online is 0: stopping, no browser started'); process.exit(3) }
-        const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+        const browser = await chromium.launch({ executablePath: paths.chrome, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
         const results = {}
         try {
             const ctx = await browser.newContext({ viewport: { width: vp.w, height: vp.h }, deviceScaleFactor: 1, isMobile: vp.pointer === 'coarse', hasTouch: vp.pointer === 'coarse' })

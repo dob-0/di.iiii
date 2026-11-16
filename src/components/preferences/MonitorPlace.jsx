@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import MonitorMap from './MonitorMap.jsx'
 import MonitorFlow from './MonitorFlow.jsx'
-import { useWorkspace, AskForm, AskRows } from './MonitorWorkspace.jsx'
+import { useWorkspace, AskForm, AskRows, CHAT_LIST_DOWN } from './MonitorWorkspace.jsx'
 import { NeedsYou } from './MonitorVital.jsx'
 import MonitorActivity from './MonitorActivity.jsx'
 import MonitorLists from './MonitorLists.jsx'
@@ -186,7 +186,8 @@ export default function MonitorPlace(p) {
                     </div>
                 )
             })}
-            {!ws.lanes.length ? <div className="monitor-note" data-box="agents">No live agent sessions.</div> : null}
+            {ws.down ? <div className="monitor-note" data-box="agents" data-down="1">{CHAT_LIST_DOWN}</div> : null}
+            {!ws.down && !ws.lanes.length ? <div className="monitor-note" data-box="agents">No live agent sessions.</div> : null}
             {ws.orphans.map((h, i) => (
                 <div key={`o${i}`} className="mp-arow is-helper" data-helper={h.label || h.type || 'helper'}>
                     <i className={`mp-dot${h.busy ? '' : ' is-off'}`} aria-hidden="true" />
@@ -242,7 +243,9 @@ export default function MonitorPlace(p) {
                     <i key={heardAt || 'none'} className={`monitor-live-mark tone-${markTone}${heardAt ? ' is-beat' : ''}`} aria-hidden="true" />
                     <span className="monitor-hero-heard">{heard}</span>
                 </button>
-                {sessions ? (
+                {sessions?.down ? (
+                    <span className="mp-sess" data-sessions="down" title={CHAT_LIST_DOWN}>{CHAT_LIST_DOWN}</span>
+                ) : sessions ? (
                     <span className="mp-sess" data-sessions="1" title={`${sessions.live} live, ${sessions.total} sessions`}><b>{sessions.live}</b> Live <b>{sessions.total}</b> Sessions</span>
                 ) : null}
                 <ChipRegion chips={chips} flashing={flashing} selected={selected} onPick={onChip} onHidden={setHiddenIds}
@@ -270,7 +273,7 @@ export default function MonitorPlace(p) {
                 </span>
                 {menuOpen ? (
                     <div className="mp-menu" role="menu" aria-label="More">
-                        {sessions ? <div className="mp-menu-sess" role="presentation"><b>{sessions.live}</b> Live · <b>{sessions.total}</b> Sessions</div> : null}
+                        {sessions?.down ? <div className="mp-menu-sess" role="presentation">{CHAT_LIST_DOWN}</div> : sessions ? <div className="mp-menu-sess" role="presentation"><b>{sessions.live}</b> Live · <b>{sessions.total}</b> Sessions</div> : null}
                         <button type="button" role="menuitem" className="mp-menu-item" onClick={() => { setMenuOpen(false); onReload?.() }}>Reload</button>
                         <button type="button" role="menuitem" className="mp-menu-item mp-menu-narrow" onClick={() => { setMenuOpen(false); setKeysOpen((o) => !o) }}>Keys</button>
                         <button type="button" role="menuitem" className="mp-menu-item mp-menu-narrow" onClick={() => { setMenuOpen(false); setFullScreen(!full) }}>{full ? 'Leave full screen' : 'Full screen'}</button>

@@ -48,6 +48,8 @@ export const agentPlace = (a) => {
 
 // All the state of the Now column in one hook: the optimistic asks, the lanes, each chat's helpers, the send.
 // MonitorWorkspace (the Now tab) and MonitorPlace (the dock and the ask line) both use it, so they cannot drift.
+export const CHAT_LIST_DOWN = 'chat list did not answer'
+
 export function useWorkspace({ asks, agents, helpers = [] }) {
     const [text, setText] = useState('')
     const [pending, setPending] = useState([])
@@ -107,7 +109,7 @@ export function useWorkspace({ asks, agents, helpers = [] }) {
         // Enter sends, Shift+Enter is a new line
         if (ev.key === 'Enter' && !ev.shiftKey && !ev.nativeEvent?.isComposing) send(ev)
     }
-    return { text, setText, problem, shown, lanes, helpersOf, orphans, send, onKey }
+    return { down: agents?.ok === false, text, setText, problem, shown, lanes, helpersOf, orphans, send, onKey }
 }
 
 export function AskForm({ ws, id = 'monitor-ask-text', rows = 2, compact = false }) {
@@ -144,7 +146,8 @@ export function AgentCards({ ws, flashing, onPick }) {
     const { lanes, helpersOf, orphans } = ws
     return (
         <>
-            {!lanes.length ? <div className="monitor-note" data-box="agents">No live agent sessions.</div> : null}
+            {ws.down ? <div className="monitor-note" data-box="agents" data-down="1">{CHAT_LIST_DOWN}</div> : null}
+            {!ws.down && !lanes.length ? <div className="monitor-note" data-box="agents">No live agent sessions.</div> : null}
             <div className="monitor-agent-grid">
                 {lanes.map((a) => (
                     <button key={a.sessionId} type="button" data-lane-id={a.sessionId} data-monitor-id={`a:${a.sessionId}`} data-box="agent"

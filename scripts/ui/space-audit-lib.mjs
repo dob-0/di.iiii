@@ -105,3 +105,14 @@ export function toMarkdownTable(headers, rows) {
     const esc = (v) => String(v ?? '').replace(/\|/g, '\\|')
     return [`| ${headers.map(esc).join(' | ')} |`, `| ${headers.map(() => '---').join(' | ')} |`, ...rows.map((r) => `| ${r.map(esc).join(' | ')} |`)].join('\n')
 }
+
+// Where playwright and Chromium come from: a flag, then an env var; never a path of one machine. Throws a clear error when missing.
+export function resolveBrowserPaths(flagValues = {}, env = {}) {
+    const playwright = flagValues.playwright || env.SPACE_AUDIT_PLAYWRIGHT || ''
+    const chrome = flagValues.chrome || env.SPACE_AUDIT_CHROME || ''
+    const missing = []
+    if (!playwright) missing.push('playwright (--playwright <path to playwright/index.mjs> or SPACE_AUDIT_PLAYWRIGHT)')
+    if (!chrome) missing.push('Chromium (--chrome <executable> or SPACE_AUDIT_CHROME)')
+    if (missing.length) throw new Error(`space-audit needs: ${missing.join('; ')}`)
+    return { playwright, chrome }
+}
