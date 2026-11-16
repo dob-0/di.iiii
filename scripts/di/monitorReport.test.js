@@ -113,6 +113,25 @@ describe('sending', () => {
         expect(sentCalls).toBe(1)
     })
 
+    it('L5: the resend path fails softly: the error is named in the second report and the loop goes on', async () => {
+        const home = tmpHome()
+        writeLogin({ home, key: 'dev', entry: entry('tok-inv') })
+        const bodies = []
+        let first = true
+        const fetchImpl = async (_url, init) => {
+            bodies.push(JSON.parse(init.body))
+            const wanted = first
+            first = false
+            return { ok: true, status: 200, json: async () => ({ ok: true, ...(wanted ? { inventoryWanted: true } : {}) }) }
+        }
+        const panel = { hash: 'e'.repeat(64), counts: {} }
+        const inventory = async ({ wanted } = {}) => { if (wanted) throw new Error('cache broke'); return { panel, withBody: false, sent: () => {} } }
+        const code = await runMonitor(parseArgs(['monitor', 'report', '--once']), { ...deps(home, fetchImpl, { inventory }), ...quiet() })
+        expect(code).toBe(0)
+        expect(bodies).toHaveLength(2)
+        expect(bodies[1].panels.inventory.inventoryError).toBe('cache broke')
+    })
+
     it('an inventory that fails never stops the report', async () => {
         const home = tmpHome()
         writeLogin({ home, key: 'dev', entry: entry('tok-inv') })

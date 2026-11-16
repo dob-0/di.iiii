@@ -165,7 +165,12 @@ describe('inventory panel', () => {
     expect(Buffer.byteLength(JSON.stringify(big))).toBeGreaterThan(60 * 1024)
     expect(store.put({ host: 'aylmo', panels: inv(HASH_A, big) }).ok).toBe(true) // a report may weigh 256 KB beside it
     const huge = { rows: Array.from({ length: 12000 }, (_, i) => ({ name: `package-${i}`, version: '1.0-1' })) }
-    expect(store.put({ host: 'aylmo', panels: inv(HASH_B, huge) })).toMatchObject({ error: 'inventory_too_large', status: 413 })
+    // M4: the body is too big, but the report is kept: no body stored, no ask for it again, the reason named
+    const dropped = store.put({ host: 'aylmo', panels: inv(HASH_B, huge) })
+    expect(dropped).toMatchObject({ ok: true, inventoryDropped: 'too_large' })
+    expect(dropped.inventoryWanted).toBeUndefined()
+    expect(store.list()[0].panels.inventory).toMatchObject({ hash: HASH_B, inventoryDropped: 'too_large' })
+    expect(store.inventory('aylmo').hash).toBe(HASH_A) // the earlier, fitting body stays
     t += 3600 * 1000 + 1
     store.list()
     expect(store.inventory('aylmo')).toBe(null)

@@ -120,7 +120,7 @@ export const parseLaunchctl = (text) => {
 
 /** Who can reach a listening address: all (0.0.0.0, ::, *), loopback, tailnet (100.64/10, fd7a:115c:a1e0), lan (private), other. No address leaves. */
 export const bindClass = (addr) => {
-    const a = String(addr || '').replace(/%.*$/, '').replace(/^\[|\]$/g, '')
+    const a = String(addr || '').replace(/%.*$/, '').replace(/^\[|\]$/g, '').replace(/^::ffff:/i, '')
     if (a === '*' || a === '0.0.0.0' || a === '::' || a === '') return 'all'
     if (a === '::1' || /^127\./.test(a)) return 'loopback'
     const m = /^100\.(\d+)\./.exec(a)
@@ -246,13 +246,13 @@ export const timerRows = (parsed) => {
     })
 }
 
-const stableKey = (k) => !['collectedAt', 'memBytes', 'cpuSec', 'pid', 'next', 'last', 'diskUsedPct', 'usedKb', 'usedPct'].includes(k)
+const stableKey = (k) => !['collectedAt', 'memBytes', 'cpuSec', 'pid', 'next', 'last', 'diskUsedPct', 'usedKb', 'usedPct', 'uptimeS', 'trimmed', 'inventoryDropped'].includes(k)
 const canonical = (v) => {
-    if (Array.isArray(v)) return v.map(canonical)
+    if (Array.isArray(v)) return v.map(canonical).map((x) => [JSON.stringify(x), x]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([, x]) => x)
     if (v && typeof v === 'object') return Object.fromEntries(Object.keys(v).filter(stableKey).sort().map((k) => [k, canonical(v[k])]))
     return v
 }
-/** sha256 of the body without what moves on its own (clock, memory, cpu, pids, next/last run, disk use). */
+/** sha256 of the body without what moves on its own (clock, uptime, memory, cpu, pids, next/last run, disk use); lists are sorted, so order never counts. */
 export const stableHash = (body) => crypto.createHash('sha256').update(JSON.stringify(canonical(body))).digest('hex')
 
 /** Counts the page shows without opening the body. */
@@ -264,25 +264,29 @@ export const summarize = (body) => ({
     runtimes: (body.runtimes || []).length
 })
 
-/** Drops rows (least useful first) until the JSON fits `max` bytes; says what it cut in `truncated`. */
+const BODY_LISTS = ['packages.brew', 'packages.system', 'packages.explicit', 'packages.foreign', 'packages.orphans', 'launchd.rows', 'flatpak', 'npmGlobal', 'pip', 'updates.rows', 'units.rows', 'ports', 'timers', 'runtimes']
+const listAt = (body, name) => { let o = body; for (const k of name.split('.')) o = o?.[k]; return Array.isArray(o) ? o : null }
+const setListAt = (body, name, list) => { const ks = name.split('.'); let o = body; for (const k of ks.slice(0, -1)) o = o[k]; o[ks[ks.length - 1]] = list }
+
+/** True when the body, as JSON, fits `max` bytes. */
+export const bodyFits = (body, max = BODY_MAX_BYTES) => Buffer.byteLength(JSON.stringify(body)) <= max
+
+/**
+ * Shrinks the body to `max` bytes: the biggest list first, halved until it fits; `trimmed` says how many rows each list lost.
+ * If every list is empty and it is still too big the caller drops the body (see inventoryPanel): check `bodyFits`.
+ */
 export const capBody = (body, max = BODY_MAX_BYTES) => {
     const size = () => Buffer.byteLength(JSON.stringify(body))
-    const truncated = {}
-    const steps = [
-        ['packages.system', () => body.packages?.system, (n) => { body.packages.system = body.packages.system.slice(0, n) }],
-        ['updates', () => body.updates?.rows, (n) => { body.updates.rows = body.updates.rows.slice(0, n) }],
-        ['units', () => body.units?.rows, (n) => { body.units.rows = body.units.rows.slice(0, n) }],
-        ['ports', () => body.ports, (n) => { body.ports = body.ports.slice(0, n) }],
-        ['packages.explicit', () => body.packages?.explicit, (n) => { body.packages.explicit = body.packages.explicit.slice(0, n) }]
-    ]
-    for (const [name, get, set] of steps) {
-        const list = get()
-        if (size() <= max || !Array.isArray(list)) continue
+    const trimmed = {}
+    const order = BODY_LISTS.map((name) => [name, listAt(body, name)]).filter(([, l]) => l && l.length)
+        .map(([name, l]) => [name, l, Buffer.byteLength(JSON.stringify(l))]).sort((a, b) => b[2] - a[2])
+    for (const [name, list] of order) {
+        if (size() <= max) break
         let keep = list.length
-        while (size() > max && keep > 0) { keep = Math.floor(keep / 2); set(keep) }
-        truncated[name] = { kept: keep, of: list.length }
+        while (size() > max && keep > 0) { keep = Math.floor(keep / 2); setListAt(body, name, list.slice(0, keep)) }
+        trimmed[name] = list.length - keep
     }
-    if (Object.keys(truncated).length) body.truncated = truncated
+    if (Object.keys(trimmed).length) body.trimmed = trimmed
     return body
 }
 
@@ -292,7 +296,7 @@ const RUNTIMES = [['node', ['--version']], ['python3', ['--version']], ['git', [
 
 /** Read-only command runner: file + args, no shell, timeout, output cap. Resolves '' on any failure. */
 export const execText = (cmd, args = [], { timeout = 8000, maxBuffer = 16 * 1024 * 1024 } = {}) => new Promise((resolve) => {
-    execFile(cmd, args, { timeout, maxBuffer, env: { ...process.env, LC_ALL: 'C' } }, (error, stdout) => resolve(error && !stdout ? '' : String(stdout || '')))
+    execFile(cmd, args, { timeout, maxBuffer, env: { ...process.env, LC_ALL: 'C' } }, (error, stdout) => resolve(error && (!stdout || error.killed || error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') ? '' : String(stdout || '')))
 })
 
 const readText = (file) => { try { return fs.readFileSync(file, 'utf8') } catch { return '' } }
@@ -308,7 +312,7 @@ export const dbMtimes = ({ home = os.homedir(), platform = process.platform } = 
 
 /** Due when: never collected, 6 h old, or a package database changed. */
 export const isDue = ({ cache, now = Date.now(), mtimes = {} }) => {
-    if (!cache?.collectedAt || !cache.hash) return 'first'
+    if (!cache?.collectedAt || !cache.hash || !cache.body || typeof cache.body !== 'object') return 'first'
     if (now - Date.parse(cache.collectedAt) >= COLLECT_EVERY_MS) return 'six-hours'
     const before = cache.mtimes || {}
     for (const [k, t] of Object.entries(mtimes)) if (before[k] !== t) return 'package-db'
@@ -316,23 +320,25 @@ export const isDue = ({ cache, now = Date.now(), mtimes = {} }) => {
 }
 
 const lines = (text) => String(text || '').split('\n').filter(Boolean)
-const hasCmd = async (exec, cmd) => Boolean((await exec('sh', ['-c', `command -v ${cmd}`])).trim())
+/** Is `cmd` an executable file on PATH? A walk of PATH: no shell. */
+export const pathHas = async (cmd, envPath = process.env.PATH || '') => envPath.split(path.delimiter).filter(Boolean).some((dir) => { try { fs.accessSync(path.join(dir, cmd), fs.constants.X_OK); return fs.statSync(path.join(dir, cmd)).isFile() } catch { return false } })
+const hasCmd = (has, cmd) => has(cmd)
 
 /** The whole inventory of this machine. `exec(cmd, args, opts)` returns stdout text; everything is read-only. */
-export const collectInventory = async ({ exec = execText, platform = process.platform, home = os.homedir(), now = new Date() } = {}) => {
+export const collectInventory = async ({ exec = execText, has = pathHas, platform = process.platform, home = os.homedir(), now = new Date() } = {}) => {
     const body = { schema: SCHEMA, collectedAt: now.toISOString(), platform, arch: os.arch(), kernel: os.release(), uptimeS: Math.round(os.uptime()), cpus: os.cpus().length, memTotalMb: Math.round(os.totalmem() / 1048576), packages: {}, flatpak: [], npmGlobal: [], pip: [], updates: { tool: null, rows: [] }, runtimes: [], ports: [], units: { total: 0, rows: [] }, timers: [], disk: null }
     const osr = parseOsRelease(readText('/etc/os-release'))
     body.os = platform === 'darwin' ? { id: 'macos', name: `macOS ${clip((await exec('sw_vers', ['-productVersion'])).trim(), 20)}`, version: '' } : osr
 
     if (platform === 'darwin') {
-        if (await hasCmd(exec, 'brew')) {
+        if (await hasCmd(has, 'brew')) {
             body.packages.brew = parseBrewList(await exec('brew', ['list', '--versions'], { timeout: 20000 })).slice(0, ROWS_MAX.packages)
             body.updates = { tool: 'brew', rows: parseBrewOutdated(await exec('brew', ['outdated', '--verbose'], { timeout: 30000 })).slice(0, ROWS_MAX.updates) }
         }
         const launch = parseLaunchctl(await exec('launchctl', ['list']))
         body.launchd = { rows: launch.rows.slice(0, ROWS_MAX.launchd), apple: launch.apple }
     } else {
-        if (osr.id === 'arch' || await hasCmd(exec, 'pacman')) {
+        if (osr.id === 'arch' || await hasCmd(has, 'pacman')) {
             const all = parsePacmanQ(await exec('pacman', ['-Q']))
             const explicit = parsePacmanNames(await exec('pacman', ['-Qqe']))
             const foreign = parsePacmanNames(await exec('pacman', ['-Qqm']))
@@ -346,7 +352,7 @@ export const collectInventory = async ({ exec = execText, platform = process.pla
             body.packages.foreign = [...foreign]
             body.packages.orphans = [...orphans]
             body.updates = { tool: 'checkupdates', rows: parseCheckupdates(await exec('checkupdates', [], { timeout: 25000 })).slice(0, ROWS_MAX.updates) }
-        } else if (await hasCmd(exec, 'dpkg-query')) {
+        } else if (await hasCmd(has, 'dpkg-query')) {
             const all = parseDpkg(await exec('dpkg-query', ['-W', '-f', '${Package}\t${Version}\n']))
             body.packages.manager = 'dpkg'
             body.packages.count = all.length
@@ -354,8 +360,8 @@ export const collectInventory = async ({ exec = execText, platform = process.pla
             const up = lines(await exec('apt-get', ['-s', 'upgrade'])).filter((l) => l.startsWith('Inst ')).map((l) => /^Inst (\S+) \[([^\]]+)\] \((\S+)/.exec(l)).filter(Boolean)
             body.updates = { tool: 'apt-get -s', rows: up.map((m) => ({ name: m[1], from: m[2], to: m[3] })).slice(0, ROWS_MAX.updates) }
         }
-        if (await hasCmd(exec, 'flatpak')) body.flatpak = parseFlatpakList(await exec('flatpak', ['list', '--columns=application,version,origin,installation'])).slice(0, ROWS_MAX.flatpak)
-        if (await hasCmd(exec, 'systemctl')) {
+        if (await hasCmd(has, 'flatpak')) body.flatpak = parseFlatpakList(await exec('flatpak', ['list', '--columns=application,version,origin,installation'])).slice(0, ROWS_MAX.flatpak)
+        if (await hasCmd(has, 'systemctl')) {
             const parsed = parseSystemctlShow(await exec('systemctl', ['show', '*.service', '*.timer', '-p', SYSTEMCTL_PROPS, '--no-pager'], { timeout: 15000 }))
             const parsedUser = parseSystemctlShow(await exec('systemctl', ['--user', 'show', '*.service', '*.timer', '-p', SYSTEMCTL_PROPS, '--no-pager'], { timeout: 15000 }))
             const paths = [...new Set([...parsed, ...parsedUser].map((u) => u.binaryPath).filter((p) => p && p.startsWith('/usr/')))].slice(0, 200)
@@ -368,8 +374,8 @@ export const collectInventory = async ({ exec = execText, platform = process.pla
         body.ports = parseSs(await exec('ss', ['-ltnup'])).slice(0, ROWS_MAX.ports)
     }
     if (platform === 'darwin') body.ports = parseLsofListen(await exec('lsof', ['-nP', '-iTCP', '-sTCP:LISTEN'], { timeout: 10000 })).slice(0, ROWS_MAX.ports)
-    if (await hasCmd(exec, 'npm')) body.npmGlobal = parseNpmGlobal(await exec('npm', ['ls', '-g', '--depth=0', '--json'])).slice(0, ROWS_MAX.npm)
-    if (await hasCmd(exec, 'pip')) body.pip = parsePipList(await exec('pip', ['list', '--user', '--format=json'])).slice(0, ROWS_MAX.pip)
+    if (await hasCmd(has, 'npm')) body.npmGlobal = parseNpmGlobal(await exec('npm', ['ls', '-g', '--depth=0', '--json'])).slice(0, ROWS_MAX.npm)
+    if (await hasCmd(has, 'pip')) body.pip = parsePipList(await exec('pip', ['list', '--user', '--format=json'])).slice(0, ROWS_MAX.pip)
     for (const [cmd, args] of RUNTIMES) {
         const out = await exec(cmd, args, { timeout: 4000 })
         if (out.trim()) body.runtimes.push({ name: cmd, version: parseVersionLine(out) })
@@ -390,6 +396,7 @@ const writeCache = (home, cache) => {
     try {
         fs.mkdirSync(path.dirname(cachePath(home)), { recursive: true })
         fs.writeFileSync(cachePath(home), JSON.stringify(cache), { mode: 0o600 })
+        fs.chmodSync(cachePath(home), 0o600) // writeFileSync sets the mode only on a new file
     } catch { /* a read-only home only costs a re-collect */ }
 }
 
@@ -398,16 +405,18 @@ const writeCache = (home, cache) => {
  * its hash is not the one already sent (`sentHash`) or the server asked for it (`wanted`). `sent()` records the send.
  * Collection runs only when due (or `force`); otherwise the cached body answers.
  */
-export const inventoryPanel = async ({ home = os.homedir(), exec = execText, platform = process.platform, now = Date.now(), force = false, wanted = false, collect = collectInventory } = {}) => {
+export const inventoryPanel = async ({ home = os.homedir(), exec = execText, platform = process.platform, now = Date.now(), force = false, wanted = false, collect = collectInventory, has } = {}) => {
     let cache = readCache(home)
     const mtimes = dbMtimes({ home, platform })
     const due = force ? 'forced' : isDue({ cache, now, mtimes })
     if (due) {
-        const body = await collect({ exec, platform, home, now: new Date(now) })
+        const body = await collect({ exec, platform, home, now: new Date(now), ...(has ? { has } : {}) })
         cache = { collectedAt: body.collectedAt, hash: stableHash(body), mtimes, sentHash: cache?.sentHash || null, body, reason: due }
         writeCache(home, cache)
     }
-    const withBody = wanted || cache.sentHash !== cache.hash
-    const panel = { schema: SCHEMA, hash: cache.hash, collectedAt: cache.collectedAt, os: cache.body.os, kernel: cache.body.kernel, counts: summarize(cache.body), ...(withBody ? { body: cache.body } : {}) }
+    // still over the cap after trimming every list: the report goes without the body, and says why
+    const dropped = !bodyFits(cache.body)
+    const withBody = !dropped && (wanted || cache.sentHash !== cache.hash)
+    const panel = { schema: SCHEMA, hash: cache.hash, collectedAt: cache.collectedAt, os: cache.body.os, kernel: cache.body.kernel, counts: summarize(cache.body), ...(dropped ? { inventoryDropped: 'over-cap' } : {}), ...(withBody ? { body: cache.body } : {}) }
     return { panel, due, withBody, sent: () => writeCache(home, { ...cache, sentHash: cache.hash }) }
 }

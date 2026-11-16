@@ -7,7 +7,7 @@ import path from 'node:path'
 import {
     parseOsRelease, parsePacmanQ, parsePacmanNames, parsePacmanSl, parsePacmanQo, parseCheckupdates, parseFlatpakList, parseNpmGlobal, parsePipList,
     parseDpkg, parseBrewList, parseBrewOutdated, parseLaunchctl, parseSs, parseLsofListen, bindClass, parseSystemctlShow, execBinary, parseVersionLine, parseDf,
-    unitRows, timerRows, stableHash, summarize, capBody, isDue, collectInventory, inventoryPanel, cachePath, COLLECT_EVERY_MS
+    unitRows, timerRows, stableHash, summarize, capBody, bodyFits, execText, pathHas, isDue, collectInventory, inventoryPanel, cachePath, COLLECT_EVERY_MS
 } from './monitorInventory.mjs'
 
 const homes = []
@@ -149,14 +149,15 @@ describe('hash, summary, size cap', () => {
         const body = { packages: { system: Array.from({ length: 3000 }, (_, i) => ({ name: `pkg-${i}`, version: '1.0-1', repo: 'extra' })), explicit: [{ name: 'keep', version: '1' }] }, updates: { rows: [] }, units: { rows: [] }, ports: [] }
         capBody(body, 20 * 1024)
         expect(Buffer.byteLength(JSON.stringify(body))).toBeLessThanOrEqual(20 * 1024 + 200)
-        expect(body.truncated['packages.system'].of).toBe(3000)
+        expect(body.trimmed['packages.system']).toBeGreaterThan(0)
+        expect(body.truncated).toBeUndefined()
         expect(body.packages.explicit).toHaveLength(1)
     })
 })
 
 describe('when to collect', () => {
     const t0 = Date.parse('2026-11-16T00:00:00Z')
-    const cache = { collectedAt: new Date(t0).toISOString(), hash: 'h', mtimes: { '/db': 5 } }
+    const cache = { collectedAt: new Date(t0).toISOString(), hash: 'h', body: { schema: 1 }, mtimes: { '/db': 5 } }
     it('first time, every six hours, or when a package db changed', () => {
         expect(isDue({ cache: null, now: t0 })).toBe('first')
         expect(isDue({ cache, now: t0 + 1000, mtimes: { '/db': 5 } })).toBe(null)
@@ -167,6 +168,7 @@ describe('when to collect', () => {
 })
 
 // A fake machine: the command runner answers from a table; anything not in it is silence.
+const hasAll = async () => true
 const fakeExec = (table, seen = []) => async (cmd, args = []) => {
     const key = [cmd, ...args].join(' ')
     seen.push(key)
@@ -189,7 +191,7 @@ const ARCH = {
 describe('collectInventory', () => {
     it('Arch: packages with repo and AUR flag, updates, units, ports, runtimes', async () => {
         const seen = []
-        const body = await collectInventory({ exec: fakeExec(ARCH, seen), platform: 'linux', home: tmpHome() })
+        const body = await collectInventory({ has: hasAll, exec: fakeExec(ARCH, seen), platform: 'linux', home: tmpHome() })
         // the body's os comes from the real /etc/os-release of the test machine, so the Arch branch is chosen by the fake `pacman`
         expect(body.packages.manager).toBe('pacman')
         expect(body.packages.explicit).toEqual([{ name: 'alpha', version: '1.2.3-1', repo: 'core' }])
@@ -204,7 +206,7 @@ describe('collectInventory', () => {
     })
     it('only read-only commands run: a fixed list, never a shell script, never a write verb', async () => {
         const seen = []
-        await collectInventory({ exec: fakeExec(ARCH, seen), platform: 'linux', home: tmpHome() })
+        await collectInventory({ has: hasAll, exec: fakeExec(ARCH, seen), platform: 'linux', home: tmpHome() })
         const verbs = /\b(install|remove|-S |-Syu|-R|upgrade -y|enable|disable|restart|start|stop|rm|sudo)\b/
         for (const line of seen) {
             if (line.startsWith('sh -c command -v')) continue
@@ -221,7 +223,7 @@ describe('collectInventory', () => {
             lsof: 'COMMAND PID USER FD TYPE DEVICE SIZE/OFF NODE NAME\nnode 11 u 25u IPv4 0x1 0t0 TCP 127.0.0.1:4000 (LISTEN)\n',
             df: 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/x 1000 500 500 50% /\n'
         }
-        const body = await collectInventory({ exec: fakeExec(mac), platform: 'darwin', home: tmpHome() })
+        const body = await collectInventory({ has: hasAll, exec: fakeExec(mac), platform: 'darwin', home: tmpHome() })
         expect(body.os.name).toBe('macOS 14.5')
         expect(body.packages.brew).toEqual([{ name: 'git', version: '2.40.0' }, { name: 'node', version: '20.1.0' }])
         expect(body.updates).toEqual({ tool: 'brew', rows: [{ name: 'git', from: '2.40.0', to: '2.41.0' }] })
@@ -231,7 +233,7 @@ describe('collectInventory', () => {
     })
     it('Debian family: dpkg when pacman is absent', async () => {
         const deb = { 'sh -c command -v pacman': '', 'sh -c command -v': '/usr/bin/x\n', 'dpkg-query': 'libfoo\t1.0-1\nbar\t2.0\n', 'apt-get': 'Inst libfoo [1.0-1] (1.0-2 stable)\nConf libfoo (1.0-2 stable)\n' }
-        const body = await collectInventory({ exec: fakeExec(deb), platform: 'linux', home: tmpHome() })
+        const body = await collectInventory({ has: hasAll, exec: fakeExec(deb), platform: 'linux', home: tmpHome() })
         if (!/arch/.test(body.os.id)) {
             expect(body.packages.manager).toBe('dpkg')
             expect(body.updates.rows).toEqual([{ name: 'libfoo', from: '1.0-1', to: '1.0-2' }])
@@ -240,7 +242,7 @@ describe('collectInventory', () => {
 })
 
 describe('the panel: cache, trigger, hash, body only on change', () => {
-    const run = (home, extra = {}) => inventoryPanel({ home, platform: 'linux', exec: fakeExec(ARCH), now: Date.parse('2026-11-16T00:00:00Z'), ...extra })
+    const run = (home, extra = {}) => inventoryPanel({ home, platform: 'linux', has: hasAll, exec: fakeExec(ARCH), now: Date.parse('2026-11-16T00:00:00Z'), ...extra })
     it('first report carries the body; once sent, the next carries the hash alone and does not collect again', async () => {
         const home = tmpHome()
         let collected = 0
@@ -280,5 +282,91 @@ describe('the panel: cache, trigger, hash, body only on change', () => {
         const big = { ...ARCH, 'pacman -Q': Array.from({ length: 6000 }, (_, i) => `package-number-${i} 1.${i}-1`).join('\n') }
         const { panel } = await inventoryPanel({ home: tmpHome(), platform: 'linux', exec: fakeExec(big) })
         expect(Buffer.byteLength(JSON.stringify(panel.body))).toBeLessThanOrEqual(205 * 1024)
+    })
+})
+
+// ---- review 2026-11-16: M4, L1-L6 (made-up data only) ----
+const rows = (n, tag) => Array.from({ length: n }, (_, i) => ({ name: `${tag}-${i}`, version: '1.0.0-1', repo: 'extra' }))
+const hugeBody = () => ({
+    collectedAt: 'a', os: { id: 'x' }, packages: { count: 9000, brew: rows(6000, 'b'), system: rows(2000, 's'), explicit: rows(500, 'e'), foreign: rows(3000, 'f').map((r) => r.name), orphans: rows(3000, 'o').map((r) => r.name) },
+    launchd: { rows: Array.from({ length: 3000 }, (_, i) => ({ label: `org.example.agent-${i}`, pid: i, status: 0 })), apple: 3 },
+    flatpak: rows(2000, 'fp'), npmGlobal: rows(2000, 'n'), pip: rows(2000, 'p'), timers: rows(2000, 't'), updates: { tool: 'x', rows: rows(2000, 'u') }, units: { total: 3000, rows: rows(3000, 'u') }, ports: [], runtimes: []
+})
+describe('M4: an oversized inventory is trimmed list by list, or goes without a body', () => {
+    it('a made-up 600 KB inventory is trimmed under the cap, largest list first, with a trimmed mark', () => {
+        const body = hugeBody()
+        expect(Buffer.byteLength(JSON.stringify(body))).toBeGreaterThan(600 * 1024)
+        capBody(body, 200 * 1024)
+        expect(bodyFits(body, 200 * 1024)).toBe(true)
+        expect(body.trimmed['packages.brew']).toBeGreaterThan(0)
+        for (const k of Object.keys(body.trimmed)) expect(BODY_LISTS_FOR_TEST).toContain(k)
+        expect(body.truncated).toBeUndefined()
+    })
+    it('a list that needed no cut is not marked (no false note)', () => {
+        const body = { packages: { system: [] }, ports: [{ port: 1 }] }
+        capBody(body, 50 * 1024)
+        expect(body.trimmed).toBeUndefined()
+    })
+    it('still over the cap: the panel has no body and says inventoryDropped', async () => {
+        const home = tmpHome()
+        const collect = async () => ({ ...hugeBody(), os: { id: 'x', name: 'y'.repeat(300 * 1024) } }) // a string no list trim can reach
+        const r = await inventoryPanel({ home, platform: 'linux', collect, now: Date.parse('2026-11-16T00:00:00Z') })
+        expect(r.panel.body).toBeUndefined()
+        expect(r.panel.inventoryDropped).toBe('over-cap')
+        expect(r.panel.hash).toMatch(/^[0-9a-f]{64}$/)
+        expect(r.panel.counts).toBeTruthy()
+    })
+})
+const BODY_LISTS_FOR_TEST = ['packages.brew', 'packages.system', 'packages.explicit', 'packages.foreign', 'packages.orphans', 'launchd.rows', 'flatpak', 'npmGlobal', 'pip', 'updates.rows', 'units.rows', 'ports', 'timers', 'runtimes']
+
+describe('L1: the same machine hashes the same', () => {
+    it('uptime and list order do not change the hash', () => {
+        const a = { uptimeS: 10, units: { total: 2, rows: [{ name: 'b.service', memBytes: 9 }, { name: 'a.service', memBytes: 1 }] }, ports: [{ port: 1 }, { port: 2 }] }
+        const b = { uptimeS: 99999, units: { total: 2, rows: [{ name: 'a.service', memBytes: 50 }, { name: 'b.service', memBytes: 2 }] }, ports: [{ port: 2 }, { port: 1 }] }
+        expect(stableHash(a)).toBe(stableHash(b))
+        b.units.rows[0].name = 'c.service'
+        expect(stableHash(a)).not.toBe(stableHash(b))
+    })
+})
+describe('L2: the cache keeps mode 600 even when the file already exists', () => {
+    it('a 644 cache becomes 600 after the next write', async () => {
+        const home = tmpHome()
+        fs.mkdirSync(path.dirname(cachePath(home)), { recursive: true })
+        fs.writeFileSync(cachePath(home), '{}', { mode: 0o644 })
+        fs.chmodSync(cachePath(home), 0o644)
+        await inventoryPanel({ home, platform: 'linux', has: hasAll, exec: fakeExec(ARCH), now: Date.parse('2026-11-16T00:00:00Z') })
+        expect(fs.statSync(cachePath(home)).mode & 0o777).toBe(0o600)
+    })
+})
+describe('L3: IPv4-mapped addresses', () => {
+    it('::ffff:127.0.0.1 is loopback, ::ffff:192.168.1.5 is lan', () => {
+        expect(bindClass('::ffff:127.0.0.1')).toBe('loopback')
+        expect(bindClass('[::ffff:127.0.0.1]')).toBe('loopback')
+        expect(bindClass('::ffff:192.168.1.5')).toBe('lan')
+    })
+})
+describe('L4: a cut-off command gives no output', () => {
+    it('a timeout and a maxBuffer overflow return an empty string, a plain non-zero exit keeps its output', async () => {
+        const node = process.execPath
+        expect(await execText(node, ['-e', "process.stdout.write('partial');setTimeout(()=>{},5000)"], { timeout: 200 })).toBe('')
+        expect(await execText(node, ['-e', "process.stdout.write('x'.repeat(5000))"], { maxBuffer: 100 })).toBe('')
+        expect(await execText(node, ['-e', "process.stdout.write('kept');process.exit(3)"])).toBe('kept')
+    })
+})
+describe('L5/L6: a cache without a body, and no shell for command lookup', () => {
+    it('a cache with hash and collectedAt but no body is due, not a throw', async () => {
+        const home = tmpHome()
+        fs.mkdirSync(path.dirname(cachePath(home)), { recursive: true })
+        fs.writeFileSync(cachePath(home), JSON.stringify({ hash: 'a'.repeat(64), collectedAt: '2026-11-16T00:00:00.000Z', sentHash: 'a'.repeat(64) }))
+        const r = await inventoryPanel({ home, platform: 'linux', has: hasAll, exec: fakeExec(ARCH), now: Date.parse('2026-11-16T00:01:00Z') })
+        expect(r.due).toBe('first')
+        expect(r.panel.os).toBeTruthy()
+    })
+    it('collectInventory runs no `sh`; pathHas walks PATH', async () => {
+        const seen = []
+        await collectInventory({ has: hasAll, exec: fakeExec(ARCH, seen), platform: 'linux', home: tmpHome() })
+        expect(seen.some((l) => l.startsWith('sh '))).toBe(false)
+        expect(await pathHas('node')).toBe(true)
+        expect(await pathHas('no-such-cmd-xyz')).toBe(false)
     })
 })

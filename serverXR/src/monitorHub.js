@@ -107,7 +107,8 @@ function createReportStore({ now = () => Date.now() } = {}) {
     const invBody = inv && isPlainObject(inv.body) ? inv.body : null
     let invSize = 0
     if (invBody) { try { invSize = Buffer.byteLength(JSON.stringify(invBody)) } catch { return { error: 'bad_report', status: 400 } } }
-    if (invSize > INVENTORY_MAX_BYTES) return { error: 'inventory_too_large', status: 413, max: INVENTORY_MAX_BYTES }
+    // an oversized inventory never costs the machine its report: the body is not stored, the rest goes on
+    const inventoryDropped = invSize > INVENTORY_MAX_BYTES ? 'too_large' : null
     try { size = Buffer.byteLength(JSON.stringify(body)) - invSize } catch { return { error: 'bad_report', status: 400 } }
     if (size > REPORT_MAX_BYTES) return { error: 'too_large', status: 413, max: REPORT_MAX_BYTES }
     prune()
@@ -127,8 +128,8 @@ function createReportStore({ now = () => Date.now() } = {}) {
       const { body: _omit, ...summary } = inv
       const hash = typeof inv.hash === 'string' && HASH_RE.test(inv.hash) ? inv.hash : null
       if (hash) {
-        panels.inventory = { ...cleanPanelValue(summary), hash }
-        if (invBody) inventories.set(host, { hash, body: cleanPanelValue(invBody), receivedAt: now() })
+        panels.inventory = { ...cleanPanelValue(summary), hash, ...(inventoryDropped ? { inventoryDropped } : {}) }
+        if (inventoryDropped) { /* summary only, and the body is not asked for again */ } else if (invBody) inventories.set(host, { hash, body: cleanPanelValue(invBody), receivedAt: now() })
         else if (inventories.get(host)?.hash !== hash) inventoryWanted = true
       }
     }
@@ -146,7 +147,7 @@ function createReportStore({ now = () => Date.now() } = {}) {
     const commit = typeof body.commit === 'string' && COMMIT_RE.test(body.commit.trim()) ? body.commit.trim() : null
     const builtAt = typeof body.builtAt === 'string' && !Number.isNaN(Date.parse(body.builtAt)) ? new Date(body.builtAt).toISOString() : null
     byHost.set(host, { host, subject, reportedAt: now(), panels, asks, commit, builtAt })
-    return { ok: true, host, ...(inventoryWanted ? { inventoryWanted: true } : {}) }
+    return { ok: true, host, ...(inventoryWanted ? { inventoryWanted: true } : {}), ...(inventoryDropped ? { inventoryDropped } : {}) }
   }
 
   /** The last inventory a host sent, { hash, receivedAt (ISO), body }, or null. Stale hosts keep theirs until an hour passes. */

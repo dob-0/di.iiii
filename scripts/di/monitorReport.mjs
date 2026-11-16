@@ -485,9 +485,15 @@ export const runMonitor = async (args, deps = {}) => {
         let result = await sendOnce({ target, token, body: bodyWith(inv?.panel), fetchImpl })
         // the server lost its copy (restart) or never had it: send the body once more, in this round
         if (result.ok && result.inventoryWanted && inv && !inv.withBody) {
-            const again = await inventory({ home, wanted: true })
-            result = await sendOnce({ target, token, body: bodyWith(again.panel), fetchImpl })
-            if (result.ok) again.sent()
+            try {
+                const again = await inventory({ home, wanted: true })
+                result = await sendOnce({ target, token, body: bodyWith(again.panel), fetchImpl })
+                if (result.ok) again.sent()
+            } catch (error) {
+                // fails softly: the report goes again with the error named in the inventory panel
+                const named = { ...inv.panel, inventoryError: String(error?.message || error).split('\n')[0].slice(0, 200) }
+                result = await sendOnce({ target, token, body: bodyWith(named), fetchImpl })
+            }
         } else if (result.ok && inv?.withBody) inv.sent()
         if (!result.ok) {
             const why = result.status === 401 ? `not signed in to ${target.host}: run di login`
