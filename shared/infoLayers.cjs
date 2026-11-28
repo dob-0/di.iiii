@@ -19,6 +19,7 @@ const DEFAULT_LAYER = 'personal'
 const PANEL_LAYER = Object.freeze({
   chats: 'personal',
   credits: 'personal',
+  workflowHealth: 'personal',
   machines: 'private',
   network: 'private',
   agents: 'private',
