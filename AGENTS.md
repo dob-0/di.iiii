@@ -33,8 +33,8 @@ Full company guide: [docs/ai/roles/README.md](docs/ai/roles/README.md).
 
 ```text
 Haiku  → single-file edits, lint fixes, small tests, lookups
-Sonnet → feature work, layout bugs, multi-file changes   ← DEFAULT
-Opus   → architecture, auth/security, non-negotiables review
+Sonnet → feature work, layout bugs, multi-file changes
+Opus   → all chats and helpers; owner choice 2026-11-29   ← DEFAULT
 ```
 
 Routing guide: [docs/ai/roles/model-routing.md](docs/ai/roles/model-routing.md). Every tool round re-reads the whole chat, so cost = rounds × context: batch independent commands into one tool call, cap command output (~40 lines), prefer targeted grep over directory scans. More than 10 file reads before an edit means the search is too broad; narrow or ask.
