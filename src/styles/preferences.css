@@ -2419,3 +2419,22 @@ button.monitor-chat:focus-visible, button.monitor-ask:focus-visible { outline: 1
 .monitor-name-chip.tone-accent { --pref-tone: var(--di-cyan); }
 .monitor-name-chip-label { fill: var(--di-text); font-size: var(--di-text-3); }
 .monitor-name-chip.is-dim { opacity: 0.3; }
+/* Workflow health: one plain line naming the worse numbers, then a table; a RED row carries the danger edge (2px inset, no shadow) */
+.monitor-health { display: flex; flex-direction: column; gap: var(--di-space-2); min-width: 0; }
+.monitor-health-headline { padding: var(--di-space-2) var(--di-space-3); font-weight: 600; box-shadow: inset 2px 0 0 var(--di-success); }
+.monitor-health-headline.is-red { color: var(--di-danger); box-shadow: inset 2px 0 0 var(--di-danger); }
+.monitor-health-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; table-layout: auto; }
+.monitor-health-table th, .monitor-health-table td { padding: var(--di-space-1) var(--di-space-2); text-align: right; border-bottom: 1px solid var(--pref-border); }
+.monitor-health-table thead th { color: var(--ui-text-muted); font-size: var(--di-text-2); font-weight: 400; letter-spacing: 0.05em; text-transform: uppercase; }
+.monitor-health-table th[scope="row"], .monitor-health-table thead th:first-child { text-align: left; font-weight: 400; overflow-wrap: break-word; }
+/* the state edge sits on the row's first cell: a table row draws no box-shadow */
+.monitor-health-table tbody th { box-shadow: inset 2px 0 0 var(--pref-border); }
+.monitor-health-table tbody tr.is-ok th { box-shadow: inset 2px 0 0 var(--di-success); }
+.monitor-health-table tbody tr.is-red { background: color-mix(in srgb, var(--di-danger) 14%, transparent); }
+.monitor-health-table tbody tr.is-red th { box-shadow: inset 3px 0 0 var(--di-danger); }
+.monitor-health-table tr.is-red th, .monitor-health-table tr.is-red .monitor-health-verdict { color: var(--di-danger); font-weight: 600; }
+.monitor-health-table td { white-space: nowrap; }
+.monitor-health-table .monitor-health-verdict { color: var(--ui-text-muted); }
+@media (max-width: 30rem) {
+    .monitor-health-table th, .monitor-health-table td { padding: var(--di-space-1); font-size: var(--di-text-2); }
+}

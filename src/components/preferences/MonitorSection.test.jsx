@@ -136,7 +136,7 @@ describe('MonitorSection', () => {
             const first = render(<MonitorSection />)
             await waitFor(() => expect(screen.getByText('Build the monitor')).toBeTruthy())
             fireEvent.click(document.querySelector('[data-layer-filter="personal"]'))
-            expect(panelNames().sort()).toEqual(['credits', 'machines'])
+            expect(panelNames().sort()).toEqual(['credits', 'machines', 'workflowHealth'])
             expect(screen.getByText('handset')).toBeTruthy()
             expect(screen.queryByText(studioName())).toBeNull()
             expect(window.localStorage.getItem('di.monitor.layer')).toBe('personal')

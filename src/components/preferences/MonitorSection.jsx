@@ -14,6 +14,7 @@ import MonitorVersions from './MonitorVersions.jsx'
 import MonitorPrs from './MonitorPrs.jsx'
 import MonitorTasks, { TaskActions } from './MonitorTasks.jsx'
 import MonitorDetail from './MonitorDetail.jsx'
+import MonitorHealth from './MonitorHealth.jsx'
 import PanelLive from './MonitorLive.jsx'
 import { rowMatches, searchCounts } from './monitorDetail.js'
 import { panelLayer, machineRowLayer } from '../../utils/infoLayers.js'
@@ -672,6 +673,11 @@ export default function MonitorSection({ onStats }) {
                                 </Row>
                             ))}
                         </div>
+                    </ModuleSection></div> : null}
+
+                    {inPick('workflowHealth') ? <div data-panel="workflowHealth"><ModuleSection actions={tag('workflowHealth')} title="Workflow health" subtitle="The weekly check of how our chats work — eight numbers, this week against the week before">
+                        <PanelLive name="workflowHealth" ages={ages} nowMs={nowMs} paused={paused} />
+                        <MonitorHealth panel={panels.workflowHealth} />
                     </ModuleSection></div> : null}
 
                     {inPick('network') ? <div data-panel="network"><ModuleSection actions={tag('network')} title="Network" subtitle={machinesSubtitle(panels.network, 'Tiers and addresses we probe')}>
