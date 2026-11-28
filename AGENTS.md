@@ -5,7 +5,6 @@ Routing guide for AI agents in `di.iiii`. Loaded on every session through the ro
 ## Start Here
 
 - **Step 0 — [CONTRIBUTING.md](CONTRIBUTING.md)**: two lines of work here, code and space content. Run `npm run start-check` before starting and before pushing. Never commit or push on `dev`/`main` (git hooks refuse it); work on a task branch and push it the day you make it.
-- **Owner's domain rules** (physics, addresses, signature, lights + laser, install door, carry to dev; moved from his global rules 2026-11-29): @docs/ai/owner-domain-rules.md
 - **[CURRENT.md](CURRENT.md)** is printed into the session by the SessionStart hook. Do not read it again.
 - **Grep, never read whole:** `PROGRESS.md` (1.6 MB), `docs/ai/known-fixes.md` (0.7 MB), `docs/ai/golden_rules.md` (0.12 MB). Read anything else only when blocked.
 - **[MANIFESTO.md](MANIFESTO.md)** before an architectural or product decision. Add to `docs/ai/golden_rules.md` when you learn something worth keeping.
