@@ -871,7 +871,7 @@ function LandingPageInner() {
                                 interactive={entered}
                                 orbit={viewMode}
                                 cameraPoseRef={cameraPoseRef}
-                                hideEntityTypes={roomSpeaks ? null : HERO_ECHO_TYPES}
+                                hideEntityTypes={(roomSpeaks || !classic) ? null : HERO_ECHO_TYPES}
                                 onArrivalPose={handleArrivalPose}
                                 fitArrivalToDoors
                                 sceneExtras={pieces.length

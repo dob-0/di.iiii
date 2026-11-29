@@ -1135,6 +1135,8 @@ body.is-landing .account-btn-wrapper {
 .lp-root--signature {
     position: relative;
     background: var(--di-black);
+    /* An opaque track: the fixed room behind must not show in the scrollbar gutter (review 2026-11-29). */
+    scrollbar-color: var(--di-front-dim) var(--di-black);
 }
 
 .lp-root--signature * {
