@@ -3,7 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Box, Button, Stack, ThemeProvider, Typography } from '@mui/material'
 import { diTheme } from '../styles/muiTheme.js'
 import { useKeyboardPageScroll } from '../hooks/useKeyboardPageScroll.js'
-import { buildWikiPath } from '../utils/spaceRouting.js'
+import { buildWikiPath, SIGN_IN_SEGMENT } from '../utils/spaceRouting.js'
 import { getServerConfig } from '../services/serverSpaces.js'
 import { buildSpacesPath } from '../studio/utils/studioRouting.js'
 import { flyInside, REST_POSE } from './enterFlight.js'
@@ -11,7 +11,8 @@ import PageDebris from './PageDebris.jsx'
 import { enterFromElement } from '../components/entryTransition/entryTransition.js'
 import { buildJamPublicPath } from '../project/routing/jamRouting.js'
 import { WORK_IDS } from '../works/works.js'
-import { landingBackdropOn } from '../utils/decorative3d.js'
+import { classicLandingBackdropOn, landingBackdropOn, landingIsClassic } from '../utils/decorative3d.js'
+import { FRONT_INDEX, frontIndexHref } from './frontIndex.js'
 
 // Lazy, not static. As a plain import this pulled three.js (1.47 MB) and
 // LiveProjectScene into the landing chunk for every visitor — including phones,
@@ -222,6 +223,440 @@ const CAPABILITIES = [
     'Publish scene state to server'
 ]
 
+// ── THE CLASSIC FRONT PAGE ────────────────────────────────────
+// Nothing is wiped (owner rule, 2026-10-15). The front page as it stood until
+// 2026-11-29 is kept whole and still served at /?landing=classic: its nav, the
+// words in its hero and the sections under the room, each a component handed
+// the same doors (openDoor, goThrough) the new page uses. Its JSX is unchanged.
+function LandingClassicNav({ studioHref, openDoor }) {
+    return (
+                <nav className="lp-nav">
+                    <a href="/" className="lp-nav-logo">di<span className="lp-dot">.</span>iiii</a>
+                    {/* "Raw" and "Enter Raw" were the same URL twice, and the
+                        lane name is vocabulary a first visitor does not have
+                        yet. The nav now carries the same one door as the hero,
+                        plus the return path for people who already have work. */}
+                    <div className="lp-nav-links">
+                        {/* `lp-nav-spaces` is a hook, not a style: this link is
+                            where the spaces grid will unfold from, and the code
+                            that measures it needs to be able to name it. */}
+                        <a href={studioHref} className="lp-nav-link lp-nav-spaces">Spaces</a>
+                        <a href={buildWikiPath()} className="lp-nav-link">Wiki</a>
+                        <a href="https://github.com/dob-0/di.iiii" target="_blank" rel="noopener noreferrer" className="lp-nav-link">GitHub</a>
+                        {/* The one place the platform asks. Front door only —
+                            never on a published work, whose page is the
+                            author's (owner, 2026-09-27: "spaces max minimalistic"). */}
+                        <a href="/support" className="lp-nav-link">Support</a>
+                    </div>
+                    <a href={studioHref} onClick={openDoor} className="lp-nav-cta">Step inside</a>
+                </nav>
+    )
+}
+
+function LandingClassicHero({ entered, studioHref, openDoor, goThrough, isLocalInstall, featuredSpaces }) {
+    return (
+                <Stack className={`lp-hero-inner${entered ? ' lp-hero-inner--hidden' : ''}`} alignItems="center" spacing={0}>
+                    <Typography className="lp-eyebrow">
+                        Public spaces &nbsp;·&nbsp; on the open web
+                    </Typography>
+
+                    <Typography className="lp-wordmark" component="h1">
+                        di<span className="lp-dot">.</span>iiii
+                    </Typography>
+
+                    {/* The position, 2026-08-21: the visit is the product, the
+                        editor is backstage. The old line ("immersive 3D spatial
+                        experiences") sold the backstage, and "immersive" is on
+                        the refusal list. */}
+                    <Typography className="lp-tagline">
+                        Make a space, hand out the address.<br />
+                        {isLocalInstall ? LOCAL_TAGLINE : 'A link while it runs, a file when it ends.'}
+                    </Typography>
+
+                    {/* One door. Three peer buttons asked a stranger to pick a
+                        lane before they knew what a lane was, and two of the
+                        three led somewhere worse than the first: "Open Studio"
+                        to a hub that wants an account, "Enter Space" to the
+                        restricted 'main' space, where a guest is bounced to the
+                        read-only viewer. Studio is now depth behind the one
+                        door (a room you enter once you are inside), not a rival
+                        to it. "Look around" is the decorative walkable void this
+                        page renders itself — it only exists where there is no
+                        real main space to enter, otherwise it is another door
+                        wearing a preview's clothes. */}
+                    {/* gap, not `spacing` (a margin-left on later siblings): the
+                        margin has no vertical component, so a row that wraps on
+                        a phone touches the one above it with zero space and the
+                        two read as one broken box. */}
+                    {/* Three routes, named the way the owner names them, in
+                        order of weight — not four peer buttons plus a chip
+                        row that left "the open space" impossible to find.
+                        Spaces is the 2nd main part, so it carries the accent
+                        wash even at rest instead of matching Open Jam's
+                        plain ghost treatment. "Look around" is folded in:
+                        it was only ever a stand-in for a real main space, and
+                        Spaces is that destination now. */}
+                    <Stack className="lp-hero-cta-row" direction="row" sx={{ pt: 1, pb: 1, gap: '16px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                        <Button className="landing-cta-primary" variant="contained" size="large" href={studioHref} onClick={openDoor}>
+                            Step inside
+                        </Button>
+                        <Button className="landing-cta-spaces" variant="outlined" size="large" href={studioHref} onClick={goThrough(studioHref)}>
+                            The Spaces
+                        </Button>
+                        <Button className="landing-cta-ghost" variant="outlined" size="large" href={buildJamPublicPath()} onClick={goThrough(buildJamPublicPath())}>
+                            Open Space
+                        </Button>
+                    </Stack>
+
+                    <Typography className="lp-cta-sub">
+                        {isLocalInstall ? LOCAL_CTA_SUB : 'no account to start, nothing to install — for you, and for whoever you send a public link or an invite.'}
+                    </Typography>
+
+                    {featuredSpaces.length > 0 && (
+                        <>
+                            <Typography className="lp-hero-featured-label">Featured exhibitions</Typography>
+                            <Stack className="lp-hero-space-row" direction="row" sx={{ pb: 2, gap: '10px 12px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                                {featuredSpaces.map((space) => (
+                                    <Button
+                                        key={space.id}
+                                        className={`landing-cta-ghost ${space.className}`}
+                                        variant="outlined"
+                                        size="small"
+                                        href={space.href}
+                                        onClick={goThrough(space.href)}
+                                    >
+                                        {space.label}
+                                    </Button>
+                                ))}
+                            </Stack>
+                        </>
+                    )}
+
+                    <Box component="a" className="lp-scroll-hint" href="#what" aria-label="Scroll to learn more">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                            <path d="M5 8l5 5 5-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+                        </svg>
+                    </Box>
+                </Stack>
+    )
+}
+
+function LandingClassicBelow({ studioHref, openDoor, goThrough, isLocalInstall }) {
+    return (
+                <>
+                {/* ── THE FIVE MOVES ───────────────────────────────── */}
+                {/* Not laid over the room any more: a mark scattered across the
+                    viewport corners sat on a door in one screen and was clipped
+                    by the bottom edge in another — a fact with no room behind it.
+                    One quiet row instead, directly under the room, same ground
+                    (var(--di-black), no seam of its own). */}
+                <Box className="lp-room-tags-strip">
+                    <Box component="ol" className="lp-room-tags">
+                        {ROOM_TAGS.map((tag) => (
+                            <Box component="li" key={tag.n} className="lp-room-tag">
+                                <span className="lp-room-tag-n">{tag.n}</span>{tag.label}
+                            </Box>
+                        ))}
+                    </Box>
+                </Box>
+
+                {/* ── HOW IT WAS BUILT ─────────────────────────────── */}
+                <Box className="lp-section" component="section" id="what">
+                    <Box className="lp-section-inner">
+                        <Typography className="lp-section-eyebrow">How it was built</Typography>
+                        <Typography className="lp-section-title" component="h2">
+                            You just left a room like this one. Here&rsquo;s how it was built.
+                        </Typography>
+                        <Typography className="lp-section-body" sx={{ mb: 0 }}>
+                            Five moves, done in order, by one person, with no crew. Everything on
+                            the label above is a step you can take today.
+                        </Typography>
+                    </Box>
+                </Box>
+
+                {/* ── ONE THAT'S LIVE ──────────────────────────────── */}
+                <Box className="lp-section" component="section" id="live">
+                    <Box className="lp-section-inner">
+                        <Typography className="lp-section-eyebrow">One that&rsquo;s live</Typography>
+                        <Box className="lp-example-frame">
+                            <Typography className="lp-example-cap" component="p">Open Jam room</Typography>
+                            <Typography className="lp-example-body">
+                                Built for one night. Visitors held their phones up and their photos
+                                went straight onto the walls. By morning the jam was over — the room
+                                stayed, address and all.
+                            </Typography>
+                        </Box>
+                    </Box>
+                </Box>
+
+                {/* ── HOW IT WORKS (the detailed version) ───────────── */}
+                <Box className="lp-section" component="section" id="how">
+                    <Box className="lp-section-inner">
+                        <Typography className="lp-section-eyebrow">Getting started</Typography>
+                        <Typography className="lp-section-title" component="h2">How to use di.iiii</Typography>
+                        <Typography className="lp-section-body">
+                            Four steps, from a new space to a link you can share.
+                        </Typography>
+
+                        <Box className="lp-steps">
+                            {(isLocalInstall ? [LOCAL_STEP_OPEN, ...STEPS.slice(1, 3), LOCAL_STEP_SHARE] : STEPS).map((step) => (
+                                <Box key={step.n} className="lp-step">
+                                    <Typography className="lp-step-num" aria-hidden="true">{step.n}</Typography>
+                                    <Box>
+                                        <Typography className="lp-step-title" component="h3">{step.title}</Typography>
+                                        <Typography className="lp-step-body">{step.body}</Typography>
+                                    </Box>
+                                </Box>
+                            ))}
+                        </Box>
+
+                        <Box className="lp-tip">
+                            <Typography className="lp-tip-icon" component="span" aria-hidden="true">→</Typography>
+                            <Typography className="lp-tip-text" component="span">
+                                Keyboard shortcuts: <kbd>H</kbd> toggles the UI, <kbd>F</kbd> frames the selection, <kbd>Ctrl/⌘</kbd>+<kbd>Z</kbd> undoes the last action.
+                            </Typography>
+                        </Box>
+                    </Box>
+                </Box>
+
+                {/* ── WHO IS IT FOR ────────────────────────────────── */}
+                <Box className="lp-section" component="section" id="who">
+                    <Box className="lp-section-inner">
+                        <Typography className="lp-section-eyebrow">Audience</Typography>
+                        <Typography className="lp-section-title" component="h2">Who uses it, and for what</Typography>
+                        <Typography className="lp-section-body">
+                            di.iiii works for artists, developers, organizers, and automated systems.
+                        </Typography>
+
+                        <Box className="lp-audience-grid">
+                            {AUDIENCES.map((a) => (
+                                <Box key={a.label} className="lp-audience-card">
+                                    {a.icon}
+                                    <Typography className="lp-audience-label" component="h3">{a.label}</Typography>
+                                    <Typography className="lp-audience-desc">{a.desc}</Typography>
+                                </Box>
+                            ))}
+                        </Box>
+                    </Box>
+                </Box>
+
+                {/* ── FEATURES ─────────────────────────────────────── */}
+                <Box className="lp-section" component="section" id="features">
+                    <Box className="lp-section-inner">
+                        <Typography className="lp-section-eyebrow">Capabilities</Typography>
+                        <Typography className="lp-section-title" component="h2">What you can do</Typography>
+
+                        <Box className="lp-feature-grid">
+                            {(isLocalInstall
+                                ? FEATURES.map((f) => (f.title === '3 free spaces' ? LOCAL_FEATURE_SPACES : f))
+                                : FEATURES
+                            ).map((f) => (
+                                <Box key={f.title} className="lp-feature-card">
+                                    <Typography className="lp-feature-icon" component="span" aria-hidden="true">{f.icon}</Typography>
+                                    <Typography className="lp-feature-title" component="h3">{f.title}</Typography>
+                                    <Typography className="lp-feature-desc">{f.desc}</Typography>
+                                </Box>
+                            ))}
+                        </Box>
+                    </Box>
+                </Box>
+
+                {/* ── HELP & WIKI ──────────────────────────────────── */}
+                <Box className="lp-section" component="section" id="wiki">
+                    <Box className="lp-section-inner">
+                        <Typography className="lp-section-eyebrow">Help &amp; Wiki</Typography>
+                        <Typography className="lp-section-title" component="h2">Learn how it works</Typography>
+                        <Typography className="lp-section-body">
+                            New here? The Wiki explains spaces, guest &amp; sandbox modes, free accounts,
+                            publishing, and the API.
+                        </Typography>
+
+                        {/* One door, not a card grid. This block used to lay out 18
+                            wiki highlights, and the walk of 2026-09-22 ended in them:
+                            the page's last screen was a flood, against the owner's
+                            "no flood". The Wiki has its own index; the landing only
+                            has to say it exists and open it. */}
+                        <Stack direction="row" spacing={2} sx={{ mt: 3, flexWrap: 'wrap' }}>
+                            <Button className="landing-cta-ghost" variant="outlined" size="large" href={buildWikiPath()}>
+                                Open the Wiki →
+                            </Button>
+                        </Stack>
+                    </Box>
+                </Box>
+
+                {/* ── FOR AI AGENTS ────────────────────────────────── */}
+                <Box className="lp-section lp-ai-section" component="section" id="ai" data-machine-readable="true">
+                    <Box className="lp-section-inner">
+                        <Typography className="lp-section-eyebrow">API &amp; agents</Typography>
+                        <Typography className="lp-section-title" component="h2">For AI agents &amp; developers</Typography>
+                        <Typography className="lp-section-body">
+                            di.iiii exposes a structured REST API via serverXR. Agents and automated systems can
+                            read scene state, list spaces, check health, and authenticate — all via JSON endpoints.
+                        </Typography>
+
+                        <Box className="lp-ai-cols">
+                            <Box className="lp-ai-block">
+                                <Typography className="lp-ai-block-title">Identity</Typography>
+                                <Box className="lp-code-block">
+                                    {[
+                                        ['name', 'di.iiii'],
+                                        ['type', 'public 3D spaces on the open web'],
+                                        // Was the literal '0.2.0', so this card announced 0.2.0
+                                        // through v0.3.1 and every release after it. __APP_VERSION__
+                                        // is the build's own version (vite.config.js prefers the
+                                        // packed/tagged one over package.json, which is also stale).
+                                        ['version', __APP_VERSION__],
+                                        ['backend', 'serverXR (Node.js)'],
+                                        ['storage', 'SQLite + disk assets'],
+                                        ['realtime', 'WebSocket (socket.io)']
+                                    ].map(([k, v]) => (
+                                        <Box key={k} className="lp-code-line">
+                                            <Typography component="span" className="lp-code-key">{k}:</Typography>
+                                            <Typography component="span" className="lp-code-val"> {v}</Typography>
+                                        </Box>
+                                    ))}
+                                </Box>
+                            </Box>
+
+                            <Box className="lp-ai-block">
+                                <Typography className="lp-ai-block-title">API routes</Typography>
+                                <Box className="lp-route-list">
+                                    {ROUTES.map((r) => (
+                                        <Box key={r.path} className="lp-route-row">
+                                            <Typography component="code" className="lp-route-path">{r.path}</Typography>
+                                            <Typography className="lp-route-label">{r.label}</Typography>
+                                        </Box>
+                                    ))}
+                                </Box>
+                            </Box>
+                        </Box>
+
+                        <Box className="lp-ai-block lp-ai-caps">
+                            <Typography className="lp-ai-block-title">Agent capabilities</Typography>
+                            <Box className="lp-caps-grid">
+                                {CAPABILITIES.map((cap) => (
+                                    <Box key={cap} className="lp-cap-item">
+                                        <Typography component="span" className="lp-cap-check" aria-hidden="true">✓</Typography>
+                                        <Typography component="span" className="lp-cap-text">{cap}</Typography>
+                                    </Box>
+                                ))}
+                            </Box>
+                        </Box>
+                    </Box>
+                </Box>
+
+                {/* ── WHAT YOU GET ─────────────────────────────────── */}
+                <Box className="lp-section lp-enter-section" component="section" id="enter">
+                    <Box className="lp-section-inner lp-enter-inner">
+                        <Typography className="lp-section-eyebrow">What you get</Typography>
+                        <Typography className="lp-enter-body">
+                            A link while it runs, a file when it ends. Nothing to renew, nothing
+                            that vanishes because a server did.
+                        </Typography>
+                        <Stack direction="row" sx={{ gap: '16px', flexWrap: 'wrap', justifyContent: 'center', mb: 2, mt: 3 }}>
+                            <Button className="landing-cta-primary" variant="contained" size="large" href={buildJamPublicPath()} onClick={goThrough(buildJamPublicPath())}>
+                                walk into the Open Space →
+                            </Button>
+                            <Button className="landing-cta-ghost" variant="outlined" size="large" href={studioHref} onClick={openDoor}>
+                                Step inside
+                            </Button>
+                        </Stack>
+                        <Typography className="lp-cta-sub" sx={{ mb: 3 }}>
+                            <a href={studioHref}>Already have spaces? Open your Spaces →</a>
+                        </Typography>
+                        <Typography className="lp-enter-note">
+                            Armenia &nbsp;·&nbsp; Web XR &nbsp;·&nbsp; <a href="https://thedi.studio" target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>thedi.studio</a>
+                        </Typography>
+                    </Box>
+                </Box>
+
+                {/* ── FOOTER ───────────────────────────────────────── */}
+                <footer className="lp-footer">
+                    <div className="lp-footer-inner">
+                        <span className="lp-footer-brand">di<span className="lp-dot">.</span>iiii</span>
+                        {/* inline flex-wrap: the nav row outgrew its one-line CSS
+                            when Privacy/Terms/Instagram joined; .lp-footer-inner
+                            already wraps, this lets the links themselves follow */}
+                        <nav className="lp-footer-nav" aria-label="Footer navigation" style={{ flexWrap: 'wrap' }}>
+                            {/* One door here too. This row used to read "Raw · Studio"
+                                — two peer lanes, which is the choice the hero exists
+                                to spare a first visitor. The entrance is the entrance;
+                                "Spaces" is a destination like Wiki, matching the nav. */}
+                            <a href={studioHref} onClick={openDoor} className="lp-footer-link">Step inside</a>
+                            <a href={studioHref} className="lp-footer-link">Spaces</a>
+                            <a href={buildWikiPath()} className="lp-footer-link">Wiki</a>
+                            {/* /network was linked only from /spaces, /suite and
+                                /for-apps from no page a visitor reads (audit
+                                2026-10-21, G26–G28). The count is checked against
+                                spaces/network/people.json by landingFooterLinks.test.jsx. */}
+                            <a href="/network" className="lp-footer-link">The network — {NETWORK_PEOPLE} people</a>
+                            <a href="/suite" className="lp-footer-link">Name and mark</a>
+                            <a href="/privacy" className="lp-footer-link">Privacy</a>
+                            <a href="/terms" className="lp-footer-link">Terms</a>
+                            <a href="https://github.com/dob-0/di.iiii" target="_blank" rel="noopener noreferrer" className="lp-footer-link">GitHub</a>
+                            {/* The nav row is hidden under 640px; this is the phone's way to it. */}
+                            <a href="/support" className="lp-footer-link">Support</a>
+                            <a href="https://www.instagram.com/di.iiiiiiiiiiiiiiiiiiiii/" target="_blank" rel="noopener noreferrer" className="lp-footer-link">Instagram</a>
+                            <a href="/for-apps" className="lp-footer-link">For apps</a>
+                            <a href="/serverXR/api/health" className="lp-footer-link">API</a>
+                        </nav>
+                        <span className="lp-footer-note">Open source · Web XR · <a href="https://thedi.studio" target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>thedi.studio</a></span>
+                    </div>
+                </footer>
+                </>
+    )
+}
+
+// ── THE FRONT PAGE (2026-11-29) ─────────────────────────────────
+// Owner, 2026-11-29: "maximum minimal", "the sterile design", "with our
+// signature". One sentence for what di.iiii is, one for what it does, one door
+// into the live room behind the words, and an index of spaces under it. The
+// approved sketch: agent-reports-2026-11-28/di-iiii-plan/sketch-landing.html.
+export const SIGNATURE_TITLE = Object.freeze(['A link while it runs.', 'A file when it ends.'])
+export const SIGNATURE_SUB = 'Public spaces on the open web — scenes, light, laser and projection, made and played in a browser. No app, no store, nothing to install.'
+// The sketch said "the di.iiii room"; the copy contract bans "room" (say Scene,
+// copyVocabulary.test.js), so the caption names it the way the product does.
+export const SIGNATURE_CAPTION = 'the di.iiii scene · press Step inside to walk in'
+const SIGNATURE_PHONE_MAX = 700
+// A still of the same room, for phones (no canvas) and for anyone who asked for
+// less motion. Made from a screenshot of the main room, 1200 px wide, 15 KB.
+const ROOM_STILL = `${(import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/')}landing-room.webp`
+const GITHUB_URL = 'https://github.com/dob-0/di.iiii'
+
+function LandingSignatureBelow({ goThrough, isLocalInstall }) {
+    return (
+        <>
+            <nav className="lp-sig-index" aria-label="Spaces">
+                {FRONT_INDEX.map((row) => {
+                    const href = frontIndexHref(row, { isLocalInstall })
+                    const outward = /^https?:/.test(href)
+                    return (
+                        <a
+                            key={row.name}
+                            className="lp-sig-row"
+                            href={href}
+                            onClick={outward ? undefined : goThrough(href)}
+                            rel={outward ? 'noopener noreferrer' : undefined}
+                        >
+                            <span className="lp-sig-name">{row.name}</span>
+                            <span className="lp-sig-address">{row.address}</span>
+                        </a>
+                    )
+                })}
+            </nav>
+            <footer className="lp-sig-foot">
+                <nav aria-label="Footer navigation">
+                    <a href={buildWikiPath()}>Wiki</a>
+                    <a href="/support">Support</a>
+                    <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
+                    <a href="/privacy">Privacy</a>
+                    <a href="/terms">Terms</a>
+                </nav>
+            </footer>
+        </>
+    )
+}
+
 function LandingPageInner() {
     // One destination for every session. It used to branch on the session,
     // which also meant these static hrefs pointed at the guest destination
@@ -285,7 +720,12 @@ function LandingPageInner() {
     // unconditionally and the wrapper only toggled `display`, so every phone
     // visitor downloaded the 1.47 MB three-vendor chunk to look at something
     // CSS then hid. Gating the mount is what actually saves the bytes.
-    const [isSmallScreen] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(max-width: 520px)').matches)
+    // The classic page is read once, from the address, and never flips mid-visit.
+    const [classic] = useState(() => landingIsClassic())
+    // The new page's phone layout starts at 700px (a still of the room above the
+    // words); the classic page keeps its own 520px gate.
+    const [isSmallScreen] = useState(() => typeof window !== 'undefined'
+        && Boolean(window.matchMedia?.(classic ? '(max-width: 520px)' : `(max-width: ${SIGNATURE_PHONE_MAX}px)`)?.matches))
     const heroRef = useRef(null)
     const rootRef = useRef(null)
 
@@ -404,37 +844,26 @@ function LandingPageInner() {
     // walkable scene, so a phone visitor who taps it has asked for three.js
     // and gets it then — on demand, rather than on every passive page view.
     // Idle decoration is flat (no canvas); ?scene=1 or pressing the door brings the room.
-    const showBackground = entered || flightArmed || (heroInView && !isSmallScreen && landingBackdropOn())
+    // The new page stands in the live room by default (?scene=0 or reduced
+    // motion turn it off and show the still); the classic page keeps its own rule.
+    const backdropOn = classic ? classicLandingBackdropOn() : landingBackdropOn()
+    const showBackground = entered || flightArmed || (heroInView && !isSmallScreen && backdropOn)
 
     return (
-        <Box component="main" className={`lp-root${entered ? ' lp-root--inside' : ''}`} data-page="landing" ref={rootRef}>
+        <Box component="main" className={`lp-root${classic ? '' : ' lp-root--signature'}${entered ? ' lp-root--inside' : ''}`} data-page="landing" ref={rootRef}>
 
             {/* ── NAV ──────────────────────────────────────────── */}
-            {!entered && (
-                <nav className="lp-nav">
-                    <a href="/" className="lp-nav-logo">di<span className="lp-dot">.</span>iiii</a>
-                    {/* "Raw" and "Enter Raw" were the same URL twice, and the
-                        lane name is vocabulary a first visitor does not have
-                        yet. The nav now carries the same one door as the hero,
-                        plus the return path for people who already have work. */}
-                    <div className="lp-nav-links">
-                        {/* `lp-nav-spaces` is a hook, not a style: this link is
-                            where the spaces grid will unfold from, and the code
-                            that measures it needs to be able to name it. */}
-                        <a href={studioHref} className="lp-nav-link lp-nav-spaces">Spaces</a>
-                        <a href={buildWikiPath()} className="lp-nav-link">Wiki</a>
-                        <a href="https://github.com/dob-0/di.iiii" target="_blank" rel="noopener noreferrer" className="lp-nav-link">GitHub</a>
-                        {/* The one place the platform asks. Front door only —
-                            never on a published work, whose page is the
-                            author's (owner, 2026-09-27: "spaces max minimalistic"). */}
-                        <a href="/support" className="lp-nav-link">Support</a>
-                    </div>
-                    <a href={studioHref} onClick={openDoor} className="lp-nav-cta">Step inside</a>
-                </nav>
-            )}
+            {!entered && (classic
+                ? <LandingClassicNav studioHref={studioHref} openDoor={openDoor} />
+                : (
+                    <nav className="lp-sig-bar">
+                        <a href="/" className="lp-sig-mark">di<span className="lp-dot">.</span>iiii</a>
+                        <a href={`/${SIGN_IN_SEGMENT}`} className="lp-sig-signin">Sign in</a>
+                    </nav>
+                ))}
 
             {/* ── HERO ─────────────────────────────────────────── */}
-            <Box className="lp-hero" component="section" ref={heroRef}>
+            <Box className={`lp-hero${classic ? '' : ' lp-sig-first'}`} component="section" ref={heroRef}>
                 {showBackground && (
                     <Box className="lp-hero-bg" aria-hidden="true">
                         <Suspense fallback={null}>
@@ -442,7 +871,7 @@ function LandingPageInner() {
                                 interactive={entered}
                                 orbit={viewMode}
                                 cameraPoseRef={cameraPoseRef}
-                                hideEntityTypes={roomSpeaks ? null : HERO_ECHO_TYPES}
+                                hideEntityTypes={(roomSpeaks || !classic) ? null : HERO_ECHO_TYPES}
                                 onArrivalPose={handleArrivalPose}
                                 fitArrivalToDoors
                                 sceneExtras={pieces.length
@@ -453,89 +882,17 @@ function LandingPageInner() {
                     </Box>
                 )}
 
-                <Stack className={`lp-hero-inner${entered ? ' lp-hero-inner--hidden' : ''}`} alignItems="center" spacing={0}>
-                    <Typography className="lp-eyebrow">
-                        Public spaces &nbsp;·&nbsp; on the open web
-                    </Typography>
-
-                    <Typography className="lp-wordmark" component="h1">
-                        di<span className="lp-dot">.</span>iiii
-                    </Typography>
-
-                    {/* The position, 2026-08-21: the visit is the product, the
-                        editor is backstage. The old line ("immersive 3D spatial
-                        experiences") sold the backstage, and "immersive" is on
-                        the refusal list. */}
-                    <Typography className="lp-tagline">
-                        Make a space, hand out the address.<br />
-                        {isLocalInstall ? LOCAL_TAGLINE : 'A link while it runs, a file when it ends.'}
-                    </Typography>
-
-                    {/* One door. Three peer buttons asked a stranger to pick a
-                        lane before they knew what a lane was, and two of the
-                        three led somewhere worse than the first: "Open Studio"
-                        to a hub that wants an account, "Enter Space" to the
-                        restricted 'main' space, where a guest is bounced to the
-                        read-only viewer. Studio is now depth behind the one
-                        door (a room you enter once you are inside), not a rival
-                        to it. "Look around" is the decorative walkable void this
-                        page renders itself — it only exists where there is no
-                        real main space to enter, otherwise it is another door
-                        wearing a preview's clothes. */}
-                    {/* gap, not `spacing` (a margin-left on later siblings): the
-                        margin has no vertical component, so a row that wraps on
-                        a phone touches the one above it with zero space and the
-                        two read as one broken box. */}
-                    {/* Three routes, named the way the owner names them, in
-                        order of weight — not four peer buttons plus a chip
-                        row that left "the open space" impossible to find.
-                        Spaces is the 2nd main part, so it carries the accent
-                        wash even at rest instead of matching Open Jam's
-                        plain ghost treatment. "Look around" is folded in:
-                        it was only ever a stand-in for a real main space, and
-                        Spaces is that destination now. */}
-                    <Stack className="lp-hero-cta-row" direction="row" sx={{ pt: 1, pb: 1, gap: '16px', flexWrap: 'wrap', justifyContent: 'center' }}>
-                        <Button className="landing-cta-primary" variant="contained" size="large" href={studioHref} onClick={openDoor}>
-                            Step inside
-                        </Button>
-                        <Button className="landing-cta-spaces" variant="outlined" size="large" href={studioHref} onClick={goThrough(studioHref)}>
-                            The Spaces
-                        </Button>
-                        <Button className="landing-cta-ghost" variant="outlined" size="large" href={buildJamPublicPath()} onClick={goThrough(buildJamPublicPath())}>
-                            Open Space
-                        </Button>
-                    </Stack>
-
-                    <Typography className="lp-cta-sub">
-                        {isLocalInstall ? LOCAL_CTA_SUB : 'no account to start, nothing to install — for you, and for whoever you send a public link or an invite.'}
-                    </Typography>
-
-                    {featuredSpaces.length > 0 && (
-                        <>
-                            <Typography className="lp-hero-featured-label">Featured exhibitions</Typography>
-                            <Stack className="lp-hero-space-row" direction="row" sx={{ pb: 2, gap: '10px 12px', flexWrap: 'wrap', justifyContent: 'center' }}>
-                                {featuredSpaces.map((space) => (
-                                    <Button
-                                        key={space.id}
-                                        className={`landing-cta-ghost ${space.className}`}
-                                        variant="outlined"
-                                        size="small"
-                                        href={space.href}
-                                        onClick={goThrough(space.href)}
-                                    >
-                                        {space.label}
-                                    </Button>
-                                ))}
-                            </Stack>
-                        </>
-                    )}
-
-                    <Box component="a" className="lp-scroll-hint" href="#what" aria-label="Scroll to learn more">
-                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                            <path d="M5 8l5 5 5-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-                        </svg>
-                    </Box>
-                </Stack>
+                {classic ? <LandingClassicHero entered={entered} studioHref={studioHref} openDoor={openDoor} goThrough={goThrough} isLocalInstall={isLocalInstall} featuredSpaces={featuredSpaces} /> : (
+                    <>
+                        {!showBackground && !entered && <img className="lp-sig-still" src={ROOM_STILL} alt="" aria-hidden="true" />}
+                        <div className={`lp-sig-txt${entered ? ' lp-hero-inner--hidden' : ''}`}>
+                            <h1 className="lp-sig-h1">{SIGNATURE_TITLE[0]}<br />{SIGNATURE_TITLE[1]}</h1>
+                            <p className="lp-sig-sub">{SIGNATURE_SUB}</p>
+                            <a href={studioHref} onClick={openDoor} className="lp-sig-go">Step inside</a>
+                            <span className="lp-sig-cap">{SIGNATURE_CAPTION}</span>
+                        </div>
+                    </>
+                )}
 
                 {entered && (
                     <>
@@ -558,269 +915,9 @@ function LandingPageInner() {
                 )}
             </Box>
 
-            {!entered && (
-            <>
-            {/* ── THE FIVE MOVES ───────────────────────────────── */}
-            {/* Not laid over the room any more: a mark scattered across the
-                viewport corners sat on a door in one screen and was clipped
-                by the bottom edge in another — a fact with no room behind it.
-                One quiet row instead, directly under the room, same ground
-                (var(--di-black), no seam of its own). */}
-            <Box className="lp-room-tags-strip">
-                <Box component="ol" className="lp-room-tags">
-                    {ROOM_TAGS.map((tag) => (
-                        <Box component="li" key={tag.n} className="lp-room-tag">
-                            <span className="lp-room-tag-n">{tag.n}</span>{tag.label}
-                        </Box>
-                    ))}
-                </Box>
-            </Box>
-
-            {/* ── HOW IT WAS BUILT ─────────────────────────────── */}
-            <Box className="lp-section" component="section" id="what">
-                <Box className="lp-section-inner">
-                    <Typography className="lp-section-eyebrow">How it was built</Typography>
-                    <Typography className="lp-section-title" component="h2">
-                        You just left a room like this one. Here&rsquo;s how it was built.
-                    </Typography>
-                    <Typography className="lp-section-body" sx={{ mb: 0 }}>
-                        Five moves, done in order, by one person, with no crew. Everything on
-                        the label above is a step you can take today.
-                    </Typography>
-                </Box>
-            </Box>
-
-            {/* ── ONE THAT'S LIVE ──────────────────────────────── */}
-            <Box className="lp-section" component="section" id="live">
-                <Box className="lp-section-inner">
-                    <Typography className="lp-section-eyebrow">One that&rsquo;s live</Typography>
-                    <Box className="lp-example-frame">
-                        <Typography className="lp-example-cap" component="p">Open Jam room</Typography>
-                        <Typography className="lp-example-body">
-                            Built for one night. Visitors held their phones up and their photos
-                            went straight onto the walls. By morning the jam was over — the room
-                            stayed, address and all.
-                        </Typography>
-                    </Box>
-                </Box>
-            </Box>
-
-            {/* ── HOW IT WORKS (the detailed version) ───────────── */}
-            <Box className="lp-section" component="section" id="how">
-                <Box className="lp-section-inner">
-                    <Typography className="lp-section-eyebrow">Getting started</Typography>
-                    <Typography className="lp-section-title" component="h2">How to use di.iiii</Typography>
-                    <Typography className="lp-section-body">
-                        Four steps, from a new space to a link you can share.
-                    </Typography>
-
-                    <Box className="lp-steps">
-                        {(isLocalInstall ? [LOCAL_STEP_OPEN, ...STEPS.slice(1, 3), LOCAL_STEP_SHARE] : STEPS).map((step) => (
-                            <Box key={step.n} className="lp-step">
-                                <Typography className="lp-step-num" aria-hidden="true">{step.n}</Typography>
-                                <Box>
-                                    <Typography className="lp-step-title" component="h3">{step.title}</Typography>
-                                    <Typography className="lp-step-body">{step.body}</Typography>
-                                </Box>
-                            </Box>
-                        ))}
-                    </Box>
-
-                    <Box className="lp-tip">
-                        <Typography className="lp-tip-icon" component="span" aria-hidden="true">→</Typography>
-                        <Typography className="lp-tip-text" component="span">
-                            Keyboard shortcuts: <kbd>H</kbd> toggles the UI, <kbd>F</kbd> frames the selection, <kbd>Ctrl/⌘</kbd>+<kbd>Z</kbd> undoes the last action.
-                        </Typography>
-                    </Box>
-                </Box>
-            </Box>
-
-            {/* ── WHO IS IT FOR ────────────────────────────────── */}
-            <Box className="lp-section" component="section" id="who">
-                <Box className="lp-section-inner">
-                    <Typography className="lp-section-eyebrow">Audience</Typography>
-                    <Typography className="lp-section-title" component="h2">Who uses it, and for what</Typography>
-                    <Typography className="lp-section-body">
-                        di.iiii works for artists, developers, organizers, and automated systems.
-                    </Typography>
-
-                    <Box className="lp-audience-grid">
-                        {AUDIENCES.map((a) => (
-                            <Box key={a.label} className="lp-audience-card">
-                                {a.icon}
-                                <Typography className="lp-audience-label" component="h3">{a.label}</Typography>
-                                <Typography className="lp-audience-desc">{a.desc}</Typography>
-                            </Box>
-                        ))}
-                    </Box>
-                </Box>
-            </Box>
-
-            {/* ── FEATURES ─────────────────────────────────────── */}
-            <Box className="lp-section" component="section" id="features">
-                <Box className="lp-section-inner">
-                    <Typography className="lp-section-eyebrow">Capabilities</Typography>
-                    <Typography className="lp-section-title" component="h2">What you can do</Typography>
-
-                    <Box className="lp-feature-grid">
-                        {(isLocalInstall
-                            ? FEATURES.map((f) => (f.title === '3 free spaces' ? LOCAL_FEATURE_SPACES : f))
-                            : FEATURES
-                        ).map((f) => (
-                            <Box key={f.title} className="lp-feature-card">
-                                <Typography className="lp-feature-icon" component="span" aria-hidden="true">{f.icon}</Typography>
-                                <Typography className="lp-feature-title" component="h3">{f.title}</Typography>
-                                <Typography className="lp-feature-desc">{f.desc}</Typography>
-                            </Box>
-                        ))}
-                    </Box>
-                </Box>
-            </Box>
-
-            {/* ── HELP & WIKI ──────────────────────────────────── */}
-            <Box className="lp-section" component="section" id="wiki">
-                <Box className="lp-section-inner">
-                    <Typography className="lp-section-eyebrow">Help &amp; Wiki</Typography>
-                    <Typography className="lp-section-title" component="h2">Learn how it works</Typography>
-                    <Typography className="lp-section-body">
-                        New here? The Wiki explains spaces, guest &amp; sandbox modes, free accounts,
-                        publishing, and the API.
-                    </Typography>
-
-                    {/* One door, not a card grid. This block used to lay out 18
-                        wiki highlights, and the walk of 2026-09-22 ended in them:
-                        the page's last screen was a flood, against the owner's
-                        "no flood". The Wiki has its own index; the landing only
-                        has to say it exists and open it. */}
-                    <Stack direction="row" spacing={2} sx={{ mt: 3, flexWrap: 'wrap' }}>
-                        <Button className="landing-cta-ghost" variant="outlined" size="large" href={buildWikiPath()}>
-                            Open the Wiki →
-                        </Button>
-                    </Stack>
-                </Box>
-            </Box>
-
-            {/* ── FOR AI AGENTS ────────────────────────────────── */}
-            <Box className="lp-section lp-ai-section" component="section" id="ai" data-machine-readable="true">
-                <Box className="lp-section-inner">
-                    <Typography className="lp-section-eyebrow">API &amp; agents</Typography>
-                    <Typography className="lp-section-title" component="h2">For AI agents &amp; developers</Typography>
-                    <Typography className="lp-section-body">
-                        di.iiii exposes a structured REST API via serverXR. Agents and automated systems can
-                        read scene state, list spaces, check health, and authenticate — all via JSON endpoints.
-                    </Typography>
-
-                    <Box className="lp-ai-cols">
-                        <Box className="lp-ai-block">
-                            <Typography className="lp-ai-block-title">Identity</Typography>
-                            <Box className="lp-code-block">
-                                {[
-                                    ['name', 'di.iiii'],
-                                    ['type', 'public 3D spaces on the open web'],
-                                    // Was the literal '0.2.0', so this card announced 0.2.0
-                                    // through v0.3.1 and every release after it. __APP_VERSION__
-                                    // is the build's own version (vite.config.js prefers the
-                                    // packed/tagged one over package.json, which is also stale).
-                                    ['version', __APP_VERSION__],
-                                    ['backend', 'serverXR (Node.js)'],
-                                    ['storage', 'SQLite + disk assets'],
-                                    ['realtime', 'WebSocket (socket.io)']
-                                ].map(([k, v]) => (
-                                    <Box key={k} className="lp-code-line">
-                                        <Typography component="span" className="lp-code-key">{k}:</Typography>
-                                        <Typography component="span" className="lp-code-val"> {v}</Typography>
-                                    </Box>
-                                ))}
-                            </Box>
-                        </Box>
-
-                        <Box className="lp-ai-block">
-                            <Typography className="lp-ai-block-title">API routes</Typography>
-                            <Box className="lp-route-list">
-                                {ROUTES.map((r) => (
-                                    <Box key={r.path} className="lp-route-row">
-                                        <Typography component="code" className="lp-route-path">{r.path}</Typography>
-                                        <Typography className="lp-route-label">{r.label}</Typography>
-                                    </Box>
-                                ))}
-                            </Box>
-                        </Box>
-                    </Box>
-
-                    <Box className="lp-ai-block lp-ai-caps">
-                        <Typography className="lp-ai-block-title">Agent capabilities</Typography>
-                        <Box className="lp-caps-grid">
-                            {CAPABILITIES.map((cap) => (
-                                <Box key={cap} className="lp-cap-item">
-                                    <Typography component="span" className="lp-cap-check" aria-hidden="true">✓</Typography>
-                                    <Typography component="span" className="lp-cap-text">{cap}</Typography>
-                                </Box>
-                            ))}
-                        </Box>
-                    </Box>
-                </Box>
-            </Box>
-
-            {/* ── WHAT YOU GET ─────────────────────────────────── */}
-            <Box className="lp-section lp-enter-section" component="section" id="enter">
-                <Box className="lp-section-inner lp-enter-inner">
-                    <Typography className="lp-section-eyebrow">What you get</Typography>
-                    <Typography className="lp-enter-body">
-                        A link while it runs, a file when it ends. Nothing to renew, nothing
-                        that vanishes because a server did.
-                    </Typography>
-                    <Stack direction="row" sx={{ gap: '16px', flexWrap: 'wrap', justifyContent: 'center', mb: 2, mt: 3 }}>
-                        <Button className="landing-cta-primary" variant="contained" size="large" href={buildJamPublicPath()} onClick={goThrough(buildJamPublicPath())}>
-                            walk into the Open Space →
-                        </Button>
-                        <Button className="landing-cta-ghost" variant="outlined" size="large" href={studioHref} onClick={openDoor}>
-                            Step inside
-                        </Button>
-                    </Stack>
-                    <Typography className="lp-cta-sub" sx={{ mb: 3 }}>
-                        <a href={studioHref}>Already have spaces? Open your Spaces →</a>
-                    </Typography>
-                    <Typography className="lp-enter-note">
-                        Armenia &nbsp;·&nbsp; Web XR &nbsp;·&nbsp; <a href="https://thedi.studio" target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>thedi.studio</a>
-                    </Typography>
-                </Box>
-            </Box>
-
-            {/* ── FOOTER ───────────────────────────────────────── */}
-            <footer className="lp-footer">
-                <div className="lp-footer-inner">
-                    <span className="lp-footer-brand">di<span className="lp-dot">.</span>iiii</span>
-                    {/* inline flex-wrap: the nav row outgrew its one-line CSS
-                        when Privacy/Terms/Instagram joined; .lp-footer-inner
-                        already wraps, this lets the links themselves follow */}
-                    <nav className="lp-footer-nav" aria-label="Footer navigation" style={{ flexWrap: 'wrap' }}>
-                        {/* One door here too. This row used to read "Raw · Studio"
-                            — two peer lanes, which is the choice the hero exists
-                            to spare a first visitor. The entrance is the entrance;
-                            "Spaces" is a destination like Wiki, matching the nav. */}
-                        <a href={studioHref} onClick={openDoor} className="lp-footer-link">Step inside</a>
-                        <a href={studioHref} className="lp-footer-link">Spaces</a>
-                        <a href={buildWikiPath()} className="lp-footer-link">Wiki</a>
-                        {/* /network was linked only from /spaces, /suite and
-                            /for-apps from no page a visitor reads (audit
-                            2026-10-21, G26–G28). The count is checked against
-                            spaces/network/people.json by landingFooterLinks.test.jsx. */}
-                        <a href="/network" className="lp-footer-link">The network — {NETWORK_PEOPLE} people</a>
-                        <a href="/suite" className="lp-footer-link">Name and mark</a>
-                        <a href="/privacy" className="lp-footer-link">Privacy</a>
-                        <a href="/terms" className="lp-footer-link">Terms</a>
-                        <a href="https://github.com/dob-0/di.iiii" target="_blank" rel="noopener noreferrer" className="lp-footer-link">GitHub</a>
-                        {/* The nav row is hidden under 640px; this is the phone's way to it. */}
-                        <a href="/support" className="lp-footer-link">Support</a>
-                        <a href="https://www.instagram.com/di.iiiiiiiiiiiiiiiiiiiii/" target="_blank" rel="noopener noreferrer" className="lp-footer-link">Instagram</a>
-                        <a href="/for-apps" className="lp-footer-link">For apps</a>
-                        <a href="/serverXR/api/health" className="lp-footer-link">API</a>
-                    </nav>
-                    <span className="lp-footer-note">Open source · Web XR · <a href="https://thedi.studio" target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>thedi.studio</a></span>
-                </div>
-            </footer>
-            </>
-            )}
+            {!entered && (classic
+                ? <LandingClassicBelow studioHref={studioHref} openDoor={openDoor} goThrough={goThrough} isLocalInstall={isLocalInstall} />
+                : <LandingSignatureBelow goThrough={goThrough} isLocalInstall={isLocalInstall} />)}
 
         </Box>
     )

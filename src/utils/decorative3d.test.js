@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { landingBackdropOn, prefersReducedMotion, sceneForced, wikiBackdropOn } from './decorative3d.js'
+import { classicLandingBackdropOn, landingBackdropOn, landingIsClassic, prefersReducedMotion, sceneForced, wikiBackdropOn } from './decorative3d.js'
 import { SPACE_CARD_PREVIEWS_KEY, spaceCardPreviewMode } from '../studio/utils/spaceCardMode.js'
 
 const win = ({ search = '', reduced = false, stored = null } = {}) => ({
@@ -15,11 +15,20 @@ describe('decorative 3D (F138)', () => {
         expect(sceneForced(win({ search: '?scene=0' }))).toBe(false)
     })
 
-    it('front page is flat until ?scene=1 (the door brings the room), reduced motion or not', () => {
-        expect(landingBackdropOn(win())).toBe(false)
+    it('front page stands in the live room by default; off for reduced motion and ?scene=0 (2026-11-29)', () => {
+        expect(landingBackdropOn(win())).toBe(true)
         expect(landingBackdropOn(win({ reduced: true }))).toBe(false)
-        expect(landingBackdropOn(win({ search: '?scene=1' }))).toBe(true)
+        expect(landingBackdropOn(win({ search: '?scene=0' }))).toBe(false)
+        expect(landingBackdropOn(win({ search: '?scene=1', reduced: true }))).toBe(true)
         expect(prefersReducedMotion(win({ reduced: true }))).toBe(true)
+    })
+
+    it('classic front page (/?landing=classic) keeps the old rule: flat until ?scene=1', () => {
+        expect(classicLandingBackdropOn(win())).toBe(false)
+        expect(classicLandingBackdropOn(win({ reduced: true }))).toBe(false)
+        expect(classicLandingBackdropOn(win({ search: '?scene=1' }))).toBe(true)
+        expect(landingIsClassic(win({ search: '?landing=classic' }))).toBe(true)
+        expect(landingIsClassic(win())).toBe(false)
     })
 })
 

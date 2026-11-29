@@ -17,6 +17,23 @@ export const prefersReducedMotion = (win = typeof window !== 'undefined' ? windo
 // The wiki is for reading: flat unless asked.
 export const wikiBackdropOn = (win) => sceneForced(win)
 
-// The front page is flat until asked: ?scene=1, or the door. Reduced motion
-// never overrides the door, only the idle decoration (and it is off anyway).
-export const landingBackdropOn = (win) => sceneForced(win)
+export const sceneRefused = (win = typeof window !== 'undefined' ? window : null) =>
+    new URLSearchParams(searchOf(win)).get('scene') === '0'
+
+// The front page (2026-11-29, owner-approved sketch) stands in the live room:
+// the room IS the page's picture. Off for anyone who asked their system for
+// less motion, and off by address with ?scene=0; ?scene=1 still forces it on.
+// Phones never get it either way (the page gates the mount at 700px).
+export const landingBackdropOn = (win = typeof window !== 'undefined' ? window : null) => {
+    if (sceneRefused(win)) return false
+    if (sceneForced(win)) return true
+    return !prefersReducedMotion(win)
+}
+
+// The classic front page (/?landing=classic) keeps its old rule unchanged: flat
+// until asked, ?scene=1 or the door.
+export const classicLandingBackdropOn = (win) => sceneForced(win)
+
+// /?landing=classic serves the front page as it stood until 2026-11-29.
+export const landingIsClassic = (win = typeof window !== 'undefined' ? window : null) =>
+    new URLSearchParams(searchOf(win)).get('landing') === 'classic'
