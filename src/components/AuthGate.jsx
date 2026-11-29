@@ -1,6 +1,6 @@
-import { Box, Button, CircularProgress, Divider, Link, Stack, TextField, ThemeProvider, Typography } from '@mui/material'
+import { Box, Button, CircularProgress, Divider, Link, Stack, TextField, Typography } from '@mui/material'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { diTheme } from '../styles/muiTheme.js'
+import { DiThemeProvider } from '../styles/muiTheme.js'
 import useAuthSession from '../hooks/useAuthSession.js'
 import useDocumentTitle from '../hooks/useDocumentTitle.js'
 import useSpacePublicFlag from '../hooks/useSpacePublicFlag.js'
@@ -711,9 +711,9 @@ function SignInSurfaceInner({ onSignedIn = null }) {
 
 export function SignInSurface({ onSignedIn = null }) {
     return (
-        <ThemeProvider theme={diTheme}>
+        <DiThemeProvider>
             <SignInSurfaceInner onSignedIn={onSignedIn} />
-        </ThemeProvider>
+        </DiThemeProvider>
     )
 }
 
@@ -723,8 +723,8 @@ export function SignInSurface({ onSignedIn = null }) {
 // it eagerly. Studio nests its own theme inside this one and still wins.
 export default function AuthGate(props) {
     return (
-        <ThemeProvider theme={diTheme}>
+        <DiThemeProvider>
             <AuthGateInner {...props} />
-        </ThemeProvider>
+        </DiThemeProvider>
     )
 }

@@ -5,7 +5,10 @@ import { fileURLToPath } from 'node:url'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import LookSwitch from '../components/LookSwitch.jsx'
-import { LOOK_STORAGE_KEY, applyLook, getLookPreference, lookFromSearch, resetLookMemory, setLookPreference } from './look.js'
+import { useTheme } from '@mui/material'
+import { LOOK_STORAGE_KEY, applyLook, bootLook, getLookPreference, lookFromSearch, resetLookMemory, setLookPreference } from './look.js'
+import { DiThemeProvider } from './muiTheme.js'
+import StudioThemeProvider, { studioThemeForLook } from '../studio/StudioThemeProvider.jsx'
 
 // The switch between the new look and the classic one (2026-11-29, N8230).
 
@@ -102,5 +105,75 @@ describe('look.js and the Look row', () => {
         act(() => { fireEvent.click(screen.getByRole('button', { name: 'New' })) })
         expect(localStorage.getItem(LOOK_STORAGE_KEY)).toBe('new')
         expect(document.documentElement.dataset.look).toBeUndefined()
+    })
+})
+
+// Review-1 (2026-11-29): SHOULD-3, 4, 6, 7 and NIT-9.
+describe('bootLook and the live MUI theme', () => {
+    const fakeWindow = (href, blocked = false) => {
+        const calls = []
+        const listeners = {}
+        return {
+            calls,
+            listeners,
+            location: { href, search: new URL(href).search },
+            history: { state: null, replaceState: (_s, _t, url) => calls.push(url) },
+            addEventListener: (type, fn) => { listeners[type] = fn },
+            dispatchEvent: (event) => window.dispatchEvent(event),
+            blocked,
+        }
+    }
+    beforeEach(() => {
+        localStorage.clear()
+        resetLookMemory()
+        delete document.documentElement.dataset.look
+    })
+    afterEach(() => {
+        delete document.documentElement.dataset.look
+        resetLookMemory()
+    })
+
+    it('drops ?look= from the address once read, keeping the rest (SHOULD-7)', () => {
+        const win = fakeWindow('http://x.test/spaces?a=1&look=classic#h')
+        expect(bootLook(win)).toBe('classic')
+        expect(win.calls).toEqual(['/spaces?a=1#h'])
+        expect(localStorage.getItem(LOOK_STORAGE_KEY)).toBe('classic')
+        expect(document.documentElement.dataset.look).toBe('classic')
+    })
+
+    it('with storage blocked, the Look row still lights the look on screen (SHOULD-6)', () => {
+        const original = Storage.prototype.setItem
+        const originalGet = Storage.prototype.getItem
+        Storage.prototype.setItem = () => { throw new Error('blocked') }
+        Storage.prototype.getItem = () => { throw new Error('blocked') }
+        try {
+            bootLook(fakeWindow('http://x.test/?look=classic'))
+            expect(getLookPreference()).toBe('classic')
+            render(<LookSwitch />)
+            expect(screen.getByRole('button', { name: 'Classic' }).getAttribute('aria-pressed')).toBe('true')
+        } finally {
+            Storage.prototype.setItem = original
+            Storage.prototype.getItem = originalGet
+        }
+    })
+
+    it('a choice made in another tab reaches this page without a Look row (NIT-9)', () => {
+        const win = fakeWindow('http://x.test/')
+        bootLook(win)
+        localStorage.setItem(LOOK_STORAGE_KEY, 'classic')
+        act(() => { win.listeners.storage({ key: LOOK_STORAGE_KEY }) })
+        expect(document.documentElement.dataset.look).toBe('classic')
+    })
+
+    it('MUI menus and Studio follow a live switch, no reload (SHOULD-3, SHOULD-4)', () => {
+        const seen = []
+        const Probe = () => { const t = useTheme(); seen.push(t.shadows[8]); return null }
+        render(<DiThemeProvider><Probe /></DiThemeProvider>)
+        render(<StudioThemeProvider><Probe /></StudioThemeProvider>)
+        expect(seen.slice(-2)).toEqual(['none', 'none'])
+        act(() => { setLookPreference('classic') })
+        expect(seen.slice(-2).every((s) => s !== 'none')).toBe(true)
+        expect(studioThemeForLook('new').shadows[8]).toBe('none')
+        expect(studioThemeForLook('classic').shadows[8]).not.toBe('none')
     })
 })

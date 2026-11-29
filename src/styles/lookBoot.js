@@ -3,8 +3,8 @@
 // of src/index.jsx, so a page served from an older or cached index.html (without the
 // inline script) still gets the asked look — and before muiTheme.js picks its theme.
 // Same inputs and order as the inline script; applying the same look twice is a no-op.
-import { applyLook, getLookPreference, lookFromSearch } from './look.js'
+// bootLook also remembers ?look= when storage is blocked, drops it from the address,
+// and follows a choice made in another tab (review-1 SHOULD-6, SHOULD-7, NIT-9).
+import { bootLook } from './look.js'
 
-if (typeof window !== 'undefined') {
-    applyLook(lookFromSearch(window.location.search) ?? getLookPreference())
-}
+bootLook()
