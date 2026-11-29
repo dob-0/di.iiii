@@ -63,7 +63,7 @@ describe('the front page (2026-11-29)', () => {
         expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([['di.iiii', '/'], ['Sign in', '/login']])
     })
 
-    it('lists the seven spaces in order, each with its address', () => {
+    it('lists the public spaces in order, each with its address', () => {
         const { container } = render(<LandingPage />)
         const rows = [...container.querySelectorAll('.lp-sig-row')]
         expect(rows.map((row) => [
@@ -74,7 +74,6 @@ describe('the front page (2026-11-29)', () => {
             ['Open Space', 'diiii.xyz/open', '/open'],
             ['WCC Exhibition', 'diiii.xyz/wcc', '/wcc'],
             ['Beyond Form', 'diiii.xyz/beyond-form', '/beyond-form'],
-            ['Dilijan', 'diiii.xyz/dilijan', '/dilijan'],
             ['br_id_ge', 'diiii.xyz/br-id-ge', '/br-id-ge'],
             ['The network', 'diiii.xyz/network', '/network'],
             ['taronx', 'yokozo.xyz', 'https://yokozo.xyz']
@@ -88,7 +87,7 @@ describe('the front page (2026-11-29)', () => {
         fireEvent.click(rows[1])
         expect(enterFromElement).toHaveBeenCalledWith(expect.anything(), '/wcc', { holdPage: true })
         enterFromElement.mockClear()
-        fireEvent.click(rows[6])
+        fireEvent.click(rows[rows.length - 1])
         expect(enterFromElement).not.toHaveBeenCalled()
     })
 

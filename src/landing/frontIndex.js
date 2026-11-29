@@ -6,7 +6,6 @@ export const FRONT_INDEX = Object.freeze([
     { name: 'Open Space', href: '/open', address: 'diiii.xyz/open' },
     { name: 'WCC Exhibition', href: '/wcc', address: 'diiii.xyz/wcc' },
     { name: 'Beyond Form', href: '/beyond-form', address: 'diiii.xyz/beyond-form' },
-    { name: 'Dilijan', href: '/dilijan', address: 'diiii.xyz/dilijan' },
     { name: 'br_id_ge', href: '/br-id-ge', address: 'diiii.xyz/br-id-ge' },
     { name: 'The network', href: '/network', address: 'diiii.xyz/network' },
     { name: 'taronx', href: 'https://yokozo.xyz', address: 'yokozo.xyz' }
