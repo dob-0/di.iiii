@@ -673,7 +673,9 @@ const router = express.Router()
 // caller's script is never a stranger. Neither does anything on `di up`.
 const guestBook = createGuestBook({ getDb, log: logger })
 router.use(createVisitorRecorder({ guestBook, log: logger }))
-router.use(express.static(PUBLIC_DIR, { setHeaders: allowNullOrigin }))
+// `index: false`: the monitor page at /serverXR/ is admins-only and answered by
+// statusRoutes.js, after the sign-in state is known (public check 2026-11-29).
+router.use(express.static(PUBLIC_DIR, { index: false, setHeaders: allowNullOrigin }))
 
 // A di.bo act token is judged here, before any route — the auth routes below
 // included: refused routes (actTokenGate.js REFUSED_THROUGH_DI_BO) answer 403,
@@ -1816,6 +1818,19 @@ const requireSpaceOwnerOrAdminWrite = async (req, res, next) => {
   }
 }
 
+const mayListSpaceAssets = async (req) => {
+  if (!config.requireAuth) return true
+  const state = req.authState || {}
+  if (!state.authenticated) return false
+  const spaceId = normalizeSpaceId(req.params.spaceId) || req.params.spaceId
+  if (state.role === 'admin') return true
+  // The same rule as writing to it (requireWriteRole): whoever may upload
+  // into a space may see what is there.
+  if (hasRequiredAuthRole(state.role, 'editor') && canAccessSpace(state, spaceId)) return true
+  const meta = await loadSpaceMeta(spaceId)
+  return Boolean(meta) && isSpaceOwnerOrAdminState(state, meta)
+}
+
 // Same gate for a space that is in the trash: restore and purge name a space
 // loadSpaceMeta no longer sees, so the owner is read from the trashed row.
 const requireTrashedSpaceOwnerOrAdminWrite = async (req, res, next) => {
@@ -2625,6 +2640,19 @@ registerUserRoutes(router, {
 // Throttle asset uploads only (POST); asset reads on the same path stay free.
 router.use('/api/spaces/:spaceId/assets', (req, res, next) =>
   req.method === 'POST' ? uploadLimiter(req, res, next) : next())
+
+// The LIST of a space's uploads is for the people who work in it — its owner,
+// an admin, or an editor whose scope reaches the space. A visitor of a public
+// space still fetches every file a project points at by its id
+// (/assets/:assetId); they just cannot list all of them, unused ones included
+// (public check 2026-11-29: 104 uploads of 4 spaces listed to anyone).
+router.get('/api/spaces/:spaceId/assets', async (req, res, next) => {
+  try {
+    if (await mayListSpaceAssets(req)) return next()
+    const state = req.authState || {}
+    return res.status(state.authenticated ? 403 : 401).json({ error: 'Only the people who work in this space can list its files.' })
+  } catch (error) { return next(error) }
+})
 
 // A space on its own domain — docs/architecture/SPEC_space_own_domain.md.
 // The service is built once and shared with the sweep at startup.
