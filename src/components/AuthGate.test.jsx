@@ -2,6 +2,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AuthGate, { SignInSurface } from './AuthGate.jsx'
 import { OUT_OF_SCOPE_EXPLAIN } from './authGateScope.js'
+import { resetLookMemory } from '../styles/look.js'
+
+// These tests pin the classic look's cards (2026-11-29, N8230): the new look's
+// not-found page is one sentence and quiet links, tested in 'AuthGate new look'.
+beforeEach(() => { window.localStorage.setItem('di.look', 'classic'); resetLookMemory() })
+afterEach(() => { window.localStorage.removeItem('di.look'); resetLookMemory() })
 
 const mockUseAuthSession = vi.fn()
 
@@ -586,5 +592,25 @@ describe('gate cards stay reachable in a short window', () => {
         mockUseAuthSession.mockReturnValue(signedOutSession())
         render(<SignInSurface />)
         expectScrollableFrame()
+    })
+})
+
+describe('AuthGate new look', () => {
+    beforeEach(() => { window.localStorage.removeItem('di.look'); resetLookMemory() })
+    afterEach(() => { mockUseAuthSession.mockReset(); mockAppNavigate.mockReset() })
+
+    it('a mistyped address is one sentence, one door to the front page, and quiet links', async () => {
+        mockUseAuthSession.mockReturnValue(localSession())
+        render(<AuthGate requiredSpaceId="ghost">editor</AuthGate>)
+        const line = await screen.findByTestId('closed-door-uniform')
+        expect(line.textContent).toMatch(/Nothing is open at “ghost”\. There is no space with that address\./)
+        expect(screen.getByTestId('not-found-simple')).toBeInTheDocument()
+        const link = (name) => screen.getByText(name).closest('a')
+        expect(link('Go to the front page')).toHaveAttribute('href', '/')
+        expect(link('spaces')).toHaveAttribute('href', '/spaces')
+        expect(link('help')).toHaveAttribute('href', '/wiki')
+        expect(screen.queryByText('See spaces')).not.toBeInTheDocument()
+        fireEvent.click(link('spaces'))
+        expect(mockAppNavigate).toHaveBeenCalledWith('/spaces')
     })
 })

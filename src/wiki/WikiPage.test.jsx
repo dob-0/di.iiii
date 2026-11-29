@@ -139,12 +139,26 @@ describe('WikiPage backdrop (F138)', () => {
 })
 
 describe('WikiPage bar keeps the project', () => {
+    // The Studio strip (SurfaceBar) is the classic look's bar (2026-11-29).
+    beforeEach(() => { localStorage.setItem('di.look', 'classic'); resetLookMemory() })
+    afterEach(() => { localStorage.removeItem('di.look'); resetLookMemory() })
+
     it('the bar links go back to the last visited project', () => {
         window.sessionStorage.setItem('dii.lastProject', JSON.stringify({ space: 'lab', project: 'show' }))
         const { container } = render(<WikiPage />)
         const nodes = [...container.querySelectorAll('.sbar-link')].find((a) => a.textContent === 'Nodes')
         expect(nodes?.getAttribute('href')).toContain('show')
         window.sessionStorage.clear()
+    })
+
+    it('the new look shows the one public bar (Spaces, Wiki) instead of the Studio strip', () => {
+        localStorage.removeItem('di.look'); resetLookMemory()
+        const { container } = render(<WikiPage />)
+        const bar = container.querySelector('nav.di-site-bar')
+        expect(bar).toBeTruthy()
+        expect(container.querySelector('.sbar-link')).toBeNull()
+        const wiki = [...bar.querySelectorAll('a')].find((a) => a.textContent === 'Wiki')
+        expect(wiki?.getAttribute('aria-current')).toBe('page')
     })
 })
 
