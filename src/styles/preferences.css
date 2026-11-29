@@ -174,13 +174,15 @@
 }
 
 /* "Look: New · Classic" (src/components/LookSwitch.jsx): one row of two
-   segments, the current one lit. Its own full row in the action block. */
+   segments, the current one lit. One item in the action row, never wider than
+   itself: the action row is nowrap from 2421 on, so a 100% basis squeezed
+   "Back to the space" onto two lines at 1536 px (review-1 SHOULD-8). */
 .look-switch {
     display: flex;
     align-items: center;
     gap: 0;
-    flex-basis: 100%;
-    justify-content: flex-end;
+    flex: 0 0 auto;
+    white-space: nowrap;
 }
 
 .look-switch-label {
@@ -604,8 +606,9 @@
     border-radius: 0;
     border: 1px solid rgba(var(--di-white-rgb), 0.92);
     background: var(--preferences-preview-dot-color);
-    filter: drop-shadow(0 0 8px var(--preferences-preview-dot-color));
 }
+/* the glow is the old look only (review-1 SHOULD-5: the new look is flat) */
+:root[data-look="classic"] .preferences-preview-dot-core { filter: drop-shadow(0 0 8px var(--preferences-preview-dot-color)); }
 
 .preferences-preview-dot.is-selected .preferences-preview-dot-core {
     width: 14px;
@@ -2424,9 +2427,11 @@ button.monitor-chat:focus-visible, button.monitor-ask:focus-visible { outline: 1
 @media (max-width: 760px) {
     .preferences-topbar-metrics { flex-basis: auto; }
     .preferences-topbar-actions { margin-left: 0; flex-wrap: wrap; }
-    /* The Look row (2026-11-29): on a phone the actions take the full row, so "Classic" is never cut at the edge. */
+    /* The Look row (2026-11-29): on a phone the actions take the full row, so "Classic" is never cut at the edge.
+       Both looks: scoped to the new look only, classic cut "Refresh" at 390 px (measured, review-1 SHOULD-8).
+       The Look row takes its own line, so "Back to the space · Refresh" sit on one line below it, as before the row. */
     .preferences-topbar-actions { flex-basis: 100%; min-width: 0; }
-    .look-switch { justify-content: flex-start; }
+    .look-switch { flex-basis: 100%; }
 }
 /* Monitor bar (11-24): the title stays one line, and below 1800px the tabs take their own full row instead of
    wrapping into two short rows between the title and the actions (SHARED sat alone on a second line at 1536px). */

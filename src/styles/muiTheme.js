@@ -1,4 +1,6 @@
-import { createTheme } from '@mui/material'
+import { createElement } from 'react'
+import { ThemeProvider, createTheme } from '@mui/material'
+import { useLookInEffect } from './look.js'
 
 // MUI ships its own typography (Roboto) through emotion, which outranks plain
 // stylesheet rules — so surfaces that render MUI components without a
@@ -122,8 +124,8 @@ export const diThemeNew = createTheme(newOptions)
 
 // MUI cannot read the CSS look (it takes literal colours), so it reads the same
 // attribute the inline script in src/index.html set before this module loaded.
-// A look switched live from Preferences reaches MUI's few parts (menu shadows,
-// the chat notice) on the next load; the CSS look switches at once.
+// diTheme is the look at load; DiThemeProvider below follows a live switch
+// (review-1 SHOULD-3), so menus, dialogs and the notice change with the CSS.
 export function themeForLook(look) {
     return look === 'classic' ? diThemeClassic : diThemeNew
 }
@@ -137,3 +139,8 @@ const lookAtLoad = (() => {
 export const diTheme = themeForLook(lookAtLoad)
 
 export default diTheme
+
+// The house MUI theme for the look in effect, switched live with the Look row.
+export function DiThemeProvider({ children }) {
+    return createElement(ThemeProvider, { theme: themeForLook(useLookInEffect()) }, children)
+}

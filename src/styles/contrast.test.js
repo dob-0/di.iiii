@@ -264,4 +264,11 @@ describe('contrast pairs from the 2026-10-01 audit', () => {
     it('--ui-border, the edge of a control, is at least 3:1 on black', () => {
         expect(tokenOnBlack('--ui-border')).toBeGreaterThanOrEqual(3)
     })
+
+    // review-1 MUST-1: the Projection desk's clip slots and splitter were drawn in
+    // --ui-divider (#1f1f1f, 1.15:1 on #111114). They now draw in --ui-edge.
+    it('--ui-edge, a desk edge that carries meaning, is at least 3:1 on the desk ground #111114', () => {
+        const ground = colour('#111114')
+        expect(ratio(over(colour('var(--ui-edge)'), ground), ground)).toBeGreaterThanOrEqual(3)
+    })
 })
