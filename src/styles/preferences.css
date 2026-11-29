@@ -2424,6 +2424,9 @@ button.monitor-chat:focus-visible, button.monitor-ask:focus-visible { outline: 1
 @media (max-width: 760px) {
     .preferences-topbar-metrics { flex-basis: auto; }
     .preferences-topbar-actions { margin-left: 0; flex-wrap: wrap; }
+    /* The Look row (2026-11-29): on a phone the actions take the full row, so "Classic" is never cut at the edge. */
+    .preferences-topbar-actions { flex-basis: 100%; min-width: 0; }
+    .look-switch { justify-content: flex-start; }
 }
 /* Monitor bar (11-24): the title stays one line, and below 1800px the tabs take their own full row instead of
    wrapping into two short rows between the title and the actions (SHARED sat alone on a second line at 1536px). */
