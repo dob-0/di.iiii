@@ -176,14 +176,18 @@ const sharedSheets = () => {
         }
     }
     walk('styles')
+    // review-1 SHOULD-5: the two shared sheets outside src/styles
+    out.push('ViewPanel.css', 'PresentationCanvas.css')
     return out
 }
 
 describe('the new look is flat in every shared stylesheet', () => {
     it.each(sharedSheets())('%s: no drop shadow, gradient or blur once its tokens resolve', (rel) => {
+        // a rule scoped to :root[data-look="classic"] is the old look, kept on purpose
         const css = read(rel).replace(/\/\*[\s\S]*?\*\//g, '')
+            .replace(/:root\[data-look="classic"\][^{]*\{[^}]*\}/g, '')
         const bad = []
-        for (const m of css.matchAll(/(?:^|[\s;{])(box-shadow|backdrop-filter|-webkit-backdrop-filter|background(?:-image)?)\s*:\s*([^;]+);/g)) {
+        for (const m of css.matchAll(/(?:^|[\s;{])(box-shadow|text-shadow|filter|backdrop-filter|-webkit-backdrop-filter|background(?:-image)?)\s*:\s*([^;]+);/g)) {
             const prop = m[1]
             const value = resolveNew(m[2].trim())
             if (/^(?:box-shadow)$/.test(prop)) {
@@ -192,8 +196,11 @@ describe('the new look is flat in every shared stylesheet', () => {
                 const layers = value.split(/,(?![^(]*\))/).map((s) => s.trim())
                 const isLine = value === 'none' || layers.every((l) => /^inset\b/.test(l) || /^0 0 0 (?:0|\d+px)\b/.test(l))
                 if (!isLine) bad.push(`${prop}: ${value}`)
-            } else if (/backdrop-filter/.test(prop)) {
+            } else if (/backdrop-filter/.test(prop) || prop === 'text-shadow') {
                 if (value !== 'none') bad.push(`${prop}: ${value}`)
+            } else if (prop === 'filter') {
+                // a glow or a blur is an effect; grayscale, brightness, invert are not
+                if (/drop-shadow|blur\(/.test(value)) bad.push(`${prop}: ${value}`)
             } else if (/gradient\(/.test(value) && !/transparent\)?$|, transparent\)|rgba\(var\(--di-cyan-rgb\), 0\)/.test(value)) {
                 // the one gradient kept: a moving sweep on a busy bar (transparent ends), a state, not a fill
                 bad.push(`${prop}: ${value}`)
