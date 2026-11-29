@@ -11,8 +11,6 @@ describe('the public wiki', () => {
         expect(WIKI_ARTICLES.map((a) => a.id)).not.toContain('monitor-board')
     })
 
-    it('names none of our own machines', () => {
-        const text = JSON.stringify(WIKI_ARTICLES)
-        for (const name of ['aylmo', 'di-work', 'di-server', 'r-di', 'di-prod']) expect(text).not.toContain(name)
-    })
+    // Machine names are kept out by the layer guard (scripts/check-layers.mjs, its list is a CI secret):
+    // naming them here would put them in the public repo.
 })
