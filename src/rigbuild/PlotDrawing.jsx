@@ -29,7 +29,7 @@ const EMPTY = new Set()
 // (--plot-*, set in plot.css: dark on screen, the same paper values in classic and @media print)
 // with the paper value as its fallback.
 // text: SVG's own default fill (black), set on the drawing's root so unfilled labels follow the ink on screen.
-export const PAPER_INK = { text: '#000', ink: '#111', paper: '#fff', paper2: '#f4f4f2', select: '#e6e6e6', line1: '#333', line2: '#444', line3: '#555', line4: '#6d6d6d', line5: '#777', line5b: '#7a7a7a', line6: '#8c8c8c', line7: '#999', line7b: '#9a9a9a' }
+export const PAPER_INK = { text: '#000', ink: '#111', paper: '#fff', paper2: '#f4f4f2', select: '#e6e6e6', selectEdge: '#111', line1: '#333', line2: '#444', line3: '#555', line4: '#6d6d6d', line5: '#777', line5b: '#7a7a7a', line6: '#8c8c8c', line7: '#999', line7b: '#9a9a9a' }
 export const SCREEN_INK = Object.fromEntries(Object.entries(PAPER_INK).map(([k, v]) => [k, `var(--plot-${k}, ${v})`]))
 export const PlotInk = createContext(PAPER_INK)
 
@@ -363,7 +363,7 @@ export default function PlotDrawing({ model, u, sizes: s = SCREEN_SIZES, view, s
                 const text = s.small * u
                 return (
                     <g key={l.id} data-id={l.id} className="rigplot-lamp">
-                        {sel ? <circle cx={x} cy={z} r={r0 * 1.75} fill={C.select} stroke={C.ink} strokeWidth={u * s.stroke * 1.4} /> : null}
+                        {sel ? <circle cx={x} cy={z} r={r0 * 1.75} fill={C.select} stroke={C.selectEdge || C.ink} strokeWidth={u * s.stroke * 1.4} /> : null}
                         <path
                             d={shapePath(shape.shape, x, z, r0)}
                             fill={isFilledShape(shape.shape) ? C.ink : C.paper}

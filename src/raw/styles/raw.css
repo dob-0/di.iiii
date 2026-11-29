@@ -5912,6 +5912,23 @@
     background: var(--di-surface);
 }
 
+/* New look (2026-11-29): the bar's "Windows" menu is a word like the bar's links (it was the
+   browser's grey filled button), and the empty canvas's offer is a cyan line, not a filled block.
+   Scoped to the new look, so classic keeps every old value untouched. */
+:root:not([data-look="classic"]) .raw-windows-button {
+    -webkit-appearance: none;
+    appearance: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+}
+:root:not([data-look="classic"]) .raw-windows-button[aria-expanded="true"] { color: var(--di-cyan); }
+:root:not([data-look="classic"]) .raw-empty-state { background: transparent; }
+:root:not([data-look="classic"]) .raw-empty-state button { background: transparent; border-color: var(--di-cyan); }
+:root:not([data-look="classic"]) .raw-empty-state button:hover { background: var(--di-cyan-wash); }
+
 /* ── classic look (data-look="classic"): the old values, kept exactly ── */
 :root[data-look="classic"] .raw-node-palette {
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.9);

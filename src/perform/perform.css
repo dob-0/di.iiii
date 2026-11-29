@@ -934,6 +934,30 @@ body:has(.perform-shell) .tree-chip {
     text-transform: none;
 }
 
+/* The empty deck window: its one first action ("Add a deck") is the strongest thing in it, in
+   the middle, a filled cyan button; "No deck" is the quiet line above it. Classic keeps the corner. */
+:root:not([data-look="classic"]) .perform-shell .perform-pane--first {
+    flex: 1 1 auto;
+    min-height: 100%;
+    justify-content: center;
+    align-items: center;
+    gap: var(--di-space-3);
+    text-align: center;
+}
+:root:not([data-look="classic"]) .perform-shell .raw-window-body .perform-action--first:not(:disabled) {
+    align-self: center;
+    min-height: 48px;
+    padding: 0 var(--di-space-6);
+    border: 1px solid var(--di-cyan);
+    background: var(--di-cyan);
+    color: var(--di-black);
+    font-family: var(--di-sans);
+    font-size: var(--di-text-3);
+    font-weight: 600;
+}
+:root:not([data-look="classic"]) .perform-shell .raw-window-body .perform-action--first:not(:disabled):hover { background: var(--di-ink); border-color: var(--di-ink); }
+:root[data-look="classic"] .perform-look-new-only { display: none; }
+
 /* --- classic: Perform exactly as it was (mono capitals, dashed empty slots, no state marks) --- */
 :root[data-look="classic"] .perform-strip-button { font-family: inherit; text-transform: uppercase; letter-spacing: 0.08em; }
 :root[data-look="classic"] .perform-shell .raw-window-header h3 { font-family: var(--di-mono); letter-spacing: 0.14em; text-transform: uppercase; }

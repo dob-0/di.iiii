@@ -76,9 +76,10 @@ function DeckWindow({ ctx }) {
     const deck = firstOfType(ctx.document.nodes, 'vj.deck')
     if (!deck) {
         return (
-            <div className="perform-pane">
+            <div className="perform-pane perform-pane--first">
                 <Status title="A deck is a clip grid: layers of clips, blend, opacity and a master, played by tapping. Its picture goes to a Picture Out and onto the wall.">No deck</Status>
-                <button type="button" className="perform-action" onClick={ctx.onAddDeck} disabled={!ctx.onAddDeck} aria-label="Add a VJ deck">Add deck</button>
+                {/* The one first action (new look: the large cyan button in the middle; classic: as it was). */}
+                <button type="button" className="perform-action perform-action--first" onClick={ctx.onAddDeck} disabled={!ctx.onAddDeck} aria-label="Add a VJ deck">Add<span className="perform-look-new-only"> a</span> deck</button>
             </div>
         )
     }

@@ -15,6 +15,7 @@
     --sheet-ctl: 1px solid var(--ui-border);
     --sheet-ctl-strong: 1px solid var(--ui-border);
     --sheet-dash: var(--di-front-dim);
+    --sheet-dash-style: solid; /* an empty box is a plain hairline; dashed is kept for classic and print */
     --sheet-on-bg: transparent;
     --sheet-on-ink: var(--di-cyan);
     --sheet-on-line: var(--di-cyan);
@@ -29,6 +30,7 @@
     --plot-paper: var(--di-black);
     --plot-paper2: var(--di-surface-2);
     --plot-select: rgba(var(--di-cyan-rgb), 0.18);
+    --plot-selectEdge: var(--di-cyan); /* the chosen lamp's ring: the accent, so it never reads like a conflict box */
     --plot-line1: var(--di-front-sub);
     --plot-line2: rgba(var(--di-white-rgb), 0.72);
     --plot-line3: rgba(var(--di-white-rgb), 0.62);
@@ -70,7 +72,7 @@
 .rigplot-plan.is-placing .rigplot-svg { cursor: crosshair; }
 .rigplot-lamp { cursor: pointer; }
 .rigplot-loading, .rigplot-banner { position: absolute; left: 12px; top: 10px; margin: 0; font: 12px var(--di-mono, monospace); color: var(--soft); background: var(--paper); padding: 4px 6px; max-width: calc(100% - 24px); }
-.rigplot-banner { border: 1px dashed var(--sheet-dash); color: var(--ink); }
+.rigplot-banner { border: 1px var(--sheet-dash-style, dashed) var(--sheet-dash); color: var(--ink); }
 .rigplot-scalebar { position: absolute; right: 12px; bottom: 10px; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink); background: var(--sheet-veil); padding: 2px 4px; pointer-events: none; }
 .rigplot-scalebar span { display: inline-block; height: 5px; border: var(--sheet-line-w) solid var(--ink); border-top: 0; }
 .rigplot-status { display: flex; gap: 16px; flex-wrap: wrap; align-items: baseline; min-height: 34px; padding: 8px 2px; font-size: 12px; color: var(--ink); }
@@ -159,7 +161,7 @@
 }
 
 /* A read-only rig page's one line (ViewOnlyLine.jsx, rigToolAccess.js). */
-.rigplot-viewonly { margin: 0; padding: 6px 12px; font-size: 12px; color: var(--ink); background: var(--paper); border-bottom: 1px dashed var(--sheet-dash); }
+.rigplot-viewonly { margin: 0; padding: 6px 12px; font-size: 12px; color: var(--ink); background: var(--paper); border-bottom: 1px var(--sheet-dash-style, dashed) var(--sheet-dash); }
 .rigplot-viewonly a { color: inherit; text-decoration: underline; }
 .rigplot-title__grid .rigplot-title__wide { grid-column: 1 / -1; border-right: 0; }
 .rigplot-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
@@ -197,6 +199,7 @@
     --sheet-ctl: 1px solid var(--ink);
     --sheet-ctl-strong: 1.5px solid var(--ink);
     --sheet-dash: var(--ink);
+    --sheet-dash-style: dashed;
     --sheet-on-bg: var(--ink);
     --sheet-on-ink: var(--paper);
     --sheet-on-line: var(--ink);
@@ -210,6 +213,7 @@
     --plot-paper: #fff;
     --plot-paper2: #f4f4f2;
     --plot-select: #e6e6e6;
+    --plot-selectEdge: #111;
     --plot-line1: #333;
     --plot-line2: #444;
     --plot-line3: #555;
@@ -236,6 +240,7 @@
     --sheet-ctl: 1px solid var(--ink);
     --sheet-ctl-strong: 1.5px solid var(--ink);
     --sheet-dash: var(--ink);
+    --sheet-dash-style: dashed;
     --sheet-on-bg: var(--ink);
     --sheet-on-ink: var(--paper);
     --sheet-on-line: var(--ink);
@@ -249,6 +254,7 @@
     --plot-paper: #fff;
     --plot-paper2: #f4f4f2;
     --plot-select: #e6e6e6;
+    --plot-selectEdge: #111;
     --plot-line1: #333;
     --plot-line2: #444;
     --plot-line3: #555;
