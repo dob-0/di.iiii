@@ -151,8 +151,8 @@ describe('diffSnapshots: the agents of every machine', () => {
     })
 
     it('an IP address is one name: two machines known by address that swap places are a change of the list', () => {
-        const before = snap([row('100.107.177.72', 'i1', 'one')], [home, { host: '100.107.177.72', state: 'ok' }, { host: '100.64.0.9', state: 'stale' }])
-        const after = snap([row('100.64.0.9', 'i2', 'two')], [home, { host: '100.107.177.72', state: 'stale' }, { host: '100.64.0.9', state: 'ok' }])
+        const before = snap([row('100.64.0.7', 'i1', 'one')], [home, { host: '100.64.0.7', state: 'ok' }, { host: '100.64.0.9', state: 'stale' }])
+        const after = snap([row('100.64.0.9', 'i2', 'two')], [home, { host: '100.64.0.7', state: 'stale' }, { host: '100.64.0.9', state: 'ok' }])
         expect(said(before, after)).toEqual([])
     })
 

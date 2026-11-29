@@ -851,11 +851,11 @@ describe('hub snapshot', () => {
 
     it('an IP address is one name, not a first word and a rest: two machines known by their address are two machines', async () => {
       const { hub, reports } = make()
-      reports.put({ host: '100.107.177.72', panels: { agents: theirs([agent('ip-1')]) } })
+      reports.put({ host: '100.64.0.7', panels: { agents: theirs([agent('ip-1')]) } })
       reports.put({ host: '100.64.0.9', panels: { agents: theirs([agent('ip-2')]) } })
       const a = (await hub.getSnapshot()).panels.agents
-      expect(a.machines.map((m) => m.host)).toEqual(['studio', '100.107.177.72', '100.64.0.9'])
-      expect(a.rows.map((r) => [r.machine, r.sessionId])).toEqual([['studio', 'own-1'], ['100.107.177.72', 'ip-1'], ['100.64.0.9', 'ip-2']])
+      expect(a.machines.map((m) => m.host)).toEqual(['studio', '100.64.0.7', '100.64.0.9'])
+      expect(a.rows.map((r) => [r.machine, r.sessionId])).toEqual([['studio', 'own-1'], ['100.64.0.7', 'ip-1'], ['100.64.0.9', 'ip-2']])
     })
 
     it('the reason a machine\'s list could not be read is cut at 200 characters', async () => {
