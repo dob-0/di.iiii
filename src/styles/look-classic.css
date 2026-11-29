@@ -24,6 +24,7 @@
     --ui-surface-highlight: var(--di-cyan-wash);
     --ui-border: rgba(77, 249, 255, 0.42);
     --ui-divider: var(--di-cyan-border);
+    --ui-edge: var(--di-cyan-border);
 
     /* base.css: the scrollbar */
     --di-scroll-thumb: rgba(77, 249, 255, 0.35);

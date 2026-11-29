@@ -45,7 +45,7 @@
 }
 /* ModeMark's tier chip sits at the bottom-left, under the Output monitor. */
 .map-monitor:last-child .map-monitor-body { padding-bottom: calc(var(--di-space-6) + env(safe-area-inset-bottom, 0px)); }
-.map-monitor-holder { position: relative; flex: 0 0 auto; outline: 1px solid var(--ui-divider); overflow: hidden; }
+.map-monitor-holder { position: relative; flex: 0 0 auto; outline: 1px solid var(--ui-edge); overflow: hidden; }
 .map-monitor.is-over .map-monitor-holder { outline: 2px dashed var(--ui-accent); }
 .map-monitor-holder .map-reference { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
 .map-live-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: var(--ui-accent); }
@@ -92,7 +92,7 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
-    border: 1px solid var(--ui-divider);
+    border: 1px solid var(--ui-edge);
     background: var(--ui-surface-raised);
     color: var(--ui-text-primary);
 }
@@ -145,7 +145,7 @@
 .map-clip-name.is-static { cursor: default; }
 .map-clip-name.is-static:hover { background: none; }
 .map-clip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.map-clip-name kbd { flex: 0 0 auto; font-family: var(--di-mono); font-size: var(--di-text-1); color: var(--ui-text-muted); border: 1px solid var(--ui-divider); padding: 0 4px; }
+.map-clip-name kbd { flex: 0 0 auto; font-family: var(--di-mono); font-size: var(--di-text-1); color: var(--ui-text-muted); border: 1px solid var(--ui-edge); padding: 0 4px; }
 .map-clip.is-playing .map-clip-name kbd { color: var(--ui-accent); border-color: var(--ui-accent); }
 
 /* --- tabs (shared) --------------------------------------------------------- */
@@ -180,7 +180,7 @@
    A 6px track with a hairline down its middle; it lights up under the
    pointer and while dragged. */
 .map-split { position: relative; z-index: 1; background: var(--ui-surface); touch-action: none; }
-.map-split::after { content: ''; position: absolute; background: var(--ui-divider); }
+.map-split::after { content: ''; position: absolute; background: var(--ui-edge); }
 .map-split-x { cursor: col-resize; }
 .map-split-x::after { top: 0; bottom: 0; left: 50%; width: 1px; transform: translateX(-50%); }
 .map-split-y { cursor: row-resize; }
@@ -214,7 +214,7 @@
 .map-fx-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 220px; }
 .map-fx-main { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--di-space-2); padding: var(--di-space-2); }
 .map-fx-side { min-height: 0; overflow-y: auto; padding: var(--di-space-2); border-left: 1px solid var(--ui-divider); }
-.map-fx-source { padding: var(--di-space-2); border: 1px solid var(--ui-divider); background: var(--ui-surface-raised); }
+.map-fx-source { padding: var(--di-space-2); border: 1px solid var(--ui-edge); background: var(--ui-surface-raised); }
 .map-fx-source .map-visual-inspector > .map-panel-head { display: none; }
 
 /* --- the chain: cards one under another, in the order they run ---------------
@@ -228,7 +228,7 @@
 .map-fx-main-drop > span { position: absolute; top: 0; right: 0; padding: 4px 10px; background: var(--ui-accent); color: var(--di-black); font-size: var(--di-text-2); font-weight: 500; white-space: nowrap; }
 
 .map-fx-stack { display: flex; flex-direction: column; gap: 6px; }
-.map-fx-drop { margin: 0; padding: 10px var(--di-space-2); border: 1px dashed var(--ui-divider); color: var(--ui-text-muted); font-size: var(--di-text-2); text-align: center; }
+.map-fx-drop { margin: 0; padding: 10px var(--di-space-2); border: 1px dashed var(--ui-edge); color: var(--ui-text-muted); font-size: var(--di-text-2); text-align: center; }
 .map-fx-drop.is-over { border-color: var(--ui-accent); border-style: solid; color: var(--ui-accent); background: rgba(var(--di-cyan-rgb), 0.08); }
 
 .map-fx-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }

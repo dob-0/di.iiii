@@ -259,6 +259,10 @@
     --ui-border: rgba(255, 255, 255, 0.42);
     --ui-border-strong: var(--di-cyan);
     --ui-divider: var(--di-front-rule);
+    /* an edge that carries meaning on a desk (a clip slot, a drag handle, a drop
+       zone): not the quiet rule — it must hold 3:1 (SC 1.4.11). Review-1 MUST-1:
+       #1f1f1f on #111114 was 1.15:1. White .42 on #111114 = 4.1:1. */
+    --ui-edge: var(--ui-border);
     --ui-shadow: none;
     --ui-text-primary: var(--di-text);
     --ui-text-muted: var(--di-text-muted);
