@@ -220,11 +220,13 @@ describe('landing promises: the premises the new sentences stand on', () => {
 
     it('a phone gets the scene only when the door is pressed (wiki: guest-and-sandbox-modes)', () => {
         // Seen 2026-10-26 at 390 px: the hero is a plain page, no rings, no grid.
-        // The door mounts the scene at rest only above 520 px, and on a press it
-        // loads the chunk and flies anyway.
+        // Since 2026-11-29 the front page mounts the scene at rest only above
+        // 700 px (the classic page: 520 px), a phone gets a still picture, and on
+        // a press the door loads the chunk and flies anyway.
         const door = read('src/landing/LandingPage.jsx')
-        expect(door).toContain("window.matchMedia?.('(max-width: 520px)').matches")
-        expect(door).toContain('const showBackground = entered || flightArmed || (heroInView && !isSmallScreen && landingBackdropOn())')
+        expect(door).toContain("classic ? '(max-width: 520px)' : `(max-width: ${SIGNATURE_PHONE_MAX}px)`")
+        expect(door).toContain('const SIGNATURE_PHONE_MAX = 700')
+        expect(door).toContain('const showBackground = entered || flightArmed || (heroInView && !isSmallScreen && backdropOn)')
     })
 
     it('a public space opens with no live project (wiki: publishing)', () => {

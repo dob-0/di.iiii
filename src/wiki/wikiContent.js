@@ -136,7 +136,7 @@ export const WIKI_ARTICLES = [
         title: 'Spaces & projects',
         summary: 'How di.iiii is organized: a space is a place that is yours, and a project is one thing you make inside it.',
         body: [
-            'On the Spaces page a card without a picture shows a calm still with the space’s name and its one line. Press the picture and the scene opens right there, in one step. The wiki, the help pages and the front page are flat; on the front page the door “Step inside” brings the scene. To see the moving scene anyway, add ?scene=1 to the address; to have the cards draw a live picture each, add ?previews=live to /spaces.',
+            'On the Spaces page a card without a picture shows a calm still with the space’s name and its one line. Press the picture and the scene opens right there, in one step. The wiki and the help pages are flat. The front page stands in the moving scene on a wide screen and shows a still of it on a phone or when your system asks for less motion (add ?scene=0 for the still); its door “Step inside” walks into the scene, and under it is the index of spaces, each with its address. The front page as it was before 29 November 2026 is still at /?landing=classic. To see the moving scene on the wiki anyway, add ?scene=1 to the address; to have the cards draw a live picture each, add ?previews=live to /spaces.',
             'A space is a place that is yours: an address, a guest list, and everything in it — projects, uploaded files, collaborators, and the rules about who gets in.',
             'A project is one thing you make inside a space. A space can hold many projects, and one of them can be marked as the space’s published (live) project.',
             'The address of a project always begins with its space. The editor addresses put the tool first for historical reasons, which is why the shortcut below exists — it is the one that reads the way the product is actually arranged:',
@@ -153,7 +153,7 @@ export const WIKI_ARTICLES = [
             'A wrong address says so. A project name that is not in the space opens a card that says “There is no project called … in the space …”, naming the space, with a button to what is in the space; it never opens some other project under the wrong address. An address with no space behind it says “We could not find …”, and every such card has the same three ways out: Go to the front page, See spaces, Get help. A space with nothing in it says “Nothing here yet.”; a visitor also reads “The owner has not shown anything.”, and the owner reads the way to make the first project instead. If a page stops working while it draws, it says so, and the technical detail for whoever helps you sits under Details for helpers.'
         ],
         tags: ['spaces', 'projects', 'basics', 'contents'],
-        updated: '2026-10-29'
+        updated: '2026-11-29'
     },
     {
         id: 'everything-in-a-space',
