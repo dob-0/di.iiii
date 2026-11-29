@@ -3,12 +3,15 @@
 // drawn only for a real https address this machine answers on, and every
 // other state says why in words and names the setting or command.
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { LOOK_STORAGE_KEY, resetLookMemory } from '../styles/look.js'
 
 vi.mock('../studio/components/SpaceHub.jsx', () => ({ default: () => <div data-testid="space-hub" /> }))
 vi.mock('../services/serverSpaces.js', () => ({ listServerSpaces: () => Promise.resolve([]) }))
 const apiFetch = vi.hoisted(() => vi.fn())
-vi.mock('../services/apiClient.js', () => ({ apiFetch }))
+vi.mock('../services/apiClient.js', () => ({ apiFetch, logoutApiSession: () => Promise.resolve() }))
+// The new look's one bar (SiteBar) asks who is here; no server in this test.
+vi.mock('../hooks/useAuthSession.js', () => ({ default: () => ({ authenticated: false, type: null }), announceSessionChanged: () => {} }))
 
 import GuestAddressPanel from './GuestAddressPanel.jsx'
 import LocalHome from './LocalHome.jsx'
@@ -88,8 +91,18 @@ describe('GuestAddressPanel', () => {
     })
 })
 
-describe('LocalHome: the door to the panel', () => {
+const pickLook = (look) => {
+    try { if (look) localStorage.setItem(LOOK_STORAGE_KEY, look); else localStorage.removeItem(LOOK_STORAGE_KEY) } catch { /* none */ }
+    resetLookMemory()
+}
+afterEach(() => pickLook(null))
+
+// The Wifi door is the same button in both looks: classic's .lh-bar, the new
+// look's one shared bar (review-2 S9).
+describe.each([['classic'], ['new']])('LocalHome (%s look): the door to the panel', (look) => {
+    const setLook = () => pickLook(look === 'classic' ? 'classic' : null)
     it('closed at first; the bar button opens and closes it', async () => {
+        setLook()
         apiFetch.mockResolvedValue({ guest: READY })
         render(<LocalHome />)
         const door = screen.getByRole('button', { name: /^Wifi$/ })
@@ -103,6 +116,7 @@ describe('LocalHome: the door to the panel', () => {
     })
 
     it('#join opens it straight away', async () => {
+        setLook()
         apiFetch.mockResolvedValue({ guest: READY })
         window.history.replaceState(null, '', '/#join')
         try {
@@ -111,5 +125,26 @@ describe('LocalHome: the door to the panel', () => {
         } finally {
             window.history.replaceState(null, '', '/')
         }
+    })
+})
+
+describe('LocalHome: one bar', () => {
+    it('new look: ONE bar (the shared one) carries the machine and its doors; no .lh-bar', () => {
+        pickLook(null)
+        apiFetch.mockResolvedValue({ guest: READY })
+        const { container } = render(<LocalHome />)
+        expect(container.querySelectorAll('nav.di-site-bar')).toHaveLength(1)
+        expect(container.querySelector('.lh-bar')).toBeNull()
+        expect(container.querySelector('.di-site-meta').textContent).toContain('on this machine')
+        const words = [...container.querySelectorAll('nav.di-site-bar .di-site-right > *')].map((n) => n.textContent)
+        expect(words).toEqual(['Wifi', 'Tools', 'Studio', 'Nodes', 'Wiki', 'Join', 'What is di.iiii?', 'Sign in'])
+    })
+
+    it('classic: the old .lh-bar exactly, no shared bar', () => {
+        pickLook('classic')
+        apiFetch.mockResolvedValue({ guest: READY })
+        const { container } = render(<LocalHome />)
+        expect(container.querySelector('.lh-bar')).toBeTruthy()
+        expect(container.querySelector('nav.di-site-bar')).toBeNull()
     })
 })

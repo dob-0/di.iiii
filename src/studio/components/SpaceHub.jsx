@@ -369,7 +369,7 @@ function SpaceCardLive({ doorPath, label, onRelease }) {
 const OPEN_SPACE_HINT = 'everyone builds here, together'
 const SANDBOX_HINT = 'private scratch — only you see it'
 
-export default function SpaceHub() {
+export default function SpaceHub({ siteBar = true } = {}) {
     // /spaces — the reserved address itself, not any one space's name.
     useDocumentTitle('Spaces — di.iiii')
     const { authenticated, type, role, canCreateSpace, ownedSpaceCount, spaceLimit, spaces: sessionScopes, openSpaceId, sandboxSpaceId } = useAuthSession()
@@ -418,7 +418,8 @@ export default function SpaceHub() {
     // The new look (2026-11-29) opens on the list, drawn as the front page's row
     // index; Grid and Map stay as modes, and the classic look keeps the grid.
     const { look } = useLookPreference()
-    const defaultView = look === 'classic' ? 'grid' : 'list'
+    const classicLook = look === 'classic'
+    const defaultView = classicLook ? 'grid' : 'list'
     const [viewMode, setViewMode] = useState(() => {
         try {
             const saved = localStorage.getItem('di_spaces_view')
@@ -1364,12 +1365,16 @@ export default function SpaceHub() {
 
     return (
         <Box component="main" className="studio-shell-root ssh-root">
-            <SiteBar
-                links={<>
-                    <a href="/spaces" className="di-site-link" aria-current="page">Spaces</a>
-                    <a href="/wiki" className="di-site-link">Wiki</a>
-                </>}
-            />
+            {/* A page that already drew the one bar (a local install's front page)
+                passes siteBar={false}, so the bar is never doubled (review-2 S9). */}
+            {siteBar && (
+                <SiteBar
+                    links={<>
+                        <a href="/spaces" className="di-site-link" aria-current="page">Spaces</a>
+                        <a href="/wiki" className="di-site-link">Wiki</a>
+                    </>}
+                />
+            )}
             <Container maxWidth="xl" sx={{ py: { xs: 3, md: 4 } }}>
                 <div className="ssh-top-row">
                     <div>
@@ -1622,12 +1627,25 @@ export default function SpaceHub() {
                                             sandbox keeps its word: that is its kind,
                                             not its name. */}
                                         {space.kind === 'sandbox' && <span className="ssh-list-id">sandbox</span>}
+                                        {/* The new look's list is the default view, so it keeps the
+                                            grid's marks as quiet words (review-2 S12). */}
+                                        {!classicLook && space.id === defaultSpaceId && (
+                                            <span className="ssh-list-mark" title="This space is what opens at the site’s own address">front door</span>
+                                        )}
                                     </span>
                                     <span className="ssh-list-project">
                                         {doorTitle
                                             || (space.publishedProjectId
                                                 ? <span className="ssh-list-none">the space itself</span>
                                                 : <span className="ssh-list-none">nothing published</span>)}
+                                        {!classicLook && space.publishedProjectId && !space.isPublic && (
+                                            <span className="ssh-list-warning" role="presentation" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+                                                Not public — visitors will see a login wall, not the project.
+                                                {canManage(space) && (
+                                                    <button type="button" className="ssh-list-word" onClick={e => handleTogglePublic(space, e)}>Make public</button>
+                                                )}
+                                            </span>
+                                        )}
                                     </span>
                                     <span className={`ssh-list-state ssh-list-state--${state}`}>{stateWord}</span>
                                     <span className="ssh-list-acts" role="presentation" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
@@ -1643,6 +1661,11 @@ export default function SpaceHub() {
                                         )}
                                         {space.isPublic && (
                                             <a className="ssh-card-btn" href={buildSpaceDoorPath(space)} onClick={e => e.stopPropagation()}>Live</a>
+                                        )}
+                                        {!classicLook && space.isPublic && (
+                                            <button type="button" className="ssh-card-btn" data-act="copy" onClick={e => handleCopyLiveLink(space, e, 'platform')}>
+                                                {copiedLiveId === space.id ? 'Copied' : 'Copy'}
+                                            </button>
                                         )}
                                     </span>
                                 </div>

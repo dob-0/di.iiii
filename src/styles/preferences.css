@@ -2450,3 +2450,76 @@ button.monitor-chat:focus-visible, button.monitor-ask:focus-visible { outline: 1
 .monitor-name-chip.tone-accent { --pref-tone: var(--di-cyan); }
 .monitor-name-chip-label { fill: var(--di-text); font-size: var(--di-text-3); }
 .monitor-name-chip.is-dim { opacity: 0.3; }
+
+/* ── The admin page in the new look (review-2: "Admin: unchanged … cyan-filled tabs
+   and nested boxed panels"). Black ground, thin rules instead of boxes, no filled
+   selection: the current tab or view is white with a 1px cyan line, the way the
+   spaces view words are. Status colours stay status only. Classic keeps every
+   value above (these rules do not reach data-look="classic"). ── */
+:root:not([data-look="classic"]) .preferences-topbar {
+    padding-left: 0;
+    padding-right: 0;
+    border: 0;
+    border-bottom: 1px solid var(--di-front-rule);
+    background: none;
+}
+:root:not([data-look="classic"]) .preferences-eyebrow { color: var(--di-front-dim); }
+:root:not([data-look="classic"]) .preferences-inline-chip {
+    border-color: var(--di-front-rule);
+    background: none;
+    color: var(--di-front-dim);
+}
+:root:not([data-look="classic"]) .preferences-collapse-toggle { border-color: var(--di-front-rule); background: none; }
+:root:not([data-look="classic"]) .preferences-nav-item.is-active {
+    background: none;
+    border-color: transparent;
+    /* The selection line, inset so it takes no layout; not a shadow. */
+    box-shadow: inset 1px 0 0 var(--di-cyan);
+}
+:root:not([data-look="classic"]) .preferences-nav-item:hover { background: none; }
+:root:not([data-look="classic"]) .preferences-nav-badge { background: none; padding: 0; }
+:root:not([data-look="classic"]) .preferences-nav-group-label {
+    color: var(--di-front-dim);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+}
+:root:not([data-look="classic"]) .preferences-module {
+    padding-left: 0;
+    padding-right: 0;
+    border: 0;
+    border-top: 1px solid var(--di-front-rule);
+    background: none;
+}
+:root:not([data-look="classic"]) .preferences-module-header { border-bottom-color: var(--di-front-rule); }
+:root:not([data-look="classic"]) .monitor-map-views { background: none; gap: var(--di-space-4); }
+:root:not([data-look="classic"]) .monitor-map-view + .monitor-map-view { border-left: 0; }
+:root:not([data-look="classic"]) .monitor-map-view {
+    min-width: 0;
+    padding: 0;
+    background: none;
+    color: var(--di-front-dim);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+}
+:root:not([data-look="classic"]) .monitor-map-view:hover { background: none; color: var(--di-text); }
+:root:not([data-look="classic"]) .monitor-map-view.is-active {
+    background: none;
+    color: var(--di-text);
+    /* The current view's 1px underline, inset; not a shadow. */
+    box-shadow: inset 0 -1px 0 var(--di-cyan);
+}
+:root:not([data-look="classic"]) .monitor-tab { background: none; }
+:root:not([data-look="classic"]) .monitor-tab:hover { background: none; color: var(--di-text); }
+/* The active tab's 1px underline, inset; not a shadow. */
+:root:not([data-look="classic"]) .monitor-tab.is-active { box-shadow: inset 0 -1px 0 var(--di-cyan); }
+:root:not([data-look="classic"]) .monitor-map-stage { border-color: var(--di-front-rule); }
+:root:not([data-look="classic"]) .monitor-map-card { background: var(--di-black); border-color: var(--di-front-rule); }
+:root:not([data-look="classic"]) .preferences-metric-card,
+:root:not([data-look="classic"]) .preferences-status-card,
+:root:not([data-look="classic"]) .preferences-panel-tile,
+:root:not([data-look="classic"]) .preferences-collaborator-card,
+:root:not([data-look="classic"]) .preferences-link-card,
+:root:not([data-look="classic"]) .monitor-version-card {
+    background: none;
+    border-color: var(--di-front-rule);
+}

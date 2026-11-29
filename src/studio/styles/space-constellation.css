@@ -514,3 +514,39 @@
 @media (max-width: 720px) {
     :root:not([data-look="classic"]) .ssh-list-name b { font-size: var(--di-text-6); line-height: 26px; }
 }
+
+/* The new look's list keeps the grid's marks and doors as quiet words (review-2 S12):
+   "front door" beside the name, the not-public warning under what opens (warning
+   colour: it is a state), "Make public" and "Copy" as mono words. New look only;
+   the classic list draws none of these. */
+.ssh-list-mark {
+    display: inline-block;
+    margin-top: var(--di-space-1);
+    color: var(--di-front-dim);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+.ssh-list-warning {
+    display: block;
+    margin-top: var(--di-space-1);
+    color: var(--di-warning);
+    font-size: var(--di-text-2);
+    line-height: 1.4;
+}
+.ssh-list-word {
+    margin-left: var(--di-space-2);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--di-text);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+.ssh-list-word:hover,
+.ssh-list-word:focus-visible { color: var(--di-cyan); }

@@ -151,6 +151,20 @@ describe('WikiPage bar keeps the project', () => {
         window.sessionStorage.clear()
     })
 
+    it('the new look keeps the way back to the last project (review-2 S10)', () => {
+        localStorage.removeItem('di.look'); resetLookMemory()
+        window.sessionStorage.setItem('dii.lastProject', JSON.stringify({ space: 'lab', project: 'show' }))
+        try {
+            const { container } = render(<WikiPage />)
+            const back = container.querySelector('nav.di-site-bar [data-testid="wiki-back-to-project"]')
+            expect(back?.textContent).toBe('Back to show')
+            expect(back?.getAttribute('href')).toContain('show')
+            expect(back?.getAttribute('href')).toContain('lab')
+        } finally {
+            window.sessionStorage.clear()
+        }
+    })
+
     it('the new look shows the one public bar (Spaces, Wiki) instead of the Studio strip', () => {
         localStorage.removeItem('di.look'); resetLookMemory()
         const { container } = render(<WikiPage />)

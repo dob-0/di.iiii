@@ -140,3 +140,100 @@
     :root:not([data-look="classic"]) .di-door-card { padding: var(--di-space-7) var(--di-space-4); }
 }
 :root:not([data-look="classic"]) .di-door-card .di-door-mark { display: none; }
+
+/* "Sign out" is a word in the bar, like the other words (review-2 S8). */
+.di-site-signout {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+/* A local install's front page: the machine's facts and its doors share the one
+   bar (review-2 S9). The facts are dim mono beside the mark. */
+.di-site-left {
+    display: flex;
+    align-items: baseline;
+    gap: var(--di-space-4);
+    min-width: 0;
+}
+
+.di-site-meta {
+    overflow: hidden;
+    color: var(--di-front-dim);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.di-site-bar button.di-site-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+@media (max-width: 1100px) {
+    /* Many words (the local front page): the bar grows a second line rather than
+       pushing a word past the edge. */
+    .di-site-bar--wrap {
+        flex-wrap: wrap;
+        height: auto;
+        min-height: 56px;
+        padding-top: var(--di-space-3);
+        padding-bottom: var(--di-space-3);
+        row-gap: var(--di-space-2);
+    }
+
+    .di-site-bar--wrap .di-site-right { flex-wrap: wrap; row-gap: var(--di-space-2); }
+}
+
+@media (max-width: 700px) {
+    .di-site-meta { display: none; }
+    .di-site-bar--wrap { min-height: 48px; }
+}
+
+/* Door pages: a quiet line about the account, and the inline sign-in as part of
+   the column (review-2 M3). */
+.di-door-note {
+    margin: 0;
+    color: var(--di-front-dim);
+    font-size: var(--di-text-4);
+    line-height: 1.5;
+}
+
+.di-door-word {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--di-text);
+    font: inherit;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.di-door-word:hover,
+.di-door-word:focus-visible { color: var(--di-cyan); }
+
+.di-door-signin {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-3);
+    width: 100%;
+}
+
+.di-door-signin .di-signin-submit,
+.di-door-signin .di-signin-submit.Mui-disabled {
+    min-height: 44px;
+    border-color: var(--di-cyan);
+    border-radius: 0;
+    color: var(--di-text);
+    font-weight: 600;
+}
+
+.di-door-signin .MuiButton-outlined { border-radius: 0; }

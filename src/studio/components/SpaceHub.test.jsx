@@ -1550,6 +1550,51 @@ describe('SpaceHub', () => {
             expect(rowOf('mine')).toBeNull()
         })
 
+        // Review-2 S12: the List is now the first view, so its rows keep the grid's
+        // warning, its Make public / Copy doors and the front-door mark, as quiet words.
+        it('List rows keep "Not public", Make public, Copy and the front-door mark', async () => {
+            getServerConfig.mockResolvedValue({ defaultSpaceId: 'mine' })
+            const writeText = vi.fn(() => Promise.resolve())
+            Object.assign(navigator, { clipboard: { writeText } })
+            listServerSpaces.mockResolvedValue([
+                { id: 'mine', label: 'Mine', isOwner: true, isPublic: true, publishedProjectId: 'p1' },
+                { id: 'drafts', label: 'Drafts', isOwner: true, isPublic: false, publishedProjectId: 'p2' }
+            ])
+            render(<SpaceHub />)
+            await waitFor(() => expect(rowOf('drafts')).toBeTruthy())
+            const drafts = rowOf('drafts')
+            expect(drafts.textContent).toContain('Not public — visitors will see a login wall, not the project.')
+            expect(within(drafts).getByRole('button', { name: 'Make public' })).toBeTruthy()
+            const mine = rowOf('mine')
+            await waitFor(() => expect(mine.textContent).toContain('front door'))
+            expect(mine.textContent).not.toContain('Not public')
+            fireEvent.click(within(mine).getByRole('button', { name: 'Copy' }))
+            await waitFor(() => expect(writeText).toHaveBeenCalled())
+        })
+
+        it('classic list rows stay exactly as before: no new words', async () => {
+            localStorage.setItem('di.look', 'classic')
+            localStorage.setItem('di_spaces_view', 'list')
+            resetLookMemory()
+            getServerConfig.mockResolvedValue({ defaultSpaceId: 'mine' })
+            listServerSpaces.mockResolvedValue([
+                { id: 'mine', label: 'Mine', isOwner: true, isPublic: true, publishedProjectId: 'p1' },
+                { id: 'drafts', label: 'Drafts', isOwner: true, isPublic: false, publishedProjectId: 'p2' }
+            ])
+            render(<SpaceHub />)
+            await waitFor(() => expect(rowOf('drafts')).toBeTruthy())
+            expect(rowOf('drafts').textContent).not.toContain('Not public')
+            expect(rowOf('mine').textContent).not.toContain('front door')
+            expect(within(rowOf('mine')).queryByRole('button', { name: 'Copy' })).toBeNull()
+        })
+
+        it('a page that drew the one bar already (siteBar={false}) gets no second bar', async () => {
+            listServerSpaces.mockResolvedValue(spacesNow())
+            render(<SpaceHub siteBar={false} />)
+            await waitFor(() => expect(rowOf('mine')).toBeTruthy())
+            expect(document.querySelector('nav.di-site-bar')).toBeNull()
+        })
+
         it('classic still opens on the Grid, without the shared bar', async () => {
             localStorage.setItem('di.look', 'classic')
             resetLookMemory()

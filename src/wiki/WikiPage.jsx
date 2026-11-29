@@ -8,6 +8,7 @@ import AskDi from '../askdi/AskDi.jsx'
 import SurfaceBar from '../components/SurfaceBar.jsx'
 import SiteBar from '../components/siteBar/SiteBar.jsx'
 import { useLookPreference } from '../styles/look.js'
+import { buildStudioProjectPath } from '../studio/utils/studioRouting.js'
 import { isEmbedRequest } from '../utils/previewMode.js'
 import useLocalInstall from '../hooks/useLocalInstall.js'
 import { buildWikiArticlePath, buildWikiPath } from '../utils/spaceRouting.js'
@@ -145,8 +146,16 @@ export default function WikiPage({ articleId = null }) {
                 </SurfaceBar>
             ) : !isEmbed && (
                 // The new look: the one public bar (SiteBar), not the Studio strip.
+                // Read from a project, the bar keeps the way back to it (review-2 S10):
+                // the project's name opens it again in the Studio.
                 <SiteBar
+                    wrap
                     links={<>
+                        {lastProject.space && lastProject.project && (
+                            <a href={buildStudioProjectPath(lastProject.project, lastProject.space)} className="di-site-link" data-testid="wiki-back-to-project">
+                                Back to {lastProject.project}
+                            </a>
+                        )}
                         <a href="/spaces" className="di-site-link">Spaces</a>
                         <a href="/wiki" className="di-site-link" aria-current="page">Wiki</a>
                         {role === 'admin' && <a href="/admin" className="di-site-link">Admin</a>}

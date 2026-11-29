@@ -3,6 +3,7 @@ import { useKeyboardPageScroll } from '../hooks/useKeyboardPageScroll.js'
 import useDocumentTitle from '../hooks/useDocumentTitle.js'
 import './legal.css'
 import SiteBar from '../components/siteBar/SiteBar.jsx'
+import { useLookPreference } from '../styles/look.js'
 
 // /ai/setup — how a person connects an assistant to di.iiii at their level.
 // The same words live as markdown in docs/ai/public/setup.md, which serverXR
@@ -28,6 +29,7 @@ export const COMMANDS = {
 export const TOOLS = ['di_find', 'di_describe', 'di_call', 'di_run', 'di_context']
 
 export default function AiSetupPage() {
+    const classic = useLookPreference().look === 'classic'
     const rootRef = useRef(null)
     useKeyboardPageScroll(rootRef)
     useDocumentTitle('Connect your assistant — di.iiii')
@@ -63,12 +65,15 @@ export default function AiSetupPage() {
             <main className="legal-content">
                 <p className="legal-updated">updated 2026-10-27 · for assistants: <a href="/ai/setup.md">/ai/setup.md</a></p>
 
-                {/* The one line to start with comes first (finding public.md B legal 3):
-                    the levels and keys are the reading after it. */}
+                {/* The one line to start with comes first in the new look (finding
+                    public.md B legal 3): the levels and keys are the reading after it.
+                    Classic keeps it where it always was (review-2 S11). */}
+                {!classic && (
                 <section className="legal-section legal-start">
                     <p>A line to start with:</p>
                     <pre><code>{COMMANDS.start}</code></pre>
                 </section>
+                )}
 
                 <section className="legal-section">
                     <h2>any assistant, no key</h2>
@@ -81,6 +86,12 @@ export default function AiSetupPage() {
                             <li key={url}><code>{url}</code>: {note}</li>
                         ))}
                     </ul>
+                    {classic && (
+                        <>
+                            <p>A line to start with:</p>
+                            <pre><code>{COMMANDS.start}</code></pre>
+                        </>
+                    )}
                     <p>
                         Without a key, an assistant reads only what anyone can read. A chat on the web
                         cannot send a key, so this is as far as it goes.

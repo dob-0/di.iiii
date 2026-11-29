@@ -31,8 +31,35 @@ describe('SiteBar', () => {
     })
 
     it('names the account door by who is here', () => {
-        expect(siteBarAccount(null)).toEqual({ label: 'Sign in', href: '/login' })
+        expect(siteBarAccount(null)).toEqual({ label: 'Sign in', href: '/login', signedIn: false })
         expect(siteBarAccount({ authenticated: true, type: 'guest' }).label).toBe('Sign in')
-        expect(siteBarAccount({ authenticated: true, type: 'account', label: 'dob' })).toEqual({ label: 'dob', href: '/spaces' })
+        expect(siteBarAccount({ authenticated: true, type: 'account', label: 'dob' })).toEqual({ label: 'dob', href: '/spaces', signedIn: true })
+    })
+
+    it('"Sign in" carries where the person stands, so /login returns them there (review-2 M3)', () => {
+        expect(siteBarAccount(null, '/lab?invite=x').href).toBe('/login?next=%2Flab%3Finvite%3Dx')
+        expect(siteBarAccount(null, '/').href).toBe('/login')
+        expect(siteBarAccount(null, '//evil.example').href).toBe('/login')
+        expect(siteBarAccount(null, '/login?next=/x').href).toBe('/login')
+    })
+
+    it('signed in: the bar carries "Sign out" (the floating square is hidden under a bar, review-2 S8)', () => {
+        Object.assign(session, { authenticated: true, type: 'account', label: 'dob' })
+        try {
+            const { container } = render(<SiteBar />)
+            const words = [...container.querySelectorAll('nav.di-site-bar .di-site-right > *')].map((n) => n.textContent)
+            expect(words).toEqual(['dob', 'Sign out'])
+        } finally {
+            Object.assign(session, { authenticated: false, type: null, label: null })
+        }
+    })
+
+    it('two bars up at once: the first to go keeps the attribute until the last goes (review-2 S8)', () => {
+        const a = render(<SiteBar />)
+        const b = render(<SiteBar />)
+        a.unmount()
+        expect(document.documentElement.hasAttribute(SITE_BAR_ATTR)).toBe(true)
+        b.unmount()
+        expect(document.documentElement.hasAttribute(SITE_BAR_ATTR)).toBe(false)
     })
 })
