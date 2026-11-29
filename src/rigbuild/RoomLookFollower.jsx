@@ -8,6 +8,7 @@ import { deskCues, cueClockWords } from './cueRun.js'
 import useRememberedOpen from '../utils/rememberedOpen.js'
 import { CHIP, PANEL, INK, LINE } from './chromeStyle.js'
 import LoadingScreen from '../components/LoadingScreen.jsx'
+import { useLookPreference } from '../styles/look.js'
 
 // THE SPACE VIEW FOLLOWS THE SHOW (RIG_BUILD.md §15.6, §16). /{space} — the room as it
 // opens, the one the owner watches a show in — draws the lamps posed by the look that is
@@ -65,6 +66,7 @@ export function DeskShowChip({ projectId, top, spaceId = '', routeProject = '', 
     const [cues, setCues] = useState(null)
     const [open, toggleOpen] = useRememberedOpen('show')
     const [again, setAgain] = useState(0) // bumped after a choice: read the desk now, not in a second
+    const { look } = useLookPreference()
     useEffect(() => {
         let gone = false
         const tick = async () => {
@@ -78,13 +80,17 @@ export function DeskShowChip({ projectId, top, spaceId = '', routeProject = '', 
     // The desk answers but plays no list of THIS room (nothing yet, or another project's list): the chip stays,
     // so the cue can still be chosen from here (owner, 2026-10-09: "why can't I select and change the light cue?").
     if (!cues) return null
-    const line = deskShowWords(cues, projectId)
+    const playing = deskShowWords(cues, projectId)
+    const line = playing
         || (cues.project && cues.project !== projectId && cues.n > 0 ? "the desk plays another project's list · choose a cue" : 'no cue on yet · choose one')
     return (
         <div style={chipBox(bare, top)} data-testid="rig-show-chip" data-driver="desk" data-cue={cues.index}>
             <button type="button" style={buttonStyle} aria-expanded={open} onClick={toggleOpen} disabled={!spaceId || !routeProject}
                 title="The light desk on this machine plays the cue list; the room follows it. Tap to see the cues and choose one.">
-                <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 0, background: 'var(--di-danger, #f25f5c)', boxShadow: '0 0 8px var(--di-danger, #f25f5c)', flex: '0 0 auto' }} />
+                <span aria-hidden="true" data-on={playing ? 'yes' : 'no'} style={look === 'classic'
+                    ? { width: 8, height: 8, borderRadius: 0, background: 'var(--di-danger, #f25f5c)', boxShadow: '0 0 8px var(--di-danger, #f25f5c)', flex: '0 0 auto' }
+                    // New look (2026-11-29): red only while a cue of this room plays, never a glow; dim when idle.
+                    : { width: 8, height: 8, borderRadius: 0, background: playing ? 'var(--di-danger)' : 'var(--di-front-dim)', flex: '0 0 auto' }} />
                 <span style={{ fontWeight: 700, letterSpacing: 'var(--di-label-tracking, 0.16em)', fontSize: 'var(--di-text-2, 0.625rem)', flex: '0 0 auto' }}>SHOW · DESK</span>
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{line}</span>
                 <Caret open={open} />
@@ -139,6 +145,8 @@ export function ShowChip({ show, state, offset, top, spaceId = '', routeProject 
     // Closed at first load (owner 2026-10-13 21:xx: "look how many UI things pop up ... they cover the view"): the scene
     // is the page. One click opens the looks (PREVIEW row included); this viewer's choice is remembered, theirs only.
     const [open, toggleOpen] = useRememberedOpen('show')
+    const { look } = useLookPreference()
+    const playing = state.index != null && state.index >= 0 // the clock plays a cue of this room
     const now = useSecondTick() + (offset?.offset || 0)
     const nextInMs = state.nextInMs == null ? null : Math.max(0, state.firedAt + (show.cues[state.index]?.holdMs || 0) - now)
     const previewCue = preview ? show.cues.find((c) => c.lookId === preview) : null
@@ -156,7 +164,10 @@ export function ShowChip({ show, state, offset, top, spaceId = '', routeProject 
         <div style={chipBox(bare, top)} data-testid="rig-show-chip" data-look={preview || state.lookId} data-cue={state.index} data-preview={preview || undefined}>
             <button type="button" style={buttonStyle} aria-expanded={open} onClick={toggleOpen}
                 title="The show plays by the clock: everyone watching sees the same look at the same moment">
-                <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 0, background: 'var(--di-danger, #f25f5c)', boxShadow: '0 0 8px var(--di-danger, #f25f5c)', flex: '0 0 auto' }} />
+                <span aria-hidden="true" data-on={playing ? 'yes' : 'no'} style={look === 'classic'
+                    ? { width: 8, height: 8, borderRadius: 0, background: 'var(--di-danger, #f25f5c)', boxShadow: '0 0 8px var(--di-danger, #f25f5c)', flex: '0 0 auto' }
+                    // New look (2026-11-29): red only while a cue of this room plays, never a glow; dim when idle.
+                    : { width: 8, height: 8, borderRadius: 0, background: playing ? 'var(--di-danger)' : 'var(--di-front-dim)', flex: '0 0 auto' }} />
                 <span style={{ fontWeight: 700, letterSpacing: 'var(--di-label-tracking, 0.16em)', fontSize: 'var(--di-text-2, 0.625rem)', flex: '0 0 auto' }}>SHOW</span>
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{line}</span>
                 <Caret open={open} />

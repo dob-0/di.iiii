@@ -193,7 +193,7 @@
     border-radius: 0;
     background: var(--di-surface-2);
     border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.9);
+    box-shadow: none;
 
     overflow: hidden;
     z-index: 1801;
@@ -1448,8 +1448,6 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
     transition: background 0.1s;
 }
 
@@ -2433,8 +2431,6 @@
     padding: var(--di-space-3) var(--di-space-4);
     border: 1px solid var(--di-cyan-border);
     background: var(--di-scrim-strong);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
 }
 
 .raw-surface-workflow-copy {
@@ -2677,8 +2673,9 @@
    invisible at half zoom, and identical to the chrome around it. */
 .raw-graph-node-card {
     background: var(--di-black);
-    border: 1px solid var(--di-cyan-border);
-    border-color: color-mix(in srgb, var(--card-family) 46%, transparent);
+    border: 1px solid rgba(var(--di-white-rgb), 0.16);
+    /* New look (2026-11-29): the family is a thin edge on the left, nothing else. */
+    box-shadow: inset 2px 0 0 var(--card-family);
     border-radius: 0;
     color: var(--di-text);
     cursor: pointer;
@@ -2734,7 +2731,8 @@
     max-width: 100%;
     max-height: 100%;
     border-radius: 0;
-    background: linear-gradient(135deg, transparent 0 55%, var(--card-family) 55% 70%, transparent 70% 80%, var(--card-family) 80% 95%, transparent 95%);
+    border-right: 1px solid var(--di-front-dim);
+    border-bottom: 1px solid var(--di-front-dim);
     opacity: 0.55;
 }
 
@@ -2758,7 +2756,7 @@
        dropped on; below is-held (20), which is the card in the hand. */
     z-index: 10;
     border-color: var(--di-cyan);
-    box-shadow: 0 0 0 1px var(--di-cyan), 0 0 18px rgba(var(--di-cyan-rgb), 0.15);
+    box-shadow: inset 2px 0 0 var(--card-family), 0 0 0 1px var(--di-cyan);
 }
 
 /* di.i hollow-square icon — the brand node motif, now in the node's own family
@@ -2767,7 +2765,7 @@
 .raw-graph-node-icon {
     width: 14px;
     height: 14px;
-    border: 3px solid var(--card-family);
+    border: 1px solid var(--di-front-dim);
     background: transparent;
     flex-shrink: 0;
 }
@@ -5574,7 +5572,7 @@
     font-size: 11px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--card-family);
+    color: var(--di-front-dim);
 }
 .raw-graph-node-content-line.is-row { padding-left: 8px } /* = ROW_INDENT */
 /* Rows and Text lines WRAP (up to 6 lines) to the count cardContentLayout measured (owner
@@ -5624,7 +5622,7 @@
    Rectangles only; rows are a finger target under (hover: none). */
 /* Solid, not the translucent scrim: a card's text and port dots showed through the
    menu (seen 2026-10-02 at 2560x1340). */
-.raw-ctx { position: fixed; z-index: 1300; min-width: 208px; max-width: min(320px, calc(100vw - 16px)); overflow-y: auto; display: flex; flex-direction: column; gap: 1px; padding: var(--di-space-2); background: var(--di-surface-2); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6); border: 1px solid var(--di-cyan-line); border-radius: var(--di-radius); font-family: var(--di-sans); outline: none; }
+.raw-ctx { position: fixed; z-index: 1300; min-width: 208px; max-width: min(320px, calc(100vw - 16px)); overflow-y: auto; display: flex; flex-direction: column; gap: 1px; padding: var(--di-space-2); background: var(--di-surface-2); box-shadow: none; border: 1px solid var(--di-cyan-line); border-radius: var(--di-radius); font-family: var(--di-sans); outline: none; }
 .raw-ctx-title, .raw-ctx-heading { padding: var(--di-space-1) var(--di-space-3) var(--di-space-2); font-size: var(--di-text-2); letter-spacing: 0.04em; text-transform: uppercase; color: var(--di-text-muted); }
 .raw-ctx-sep { height: 1px; margin: var(--di-space-1) 0; background: var(--di-cyan-line); opacity: 0.5; }
 .raw-ctx-row { position: relative; }
@@ -5913,3 +5911,37 @@
     overflow: hidden;
     background: var(--di-surface);
 }
+
+/* ── classic look (data-look="classic"): the old values, kept exactly ── */
+:root[data-look="classic"] .raw-node-palette {
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.9);
+}
+:root[data-look="classic"] .raw-world-panel-btn {
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+:root[data-look="classic"] .raw-surface-workflow {
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+:root[data-look="classic"] .raw-graph-node-card.is-selected {
+    box-shadow: 0 0 0 1px var(--di-cyan), 0 0 18px rgba(var(--di-cyan-rgb), 0.15);
+}
+:root[data-look="classic"] .raw-ctx {
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+
+/* The node card as it was (classic): the family colours the whole edge, the icon, the grip and group lines. */
+:root[data-look="classic"] .raw-graph-node-card {
+    border: 1px solid var(--di-cyan-border);
+    border-color: color-mix(in srgb, var(--card-family) 46%, transparent);
+    box-shadow: none;
+}
+:root[data-look="classic"] .raw-graph-node-card:hover { border-color: rgba(var(--di-cyan-rgb), 0.55); }
+:root[data-look="classic"] .raw-graph-node-card.is-selected { border-color: var(--di-cyan); }
+:root[data-look="classic"] .raw-graph-node-resize::after {
+    border: 0;
+    background: linear-gradient(135deg, transparent 0 55%, var(--card-family) 55% 70%, transparent 70% 80%, var(--card-family) 80% 95%, transparent 95%);
+}
+:root[data-look="classic"] .raw-graph-node-icon { border: 3px solid var(--card-family); }
+:root[data-look="classic"] .raw-graph-node-content-line.is-group { color: var(--card-family); }

@@ -7,12 +7,12 @@
 .rigcards-top { gap: 16px; }
 .rigcards-links { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .rigcards-links a, .rigcards-links button, .rigcards-btn {
-    font: 12px var(--di-mono, monospace); color: var(--ink); background: var(--paper); border: 1px solid var(--ink);
-    border-radius: 2px; padding: 6px 10px; min-height: 36px; box-sizing: border-box; display: inline-flex; align-items: center;
+    font: 12px var(--di-mono, monospace); color: var(--ink); background: var(--paper); border: var(--sheet-ctl);
+    border-radius: var(--sheet-radius); padding: 6px 10px; min-height: 36px; box-sizing: border-box; display: inline-flex; align-items: center;
     text-decoration: none; cursor: pointer;
 }
 .rigcards-btn:disabled { color: var(--faint); border-color: var(--rule); cursor: default; }
-.rigcards-btn.is-primary { background: var(--ink); color: var(--paper); }
+.rigcards-btn.is-primary { background: var(--sheet-on-bg); color: var(--sheet-on-ink); border-color: var(--sheet-on-line); }
 .rigcards-main { min-height: 0; overflow: auto; padding: 16px; display: grid; gap: 16px; align-content: start; }
 .rigcards-h { margin: 0 0 8px; font: 700 12px var(--di-mono, monospace); letter-spacing: 0.1em; text-transform: uppercase; }
 .rigcards-foot { margin: 10px 0 0; font-size: 12px; color: var(--ink); }
@@ -21,16 +21,16 @@
 .rigcards-cardlist { display: grid; gap: 6px; }
 .rigcards-card {
     display: grid; gap: 3px; text-align: left; width: 100%; box-sizing: border-box; padding: 8px 10px; min-height: 44px;
-    background: var(--paper); color: var(--ink); border: 1px solid var(--ink); border-radius: 2px; cursor: pointer; font: inherit;
+    background: var(--paper); color: var(--ink); border: var(--sheet-ctl); border-radius: var(--sheet-radius); cursor: pointer; font: inherit;
 }
-.rigcards-card.is-selected { outline: 2px solid var(--ink); outline-offset: -3px; }
+.rigcards-card.is-selected { outline: 2px solid var(--sheet-sel); outline-offset: -3px; }
 .rigcards-card.is-owed { border-style: dashed; }
 .rigcards-card__head { display: flex; align-items: center; gap: 8px; }
 .rigcards-card__code { font-weight: 700; font-size: 13px; flex: 1 1 auto; min-width: 0; }
 .rigcards-card__count { font-size: 13px; }
 .rigcards-card__meta { font-size: 12px; color: var(--soft); }
-.rigcards-card__bar { display: block; height: 5px; border: 1px solid var(--ink); }
-.rigcards-card__bar span { display: block; height: 100%; background: var(--ink); }
+.rigcards-card__bar { display: block; height: 5px; border: var(--sheet-ctl); }
+.rigcards-card__bar span { display: block; height: 100%; background: var(--sheet-bar); }
 .rigcards-card.is-owed .rigcards-card__bar { border-style: dashed; }
 .rigcards-card__words { font-size: 12px; color: var(--soft); }
 .rigcards-card.is-over .rigcards-card__words { color: var(--ink); font-weight: 700; }
@@ -42,14 +42,14 @@
 .rigcards-status { border-top: 1px solid var(--rule); }
 
 /* dealing */
-.rigcards-dealbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 10px; margin: 0 0 10px; background: var(--paper); border: 1.5px solid var(--ink); font-size: 12px; }
+.rigcards-dealbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 10px; margin: 0 0 10px; background: var(--paper); border: var(--sheet-line); font-size: 12px; }
 .rigcards-dealbar .rigplot-field, .rigcards-dealbar .rigplot-seg { margin: 0; }
 .rigcards-dealbar .rigplot-field input { width: 52px; }
-.rigcards-picked { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; margin: 0 0 10px; padding: 6px 10px; border: 1px dashed var(--ink); background: var(--paper); }
+.rigcards-picked { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; margin: 0 0 10px; padding: 6px 10px; border: 1px dashed var(--sheet-dash); background: var(--paper); }
 
 /* a position and its slots */
 .rigcards-positions { display: grid; gap: 8px; }
-.rigcards-pos { background: var(--paper); border: 1px solid var(--ink); padding: 8px 10px; min-width: 0; }
+.rigcards-pos { background: var(--paper); border: var(--sheet-ctl); padding: 8px 10px; min-width: 0; }
 .rigcards-pos__head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .rigcards-pos__name { font-weight: 700; font-size: 13px; }
 .rigcards-pos__count { font-size: 12px; color: var(--soft); }
@@ -59,15 +59,15 @@
 .rigcards-slots__side { width: 14px; font-size: 12px; color: var(--soft); }
 .rigcards-slot {
     min-width: 40px; height: 30px; padding: 0 3px; box-sizing: border-box; font: 12px/1 var(--di-mono, monospace); letter-spacing: -0.02em;
-    color: var(--ink); background: var(--paper); border: 1px dashed var(--faint); border-radius: 1px; cursor: pointer; overflow: hidden;
+    color: var(--ink); background: var(--paper); border: 1px dashed var(--faint); border-radius: var(--sheet-radius); cursor: pointer; overflow: hidden;
 }
-.rigcards-slot.is-filled { border: 1px solid var(--ink); background: var(--desk); font-weight: 700; }
-.rigcards-slot.is-picked { outline: 2px solid var(--ink); outline-offset: 1px; }
-.rigcards-slot:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.rigcards-slot.is-filled { border: var(--sheet-ctl); background: var(--desk); font-weight: 700; }
+.rigcards-slot.is-picked { outline: 2px solid var(--sheet-sel); outline-offset: 1px; }
+.rigcards-slot:focus-visible { outline: 2px solid var(--sheet-sel); outline-offset: 1px; }
 
 /* the room, as its own tab */
 .rigcards-roompane { position: relative; min-height: 0; padding: 12px; }
-.rigcards-roompane .rigplot-room { height: 100%; background: #0b0b0c; border: 1.5px solid var(--ink); }
+.rigcards-roompane .rigplot-room { height: 100%; background: #0b0b0c; border: var(--sheet-line); }
 
 /* the phone: the cards, a sheet of positions for the card in hand */
 .rigcards--phone { grid-template-rows: auto minmax(0, 1fr) auto; }
@@ -80,7 +80,7 @@
     .rigcards--phone { grid-template-rows: auto minmax(0, 1fr); }
     .rigcards--phone.has-sheet { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
     .rigcards--phone .rigcards-top { grid-column: 1 / -1; }
-    .rigcards--phone .rigcards-sheet { grid-column: 2; grid-row: 2; max-height: none; border-top: 0; border-left: 1.5px solid var(--ink); overflow-y: auto; }
+    .rigcards--phone .rigcards-sheet { grid-column: 2; grid-row: 2; max-height: none; border-top: 0; border-left: var(--sheet-line); overflow-y: auto; }
     .rigcards--phone .rigcards-roompane { grid-column: 1 / -1; }
 }
 
@@ -96,30 +96,30 @@
 .rigcards-universe__title { font-size: 12.5px; font-weight: 700; }
 .rigcards-universe__makeup { font-size: 12px; color: var(--soft); }
 .rigcards-bar { display: block; width: 100%; height: 20px; }
-.rigcards-bar--owed { box-sizing: border-box; border: 1px dashed var(--ink); background: var(--paper); }
-.rigcards-conflict { display: grid; gap: 4px; font-size: 12px; padding: 8px 10px; border: 1.5px solid var(--ink); background: var(--paper); }
+.rigcards-bar--owed { box-sizing: border-box; border: 1px dashed var(--sheet-dash); background: var(--paper); }
+.rigcards-conflict { display: grid; gap: 4px; font-size: 12px; padding: 8px 10px; border: var(--sheet-line); background: var(--paper); }
 .rigcards-conflict__acts { display: flex; gap: 6px; flex-wrap: wrap; }
-.rigcards-power { margin: 4px 0 0; font-size: 12px; border-top: 1px solid var(--ink); padding-top: 8px; }
+.rigcards-power { margin: 4px 0 0; font-size: 12px; border-top: var(--sheet-ctl); padding-top: 8px; }
 .rigcards--phone .rigcards-patch { margin-top: 8px; }
 .rigcards-conflict.is-other { border-width: 1px; border-style: dashed; color: var(--soft); }
 
 /* the looks on the cue list: a band under the three columns, each cue as wide as its hold */
 .rigcards-bottom { display: grid; gap: 8px; padding-bottom: 12px; }
-.rigcards-cues { background: var(--paper); border: 1.5px solid var(--ink); padding: 10px 12px; min-width: 0; }
+.rigcards-cues { background: var(--paper); border: var(--sheet-line); padding: 10px 12px; min-width: 0; }
 .rigcards-cues__head { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .rigcards-cues__head .rigcards-h { margin: 0 8px 0 0; }
 .rigcards-go { min-width: 72px; justify-content: center; font-weight: 700; }
 .rigcards-cues__where { font-size: 12px; }
 .rigcards-cues__acts { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
 .rigcards-timeline { display: flex; gap: 4px; min-width: 0; overflow-x: auto; }
-.rigcards-cue { flex: 1 1 0; min-width: 170px; display: grid; gap: 4px; border: 1px solid var(--ink); padding: 6px; box-sizing: border-box; background: var(--paper); }
+.rigcards-cue { flex: 1 1 0; min-width: 170px; display: grid; gap: 4px; border: var(--sheet-ctl); padding: 6px; box-sizing: border-box; background: var(--paper); }
 .rigcards-cue.is-wait { border-style: dashed; }
 .rigcards-cue__fire { display: grid; gap: 2px; text-align: left; font: inherit; color: inherit; background: transparent; border: 0; padding: 2px; cursor: pointer; min-height: 44px; }
 .rigcards-cue__n { font-size: 12px; font-weight: 700; }
 .rigcards-cue__name { font-size: 13px; font-weight: 600; }
 .rigcards-cue__time { font-size: 12px; color: var(--soft); }
-.rigcards-cue.is-live { background: var(--ink); color: var(--paper); }
-.rigcards-cue.is-live .rigcards-cue__time, .rigcards-cue.is-live .rigplot-field { color: #cfcdc7; }
+.rigcards-cue.is-live { background: var(--sheet-on-bg); color: var(--sheet-on-ink); border-color: var(--sheet-on-line); }
+.rigcards-cue.is-live .rigcards-cue__time, .rigcards-cue.is-live .rigplot-field { color: var(--sheet-on-dim); }
 .rigcards-cue__acts { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
 .rigcards-cue__acts .rigplot-field { margin: 0; font-size: 12px; }
 .rigcards-cue__acts .rigplot-field input { width: 44px; min-height: 28px; padding: 3px 5px; }
@@ -135,7 +135,7 @@
 .rigcards--phone .rigcards-status span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rigcards--phone .rigcards-status .rigplot-status__dim { display: none; }
 /* the cue list's LOOP switch: lit while on (mappingState.loop); every header button a thumb's 44 px on a phone */
-.rigcards-loop.is-on { background: var(--ink); color: var(--paper); }
+.rigcards-loop.is-on { background: var(--sheet-on-bg); color: var(--sheet-on-ink); border-color: var(--sheet-on-line); }
 .rigcards--phone .rigcards-cues__head .rigcards-btn { min-height: 44px; }
 
 /* a finger on the cards: every button and field a full 44 px target (the cue's own small ones included) */

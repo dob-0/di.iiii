@@ -416,3 +416,52 @@
        reach down into it. */
     .scan-foot { max-height: calc(100% - var(--di-space-7)); }
 }
+
+/* ── New look (2026-11-29): outline buttons; the walk start is the strongest control;
+   disabled reads as disabled (dim words, a dashed line), never as a second colour.
+   The classic block after it brings back every old value. ── */
+.scan-btn { background: transparent; color: var(--di-cyan); }
+.scan-btn:hover:not(:disabled) { background: var(--di-cyan-wash); }
+.scan-btn-quiet { background: transparent; color: var(--di-ink); border-color: var(--ui-border); }
+.scan-btn:disabled { opacity: 1; color: var(--di-front-dim); border-color: var(--di-front-dim); border-style: dashed; background: transparent; }
+.scan-record {
+    width: 128px;
+    height: 96px;
+    flex-direction: column;
+    gap: var(--di-space-2);
+    background: var(--di-black);
+    border: 2px solid var(--di-cyan);
+}
+.scan-record-mark { width: 40px; height: 40px; }
+.scan-record.is-recording .scan-record-mark { width: 24px; height: 24px; }
+.scan-record-word { font-family: var(--di-sans); font-size: var(--di-text-2); color: var(--di-ink); line-height: 1.1; }
+.scan-record:disabled { opacity: 1; border-color: var(--di-front-dim); border-style: dashed; }
+.scan-record:disabled .scan-record-mark { background: var(--di-front-dim); }
+.scan-record:disabled .scan-record-word { color: var(--di-front-dim); }
+@media (max-width: 600px) {
+    .scan-record { width: 96px; height: 80px; }
+    .scan-record-mark { width: 30px; height: 30px; }
+    .scan-record.is-recording .scan-record-mark { width: 20px; height: 20px; }
+}
+@media (max-height: 460px) {
+    .scan-record { width: 96px; height: 56px; gap: var(--di-space-1); }
+    .scan-record-mark { width: 22px; height: 22px; }
+    .scan-record.is-recording .scan-record-mark { width: 16px; height: 16px; }
+}
+
+:root[data-look="classic"] .scan-btn { background: var(--di-cyan); color: var(--di-black); }
+:root[data-look="classic"] .scan-btn:hover:not(:disabled) { background: var(--di-cyan); }
+:root[data-look="classic"] .scan-btn-quiet { background: var(--di-scrim); color: var(--di-ink); border-color: var(--di-cyan-border); }
+:root[data-look="classic"] .scan-btn:disabled { opacity: 0.45; color: var(--di-black); border-color: var(--di-cyan); border-style: solid; background: var(--di-cyan); }
+:root[data-look="classic"] .scan-btn-quiet:disabled { color: var(--di-ink); background: var(--di-scrim); border-color: var(--di-cyan-border); }
+:root[data-look="classic"] .scan-record { width: 72px; height: 72px; flex-direction: row; gap: 0; background: var(--di-scrim-strong); border: 2px solid var(--di-ink); }
+:root[data-look="classic"] .scan-record-mark { width: 52px; height: 52px; }
+:root[data-look="classic"] .scan-record.is-recording .scan-record-mark { width: 30px; height: 30px; }
+:root[data-look="classic"] .scan-record-word { display: none; }
+:root[data-look="classic"] .scan-record:disabled { opacity: 0.45; border-color: var(--di-ink); border-style: solid; }
+:root[data-look="classic"] .scan-record:disabled .scan-record-mark { background: var(--di-danger); }
+@media (max-height: 460px) {
+    :root[data-look="classic"] .scan-record { width: 56px; height: 56px; }
+    :root[data-look="classic"] .scan-record-mark { width: 38px; height: 38px; }
+    :root[data-look="classic"] .scan-record.is-recording .scan-record-mark { width: 22px; height: 22px; }
+}
