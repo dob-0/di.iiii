@@ -198,8 +198,10 @@ export const checkFollowable = async ({ base, spaceId, key, address = null }) =>
 export const instanceOf = async (base, { address = null } = {}) => {
     const health = await request(`${base}/api/health`, { address })
     if (!health.ok) return null
-    const { startedAt = null, port = null } = health.payload || {}
-    return `${startedAt}:${port}`
+    // `instance` is the opaque id every server gives, stranger or not; startedAt
+    // and port are only told to an admin now, so they are the old servers' answer.
+    const { instance = null, startedAt = null, port = null } = health.payload || {}
+    return instance || `${startedAt}:${port}`
 }
 
 /** What the space's keys did (SPEC_space_sync_keys.md §13.6). */

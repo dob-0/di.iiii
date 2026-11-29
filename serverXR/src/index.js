@@ -673,7 +673,9 @@ const router = express.Router()
 // caller's script is never a stranger. Neither does anything on `di up`.
 const guestBook = createGuestBook({ getDb, log: logger })
 router.use(createVisitorRecorder({ guestBook, log: logger }))
-router.use(express.static(PUBLIC_DIR, { setHeaders: allowNullOrigin }))
+// `index: false`: the monitor page at /serverXR/ is admins-only and answered by
+// statusRoutes.js, after the sign-in state is known (public check 2026-11-29).
+router.use(express.static(PUBLIC_DIR, { index: false, setHeaders: allowNullOrigin }))
 
 // A di.bo act token is judged here, before any route — the auth routes below
 // included: refused routes (actTokenGate.js REFUSED_THROUGH_DI_BO) answer 403,
