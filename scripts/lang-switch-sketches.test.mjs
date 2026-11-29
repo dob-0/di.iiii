@@ -29,6 +29,15 @@ const firstRootTokens = (css) => {
 
 const baseTokens = firstRootTokens(readFileSync(join(ROOT, 'src/styles/base.css'), 'utf8'))
 
+// The sketches were drawn before the new look (2026-11-29, N8230), so they wear
+// the classic look: base.css with src/styles/look-classic.css's block on top.
+const classicBlock = (() => {
+    const css = readFileSync(join(ROOT, 'src/styles/look-classic.css'), 'utf8')
+    const block = css.match(/:root\[data-look="classic"\]\s*\{([\s\S]*?)\n\s*\}/)
+    return block ? firstRootTokens(`:root {${block[1]}\n}`) : {}
+})()
+const classicTokens = { ...baseTokens, ...classicBlock }
+
 describe('lang-switch concept sketches', () => {
     it('base.css still exposes the tokens the sketches copy', () => {
         for (const name of REQUIRED_TOKENS) expect(baseTokens[name], name).toBeTruthy()
@@ -52,14 +61,23 @@ describe('lang-switch concept sketches', () => {
                 expect(html).not.toMatch(/\s(src|href)\s*=\s*["']?(https?:)?\/\//i)
             })
 
-            it('wears the live tokens from src/styles/base.css, unchanged', () => {
+            it('wears the live tokens of the classic look (base.css + look-classic.css), unchanged', () => {
                 const tokens = firstRootTokens(html)
                 for (const name of REQUIRED_TOKENS) expect(tokens[name], name).toBeTruthy()
                 const drifted = Object.entries(tokens)
                     .filter(([name]) => name.startsWith('--di-'))
-                    .filter(([name, value]) => baseTokens[name] !== value)
-                    .map(([name, value]) => `${name}: ${value} (base.css: ${baseTokens[name] ?? 'absent'})`)
+                    .filter(([name, value]) => classicTokens[name] !== value)
+                    .map(([name, value]) => `${name}: ${value} (classic: ${classicTokens[name] ?? 'absent'})`)
                 expect(drifted).toEqual([])
+            })
+
+            it('differs from the new look only where the new look changed a token on purpose', () => {
+                const tokens = firstRootTokens(html)
+                const unexplained = Object.entries(tokens)
+                    .filter(([name]) => name.startsWith('--di-'))
+                    .filter(([name, value]) => baseTokens[name] !== value && !(name in classicBlock))
+                    .map(([name, value]) => `${name}: ${value} (new look base.css: ${baseTokens[name] ?? 'absent'})`)
+                expect(unexplained).toEqual([])
             })
 
             it('has square corners only', () => {

@@ -1,7 +1,7 @@
 /* global __APP_VERSION__, __DI_WORKS__ */
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { Box, Button, Stack, ThemeProvider, Typography } from '@mui/material'
-import { diTheme } from '../styles/muiTheme.js'
+import { Box, Button, Stack, Typography } from '@mui/material'
+import { DiThemeProvider } from '../styles/muiTheme.js'
 import { useKeyboardPageScroll } from '../hooks/useKeyboardPageScroll.js'
 import { buildWikiPath, SIGN_IN_SEGMENT } from '../utils/spaceRouting.js'
 import SiteBar from '../components/siteBar/SiteBar.jsx'
@@ -936,8 +936,8 @@ function LandingPageInner() {
 // eagerly by the router (2026-07-17 perf audit).
 export default function LandingPage() {
     return (
-        <ThemeProvider theme={diTheme}>
+        <DiThemeProvider>
             <LandingPageInner />
-        </ThemeProvider>
+        </DiThemeProvider>
     )
 }

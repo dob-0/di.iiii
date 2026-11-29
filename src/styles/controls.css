@@ -24,8 +24,9 @@
     letter-spacing: var(--di-label-tracking);
     text-transform: var(--di-label-case);
     color: rgba(var(--di-white-rgb), 0.75);
-    text-shadow: 0 1px 2px rgba(var(--di-black-rgb), 0.7), 0 -1px 2px rgba(var(--di-black-rgb), 0.25);
 }
+/* the soft text shadow is the old look only (review-1 SHOULD-5: the new look is flat) */
+:root[data-look="classic"] .cluster-label { text-shadow: 0 1px 2px rgba(var(--di-black-rgb), 0.7), 0 -1px 2px rgba(var(--di-black-rgb), 0.25); }
 
 .control-buttons {
     display: flex;

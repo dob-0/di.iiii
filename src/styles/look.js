@@ -82,6 +82,64 @@ export function setLookPreference(value) {
     return next
 }
 
+// The look in effect on this page: the attribute on <html> (what the CSS shows).
+export function lookInEffect(root = typeof document !== 'undefined' ? document.documentElement : null) {
+    return root?.dataset?.look === 'classic' ? 'classic' : DEFAULT_LOOK
+}
+
+// The bundle's start (src/styles/lookBoot.js). Review-1, 2026-11-29:
+// - SHOULD-6: ?look= is remembered in this page's memory too, so with storage
+//   blocked the Look row lights the look that is on screen;
+// - SHOULD-7: ?look= is dropped from the address once read, so a bookmark with
+//   ?look=classic does not overrule a later choice on every reload;
+// - NIT-9: a choice made in another tab reaches this one at once, on every page.
+export function bootLook(win = typeof window !== 'undefined' ? window : null) {
+    if (!win) return DEFAULT_LOOK
+    const asked = lookFromSearch(win.location?.search)
+    if (asked) {
+        try {
+            storage()?.setItem(LOOK_STORAGE_KEY, asked)
+        } catch {
+            // blocked storage: memory below holds it for this page
+        }
+        memory = asked
+    }
+    const look = asked ?? getLookPreference()
+    applyLook(look)
+    if (asked) {
+        try {
+            const url = new URL(win.location.href)
+            url.searchParams.delete('look')
+            win.history.replaceState(win.history.state, '', url.pathname + url.search + url.hash)
+        } catch {
+            // no history API: the address keeps it, harmless
+        }
+    }
+    try {
+        win.addEventListener('storage', (event) => {
+            if (event?.key && event.key !== LOOK_STORAGE_KEY) return
+            memory = null
+            applyLook(getLookPreference())
+            win.dispatchEvent(new Event(LOOK_CHANGE_EVENT))
+        })
+    } catch {
+        // no window events (tests)
+    }
+    return look
+}
+
+// The look in effect, as React state: follows the Look row and other tabs live.
+export function useLookInEffect() {
+    const [look, setLook] = useState(() => lookInEffect())
+    useEffect(() => {
+        const sync = () => setLook(lookInEffect())
+        sync()
+        window.addEventListener(LOOK_CHANGE_EVENT, sync)
+        return () => window.removeEventListener(LOOK_CHANGE_EVENT, sync)
+    }, [])
+    return look
+}
+
 // Tests only.
 export function resetLookMemory() {
     memory = null

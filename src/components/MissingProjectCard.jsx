@@ -1,5 +1,5 @@
-import { Box, Stack, ThemeProvider, Typography } from '@mui/material'
-import { diTheme } from '../styles/muiTheme.js'
+import { Box, Stack, Typography } from '@mui/material'
+import { DiThemeProvider } from '../styles/muiTheme.js'
 import useDocumentTitle from '../hooks/useDocumentTitle.js'
 import { buildSpaceContentsPath } from '../utils/spaceRouting.js'
 import NotFoundExits, { BrandHomeLink, ExitButton } from './NotFoundExits.jsx'
@@ -28,7 +28,7 @@ const frameSx = {
 export default function MissingProjectCard({ spaceId, projectSegment }) {
     useDocumentTitle('Not found — di.iiii')
     return (
-        <ThemeProvider theme={diTheme}>
+        <DiThemeProvider>
             <Box sx={frameSx}>
                 <Stack
                     spacing={2}
@@ -48,6 +48,6 @@ export default function MissingProjectCard({ spaceId, projectSegment }) {
                     <NotFoundExits />
                 </Stack>
             </Box>
-        </ThemeProvider>
+        </DiThemeProvider>
     )
 }
