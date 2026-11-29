@@ -114,14 +114,18 @@ describe('brand tokens v2 addendum', () => {
         expect(paper).toMatch(/accent-color\s*:\s*var\(--di-accent-on-light\)/)
     })
 
-    it('guard c: the pill token is not zeroed as a shortcut', () => {
-        expect(token('--di-radius-pill')).toBe('999px')
+    // The new look (2026-11-29) deleted the pill token: it had no user left.
+    // Its old value is kept, not zeroed, in the classic look.
+    it('guard c: the pill token is gone from the new look and kept whole in the classic one', () => {
+        expect(token('--di-radius-pill')).toBeNull()
+        const classic = readFileSync(resolve(HERE, 'look-classic.css'), 'utf8')
+        expect(classic).toMatch(/--di-radius-pill:\s*999px;/)
     })
 
     it('--ui-* surfaces read the ladder; the axis colours are marked as a quotation', () => {
         expect(token('--ui-surface-raised')).toBe('var(--di-surface-2)')
         expect(token('--ui-surface-muted')).toBe('var(--di-surface-2)')
-        expect(token('--ui-surface-highlight')).toBe('var(--di-cyan-wash)')
+        expect(token('--ui-surface-highlight')).toBe('var(--di-wash)')
         expect(token('--axis-z')).toBe('#4db2ff')
         const at = css.indexOf('--axis-x')
         expect(css.slice(at - 300, at)).toContain("quotation of Blender's axis colours (SYSTEM rule 8)")

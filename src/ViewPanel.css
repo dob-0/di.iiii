@@ -8,8 +8,8 @@
     gap: var(--di-space-3);
     padding: var(--di-space-3);
     border-radius: var(--di-radius);
-    background: rgba(255,255,255,0.03);
-    border: 1px solid rgba(255,255,255,0.06);
+    background: rgba(var(--di-white-rgb), 0.03);
+    border: 1px solid rgba(var(--di-white-rgb), 0.06);
 }
 
 .view-panel .view-section-heading {
@@ -17,13 +17,13 @@
     font-weight: 700;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: rgba(255,255,255,0.62);
+    color: rgba(var(--di-white-rgb), 0.62);
 }
 
 .view-panel .prop-label-stacked {
     font-size: var(--di-text-3);
     font-weight: 600;
-    color: rgba(255,255,255,0.75);
+    color: rgba(var(--di-white-rgb), 0.75);
     margin: var(--di-space-2) 0 var(--di-space-1);
 }
 
@@ -47,7 +47,7 @@
 .view-panel .toggle-button-small.is-active {
     background: rgba(var(--di-cyan-rgb), 0.22);
     border-color: rgba(var(--di-cyan-rgb), 0.42);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 8px 24px rgba(0, 0, 0, 0.18);
+    box-shadow: var(--di-shadow-view-active);
 }
 
 .view-panel .view-panel-inline-actions {
@@ -72,7 +72,7 @@
 
 .view-panel .view-panel-code-hint {
     font-size: var(--di-text-2);
-    color: rgba(255,255,255,0.48);
+    color: rgba(var(--di-white-rgb), 0.48);
 }
 
 .view-panel .view-panel-template-grid {
@@ -88,9 +88,9 @@
     gap: var(--di-space-1);
     padding: var(--di-space-3);
     border-radius: var(--di-radius);
-    border: 1px solid rgba(255,255,255,0.08);
+    border: 1px solid rgba(var(--di-white-rgb), 0.08);
     background: var(--di-scrim);
-    color: rgba(255,255,255,0.86);
+    color: rgba(var(--di-white-rgb), 0.86);
     text-align: left;
     transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
 }
@@ -108,13 +108,13 @@
 .view-panel .view-panel-template-card span {
     font-size: var(--di-text-3);
     line-height: 1.5;
-    color: rgba(255,255,255,0.6);
+    color: rgba(var(--di-white-rgb), 0.6);
 }
 
 .view-panel .view-panel-template-card.is-active {
     border-color: rgba(var(--di-cyan-rgb), 0.42);
     background: rgba(var(--di-cyan-rgb), 0.12);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+    box-shadow: inset 0 1px 0 rgba(var(--di-white-rgb), 0.05);
 }
 
 .view-panel .view-panel-template-card .view-panel-template-eyebrow {
@@ -132,17 +132,17 @@
     resize: vertical;
     padding: var(--di-space-3) var(--di-space-3);
     border-radius: var(--di-radius);
-    border: 1px solid rgba(255,255,255,0.12);
+    border: 1px solid rgba(var(--di-white-rgb), 0.12);
     background: var(--di-scrim);
     color: var(--ui-text-primary);
     font-size: var(--di-text-3);
     line-height: 1.5;
     font-family: var(--di-mono);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+    box-shadow: inset 0 1px 0 rgba(var(--di-white-rgb), 0.04);
 }
 
 .view-panel .presentation-code-input::placeholder {
-    color: rgba(255,255,255,0.38);
+    color: rgba(var(--di-white-rgb), 0.38);
 }
 
 .view-panel .view-panel-code-note {
@@ -157,13 +157,13 @@
 
 .view-panel .view-panel-code-note strong {
     font-size: var(--di-text-3);
-    color: rgba(255, 255, 255, 0.9);
+    color: rgba(var(--di-white-rgb), 0.9);
 }
 
 .view-panel .view-panel-code-note span {
     font-size: var(--di-text-3);
     line-height: 1.55;
-    color: rgba(255, 255, 255, 0.7);
+    color: rgba(var(--di-white-rgb), 0.7);
 }
 
 .view-panel .view-preset-grid {
@@ -183,7 +183,7 @@
 }
 
 .view-panel .view-panel-advanced {
-    border: 1px solid rgba(255,255,255,0.08);
+    border: 1px solid rgba(var(--di-white-rgb), 0.08);
     border-radius: var(--di-radius);
     background: var(--di-scrim);
 }
@@ -194,7 +194,7 @@
     padding: var(--di-space-3) var(--di-space-3);
     font-size: var(--di-text-3);
     font-weight: 600;
-    color: rgba(255,255,255,0.82);
+    color: rgba(var(--di-white-rgb), 0.82);
 }
 
 .view-panel .view-panel-advanced summary::-webkit-details-marker {

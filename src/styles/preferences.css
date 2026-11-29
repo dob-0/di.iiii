@@ -1,5 +1,5 @@
 .preferences-page {
-    --pref-border: rgba(255, 255, 255, 0.1);
+    --pref-border: rgba(var(--di-white-rgb), 0.1);
     --pref-border-active: var(--di-cyan-border);
     position: fixed;
     inset: 0;
@@ -15,9 +15,7 @@
     position: fixed;
     inset: 0;
     pointer-events: none;
-    background:
-        linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+    background: var(--di-paper-grid);
     background-size: 32px 32px;
     opacity: 0.32;
 }
@@ -175,6 +173,33 @@
     max-width: 340px;
 }
 
+/* "Look: New · Classic" (src/components/LookSwitch.jsx): one row of two
+   segments, the current one lit. Its own full row in the action block. */
+.look-switch {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    flex-basis: 100%;
+    justify-content: flex-end;
+}
+
+.look-switch-label {
+    margin-right: var(--di-space-2);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-1);
+    letter-spacing: var(--di-label-tracking);
+    text-transform: var(--di-label-case);
+    color: var(--di-text-muted);
+}
+
+.look-switch .look-switch-option {
+    min-width: 0;
+}
+
+.look-switch .look-switch-option + .look-switch-option {
+    border-left: none;
+}
+
 .preferences-collapse-toggle {
     display: inline-flex;
     align-items: center;
@@ -277,7 +302,7 @@
 
 .preferences-nav-item:hover {
     color: var(--di-text);
-    background: rgba(255, 255, 255, 0.03);
+    background: rgba(var(--di-white-rgb), 0.03);
 }
 
 .preferences-nav-item.is-active {
@@ -305,7 +330,7 @@
 .preferences-nav-badge {
     padding: var(--di-space-1) var(--di-space-2);
     color: var(--ui-text-muted);
-    background: rgba(255, 255, 255, 0.06);
+    background: rgba(var(--di-white-rgb), 0.06);
     font-family: var(--di-mono);
     font-size: var(--di-text-2);
 }
@@ -399,7 +424,7 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: radial-gradient(circle, var(--di-cyan-dim) 0.7px, transparent 0.8px);
+    background: var(--di-dot-grid);
     background-size: 16px 16px;
     opacity: 0.4;
 }
@@ -414,7 +439,7 @@
 }
 
 .preferences-architecture-line {
-    stroke: rgba(255, 255, 255, 0.16);
+    stroke: rgba(var(--di-white-rgb), 0.16);
     stroke-width: 1;
     stroke-linecap: round;
     stroke-dasharray: 5 4;
@@ -475,7 +500,7 @@
     height: 7px;
     margin-top: var(--di-space-1);
     border-radius: var(--di-radius);
-    background: rgba(255, 255, 255, 0.25);
+    background: rgba(var(--di-white-rgb), 0.25);
 }
 
 .preferences-architecture-node.tone-success .preferences-architecture-node-dot {
@@ -547,9 +572,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    background:
-        linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+    background: var(--di-paper-grid-strong);
     background-size: 32px 32px;
     opacity: 0.5;
 }
@@ -579,7 +602,7 @@
     width: 10px;
     height: 10px;
     border-radius: 0;
-    border: 1px solid rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(var(--di-white-rgb), 0.92);
     background: var(--preferences-preview-dot-color);
     filter: drop-shadow(0 0 8px var(--preferences-preview-dot-color));
 }
@@ -587,8 +610,8 @@
 .preferences-preview-dot.is-selected .preferences-preview-dot-core {
     width: 14px;
     height: 14px;
-    /* The selected place on the scene map: a 6px ring with no blur, drawn over the map. */
-    box-shadow: 0 0 0 6px var(--di-cyan-dim);
+    /* The selected place on the scene map: a 1px ring (new look), the 6px one in look-classic.css. */
+    box-shadow: var(--di-ring-selected);
 }
 
 .preferences-preview-dot.is-hidden .preferences-preview-dot-core {
@@ -824,7 +847,7 @@
     height: 6px;
     overflow: hidden;
     border-radius: 0;
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(var(--di-white-rgb), 0.08);
 }
 
 .preferences-type-fill {
@@ -969,7 +992,7 @@
     margin-top: var(--di-space-2);
     overflow: hidden;
     border-radius: 0;
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(var(--di-white-rgb), 0.08);
 }
 
 .preferences-status-bar.indeterminate::after {
@@ -1195,7 +1218,7 @@
     grid-template-columns: 90px 64px 1fr;
     gap: var(--di-space-3);
     padding: var(--di-space-2) 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    border-bottom: 1px solid rgba(var(--di-white-rgb), 0.05);
     font-family: var(--di-mono);
     font-size: var(--di-text-3);
 }
@@ -1456,9 +1479,9 @@
     box-shadow: inset 2px 0 0 var(--pref-tone);
     transition: background-color 0.18s ease-out;
 }
-.monitor-row:hover { background: rgba(255, 255, 255, 0.06); }
+.monitor-row:hover { background: rgba(var(--di-white-rgb), 0.06); }
 .monitor-row:focus-visible { outline: 1px solid var(--di-cyan); outline-offset: 0; }
-.monitor-row.is-selected { background: rgba(255, 255, 255, 0.1); }
+.monitor-row.is-selected { background: rgba(var(--di-white-rgb), 0.1); }
 .monitor-row.is-changed { background: color-mix(in srgb, var(--di-cyan) 22%, transparent); }
 .monitor-row.tone-success { --pref-tone: var(--di-success); }
 .monitor-row.tone-warning { --pref-tone: var(--di-warning); }
@@ -1508,7 +1531,7 @@
 .monitor-feed-section-title { margin: var(--di-space-1) 0 0; color: var(--ui-text-muted); font-family: var(--di-mono); font-size: var(--di-text-2); font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; }
 .monitor-feed-items { display: flex; flex-direction: column; gap: var(--di-space-1); margin: 0; padding: 0; list-style: none; }
 /* the 2 px inset edge carries the row's legend mark (di-brand tool look) */
-.monitor-feed-item { --pref-tone: var(--pref-border); display: grid; grid-template-columns: auto 1fr; column-gap: var(--di-space-2); padding: var(--di-space-1) var(--di-space-2) var(--di-space-1) var(--di-space-3); background: rgba(255, 255, 255, 0.03); box-shadow: inset 2px 0 0 var(--pref-tone); }
+.monitor-feed-item { --pref-tone: var(--pref-border); display: grid; grid-template-columns: auto 1fr; column-gap: var(--di-space-2); padding: var(--di-space-1) var(--di-space-2) var(--di-space-1) var(--di-space-3); background: rgba(var(--di-white-rgb), 0.03); box-shadow: inset 2px 0 0 var(--pref-tone); }
 .monitor-feed-item.tone-success { --pref-tone: var(--di-success); }
 .monitor-feed-item.tone-warning { --pref-tone: var(--di-warning); }
 .monitor-feed-item.tone-danger { --pref-tone: var(--di-danger); }
@@ -1520,7 +1543,7 @@
 .monitor-feed-table-wrap { overflow-x: auto; }
 .monitor-feed-table { width: 100%; border-collapse: collapse; font-size: var(--di-text-2); }
 .monitor-feed-table th { text-align: left; padding: var(--di-space-1) var(--di-space-2); color: var(--ui-text-muted); font-family: var(--di-mono); font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; border-bottom: 1px solid var(--pref-border); white-space: nowrap; }
-.monitor-feed-table td { padding: var(--di-space-1) var(--di-space-2); border-bottom: 1px solid rgba(255, 255, 255, 0.05); vertical-align: top; white-space: nowrap; }
+.monitor-feed-table td { padding: var(--di-space-1) var(--di-space-2); border-bottom: 1px solid rgba(var(--di-white-rgb), 0.05); vertical-align: top; white-space: nowrap; }
 .monitor-feed-table td:last-child { white-space: normal; min-width: 14rem; overflow-wrap: anywhere; }
 .monitor-feed-more { align-self: flex-start; padding: var(--di-space-1) var(--di-space-2); background: none; color: var(--di-cyan); border: 1px solid var(--pref-border); font: inherit; font-family: var(--di-mono); font-size: var(--di-text-2); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
 .monitor-feed-more:hover, .monitor-feed-more:focus-visible { border-color: var(--di-cyan); outline: none; }
@@ -1558,7 +1581,7 @@
     box-shadow: inset 0 -2px 0 transparent;
     transition: color 0.18s ease-out, background-color 0.18s ease-out;
 }
-.monitor-tab:hover { background: rgba(255, 255, 255, 0.06); }
+.monitor-tab:hover { background: rgba(var(--di-white-rgb), 0.06); }
 .monitor-tab:focus-visible { outline: 1px solid var(--di-cyan); outline-offset: 0; }
 /* The active tab's 2px underline, inset so it takes no layout; not a shadow. */
 .monitor-tab.is-active { color: var(--di-text); box-shadow: inset 0 -2px 0 var(--di-cyan); }
@@ -1822,7 +1845,7 @@
 .monitor-count-label { color: var(--ui-text-muted); font-size: var(--di-text-2); }
 .monitor-dots { display: flex; flex-wrap: wrap; gap: var(--di-space-1); min-height: 0.75rem; }
 .monitor-dot { display: inline-block; width: 0.75rem; height: 0.75rem; background: rgb(var(--tone-rgb)); }
-.monitor-dot.tone-muted, .monitor-dot.tone-default { background: rgba(255, 255, 255, 0.28); }
+.monitor-dot.tone-muted, .monitor-dot.tone-default { background: rgba(var(--di-white-rgb), 0.28); }
 
 /* tabs show their key */
 .monitor-tabs .monitor-tab { min-height: 44px; font-size: var(--di-text-4); }
@@ -1893,7 +1916,7 @@
 .monitor-agent .monitor-name { font-size: var(--di-text-5); }
 .monitor-agent-head { display: flex; align-items: center; gap: var(--di-space-2); min-width: 0; }
 .monitor-live-square { flex: none; display: inline-block; width: 0.75rem; height: 0.75rem; background: rgb(var(--di-live-rgb)); animation: monitor-live 1.4s steps(2, jump-none) infinite; }
-.monitor-live-square.is-off { background: rgba(255, 255, 255, 0.2); animation: none; }
+.monitor-live-square.is-off { background: rgba(var(--di-white-rgb), 0.2); animation: none; }
 @keyframes monitor-live { 50% { opacity: 0.25; } }
 /* Chats on the Work tab: filter chips, then one card per chat (asks first, the cards fill the row) */
 .monitor-chips { display: flex; flex-wrap: wrap; gap: var(--di-space-1); margin-bottom: var(--di-space-2); }
@@ -1913,7 +1936,7 @@
     text-transform: uppercase;
     cursor: pointer;
 }
-.monitor-chip:hover { background: rgba(255, 255, 255, 0.06); }
+.monitor-chip:hover { background: rgba(var(--di-white-rgb), 0.06); }
 .monitor-chip:focus-visible { outline: 2px solid var(--di-cyan); outline-offset: 0; }
 /* The pressed chip's 2px underline, inset so it takes no layout; not a shadow. */
 .monitor-chip[aria-pressed="true"] { color: var(--di-text); box-shadow: inset 0 -2px 0 var(--di-cyan); }
@@ -2327,7 +2350,7 @@ button.monitor-chat:focus-visible, button.monitor-ask:focus-visible { outline: 1
     display: grid; grid-template-columns: 5.5rem 5.5rem minmax(0, 1fr) auto; align-items: start; gap: var(--di-space-2);
     padding: var(--di-space-1) 0; border-top: 1px solid var(--pref-border); font-size: var(--di-text-2);
 }
-.monitor-version-item.is-running { background: rgba(255, 255, 255, 0.05); }
+.monitor-version-item.is-running { background: rgba(var(--di-white-rgb), 0.05); }
 .monitor-version-date, .monitor-version-hash { color: var(--ui-text-muted); font-variant-numeric: tabular-nums; }
 .monitor-version-title { min-width: 0; overflow-wrap: anywhere; } /* wraps: no title is cut; the full text is also its tooltip */
 .monitor-version-marks { display: inline-flex; gap: var(--di-space-2); align-items: baseline; justify-content: flex-end; }

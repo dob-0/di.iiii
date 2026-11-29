@@ -41,7 +41,8 @@ export const DI_TYPE_LARGE = '1.0625rem' // --di-text-5, 17 px
 // 0.08 is a grey wash on the black room.
 const DI_HOVER_WASH = 'rgba(255, 255, 255, 0.08)'
 
-export const diTheme = createTheme({
+// Today's theme object as it stood before the new look: the classic look keeps it.
+const classicOptions = {
     shape: { borderRadius: 0 },
     palette: {
         mode: 'dark',
@@ -95,6 +96,44 @@ export const diTheme = createTheme({
             styleOverrides: { root: { borderRadius: 0 } }
         }
     }
-})
+}
+
+// The new look (2026-11-29, N8230: "minimal sterile and cool"): no drop shadow
+// on any elevation (menus, dialogs, raised buttons), and the chat's notice on the
+// house surface with a 1px rule instead of MUI's grey slab. Hex, not var(): the
+// values are base.css's --di-surface-2 and --di-front-rule (muiTheme.test.jsx).
+export const DI_NOTICE_GROUND = '#111114'
+export const DI_NOTICE_RULE = '#1f1f1f'
+const newOptions = {
+    ...classicOptions,
+    shadows: Array(25).fill('none'),
+    components: {
+        ...classicOptions.components,
+        MuiSnackbarContent: {
+            styleOverrides: {
+                root: { backgroundColor: DI_NOTICE_GROUND, color: '#fff', border: `1px solid ${DI_NOTICE_RULE}` }
+            }
+        }
+    }
+}
+
+export const diThemeClassic = createTheme(classicOptions)
+export const diThemeNew = createTheme(newOptions)
+
+// MUI cannot read the CSS look (it takes literal colours), so it reads the same
+// attribute the inline script in src/index.html set before this module loaded.
+// A look switched live from Preferences reaches MUI's few parts (menu shadows,
+// the chat notice) on the next load; the CSS look switches at once.
+export function themeForLook(look) {
+    return look === 'classic' ? diThemeClassic : diThemeNew
+}
+const lookAtLoad = (() => {
+    try {
+        return typeof document !== 'undefined' ? document.documentElement.dataset.look : undefined
+    } catch {
+        return undefined
+    }
+})()
+export const diTheme = themeForLook(lookAtLoad)
 
 export default diTheme

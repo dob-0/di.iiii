@@ -126,8 +126,14 @@ const SPINE_FILES = [
 //
 //   serverXR/src/lighting/ui/ — the lighting desk keeps its own dense booth
 //   skin (see its style.css). Not in src/ at all, listed here for the record.
+//   styles/look-classic.css — the OLD look, kept as a mode (2026-11-29, N8230).
+//   It holds the literals the shared stylesheets drew before the new look, word
+//   for word, under :root[data-look="classic"], so the classic look returns
+//   exactly. Converting them would change the thing it exists to keep.
+//   src/styles/lookClassic.test.js holds it to base.css's role tokens.
 const BY_DESIGN = [
     'PresentationCanvas.css',
+    'styles/look-classic.css',
     'make/makeSurface.css',
 ]
 
@@ -245,7 +251,7 @@ describe('the spine', () => {
         const base = read('styles/base.css')
         for (const token of [
             '--di-ink', '--di-dim', '--di-line', '--di-bg',
-            '--di-radius', '--di-radius-pill',
+            '--di-radius',
             '--di-space-1', '--di-space-2', '--di-space-3', '--di-space-4',
             '--di-space-5', '--di-space-6', '--di-space-7', '--di-space-8',
             '--di-space-section-break',

@@ -28,6 +28,7 @@ import MonitorSection from './preferences/MonitorSection.jsx'
 import EstateSection from './preferences/EstateSection.jsx'
 import AppVisitorsSection from './preferences/AppVisitorsSection.jsx'
 import ConnectedMachines from './ConnectedMachines.jsx'
+import LookSwitch from './LookSwitch.jsx'
 
 // Two groups: "admin" is real access-control (who can see/publish what),
 // "diagnostics" is live operator/debug telemetry — same nav, visually
@@ -312,6 +313,8 @@ export default function PreferencesPage({ onNavigateToEditor }) {
                 </div>
 
                 <div className="preferences-topbar-actions">
+                    {/* This device's look (src/styles/look.js): the new look, or the classic one kept as a mode. */}
+                    <LookSwitch />
                     <button type="button" className="toggle-button" onClick={() => onNavigateToEditor?.(sync?.spaceId)}>Back to the space</button>
                     {!isAdminSection && isSceneSection && (
                         <>

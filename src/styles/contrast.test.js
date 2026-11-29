@@ -43,9 +43,17 @@ describe('dark theme text contrast', () => {
     // rather than sixty assertions at the call sites.
     it('--di-text-muted clears AA for body text on the black ground', () => {
         const base = read('./base.css')
-        const declared = base.match(/--di-text-muted:\s*([^;]+);/)
+        let declared = base.match(/--di-text-muted:\s*([^;]+);/)
         expect(declared, '--di-text-muted must stay defined in base.css').toBeTruthy()
-        expect(ratio(over(rgbaValues(declared[1]), BLACK), BLACK)).toBeGreaterThanOrEqual(AA_BODY)
+        // The new look points it at the front page's grey (a token), so follow it once.
+        const hop = /^var\((--[a-z0-9-]+)\)$/.exec(declared[1].trim())
+        if (hop) declared = base.match(new RegExp(`${hop[1]}:\\s*([^;]+);`))
+        const value = declared[1].trim()
+        const rgba = value.startsWith('#') ? [1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16)) : rgbaValues(value)
+        expect(ratio(over(rgba, BLACK), BLACK)).toBeGreaterThanOrEqual(AA_BODY)
+        // and the classic look's .5 white, kept as a mode, still clears it
+        const classic = read('./look-classic.css').match(/--di-text-muted:\s*([^;]+);/)
+        expect(ratio(over(rgbaValues(classic[1]), BLACK), BLACK)).toBeGreaterThanOrEqual(AA_BODY)
     })
 
     // Everything above measures against the black ground, which is the right
@@ -180,8 +188,10 @@ describe('contrast pairs from the 2026-10-01 audit', () => {
         return ratio(over(c, BLACK), BLACK)
     }
 
-    it('--di-text-muted is 5.28:1, the value the audit measured', () => {
-        expect(tokenOnBlack('--di-text-muted')).toBeCloseTo(5.28, 1)
+    // The audit measured .5 white at 5.28:1 (now the classic look's value); the new
+    // look reads --di-front-dim #8a8f98, 6.46:1.
+    it('--di-text-muted is 6.46:1, the front page grey of the new look', () => {
+        expect(tokenOnBlack('--di-text-muted')).toBeCloseTo(6.46, 1)
     })
 
     it('the accent, danger and plain white text pairs stay AA', () => {

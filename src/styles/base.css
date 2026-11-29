@@ -47,8 +47,10 @@
        di.iiii is, what a space holds, what the guest session gives you. 0.5
        measures 5.28:1 and still reads as muted beside --di-text. Raise this
        token, never a single call site: it is the one place the whole dark
-       theme's secondary text is set. */
-    --di-text-muted: rgba(255, 255, 255, 0.5);
+       theme's secondary text is set. The new look (2026-11-29, N8230) reads
+       the front page's own dim grey, 6.46:1 (contrast.test.js); the old .5 white
+       is kept under look-classic.css. */
+    --di-text-muted: var(--di-front-dim);
     --di-mono: 'JetBrains Mono', 'Fira Code', monospace;
     /* The sans stack existed 24 times as a copy-pasted literal in two
        incompatible spellings -- 'Inter','SF Pro Text',-apple-system,Blink…
@@ -92,10 +94,9 @@
     --di-bg: var(--di-black);
 
     /* Corners: square. The owner, 2026-09-30: "in design we not use the round
-       things" (brand spec v2, row M17). The pill stays only until its last
-       user is gone (docs/ai/golden_rules.md, "Controls are rectangles"). */
+       things" (brand spec v2, row M17). The pill token is gone (2026-11-29, the
+       new look): its last user had gone; look-classic.css keeps its old value. */
     --di-radius: 0;
-    --di-radius-pill: 999px;
 
     /* The surface ladder. Four steps from the ground up, so a panel inside a
        panel inside a modal stays legible without anyone inventing a fifth grey.
@@ -130,6 +131,9 @@
        see. Written out by hand as rgba(77, 249, 255, …) in five stylesheets. */
     --di-cyan-wash: rgba(77, 249, 255, 0.06);
     --di-cyan-line: rgba(77, 249, 255, 0.35);
+    /* The neutral wash of the new look (2026-11-29): a hover, a raised row.
+       Grey, because cyan is for what is selected or live (spec: one accent). */
+    --di-wash: rgba(255, 255, 255, 0.06);
     /* The accent on white or paper, where the cyan itself measures 1.3:1.
        on-light: a mark — the wordmark's dot, a UI mark — 3.5:1 on #fff, 3.3:1
        on #f7f7f5 (≥ 3:1, non-text). ink-on-light: accent TEXT, 5.4:1 / 5.1:1
@@ -145,6 +149,11 @@
        is the sanctioned form; `rgba(77, 249, 255, .2)` is not, and the spine
        test fails on it. */
     --di-cyan-rgb: 77, 249, 255;
+    /* White and black as channels: the grey washes and veils of the shared
+       stylesheets (`rgba(var(--di-white-rgb), .08)`), so no file writes the
+       numbers out by hand. */
+    --di-white-rgb: 255, 255, 255;
+    --di-black-rgb: 0, 0, 0;
     /* --di-surface and --di-surface-2 as channels, for a scrim over the scene. */
     --di-surface-rgb: 10, 10, 10;
     --di-surface-2-rgb: 17, 17, 20;
@@ -159,9 +168,11 @@
        on top of it stays readable whatever moves underneath. Two weights, and
        nothing between them. Both were hand-written near-blacks that differed
        per stylesheet — rgba(3,7,14,.74) on the wiki, rgba(4,6,14,.74) on the
-       landing, rgba(4,6,9,.9) in Studio: the same intention, three colours. */
-    --di-scrim: rgba(4, 6, 14, 0.74);
-    --di-scrim-strong: rgba(4, 6, 14, 0.9);
+       landing, rgba(4,6,9,.9) in Studio: the same intention, three colours.
+       The new look (2026-11-29) makes them black, as the ground is; the old
+       blue-tinted pair lives on in look-classic.css. */
+    --di-scrim: rgba(0, 0, 0, 0.78);
+    --di-scrim-strong: rgba(0, 0, 0, 0.92);
 
     /* Space: one rhythm, measured, not invented. 2026-09-10: the platform
        carried 1,704 hand-written padding/margin/gap literals across 51
@@ -240,12 +251,14 @@
     --ui-surface: var(--di-surface);
     --ui-surface-raised: var(--di-surface-2);
     --ui-surface-muted: var(--di-surface-2);
-    --ui-surface-highlight: var(--di-cyan-wash);
-    /* the edge of a control: 3:1 on the ground (WCAG 2.2 SC 1.4.11). .42 = 3.3:1;
-       the old .3 was 2.14:1. --ui-divider below stays the quiet hairline. */
-    --ui-border: rgba(77, 249, 255, 0.42);
+    --ui-surface-highlight: var(--di-wash);
+    /* the edge of a control: 3:1 on the ground (WCAG 2.2 SC 1.4.11). White .42 =
+       3.94:1 (the cyan .42 of the old look was 3.3:1; the .3 before it 2.14:1).
+       Grey, not cyan: the accent marks what is selected, not every edge.
+       --ui-divider below is the front page's quiet rule. */
+    --ui-border: rgba(255, 255, 255, 0.42);
     --ui-border-strong: var(--di-cyan);
-    --ui-divider: var(--di-cyan-border);
+    --ui-divider: var(--di-front-rule);
     --ui-shadow: none;
     --ui-text-primary: var(--di-text);
     --ui-text-muted: var(--di-text-muted);
@@ -265,11 +278,57 @@
     --axis-x: #ff6b6b;
     --axis-y: #4ae3a5;
     --axis-z: #4db2ff;
+
+    /* ── the look's roles (2026-11-29, N8230 "minimal sterile and cool") ──────
+       Every shadow, gradient and blur the shared stylesheets drew is read
+       through one of these. Here: the new look — flat fills, no shadow, no
+       glass. src/styles/look-classic.css holds each one's old value under
+       :root[data-look="classic"] (?look=classic, or localStorage di.look), so
+       the old look is a switch, never wiped. One token per old literal: the
+       classic look comes back exactly, not approximately. */
+    --di-scroll-thumb: rgba(255, 255, 255, 0.22);
+    --di-scroll-thumb-webkit: rgba(255, 255, 255, 0.22);
+    --di-scroll-thumb-hover: rgba(255, 255, 255, 0.4);
+    --di-fill-control: transparent;
+    --di-fill-control-hover: var(--di-wash);
+    --di-fill-mode: transparent;
+    --di-fill-ghost: transparent;
+    --di-fill-ghost-hover: var(--di-wash);
+    --di-fill-menu: transparent;
+    --di-fill-menu-hover: var(--di-wash);
+    --di-fill-accent: rgba(var(--di-cyan-rgb), 0.16);
+    --di-fill-accent-mode: rgba(var(--di-cyan-rgb), 0.16);
+    --di-fill-track: rgba(255, 255, 255, 0.15);
+    --di-fill-progress: var(--ui-accent);
+    --di-fill-status-progress: var(--di-cyan);
+    --di-fill-cursor-dot: var(--ui-accent);
+    --di-fill-xr: var(--di-cyan-dim);
+    --di-paper-grid: none;
+    --di-paper-grid-strong: none;
+    --di-dot-grid: none;
+    --di-shadow-toggle-active: none;
+    --di-shadow-hidden-ui: none;
+    --di-shadow-cursor-dot: none;
+    --di-shadow-cursor-label: none;
+    --di-shadow-gizmo-active: none;
+    --di-shadow-gizmo-mode: none;
+    --di-shadow-gizmo-mode-active: none;
+    --di-shadow-menu: none;
+    --di-shadow-status: none;
+    --di-shadow-status-idle: none;
+    --di-shadow-status-active: none;
+    --di-shadow-ar-hint: none;
+    --di-shadow-space-current: none;
+    --di-shadow-view-active: none;
+    /* The selected place on the preferences scene map: a 1px cyan line, not a 6px halo. */
+    --di-ring-selected: 0 0 0 1px var(--di-cyan);
+    --di-glass-status: none;
+    --di-glass-hidden-ui: none;
 }
 
 * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(77, 249, 255, 0.35) rgba(255, 255, 255, 0.04);
+    scrollbar-color: var(--di-scroll-thumb) rgba(255, 255, 255, 0.04);
 }
 
 *::-webkit-scrollbar {
@@ -282,14 +341,14 @@
 }
 
 *::-webkit-scrollbar-thumb {
-    background: rgba(77, 249, 255, 0.3);
+    background: var(--di-scroll-thumb-webkit);
     border-radius: var(--di-radius);
     border: 2px solid transparent;
     background-clip: content-box;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-    background: rgba(77, 249, 255, 0.5);
+    background: var(--di-scroll-thumb-hover);
     background-clip: content-box;
 }
 
