@@ -38,7 +38,7 @@ const firstOfType = (nodes, typeId) => (nodes || []).find((node) => node.typeId 
 // THE ANATOMY (2026-11-10, owner: "like lego and minimal"). Every block is one
 // header row (DesktopWindow's, restyled in perform.css) and a body made of
 // these few parts, in perform.css, and nothing else:
-//   Status   one line of at most four words, mono, uppercase; a hint is a `title`
+//   Status   one line of at most four words, plain words (mono capitals in classic); a hint is a `title`
 //   Mark     a small square: filled = live, empty = black, dim = absent
 //   Switch   one square toggle (aria-pressed) — never a native checkbox
 //   Slider   NAME, a thin track with a square thumb, the number
@@ -77,7 +77,7 @@ function DeckWindow({ ctx }) {
     if (!deck) {
         return (
             <div className="perform-pane">
-                <Status title="A deck is a clip grid: layers of clips, blend, opacity and a master, played by tapping. Its picture goes to a Picture Out and onto the wall.">NO DECK</Status>
+                <Status title="A deck is a clip grid: layers of clips, blend, opacity and a master, played by tapping. Its picture goes to a Picture Out and onto the wall.">No deck</Status>
                 <button type="button" className="perform-action" onClick={ctx.onAddDeck} disabled={!ctx.onAddDeck} aria-label="Add a VJ deck">Add deck</button>
             </div>
         )

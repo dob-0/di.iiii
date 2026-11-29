@@ -23,6 +23,24 @@
     --sheet-bar: var(--di-cyan);
     --sheet-veil: rgba(var(--di-black-rgb), 0.86);
     --sheet-radius: 0;
+    /* the plan drawing's ink (PlotDrawing SCREEN_INK): dark ground, light lines, greys kept in their order */
+    --plot-text: var(--di-text);
+    --plot-ink: var(--di-text);
+    --plot-paper: var(--di-black);
+    --plot-paper2: var(--di-surface-2);
+    --plot-select: rgba(var(--di-cyan-rgb), 0.18);
+    --plot-line1: var(--di-front-sub);
+    --plot-line2: rgba(var(--di-white-rgb), 0.72);
+    --plot-line3: rgba(var(--di-white-rgb), 0.62);
+    --plot-line4: rgba(var(--di-white-rgb), 0.5);
+    --plot-line5: var(--di-front-dim);
+    --plot-line5b: var(--di-front-dim);
+    --plot-line6: rgba(var(--di-white-rgb), 0.3);
+    --plot-line7: rgba(var(--di-white-rgb), 0.34);
+    --plot-line7b: rgba(var(--di-white-rgb), 0.34);
+    --plot-marquee: var(--di-cyan-wash);
+    --plot-ghost: var(--di-wash);
+    --plot-ghost-run: var(--di-wash);
     position: fixed;
     inset: 0;
     display: grid;
@@ -54,7 +72,7 @@
 .rigplot-loading, .rigplot-banner { position: absolute; left: 12px; top: 10px; margin: 0; font: 12px var(--di-mono, monospace); color: var(--soft); background: var(--paper); padding: 4px 6px; max-width: calc(100% - 24px); }
 .rigplot-banner { border: 1px dashed var(--sheet-dash); color: var(--ink); }
 .rigplot-scalebar { position: absolute; right: 12px; bottom: 10px; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink); background: var(--sheet-veil); padding: 2px 4px; pointer-events: none; }
-.rigplot-scalebar span { display: inline-block; height: 5px; border: var(--sheet-line); border-top: 0; }
+.rigplot-scalebar span { display: inline-block; height: 5px; border: var(--sheet-line-w) solid var(--ink); border-top: 0; }
 .rigplot-status { display: flex; gap: 16px; flex-wrap: wrap; align-items: baseline; min-height: 34px; padding: 8px 2px; font-size: 12px; color: var(--ink); }
 .rigplot-status__dim { color: var(--soft); }
 
@@ -156,7 +174,8 @@
 .rigplot-undo { position: absolute; left: 12px; bottom: 52px; display: flex; gap: 0; }
 .rigplot-undo button { font: 13px var(--di-mono, monospace); min-height: 32px; padding: 0 12px; border: var(--sheet-ctl-strong); background: var(--paper); color: var(--ink); border-radius: var(--sheet-radius); cursor: pointer; }
 .rigplot-undo button + button { border-left: 0; }
-.rigplot-undo button:disabled { opacity: 0.4; cursor: default; }
+.rigplot-undo button:disabled { color: var(--faint); border-color: var(--rule); cursor: default; }
+:root[data-look="classic"] .rigplot-undo button:disabled { color: var(--ink); border-color: var(--ink); opacity: 0.4; }
 @media (pointer: coarse) { .rigplot-zoom button { min-width: 44px; min-height: 44px; } .rigplot-undo { bottom: 62px; } .rigplot-undo button { min-height: 44px; min-width: 56px; } }
 /* A finger: the view toggle, the sheet's handle and the tool rail are 44 px high (audit row P3; 40 px measured). */
 @media (pointer: coarse) {
@@ -186,6 +205,23 @@
     --sheet-bar: var(--ink);
     --sheet-veil: rgba(255, 255, 255, 0.86);
     --sheet-radius: 2px;
+    --plot-text: #000;
+    --plot-ink: #111;
+    --plot-paper: #fff;
+    --plot-paper2: #f4f4f2;
+    --plot-select: #e6e6e6;
+    --plot-line1: #333;
+    --plot-line2: #444;
+    --plot-line3: #555;
+    --plot-line4: #6d6d6d;
+    --plot-line5: #777;
+    --plot-line5b: #7a7a7a;
+    --plot-line6: #8c8c8c;
+    --plot-line7: #999;
+    --plot-line7b: #9a9a9a;
+    --plot-marquee: rgba(0, 0, 0, 0.04);
+    --plot-ghost: rgba(0, 0, 0, 0.05);
+    --plot-ghost-run: rgba(0, 0, 0, 0.06);
 }
 @media print {
     .rigplot {
@@ -208,5 +244,22 @@
     --sheet-bar: var(--ink);
     --sheet-veil: rgba(255, 255, 255, 0.86);
     --sheet-radius: 2px;
+    --plot-text: #000;
+    --plot-ink: #111;
+    --plot-paper: #fff;
+    --plot-paper2: #f4f4f2;
+    --plot-select: #e6e6e6;
+    --plot-line1: #333;
+    --plot-line2: #444;
+    --plot-line3: #555;
+    --plot-line4: #6d6d6d;
+    --plot-line5: #777;
+    --plot-line5b: #7a7a7a;
+    --plot-line6: #8c8c8c;
+    --plot-line7: #999;
+    --plot-line7b: #9a9a9a;
+    --plot-marquee: rgba(0, 0, 0, 0.04);
+    --plot-ghost: rgba(0, 0, 0, 0.05);
+    --plot-ghost-run: rgba(0, 0, 0, 0.06);
     }
 }
