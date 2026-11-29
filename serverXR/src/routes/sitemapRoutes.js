@@ -48,10 +48,20 @@ async function buildSitemap({ origin, spaces, projectsFor, builtEntries = [] }) 
     if (!entries.has(loc)) entries.set(loc, lastmod)
   }
   for (const page of PLATFORM_PAGES) add(page)
+  // A space the records know and do not list (private, a sandbox, archived,
+  // in the trash) is never named, whatever the build's hand-kept list says:
+  // the built file is a day old at best (public check 2026-11-29 found two
+  // private spaces in it, each a sign-in wall for a crawler).
+  const unlisted = new Set()
+  for (const space of spaces || []) {
+    if (!space || isListedSpace(space)) continue
+    for (const handle of [space.slug, space.id]) if (handle) unlisted.add(String(handle).toLowerCase())
+  }
+  const namesUnlisted = (path) => unlisted.has(decodeURIComponent(String(path).split('/')[1] || '').toLowerCase())
   // What the build already wrote (scripts/sitemap.mjs): the wiki's articles
   // and the network's rooms, which no database row says. Kept, then the
   // records add the spaces and projects made since.
-  for (const { path, lastmod } of builtEntries) add(path, lastmod)
+  for (const { path, lastmod } of builtEntries) if (!namesUnlisted(path)) add(path, lastmod)
 
   const listed = (spaces || []).filter(isListedSpace)
     .sort((a, b) => String(a.slug || a.id).localeCompare(String(b.slug || b.id)))
