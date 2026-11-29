@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { useKeyboardPageScroll } from '../hooks/useKeyboardPageScroll.js'
 import useDocumentTitle from '../hooks/useDocumentTitle.js'
 import './legal.css'
+import SiteBar from '../components/siteBar/SiteBar.jsx'
 
 // /ai/setup — how a person connects an assistant to di.iiii at their level.
 // The same words live as markdown in docs/ai/public/setup.md, which serverXR
@@ -33,14 +34,22 @@ export default function AiSetupPage() {
 
     return (
         <div className="legal-root" data-page="ai-setup" ref={rootRef}>
-            <nav className="legal-nav">
-                <a href="/" className="legal-nav-logo">di<span className="legal-dot">.</span>iiii</a>
-                <div className="legal-nav-links">
-                    <a href="/" className="legal-nav-link">← Home</a>
-                    <a href="/wiki" className="legal-nav-link">Wiki</a>
-                    <a href="/for-apps" className="legal-nav-link">For apps</a>
-                </div>
-            </nav>
+            <SiteBar
+                links={<>
+                    <a href="/wiki" className="di-site-link">Wiki</a>
+                    <a href="/for-apps" className="di-site-link">For apps</a>
+                </>}
+                classic={(
+                <nav className="legal-nav">
+                    <a href="/" className="legal-nav-logo">di<span className="legal-dot">.</span>iiii</a>
+                    <div className="legal-nav-links">
+                        <a href="/" className="legal-nav-link">← Home</a>
+                        <a href="/wiki" className="legal-nav-link">Wiki</a>
+                        <a href="/for-apps" className="legal-nav-link">For apps</a>
+                    </div>
+                </nav>
+                )}
+            />
 
             <header className="legal-header">
                 <p className="legal-eyebrow">for you and your assistant</p>
@@ -54,6 +63,13 @@ export default function AiSetupPage() {
             <main className="legal-content">
                 <p className="legal-updated">updated 2026-10-27 · for assistants: <a href="/ai/setup.md">/ai/setup.md</a></p>
 
+                {/* The one line to start with comes first (finding public.md B legal 3):
+                    the levels and keys are the reading after it. */}
+                <section className="legal-section legal-start">
+                    <p>A line to start with:</p>
+                    <pre><code>{COMMANDS.start}</code></pre>
+                </section>
+
                 <section className="legal-section">
                     <h2>any assistant, no key</h2>
                     <p>
@@ -65,8 +81,6 @@ export default function AiSetupPage() {
                             <li key={url}><code>{url}</code>: {note}</li>
                         ))}
                     </ul>
-                    <p>A line to start with:</p>
-                    <pre><code>{COMMANDS.start}</code></pre>
                     <p>
                         Without a key, an assistant reads only what anyone can read. A chat on the web
                         cannot send a key, so this is as far as it goes.

@@ -10,7 +10,10 @@ import { appNavigate } from '../utils/appNavigate.js'
 import { startOAuth } from '../utils/oauthNavigate.js'
 import { carriedSandboxPath } from '../utils/carriedSandbox.js'
 import { isSpaceInSessionScope } from '../utils/sessionScope.js'
-import { buildAppSpacePath, buildWikiPath, isReservedAppSegment } from '../utils/spaceRouting.js'
+import { buildAppSpacePath, buildFrontPagePath, buildWikiPath, isReservedAppSegment, SIGN_IN_SEGMENT } from '../utils/spaceRouting.js'
+import { buildSpacesPath } from '../studio/utils/studioRouting.js'
+import { useLookPreference } from '../styles/look.js'
+import SiteBar from './siteBar/SiteBar.jsx'
 import { telegramSignInUrl } from '../utils/telegramSignIn.js'
 import PasswordSignIn from './PasswordSignIn.jsx'
 import AccountButton from './AccountButton.jsx'
@@ -202,6 +205,13 @@ export const cardFrameSx = {
 }
 export const cardSx = { m: 'auto' }
 
+// An in-app link: a plain click moves inside the app; a modified click opens a tab.
+const goTo = (path) => (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    appNavigate(path)
+}
+
 const ClosedDoorCard = ({
     requiredSpaceId,
     exists,
@@ -222,6 +232,32 @@ const ClosedDoorCard = ({
     // sign-in and no private spaces to protect, keeps the plain not-found card.
     const uniform = sessionControls
     useDocumentTitle(uniform || !exists ? 'Not found — di.iiii' : null)
+    const { look } = useLookPreference()
+    // The new look (2026-11-29, finding public.md B missing 1): one sentence,
+    // one cyan door, then quiet mono links; no sign-in form on a 404. Classic
+    // keeps the card below with all its buttons.
+    if (look !== 'classic' && (uniform || !exists)) {
+        return (
+            <div className="di-door-page" data-testid="not-found-simple">
+                <SiteBar />
+                <div className="di-door-column">
+                    <p className="di-door-line" data-testid="closed-door-uniform">
+                        Nothing is open at &ldquo;{missingAddressFromUrl(requiredSpaceId)}&rdquo;.
+                        {uniform ? ' It may not exist, or it may be private.' : ' There is no space with that address.'}
+                    </p>
+                    {inviteStatus === 'failed' && (
+                        <p className="di-door-line">The invite link you followed is invalid or has expired — ask the owner for a fresh one.</p>
+                    )}
+                    <a className="di-door-primary" href={buildFrontPagePath()} onClick={goTo(buildFrontPagePath())}>Go to the front page</a>
+                    <nav className="di-door-links" aria-label="Other ways">
+                        <a href={buildSpacesPath()} onClick={goTo(buildSpacesPath())}>spaces</a>
+                        <a href={inviteToken ? `${buildWikiPath()}#joining-a-space` : buildWikiPath()}>help</a>
+                        {uniform && !(authSession.authenticated && authSession.type !== 'guest') && <a href={`/${SIGN_IN_SEGMENT}`}>sign in</a>}
+                    </nav>
+                </div>
+            </div>
+        )
+    }
     return (
     <Box sx={cardFrameSx}>
         <Stack spacing={2} sx={{ ...cardSx, width: '100%', maxWidth: 360, px: 3, py: 4, border: '1px solid var(--ui-border)', borderRadius: 2, background: 'var(--ui-surface)', alignItems: 'flex-start' }}>
@@ -679,9 +715,12 @@ function SignInSurfaceInner({ onSignedIn = null }) {
     if (loading) return <LoadingScreen label="Loading" detail="Checking your session" />
 
     return (
-        <Box sx={cardFrameSx}>
-            <Stack spacing={2} sx={{ ...cardSx, width: '100%', maxWidth: 360, px: 3, py: 4, border: '1px solid var(--ui-border)', borderRadius: 2, background: 'var(--ui-surface)', alignItems: 'flex-start' }}>
-                <Typography variant="h6" sx={{ color: 'var(--ui-text-primary)', fontWeight: 700, letterSpacing: '-0.02em' }}>
+        <Box sx={cardFrameSx} className="di-door-frame">
+            {/* The new look: the shared bar on top, the form a column on black
+                under it (siteBar.css .di-door-*); classic keeps the card. */}
+            <SiteBar account={false} />
+            <Stack spacing={2} className="di-door-card" sx={{ ...cardSx, width: '100%', maxWidth: 360, px: 3, py: 4, border: '1px solid var(--ui-border)', borderRadius: 2, background: 'var(--ui-surface)', alignItems: 'flex-start' }}>
+                <Typography className="di-door-mark" variant="h6" sx={{ color: 'var(--ui-text-primary)', fontWeight: 700, letterSpacing: '-0.02em' }}>
                     di<span style={{ color: 'var(--ui-accent)' }}>.</span>iiii
                 </Typography>
                 {signedIn ? (

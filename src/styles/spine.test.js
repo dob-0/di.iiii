@@ -210,7 +210,8 @@ const FONT_EXCEPTIONS = {
     'PresentationCanvas.css': ['26px', '42px'],
     'project/components/jamSurface.css': ['2rem'],
     'raw/styles/raw.css': ['24px', '13px', '10px', '11px', '30px', '16px'],
-    'studio/styles/space-constellation.css': ['0.92em'],
+    // + the spaces row index at the front page's 28px (new look, 2026-11-29)
+    'studio/styles/space-constellation.css': ['0.92em', '28px'],
     'studio/styles/studio-hub.css': ['1.4rem', '2rem'],
     // The wiki title's clamp() endpoints (44.8 px at 1440): its size is the owner's call (audit D27).
     'wiki/wiki.css': ['1.8rem', '2.8rem'],

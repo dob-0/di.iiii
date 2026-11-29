@@ -227,3 +227,39 @@
     .wiki-layout { grid-template-columns: minmax(0, 1fr); }
     .wiki-sidebar { position: static; }
 }
+
+/* ── The new look (2026-11-29, N8230; findings public.md B wiki 1-3, A4) ──
+   Everything above is the classic look, unchanged. Here: the shared SiteBar,
+   a plain black ground (no blurred scrim), the page on the front page's left
+   gutter, articles separated by a 1px rule instead of boxed cards, cyan only
+   on hover and focus. */
+:root:not([data-look="classic"]) .wiki-root { padding: 0 0 var(--di-space-8); }
+:root:not([data-look="classic"]) .wiki-root::before { display: none; }
+:root:not([data-look="classic"]) .wiki-header,
+:root:not([data-look="classic"]) .wiki-layout,
+:root:not([data-look="classic"]) .wiki-footer {
+    max-width: none;
+    margin-left: var(--di-space-8);
+    margin-right: var(--di-space-8);
+}
+:root:not([data-look="classic"]) .wiki-header { margin-top: var(--di-space-7); }
+:root:not([data-look="classic"]) .wiki-eyebrow,
+:root:not([data-look="classic"]) .wiki-article-category,
+:root:not([data-look="classic"]) .wiki-sidebar-category { color: var(--di-front-dim); }
+:root:not([data-look="classic"]) .wiki-article {
+    padding: var(--di-space-5) 0 0;
+    border: 0;
+    border-top: 1px solid var(--di-front-rule);
+    background: none;
+}
+:root:not([data-look="classic"]) .wiki-footer { border-top-color: var(--di-front-rule); }
+:root:not([data-look="classic"]) .wiki-article-body a { color: var(--di-text); text-decoration-thickness: 1px; }
+:root:not([data-look="classic"]) .wiki-article-body a:hover { color: var(--di-cyan); }
+@media (max-width: 700px) {
+    :root:not([data-look="classic"]) .wiki-header,
+    :root:not([data-look="classic"]) .wiki-layout,
+    :root:not([data-look="classic"]) .wiki-footer {
+        margin-left: var(--di-space-4);
+        margin-right: var(--di-space-4);
+    }
+}

@@ -2,25 +2,28 @@
 // without dragging PublicProjectViewer's module into the three.js chunk.
 export const overlayButtonStyle = {
     appearance: 'none',
-    border: '1px solid rgba(255,255,255,0.14)',
-    background: 'rgba(10, 16, 24, 0.82)',
-    color: '#f5f7fa',
+    // Each value is a token with the classic literal as its fallback: the new
+    // look sets the --di-overlay-* tokens (base.css), data-look="classic" leaves
+    // them unset, so the old values come back exactly (finding public.md B space 4).
+    border: '1px solid var(--di-overlay-line, rgba(255,255,255,0.14))',
+    background: 'var(--di-overlay-bg, rgba(10, 16, 24, 0.82))',
+    color: 'var(--di-overlay-text, #f5f7fa)',
     borderRadius: '2px',
     padding: '0.7rem 1rem',
     fontSize: '0.95rem',
     cursor: 'pointer',
-    backdropFilter: 'blur(12px)'
+    backdropFilter: 'var(--di-overlay-blur, blur(12px))'
 }
 
 export const overlayCardStyle = {
-    background: 'rgba(6, 9, 13, 0.78)',
-    border: '1px solid rgba(255,255,255,0.1)',
-    color: '#f5f7fa',
+    background: 'var(--di-overlay-bg, rgba(6, 9, 13, 0.78))',
+    border: '1px solid var(--di-overlay-line, rgba(255,255,255,0.1))',
+    color: 'var(--di-overlay-text, #f5f7fa)',
     borderRadius: '2px',
     padding: '1rem 1.1rem',
     maxWidth: '28rem',
-    boxShadow: '0 20px 60px rgba(0,0,0,0.35)',
-    backdropFilter: 'blur(12px)'
+    boxShadow: 'var(--di-overlay-shadow, 0 20px 60px rgba(0,0,0,0.35))',
+    backdropFilter: 'var(--di-overlay-blur, blur(12px))'
 }
 
 // The stand-in for a code-mode preview that never got a chance to paint

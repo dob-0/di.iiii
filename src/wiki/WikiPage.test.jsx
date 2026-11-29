@@ -1,5 +1,6 @@
 import React from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
+import { resetLookMemory } from '../styles/look.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import WikiPage from './WikiPage.jsx'
 
@@ -116,8 +117,11 @@ describe('WikiPage backdrop (F138)', () => {
     beforeEach(() => {
         window.history.replaceState(null, '', '/wiki')
         Element.prototype.scrollIntoView = vi.fn()
+        // The Studio strip on the wiki is the classic look's bar (2026-11-29).
+        localStorage.setItem('di.look', 'classic')
+        resetLookMemory()
     })
-    afterEach(() => { Element.prototype.scrollIntoView = realScroll })
+    afterEach(() => { Element.prototype.scrollIntoView = realScroll; localStorage.removeItem('di.look'); resetLookMemory() })
 
     it('starts no canvas by default; ?scene=1 brings the 3D backdrop back', async () => {
         const { container, unmount } = render(<WikiPage />)

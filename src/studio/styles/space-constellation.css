@@ -446,3 +446,71 @@
        touch screen and colliding with the legend beneath it. */
     .scon-hint { display: none; }
 }
+
+/* ── The new look (2026-11-29, N8230; findings public.md B spaces 1-5) ──
+   Everything above is the classic look, unchanged. The list is the default
+   view and is drawn as the front page's row index: the name in Inter 28, the
+   facts in dim mono, a 1px rule between rows, no box round the list, no
+   coloured state chips. The row itself is the door, so its "Open" button goes;
+   Manage and Live stay as quiet mono words. View, arrange and filter are mono
+   words: the current one white with a 1px underline. */
+:root:not([data-look="classic"]) .ssh-list { border: 0; border-radius: 0; overflow: visible; }
+:root:not([data-look="classic"]) .ssh-list-head { border-bottom-color: var(--di-front-rule); color: var(--di-front-dim); }
+:root:not([data-look="classic"]) .ssh-list-row {
+    min-height: 72px;
+    padding-left: 0;
+    padding-right: 0;
+    border-bottom: 1px solid var(--di-front-rule);
+}
+:root:not([data-look="classic"]) .ssh-list-row:last-child { border-bottom: 1px solid var(--di-front-rule); }
+:root:not([data-look="classic"]) .ssh-list-row:hover,
+:root:not([data-look="classic"]) .ssh-list-row:focus-visible { background: none; }
+:root:not([data-look="classic"]) .ssh-list-name b { font-size: 28px; line-height: 34px; font-weight: 500; overflow-wrap: anywhere; }
+:root:not([data-look="classic"]) .ssh-list-row:hover .ssh-list-name b,
+:root:not([data-look="classic"]) .ssh-list-row:focus-visible .ssh-list-name b { color: var(--di-cyan); }
+:root:not([data-look="classic"]) .ssh-list-id,
+:root:not([data-look="classic"]) .ssh-list-project,
+:root:not([data-look="classic"]) .ssh-list-state,
+:root:not([data-look="classic"]) .ssh-list-state--open,
+:root:not([data-look="classic"]) .ssh-list-state--nodoor { color: var(--di-front-dim); }
+:root:not([data-look="classic"]) .ssh-list-none { opacity: 1; }
+:root:not([data-look="classic"]) .ssh-list-acts > .ssh-card-btn:first-child { display: none; }
+:root:not([data-look="classic"]) .ssh-list-acts .ssh-card-btn {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    color: var(--di-front-dim);
+}
+:root:not([data-look="classic"]) .ssh-list-acts .ssh-card-btn:hover { color: var(--di-text); }
+:root:not([data-look="classic"]) .ssh-list-manage { background: none; border-bottom-color: var(--di-front-rule); }
+:root:not([data-look="classic"]) .ssh-view-toggle,
+:root:not([data-look="classic"]) .ssh-arrange,
+:root:not([data-look="classic"]) .ssh-filter { border: 0; background: none; gap: var(--di-space-4); }
+:root:not([data-look="classic"]) .ssh-view-toggle button,
+:root:not([data-look="classic"]) .ssh-arrange button,
+:root:not([data-look="classic"]) .ssh-filter button {
+    padding: var(--di-space-1) 0;
+    border: 0;
+    background: none;
+    font-family: var(--di-mono);
+    color: var(--di-front-dim);
+}
+:root:not([data-look="classic"]) .ssh-view-toggle button.on,
+:root:not([data-look="classic"]) .ssh-arrange button.on,
+:root:not([data-look="classic"]) .ssh-filter button.on {
+    background: none;
+    color: var(--di-text);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.35em;
+}
+:root:not([data-look="classic"]) .ssh-arrange button:hover:not(:disabled),
+:root:not([data-look="classic"]) .ssh-filter button:hover:not(:disabled),
+:root:not([data-look="classic"]) .ssh-view-toggle button:hover { background: none; color: var(--di-text); }
+:root:not([data-look="classic"]) .scon-badge--main { color: var(--di-front-dim); }
+@media (max-width: 720px) {
+    :root:not([data-look="classic"]) .ssh-list-name b { font-size: var(--di-text-6); line-height: 26px; }
+}

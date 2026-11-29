@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { useKeyboardPageScroll } from '../hooks/useKeyboardPageScroll.js'
 import useDocumentTitle from '../hooks/useDocumentTitle.js'
 import './legal.css'
+import SiteBar from '../components/siteBar/SiteBar.jsx'
 
 const CONTACT_EMAIL = 'info@thedi.studio'
 
@@ -15,14 +16,22 @@ export default function TermsPage() {
 
     return (
         <div className="legal-root" data-page="terms" ref={rootRef}>
-            <nav className="legal-nav">
-                <a href="/" className="legal-nav-logo">di<span className="legal-dot">.</span>iiii</a>
-                <div className="legal-nav-links">
-                    <a href="/" className="legal-nav-link">← Home</a>
-                    <a href="/wiki" className="legal-nav-link">Wiki</a>
-                    <a href="/privacy" className="legal-nav-link">Privacy</a>
-                </div>
-            </nav>
+            <SiteBar
+                links={<>
+                    <a href="/wiki" className="di-site-link">Wiki</a>
+                    <a href="/privacy" className="di-site-link">Privacy</a>
+                </>}
+                classic={(
+                <nav className="legal-nav">
+                    <a href="/" className="legal-nav-logo">di<span className="legal-dot">.</span>iiii</a>
+                    <div className="legal-nav-links">
+                        <a href="/" className="legal-nav-link">← Home</a>
+                        <a href="/wiki" className="legal-nav-link">Wiki</a>
+                        <a href="/privacy" className="legal-nav-link">Privacy</a>
+                    </div>
+                </nav>
+                )}
+            />
 
             <header className="legal-header">
                 <p className="legal-eyebrow">legal</p>

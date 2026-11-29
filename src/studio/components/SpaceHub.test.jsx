@@ -155,6 +155,8 @@ const openManageFor = (spaceId) => {
 
 describe('SpaceHub', () => {
     beforeEach(() => {
+        // These tests drive the Grid; the new look opens on the List (2026-11-29).
+        try { localStorage.setItem('di_spaces_view', 'grid') } catch { /* none */ }
         listServerSpaces.mockReset()
         getServerConfig.mockReset()
         getServerConfig.mockResolvedValue({})

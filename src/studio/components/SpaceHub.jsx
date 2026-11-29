@@ -2,6 +2,8 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import SpaceDomainPanel from './SpaceDomainPanel.jsx'
 import { Box, Container } from '@mui/material'
 import useAuthSession, { announceSessionChanged } from '../../hooks/useAuthSession.js'
+import SiteBar from '../../components/siteBar/SiteBar.jsx'
+import { useLookPreference } from '../../styles/look.js'
 import useDocumentTitle from '../../hooks/useDocumentTitle.js'
 import { getApiAuthProviders, getOAuthUrl } from '../../services/apiClient.js'
 import { telegramSignInUrl } from '../../utils/telegramSignIn.js'
@@ -413,11 +415,15 @@ export default function SpaceHub() {
     const [showTrash, setShowTrash] = useState(false)
     // 'grid' = the card shelves (default); 'list' = one dense row per space, which
     // is the only view that stays readable past ~20 spaces; 'map' = the spatial lens.
+    // The new look (2026-11-29) opens on the list, drawn as the front page's row
+    // index; Grid and Map stay as modes, and the classic look keeps the grid.
+    const { look } = useLookPreference()
+    const defaultView = look === 'classic' ? 'grid' : 'list'
     const [viewMode, setViewMode] = useState(() => {
         try {
             const saved = localStorage.getItem('di_spaces_view')
-            return saved === 'map' || saved === 'list' ? saved : 'grid'
-        } catch { return 'grid' }
+            return saved === 'map' || saved === 'list' || saved === 'grid' ? saved : defaultView
+        } catch { return defaultView }
     })
     const selectView = useCallback((mode) => {
         setViewMode(mode)
@@ -1358,6 +1364,12 @@ export default function SpaceHub() {
 
     return (
         <Box component="main" className="studio-shell-root ssh-root">
+            <SiteBar
+                links={<>
+                    <a href="/spaces" className="di-site-link" aria-current="page">Spaces</a>
+                    <a href="/wiki" className="di-site-link">Wiki</a>
+                </>}
+            />
             <Container maxWidth="xl" sx={{ py: { xs: 3, md: 4 } }}>
                 <div className="ssh-top-row">
                     <div>
