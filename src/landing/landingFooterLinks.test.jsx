@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { render, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../components/GridFloorBackground.jsx', () => ({ default: () => <div data-testid="mock-grid-bg" /> }))
 vi.mock('../services/serverSpaces.js', () => ({ getServerConfig: () => Promise.resolve({}) }))
@@ -21,6 +21,11 @@ const footerLinks = () => {
     const nav = container.querySelector('.lp-footer-nav')
     return within(nav).getAllByRole('link').map((a) => ({ text: a.textContent, href: a.getAttribute('href') }))
 }
+
+// These tests pin the CLASSIC front page, which is kept whole and still served
+// at /?landing=classic (2026-11-29). The new default page: landingSignature.test.jsx.
+beforeEach(() => { window.history.replaceState(null, '', '/?landing=classic') })
+afterEach(() => { window.history.replaceState(null, '', '/') })
 
 describe('the landing footer', () => {
     it('links the network, with the count the roster actually has', () => {

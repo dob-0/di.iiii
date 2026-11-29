@@ -1123,3 +1123,292 @@ body.is-landing .account-btn-wrapper {
     visibility: hidden;
 }
 
+
+/* ─── THE FRONT PAGE (2026-11-29) ─────────────────────────────
+   The owner-approved sketch (agent-reports-2026-11-28/di-iiii-plan/
+   sketch-landing.html): the live room full-bleed, words bottom-left, one cyan
+   door, an index of spaces, a mono footer. Black, square, nothing else.
+   Everything here is scoped to .lp-root--signature, so the classic page
+   (/?landing=classic) keeps every rule above unchanged. Spacing and the small
+   type sit on the platform ladders (within 2px of the sketch); the three
+   display sizes (56/30/28px) are the sketch's own, listed in spine.test.js. */
+.lp-root--signature {
+    position: relative;
+    background: var(--di-black);
+}
+
+.lp-root--signature * {
+    border-radius: 0;
+}
+
+.lp-sig-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 3;
+    height: 56px;
+    padding: 0 var(--di-space-8);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.lp-sig-mark,
+.lp-sig-signin {
+    color: var(--di-text);
+    text-decoration: none;
+}
+
+.lp-sig-mark {
+    font-weight: 600;
+    font-size: var(--di-text-6);
+}
+
+.lp-sig-mark .lp-dot {
+    color: var(--di-cyan);
+}
+
+.lp-sig-signin {
+    font-size: var(--di-text-4);
+}
+
+.lp-root--signature .lp-sig-first {
+    height: 100vh;
+    min-height: 640px;
+    padding: 0;
+    border-bottom: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-end;
+}
+
+/* The reading veil: dark only at the bottom, where the words stand. */
+.lp-root--signature .lp-sig-first::after {
+    background: linear-gradient(0deg, var(--di-black) 0%, rgba(0, 0, 0, 0.8) 18%, transparent 45%);
+}
+
+.lp-sig-still {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 30%;
+    background: var(--di-room-blue);
+}
+
+.lp-sig-txt {
+    padding: 0 var(--di-space-8) var(--di-space-7);
+    /* Authored motion, over 0.2s on purpose: the words fade as the visitor walks into the room, matching the veil. */
+    transition: opacity 0.45s ease;
+}
+
+.lp-sig-txt > * {
+    position: relative;
+    z-index: 2;
+}
+
+.lp-root--signature .lp-sig-h1 {
+    margin: 0;
+    font-family: var(--di-sans);
+    font-weight: 600;
+    font-size: 56px;
+    line-height: 60px;
+    letter-spacing: -0.02em;
+    color: var(--di-text);
+}
+
+.lp-sig-sub {
+    max-width: 640px;
+    margin: var(--di-space-4) 0 0;
+    font-size: var(--di-text-5);
+    line-height: 26px;
+    color: var(--di-front-sub);
+}
+
+.lp-sig-go {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 48px;
+    margin-top: var(--di-space-6);
+    padding: 0 var(--di-space-6);
+    background: var(--di-cyan);
+    color: var(--di-black);
+    font-weight: 600;
+    font-size: var(--di-text-5);
+    text-decoration: none;
+}
+
+.lp-sig-go:hover {
+    background: var(--di-text);
+}
+
+.lp-sig-txt > .lp-sig-cap {
+    position: absolute;
+    right: var(--di-space-8);
+    bottom: var(--di-space-7);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-1);
+    color: var(--di-front-dim);
+}
+
+.lp-sig-index {
+    position: relative;
+    z-index: 2;
+    display: block;
+    padding: var(--di-space-5) var(--di-space-8) 0;
+    background: var(--di-black);
+}
+
+.lp-sig-row {
+    display: grid;
+    grid-template-columns: 8fr 4fr;
+    align-items: center;
+    min-height: 72px;
+    border-bottom: 1px solid var(--di-front-rule);
+    color: var(--di-text);
+    text-decoration: none;
+}
+
+.lp-sig-row:first-child {
+    border-top: 1px solid var(--di-front-rule);
+}
+
+.lp-sig-name {
+    font-weight: 500;
+    font-size: 28px;
+    line-height: 34px;
+    overflow-wrap: anywhere;
+}
+
+.lp-sig-row:hover .lp-sig-name,
+.lp-sig-row:focus-visible .lp-sig-name {
+    color: var(--di-cyan);
+}
+
+.lp-sig-address {
+    font-family: var(--di-mono);
+    font-size: var(--di-text-4);
+    line-height: 20px;
+    color: var(--di-front-dim);
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.lp-sig-foot {
+    position: relative;
+    z-index: 2;
+    padding: 56px var(--di-space-8) var(--di-space-6);
+    background: var(--di-black);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-1);
+    color: var(--di-front-dim);
+}
+
+.lp-sig-foot a {
+    margin-right: var(--di-space-5);
+    color: inherit;
+    text-decoration: none;
+}
+
+.lp-sig-foot a:hover {
+    color: var(--di-text);
+}
+
+/* The flight lifts the words into the room; what stays behind is hidden. */
+.lp-root--flying .lp-sig-txt,
+.lp-root--flying .lp-sig-bar {
+    opacity: 0;
+}
+
+.lp-root--flying .lp-sig-index,
+.lp-root--flying .lp-sig-foot {
+    visibility: hidden;
+}
+
+/* Phone: no canvas; a still of the room above the words, stacked rows. */
+@media (max-width: 700px) {
+    .lp-sig-bar {
+        height: 48px;
+        padding: 0 var(--di-space-4);
+    }
+
+    .lp-root--signature .lp-sig-first {
+        height: auto;
+        min-height: 0;
+        padding-top: var(--di-space-8);
+        justify-content: flex-start;
+    }
+
+    .lp-root--signature .lp-sig-first::after {
+        display: none;
+    }
+
+    .lp-sig-still {
+        position: static;
+        display: block;
+        height: 220px;
+        object-position: 60% 40%;
+    }
+
+    .lp-sig-txt {
+        padding: var(--di-space-6) var(--di-space-4) 0;
+    }
+
+    .lp-root--signature .lp-sig-h1 {
+        font-size: 30px;
+        line-height: 34px;
+    }
+
+    .lp-sig-sub {
+        font-size: var(--di-text-4);
+        line-height: 22px;
+    }
+
+    .lp-sig-go {
+        display: flex;
+        width: 100%;
+        padding: 0;
+    }
+
+    .lp-sig-txt > .lp-sig-cap {
+        position: static;
+        display: block;
+        margin-top: var(--di-space-3);
+        font-size: var(--di-text-1);
+    }
+
+    .lp-sig-index {
+        padding: var(--di-space-5) var(--di-space-4) 0;
+    }
+
+    .lp-sig-row {
+        grid-template-columns: 1fr;
+        gap: var(--di-space-1);
+        min-height: 64px;
+        padding: var(--di-space-3) 0;
+    }
+
+    .lp-sig-name {
+        font-size: var(--di-text-6);
+        line-height: 26px;
+    }
+
+    .lp-sig-address {
+        font-size: var(--di-text-1);
+        text-align: left;
+    }
+
+    .lp-sig-foot {
+        padding: 56px var(--di-space-4) var(--di-space-6);
+    }
+
+    .lp-sig-foot a {
+        display: inline-block;
+        margin: 0 var(--di-space-4) var(--di-space-2) 0;
+    }
+}
