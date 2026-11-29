@@ -83,7 +83,7 @@ describe('GET /api/health and / — server detail only for an admin or the machi
     registerStatusRoutes({ get: (p, fn) => { handlers[p] = fn } }, {
       recentEvents: [],
       startedAt: 1234,
-      releaseInfo: { gitCommit: 'abc1234', version: '9.9.9', deployEnv: 'prod' },
+      releaseInfo: { gitCommit: 'abc1234', version: '9.9.9', deployEnv: 'prod', generatedAt: '2026-11-29T00:00:00Z', nodeVersion: 'v22' },
       checkDb: () => ({ ok: 1 }),
       monitorPage: '/nonexistent/monitor.html'
     })
@@ -97,7 +97,7 @@ describe('GET /api/health and / — server detail only for an admin or the machi
     const res = call(handlersWith()['/api/health'], stranger)
     expect(res.statusCode).toBe(200)
     expect(res.body.ok).toBe(true)
-    expect(res.body.release).toEqual({ gitCommit: 'abc1234' })
+    expect(res.body.release).toEqual({ gitCommit: 'abc1234', deployEnv: 'prod', generatedAt: '2026-11-29T00:00:00Z' })
     expect(res.body.instance).toMatch(/^[0-9a-f]{16}$/)
     for (const key of DETAIL) expect(res.body).not.toHaveProperty(key)
     expect(JSON.stringify(res.body)).not.toContain('9.9.9')

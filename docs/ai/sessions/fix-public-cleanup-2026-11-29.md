@@ -2,7 +2,7 @@
 
 ## What
 
-Public check of 2026-11-29, code lane. Server status page and health detail for admins only; a space's upload list for its people only; Monitor board article out of the public wiki (to docs/ops/monitor-board.md); private spaces out of the sitemap; a made-up tailnet address in tests; private notes out of the tree.
+Public check of 2026-11-29, code lane. Server status page and health detail for admins only; a space's upload list for its people only; Monitor board article out of the public wiki (to the private di-atlas repo (ops/monitor-board.md)); private spaces out of the sitemap; a made-up tailnet address in tests; private notes out of the tree.
 
 ## Open
 

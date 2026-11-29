@@ -82,7 +82,10 @@ function registerStatusRoutes(router, {
         database: dbOk ? 'ok' : 'unavailable',
         instance,
         timestamp: Date.now(),
-        release: releaseInfo?.gitCommit ? { gitCommit: releaseInfo.gitCommit } : {}
+        // deployEnv tells the failover board which machine serves (standby-failover.sh);
+        // generatedAt/packedAt give the Monitor its build age (monitorHub checkTier). None is private.
+        release: Object.fromEntries(['gitCommit', 'deployEnv', 'generatedAt', 'packedAt']
+          .filter((k) => releaseInfo?.[k] != null).map((k) => [k, releaseInfo[k]]))
       })
       return
     }
