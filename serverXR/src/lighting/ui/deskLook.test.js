@@ -77,7 +77,7 @@ describe('the classic look keeps the old skin whole', () => {
     })
   }
   it('every new-look-only rule is scoped to "not classic" and has no drop shadow or glow', () => {
-    for (const file of [path.join(here, 'style.css'), path.join(here, '../../laser/ui/desk.css')]) {
+    for (const file of [path.join(here, 'style.css'), path.join(here, '../../laser/ui/desk.css'), path.join(here, '../../showDesk/ui/show.css')]) {
       const css = read(file)
       const block = stripComments(css.slice(css.lastIndexOf('/*', css.indexOf('the new look (2026-11-29, N8231) ===='))))
       const rules = [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => !m[1].trim().startsWith('@'))
@@ -88,6 +88,29 @@ describe('the classic look keeps the old skin whole', () => {
         expect(decl).not.toMatch(/box-shadow:(?!\s*none)/)
       }
     }
+  })
+})
+
+describe('the new look keeps the show behaviour (review-2 M1/M2/S1/S4)', () => {
+  const css = stripComments(read(here, 'style.css'))
+  const html = read(here, 'index.html')
+  it('every Blackout is still on the page and no rule hides one', () => {
+    for (const id of ['topBlackout', 'blackout', 'spBlackout', 'fBlackout', 'tBlackout']) {
+      expect(html).toContain(`id="${id}"`)
+      for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        if (new RegExp(`#${id}\\b`).test(m[1])) expect(m[2], m[1].trim()).not.toMatch(/display:\s*none|visibility:\s*hidden/)
+      }
+    }
+    expect(css).not.toMatch(/\.blackout:not\(\.on\)\s*\{[^}]*border-color/)   // idle Blackout keeps its red edge
+  })
+  it('Output off is a filled warning block in the new look', () => {
+    const rule = css.match(/html:not\(\[data-look="classic"\]\) #wirePill\.off \{([^}]*)\}/)
+    expect(rule?.[1]).toMatch(/background:\s*var\(--di-warning\)/)
+  })
+  it('the laser ARMED state is a filled danger block in the new look', () => {
+    const laser = stripComments(read(here, '../../laser/ui/desk.css'))
+    const rule = laser.match(/html:not\(\[data-look="classic"\]\) \.pill\.is-armed \{([^}]*)\}/)
+    expect(rule?.[1]).toMatch(/background:\s*var\(--danger\)/)
   })
 })
 

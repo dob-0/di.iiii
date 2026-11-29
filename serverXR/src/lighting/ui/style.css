@@ -2079,7 +2079,7 @@ body.keylearn .bankrow, body.keylearn .tbtn { outline: 1px dashed color-mix(in s
 html:not([data-look="classic"]) #showNoteBtn.sq.accent { background: none; color: var(--accent); border-color: rgba(var(--accent-rgb), .45); font-weight: 500; }
 html:not([data-look="classic"]) #showNoteBtn.sq.accent:hover { border-color: var(--accent); }
 /* Output / Input / Save read as a STATE, not a button: a square dot and a mono word, no fill.
-   Off = dim, on the wire = cyan, stale/failed = danger. Still a button (it opens Output). */
+   On the wire = cyan, stale/failed = danger. Still a button (it opens Output). */
 html:not([data-look="classic"]) .wirepill {
   display: inline-flex; align-items: center; gap: 7px;
   background: none; border: 1px solid transparent; color: var(--accent);
@@ -2090,13 +2090,16 @@ html:not([data-look="classic"]) .wirepill.off { background: none; border-color: 
 html:not([data-look="classic"]) .wirepill.off::before { background: none; border: 1px solid currentColor; box-sizing: border-box; }
 html:not([data-look="classic"]) .wirepill.stale:not(.off) { background: none; border-color: transparent; color: var(--danger); }
 html:not([data-look="classic"]) .wirepill:hover { filter: none; background: none; color: var(--text); border-color: var(--line); }
-/* One Blackout: the top bar's (it reaches every page, key B). The copies in the Control rail, the Stage
-   page and the Fader page step aside; the Touch page's big panic pad stays (it IS that page). Red only
-   when engaged: idle it is a plain square with a red word. */
-html:not([data-look="classic"]):not(.is-framed) #blackout,
-html:not([data-look="classic"]):not(.is-framed) #spBlackout,
-html:not([data-look="classic"]):not(.is-framed) #fBlackout { display: none; }
-html:not([data-look="classic"]) .blackout:not(.on) { border-color: var(--line); }
+/* Output OFF is a warning: the desk is not sending to the rig. It stays the loudest thing in the bar, as the
+   classic white box was (review-2 S1): a filled warning block, dark word, uppercase. Input off stays a quiet state. */
+html:not([data-look="classic"]) #wirePill.off { background: var(--di-warning); border-color: var(--di-warning); color: #000; text-transform: uppercase; font-weight: 700; padding: 6px 10px; }
+html:not([data-look="classic"]) #wirePill.off::before { background: #000; border: 0; }
+html:not([data-look="classic"]) #wirePill.off:hover { background: var(--di-warning); color: #000; border-color: var(--text); }
+/* Every Blackout stays where the hand is trained to find it (top bar, the Control rail next to Master, the
+   Stage page's full-screen strip, the Fader page, the Touch pad; review-2 M1/M2): only restyled. Idle it keeps
+   its red edge and red word (S4); engaged it is a red fill. Square, no shadow, a little letter spacing. */
+html:not([data-look="classic"]) .blackout { letter-spacing: .04em; font-weight: 600; }
+html:not([data-look="classic"]) .blackout.on { font-weight: 700; }
 /* No glows, no drop shadows: a pop-up is set off by a 1px cyan rule. */
 html:not([data-look="classic"]) .lay-live.on,
 html:not([data-look="classic"]) .beatdot.hit { box-shadow: none; }

@@ -431,6 +431,36 @@ html:not([data-look="classic"]) input { accent-color: var(--accent); }
 html:not([data-look="classic"]) .tile .onlasers,
 html:not([data-look="classic"]) .mine .del,
 html:not([data-look="classic"]) .lfo-mark { border-radius: 0; }
+/* Buttons are words on hairlines, not grey boxes (review-2: "the bar is still dense with boxed buttons"): no fill,
+   a 1px rule that brightens on hover; on = cyan word and edge. The one filled thing on the bar is the ARMED state. */
+html:not([data-look="classic"]) button { background: none; border-color: var(--rule); }
+html:not([data-look="classic"]) button:hover { border-color: var(--line); }
+html:not([data-look="classic"]) .topright button,
+html:not([data-look="classic"]) .tools button { border-color: transparent; }
+html:not([data-look="classic"]) .topright button:hover,
+html:not([data-look="classic"]) .tools button:hover { border-color: var(--line); }
+html:not([data-look="classic"]) button.is-on,
+html:not([data-look="classic"]) .topright button.is-on,
+html:not([data-look="classic"]) .tools button.is-on { border-color: var(--accent); color: var(--accent); }
+html:not([data-look="classic"]) button.save.is-unsaved { background: var(--accent); border-color: var(--accent); color: #000; }
+html:not([data-look="classic"]) .deskswitch a { border-color: transparent; background: none; }
+html:not([data-look="classic"]) .deskswitch a:hover { border-color: var(--line); }
+html:not([data-look="classic"]) .deskswitch a[aria-current="page"] { color: var(--text); background: none; border-color: transparent; border-bottom-color: var(--accent); }
+html:not([data-look="classic"]) .page-tab.is-active { color: var(--text); border-bottom-color: var(--accent); }
+/* The stops keep their edges: they are the safety controls. Blackout: red edge, red word (a fill when on);
+   Disarm all: danger edge and word, no dark-red box; Release a plain hairline. */
+html:not([data-look="classic"]) .stops button { border-color: var(--line); }
+html:not([data-look="classic"]) #blackoutBtn { border-color: var(--danger); color: var(--danger); font-weight: 600; }
+html:not([data-look="classic"]) .topbo.is-on { background: var(--danger); border-color: var(--danger); color: #000; }
+html:not([data-look="classic"]) button.danger { background: none; border-color: var(--danger); color: var(--danger); font-weight: 600; }
+/* The laser's state, a mono word: simulated / disarmed quiet; ARMED is the strongest thing on the desk, a filled
+   danger block with a dark uppercase word (desks.md §2 "ARMED must be the most visible thing"). */
+html:not([data-look="classic"]) .pill { border-color: transparent; background: none; }
+html:not([data-look="classic"]) .pill.is-armed { background: var(--danger); border-color: var(--danger); color: #000; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; padding: 7px 12px; }
+html:not([data-look="classic"]) .pill.is-warn { border-color: var(--warn); color: var(--warn); }
+html:not([data-look="classic"]) .pill.is-armed.is-warn { color: #000; border-color: var(--warn); }
+/* Scene keys and look tiles: hairlines on black, no grey slab. */
+html:not([data-look="classic"]) .scenebtn { background: none; }
 
 
 /* ---- The Grid layout (2026-10-31, the owner: "fix the laser desk: the place is not used right, the windows inside are managed not right, it is ugly and not logical").
