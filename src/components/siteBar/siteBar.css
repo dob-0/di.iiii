@@ -68,6 +68,17 @@
     color: var(--di-text);
 }
 
+/* The admin gate reuses the console's fixed .preferences-page box: drop its
+   padding and paper grid so the bar sits flush like on every other door page
+   (12-01 picture walk: the bar was inset 16px with a short rule). */
+.preferences-page.di-door-page {
+    padding: 0;
+}
+
+.preferences-page.di-door-page::before {
+    display: none;
+}
+
 .di-door-column {
     display: flex;
     flex-direction: column;

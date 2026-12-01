@@ -770,7 +770,10 @@ function SignInSurfaceInner({ onSignedIn = null }) {
         <Box sx={cardFrameSx} className="di-door-frame">
             {/* The new look: the shared bar on top, the form a column on black
                 under it (siteBar.css .di-door-*); classic keeps the card. */}
-            <SiteBar account={false} />
+            {/* Signed in, the bar carries the name and Sign out (the floating
+                account square is hidden under a bar); a guest gets no "Sign in"
+                word on the sign-in page itself. */}
+            <SiteBar account={signedIn} />
             <Stack spacing={2} className="di-door-card" sx={{ ...cardSx, width: '100%', maxWidth: 360, px: 3, py: 4, border: '1px solid var(--ui-border)', borderRadius: 2, background: 'var(--ui-surface)', alignItems: 'flex-start' }}>
                 <Typography className="di-door-mark" variant="h6" sx={{ color: 'var(--ui-text-primary)', fontWeight: 700, letterSpacing: '-0.02em' }}>
                     di<span style={{ color: 'var(--ui-accent)' }}>.</span>iiii
@@ -783,6 +786,7 @@ function SignInSurfaceInner({ onSignedIn = null }) {
                         <Button
                             variant="outlined"
                             size="small"
+                            className="di-signin-submit"
                             onClick={() => goIn(returnTo)}
                             sx={{ textTransform: 'none', borderColor: 'var(--ui-border)', color: 'var(--ui-text-primary)' }}
                         >

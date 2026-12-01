@@ -727,4 +727,20 @@ describe('/login return path (review-2 M3)', () => {
         fireEvent.click(await screen.findByRole('button', { name: 'Go in' }))
         expect(mockAppNavigate).toHaveBeenCalledWith('/')
     })
+
+    it('new look, signed in: the bar carries Sign out and "Go in" is the 44px door (12-01 picture walk)', async () => {
+        window.localStorage.removeItem('di.look'); resetLookMemory()
+        mockUseAuthSession.mockReturnValue({ ...signedOutSession(), authenticated: true, type: 'user', label: 'dob' })
+        render(<SignInSurface />)
+        expect(await screen.findByRole('button', { name: 'Go in' })).toHaveClass('di-signin-submit')
+        expect(screen.getByText('Sign out', { selector: 'nav.di-site-bar button' })).toBeInTheDocument()
+    })
+
+    it('new look, a guest: no "Sign in" word in the bar of the sign-in page itself', async () => {
+        window.localStorage.removeItem('di.look'); resetLookMemory()
+        mockUseAuthSession.mockReturnValue(signedOutSession())
+        const { container } = render(<SignInSurface />)
+        await waitFor(() => expect(container.querySelector('nav.di-site-bar')).not.toBeNull())
+        expect(screen.queryByText('Sign in', { selector: 'nav.di-site-bar a' })).not.toBeInTheDocument()
+    })
 })
