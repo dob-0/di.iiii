@@ -23,6 +23,17 @@ describe('signInReturn', () => {
         }
         expect(readSignInReturn('?next=%2F%09%2Fevil.example')).toBeNull()
         expect(readSignInReturn('?next=%2F%0A%2Fevil.example')).toBeNull()
+        expect(readSignInReturn('?next=%2F%5Cevil.example')).toBeNull()
+        expect(readSignInReturn('?next=%2F%09%5Cevil.example')).toBeNull()
+    })
+
+    it('whatever it lets through stays on this site when the browser resolves it', () => {
+        const origin = 'https://diiii.example'
+        const tries = ['/a', '/%5Cevil.example', '/%2F%2Fevil.example', '/.//evil.example', '/ /evil.example', '/ /evil.example', '/@evil.example', '/x?y=//evil.example#//z']
+        for (const raw of tries) {
+            const ok = safeReturnPath(raw)
+            if (ok !== null) expect(new URL(ok, origin).origin).toBe(origin)
+        }
     })
 
     it('reads ?next= back', () => {
