@@ -340,7 +340,8 @@ describe('a card for a space on its own domain', () => {
     const router = express.Router()
     registerOgRoutes(router, {
       loadSpaceMeta: async (h) => (h === 'taronx' ? { id: 'taronx', label: 'Taron', isPublic: true } : null),
-      resolveProject: async (spaceId, slug) => (spaceId === 'taronx' && slug === 'instruments' ? { title: 'Instruments' } : null),
+      resolveProject: async (spaceId, slug) => (spaceId === 'taronx' && slug === 'instruments' ? { title: 'Instruments' }
+        : spaceId === 'taronx' && slug === 'jager-console' ? { id: 'jager-console', title: 'jager-console' } : null),
       siteOrigin: 'https://diiii.xyz',
       spaceIdForHost: (host) => (host === 'yokozo.xyz' ? 'taronx' : null),
     })
@@ -369,6 +370,19 @@ describe('a card for a space on its own domain', () => {
     const r = await hit('/serverXR/og/instruments', 'yokozo.xyz')
     expect(r.body).toContain('<meta property="og:title" content="Instruments — Taron">')
     expect(r.body).toContain('rel="canonical" href="https://yokozo.xyz/instruments"')
+  })
+
+  it('a project with its own card previews with that card, title and line', async () => {
+    const r = await hit('/serverXR/og/jager-console', 'yokozo.xyz')
+    expect(r.body).toContain('<meta property="og:title" content="Jäger Console">')
+    expect(r.body).toContain('content="https://yokozo.xyz/og/jager-console.png"')
+    expect(r.body).toContain('A bottle you can play')
+    expect(r.body).not.toContain('/suite/og-image.png')
+  })
+
+  it('a project without its own card keeps the space card', async () => {
+    const r = await hit('/serverXR/og/instruments', 'yokozo.xyz')
+    expect(r.body).toContain('/suite/og-image.png')
   })
 
   it('leaves the platform host as it was', async () => {

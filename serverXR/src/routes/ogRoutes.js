@@ -69,6 +69,23 @@ const SPACE_CARDS = {
 const DEFAULT_CARD = { src: DEFAULT_IMAGE, alt: DEFAULT_IMAGE_ALT }
 const cardFor = (handle) => SPACE_CARDS[String(handle).replace(/_/g, '-').toLowerCase()] || DEFAULT_CARD
 
+// A project may name its own card too, keyed `{spaceId}/{projectId}`, for a
+// project that is shared on its own and is not the space it sits in: without
+// one, yokozo.xyz/jager-console previewed as the platform tile and
+// "jager-console — a project in taronx on di.iiii." Same rule as SPACE_CARDS:
+// listed only once the image is committed to public/og/. `title` and
+// `description` are optional and win over the generated line.
+const PROJECT_CARDS = {
+  'taronx/jager-console': {
+    src: '/og/jager-console.png',
+    alt: 'A green 3D bottle with an orange label and a small game screen, beside the words JÄGER CONSOLE.',
+    title: 'Jäger Console',
+    description: 'A bottle you can play: a beat maker and five games.',
+  },
+}
+const projectCardFor = (spaceId, project) =>
+  (project && project.id ? PROJECT_CARDS[`${spaceId}/${project.id}`.toLowerCase()] : null) || null
+
 // Reserved top-level pages that are never spaces (shared/reservedSegments.cjs
 // APP_SEGMENTS) but each have a real, public page of their own worth
 // previewing. A reserved word with no page of its own — /raw, /studio,
@@ -362,18 +379,20 @@ async function resolveHead({ path, hostSpaceId = null, origin = '', loadSpaceMet
 
   if (project) {
     const projectUrl = at(`${spaceLink}/${rest.join('/')}`)
-    const description = project.ogDescription
+    const own = projectCardFor(meta.id || spaceHandle, project)
+    const description = (own && own.description) || project.ogDescription
       || `${project.title} — a project in ${meta.label || spaceHandle} on di.iiii.`
+    const projectCard = own || card
     return {
       found: true,
       // No "— di.iiii" here, for the same reason the space's own card next
       // door does not carry one: og:site_name already says it.
-      title: `${project.title} — ${spaceTitle}`,
+      title: (own && own.title) || `${project.title} — ${spaceTitle}`,
       description,
       url: projectUrl,
-      image: image(card),
-      imageAlt: card.alt,
-      jsonLd: withContext([{ '@type': 'CreativeWork', name: project.title, description, url: projectUrl, isPartOf: spaceLd }]),
+      image: image(projectCard),
+      imageAlt: projectCard.alt,
+      jsonLd: withContext([{ '@type': 'CreativeWork', name: (own && own.title) || project.title, description, url: projectUrl, isPartOf: spaceLd }]),
     }
   }
 
