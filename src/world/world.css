@@ -1,0 +1,99 @@
+/* The new world (?world=new): the room fills the screen, the words sit in its corners. */
+.dw-root {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: #000;
+    color: #fff;
+    font-family: 'Inter', system-ui, sans-serif;
+}
+.dw-canvas { position: absolute !important; inset: 0; }
+.dw-root ::-webkit-scrollbar { display: none; }
+
+.dw-top,
+.dw-foot {
+    position: absolute;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 0 clamp(16px, 3vw, 40px);
+    pointer-events: none;
+    z-index: 2;
+    /* White over a passing white page turns dark: the words stay readable over any work. */
+    mix-blend-mode: difference;
+}
+.dw-top { top: clamp(14px, 2.4vw, 28px); }
+.dw-foot { bottom: clamp(16px, 2.6vw, 30px); align-items: flex-end; }
+
+.dw-top a {
+    pointer-events: auto;
+    color: #fff;
+    text-decoration: none;
+    border-radius: 0;
+}
+.dw-mark {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    opacity: 0;
+    transition: opacity 400ms ease;
+}
+.dw-mark--on { opacity: 1; }
+.dw-mark span { color: var(--di-cyan, #4df9ff); }
+.dw-out {
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    padding: 8px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    transition: border-color 200ms ease, color 200ms ease;
+}
+.dw-out:hover,
+.dw-out:focus-visible { border-color: var(--di-cyan, #4df9ff); color: var(--di-cyan, #4df9ff); outline: none; }
+
+.dw-count {
+    display: flex;
+    align-items: baseline;
+    gap: 2px;
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    min-width: 0;
+}
+.dw-count-now { color: #fff; font-weight: 600; white-space: pre; }
+.dw-count-all { color: rgba(255, 255, 255, 0.45); }
+.dw-bar {
+    display: inline-block;
+    width: clamp(56px, 10vw, 140px);
+    height: 1px;
+    margin-left: 14px;
+    align-self: center;
+    background: rgba(255, 255, 255, 0.18);
+    overflow: hidden;
+}
+.dw-bar i {
+    display: block;
+    height: 100%;
+    background: var(--di-cyan, #4df9ff);
+    transform: scaleX(0);
+    transform-origin: left center;
+}
+.dw-hint {
+    margin: 0;
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    color: rgba(255, 255, 255, 0.62);
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+@media (max-width: 480px) {
+    .dw-hint, .dw-count { font-size: 12px; }
+    /* A phone stacks the count over the hint, clear of the bottom edge's own chrome. */
+    .dw-foot { flex-direction: column; align-items: flex-start; gap: 8px; bottom: 52px; }
+    .dw-hint { text-align: left; max-width: 100%; }
+}

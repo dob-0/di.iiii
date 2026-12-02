@@ -13,6 +13,7 @@ import { enterFromElement } from '../components/entryTransition/entryTransition.
 import { buildJamPublicPath } from '../project/routing/jamRouting.js'
 import { WORK_IDS } from '../works/works.js'
 import { classicLandingBackdropOn, landingBackdropOn, landingIsClassic } from '../utils/decorative3d.js'
+import { worldIsNew } from '../world/worldData.js'
 import { FRONT_INDEX, frontIndexHref } from './frontIndex.js'
 
 // Lazy, not static. As a plain import this pulled three.js (1.47 MB) and
@@ -934,7 +935,19 @@ function LandingPageInner() {
 // every button was coming back Roboto/Helvetica next to Inter copy. Wrapped
 // here rather than in RootApp: MUI is lazy-loaded and must not be imported
 // eagerly by the router (2026-07-17 perf audit).
+// ?world=new: the new world in place of the page (2026-12-02, owner: "look to react and threejs and take all best things" —
+// R3F, drei, three together). Without the switch nothing here changes.
+const NewWorld = lazy(() => import('../world/NewWorld.jsx'))
+
 export default function LandingPage() {
+    const [newWorld] = useState(() => worldIsNew())
+    if (newWorld) {
+        return (
+            <Suspense fallback={null}>
+                <NewWorld />
+            </Suspense>
+        )
+    }
     return (
         <DiThemeProvider>
             <LandingPageInner />
