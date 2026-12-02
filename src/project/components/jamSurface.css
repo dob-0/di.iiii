@@ -409,3 +409,23 @@
 body.is-jam .account-btn-wrapper {
     display: none !important;
 }
+
+/* ── The new look (2026-11-29, N8230; finding public.md B space 2) ──
+   Above is the classic look, unchanged. Here: the top band is solid black
+   with a 1px rule instead of a gradient scrim; Share and + are the same
+   height and square, with no drop shadow; the presence dot is flat. */
+:root:not([data-look="classic"]) .jam-topbar {
+    background: var(--di-black);
+    border-bottom: 1px solid var(--di-front-rule);
+}
+:root:not([data-look="classic"]) .jam-count-dot,
+:root:not([data-look="classic"]) .jam-count-dot.is-alone { box-shadow: none; }
+:root:not([data-look="classic"]) .jam-share,
+:root:not([data-look="classic"]) .jam-add {
+    height: 2.75rem;
+    background: var(--di-black);
+    border-color: var(--di-front-rule);
+    box-shadow: none;
+}
+:root:not([data-look="classic"]) .jam-add { width: 2.75rem; font-size: var(--di-text-6); }
+:root:not([data-look="classic"]) .jam-exit { background: var(--di-black); }

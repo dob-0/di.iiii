@@ -11,6 +11,7 @@ import {
     revokeTerminalLogin
 } from '../services/cliLoginApi.js'
 import './legal.css'
+import SiteBar from '../components/siteBar/SiteBar.jsx'
 import './deviceLogin.css'
 import LoadingScreen from '../components/LoadingScreen.jsx'
 import ConnectedMachines from '../components/ConnectedMachines.jsx'
@@ -694,13 +695,20 @@ export default function DeviceLoginPage() {
 
     return (
         <div className="legal-root device-root" data-page="device" ref={rootRef}>
-            <nav className="legal-nav">
-                <a href="/" className="legal-nav-logo">di<span className="legal-dot">.</span>iiii</a>
-                <div className="legal-nav-links">
-                    <a href="/" className="legal-nav-link">← Home</a>
-                    <a href="/wiki#terminal-sign-in" className="legal-nav-link">How this works</a>
-                </div>
-            </nav>
+            <SiteBar
+                links={<>
+                    <a href="/wiki#terminal-sign-in" className="di-site-link">How this works</a>
+                </>}
+                classic={(
+                <nav className="legal-nav">
+                    <a href="/" className="legal-nav-logo">di<span className="legal-dot">.</span>iiii</a>
+                    <div className="legal-nav-links">
+                        <a href="/" className="legal-nav-link">← Home</a>
+                        <a href="/wiki#terminal-sign-in" className="legal-nav-link">How this works</a>
+                    </div>
+                </nav>
+                )}
+            />
 
             <header className="legal-header">
                 <p className="legal-eyebrow">connect a machine</p>

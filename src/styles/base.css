@@ -506,3 +506,14 @@ html.dii-embed {
 /* The account button keeps clear of a docked right column (Nodes' settings
    column publishes its width). `body` out-ranks the component's own class. */
 body .account-btn-wrapper { right: calc(14px + var(--di-column-clear, 0px)); }
+
+/* Room overlay chrome (publicViewerStyles.js, 2026-11-29): the new look sets
+   these; data-look="classic" leaves them unset, so each inline style falls back
+   to its old literal. */
+:root:not([data-look="classic"]) {
+    --di-overlay-bg: var(--di-black);
+    --di-overlay-line: var(--di-front-rule);
+    --di-overlay-text: var(--di-text);
+    --di-overlay-shadow: none;
+    --di-overlay-blur: none;
+}
