@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo } from 'react'
+import { createContext, Fragment, useContext, useEffect, useMemo } from 'react'
 import { dimension, formatMetres, layoutLabels, placeNotes } from './plotGeometry.js'
 import { isFilledShape, lampNotation, meaningfulColour, shapePath } from './plotSymbols.js'
 import { FLAG_WORDS } from './sheet.js'
@@ -24,6 +24,15 @@ import { FLAG_WORDS } from './sheet.js'
 
 const EMPTY = new Set()
 
+// The plot's ink. Paper (PAPER_INK) is the default, so sheet 1's print and its download stay
+// exactly as they were. The screen plan passes SCREEN_INK: each colour is a CSS variable
+// (--plot-*, set in plot.css: dark on screen, the same paper values in classic and @media print)
+// with the paper value as its fallback.
+// text: SVG's own default fill (black), set on the drawing's root so unfilled labels follow the ink on screen.
+export const PAPER_INK = { text: '#000', ink: '#111', paper: '#fff', paper2: '#f4f4f2', select: '#e6e6e6', selectEdge: '#111', line1: '#333', line2: '#444', line3: '#555', line4: '#6d6d6d', line5: '#777', line5b: '#7a7a7a', line6: '#8c8c8c', line7: '#999', line7b: '#9a9a9a' }
+export const SCREEN_INK = Object.fromEntries(Object.entries(PAPER_INK).map(([k, v]) => [k, `var(--plot-${k}, ${v})`]))
+export const PlotInk = createContext(PAPER_INK)
+
 // The dashed circle at a run's loose end; said once, in the key (PlotSurface, PlotPrint), not at each end.
 export const FREE_END_WORDS = 'free end · no tower under it'
 
@@ -45,13 +54,17 @@ const textBox = (x, y, text, size, anchor = 'start', caps = false) => {
 const zoneText = (z) => `${z.label} · ${formatMetres(z.rects[0][2] - z.rects[0][0]).replace(' m', '')} × ${formatMetres(z.rects[0][3] - z.rects[0][1])}`
 const runText = (run, named) => `${named && run.name ? `${run.name} · ` : ''}${formatMetres(run.length)} · h ${formatMetres(run.height)}`
 
-const Hatch = ({ id, u, s }) => (
+function Hatch({ id, u, s }) {
+    const C = useContext(PlotInk)
+    return (
     <pattern id={id} patternUnits="userSpaceOnUse" width={6 * u * s.stroke * 4} height={6 * u * s.stroke * 4} patternTransform="rotate(45)">
-        <line x1="0" y1="0" x2="0" y2={6 * u * s.stroke * 4} stroke="#8c8c8c" strokeWidth={u * s.stroke * 0.8} />
+        <line x1="0" y1="0" x2="0" y2={6 * u * s.stroke * 4} stroke={C.line6} strokeWidth={u * s.stroke * 0.8} />
     </pattern>
-)
+    )
+}
 
 function Venue({ plan, u, s, view, idPrefix, placed }) {
+    const C = useContext(PlotInk)
     if (!plan) return null
     const [vx, vy, vw, vh] = view
     const chain = `${8 * u * s.stroke * 3} ${2 * u * s.stroke * 3} ${1.5 * u * s.stroke * 3} ${2 * u * s.stroke * 3}`
@@ -59,7 +72,7 @@ function Venue({ plan, u, s, view, idPrefix, placed }) {
     return (
         <g className="rigplot-venue">
             {/* grid, with bubbles at the top and left edges of what is shown */}
-            <g stroke="#9a9a9a" strokeWidth={u * s.stroke * 0.7} strokeDasharray={chain} fill="none">
+            <g stroke={C.line7b} strokeWidth={u * s.stroke * 0.7} strokeDasharray={chain} fill="none">
                 {plan.grid.x.map((g) => <line key={`gx${g.at}`} x1={g.at} y1={vy} x2={g.at} y2={vy + vh} />)}
                 {plan.grid.z.map((g) => <line key={`gz${g.at}`} x1={vx} y1={g.at} x2={vx + vw} y2={g.at} />)}
             </g>
@@ -67,10 +80,10 @@ function Venue({ plan, u, s, view, idPrefix, placed }) {
             {plan.zones.map((z) => (
                 <g key={z.id} className="rigplot-zone">
                     {z.rects.map((r, i) => (
-                        <rect key={i} x={r[0]} y={r[1]} width={r[2] - r[0]} height={r[3] - r[1]} fill="none" stroke="#6d6d6d" strokeWidth={u * s.stroke} strokeDasharray={chain} />
+                        <rect key={i} x={r[0]} y={r[1]} width={r[2] - r[0]} height={r[3] - r[1]} fill="none" stroke={C.line4} strokeWidth={u * s.stroke} strokeDasharray={chain} />
                     ))}
                     {placed.zones.get(z.id) ? (
-                        <text x={placed.zones.get(z.id).x} y={placed.zones.get(z.id).y} textAnchor={placed.zones.get(z.id).anchor} fontSize={s.small * u} fill="#555" className="rigplot-mono rigplot-caps">
+                        <text x={placed.zones.get(z.id).x} y={placed.zones.get(z.id).y} textAnchor={placed.zones.get(z.id).anchor} fontSize={s.small * u} fill={C.line3} className="rigplot-mono rigplot-caps">
                             {placed.zones.get(z.id).text}
                         </text>
                     ) : null}
@@ -79,25 +92,25 @@ function Venue({ plan, u, s, view, idPrefix, placed }) {
             {/* machinery on the floor */}
             {plan.solids.map((m) => (
                 <g key={m.id}>
-                    <rect x={m.rect[0]} y={m.rect[1]} width={m.rect[2] - m.rect[0]} height={m.rect[3] - m.rect[1]} fill={`url(#${idPrefix}hatch)`} stroke="#333" strokeWidth={u * s.stroke} />
+                    <rect x={m.rect[0]} y={m.rect[1]} width={m.rect[2] - m.rect[0]} height={m.rect[3] - m.rect[1]} fill={`url(#${idPrefix}hatch)`} stroke={C.line1} strokeWidth={u * s.stroke} />
                 </g>
             ))}
             {/* overhead: dashed */}
-            <g fill="none" stroke="#7a7a7a" strokeWidth={u * s.stroke * 0.8} strokeDasharray={dash}>
+            <g fill="none" stroke={C.line5b} strokeWidth={u * s.stroke * 0.8} strokeDasharray={dash}>
                 {plan.overhead.map((o) => (o.rect
                     ? <rect key={o.id} x={o.rect[0]} y={o.rect[1]} width={o.rect[2] - o.rect[0]} height={o.rect[3] - o.rect[1]} />
                     : <line key={o.id} x1={o.line[0][0]} y1={o.line[0][1]} x2={o.line[1][0]} y2={o.line[1][1]} />))}
             </g>
             {/* columns */}
-            <g fill="#111">
+            <g fill={C.ink}>
                 {plan.columns.map(([x, z, w, d]) => <rect key={`c${x},${z}`} x={x - w / 2} y={z - d / 2} width={w} height={d} />)}
             </g>
             {/* walls, heavy, with the openings cut in */}
-            <polygon points={ptsOf(plan.outline)} fill="none" stroke="#111" strokeWidth={u * s.heavy} />
+            <polygon points={ptsOf(plan.outline)} fill="none" stroke={C.ink} strokeWidth={u * s.heavy} />
             {plan.openings.map((o) => (
                 <g key={o.id}>
-                    <line x1={o.from[0]} y1={o.from[1]} x2={o.to[0]} y2={o.to[1]} stroke="#fff" strokeWidth={u * s.heavy * 1.6} />
-                    <text x={(o.from[0] + o.to[0]) / 2} y={o.from[1] - 1.2 * s.small * u * Math.sign(o.from[1] || 1)} fontSize={s.small * u} textAnchor="middle" fill="#444" className="rigplot-mono">{o.label}</text>
+                    <line x1={o.from[0]} y1={o.from[1]} x2={o.to[0]} y2={o.to[1]} stroke={C.paper} strokeWidth={u * s.heavy * 1.6} />
+                    <text x={(o.from[0] + o.to[0]) / 2} y={o.from[1] - 1.2 * s.small * u * Math.sign(o.from[1] || 1)} fontSize={s.small * u} textAnchor="middle" fill={C.line2} className="rigplot-mono">{o.label}</text>
                 </g>
             ))}
         </g>
@@ -106,6 +119,7 @@ function Venue({ plan, u, s, view, idPrefix, placed }) {
 
 // The grid's bubbles sit at the edges of what is shown, over everything else.
 function GridBubbles({ plan, u, s, view }) {
+    const C = useContext(PlotInk)
     if (!plan) return null
     const [vx, vy, vw, vh] = view
     const b = s.bubble * u
@@ -113,7 +127,7 @@ function GridBubbles({ plan, u, s, view }) {
         <g fontSize={s.tiny * u} textAnchor="middle" dominantBaseline="central" className="rigplot-mono">
                 {plan.grid.x.filter((g) => g.at > vx + b && g.at < vx + vw - b).map((g) => (
                     <g key={`bx${g.at}`}>
-                        <circle cx={g.at} cy={vy + b * 1.2} r={b} fill="#fff" stroke="#444" strokeWidth={u * s.stroke} />
+                        <circle cx={g.at} cy={vy + b * 1.2} r={b} fill={C.paper} stroke={C.line2} strokeWidth={u * s.stroke} />
                         <text x={g.at} y={vy + b * 1.2}>{g.label}</text>
                     </g>
                 ))}
@@ -121,7 +135,7 @@ function GridBubbles({ plan, u, s, view }) {
                     // Two lines closer than a bubble (the joint pair) share one bubble.
                     i > 0 && Math.abs(list[i - 1].at - g.at) < b * 2 ? null : (
                         <g key={`bz${g.at}`}>
-                            <circle cx={vx + b * 1.2} cy={g.at} r={b} fill="#fff" stroke="#444" strokeWidth={u * s.stroke} />
+                            <circle cx={vx + b * 1.2} cy={g.at} r={b} fill={C.paper} stroke={C.line2} strokeWidth={u * s.stroke} />
                             <text x={vx + b * 1.2} y={g.at}>{g.label.replace('′', '')}</text>
                         </g>
                     )
@@ -133,15 +147,17 @@ function GridBubbles({ plan, u, s, view }) {
 // Labels for what is not a lamp: machinery heights, overhead names. Placed after
 // the lamps so they never cover a symbol's notation.
 function VenueNotes({ plan, u, s, placed }) {
+    const C = useContext(PlotInk)
     if (!plan) return null
     return (
-        <g fontSize={s.tiny * u} fill="#555" className="rigplot-mono">
+        <g fontSize={s.tiny * u} fill={C.line3} className="rigplot-mono">
             {[...placed.notes.values()].map((n) => (n ? <text key={n.id} x={n.x} y={n.y}>{n.text}</text> : null))}
         </g>
     )
 }
 
 function Truss({ p, u, s, selected }) {
+    const C = useContext(PlotInk)
     // The outline, the two chords and the lacing (one diagonal per 0.5 m bay).
     const [a, b, c, d] = p.outline
     const bays = Math.max(1, Math.round(p.w / 0.5))
@@ -150,36 +166,38 @@ function Truss({ p, u, s, selected }) {
     for (let i = 0; i <= bays; i++) zig.push(i % 2 ? lerp(d, c, i / bays) : lerp(a, b, i / bays))
     return (
         <g>
-            <polygon points={ptsOf(p.outline)} fill="#fff" stroke="#111" strokeWidth={u * s.stroke * (selected ? 2.6 : 1.2)} />
-            <polyline points={ptsOf(zig)} fill="none" stroke="#111" strokeWidth={u * s.stroke * 0.6} />
+            <polygon points={ptsOf(p.outline)} fill={C.paper} stroke={C.ink} strokeWidth={u * s.stroke * (selected ? 2.6 : 1.2)} />
+            <polyline points={ptsOf(zig)} fill="none" stroke={C.ink} strokeWidth={u * s.stroke * 0.6} />
         </g>
     )
 }
 
 function Piece({ p, u, s, selected }) {
+    const C = useContext(PlotInk)
     if (p.category === 'truss') return <Truss p={p} u={u} s={s} selected={selected} />
     const [a, b, c, d] = p.outline
     return (
         <g>
-            <polygon points={ptsOf(p.outline)} fill={p.category === 'tower' ? '#fff' : '#f4f4f2'} stroke="#111" strokeWidth={u * s.stroke * (selected ? 2.6 : 1.2)} />
+            <polygon points={ptsOf(p.outline)} fill={p.category === 'tower' ? C.paper : C.paper2} stroke={C.ink} strokeWidth={u * s.stroke * (selected ? 2.6 : 1.2)} />
             {p.category === 'tower'
-                ? <path d={`M${a[0]},${a[1]}L${c[0]},${c[1]}M${b[0]},${b[1]}L${d[0]},${d[1]}`} stroke="#111" strokeWidth={u * s.stroke * 0.8} />
-                : <path d={`M${a[0]},${a[1]}L${c[0]},${c[1]}`} stroke="#999" strokeWidth={u * s.stroke * 0.6} />}
+                ? <path d={`M${a[0]},${a[1]}L${c[0]},${c[1]}M${b[0]},${b[1]}L${d[0]},${d[1]}`} stroke={C.ink} strokeWidth={u * s.stroke * 0.8} />
+                : <path d={`M${a[0]},${a[1]}L${c[0]},${c[1]}`} stroke={C.line7} strokeWidth={u * s.stroke * 0.6} />}
         </g>
     )
 }
 
 function RunDimension({ run, u, s, offset, label }) {
+    const C = useContext(PlotInk)
     const dim = dimension(run.from, run.to, offset)
     const tick = 2 * u * s.text * 0.3
     return (
-        <g stroke="#333" strokeWidth={u * s.stroke * 0.7} fill="none">
+        <g stroke={C.line1} strokeWidth={u * s.stroke * 0.7} fill="none">
             <line x1={dim.from[0][0]} y1={dim.from[0][1]} x2={dim.a[0]} y2={dim.a[1]} />
             <line x1={dim.from[1][0]} y1={dim.from[1][1]} x2={dim.b[0]} y2={dim.b[1]} />
             <line x1={dim.a[0]} y1={dim.a[1]} x2={dim.b[0]} y2={dim.b[1]} />
             {[dim.a, dim.b].map((p, i) => <line key={i} x1={p[0] - tick} y1={p[1] + tick} x2={p[0] + tick} y2={p[1] - tick} />)}
             <text
-                x={dim.mid[0]} y={dim.mid[1] - 0.5 * s.small * u} fontSize={s.small * u} textAnchor="middle" stroke="none" fill="#111"
+                x={dim.mid[0]} y={dim.mid[1] - 0.5 * s.small * u} fontSize={s.small * u} textAnchor="middle" stroke="none" fill={C.ink}
                 transform={`rotate(${dim.angle} ${dim.mid[0]} ${dim.mid[1]})`} className="rigplot-mono"
             >
                 {label}
@@ -199,6 +217,7 @@ function RunDimension({ run, u, s, offset, label }) {
  * @param {(n: number) => void} [props.onHidden]
  */
 export default function PlotDrawing({ model, u, sizes: s = SCREEN_SIZES, view, selected = EMPTY, hideCrowded = true, idPrefix = 'p', onHidden, children }) {
+    const C = useContext(PlotInk)
     const r0 = s.symbol * u
     const [vx, vy, vw, vh] = view
     const margin = 4 * r0
@@ -311,22 +330,22 @@ export default function PlotDrawing({ model, u, sizes: s = SCREEN_SIZES, view, s
     useEffect(() => { onHidden?.(hidden) }, [hidden, onHidden])
 
     return (
-        <g className="rigplot-drawing" data-hidden-labels={hidden}>
+        <g className="rigplot-drawing" data-hidden-labels={hidden} fill={C.text}>
             <defs><Hatch id={`${idPrefix}hatch`} u={u} s={s} /></defs>
             <Venue plan={model.venue} u={u} s={s} view={view} idPrefix={idPrefix} placed={placed} />
             {model.boxes.map((b) => (
-                <polygon key={b.id} points={ptsOf(b.outline)} fill="none" stroke="#555" strokeWidth={u * s.stroke * 0.8} />
+                <polygon key={b.id} points={ptsOf(b.outline)} fill="none" stroke={C.line3} strokeWidth={u * s.stroke * 0.8} />
             ))}
             {model.pieces.map((p) => (
                 <g key={p.id} data-id={p.id}><Piece p={p} u={u} s={s} selected={selected.has(p.id)} /></g>
             ))}
             {model.pieces.filter((p) => p.category === 'deck').map((p) => (
-                <text key={`h${p.id}`} x={p.position[0]} y={p.position[2]} fontSize={s.tiny * u} textAnchor="middle" dominantBaseline="central" fill="#333" className="rigplot-mono">{`h ${p.height}`}</text>
+                <text key={`h${p.id}`} x={p.position[0]} y={p.position[2]} fontSize={s.tiny * u} textAnchor="middle" dominantBaseline="central" fill={C.line1} className="rigplot-mono">{`h ${p.height}`}</text>
             ))}
             {model.runs.map((run) => <RunDimension key={run.ids[0]} run={run} u={u} s={s} offset={placed.dims.get(run.ids[0]).offset} label={placed.dims.get(run.ids[0]).label} />)}
             {(model.freeEnds || []).map((f, i) => (
                 <g key={`free${i}`} className="rigplot-mono">
-                    <circle cx={f.at[0]} cy={f.at[1]} r={r0 * 0.8} fill="#fff" stroke="#111" strokeWidth={u * s.stroke} strokeDasharray={`${u * s.stroke * 2} ${u * s.stroke * 1.5}`} />
+                    <circle cx={f.at[0]} cy={f.at[1]} r={r0 * 0.8} fill={C.paper} stroke={C.ink} strokeWidth={u * s.stroke} strokeDasharray={`${u * s.stroke * 2} ${u * s.stroke * 1.5}`} />
                     <title>{FREE_END_WORDS}</title>
                 </g>
             ))}
@@ -344,28 +363,28 @@ export default function PlotDrawing({ model, u, sizes: s = SCREEN_SIZES, view, s
                 const text = s.small * u
                 return (
                     <g key={l.id} data-id={l.id} className="rigplot-lamp">
-                        {sel ? <circle cx={x} cy={z} r={r0 * 1.75} fill="#e6e6e6" stroke="#111" strokeWidth={u * s.stroke * 1.4} /> : null}
+                        {sel ? <circle cx={x} cy={z} r={r0 * 1.75} fill={C.select} stroke={C.selectEdge || C.ink} strokeWidth={u * s.stroke * 1.4} /> : null}
                         <path
                             d={shapePath(shape.shape, x, z, r0)}
-                            fill={isFilledShape(shape.shape) ? '#111' : '#fff'}
-                            stroke="#111" strokeWidth={u * s.stroke * 1.2} strokeLinejoin="round"
+                            fill={isFilledShape(shape.shape) ? C.ink : C.paper}
+                            stroke={C.ink} strokeWidth={u * s.stroke * 1.2} strokeLinejoin="round"
                         />
                         {shape.letter ? (
                             <text x={x} y={z + r0 * 0.3} fontSize={r0 * 0.95} textAnchor="middle" dominantBaseline="central" className="rigplot-mono">{shape.letter}</text>
                         ) : n.unit && !isFilledShape(shape.shape) && r0 >= s.tiny * u * 0.75 ? (
                             <text x={x} y={z} fontSize={Math.min(r0 * 1.05, s.tiny * u)} textAnchor="middle" dominantBaseline="central" className="rigplot-mono">{n.unit}</text>
                         ) : null}
-                        {colour ? <circle cx={x + r0 * 0.9} cy={z - r0 * 0.9} r={r0 * 0.38} fill={colour} stroke="#111" strokeWidth={u * s.stroke * 0.5} /> : null}
+                        {colour ? <circle cx={x + r0 * 0.9} cy={z - r0 * 0.9} r={r0 * 0.38} fill={colour} stroke={C.ink} strokeWidth={u * s.stroke * 0.5} /> : null}
                         {l.conflicts.length ? (
                             <g>
-                                <rect x={x - r0 * 1.6} y={z - r0 * 1.6} width={r0 * 3.2} height={r0 * 3.2} fill="none" stroke="#111" strokeWidth={u * s.stroke * 1.2} strokeDasharray={`${u * s.stroke * 3} ${u * s.stroke * 2}`} />
+                                <rect x={x - r0 * 1.6} y={z - r0 * 1.6} width={r0 * 3.2} height={r0 * 3.2} fill="none" stroke={C.ink} strokeWidth={u * s.stroke * 1.2} strokeDasharray={`${u * s.stroke * 3} ${u * s.stroke * 2}`} />
                                 <text x={x + r0 * 1.8} y={z - r0 * 1.2} fontSize={s.text * u} fontWeight="700" className="rigplot-mono">!</text>
                             </g>
                         ) : null}
                         {showLabel ? (
-                            <text x={place.x} y={place.box[1]} fontSize={text} textAnchor={place.anchor} className="rigplot-mono" fill="#111">
+                            <text x={place.x} y={place.box[1]} fontSize={text} textAnchor={place.anchor} className="rigplot-mono" fill={C.ink}>
                                 <tspan x={place.x} dy={text * 0.95} fontWeight="600">{n.number}</tspan>
-                                <tspan x={place.x} dy={text * 1.05} fill={l.row?.universe != null ? '#111' : '#777'}>{n.address}</tspan>
+                                <tspan x={place.x} dy={text * 1.05} fill={l.row?.universe != null ? C.ink : C.line5}>{n.address}</tspan>
                             </text>
                         ) : null}
                     </g>

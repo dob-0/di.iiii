@@ -176,9 +176,24 @@ export default function RigBar({ spaceId, projectId, projectLabel = null, here, 
     // The space's name and address, so this bar says the same word as every other surface of the space
     // (utils/oneNamePerSpace.js). Not asked for while the bar is hidden.
     const identity = useSpaceIdentity(hidden ? null : spaceId)
+    // The bar publishes its REAL height as --rigbar-h, so the pages fixed under it start
+    // below it. The token guess (2 × --sbar-h = 76px) was short of the drawn 98px at 1536
+    // (each row grows to the 24px target floor plus its padding), and the equipment and
+    // cards headers sat under it (measured 2026-11-29, new look build 3).
+    const barRef = useRef(null)
+    useEffect(() => {
+        const el = barRef.current
+        if (!el || layout !== 'fixed' || float || typeof ResizeObserver === 'undefined') return undefined
+        const root = document.documentElement
+        const publish = () => root.style.setProperty('--rigbar-h', `${Math.ceil(el.getBoundingClientRect().height)}px`)
+        publish()
+        const watch = new ResizeObserver(publish)
+        watch.observe(el)
+        return () => { watch.disconnect(); root.style.removeProperty('--rigbar-h') }
+    }, [layout, float, hidden])
     if (hidden) return null
     return (
-        <div className={`rigbar rigbar--${layout}${float ? ' rigbar--float' : ''}`}>
+        <div ref={barRef} className={`rigbar rigbar--${layout}${float ? ' rigbar--float' : ''}`}>
             <SurfaceBar space={spaceId} spaceLabel={identity.spaceLabel} spaceAddress={identity.spaceAddress} project={projectId} projectLabel={projectLabel} isLocalInstall={isLocalInstall} />
             <RigSteps spaceId={spaceId} projectId={projectId} projectLabel={projectLabel} here={here} progress={progress} isLocalInstall={isLocalInstall} />
         </div>

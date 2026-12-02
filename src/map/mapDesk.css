@@ -45,10 +45,10 @@
 }
 /* ModeMark's tier chip sits at the bottom-left, under the Output monitor. */
 .map-monitor:last-child .map-monitor-body { padding-bottom: calc(var(--di-space-6) + env(safe-area-inset-bottom, 0px)); }
-.map-monitor-holder { position: relative; flex: 0 0 auto; outline: 1px solid var(--ui-divider); overflow: hidden; }
+.map-monitor-holder { position: relative; flex: 0 0 auto; outline: 1px solid var(--ui-edge); overflow: hidden; }
 .map-monitor.is-over .map-monitor-holder { outline: 2px dashed var(--ui-accent); }
 .map-monitor-holder .map-reference { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
-.map-live-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: var(--ui-accent); }
+.map-live-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: var(--map-live); }
 
 /* --- the work column (right) --------------------------------------------- */
 
@@ -92,14 +92,14 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
-    border: 1px solid var(--ui-divider);
+    border: 1px solid var(--ui-edge);
     background: var(--ui-surface-raised);
     color: var(--ui-text-primary);
 }
 .map-clip:hover { border-color: var(--ui-border-strong); }
 .map-clip.is-selected { border-color: var(--ui-text-primary); }
 .map-clip.is-selected .map-clip-name { background: var(--ui-surface-highlight); }
-.map-clip.is-playing { border-color: var(--ui-accent); box-shadow: 0 0 0 1px var(--ui-accent); }
+.map-clip.is-playing { border-color: var(--map-live); box-shadow: 0 0 0 1px var(--map-live); }
 .map-clip.is-dragging { opacity: 0.4; }
 .map-clip.is-effect-target { outline: 2px dashed var(--ui-accent); outline-offset: 2px; }
 .map-clip-add { border-style: dashed; }
@@ -122,7 +122,7 @@
 }
 .map-clip-fx { left: 3px; color: var(--ui-accent); }
 .map-clip-badge { right: 3px; color: var(--ui-text-primary); }
-.map-clip-badge.is-live { background: var(--ui-accent); color: var(--di-black); }
+.map-clip-badge.is-live { background: var(--map-live); color: var(--map-live-ink); }
 
 .map-clip-name {
     display: flex;
@@ -145,8 +145,8 @@
 .map-clip-name.is-static { cursor: default; }
 .map-clip-name.is-static:hover { background: none; }
 .map-clip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.map-clip-name kbd { flex: 0 0 auto; font-family: var(--di-mono); font-size: var(--di-text-1); color: var(--ui-text-muted); border: 1px solid var(--ui-divider); padding: 0 4px; }
-.map-clip.is-playing .map-clip-name kbd { color: var(--ui-accent); border-color: var(--ui-accent); }
+.map-clip-name kbd { flex: 0 0 auto; font-family: var(--di-mono); font-size: var(--di-text-1); color: var(--ui-text-muted); border: 1px solid var(--ui-edge); padding: 0 4px; }
+.map-clip.is-playing .map-clip-name kbd { color: var(--map-live); border-color: var(--map-live); }
 
 /* --- tabs (shared) --------------------------------------------------------- */
 
@@ -180,7 +180,7 @@
    A 6px track with a hairline down its middle; it lights up under the
    pointer and while dragged. */
 .map-split { position: relative; z-index: 1; background: var(--ui-surface); touch-action: none; }
-.map-split::after { content: ''; position: absolute; background: var(--ui-divider); }
+.map-split::after { content: ''; position: absolute; background: var(--ui-edge); }
 .map-split-x { cursor: col-resize; }
 .map-split-x::after { top: 0; bottom: 0; left: 50%; width: 1px; transform: translateX(-50%); }
 .map-split-y { cursor: row-resize; }
@@ -206,7 +206,7 @@
 .map-fx-clipbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--di-space-1) var(--di-space-3); min-width: 0; }
 .map-fx-clipbar button { white-space: nowrap; }
 .map-fx-state { color: var(--ui-text-muted); font-size: var(--di-text-2); white-space: nowrap; }
-.map-fx-state.is-live { color: var(--ui-accent); }
+.map-fx-state.is-live { color: var(--map-live); }
 .map-fx-opacity { display: flex; align-items: center; gap: 6px; color: var(--ui-text-muted); font-size: var(--di-text-2); }
 .map-fx-opacity input[type='range'] { width: 110px; margin: 0; accent-color: var(--ui-accent); }
 .map-fx-opacity output { width: 36px; color: var(--ui-text-primary); font-family: var(--di-mono); font-size: var(--di-text-1); text-align: right; }
@@ -214,7 +214,7 @@
 .map-fx-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 220px; }
 .map-fx-main { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--di-space-2); padding: var(--di-space-2); }
 .map-fx-side { min-height: 0; overflow-y: auto; padding: var(--di-space-2); border-left: 1px solid var(--ui-divider); }
-.map-fx-source { padding: var(--di-space-2); border: 1px solid var(--ui-divider); background: var(--ui-surface-raised); }
+.map-fx-source { padding: var(--di-space-2); border: 1px solid var(--ui-edge); background: var(--ui-surface-raised); }
 .map-fx-source .map-visual-inspector > .map-panel-head { display: none; }
 
 /* --- the chain: cards one under another, in the order they run ---------------
@@ -228,7 +228,7 @@
 .map-fx-main-drop > span { position: absolute; top: 0; right: 0; padding: 4px 10px; background: var(--ui-accent); color: var(--di-black); font-size: var(--di-text-2); font-weight: 500; white-space: nowrap; }
 
 .map-fx-stack { display: flex; flex-direction: column; gap: 6px; }
-.map-fx-drop { margin: 0; padding: 10px var(--di-space-2); border: 1px dashed var(--ui-divider); color: var(--ui-text-muted); font-size: var(--di-text-2); text-align: center; }
+.map-fx-drop { margin: 0; padding: 10px var(--di-space-2); border: 1px dashed var(--ui-edge); color: var(--ui-text-muted); font-size: var(--di-text-2); text-align: center; }
 .map-fx-drop.is-over { border-color: var(--ui-accent); border-style: solid; color: var(--ui-accent); background: rgba(var(--di-cyan-rgb), 0.08); }
 
 .map-fx-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -383,11 +383,20 @@
    Emily, 2026-11-10: "when it's preview let's make red outline, not white".
    The clip open in Preview, its badge and the Preview monitor's frame share
    one red; what is LIVE on the wall keeps the cyan. */
-.map-desk-dock { --map-preview: var(--di-danger); --map-preview-rgb: var(--di-danger-rgb); }
+/* New look (2026-11-29, broadcast habit): RED = on air (the wall), CYAN = preview.
+   Emily's 2026-11-10 red preview is kept exactly in the classic look (below). */
+.map-desk-dock, .map-surface {
+    --map-preview: var(--di-cyan); --map-preview-rgb: var(--di-cyan-rgb); --map-preview-ink: var(--di-black);
+    --map-live: var(--di-danger); --map-live-ink: var(--di-text);
+}
+:root[data-look="classic"] .map-desk-dock, :root[data-look="classic"] .map-surface {
+    --map-preview: var(--di-danger); --map-preview-rgb: var(--di-danger-rgb); --map-preview-ink: #ffffff;
+    --map-live: var(--ui-accent); --map-live-ink: var(--di-black);
+}
 .map-clip.is-selected { border-color: var(--map-preview); box-shadow: 0 0 0 1px var(--map-preview); }
 .map-clip.is-selected .map-clip-name { background: rgba(var(--map-preview-rgb), 0.16); }
-.map-clip.is-selected.is-playing { border-color: var(--ui-accent); box-shadow: 0 0 0 1px var(--ui-accent), 0 0 0 3px rgba(var(--map-preview-rgb), 0.7); }
-.map-clip-badge:not(.is-live) { background: var(--map-preview); color: #ffffff; }
+.map-clip.is-selected.is-playing { border-color: var(--map-live); box-shadow: 0 0 0 1px var(--map-live), 0 0 0 3px rgba(var(--map-preview-rgb), 0.7); }
+.map-clip-badge:not(.is-live) { background: var(--map-preview); color: var(--map-preview-ink); }
 .map-monitor[aria-label='Preview'] .map-monitor-holder { outline-color: rgba(var(--map-preview-rgb), 0.75); }
 .map-monitor[aria-label='Preview'] .map-monitor-name { color: var(--map-preview); }
 

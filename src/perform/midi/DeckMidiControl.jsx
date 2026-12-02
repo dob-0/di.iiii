@@ -16,7 +16,7 @@ export default function DeckMidiControl({ midi, editable = true }) {
                 onClick={toggleLearn}
                 disabled={!editable}
             >MIDI</button>
-            <span className="vj-deck-dim vj-deck-midi-state" role="status">{STATE_TEXT[state] || state}{learning && target ? ` · ${target.key}` : ''}</span>
+            <span className="vj-deck-dim vj-deck-midi-state" data-state={state} role="status">{STATE_TEXT[state] || state}{learning && target ? ` · ${target.key}` : ''}</span>
             {learning || bindings ? (
                 <button type="button" className="vj-deck-button vj-deck-button--quiet" onClick={reset} disabled={!editable} aria-label="Reset MIDI to the default map">Reset</button>
             ) : null}

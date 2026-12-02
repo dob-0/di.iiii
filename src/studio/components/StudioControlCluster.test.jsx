@@ -63,9 +63,9 @@ describe('the Preview button', () => {
     it('leaves View live as it was: only on the space\'s live project, and it still opens the space', () => {
         const onViewLive = vi.fn()
         const { rerender } = render(<StudioControlCluster {...base} previewUrl="http://diiii.localhost/moxir/v2-9" onViewLive={onViewLive} />)
-        expect(screen.queryByRole('button', { name: '↗ View live' })).toBeNull()
+        expect(screen.queryByRole('button', { name: 'View live' })).toBeNull()
         rerender(<StudioControlCluster {...base} previewUrl="http://diiii.localhost/moxir/v2-9" onViewLive={onViewLive} canViewLive />)
-        fireEvent.click(screen.getByRole('button', { name: '↗ View live' }))
+        fireEvent.click(screen.getByRole('button', { name: 'View live' }))
         expect(onViewLive).toHaveBeenCalledTimes(1)
     })
 })

@@ -1,16 +1,20 @@
-import { Box, Button, CircularProgress, Divider, Link, Stack, TextField, ThemeProvider, Typography } from '@mui/material'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { diTheme } from '../styles/muiTheme.js'
-import useAuthSession from '../hooks/useAuthSession.js'
+import { Box, Button, CircularProgress, Divider, Link, Stack, TextField, Typography } from '@mui/material'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { DiThemeProvider } from '../styles/muiTheme.js'
+import useAuthSession, { announceSessionChanged } from '../hooks/useAuthSession.js'
 import useDocumentTitle from '../hooks/useDocumentTitle.js'
 import useSpacePublicFlag from '../hooks/useSpacePublicFlag.js'
-import { getApiAuthProviders, getOAuthUrl, hasServerApi } from '../services/apiClient.js'
+import { getApiAuthProviders, getOAuthUrl, hasServerApi, logoutApiSession } from '../services/apiClient.js'
 import { redeemSpaceInvite } from '../services/serverSpaces.js'
 import { appNavigate } from '../utils/appNavigate.js'
 import { startOAuth } from '../utils/oauthNavigate.js'
 import { carriedSandboxPath } from '../utils/carriedSandbox.js'
 import { isSpaceInSessionScope } from '../utils/sessionScope.js'
-import { buildAppSpacePath, buildWikiPath, isReservedAppSegment } from '../utils/spaceRouting.js'
+import { buildAppSpacePath, buildFrontPagePath, buildWikiPath, isReservedAppSegment } from '../utils/spaceRouting.js'
+import { buildSpacesPath } from '../studio/utils/studioRouting.js'
+import { useLookPreference } from '../styles/look.js'
+import SiteBar from './siteBar/SiteBar.jsx'
+import { readSignInReturn } from '../utils/signInReturn.js'
 import { telegramSignInUrl } from '../utils/telegramSignIn.js'
 import PasswordSignIn from './PasswordSignIn.jsx'
 import AccountButton from './AccountButton.jsx'
@@ -202,6 +206,21 @@ export const cardFrameSx = {
 }
 export const cardSx = { m: 'auto' }
 
+// An in-app link: a plain click moves inside the app; a modified click opens a tab.
+const goTo = (path) => (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    appNavigate(path)
+}
+
+// Sign out from a door page (new look): the session ends, every listener is
+// told, and the page redraws for a guest.
+const signOutHere = async (refresh) => {
+    try { await logoutApiSession() } catch { /* the refresh below shows the truth */ }
+    announceSessionChanged()
+    refresh?.()
+}
+
 const ClosedDoorCard = ({
     requiredSpaceId,
     exists,
@@ -222,6 +241,65 @@ const ClosedDoorCard = ({
     // sign-in and no private spaces to protect, keeps the plain not-found card.
     const uniform = sessionControls
     useDocumentTitle(uniform || !exists ? 'Not found — di.iiii' : null)
+    const { look } = useLookPreference()
+    // The new look (2026-11-29, finding public.md B missing 1): one sentence,
+    // then the doors as a column on black under the shared bar. Classic keeps
+    // the card below with all its buttons.
+    //
+    // Review-2 M3: the plain "one door" card is only for the TRUE not-found
+    // case — a local install, where nothing can be private. Hosted (`uniform`),
+    // the same words cover a private space that exists AND a missing one (P13:
+    // the two must look alike to a stranger), so both keep every door classic
+    // had: the inline sign-in (framed: it opens a tab and polls, as before),
+    // sign out / switch account, Open Space, the private sandbox.
+    if (look !== 'classic' && (uniform || !exists)) {
+        const signedIn = Boolean(authSession.authenticated && authSession.type !== 'guest')
+        return (
+            <div className="di-door-page" data-testid="not-found-simple">
+                <SiteBar />
+                <div className="di-door-column">
+                    <p className="di-door-line" data-testid="closed-door-uniform">
+                        Nothing is open at &ldquo;{missingAddressFromUrl(requiredSpaceId)}&rdquo;.
+                        {uniform ? ' It may not exist, or it may be private. Check the spelling, or sign in with an account that has access.' : ' There is no space with that address.'}
+                    </p>
+                    {inviteStatus === 'failed' && (
+                        <p className="di-door-line">The invite link you followed is invalid or has expired — ask the owner for a fresh one.</p>
+                    )}
+                    {uniform ? (
+                        <>
+                            {signedIn && (
+                                <p className="di-door-note" data-testid="closed-door-account">
+                                    Signed in as {authSession.label || 'an account'}.{' '}
+                                    <button type="button" className="di-door-word" onClick={() => signOutHere(refresh)}>Sign out</button>
+                                    {' '}or sign in below with an account that has access.
+                                </p>
+                            )}
+                            <div className="di-door-signin" data-testid="closed-door-signin">
+                                <ProviderSignInButtons providers={providers} refresh={refresh} />
+                            </div>
+                            {(authSession.openSpaceId || authSession.sandboxSpaceId) && (
+                                <nav className="di-door-links" aria-label="Your doors">
+                                    {authSession.openSpaceId && (
+                                        <a href={buildAppSpacePath(authSession.openSpaceId)} onClick={goTo(buildAppSpacePath(authSession.openSpaceId))}>Open Space</a>
+                                    )}
+                                    {authSession.sandboxSpaceId && (
+                                        <a href={buildAppSpacePath(authSession.sandboxSpaceId)} onClick={goTo(buildAppSpacePath(authSession.sandboxSpaceId))}>Your private sandbox</a>
+                                    )}
+                                </nav>
+                            )}
+                        </>
+                    ) : (
+                        <a className="di-door-primary" href={buildFrontPagePath()} onClick={goTo(buildFrontPagePath())}>Go to the front page</a>
+                    )}
+                    <nav className="di-door-links" aria-label="Other ways">
+                        {uniform && <a href={buildFrontPagePath()} onClick={goTo(buildFrontPagePath())}>front page</a>}
+                        <a href={buildSpacesPath()} onClick={goTo(buildSpacesPath())}>spaces</a>
+                        <a href={inviteToken ? `${buildWikiPath()}#joining-a-space` : buildWikiPath()}>help</a>
+                    </nav>
+                </div>
+            </div>
+        )
+    }
     return (
     <Box sx={cardFrameSx}>
         <Stack spacing={2} sx={{ ...cardSx, width: '100%', maxWidth: 360, px: 3, py: 4, border: '1px solid var(--ui-border)', borderRadius: 2, background: 'var(--ui-surface)', alignItems: 'flex-start' }}>
@@ -641,6 +719,13 @@ function AuthGateInner({
 // Its own surface rather than a branch inside the gate, because nothing here is
 // being gated: there is no space to be in scope for, and a person who is
 // already signed in has simply arrived somewhere they do not need.
+// After a sign-in on /login: back to where the person came from (a full load, so
+// the page they asked for starts with the new session), else the front page.
+const goIn = (returnTo) => {
+    if (returnTo) window.location.assign(returnTo)
+    else appNavigate('/')
+}
+
 function SignInSurfaceInner({ onSignedIn = null }) {
     const authSession = useAuthSession()
     const { refresh, loading, type } = authSession
@@ -663,6 +748,9 @@ function SignInSurfaceInner({ onSignedIn = null }) {
     // Keyed on "a door on THIS page was used", not on watching the session flip:
     // the session resolves a beat after the first render, so watching it reads
     // every arrival as a fresh sign-in — measured, it redirected on load.
+    // A door that sent the person here (a private space, the shared bar) said
+    // where they stood (?next=); signing in returns them there (review-2 M3).
+    const returnTo = useMemo(() => readSignInReturn(), [])
     const triedHere = useRef(false)
     const afterAttempt = useCallback(() => { triedHere.current = true; refresh?.() }, [refresh])
     // `/login` has nowhere of its own to stay, so a sign-in made here goes in. A page
@@ -672,16 +760,22 @@ function SignInSurfaceInner({ onSignedIn = null }) {
         if (!loading && signedIn && triedHere.current) {
             triedHere.current = false
             if (onSignedIn) onSignedIn()
-            else appNavigate('/')
+            else goIn(returnTo)
         }
-    }, [loading, signedIn, onSignedIn])
+    }, [loading, signedIn, onSignedIn, returnTo])
 
     if (loading) return <LoadingScreen label="Loading" detail="Checking your session" />
 
     return (
-        <Box sx={cardFrameSx}>
-            <Stack spacing={2} sx={{ ...cardSx, width: '100%', maxWidth: 360, px: 3, py: 4, border: '1px solid var(--ui-border)', borderRadius: 2, background: 'var(--ui-surface)', alignItems: 'flex-start' }}>
-                <Typography variant="h6" sx={{ color: 'var(--ui-text-primary)', fontWeight: 700, letterSpacing: '-0.02em' }}>
+        <Box sx={cardFrameSx} className="di-door-frame">
+            {/* The new look: the shared bar on top, the form a column on black
+                under it (siteBar.css .di-door-*); classic keeps the card. */}
+            {/* Signed in, the bar carries the name and Sign out (the floating
+                account square is hidden under a bar); a guest gets no "Sign in"
+                word on the sign-in page itself. */}
+            <SiteBar account={signedIn} />
+            <Stack spacing={2} className="di-door-card" sx={{ ...cardSx, width: '100%', maxWidth: 360, px: 3, py: 4, border: '1px solid var(--ui-border)', borderRadius: 2, background: 'var(--ui-surface)', alignItems: 'flex-start' }}>
+                <Typography className="di-door-mark" variant="h6" sx={{ color: 'var(--ui-text-primary)', fontWeight: 700, letterSpacing: '-0.02em' }}>
                     di<span style={{ color: 'var(--ui-accent)' }}>.</span>iiii
                 </Typography>
                 {signedIn ? (
@@ -692,7 +786,8 @@ function SignInSurfaceInner({ onSignedIn = null }) {
                         <Button
                             variant="outlined"
                             size="small"
-                            onClick={() => appNavigate('/')}
+                            className="di-signin-submit"
+                            onClick={() => goIn(returnTo)}
                             sx={{ textTransform: 'none', borderColor: 'var(--ui-border)', color: 'var(--ui-text-primary)' }}
                         >
                             Go in
@@ -711,9 +806,9 @@ function SignInSurfaceInner({ onSignedIn = null }) {
 
 export function SignInSurface({ onSignedIn = null }) {
     return (
-        <ThemeProvider theme={diTheme}>
+        <DiThemeProvider>
             <SignInSurfaceInner onSignedIn={onSignedIn} />
-        </ThemeProvider>
+        </DiThemeProvider>
     )
 }
 
@@ -723,8 +818,8 @@ export function SignInSurface({ onSignedIn = null }) {
 // it eagerly. Studio nests its own theme inside this one and still wins.
 export default function AuthGate(props) {
     return (
-        <ThemeProvider theme={diTheme}>
+        <DiThemeProvider>
             <AuthGateInner {...props} />
-        </ThemeProvider>
+        </DiThemeProvider>
     )
 }

@@ -256,7 +256,7 @@ export default function StudioControlCluster({
                         <div className="scc-section">
                             <div className="scc-section-label">Display</div>
                             <div className="scc-buttons">
-                                <button className="scc-btn" onClick={onFullscreen} title="Toggle fullscreen">⛶ Fullscreen</button>
+                                <button className="scc-btn" onClick={onFullscreen} title="Toggle fullscreen"><span className="look-classic-only" aria-hidden="true">⛶ </span>Fullscreen</button>
                                 <button className="scc-btn" onClick={onHideUI} title="Hide UI (H)">Hide UI</button>
                                 <button className="scc-btn" onClick={onShowHelp} title="Keyboard shortcuts (Shift+?)">? Help</button>
                                 {previewUrl && (
@@ -272,7 +272,7 @@ export default function StudioControlCluster({
                                     <button className="scc-btn" onClick={onBackToHub} title="Back to projects">← Projects</button>
                                 )}
                                 {!minimal && onOpenNodeEditor && (
-                                    <button className="scc-btn" onClick={onOpenNodeEditor} title="Open this project in the node editor">⇄ Nodes</button>
+                                    <button className="scc-btn" onClick={onOpenNodeEditor} title="Open this project in the node editor"><span className="look-classic-only" aria-hidden="true">⇄ </span>Nodes</button>
                                 )}
                                 {!minimal && onOpenProjection && (
                                     <button className="scc-btn" onClick={onOpenProjection} title="Put this project on a wall">Projection</button>
@@ -287,7 +287,7 @@ export default function StudioControlCluster({
                                     <span className="scc-btn" role="status" aria-live="polite">{rigPositionsNote}</span>
                                 )}
                                 {!minimal && canViewLive && (
-                                    <button className="scc-btn" onClick={onViewLive} title="Open the public space URL in a new tab">↗ View live</button>
+                                    <button className="scc-btn" onClick={onViewLive} title="Open the public space URL in a new tab"><span className="look-classic-only" aria-hidden="true">↗ </span>View live</button>
                                 )}
                                 {onToggleAllTools && (
                                     <button
@@ -295,7 +295,7 @@ export default function StudioControlCluster({
                                         onClick={onToggleAllTools}
                                         title={allToolsHint || (allTools ? 'Back to the simple jam view' : 'Show the full editor')}
                                     >
-                                        {allTools ? '◱ Simple' : '⚒ All tools'}
+                                        <span className="look-classic-only" aria-hidden="true">{allTools ? '◱ ' : '⚒ '}</span>{allTools ? 'Simple' : 'All tools'}
                                     </button>
                                 )}
                             </div>
@@ -332,11 +332,11 @@ export default function StudioControlCluster({
                             <div className="scc-section">
                                 <div className="scc-section-label">Arrange</div>
                                 <div className="scc-buttons">
-                                    <button className="scc-btn" onClick={onTileLayout} title="Auto-tile open panels (Shift+A)">⊞ Tile</button>
-                                    <button className="scc-btn" onClick={onResetLayout} title="Reset panel positions (Shift+R)">↺ Reset</button>
+                                    <button className="scc-btn" onClick={onTileLayout} title="Auto-tile open panels (Shift+A)"><span className="look-classic-only" aria-hidden="true">⊞ </span>Tile</button>
+                                    <button className="scc-btn" onClick={onResetLayout} title="Reset panel positions (Shift+R)"><span className="look-classic-only" aria-hidden="true">↺ </span>Reset</button>
                                     <button className="scc-btn" onClick={onStackLeft} title="Stack panels left">← Stack</button>
                                     <button className="scc-btn" onClick={onStackRight} title="Stack panels right">Stack →</button>
-                                    <button className={`scc-btn ${snapEdges ? 'active' : ''}`} onClick={onToggleSnap} title="Snap to screen edges">⌖ Snap</button>
+                                    <button className={`scc-btn ${snapEdges ? 'active' : ''}`} onClick={onToggleSnap} title="Snap to screen edges"><span className="look-classic-only" aria-hidden="true">⌖ </span>Snap</button>
                                 </div>
                             </div>
                         )}

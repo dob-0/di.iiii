@@ -31,11 +31,17 @@ describe('wiki.css', () => {
         const block = rule('.wiki-article-updated')
         expect(block).toMatch(/color:\s*var\(--di-text-muted\)/)
         const opacity = Number((block.match(/opacity:\s*([\d.]+)/) || [])[1] ?? 1)
-        const muted = base.match(/--di-text-muted:\s*rgba\(([^)]+)\)/)[1].split(',').map(Number)
         const surface = hex(base.match(/--di-surface:\s*(#[0-9a-f]{6})/i)[1])
-        const alpha = muted[3] * opacity
-        const fg = surface.map((bg, i) => muted[i] * alpha + bg * (1 - alpha))
-        expect(ratio(fg, surface)).toBeGreaterThanOrEqual(4.5)
+        // New look: var(--di-front-dim) #8a8f98 (opaque). Classic look (look-classic.css): white .5.
+        const frontDim = hex(base.match(/--di-front-dim:\s*(#[0-9a-f]{6})/i)[1])
+        expect(base).toMatch(/--di-text-muted:\s*var\(--di-front-dim\);/)
+        const classicCss = read('../styles/look-classic.css')
+        const classic = classicCss.match(/--di-text-muted:\s*rgba\(([^)]+)\)/)[1].split(',').map(Number)
+        for (const [rgb, a] of [[frontDim, 1], [classic.slice(0, 3), classic[3]]]) {
+            const alpha = a * opacity
+            const fg = surface.map((bg, i) => rgb[i] * alpha + bg * (1 - alpha))
+            expect(ratio(fg, surface)).toBeGreaterThanOrEqual(4.5)
+        }
     })
 
     // Audit 2026-10-21 W2 (WCAG 2.4.7): Tab onto the search and the only change
