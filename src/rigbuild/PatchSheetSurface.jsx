@@ -38,6 +38,23 @@ const download = (name, text) => {
 const PAGE_CSS = `
 html.rigsheet-page, html.rigsheet-page body, html.rigsheet-page #root { position: static; margin: 0; height: auto; min-height: 100%; overflow: visible; background: #fff; }
 @media print { html.rigsheet-page .mode-mark { display: none !important; } }
+.rigsheet-ground { min-height: 100vh; background: #fff; }
+/* New look (2026-11-29): dark on screen. Paper stays for print, for the downloaded file
+   (SHEET_CSS alone) and for the classic look (html[data-look="classic"]). */
+@media screen {
+  html.rigsheet-page:not([data-look="classic"]), html.rigsheet-page:not([data-look="classic"]) body,
+  html.rigsheet-page:not([data-look="classic"]) #root, html:not([data-look="classic"]) .rigsheet-ground { background: var(--di-black); }
+  html:not([data-look="classic"]) .rigsheet { --ink: var(--di-text); --rule: var(--di-front-rule); --soft: var(--di-front-dim);
+    background: var(--di-black); font-family: var(--di-sans); color-scheme: dark; }
+  html:not([data-look="classic"]) .rigsheet :is(.mono, td, th, dl.block dd) { font-family: var(--di-mono); }
+  html:not([data-look="classic"]) .rigsheet h2 { border-bottom-width: 1px; }
+  html:not([data-look="classic"]) .rigsheet td { border-bottom-color: var(--di-front-rule); }
+  html:not([data-look="classic"]) .rigsheet .wrap:focus-visible { outline-color: var(--di-cyan); }
+  html:not([data-look="classic"]) .rigsheet .actions a, html:not([data-look="classic"]) .rigsheet .actions button {
+    background: transparent; color: var(--di-text); border-color: var(--ui-border); font-family: var(--di-mono); }
+  html:not([data-look="classic"]) .rigsheet .actions a:hover, html:not([data-look="classic"]) .rigsheet .actions button:hover { border-color: var(--di-cyan); color: var(--di-cyan); }
+  html:not([data-look="classic"]) .rigsheet .foot { padding-bottom: 40px; }
+}
 `
 
 const sourceSentence = (model) => (model.source === 'desk'
@@ -110,7 +127,7 @@ export default function PatchSheetSurface({ spaceId, projectId, library: baseLib
     }) : ''), [model, title, spaceId, projectId, state.version])
 
     return (
-        <div style={{ minHeight: '100vh', background: '#fff' }}>
+        <div className="rigsheet-ground">
             <style>{PAGE_CSS + SHEET_CSS}</style>
             <RigBar spaceId={spaceId} projectId={projectId} projectLabel={title} here="patch" progress={progress} isLocalInstall={localInstall.isLocal} layout="flow" />
             <main className="rigsheet" aria-busy={state.status === 'loading'}>

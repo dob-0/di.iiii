@@ -109,9 +109,15 @@ describe('brand tokens v2 addendum', () => {
     })
 
     it('guard b: paper views keep light pickers with the on-light accent', () => {
-        const paper = rule('.rigplot,\n.rigsheet') || rule('.rigplot, .rigsheet')
-        expect(paper).toMatch(/color-scheme\s*:\s*light/)
-        expect(paper).toMatch(/accent-color\s*:\s*var\(--di-accent-on-light\)/)
+        // New look (2026-11-29): the sheets are dark on screen; paper (and its light pickers) is the
+        // classic look and every printout.
+        const base = repo('src/styles/base.css')
+        const classic = base.match(/:root\[data-look="classic"\] \.rigplot,\s*:root\[data-look="classic"\] \.rigsheet\s*\{([^}]*)\}/)
+        const print = base.match(/@media print\s*\{\s*\.rigplot,\s*\.rigsheet\s*\{([^}]*)\}/)
+        for (const paper of [classic?.[1], print?.[1]]) {
+            expect(paper).toMatch(/color-scheme\s*:\s*light/)
+            expect(paper).toMatch(/accent-color\s*:\s*var\(--di-accent-on-light\)/)
+        }
     })
 
     // The new look (2026-11-29) deleted the pill token: it had no user left.

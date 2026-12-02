@@ -155,12 +155,10 @@
     left: 0;
     background: var(--di-scrim-strong);
     border: 1px solid rgba(255, 255, 255, 0.1);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
     border-radius: var(--di-radius);
     display: flex;
     flex-direction: column;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+    box-shadow: none;
     overflow: hidden;
     min-width: 180px;
 }
@@ -278,8 +276,6 @@
     padding: var(--di-space-2) var(--di-space-3);
     cursor: pointer;
     border-radius: var(--di-radius);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
     transition: background 0.1s;
 }
 
@@ -297,14 +293,12 @@
 .scc-cluster {
     background: var(--di-scrim-strong);
     border: 1px solid rgba(255, 255, 255, 0.1);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
     border-radius: var(--di-radius);
     padding: 0;
     display: flex;
     flex-direction: column;
     gap: 0;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+    box-shadow: none;
     min-width: 220px;
     max-width: 280px;
     overflow: hidden;
@@ -521,9 +515,7 @@
     border: 1px solid rgba(var(--di-cyan-rgb), 0.22);
     border-radius: var(--di-radius);
     padding: var(--di-space-3);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65);
+    box-shadow: none;
     min-width: 240px;
     max-width: 300px;
     z-index: 3001;
@@ -1512,8 +1504,6 @@
     border-radius: var(--di-radius);
     cursor: pointer;
     line-height: 1.6;
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
     transition: color 0.12s, background 0.12s, border-color 0.12s;
 }
 .svl-ctrl-btn:hover {
@@ -1548,8 +1538,6 @@
     text-transform: uppercase;
     padding: var(--di-space-1) var(--di-space-2);
     border-radius: var(--di-radius);
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
     pointer-events: none;
 }
 
@@ -1565,8 +1553,6 @@
     border: 1px solid rgba(255,255,255,0.1);
     padding: var(--di-space-2) var(--di-space-3);
     border-radius: var(--di-radius);
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
     pointer-events: none;
 }
 
@@ -1612,8 +1598,6 @@
     text-transform: uppercase;
     padding: var(--di-space-1) var(--di-space-2);
     border-radius: var(--di-radius);
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
     pointer-events: none;
 }
 
@@ -1893,3 +1877,78 @@
     clip-path: inset(50%);
     white-space: nowrap;
 }
+
+/* ── classic look (data-look="classic"): the old values, kept exactly ── */
+:root[data-look="classic"] .sfp-shell {
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+}
+:root[data-look="classic"] .sfp-show-ui-btn {
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+}
+:root[data-look="classic"] .scc-cluster {
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+}
+:root[data-look="classic"] .sqi-popup {
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65);
+}
+:root[data-look="classic"] .svl-ctrl-btn {
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+:root[data-look="classic"] .ssgs-readonly-badge {
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+:root[data-look="classic"] .ssgs-node-readout {
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+:root[data-look="classic"] .ssws-readonly-badge {
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
+/* A glyph kept only for the classic look: the new look labels with words alone. */
+.look-classic-only { display: none; }
+:root[data-look="classic"] .look-classic-only { display: inline; }
+
+/* The empty project's one first step (StudioEditor.jsx): centred, one cyan line button.
+   It lets clicks through everywhere but on itself, so the room stays usable around it. */
+.studio-empty-first {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--di-space-3);
+    pointer-events: none;
+    text-align: center;
+}
+.studio-empty-first__line { margin: 0; color: var(--di-text); font-size: var(--di-text-5); }
+.studio-empty-first__more { margin: 0; color: var(--di-front-dim); font-size: var(--di-text-3); max-width: 32ch; }
+.studio-empty-first__go {
+    pointer-events: auto;
+    appearance: none;
+    background: transparent;
+    color: var(--di-cyan);
+    border: 1px solid var(--di-cyan);
+    font: inherit;
+    font-size: var(--di-text-5);
+    padding: var(--di-space-3) var(--di-space-6);
+    min-height: 44px;
+    cursor: pointer;
+}
+.studio-empty-first__go:hover { background: var(--di-cyan-wash); }
+.studio-empty-first__go:focus-visible { outline: 2px solid var(--di-cyan); outline-offset: 2px; }
+/* Classic had no such line: it stays out of the classic look. */
+:root[data-look="classic"] .studio-empty-first { display: none; }

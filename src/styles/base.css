@@ -489,10 +489,18 @@ html.dii-embed {
 
 /* Paper views — the plot and the patch sheet are drawn as white sheets — keep
    light pickers (date, select, checkbox) and the accent that reads on paper. */
-.rigplot,
-.rigsheet {
+/* New look (2026-11-29): the sheets are dark on screen and paper only in classic and in print. */
+:root[data-look="classic"] .rigplot,
+:root[data-look="classic"] .rigsheet {
     color-scheme: light;
     accent-color: var(--di-accent-on-light);
+}
+@media print {
+    .rigplot,
+    .rigsheet {
+        color-scheme: light;
+        accent-color: var(--di-accent-on-light);
+    }
 }
 
 /* The account button keeps clear of a docked right column (Nodes' settings
