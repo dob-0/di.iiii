@@ -1,4 +1,29 @@
+/* The new look (2026-11-29, owner N8230/N8231): the desk wears the platform's spine — black ground, 1px rules
+   instead of grey panes, ONE cyan, Inter + JetBrains Mono (look.css, served from this folder, offline-safe).
+   The old skin below is kept whole under <html data-look="classic"> (look.js: ?look=classic or localStorage di.look). */
 :root {
+  --bg: var(--di-black);
+  --bar: var(--di-black);
+  --pane: var(--di-black);
+  --pane2: var(--di-surface-2);
+  --field: var(--di-black);
+  --cell: var(--di-surface);
+  --cell2: var(--di-surface-3);
+  --line: rgba(var(--di-white-rgb), .14);   /* a control's edge: --di-front-rule (#1f1f1f) vanished on a button in a dark booth */
+  --rule: var(--di-front-rule);            /* the hairline between panes */
+  --text: var(--di-text);
+  --muted: var(--di-front-dim);
+  --accent: var(--di-cyan);
+  --accent-rgb: var(--di-cyan-rgb);
+  --danger: var(--di-danger);
+  --stagebg: var(--di-black);
+  --sans: var(--di-sans);
+  --mono: var(--di-mono);
+  color-scheme: dark;   /* native widgets (selects, number spinners, scrollbars) render dark */
+}
+
+/* The classic look: the desk's own skin as it was on 2026-11-29, every value kept. */
+:root[data-look="classic"] {
   /* di.iiii: near-black, hard squares, one cyan accent. Not pure #000 — the stage's
      dark fixture bodies and the panes need a step of separation to stay legible. */
   --bg: #0c0c0d;
@@ -9,13 +34,15 @@
   --cell: #161617;
   --cell2: #232326;
   --line: #26262a;
+  --rule: #26262a;
   --text: #d8dadb;
   --muted: #878d92;   /* was #6f7478 — one step brighter; the notes were unreadable in a dark booth */
   --accent: #35d2dd;
+  --accent-rgb: 53, 210, 221;
   --danger: #e0524a;
   --stagebg: #0a0a0b;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  color-scheme: dark;   /* native widgets (selects, number spinners, scrollbars) render dark */
 }
 
 /* This desk does NOT load the platform's base.css and does not share its
@@ -23,7 +50,10 @@
    the design audit flagged it): it is an instrument, read at arm's length in a
    dark booth by someone whose hands are busy — denser, squarer and a step
    lighter than the platform's ground so a fixture body stays legible next to a
-   pane. What it must share is the way home, below. */
+   pane. What it must share is the way home, below.
+   SUPERSEDED 2026-11-29 by the owner (N8231: "fix the design in every UI, light show studio every desk"): the
+   desk now reads the platform's spine tokens (look.css) and the 2026-09-09 skin lives on as data-look="classic".
+   It still does not load base.css itself — it must run on a show machine without the web build. */
 .homelink {
   /* The top bar stretches its children; without this the door became a box as
      tall as the whole bar. */
@@ -47,7 +77,7 @@
 .deskswitch { display: flex; gap: 3px; align-self: center; flex: 0 0 auto; margin: 0 8px 0 4px; }
 .deskswitch a {
   display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 64px; min-height: 44px; padding: 0 14px;
-  color: var(--muted); text-decoration: none; font: 600 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; white-space: nowrap;
+  color: var(--muted); text-decoration: none; font: 600 13px/1 var(--sans); white-space: nowrap;
   border: 1px solid var(--line); border-radius: 0;
 }
 .deskswitch a:hover { color: var(--accent); border-color: var(--accent); }
@@ -81,7 +111,7 @@
 html, body { height: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
-  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 13px/1.4 var(--sans);
   overflow: hidden;
   /* The chrome (top bar + status strip) can wrap to more than one row on a narrow
      window, so the page height is dealt by flex, not by a hard calc(100vh - 46px). */
@@ -147,8 +177,8 @@ input:focus, select:focus { outline: 1px solid var(--accent); }
 .page { display: none; flex: 1 1 auto; min-height: 0; flex-direction: column; }
 .page.is-active { display: flex; }
 
-.pane { background: var(--pane); border: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
-.pane-head { display: flex; align-items: center; gap: 12px; padding: 7px 12px; border-bottom: 1px solid var(--line); flex: none; }
+.pane { background: var(--pane); border: 1px solid var(--rule); display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+.pane-head { display: flex; align-items: center; gap: 12px; padding: 7px 12px; border-bottom: 1px solid var(--rule); flex: none; }
 .inline { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .inline.pad { padding: 8px 12px; }
 .inline label { color: var(--muted); display: flex; align-items: center; gap: 4px; }
@@ -325,7 +355,7 @@ input:focus, select:focus { outline: 1px solid var(--accent); }
 .fx-node.dragging .fx-body { cursor: grabbing; }
 .fx-label { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 3px; font-size: calc(9px * var(--ns, 1)); color: var(--muted); white-space: nowrap; pointer-events: none; }
 
-.marquee { position: absolute; border: 1px solid var(--accent); background: #35d2dd22; pointer-events: none; }
+.marquee { position: absolute; border: 1px solid var(--accent); background: rgba(var(--accent-rgb), .133); pointer-events: none; }
 
 /* ---------------- selections ---------------- */
 .sellist { flex: 1; overflow: auto; }
@@ -365,7 +395,7 @@ input:focus, select:focus { outline: 1px solid var(--accent); }
     var(--field);
   border: 1px solid var(--line); height: 96px; position: relative; overflow: hidden;
 }
-.movebox i { position: absolute; left: 0; right: 0; background: #35d2dd22; border-top: 1px solid #35d2dd99; border-bottom: 1px solid #35d2dd99; }
+.movebox i { position: absolute; left: 0; right: 0; background: rgba(var(--accent-rgb), .133); border-top: 1px solid rgba(var(--accent-rgb), .6); border-bottom: 1px solid rgba(var(--accent-rgb), .6); }
 .movebox span { position: absolute; bottom: 4px; right: 6px; font-size: 11px; color: var(--muted); }
 .movelabels { display: flex; flex-direction: column; gap: 6px; justify-content: center; }
 .movelabels label { display: flex; flex-direction: column; gap: 2px; font-size: 10px; color: var(--muted); }
@@ -737,7 +767,7 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bord
 /* ---------------- drag a profile out of the library ---------------- */
 .tree .item { user-select: none; }
 .tree .item:active { cursor: grabbing; }
-.gc.drop { outline: 2px solid var(--accent); background: #35d2dd22; }
+.gc.drop { outline: 2px solid var(--accent); background: rgba(var(--accent-rgb), .133); }
 .stage.dropping { box-shadow: inset 0 0 0 2px var(--accent); }
 
 /* The scenes pane stacks cues + bar + container tabs + tile grid; the grid scrolls on its own. */
@@ -775,7 +805,7 @@ input.pinned { border-color: var(--accent); }
   background: var(--pane); border: 1px solid var(--line); border-radius: 0;
   padding: 8px 4px; display: grid; justify-items: center; gap: 5px;
 }
-.mf.over { border-color: var(--accent); background: #35d2dd14; }
+.mf.over { border-color: var(--accent); background: rgba(var(--accent-rgb), .078); }
 .mf-ch { font-family: var(--mono); font-size: 11px; color: var(--muted); }
 .mf.over .mf-ch { color: var(--accent); }
 .mf .vwrap { height: 180px; width: 34px; }
@@ -864,12 +894,12 @@ input.pinned { border-color: var(--accent); }
 .library .pane-head .small { padding: 3px 9px; font-size: 11px; }
 .combobar {
   display: flex; align-items: center; gap: 8px; margin: 0 12px 8px;
-  padding: 7px 9px; background: #35d2dd14; border: 1px solid var(--accent);
+  padding: 7px 9px; background: rgba(var(--accent-rgb), .078); border: 1px solid var(--accent);
   border-radius: 0; font-size: 11px; color: var(--accent);
 }
 .combobar span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .combobar .sq { padding: 3px 9px; font-size: 11px; }
-.tree .item.multi { background: #35d2dd14; color: var(--accent); }
+.tree .item.multi { background: rgba(var(--accent-rgb), .078); color: var(--accent); }
 .tree .item .edit { float: right; font-weight: 400; color: var(--muted); padding: 0 4px; }
 .tree .item .edit:hover { color: var(--accent); }
 
@@ -1019,7 +1049,7 @@ body.space .stage { cursor: grab; }
 /* ---------------- FX skips + LFO target chips ---------------- */
 .exchip { font-size: 11px; padding: 4px 8px; }
 .exchip.skip.is-active { border-color: var(--danger); color: var(--danger); background: #e0524a14; }
-.exchip.lfo-prof.is-active { border-color: var(--accent); color: var(--accent); background: #35d2dd14; }
+.exchip.lfo-prof.is-active { border-color: var(--accent); color: var(--accent); background: rgba(var(--accent-rgb), .078); }
 
 /* ---------------- LFO panel ---------------- */
 #lfoList { display: grid; gap: 6px; padding: 8px 12px 0; }
@@ -1130,7 +1160,7 @@ body.space .stage { cursor: grab; }
 .hk {
   position: absolute; top: 3px; right: 19px; font-style: normal; font-family: var(--mono);
   font-size: 9px; line-height: 1; padding: 2px 4px; border: 1px solid var(--accent);
-  color: var(--accent); background: #35d2dd14; pointer-events: none;
+  color: var(--accent); background: rgba(var(--accent-rgb), .078); pointer-events: none;
 }
 .bindpop {
   position: fixed; z-index: 70; background: var(--pane); border: 1px solid var(--accent);
@@ -1481,7 +1511,7 @@ body.space .stage { cursor: grab; }
 .mitable th.r, .mitable .mival { text-align: right; }
 .mitable td { padding: 4px 6px; border-bottom: 1px solid #ffffff08; vertical-align: middle; }
 .mitable tr.learning td { background: var(--cell2); }
-.mitable tr.hit td { background: #35d2dd22; }
+.mitable tr.hit td { background: rgba(var(--accent-rgb), .133); }
 .mitgt { color: var(--text); }
 .mitgt.missing { color: var(--danger); text-decoration: line-through; }
 .mival { color: var(--muted); font-family: var(--mono); font-size: 11px; width: 62px; white-space: nowrap; }
@@ -1606,7 +1636,7 @@ button.ndrow:hover { outline: 1px solid var(--muted); }
   color: var(--muted); font-size: 11px; padding: 4px 8px; white-space: nowrap;
 }
 .btab:hover { color: var(--text); border-color: var(--muted); }
-.btab.is-active { color: var(--accent); border-color: var(--accent); background: #35d2dd14; }
+.btab.is-active { color: var(--accent); border-color: var(--accent); background: rgba(var(--accent-rgb), .078); }
 .btab i { font-style: normal; font-size: 10px; color: var(--muted); }
 .btab.is-active i { color: var(--accent); }
 /* The phone is the performance surface: 44px targets. These tabs are her containers, so each
@@ -1874,7 +1904,7 @@ body.dragscene .bankrow { cursor: grabbing; }
 .keyhead .sq { padding: 4px 9px; }
 .keytools { display: flex; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); flex: none; }
 .keyhint { padding: 10px 12px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); flex: none; line-height: 1.4; }
-.keylearn-line { padding: 10px 12px; font-size: 12px; color: var(--accent); border-bottom: 1px solid var(--accent); background: #35d2dd14; flex: none; }
+.keylearn-line { padding: 10px 12px; font-size: 12px; color: var(--accent); border-bottom: 1px solid var(--accent); background: rgba(var(--accent-rgb), .078); flex: none; }
 .keylist { flex: 1; overflow: auto; min-height: 0; }
 .keylist table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .keylist th { text-align: left; font-weight: 400; color: var(--muted); font-size: 11px; padding: 6px 12px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--pane); }
@@ -2040,3 +2070,48 @@ body.keylearn .bankrow, body.keylearn .tbtn { outline: 1px dashed color-mix(in s
 /* The drawn APC40 (apc40draw.js): a pane of its own above the two columns, never squeezed by the flex column. */
 .miapcpane { flex: none; }
 .miapcpane .midibody { overflow: visible; }
+
+/* ===================== the new look (2026-11-29, N8231) =====================
+   Only what the tokens above cannot say. Every rule is scoped to "not classic", so
+   <html data-look="classic"> draws the desk exactly as before. */
+/* "Load this machine's own show" is a side door, not the loudest thing on the desk: a cyan outline,
+   no fill. The fill stays for the one thing pressed in the show (Record, GO). */
+html:not([data-look="classic"]) #showNoteBtn.sq.accent { background: none; color: var(--accent); border-color: rgba(var(--accent-rgb), .45); font-weight: 500; }
+html:not([data-look="classic"]) #showNoteBtn.sq.accent:hover { border-color: var(--accent); }
+/* Output / Input / Save read as a STATE, not a button: a square dot and a mono word, no fill.
+   On the wire = cyan, stale/failed = danger. Still a button (it opens Output). */
+html:not([data-look="classic"]) .wirepill {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: none; border: 1px solid transparent; color: var(--accent);
+  font: 600 11px/1 var(--mono); letter-spacing: .06em; padding: 6px 8px;
+}
+html:not([data-look="classic"]) .wirepill::before { content: ''; width: 8px; height: 8px; background: currentColor; flex: none; }
+html:not([data-look="classic"]) .wirepill.off { background: none; border-color: transparent; color: var(--muted); }
+html:not([data-look="classic"]) .wirepill.off::before { background: none; border: 1px solid currentColor; box-sizing: border-box; }
+html:not([data-look="classic"]) .wirepill.stale:not(.off) { background: none; border-color: transparent; color: var(--danger); }
+html:not([data-look="classic"]) .wirepill:hover { filter: none; background: none; color: var(--text); border-color: var(--line); }
+/* Output OFF is a warning: the desk is not sending to the rig. It stays the loudest thing in the bar, as the
+   classic white box was (review-2 S1): a filled warning block, dark word, uppercase. Input off stays a quiet state. */
+html:not([data-look="classic"]) #wirePill.off { background: var(--di-warning); border-color: var(--di-warning); color: #000; text-transform: uppercase; font-weight: 700; padding: 6px 10px; }
+html:not([data-look="classic"]) #wirePill.off::before { background: #000; border: 0; }
+html:not([data-look="classic"]) #wirePill.off:hover { background: var(--di-warning); color: #000; border-color: var(--text); }
+/* Every Blackout stays where the hand is trained to find it (top bar, the Control rail next to Master, the
+   Stage page's full-screen strip, the Fader page, the Touch pad; review-2 M1/M2): only restyled. Idle it keeps
+   its red edge and red word (S4); engaged it is a red fill. Square, no shadow, a little letter spacing. */
+html:not([data-look="classic"]) .blackout { letter-spacing: .04em; font-weight: 600; }
+html:not([data-look="classic"]) .blackout.on { font-weight: 700; }
+/* No glows, no drop shadows: a pop-up is set off by a 1px cyan rule. */
+html:not([data-look="classic"]) .lay-live.on,
+html:not([data-look="classic"]) .beatdot.hit { box-shadow: none; }
+html:not([data-look="classic"]) .palmenu,
+html:not([data-look="classic"]) .builderbox,
+html:not([data-look="classic"]) .bindpop,
+html:not([data-look="classic"]) .keypanel,
+html:not([data-look="classic"]) .dmenu,
+html:not([data-look="classic"]) .deskask { box-shadow: none; }
+html:not([data-look="classic"]) .palmenu,
+html:not([data-look="classic"]) .builderbox,
+html:not([data-look="classic"]) .bindpop { border-color: var(--accent); }
+html:not([data-look="classic"]) .livestrip { box-shadow: none; border-top: 1px solid var(--rule); }
+/* Native widgets (checkboxes, any unstyled range) take the one cyan, not the browser's blue. */
+html:not([data-look="classic"]) input { accent-color: var(--accent); }
