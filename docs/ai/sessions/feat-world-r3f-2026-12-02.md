@@ -9,3 +9,6 @@
 
 ## Round 2 (2026-12-03)
 Reviewer FIX FIRST: the heart from the document, exact white and cyan (flat + troika linear cyan), doors show their own names, footer shade, lit-while-whole works, phone poses. Handover: ~/work/agent-reports-2026-12-02/world/HANDOVER-world-r3f.md
+
+## Round 3 (2026-12-03)
+REVIEW-2: heart stood up with a glossy black body and cyan rim, caption "Yeva — heart"; doors with full cyan frames, glow and sparks; white slide margins trimmed; line fades while focused.

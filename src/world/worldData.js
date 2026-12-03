@@ -21,6 +21,12 @@ const numberIn = (name) => {
 export const DEFAULT_WORDS = { title: 'di.iiii', line: 'a link while it runs, a file when it ends' }
 
 // assets: Map id -> { url, name } (buildAssetMap); spaces: the /api/spaces list.
+// "Yeva skulpture (heart)" → "Yeva — heart": the maker, then the work's own name.
+export const pieceTitle = (name) => {
+    const match = /^\s*(\S+).*\(([^)]+)\)\s*$/.exec(String(name || ''))
+    return match ? `${match[1]} — ${match[2].trim()}` : String(name || '')
+}
+
 export function worldFromDocument(doc, assets = new Map(), spaces = []) {
     const entities = Array.isArray(doc?.entities) ? doc.entities : []
     const works = entities
@@ -79,7 +85,7 @@ export function worldFromDocument(doc, assets = new Map(), spaces = []) {
                 id: entity.id,
                 url: asset?.url || null,
                 kind: extension,
-                label: fileName.replace(/\.[a-z0-9]+$/i, '').trim() || entity.name || '',
+                label: pieceTitle(fileName.replace(/\.[a-z0-9]+$/i, '').trim() || entity.name || ''),
                 rotation: entity.components.transform?.rotation || [0, 0, 0]
             }
         })

@@ -13,12 +13,14 @@ import {
     useScroll
 } from '@react-three/drei'
 import {
+    CanvasTexture,
     Color,
     EdgesGeometry,
     Euler,
     LinearSRGBColorSpace,
     MathUtils,
     Matrix4,
+    MeshStandardMaterial,
     PlaneGeometry,
     ShaderMaterial,
     SRGBColorSpace,
@@ -116,6 +118,40 @@ function useScramble(text, run = true, duration = 700) {
     return out
 }
 
+// The works are slides: a photo on a wide white page. Find the content box once
+// (a 96 px sample, anything not near white), so the work shows the picture on our
+// black instead of a white sheet. Returns [u, v, width, height] in texture space and
+// the content's aspect.
+const contentBox = (image) => {
+    try {
+        const N = 96
+        const canvas = document.createElement('canvas')
+        canvas.width = N
+        canvas.height = N
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })
+        ctx.drawImage(image, 0, 0, N, N)
+        const data = ctx.getImageData(0, 0, N, N).data
+        let x0 = N; let y0 = N; let x1 = -1; let y1 = -1
+        for (let y = 0; y < N; y += 1) {
+            for (let x = 0; x < N; x += 1) {
+                const k = (y * N + x) * 4
+                if (Math.min(data[k], data[k + 1], data[k + 2]) < 232) {
+                    if (x < x0) x0 = x
+                    if (x > x1) x1 = x
+                    if (y < y0) y0 = y
+                    if (y > y1) y1 = y
+                }
+            }
+        }
+        if (x1 < 0 || (x1 - x0 + 1) * (y1 - y0 + 1) > N * N * 0.96) return null
+        const u = x0 / N; const w = (x1 - x0 + 1) / N
+        const h = (y1 - y0 + 1) / N; const v = 1 - (y1 + 1) / N
+        return { crop: [u, v, w, h], aspect: (w * image.width) / Math.max(1, h * image.height) }
+    } catch {
+        return null
+    }
+}
+
 // A picture's texture exists only while the walker is near it: 76 pages of
 // 1500 × 1500 at once would hold ~900 MB of video memory.
 function useNearTexture(url, near) {
@@ -129,6 +165,7 @@ function useNearTexture(url, near) {
             if (!alive) { tex.dispose(); return }
             tex.colorSpace = SRGBColorSpace
             tex.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy())
+            tex.userData.box = contentBox(tex.image)
             loaded = tex
             setTexture(tex)
         }, undefined, () => {})
@@ -159,11 +196,12 @@ const workFragment = /* glsl */`
     uniform float grayscale;
     uniform float dim;
     uniform float zoom;
+    uniform vec4 crop;
     varying vec2 vUv;
     #include <common>
     #include <fog_pars_fragment>
     void main() {
-        vec2 uv = (vUv - 0.5) / zoom + 0.5;
+        vec2 uv = crop.xy + ((vUv - 0.5) / zoom + 0.5) * crop.zw;
         vec3 color = mix(vec3(0.035), texture2D(map, uv).rgb, hasMap);
         float grey = dot(color, vec3(0.299, 0.587, 0.114));
         color = mix(color, vec3(grey), grayscale) * dim;
@@ -179,7 +217,8 @@ const makeWorkMaterial = () => new ShaderMaterial({
         hasMap: { value: 0 },
         grayscale: { value: 0.2 },
         dim: { value: 0.12 },
-        zoom: { value: 1 }
+        zoom: { value: 1 },
+        crop: { value: [0, 0, 1, 1] }
     }]),
     vertexShader: workVertex,
     fragmentShader: workFragment,
@@ -195,7 +234,11 @@ function Work({ work, near, lit, hovered, focused, dimmed, onHover, onPick, edge
     useEffect(() => {
         material.uniforms.map.value = texture
         material.uniforms.hasMap.value = texture ? 1 : 0
+        material.uniforms.crop.value = texture?.userData.box?.crop || [0, 0, 1, 1]
     }, [material, texture])
+    const aspect = texture?.userData.box?.aspect || 1
+    const w = aspect >= 1 ? pose.size : pose.size * aspect
+    const h = aspect >= 1 ? pose.size / aspect : pose.size
     useEffect(() => () => material.dispose(), [material])
     useFrame((_, dt) => {
         const delta = Math.min(dt, 0.05)
@@ -203,9 +246,9 @@ function Work({ work, near, lit, hovered, focused, dimmed, onHover, onPick, edge
         const u = material.uniforms
         // The picture is always itself, only lower: full while lit (whole on the screen),
         // hovered or chosen; dimmed into the black while it waits or passes (dim is in
-        // linear light: 0.12 reads as about 38 % on the screen, 0.06 as about 27 %).
+        // linear light: 0.035 reads as about 20 % on the screen).
         u.grayscale.value = damp(u.grayscale.value, on || lit ? 0 : 0.2, 6, delta)
-        u.dim.value = damp(u.dim.value, dimmed ? 0.04 : (on || lit ? 1 : (compact ? 0.06 : 0.12)), 5, delta)
+        u.dim.value = damp(u.dim.value, dimmed ? 0.02 : (on || lit ? 1 : 0.035), 5, delta)
         u.zoom.value = damp(u.zoom.value, hovered && !focused ? 1.06 : 1, 6, delta)
         if (group.current) group.current.position.y = damp(group.current.position.y, pose.position[1] + (hovered && !focused ? 0.1 : 0), 6, delta)
         if (edge.current) edge.current.material.opacity = damp(edge.current.material.opacity, on ? 1 : 0, 8, delta)
@@ -218,9 +261,9 @@ function Work({ work, near, lit, hovered, focused, dimmed, onHover, onPick, edge
                 onPointerOut={() => onHover(null, work.index)}
                 onClick={(event) => { event.stopPropagation(); onPick(work.index) }}
             >
-                <planeGeometry args={[pose.size, pose.size]} />
+                <planeGeometry args={[w, h]} />
             </mesh>
-            <lineSegments ref={edge} geometry={edges} scale={[pose.size / WORK_SIZE, pose.size / WORK_SIZE, 1]} position={[0, 0, 0.003]}>
+            <lineSegments ref={edge} geometry={edges} scale={[w / WORK_SIZE, h / WORK_SIZE, 1]} position={[0, 0, 0.003]}>
                 <lineBasicMaterial color={CYAN} transparent opacity={0} toneMapped={false} />
             </lineSegments>
         </group>
@@ -231,18 +274,53 @@ function Work({ work, near, lit, hovered, focused, dimmed, onHover, onPick, edge
 // Inside a door: the space's own name in our type, close to the glass so the
 // portal's parallax never pushes it past the frame. (The four spaces give no cover
 // picture: previewImageAssetId is empty for all of them.)
-function DoorInside({ label, hovered, width, height }) {
-    const size = Math.min(height * 0.085, (width * 0.78) / (Math.max(5, label.length) * 0.56))
+const glowTexture = (() => {
+    let made = null
+    return () => {
+        if (made || typeof document === 'undefined') return made
+        const canvas = document.createElement('canvas')
+        canvas.width = 128
+        canvas.height = 128
+        const ctx = canvas.getContext('2d')
+        const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
+        g.addColorStop(0, 'rgba(77,249,255,0.9)')
+        g.addColorStop(0.45, 'rgba(77,249,255,0.25)')
+        g.addColorStop(1, 'rgba(77,249,255,0)')
+        ctx.fillStyle = g
+        ctx.fillRect(0, 0, 128, 128)
+        made = new CanvasTexture(canvas)
+        made.colorSpace = SRGBColorSpace
+        return made
+    }
+})()
+
+// Inside a door: the space's own name in our type over a slow cyan breath and a few
+// sparks, all within 30 cm of the glass so the portal's parallax keeps them inside
+// the frame. (The four spaces give no cover picture: previewImageAssetId is empty.)
+function DoorInside({ label, hovered, width, height, reduced, seed }) {
+    const size = Math.min(height * 0.1, (width * 0.8) / (Math.max(5, label.length) * 0.56))
+    const glow = useRef(null)
+    useFrame(({ clock }) => {
+        if (!glow.current) return
+        const t = reduced ? 0 : clock.elapsedTime * 0.7 + seed * 1.7
+        glow.current.material.opacity = (hovered ? 0.75 : 0.42) + Math.sin(t) * 0.12
+        glow.current.position.y = reduced ? 0 : Math.sin(t * 0.6) * height * 0.08
+    })
     return (
         <>
-            <color attach="background" args={['#050506']} />
+            <color attach="background" args={['#000']} />
+            <mesh ref={glow} position={[0, 0, -0.3]}>
+                <planeGeometry args={[width * 0.95, width * 0.95]} />
+                <meshBasicMaterial map={glowTexture()} transparent opacity={0.42} depthWrite={false} />
+            </mesh>
+            {!reduced && <Sparkles count={14} scale={[width * 0.6, height * 0.7, 0.2]} position={[0, 0, -0.2]} size={2} speed={0.3} color={CYAN} opacity={0.9} />}
             <Text
                 font={TROIKA_FONT_URL}
-                position={[0, 0, -0.12]}
+                position={[0, 0, -0.08]}
                 fontSize={size}
-                maxWidth={width * 0.8}
+                maxWidth={width * 0.82}
                 textAlign="center"
-                letterSpacing={-0.01}
+                letterSpacing={-0.02}
                 color={hovered ? CYAN : '#ffffff'}
                 anchorX="center"
                 anchorY="middle"
@@ -263,7 +341,7 @@ function Door({ door, index, layout, z, hovered, onHover, onStep, stepping, redu
         if (material.current) {
             material.current.blend = stepping ? Math.min(1, material.current.blend + delta * 0.85) : 0
         }
-        if (edge.current) edge.current.material.opacity = damp(edge.current.material.opacity, hovered || stepping ? 1 : 0.3, 8, delta)
+        if (edge.current) edge.current.material.opacity = damp(edge.current.material.opacity, 1, 8, delta)
     })
     const body = (
         <group position={[x, y, z]}>
@@ -274,11 +352,11 @@ function Door({ door, index, layout, z, hovered, onHover, onStep, stepping, redu
             >
                 <planeGeometry args={[layout.width, layout.height]} />
                 <MeshPortalMaterial ref={material} resolution={phone ? 256 : 512} blur={0}>
-                    <DoorInside label={label || door.label} hovered={hovered} width={layout.width} height={layout.height} />
+                    <DoorInside label={label || door.label} hovered={hovered} width={layout.width} height={layout.height} reduced={reduced} seed={index} />
                 </MeshPortalMaterial>
             </mesh>
             <lineSegments geometry={edges} ref={edge} scale={[layout.width / WORK_SIZE, layout.height / WORK_SIZE, 1]} position={[0, 0, 0.003]}>
-                <lineBasicMaterial color={phone ? CYAN : CYAN} transparent opacity={0.3} toneMapped={false} />
+                <lineBasicMaterial color={CYAN} transparent opacity={1} toneMapped={false} />
             </lineSegments>
         </group>
     )
@@ -310,45 +388,67 @@ function Words({ words, reduced }) {
 // The room's own 3D piece (Yeva's heart, from the document's model entity), the
 // first thing on the walk: alone on the line, under the words, lit white with a cyan rim.
 const PIECE_Z = -3.6
+// A near-black glossy body with a cyan rim (fresnel): it reads on black as an object.
+const makePieceMaterial = () => {
+    const material = new MeshStandardMaterial({ color: '#0d0d10', roughness: 0.22, metalness: 0.35 })
+    material.onBeforeCompile = (shader) => {
+        shader.uniforms.rimColor = { value: new Color(CYAN) }
+        shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', '#include <common>\nuniform vec3 rimColor;')
+            .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+                float rim = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.2);
+                gl_FragColor.rgb += rimColor * rim * 0.85;`)
+    }
+    return material
+}
+
 function Piece({ piece, phone, reduced }) {
     const source = useLoader(STLLoader, piece.url)
-    const height = phone ? 0.95 : 1.05
+    const height = phone ? 0.9 : 1.0
     const geometry = useMemo(() => {
         const g = source.clone()
         g.applyMatrix4(new Matrix4().makeRotationFromEuler(new Euler(...piece.rotation)))
+        // Stand its face to the walker: turn the thinnest side toward the camera (z).
+        g.computeBoundingBox()
+        const ext = new Vector3().subVectors(g.boundingBox.max, g.boundingBox.min)
+        if (ext.y <= ext.x && ext.y <= ext.z) g.rotateX(-Math.PI / 2)
+        else if (ext.x <= ext.y && ext.x <= ext.z) g.rotateY(Math.PI / 2)
         g.computeBoundingBox()
         const box = g.boundingBox
         const scale = height / Math.max(1e-6, box.max.y - box.min.y)
         g.translate(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2)
         g.scale(scale, scale, scale)
-        if (!g.attributes.normal) g.computeVertexNormals()
+        g.computeVertexNormals()
         return g
     }, [source, piece.rotation, height])
-    useEffect(() => () => geometry.dispose(), [geometry])
+    const material = useMemo(() => makePieceMaterial(), [])
+    useEffect(() => () => { geometry.dispose(); material.dispose() }, [geometry, material])
     const turn = useRef(null)
-    useFrame((_, dt) => { if (turn.current && !reduced) turn.current.rotation.y += Math.min(dt, 0.05) * 0.3 })
+    useFrame(({ clock }) => { if (turn.current && !reduced) turn.current.rotation.y = Math.sin(clock.elapsedTime * 0.35) * 0.45 })
     return (
-        <group position={[0, 0.03, PIECE_Z]}>
+        <group position={[0, 0.1, PIECE_Z]}>
             <group ref={turn}>
-                <mesh geometry={geometry} raycast={() => null}>
-                    <meshStandardMaterial color="#6a6a70" roughness={0.38} metalness={0.25} />
-                </mesh>
+                <mesh geometry={geometry} material={material} raycast={() => null} />
             </group>
-            <pointLight position={[1.3, 2.3, 1.6]} intensity={7} distance={5} decay={2} color="#ffffff" />
-            <pointLight position={[-1.1, 0.9, -1.2]} intensity={5} distance={3} decay={2} color={CYAN} />
-            <Text font={TROIKA_FONT_URL} position={[0, height + 0.16, 0]} fontSize={phone ? 0.06 : 0.085} letterSpacing={0.04} color="#9aa3ad" anchorX="center" anchorY="bottom">
+            <pointLight position={[1.4, 2.4, 2.2]} intensity={14} distance={6} decay={2} color="#ffffff" />
+            <pointLight position={[-1.3, 1.0, -1.0]} intensity={8} distance={3.5} decay={2} color={CYAN} />
+            <Text font={TROIKA_FONT_URL} position={[0, height + 0.1, 0]} fontSize={phone ? 0.085 : 0.1} letterSpacing={0.02} color="#ffffff" anchorX="center" anchorY="bottom">
                 {piece.label}
             </Text>
         </group>
     )
 }
 
-function PathLine({ endZ, phone }) {
-    const length = START_Z + 2 - endZ
+function PathLine({ endZ, startZ, focused }) {
+    const length = startZ - endZ
+    const material = useRef(null)
+    useFrame((_, dt) => {
+        if (material.current) material.current.opacity = damp(material.current.opacity, focused ? 0 : 1, 6, Math.min(dt, 0.05))
+    })
     return (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, START_Z + 2 - length / 2]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, startZ - length / 2]}>
             <planeGeometry args={[0.014, length]} />
-            <meshBasicMaterial color={phone ? CYAN : CYAN} toneMapped={false} />
+            <meshBasicMaterial ref={material} color={CYAN} transparent toneMapped={false} />
         </mesh>
     )
 }
@@ -485,7 +585,7 @@ function Walk({ world, env, focus, setFocus, hoverWork, setHoverWork, hoverDoor,
     return (
         <>
             {!env.phone && <Floor endZ={zDoors - 10} />}
-            <PathLine endZ={zDoors} phone={env.phone} />
+            <PathLine endZ={zDoors} startZ={world.pieces[0] ? PIECE_Z - 0.9 : START_Z + 2} focused={focus !== null} />
             <Words words={world.words} reduced={env.reduced} />
             {world.pieces[0] && index < 3 && (
                 <Suspense fallback={null}>

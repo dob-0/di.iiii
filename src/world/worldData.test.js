@@ -68,7 +68,7 @@ describe('worldFromDocument', () => {
 
     it('brings the room\'s 3D piece once, however many times it is placed, and no primitives', () => {
         expect(world.pieces).toEqual([
-            { id: 'heart', url: '/serverXR/api/projects/p/assets/h', kind: 'stl', label: 'Yeva skulpture (heart)', rotation: [0, 1, 0] }
+            { id: 'heart', url: '/serverXR/api/projects/p/assets/h', kind: 'stl', label: 'Yeva — heart', rotation: [0, 1, 0] }
         ])
     })
 
