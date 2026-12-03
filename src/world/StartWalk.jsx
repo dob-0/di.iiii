@@ -3,15 +3,17 @@ import useRoomWorld from './useRoomWorld.js'
 import cuts from './pageCuts.json'
 import checked from './startWorks.json'
 import { cutSize, justify, place, shownPhotos, stage, startWorks } from './startData.js'
+import { buildJamPublicPath } from '../project/routing/jamRouting.js'
 import './start.css'
 
 const PATH_KEY = 'di.path'
 // The make path's ways in, fastest first.
-const MAKE = [
-    { kind: 'In the browser', title: 'Open the studio', line: 'Start a project now. Nothing to install.', href: '/studio' },
-    { kind: 'On your machine', title: 'Install di.iiii', line: 'One line. Your work lives on your disk and runs with no internet.', href: '/wiki#di-cli-local' },
-    { kind: 'Signed in', title: 'Your spaces', line: 'Pick up where you left off.', href: '/spaces' }
-]
+// Install: the one line itself, ready to copy (the same lines as the wiki's di-cli-local article).
+const INSTALL = {
+    unix: { label: 'macOS · Linux', line: 'curl -fsSL https://diiii.xyz/get | sh' },
+    windows: { label: 'Windows · PowerShell', line: 'irm https://diiii.xyz/get.ps1 | iex' }
+}
+const isWindows = () => /win/i.test(navigator.userAgentData?.platform || navigator.platform || '')
 const STOP_KEY = 'di.path.story'
 
 // The start walk (?world=start; owner N8345 "where u touch the di and your path is starting in to
@@ -230,6 +232,11 @@ export default function StartWalk() {
         else if (path === 'spaces') scrollEl.current?.scrollTo({ top: stop * scrollEl.current.clientHeight, behavior: 'auto' }) // the fast way: no flight through every work
         else go(stop)
     }, [go])
+    const install = useMemo(() => (isWindows() ? INSTALL.windows : INSTALL.unix), [])
+    const [copied, setCopied] = useState(false)
+    const copy = useCallback(() => {
+        navigator.clipboard?.writeText(install.line).then(() => setCopied(true), () => setCopied(false))
+    }, [install])
     const restored = useRef(false)
     useEffect(() => {
         if (restored.current || !N) return
@@ -332,7 +339,7 @@ export default function StartWalk() {
                 <button className="sw-word" onClick={() => go(0)} aria-label="di.iiii, back to the start">di<i>.</i>iiii</button>
                 <nav className="sw-nav sw-mono">
                     <button onClick={() => setIndexOpen(true)}>Index</button>
-                    <button onClick={() => go(N + 1)}>Spaces</button>
+                    <button onClick={() => choose('spaces', N + 1)}>Spaces</button>
                 </nav>
             </header>
 
@@ -360,6 +367,7 @@ export default function StartWalk() {
                 <div className="sw-doors-head">
                     <div className="sw-mono">Spaces</div>
                     <h2>the home is one of them</h2>
+                    <button className="sw-back sw-mono" onClick={() => go(0)}>↺ back to the di</button>
                 </div>
                 {doors.map((door) => door.here ? (
                     <button key="here" className="sw-door here" onClick={() => go(0)}>
@@ -376,7 +384,7 @@ export default function StartWalk() {
 
             <div className="sw-foot sw-mono">
                 <span>diiii.xyz</span>
-                <span className={cur > 0 && cur <= N && !error ? 'count' : undefined}>{error ? 'the works did not load — reload' : cur === 0 ? 'Scroll ↓' : cur === N + 1 ? <button className="sw-mono" onClick={() => go(0)}>↺ back to the di</button> : `${pad(cur)} / ${pad(N)}`}</span>
+                <span className={cur > 0 && cur <= N && !error ? 'count' : undefined}>{error ? 'the works did not load — reload' : cur === 0 ? 'Scroll ↓' : cur === N + 1 ? '' : `${pad(cur)} / ${pad(N)}`}</span>
             </div>
             <div className="sw-bar"><i ref={barEl} /></div>
             </div>
@@ -391,15 +399,29 @@ export default function StartWalk() {
                         <div className="sw-mono k">Make</div>
                         <h2>start working</h2>
                         <ol>
-                            {MAKE.map((way) => (
-                                <li key={way.href}>
-                                    <a href={way.href}>
-                                        <span className="sw-mono k">{way.kind}</span>
-                                        <b>{way.title}</b>
-                                        <span className="line">{way.line}</span>
-                                    </a>
-                                </li>
-                            ))}
+                            <li>
+                                <a href={buildJamPublicPath()}>
+                                    <span className="sw-mono k">Now · no account</span>
+                                    <b>Walk into the Open Space</b>
+                                    <span className="line">Build right here in the browser. Anyone can.</span>
+                                </a>
+                            </li>
+                            <li className="install">
+                                <div className="pad">
+                                    <span className="sw-mono k">On your machine · {install.label}</span>
+                                    <b>Install di.iiii</b>
+                                    <span className="line">One line. Your work lives on your disk and runs with no internet.</span>
+                                    <span className="cmd"><code>{install.line}</code><button className="sw-mono" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button></span>
+                                    <a className="more sw-mono" href="/wiki#di-cli-local">Other systems · how it works →</a>
+                                </div>
+                            </li>
+                            <li>
+                                <a href="/spaces">
+                                    <span className="sw-mono k">Signed in</span>
+                                    <b>Your spaces</b>
+                                    <span className="line">Pick up where you left off.</span>
+                                </a>
+                            </li>
                         </ol>
                     </div>
                 </div>

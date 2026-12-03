@@ -81,6 +81,19 @@
 .sw-index .thumb { display: block; position: relative; width: 100%; aspect-ratio: 3 / 2; overflow: hidden; margin-bottom: 14px; background: #0a0a0a; }
 .sw-index .thumb img { position: absolute; max-width: none; }
 .sw-make ol { grid-template-columns: repeat(3, 1fr); }
+.sw-make .inner { min-height: 100%; display: flex; flex-direction: column; justify-content: center; }
+.sw-make li { min-width: 0; }
+.sw-make li .pad { padding: 20px 16px; }
+.sw-make .cmd { display: flex; align-items: stretch; margin-top: 16px; border: 1px solid var(--sw-line); }
+.sw-make .cmd code { flex: 1; min-width: 0; padding: 10px 12px; font-family: var(--di-mono); font-size: 13px; color: #fff; overflow-x: auto; white-space: nowrap; }
+.sw-make .sw-index li .cmd button, .sw-make .cmd button { flex: none; width: auto; display: block; padding: 0 14px; border-left: 1px solid var(--sw-line); color: var(--di-cyan); transition: background-color 0.18s; }
+.sw-make .cmd button:hover { background-color: rgba(77, 249, 255, 0.08); }
+.sw-make .more { display: inline-block; margin-top: 14px; color: var(--sw-dim); transition: color 0.18s; }
+.sw-make .more:hover { color: #fff; }
+.sw-doors-head { display: grid; grid-template-columns: 1fr auto; align-items: end; }
+.sw-doors-head .sw-mono:first-child { grid-column: 1 / -1; }
+.sw .sw-back { color: rgba(255, 255, 255, 0.82); font-size: clamp(12px, 0.85vw, 16px); padding: 8px 0; transition: color 0.18s; }
+.sw .sw-back:hover { color: var(--di-cyan); }
 .sw-make li a { display: block; padding: 20px 16px; height: 100%; transition: background-color 0.18s; }
 .sw-make li a:hover { background-color: rgba(77, 249, 255, 0.06); }
 .sw-make .line { display: block; margin-top: 10px; color: var(--sw-dim); font-size: 15px; line-height: 1.5; }
@@ -104,6 +117,9 @@
     .sw .sw-door { height: auto; min-height: 0; padding: 14px 16px; }
     .sw-nav { gap: 18px; }
     .sw-make ol { grid-template-columns: 1fr; }
+    .sw-make .cmd code { white-space: normal; overflow-wrap: anywhere; }
+    .sw-doors-head { grid-template-columns: 1fr; }
+    .sw-doors-head .sw-back { justify-self: start; margin-top: 10px; }
     .sw-foot span:first-child { display: none; }
     .sw-foot .count { display: none; } /* the words already carry the number */
 }
