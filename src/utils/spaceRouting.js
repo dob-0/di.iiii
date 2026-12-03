@@ -53,6 +53,10 @@ export const APP_PAGE_DEVICE = 'device'
 export const APP_PAGE_AI = 'ai'
 export const AI_SETUP_SEGMENT = 'setup'
 export const APP_PAGE_AI_SETUP = 'ai-setup'
+// Install di and get going, by hand and with a helper — /start (src/pages/start/StartPage.jsx).
+// Checked before reserving (2026-12-03): /serverXR/api/spaces/start, /serverXR/api/projects/start
+// and /serverXR/api/resolve/start answer 404 on diiii.xyz and dev.diiii.xyz.
+export const APP_PAGE_START = 'start'
 export const RESERVED_APP_SEGMENTS = [
     ...APP_PAGE_PREFERENCES_ALIASES,
     APP_PAGE_WIKI,
@@ -67,6 +71,7 @@ export const RESERVED_APP_SEGMENTS = [
     APP_PAGE_SHOOT,
     APP_PAGE_DEVICE,
     APP_PAGE_AI,
+    APP_PAGE_START,
     // The language codes (src/i18n/languages.js): /hy/… and /ru/… are language forms of an address.
     ...LANGUAGE_CODES,
     'beta',
@@ -333,6 +338,7 @@ export const isToolsPageSegment = (value = '') => (value || '').trim().toLowerCa
 export const isForAppsPageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_FOR_APPS
 export const isShootPageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_SHOOT
 export const isDevicePageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_DEVICE
+export const isStartPageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_START
 export const isAiPageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_AI
 export const isSpaceContentsSegment = (value = '') => (value || '').trim().toLowerCase() === SPACE_CONTENTS_SEGMENT
 export const isScanSegment = (value = '') => (value || '').trim().toLowerCase() === SCAN_SEGMENT
@@ -439,6 +445,12 @@ export const getAppLocationState = (locationLike = null) => {
                 page: APP_PAGE_SHOOT,
                 spaceId: null,
                 shootKey: relative.split('/')[1] || ''
+            }
+        }
+        if (isStartPageSegment(segment) && !relative.split('/')[1]) {
+            return {
+                page: APP_PAGE_START,
+                spaceId: null
             }
         }
         if (isDevicePageSegment(segment)) {

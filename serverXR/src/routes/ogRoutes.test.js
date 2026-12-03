@@ -244,6 +244,7 @@ describe('reserved top-level pages get their own card', () => {
     ['/serverXR/og/for-apps', 'For apps — di.iiii'],
     ['/serverXR/og/spaces', 'Spaces — di.iiii'],
     ['/serverXR/og/wiki', 'Wiki — di.iiii'],
+    ['/serverXR/og/start', 'Start — di.iiii'],
   ])('%s carries its own card, not the front door', async (path, title) => {
     const r = await hit(path)
     expect(r.status).toBe(200)
