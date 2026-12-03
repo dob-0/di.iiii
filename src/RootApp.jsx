@@ -48,7 +48,7 @@ import { getBuildLocationState, isBuildLocation } from './rigbuild/buildRouting.
 import { getChatLocationState, getPrivateChatTarget } from './chat/chatRouting.js'
 import { workSurface } from './works/routes.jsx'
 import { workForSegment } from './works/segments.js'
-import { APP_PAGE_AI_SETUP, APP_PAGE_DEVICE, APP_PAGE_EDITOR, APP_PAGE_FOR_APPS, APP_PAGE_PREFERENCES, APP_PAGE_PRIVACY, APP_PAGE_SHOOT, APP_PAGE_SCAN, APP_PAGE_SPACE_CONTENTS, APP_PAGE_TERMS, APP_PAGE_TOOLS, APP_PAGE_WIKI, buildPublicProjectPath, buildVanityProjectPath, getAppLocationState, getBareReservedSegment, isSignInPath, TOOL_SEGMENT_RAW, TOOL_SEGMENT_STUDIO } from './utils/spaceRouting.js'
+import { APP_PAGE_AI_SETUP, APP_PAGE_START, APP_PAGE_DEVICE, APP_PAGE_EDITOR, APP_PAGE_FOR_APPS, APP_PAGE_PREFERENCES, APP_PAGE_PRIVACY, APP_PAGE_SHOOT, APP_PAGE_SCAN, APP_PAGE_SPACE_CONTENTS, APP_PAGE_TERMS, APP_PAGE_TOOLS, APP_PAGE_WIKI, buildPublicProjectPath, buildVanityProjectPath, getAppLocationState, getBareReservedSegment, isSignInPath, TOOL_SEGMENT_RAW, TOOL_SEGMENT_STUDIO } from './utils/spaceRouting.js'
 import ReservedAddressCard, { hasReservedAddressCard } from './components/ReservedAddressCard.jsx'
 
 const RawApp = lazy(() => import('./raw/RawApp.jsx'))
@@ -105,6 +105,7 @@ const PrivacyPage = lazy(() => import('./pages/PrivacyPage.jsx'))
 const TermsPage = lazy(() => import('./pages/TermsPage.jsx'))
 const ForAppsPage = lazy(() => import('./pages/ForAppsPage.jsx'))
 const AiSetupPage = lazy(() => import('./pages/AiSetupPage.jsx'))
+const StartPage = lazy(() => import('./pages/start/StartPage.jsx'))
 const ShootPage = lazy(() => import('./pages/shoot/ShootPage.jsx'))
 const DeviceLoginPage = lazy(() => import('./pages/DeviceLoginPage.jsx'))
 // AuthGate pulls in MUI + AccountButton -- lazy so public routes (landing,
@@ -889,6 +890,15 @@ function AppRouter() {
         return (
             <Suspense fallback={<RouteSurfaceFallback label="Loading" detail="" />}>
                 <ForAppsPage />
+            </Suspense>
+        )
+    }
+
+    // `/start` — install di and get going, by hand and with a helper, side by side.
+    if (appState.page === APP_PAGE_START) {
+        return (
+            <Suspense fallback={<RouteSurfaceFallback label="Loading" detail="" />}>
+                <StartPage />
             </Suspense>
         )
     }

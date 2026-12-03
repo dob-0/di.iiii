@@ -68,6 +68,10 @@ const APP_SEGMENTS = [
     // the rest of /ai/ is serverXR's. NOT checked against the tiers before
     // reserving (2026-10-27): the session that added it could not reach them.
     'ai',
+    // `/start` — install di and get going (src/pages/start/StartPage.jsx). Checked before
+    // reserving (2026-12-03): /serverXR/api/spaces/start, /projects/start and /resolve/start
+    // answer 404 on diiii.xyz and dev.diiii.xyz.
+    'start',
     // The language codes (shared/i18n/languages.cjs): `/hy/…` and `/ru/…` are the
     // language forms of an address, `/en/…` redirects to the bare one. Taken from
     // the table, so a new language is reserved the day it is added.
