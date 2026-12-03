@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useRoomWorld from './useRoomWorld.js'
 import cuts from './pageCuts.json'
 import checked from './startWorks.json'
-import { cutSize, justify, place, shownPhotos, stage, startWorks } from './startData.js'
+import { cutSize, fit, place, shownPhotos, stage, startWorks } from './startData.js'
 import './start.css'
 
 // The start walk (?world=start; owner N8345 "where u touch the di and your path is starting in to
@@ -91,12 +91,15 @@ export default function StartWalk() {
                 layout.current[i] = null
                 return
             }
-            const group = justify(photos.map((photo, j) => cutSize(photo.box, pages[j])), s.frame, s.gap, s.maxRows)
+            const { group, keep } = fit(photos.map((photo, j) => cutSize(photo.box, pages[j])), s)
             const at = place(W, H, s, group)
             photos.forEach((photo, j) => {
                 const el = photoEls.current.get(photo.key)
                 if (!el) return
-                const item = group.items[j]
+                const k = keep.indexOf(j)
+                el.style.display = k < 0 ? 'none' : ''
+                if (k < 0) return
+                const item = group.items[k]
                 const scale = (P - photo.depth) / P // drawn deeper and bigger, so it lands here in focus
                 el.style.width = `${item.w * scale}px`
                 el.style.height = `${item.h * scale}px`
@@ -210,15 +213,32 @@ export default function StartWalk() {
         scroller?.scrollTo({ top: stop * scroller.clientHeight, behavior: reduced ? 'auto' : 'smooth' })
     }, [])
 
+    // A dialog takes focus and gives it back to what opened it (or to the walk, on first load).
     const closeRef = useRef(null)
+    const opener = useRef(null)
     useEffect(() => {
-        if (indexOpen || view) closeRef.current?.focus()
-        else scrollEl.current?.focus({ preventScroll: true })
+        if (indexOpen || view) {
+            if (!opener.current) opener.current = document.activeElement
+            closeRef.current?.focus()
+            return
+        }
+        const back = opener.current?.isConnected ? opener.current : scrollEl.current
+        opener.current = null
+        back?.focus({ preventScroll: true })
     }, [indexOpen, view])
     useEffect(() => {
         const onKey = (event) => {
+            if (event.key === 'Tab' && (indexOpen || view)) {
+                // The open dialog keeps focus inside it, wrapping at both ends (WAI-ARIA modal dialog pattern).
+                const all = [...(scrollEl.current?.querySelectorAll('.sw-over button, .sw-over a[href]') || [])]
+                if (!all.length) return
+                const first = all[0], last = all[all.length - 1]
+                const inside = all.includes(document.activeElement)
+                if (event.shiftKey && (document.activeElement === first || !inside)) { event.preventDefault(); last.focus() }
+                else if (!event.shiftKey && (document.activeElement === last || !inside)) { event.preventDefault(); first.focus() }
+                return
+            }
             if (event.key === 'Escape') {
-                if (indexOpen || view) scrollEl.current?.focus({ preventScroll: true })
                 setIndexOpen(false)
                 setView(null)
                 return
@@ -253,6 +273,7 @@ export default function StartWalk() {
         <div className="sw" ref={scrollEl} tabIndex={-1}>
             {Array.from({ length: N + 2 }, (_, i) => <div key={i} className="sw-snap" />)}
 
+            <div className="sw-walk" inert={indexOpen || view ? '' : undefined}>
             <div className="sw-stage">
                 <div className="sw-world" ref={worldEl}>
                     {dots.map((z, i) => (
@@ -318,9 +339,10 @@ export default function StartWalk() {
 
             <div className="sw-foot sw-mono">
                 <span>diiii.xyz</span>
-                <span className={cur > 0 && cur <= N && !error ? 'count' : undefined}>{error ? 'the room did not open — reload' : cur === 0 ? 'Scroll ↓' : cur === N + 1 ? '↑ start' : `${pad(cur)} / ${pad(N)}`}</span>
+                <span className={cur > 0 && cur <= N && !error ? 'count' : undefined}>{error ? 'the works did not load — reload' : cur === 0 ? 'Scroll ↓' : cur === N + 1 ? '↑ start' : `${pad(cur)} / ${pad(N)}`}</span>
             </div>
             <div className="sw-bar"><i ref={barEl} /></div>
+            </div>
 
             {indexOpen && (
                 <div className="sw-over sw-index" role="dialog" aria-modal="true" aria-label="Index">

@@ -25,8 +25,13 @@ from PIL import Image, ImageDraw
 
 CELL = 4
 BAND = 6
-# Pages where the seam tests see a seam that is not there (checked by eye, 12-03): the box stays whole.
-WHOLE = {'33a060eeebf038d47779ed69cb261db8ae4eb0c41650f1fa179a7bf99e815583'}  # echo/4, one photo across a dark pillar
+# Pages the seam tests read wrong, cut by hand: photo boxes in page pixels (1500 x 1500), each seam
+# found as the row or column of largest change and checked by eye on a zoomed crop (12-03, second review).
+HAND = {
+    '6e3b462dc7cb81aed965087f3d8eb1a4dcf39857bb2518d3afc2802e52ac0e3b': [[0, 0, 748, 441], [0, 441, 748, 1500], [748, 0, 1144, 1500], [1145, 0, 1500, 1500]],  # di.ex: no_map
+    '6aeda3fc4e9471b490afaa10afcee65b6ade25907163c3f43e7f5811e3395d4f': [[0, 0, 1500, 691], [0, 695, 749, 1500], [750, 695, 1500, 1500]],  # echo/4, two photos side by side below
+    '33a060eeebf038d47779ed69cb261db8ae4eb0c41650f1fa179a7bf99e815583': [[0, 242, 1500, 1500]],  # echo/4, one photo across a dark pillar (the seam test splits it)
+}
 def regions(a):
     h, w, _ = a.shape
     ch, cw = h // CELL, w // CELL
@@ -130,7 +135,7 @@ def rects(m, b):
     return [b] if sub.mean() > 0.6 else []
 
 
-def photos(im, whole=False):
+def photos(im):
     a = np.asarray(im); H, W = a.shape[:2]
     regs, ch, cw = regions(a)
     boxes = []
@@ -144,7 +149,7 @@ def photos(im, whole=False):
         for axis in (0, 1):
             nxt = []
             for b in parts:
-                cs = [] if whole else seams(a, b, axis)
+                cs = seams(a, b, axis)
                 edges = [b[axis] ] + [b[axis] + c for c in cs] + [b[axis + 2]]
                 for s, e in zip(edges, edges[1:]):
                     nb = list(b); nb[axis] = s; nb[axis + 2] = e; nxt.append(nb)
@@ -198,7 +203,11 @@ def main():
     cuts, said = {}, {}
     for n, asset in enumerate(pages, 1):
         im = Image.open(io.BytesIO(get(f'{args.base}/api/projects/{args.project}/assets/{asset}'))).convert('RGB')
-        boxes, (W, H) = photos(im, whole=asset in WHOLE)
+        if asset in HAND:
+            a, (W, H) = np.asarray(im), im.size
+            boxes = [trim(a, b) for b in HAND[asset]]
+        else:
+            boxes, (W, H) = photos(im)
         cuts[asset] = [[round(b[0] / W, 4), round(b[1] / H, 4), round(b[2] / W, 4), round(b[3] / H, 4)] for b in boxes]
         if args.words:
             said[asset] = {'page': n, 'name': names[asset], 'words': words(im, boxes)}

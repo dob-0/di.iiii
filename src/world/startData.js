@@ -52,13 +52,16 @@ function splits(n, rows) {
 }
 
 // Justified rows inside a frame: every row fills the same width, the arrangement chosen is the
-// one that shows the photos biggest, and no photo is drawn larger than its own pixels.
+// one that shows the photos biggest, and no photo is drawn larger than its own pixels. An
+// arrangement where a photo would come out smaller than minSide on a side (a sliver that reads
+// as a mistake) is taken only when every arrangement has one.
 // photos: [{ ratio, pixels }] (pixels = the photo's own width in image pixels).
 // Returns { width, height, items: [{ x, y, w, h }] } in CSS pixels from the group's top left.
-export function justify(photos, frame, gap = 16, maxRows = 3) {
+export function justify(photos, frame, gap = 16, maxRows = 3, minSide = 0) {
     const n = photos.length
     if (!n) return { width: 0, height: 0, items: [] }
     let best = null
+    let fallback = null
     for (let rows = 1; rows <= Math.min(n, maxRows); rows += 1) {
         for (const counts of splits(n, rows)) {
             let at = 0
@@ -73,9 +76,14 @@ export function justify(photos, frame, gap = 16, maxRows = 3) {
             for (const { row, h } of laid) for (const photo of row) k = Math.min(k, photo.pixels / (photo.ratio * h))
             if (!(k > 0)) continue
             const area = laid.reduce((total, { row, h }) => total + row.reduce((t, photo) => t + photo.ratio * (h * k) ** 2, 0), 0)
-            if (!best || area > best.area * 1.02) best = { area, laid, k, gaps }
+            const smallest = Math.min(...laid.map(({ row, h }) => Math.min(h * k, ...row.map((photo) => photo.ratio * h * k))))
+            const option = { area, laid, k, gaps }
+            if (smallest < minSide) {
+                if (!fallback || area > fallback.area * 1.02) fallback = option
+            } else if (!best || area > best.area * 1.02) best = option
         }
     }
+    best = best || fallback
     // Shrunk by k, every row keeps its gaps and fills the same width k * frame.w, so the rows' edges line up.
     const { laid, k, gaps } = best
     const width = k * frame.w
@@ -95,6 +103,22 @@ export function justify(photos, frame, gap = 16, maxRows = 3) {
     return { width, height, items }
 }
 
+// A work's stop layout. When the rows come out narrow (height-bound, most often because of a tall thin
+// photo), the narrowest photos step out of the stop one at a time (at least 3 stay) and the widest
+// group found is kept; they are still in the photo view. Returns the group and the indexes kept.
+export const FILL = 0.85
+export function fit(sizes, s) {
+    let keep = sizes.map((_, j) => j)
+    let best = { group: justify(sizes, s.frame, s.gap, s.maxRows, s.minSide), keep }
+    while (best.group.width < FILL * s.frame.w && keep.length > 3) {
+        const narrowest = keep.reduce((a, b) => (sizes[b].ratio < sizes[a].ratio ? b : a))
+        keep = keep.filter((j) => j !== narrowest)
+        const group = justify(keep.map((j) => sizes[j]), s.frame, s.gap, s.maxRows, s.minSide)
+        if (group.width > best.group.width) best = { group, keep }
+    }
+    return best
+}
+
 // The frame a work's photos get and where its caption goes, for a screen W x H.
 export const CAPTION_ROOM = 200 // what the caption takes under the photos on a phone
 export const PHONE = 700 // below this width (the same as start.css) the words go under the photos
@@ -106,11 +130,12 @@ export function stage(W, H) {
     const frame = phone
         ? { w: W - 2 * margin, h: H - 76 - 56 - CAPTION_ROOM - 24 }
         : { w: W - 2 * margin - caption - gutter, h: H * 0.72 }
-    return { phone, margin, caption, gutter, frame, gap: phone ? 8 : 16, maxRows: phone ? 4 : 3 }
+    return { phone, margin, caption, gutter, frame, gap: phone ? 8 : 16, maxRows: phone ? 4 : 3, minSide: Math.max(48, 0.08 * frame.w) }
 }
 
 // Where the group stands. Desk: the words always in the same place, on the left margin, their foot on
-// the photos' foot; the photos centred in the room right of them. Phone: photos above the words.
+// the photos' foot; the photos start one gutter right of the words, so words and photos read as one
+// block and no empty band opens between them when a work is height-bound. Phone: photos above the words.
 // Returns the photos' top left and the caption's place.
 export function place(W, H, s, group) {
     if (s.phone) {
@@ -119,7 +144,7 @@ export function place(W, H, s, group) {
     }
     const start = s.margin + s.caption + s.gutter
     const top = (H - group.height) / 2
-    return { left: start + (s.frame.w - group.width) / 2, top, caption: { left: s.margin, bottom: H - (top + group.height) } }
+    return { left: start, top, caption: { left: s.margin, bottom: H - (top + group.height) } }
 }
 
 // The page's pixels a cut covers, and how wide it is in them.
