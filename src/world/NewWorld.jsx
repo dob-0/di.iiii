@@ -385,7 +385,7 @@ function Words({ words, reduced }) {
     return <Float speed={0.8} rotationIntensity={0.04} floatIntensity={0.25} floatingRange={[-0.04, 0.04]}>{content}</Float>
 }
 
-// The room's own 3D piece (Yeva's heart, from the document's model entity), the
+// The room's own 3D piece (the heart, from the document's model entity), the
 // first thing on the walk: alone on the line, under the words, lit white with a cyan rim.
 const PIECE_Z = -3.6
 // A near-black glossy body with a cyan rim (fresnel): it reads on black as an object.

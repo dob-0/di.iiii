@@ -21,10 +21,11 @@ const numberIn = (name) => {
 export const DEFAULT_WORDS = { title: 'di.iiii', line: 'a link while it runs, a file when it ends' }
 
 // assets: Map id -> { url, name } (buildAssetMap); spaces: the /api/spaces list.
-// "Yeva skulpture (heart)" → "Yeva — heart": the maker, then the work's own name.
+// "Name skulpture (heart)" → "heart": only the work's own word, never a person's name
+// from the file name (owner, N8330: "we dont need to mention name").
 export const pieceTitle = (name) => {
-    const match = /^\s*(\S+).*\(([^)]+)\)\s*$/.exec(String(name || ''))
-    return match ? `${match[1]} — ${match[2].trim()}` : String(name || '')
+    const match = /\(([^)]+)\)\s*$/.exec(String(name || ''))
+    return match ? match[1].trim() : ''
 }
 
 export function worldFromDocument(doc, assets = new Map(), spaces = []) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+    pieceTitle,
     doorLayout,
     doorViewDistance,
     focusDistance,
@@ -68,7 +69,7 @@ describe('worldFromDocument', () => {
 
     it('brings the room\'s 3D piece once, however many times it is placed, and no primitives', () => {
         expect(world.pieces).toEqual([
-            { id: 'heart', url: '/serverXR/api/projects/p/assets/h', kind: 'stl', label: 'Yeva — heart', rotation: [0, 1, 0] }
+            { id: 'heart', url: '/serverXR/api/projects/p/assets/h', kind: 'stl', label: 'heart', rotation: [0, 1, 0] }
         ])
     })
 
@@ -133,5 +134,12 @@ describe('where things stand', () => {
         const halfView = 5 * Math.tan((50 * Math.PI) / 360) * (390 / 844)
         const outer = Math.abs(pose.position[0]) + (pose.size / 2) * Math.cos(pose.rotationY)
         expect(outer).toBeLessThan(halfView)
+    })
+})
+
+describe('pieceTitle', () => {
+    it('keeps only the work\'s own word, never the name from the file (N8330)', () => {
+        expect(pieceTitle('Yeva skulpture (heart)')).toBe('heart')
+        expect(pieceTitle('Someone piece')).toBe('')
     })
 })
