@@ -88,7 +88,7 @@
 .sw-make .cmd code { flex: 1; min-width: 0; padding: 10px 12px; font-family: var(--di-mono); font-size: 13px; color: #fff; overflow-x: auto; white-space: nowrap; }
 .sw-make .sw-index li .cmd button, .sw-make .cmd button { flex: none; width: auto; display: block; padding: 0 14px; border-left: 1px solid var(--sw-line); color: var(--di-cyan); transition: background-color 0.18s; }
 .sw-make .cmd button:hover { background-color: rgba(77, 249, 255, 0.08); }
-.sw-make .more { display: inline-block; margin-top: 14px; color: var(--sw-dim); transition: color 0.18s; }
+.sw-make li .pad a.more { display: inline-block; height: auto; padding: 0; margin-top: 14px; color: var(--sw-dim); transition: color 0.18s; }
 .sw-make .more:hover { color: #fff; }
 .sw-doors-head { display: grid; grid-template-columns: 1fr auto; align-items: end; }
 .sw-doors-head .sw-mono:first-child { grid-column: 1 / -1; }
