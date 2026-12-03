@@ -27,6 +27,7 @@ CELL = 4
 BAND = 6
 # Pages the seam tests read wrong, cut by hand: photo boxes in page pixels (1500 x 1500), each seam
 # found as the row or column of largest change and checked by eye on a zoomed crop (12-03, second review).
+EDGE = 3
 HAND = {
     '6e3b462dc7cb81aed965087f3d8eb1a4dcf39857bb2518d3afc2802e52ac0e3b': [[0, 0, 748, 441], [0, 441, 748, 1500], [748, 0, 1144, 1500], [1145, 0, 1500, 1500]],  # di.ex: no_map
     '6aeda3fc4e9471b490afaa10afcee65b6ade25907163c3f43e7f5811e3395d4f': [[0, 0, 1500, 691], [0, 695, 749, 1500], [750, 695, 1500, 1500]],  # echo/4, two photos side by side below
@@ -36,7 +37,7 @@ HAND = {
     '315560de08d1e50762f027244b334968be9a901cb05220c6718df92534078e1a': [[225, 0, 746, 606], [746, 0, 1270, 606], [225, 607, 680, 1034], [682, 607, 1270, 1034], [230, 1152, 574, 1500], [574, 1152, 920, 1500], [920, 1152, 1274, 1500]],  # Yokozo: the seam is at 606, not 588; the middle row is two photos
     '3d654f5422ea04acd54d742bb0cd58ce818351d6c583db2cf645c92dcfba6f50': [[2, 2, 505, 463], [2, 465, 505, 1151], [507, 2, 1498, 1151]],  # bisetka v:2: two reflections beside the main photo
     'b4eb575e49bb61b2c93bd89443ef211cd12ff309fc89143ff4865e2607b8c862': [[314, 2, 1187, 604], [314, 608, 519, 917], [521, 608, 980, 917], [982, 608, 1187, 917], [314, 919, 1187, 1497]],  # bisetka v:2: three photos above the house
-    '516ecb3498b423ff6f06e574f009b491978eb778928a4129362350b4097dca2b': [[2, 549, 643, 948], [647, 633, 817, 948], [819, 551, 1498, 948]],  # game_changers: the whole poster; webcam and panel apart (the cyan square is not a photo)
+    '516ecb3498b423ff6f06e574f009b491978eb778928a4129362350b4097dca2b': [[2, 549, 643, 948], [647, 676, 817, 808], [819, 551, 1498, 948]],  # game_changers: the whole poster; webcam (without its black panel) and panel apart (the cyan square is not a photo)
     '31f14fb09ddd3ae1ea00cd69e95de1a8dcd0bb8425bf7fae9f16a89dd375d28b': [[2, 2, 629, 657], [631, 2, 1498, 657], [2, 661, 505, 1498], [507, 661, 1011, 1498], [1013, 661, 1498, 1498]],  # hosq.co: two photos above three
     '2a5489ba8b30adb0b20249f5c981732565a3a9f4fb641804fac22267ea4f40dd': [[341, 349, 1159, 1149]],  # hosq.co: one shelf photo, the cut kept only its lower half
     '14e36525d1f38227ec2e71be759c1c77abd55cdeacfe2544e32ecb67c942af08': [[468, 2, 1033, 849], [468, 851, 1033, 1166], [468, 1170, 1032, 1498]],  # hayfilm: the DJ and the red stage were one tile
@@ -46,6 +47,7 @@ HAND = {
     '485c8301c965ab208b66d089e1d73fafee112e5a2e94ea640ccb199f877c5c2c': [[2, 2, 1498, 498], [2, 502, 1498, 999], [2, 1001, 1498, 1498]],  # Cascade club: the bar and the dancers apart
     'aa1d0fcfbb10e4b1cbd58d3185b276949b084339d265c6c9c3d4ac3e22799de2': [[2, 2, 750, 1498], [752, 2, 1498, 1498]],  # immersion: the glass cube and the red room apart
     '50120bae2e443852d48c55bfe119046821bf9c61e5a840f66acc7f2717d8e3b1': [[2, 2, 1498, 562], [2, 930, 1498, 1498]],  # dimensions:004: the columns are one photo, not three
+    'c737622096057d273f1e1c492af1afa80b93aa0dd32ca728e3270672bf146d03': [[2, 2, 1498, 1084], [108, 1208, 1428, 1498]],  # immersion: the face-tracking strip is one screenshot
 }
 def regions(a):
     h, w, _ = a.shape
@@ -223,6 +225,8 @@ def main():
             boxes = [trim(a, b) for b in HAND[asset]]
         else:
             boxes, (W, H) = photos(im)
+        # 3 page px in from every side: a gutter's light hairline never shows along a tile's edge
+        boxes = [[b[0] + EDGE, b[1] + EDGE, b[2] - EDGE, b[3] - EDGE] for b in boxes]
         cuts[asset] = [[round(b[0] / W, 4), round(b[1] / H, 4), round(b[2] / W, 4), round(b[3] / H, 4)] for b in boxes]
         if args.words:
             said[asset] = {'page': n, 'name': names[asset], 'words': words(im, boxes)}
