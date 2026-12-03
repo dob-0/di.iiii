@@ -880,7 +880,7 @@ export const WIKI_ARTICLES = [
         body: [
             'Add an agent node from the palette. It opens as a chat window: type, and Claude answers in a live stream, right there on the canvas. Conversations are saved to your account — reopen the node and the chat is still there.',
             'On your own machine — meaning a di.iiii you run locally (`di up` in its ordinary mode, or the dev server), not the hosted site and not the docker container, which cannot see programs on the host — if Claude Code is installed and logged in (a Claude Pro/Max subscription), the node just works — no API key at all: di.iiii talks to your local Claude, and conversations continue across sessions. Otherwise it runs on the Claude API key connected to your account, and the node itself asks for it: paste the key straight into the panel (or sign in first, if you are a guest) — no detour through settings. Keys stay on the server: the browser never talks to Anthropic directly, and nobody else can use yours.',
-            'No internet at all — a festival, a venue with power and nothing else? Run `di keeper get` once, while you still have wifi: it fetches a small model (granite-4.0-h-1b, about 900 MB, Apache-2.0) and the llama.cpp build that runs it, onto your own machine. After that the node answers from that model when no key is connected, and switches to it mid-conversation when Claude cannot be reached. The panel names the model that answered. If you would rather run your own model, point LLM_BASE_URL in ~/.di/di.env at any llama.cpp, LM Studio or Ollama server instead — di.iiii asks whatever is named there.',
+            'No internet at all — a festival, a venue with power and nothing else? Run `di keeper get` once, while you still have wifi: it fetches a small model (granite-4.0-h-1b, about 900 MB, Apache-2.0) and the llama.cpp build that runs it, onto your own machine. After that the node answers from that model when no key is connected, and switches to it mid-conversation when Claude cannot be reached. The panel names the model that answered. If you would rather run your own model, just open LM Studio, Ollama or Jan with a model downloaded: di.iiii finds it on this computer by itself — no file to edit — and asks the keeper first, then LM Studio, Ollama and Jan. To name a server yourself (another machine, another port), set LLM_BASE_URL in ~/.di/di.env; a named server always wins.',
             'The keeper is deliberately small. It answers a question in a couple of seconds on a laptop with no GPU, and it knows nothing about your spaces or about di.iiii itself — it is the model that is THERE, not the model that writes your show.',
             { list: [
                 'Each agent node holds its own conversation — place several for parallel topics.',
@@ -888,8 +888,8 @@ export const WIKI_ARTICLES = [
                 'With a key connected, costs go to your own Anthropic account, with a per-reply cap and a rate limit as guardrails. A local Claude runs on its subscription, and a model on the box costs nothing and needs no key — it costs the machine instead, so a small model on a laptop is slow rather than free.'
             ] }
         ],
-        tags: ['ai', 'claude', 'chat', 'raw', 'agent', 'node', 'local', 'offline', 'keeper'],
-        updated: '2026-09-11'
+        tags: ['ai', 'claude', 'chat', 'raw', 'agent', 'node', 'local', 'offline', 'keeper', 'lm studio', 'ollama', 'jan'],
+        updated: '2026-12-03'
     },
     {
         id: 'publishing',
