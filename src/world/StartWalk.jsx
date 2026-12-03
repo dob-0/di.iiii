@@ -418,7 +418,7 @@ export default function StartWalk() {
                     </div>
                     <div className="inner">
                         <div className="sw-mono k">Index</div>
-                        <h2>all works</h2>
+                        <h2>all spaces</h2>
                         <ol>
                             {works.map((work, i) => {
                                 const first = shown[i][0]

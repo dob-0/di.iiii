@@ -14,6 +14,7 @@
 //   node scripts/world/works-to-spaces.mjs --api URL --undo BACKUP.json [--apply]
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import sharp from 'sharp'
 import { userAgent, saveDocument } from '../space/pages-lib.mjs'
 
 // Works whose space exists already (checked 12-04 against the spaces lists): title -> space id. Yokozo is taronx on
@@ -43,25 +44,49 @@ export function groupWorks(doc, list) {
     return works
 }
 
-// The story project's document: the work's pages in a row, its assets named for the new project.
-export function storyDocument(base, work, projectId, ids) {
-    const entities = work.pages.map(({ entity }, i) => ({
-        ...entity,
-        id: `story-${i + 1}`,
-        parentId: null,
-        createdBy: null,
-        components: {
-            ...entity.components,
-            // stood up in one row, side by side (an image is drawn lying on the floor, 3 high; a quarter turn stands it up)
-            transform: { position: [(i - (work.pages.length - 1) / 2) * 6, 1.6, 0], rotation: [Math.PI / 2, 0, 0], scale: [1, 1, 1] },
-            media: { ...entity.components.media, assetId: ids[entity.components.media.assetId] || entity.components.media.assetId }
+// The story project's document: the work's photos (cut from its pages, as the walk shows them) standing in one row,
+// its name above them; the whole pages stay in the project's files (the walk's copies), not in the room.
+// photos: [{ id, name, mimeType, ratio }] already in the project. An image is drawn lying down, 3 high; a quarter turn stands it up.
+export const H = 3
+export const GAP = 0.6
+export function storyDocument(base, work, projectId, photos) {
+    const widths = photos.map((p) => H * p.ratio)
+    const total = widths.reduce((t, w) => t + w, 0) + GAP * Math.max(0, photos.length - 1)
+    let x = -total / 2
+    const entities = photos.map((photo, i) => {
+        const at = x + widths[i] / 2
+        x += widths[i] + GAP
+        return {
+            id: `story-${i + 1}`, type: 'image', name: photo.name, parentId: null, createdBy: null,
+            components: {
+                transform: { position: [at, H / 2 + 0.1, 0], rotation: [Math.PI / 2, 0, 0], scale: [1, 1, 1] },
+                appearance: { color: '#ffffff', opacity: 1 },
+                media: { assetId: photo.id, fit: 'contain', autoplay: false, loop: true, muted: false, distance: 8, volume: 0.8 }
+            }
         }
-    }))
-    const assets = work.pages.map(({ asset }) => {
-        const id = ids[asset.id] || asset.id
-        return { ...asset, id, url: `/api/projects/${projectId}/assets/${id}` }
     })
+    entities.push({
+        id: 'story-name', type: 'text', name: work.title, parentId: null, createdBy: null,
+        components: {
+            transform: { position: [-total / 2, H + 0.7, 0], rotation: [Math.PI / 2, 0, 0], scale: [1, 1, 1] },
+            appearance: { color: '#ffffff', opacity: 1 },
+            text: { value: work.title, variant: '3d', billboard: false, fontFamily: 'Inter, sans-serif', fontWeight: '700', fontStyle: 'normal', align: 'left', fontSize3D: 0.6, depth3D: 0.04, font3D: 'helvetiker_bold', bevelEnabled3D: false, reveal: { mode: 'none' } },
+            animation: { mode: 'static', speed: 1, amplitude: 1 }
+        }
+    })
+    const assets = photos.map(({ id, name, mimeType }) => ({ id, name, mimeType, url: `/api/projects/${projectId}/assets/${id}` }))
     return { ...base, entities, assets, projectMeta: { ...(base.projectMeta || {}), title: work.title } }
+}
+
+// The photos of one page, cut by its boxes ([x0, y0, x1, y1] in parts of the page); no boxes = the whole page.
+export async function cutPhotos(buffer, boxes) {
+    const { width, height } = await sharp(buffer).metadata()
+    const list = boxes && boxes.length ? boxes : [[0, 0, 1, 1]]
+    return Promise.all(list.map(async ([x0, y0, x1, y1]) => {
+        const left = Math.round(x0 * width), top = Math.round(y0 * height)
+        const w = Math.max(1, Math.round((x1 - x0) * width)), h = Math.max(1, Math.round((y1 - y0) * height))
+        return { data: await sharp(buffer).extract({ left, top, width: w, height: h }).webp({ quality: 88 }).toBuffer(), ratio: w / h }
+    }))
 }
 
 async function main() {
@@ -90,6 +115,7 @@ async function main() {
     }
 
     const list = JSON.parse(readFileSync(here('../../src/world/startWorks.json'), 'utf8')).works
+    const cuts = JSON.parse(readFileSync(here('../../src/world/pageCuts.json'), 'utf8'))
     const spacesRes = await call('GET', '/api/spaces')
     const spaces = new Map((spacesRes.spaces || spacesRes).map((s) => [s.id, s]))
     const home = spaces.get(HOME)
@@ -140,16 +166,31 @@ async function main() {
             if (!up.ok) throw new Error(`copy ${asset.name} into ${projectId}: ${up.status} ${(await up.text()).slice(0, 120)}`)
             ids[asset.id] = (await up.json().catch(() => ({})))?.asset?.id || asset.id
         }
-        say(`write ${projectId}'s pages, publish it, and set ${work.space}'s words, picture and public`)
+        say(`cut ${projectId}'s photos, write them in a row, publish it, and set ${work.space}'s words, picture and public`)
         if (apply) {
+            const photos = []
+            for (const { asset } of work.pages) {
+                // a page whose entry is empty holds only words (they are the space's line): no photo
+                if (Object.prototype.hasOwnProperty.call(cuts, asset.id) && !cuts[asset.id].length) continue
+                const res = await fetch(`${api}/api/projects/${projectId}/assets/${ids[asset.id] || asset.id}`, { headers: { ...ua, ...auth } })
+                if (!res.ok) throw new Error(`${asset.name}: ${res.status}`)
+                const parts = await cutPhotos(Buffer.from(await res.arrayBuffer()), cuts[asset.id])
+                for (const [j, part] of parts.entries()) {
+                    const name = `${asset.name.replace(/\.\w+$/, '')}-${j + 1}.webp`
+                    const form = new FormData()
+                    form.append('asset', new Blob([part.data], { type: 'image/webp' }), name)
+                    const up = await fetch(`${api}/api/projects/${projectId}/assets`, { method: 'POST', headers: { ...ua, ...auth }, body: form })
+                    if (!up.ok) throw new Error(`photo ${name}: ${up.status} ${(await up.text()).slice(0, 120)}`)
+                    photos.push({ id: (await up.json())?.asset?.id, name, mimeType: 'image/webp', ratio: part.ratio, data: part.data })
+                }
+            }
+            if (!photos.length || photos.some((p) => !p.id)) throw new Error(`${work.title}: no photos cut`)
             const current = await call('GET', `/api/projects/${projectId}/document`)
-            await saveDocument(call, projectId, storyDocument(current.document, work, projectId, ids), { from: current, clientId: 'di-works-to-spaces' })
-            // the space's picture is the work's first page, kept with the space itself (not inside the project)
-            const firstPage = work.pages[0].asset
-            const pic = await fetch(`${api}/api/projects/${projectId}/assets/${ids[firstPage.id] || firstPage.id}`, { headers: { ...ua, ...auth } })
-            if (!pic.ok) throw new Error(`${work.space}: first page ${pic.status}`)
+            await saveDocument(call, projectId, storyDocument(current.document, work, projectId, photos), { from: current, clientId: 'di-works-to-spaces' })
+            // the space's picture is its biggest photo, kept with the space itself (not inside the project)
+            const best = [...photos].sort((a, b) => b.data.length - a.data.length)[0]
             const form = new FormData()
-            form.append('asset', new Blob([await pic.arrayBuffer()], { type: firstPage.mimeType || 'image/webp' }), firstPage.name)
+            form.append('asset', new Blob([best.data], { type: 'image/webp' }), best.name)
             const up = await fetch(`${api}/api/spaces/${work.space}/assets`, { method: 'POST', headers: { ...ua, ...auth }, body: form })
             if (!up.ok) throw new Error(`${work.space}: picture ${up.status} ${(await up.text()).slice(0, 120)}`)
             const upped = await up.json()
