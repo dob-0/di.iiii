@@ -24,6 +24,9 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 CELL = 4
+BAND = 6
+# Pages where the seam tests see a seam that is not there (checked by eye, 12-03): the box stays whole.
+WHOLE = {'33a060eeebf038d47779ed69cb261db8ae4eb0c41650f1fa179a7bf99e815583'}  # echo/4, one photo across a dark pillar
 def regions(a):
     h, w, _ = a.shape
     ch, cw = h // CELL, w // CELL
@@ -55,18 +58,46 @@ def regions(a):
 
 
 def seams(a, box, axis):
-    """Cut a box where two photos meet: a line on which most pixels change sharply."""
+    """Cut a box where two photos meet. Two tests, either one is a seam: a line on which most pixels
+    change sharply (photos laid edge to edge), or a line where the colour of a 6 px band on one side
+    differs from the band on the other side along 4/5 of the line (two photos of different light)."""
     x0, y0, x1, y1 = box
     g = a[y0:y1, x0:x1].astype(np.int16)
-    if axis == 0:
-        f = (np.abs(np.diff(g, axis=1)).max(2) > 24).mean(0); n = x1 - x0
-    else:
-        f = (np.abs(np.diff(g, axis=0)).max(2) > 24).mean(1); n = y1 - y0
+    if axis == 1:
+        g = g.transpose(1, 0, 2)  # the lines tested are always the columns of g
+    n = g.shape[1]
+    sharp = (np.abs(np.diff(g, axis=1)).max(2) > 24).mean(0)
+    c = np.cumsum(np.pad(g.astype(np.float32), ((0, 0), (1, 0), (0, 0))), axis=1)
+    band = np.zeros(n)
+    for i in range(BAND, n - BAND):
+        left = (c[:, i] - c[:, i - BAND]) / BAND
+        right = (c[:, i + BAND] - c[:, i]) / BAND
+        band[i] = (np.abs(left - right).max(1) > 28).mean()
     cuts = []
-    for i in range(len(f)):
-        if f[i] >= 0.55 and 0.15 * n < i < 0.85 * n and (not cuts or i - cuts[-1] > 0.15 * n):
+    for i in range(n - 1):
+        if not 0.15 * n < i < 0.85 * n or any(abs(i + 1 - k) <= 0.15 * n for k in cuts):
+            continue
+        if sharp[i] >= 0.55:
             cuts.append(i + 1)
-    return cuts
+        elif band[i] >= 0.8 and band[i] == band[max(0, i - 8):i + 9].max():
+            cuts.append(i)
+    return sorted(cuts)
+
+
+def trim(a, b):
+    """Pull a box's edges in past any slide paper caught at its border (at most 3 % a side), then 2 px
+    more, so no white hairline of the page shows around a photo."""
+    lo, hi = a.min(2).astype(np.int16), a.max(2).astype(np.int16)
+    paper = (lo > 200) & ((hi - lo) < 30)
+    x0, y0, x1, y1 = b
+    limx, limy = max(2, int(0.03 * (x1 - x0))), max(2, int(0.03 * (y1 - y0)))
+    for _ in range(limy):
+        if paper[y0, x0:x1].mean() > 0.3: y0 += 1
+        if paper[y1 - 1, x0:x1].mean() > 0.3: y1 -= 1
+    for _ in range(limx):
+        if paper[y0:y1, x0].mean() > 0.3: x0 += 1
+        if paper[y0:y1, x1 - 1].mean() > 0.3: x1 -= 1
+    return [x0 + 2, y0 + 2, x1 - 2, y1 - 2]
 
 
 def flat(a, box):
@@ -99,7 +130,7 @@ def rects(m, b):
     return [b] if sub.mean() > 0.6 else []
 
 
-def photos(im):
+def photos(im, whole=False):
     a = np.asarray(im); H, W = a.shape[:2]
     regs, ch, cw = regions(a)
     boxes = []
@@ -113,14 +144,14 @@ def photos(im):
         for axis in (0, 1):
             nxt = []
             for b in parts:
-                cs = seams(a, b, axis)
+                cs = [] if whole else seams(a, b, axis)
                 edges = [b[axis] ] + [b[axis] + c for c in cs] + [b[axis + 2]]
                 for s, e in zip(edges, edges[1:]):
                     nb = list(b); nb[axis] = s; nb[axis + 2] = e; nxt.append(nb)
             parts = nxt
         for b in parts:
             if (b[2] - b[0]) >= 0.12 * W and (b[3] - b[1]) >= 0.12 * H and not flat(a, b):
-                boxes.append(b)
+                boxes.append(trim(a, b))
     return boxes, (W, H)
 
 
@@ -167,7 +198,7 @@ def main():
     cuts, said = {}, {}
     for n, asset in enumerate(pages, 1):
         im = Image.open(io.BytesIO(get(f'{args.base}/api/projects/{args.project}/assets/{asset}'))).convert('RGB')
-        boxes, (W, H) = photos(im)
+        boxes, (W, H) = photos(im, whole=asset in WHOLE)
         cuts[asset] = [[round(b[0] / W, 4), round(b[1] / H, 4), round(b[2] / W, 4), round(b[3] / H, 4)] for b in boxes]
         if args.words:
             said[asset] = {'page': n, 'name': names[asset], 'words': words(im, boxes)}

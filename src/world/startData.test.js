@@ -61,6 +61,14 @@ describe('justify', () => {
         expect(g.items[0].w).toBeLessThanOrEqual(300.01)
     })
 
+    it('rows shrunk to fit the height still line up at both edges', () => {
+        const g = justify([{ ratio: 1.5, pixels: 4000 }, { ratio: 0.8, pixels: 4000 }, { ratio: 1.2, pixels: 4000 }, { ratio: 1, pixels: 4000 }, { ratio: 0.7, pixels: 4000 }], { w: 900, h: 400 })
+        const rights = new Map()
+        for (const i of g.items) rights.set(Math.round(i.y), Math.max(rights.get(Math.round(i.y)) || 0, i.x + i.w))
+        for (const right of rights.values()) expect(right).toBeCloseTo(g.width, 5)
+        expect(g.height).toBeLessThanOrEqual(400.01)
+    })
+
     it('picks more rows when that shows the photos bigger', () => {
         const g = justify([{ ratio: 1.5, pixels: 4000 }, { ratio: 1.5, pixels: 4000 }, { ratio: 1.5, pixels: 4000 }, { ratio: 1.5, pixels: 4000 }], { w: 900, h: 700 })
         expect(new Set(g.items.map((i) => Math.round(i.y))).size).toBe(2)
@@ -74,7 +82,8 @@ describe('the stage', () => {
         const at = place(1536, 864, s, g)
         expect(at.caption.left).toBeGreaterThanOrEqual(s.margin - 0.5)
         expect(at.left + g.width).toBeLessThanOrEqual(1536 - s.margin + 0.5)
-        expect(at.left - (at.caption.left + s.caption)).toBeCloseTo(s.gutter, 5)
+        expect(at.caption.left).toBe(s.margin)
+        expect(at.left - (at.caption.left + s.caption)).toBeGreaterThanOrEqual(s.gutter - 0.01)
     })
 
     it('a phone sets photos above the caption, in from the margin', () => {

@@ -43,4 +43,20 @@ describe('the start walk', () => {
         fireEvent.click(within(dialog).getByRole('button', { name: 'Next →' }))
         expect(screen.getByRole('dialog', { name: /photo 2 of/ })).toBeTruthy()
     })
+
+    it('the keys walk the stops: arrow down and page down go one work on, Home back to the start', () => {
+        const { container } = render(<StartWalk />)
+        const scroller = container.querySelector('.sw')
+        Object.defineProperty(scroller, 'clientHeight', { value: 800 })
+        scroller.scrollTo = vi.fn()
+        fireEvent.keyDown(window, { key: 'ArrowDown' })
+        expect(scroller.scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 800 }))
+        fireEvent.keyDown(window, { key: 'End' })
+        expect(scroller.scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: (checked.works.length + 1) * 800 }))
+    })
+
+    it('the hidden spaces are out of the tab order until the walk reaches them', () => {
+        const { container } = render(<StartWalk />)
+        expect(container.querySelector('.sw-doors').hasAttribute('inert')).toBe(true)
+    })
 })

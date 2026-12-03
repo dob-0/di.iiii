@@ -142,6 +142,7 @@ export default function StartWalk() {
         if (enterEl.current) {
             enterEl.current.style.opacity = clamp01(1 - at * 2.5)
             enterEl.current.style.pointerEvents = at < 0.3 ? 'auto' : 'none'
+            enterEl.current.inert = at >= 0.3
         }
         const stop = Math.round(at)
         const L = layout.current[stop - 1]
@@ -159,8 +160,9 @@ export default function StartWalk() {
             const end = clamp01(1 - Math.abs(at - (N + 1)) * 3)
             doorsEl.current.style.opacity = end
             doorsEl.current.style.pointerEvents = end > 0.6 ? 'auto' : 'none'
+            doorsEl.current.inert = end <= 0.6
         }
-        if (barEl.current) barEl.current.style.width = `${(at / (N + 1)) * 100}%`
+        if (barEl.current) barEl.current.style.transform = `scaleX(${clamp01(at / (N + 1))})`
         if (stop !== state.cur) {
             state.cur = stop
             setCur(stop)
@@ -204,18 +206,34 @@ export default function StartWalk() {
     const go = useCallback((stop) => {
         const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
         const scroller = scrollEl.current
+        if (document.activeElement?.closest?.('.sw-enter, .sw-doors')) scroller?.focus({ preventScroll: true })
         scroller?.scrollTo({ top: stop * scroller.clientHeight, behavior: reduced ? 'auto' : 'smooth' })
     }, [])
 
     const closeRef = useRef(null)
     useEffect(() => {
         if (indexOpen || view) closeRef.current?.focus()
+        else scrollEl.current?.focus({ preventScroll: true })
     }, [indexOpen, view])
     useEffect(() => {
         const onKey = (event) => {
             if (event.key === 'Escape') {
+                if (indexOpen || view) scrollEl.current?.focus({ preventScroll: true })
                 setIndexOpen(false)
                 setView(null)
+                return
+            }
+            if (!indexOpen && !view && !event.altKey && !event.ctrlKey && !event.metaKey) {
+                const onControl = event.target?.closest?.('button, a, input, textarea')
+                const stop = live.current.cur < 0 ? 0 : live.current.cur
+                const steps = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1, ' ': event.shiftKey ? -1 : 1 }
+                if (event.key in steps && !(event.key === ' ' && onControl)) {
+                    event.preventDefault()
+                    go(Math.max(0, Math.min(N + 1, stop + steps[event.key])))
+                } else if (event.key === 'Home' || event.key === 'End') {
+                    event.preventDefault()
+                    go(event.key === 'Home' ? 0 : N + 1)
+                }
             }
             if (view && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
                 event.preventDefault()
@@ -225,14 +243,14 @@ export default function StartWalk() {
         }
         window.addEventListener('keydown', onKey)
         return () => window.removeEventListener('keydown', onKey)
-    }, [view, works])
+    }, [view, works, indexOpen, N, go])
 
     const current = works[cur - 1]
     const dots = []
     for (let z = -240; z > -GAP; z -= 120) dots.push(z)
 
     return (
-        <div className="sw" ref={scrollEl}>
+        <div className="sw" ref={scrollEl} tabIndex={-1}>
             {Array.from({ length: N + 2 }, (_, i) => <div key={i} className="sw-snap" />)}
 
             <div className="sw-stage">
@@ -268,7 +286,7 @@ export default function StartWalk() {
                 <span className="sw-mono">Enter</span>
             </button>
 
-            <div className="sw-cap" ref={capEl} style={{ opacity: 0 }} aria-live="polite">
+            <div className="sw-cap" ref={capEl} style={{ opacity: 0 }}>
                 {current && (
                     <>
                         <div className="eyebrow sw-mono">
@@ -280,7 +298,7 @@ export default function StartWalk() {
                 )}
             </div>
 
-            <div className="sw-doors" ref={doorsEl} style={{ opacity: 0, pointerEvents: 'none', '--sw-cols': Math.min(5, doors.length) }}>
+            <div className="sw-doors" ref={doorsEl} inert="" style={{ opacity: 0, pointerEvents: 'none', '--sw-cols': Math.min(5, doors.length) }}>
                 <div className="sw-doors-head">
                     <div className="sw-mono">Spaces</div>
                     <h2>the home is one of them</h2>
@@ -300,15 +318,15 @@ export default function StartWalk() {
 
             <div className="sw-foot sw-mono">
                 <span>diiii.xyz</span>
-                <span>{error ? 'the room did not open — reload' : cur === 0 ? 'Scroll ↓' : cur === N + 1 ? '↑ start' : `${pad(cur)} / ${pad(N)}`}</span>
+                <span className={cur > 0 && cur <= N && !error ? 'count' : undefined}>{error ? 'the room did not open — reload' : cur === 0 ? 'Scroll ↓' : cur === N + 1 ? '↑ start' : `${pad(cur)} / ${pad(N)}`}</span>
             </div>
             <div className="sw-bar"><i ref={barEl} /></div>
 
             {indexOpen && (
-                <div className="sw-over sw-index" role="dialog" aria-label="Index">
+                <div className="sw-over sw-index" role="dialog" aria-modal="true" aria-label="Index">
                     <div className="bar">
                         <span className="sw-word">di<i>.</i>iiii</span>
-                        <button ref={closeRef} className="close sw-mono" onClick={() => setIndexOpen(false)}>Close · Esc</button>
+                        <button ref={closeRef} className="close sw-mono" onClick={() => setIndexOpen(false)}>Close<span className="esc"> · Esc</span></button>
                     </div>
                     <div className="inner">
                         <div className="sw-mono k">Index</div>
@@ -347,14 +365,14 @@ export default function StartWalk() {
                 const h = w / ratio
                 const n = work.photos.length
                 return (
-                    <div className="sw-over sw-view" role="dialog" aria-label={`${work.title}, photo ${view.j + 1} of ${n}`}>
+                    <div className="sw-over sw-view" role="dialog" aria-modal="true" aria-label={`${work.title}, photo ${view.j + 1} of ${n}`}>
                         <div className="bar">
                             <span className="sw-word">di<i>.</i>iiii</span>
-                            <button ref={closeRef} className="close sw-mono" onClick={() => setView(null)}>Close · Esc</button>
+                            <button ref={closeRef} className="close sw-mono" onClick={() => setView(null)}>Close<span className="esc"> · Esc</span></button>
                         </div>
                         <div className="frame">
                             <div style={{ width: w, height: h, left: (fw - w) / 2, top: (fh - h) / 2 }}>
-                                <Cut photo={photo} alt={`${work.title}, photo ${view.j + 1}`} />
+                                <Cut photo={photo} alt={`${work.title}, photo ${view.j + 1}`} onLoad={pageLoaded(photo)} />
                             </div>
                         </div>
                         <div className="info sw-mono">

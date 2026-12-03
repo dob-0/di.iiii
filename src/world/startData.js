@@ -76,28 +76,30 @@ export function justify(photos, frame, gap = 16, maxRows = 3) {
             if (!best || area > best.area * 1.02) best = { area, laid, k, gaps }
         }
     }
+    // Shrunk by k, every row keeps its gaps and fills the same width k * frame.w, so the rows' edges line up.
     const { laid, k, gaps } = best
-    const rowWidth = ({ row, h }) => row.reduce((total, photo) => total + photo.ratio * h * k, 0) + gap * (row.length - 1)
-    const width = Math.max(...laid.map(rowWidth))
-    const height = laid.reduce((total, r) => total + r.h * k, 0) + gaps
+    const width = k * frame.w
+    const rows = laid.map(({ row }) => ({ row, h: (width - gap * (row.length - 1)) / row.reduce((total, photo) => total + photo.ratio, 0) }))
+    const height = rows.reduce((total, r) => total + r.h, 0) + gaps
     const items = new Array(n)
     let y = 0
-    for (const r of laid) {
-        let x = (width - rowWidth(r)) / 2
+    for (const r of rows) {
+        let x = 0
         for (const photo of r.row) {
-            const w = photo.ratio * r.h * k
-            items[photo.index] = { x, y, w, h: r.h * k }
+            const w = photo.ratio * r.h
+            items[photo.index] = { x, y, w, h: r.h }
             x += w + gap
         }
-        y += r.h * k + gap
+        y += r.h + gap
     }
     return { width, height, items }
 }
 
 // The frame a work's photos get and where its caption goes, for a screen W x H.
 export const CAPTION_ROOM = 200 // what the caption takes under the photos on a phone
+export const PHONE = 700 // below this width (the same as start.css) the words go under the photos
 export function stage(W, H) {
-    const phone = W < 700
+    const phone = W < PHONE
     const margin = Math.min(72, Math.max(20, W * 0.04))
     const caption = phone ? W - 2 * margin : Math.min(520, Math.max(240, W * 0.24))
     const gutter = phone ? 0 : Math.max(32, W * 0.04)
@@ -107,16 +109,17 @@ export function stage(W, H) {
     return { phone, margin, caption, gutter, frame, gap: phone ? 8 : 16, maxRows: phone ? 4 : 3 }
 }
 
-// Where the group stands: photos and caption side by side and centred on a desk, photos above
-// the caption on a phone. Returns the photos' top left and the caption's place.
+// Where the group stands. Desk: the words always in the same place, on the left margin, their foot on
+// the photos' foot; the photos centred in the room right of them. Phone: photos above the words.
+// Returns the photos' top left and the caption's place.
 export function place(W, H, s, group) {
     if (s.phone) {
         const top = Math.max(76, 76 + (H - 76 - 56 - (group.height + 24 + CAPTION_ROOM)) / 2)
         return { left: s.margin, top, caption: { left: s.margin, top: top + group.height + 24 } }
     }
-    const left = (W - (s.caption + s.gutter + group.width)) / 2
+    const start = s.margin + s.caption + s.gutter
     const top = (H - group.height) / 2
-    return { left: left + s.caption + s.gutter, top, caption: { left, bottom: H - (top + group.height) } }
+    return { left: start + (s.frame.w - group.width) / 2, top, caption: { left: s.margin, bottom: H - (top + group.height) } }
 }
 
 // The page's pixels a cut covers, and how wide it is in them.
