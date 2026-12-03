@@ -215,6 +215,10 @@ export default function StartPage({ nav, storage, providersLoader = getAiProvide
                     ) : null}
                     <CommandLine text={INSTALL_LINES[system]} copied={copied} onCopy={copy} big />
                     <p className="start-dim">{WHERE_TO_TYPE[system]}</p>
+                    <p className="start-dim" data-testid="start-source">
+                        Rather build it yourself? All of di is open source on{' '}
+                        <a href="https://github.com/dob-0/di.iiii" className="start-link">GitHub</a>.
+                    </p>
 
                     <ol className="start-steps">
                         {steps.map((s, i) => {
@@ -296,6 +300,10 @@ export default function StartPage({ nav, storage, providersLoader = getAiProvide
                         <button type="submit" className="start-send">send</button>
                     </form>
                     <p className="start-who">{ANSWERERS_LINE}</p>
+                    <p className="start-who" data-testid="start-privacy">
+                        This page and the installer send nothing about you. The di guide answers here, in your browser; a question
+                        goes to your own Claude or to a person from us only when you press that.
+                    </p>
                 </section>
             </main>
 

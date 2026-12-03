@@ -40,6 +40,12 @@ describe('/start — the page', () => {
         expect(screen.queryByText(/Download for/)).toBeNull()
     })
 
+    it('names the open source on GitHub and says plainly what is sent (N8314, N8315)', () => {
+        render(<StartPage nav={MAC} storage={memoryStorage()} providersLoader={noProviders} />)
+        expect(screen.getByRole('link', { name: 'GitHub' }).getAttribute('href')).toBe('https://github.com/dob-0/di.iiii')
+        expect(screen.getByTestId('start-privacy').textContent).toMatch(/send nothing about you/)
+    })
+
     it('starts on the detected system, and the switcher changes the line', () => {
         render(<StartPage nav={WIN} storage={memoryStorage()} providersLoader={noProviders} />)
         expect(screen.getByText('irm https://diiii.xyz/get.ps1 | iex')).toBeTruthy()
