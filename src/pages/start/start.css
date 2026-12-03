@@ -11,6 +11,8 @@
     flex-direction: column;
     gap: var(--di-space-4);
     padding: var(--di-space-6);
+    /* The bottom strip stays free for the mode and dev-copy chips (modeMark.css). */
+    padding-bottom: max(var(--di-space-6), var(--di-mode-mark-clearance, 44px));
     background: var(--di-black);
     color: var(--di-text);
     font-family: var(--di-sans);
@@ -296,7 +298,11 @@
 .start-bar { display: none; }
 
 @media (max-width: 760px) {
-    .start-root { padding: var(--di-space-4) var(--di-space-4) calc(var(--di-touch-target) + var(--di-space-6)); }
+    .start-root { padding: var(--di-space-4) var(--di-space-4) calc(var(--di-touch-target) + var(--di-mode-mark-clearance, 44px) + var(--di-space-6)); }
+    /* The install line breaks only between words; copy goes under it, not beside. */
+    .start-cmd--big { flex-wrap: wrap; }
+    .start-cmd--big code { font-size: var(--di-text-3); overflow-wrap: normal; }
+    .start-cmd--big .start-copy { margin-left: auto; }
     .start-cols { grid-template-columns: minmax(0, 1fr); }
     .start-col { padding: var(--di-space-4); }
     .start-log { flex: none; max-height: 50vh; }
@@ -309,7 +315,7 @@
         bottom: 0;
         z-index: 2;
         min-height: var(--di-touch-target);
-        padding: var(--di-space-3) var(--di-space-4);
+        padding: var(--di-space-3) var(--di-space-4) calc(var(--di-space-3) + var(--di-mode-mark-clearance, 44px));
         background: var(--di-black);
         border: 0;
         border-top: 1px solid var(--di-cyan);
