@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import cuts from './pageCuts.json'
 import checked from './startWorks.json'
-import { FILL, fit, cutSize, justify, MAX_PHOTOS, place, shownPhotos, stage, startWorks } from './startData.js'
+import { cutSize, justify, MAX_PHOTOS, place, shownPhotos, stage, startWorks } from './startData.js'
 
 const page = (n, assetId = `a${n}`) => ({ id: `p${n}`, assetId, url: `/a/${assetId}`, name: `${n}.webp`, index: n })
 
@@ -75,24 +75,6 @@ describe('justify', () => {
         for (const i of g.items) expect(Math.min(i.w, i.h)).toBeGreaterThanOrEqual(88 - 0.01)
     })
 
-    it('fit: thin photos step out of a narrow stop while that widens it, at least 3 stay', () => {
-        const s = stage(1920, 1080)
-        const sizes = [0.7, 0.6, 0.5, 0.26, 0.23, 0.65].map((ratio) => ({ ratio, pixels: 5000 }))
-        const before = justify(sizes, s.frame, s.gap, s.maxRows, s.minSide)
-        expect(before.width).toBeLessThan(FILL * s.frame.w) // the case: a narrow, height-bound stop
-        const { group, keep } = fit(sizes, s)
-        expect(keep.length).toBeGreaterThanOrEqual(3)
-        expect(keep).not.toContain(4) // the narrowest went first
-        expect(group.items).toHaveLength(keep.length)
-        expect(group.width).toBeGreaterThan(before.width)
-    })
-
-    it('fit: a stop that already fills its room keeps every photo', () => {
-        const s = stage(1920, 1080)
-        const sizes = [1.5, 1.4, 1.6].map((ratio) => ({ ratio, pixels: 5000 }))
-        expect(fit(sizes, s).keep).toEqual([0, 1, 2])
-    })
-
     it('picks more rows when that shows the photos bigger', () => {
         const g = justify([{ ratio: 1.5, pixels: 4000 }, { ratio: 1.5, pixels: 4000 }, { ratio: 1.5, pixels: 4000 }, { ratio: 1.5, pixels: 4000 }], { w: 900, h: 700 })
         expect(new Set(g.items.map((i) => Math.round(i.y))).size).toBe(2)
@@ -106,8 +88,10 @@ describe('the stage', () => {
         const at = place(1536, 864, s, g)
         expect(at.caption.left).toBeGreaterThanOrEqual(s.margin - 0.5)
         expect(at.left + g.width).toBeLessThanOrEqual(1536 - s.margin + 0.5)
-        expect(at.caption.left).toBe(s.margin)
-        expect(at.left - (at.caption.left + s.caption)).toBeGreaterThanOrEqual(s.gutter - 0.01)
+        expect(at.caption.left).toBeGreaterThanOrEqual(s.margin)
+        expect(at.left - (at.caption.left + s.caption)).toBeCloseTo(s.gutter, 5)
+        // a narrower block is centred: what is left over is equal at both sides
+        expect(at.caption.left).toBeCloseTo(1536 - (at.left + g.width), 5)
     })
 
     it('a phone sets photos above the caption, in from the margin', () => {

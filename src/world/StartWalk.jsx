@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useRoomWorld from './useRoomWorld.js'
 import cuts from './pageCuts.json'
 import checked from './startWorks.json'
-import { cutSize, fit, place, shownPhotos, stage, startWorks } from './startData.js'
+import { cutSize, justify, place, shownPhotos, stage, startWorks } from './startData.js'
 import './start.css'
 
 // The start walk (?world=start; owner N8345 "where u touch the di and your path is starting in to
@@ -91,15 +91,12 @@ export default function StartWalk() {
                 layout.current[i] = null
                 return
             }
-            const { group, keep } = fit(photos.map((photo, j) => cutSize(photo.box, pages[j])), s)
+            const group = justify(photos.map((photo, j) => cutSize(photo.box, pages[j])), s.frame, s.gap, s.maxRows, s.minSide)
             const at = place(W, H, s, group)
             photos.forEach((photo, j) => {
                 const el = photoEls.current.get(photo.key)
                 if (!el) return
-                const k = keep.indexOf(j)
-                el.style.display = k < 0 ? 'none' : ''
-                if (k < 0) return
-                const item = group.items[k]
+                const item = group.items[j]
                 const scale = (P - photo.depth) / P // drawn deeper and bigger, so it lands here in focus
                 el.style.width = `${item.w * scale}px`
                 el.style.height = `${item.h * scale}px`
@@ -218,7 +215,8 @@ export default function StartWalk() {
     const opener = useRef(null)
     useEffect(() => {
         if (indexOpen || view) {
-            if (!opener.current) opener.current = document.activeElement
+            // Safari does not focus a button on click: then the walk itself takes focus back.
+            if (!opener.current) opener.current = document.activeElement === document.body ? scrollEl.current : document.activeElement
             closeRef.current?.focus()
             return
         }

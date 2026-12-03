@@ -103,24 +103,9 @@ export function justify(photos, frame, gap = 16, maxRows = 3, minSide = 0) {
     return { width, height, items }
 }
 
-// A work's stop layout. When the rows come out narrow (height-bound, most often because of a tall thin
-// photo), the narrowest photos step out of the stop one at a time (at least 3 stay) and the widest
-// group found is kept; they are still in the photo view. Returns the group and the indexes kept.
-export const FILL = 0.85
-export function fit(sizes, s) {
-    let keep = sizes.map((_, j) => j)
-    let best = { group: justify(sizes, s.frame, s.gap, s.maxRows, s.minSide), keep }
-    while (best.group.width < FILL * s.frame.w && keep.length > 3) {
-        const narrowest = keep.reduce((a, b) => (sizes[b].ratio < sizes[a].ratio ? b : a))
-        keep = keep.filter((j) => j !== narrowest)
-        const group = justify(keep.map((j) => sizes[j]), s.frame, s.gap, s.maxRows, s.minSide)
-        if (group.width > best.group.width) best = { group, keep }
-    }
-    return best
-}
-
 // The frame a work's photos get and where its caption goes, for a screen W x H.
 export const CAPTION_ROOM = 200 // what the caption takes under the photos on a phone
+export const DESK_EDGE = 84 // the header's and the foot's band on a desk, kept clear of photos
 export const PHONE = 700 // below this width (the same as start.css) the words go under the photos
 export function stage(W, H) {
     const phone = W < PHONE
@@ -129,22 +114,24 @@ export function stage(W, H) {
     const gutter = phone ? 0 : Math.max(32, W * 0.04)
     const frame = phone
         ? { w: W - 2 * margin, h: H - 76 - 56 - CAPTION_ROOM - 24 }
-        : { w: W - 2 * margin - caption - gutter, h: H * 0.72 }
+        : { w: W - 2 * margin - caption - gutter, h: H - 2 * DESK_EDGE } // all the height between the header and the foot
     return { phone, margin, caption, gutter, frame, gap: phone ? 8 : 16, maxRows: phone ? 4 : 3, minSide: Math.max(48, 0.08 * frame.w) }
 }
 
-// Where the group stands. Desk: the words always in the same place, on the left margin, their foot on
-// the photos' foot; the photos start one gutter right of the words, so words and photos read as one
-// block and no empty band opens between them when a work is height-bound. Phone: photos above the words.
+// Where the group stands. Desk: words and photos are one block, the words' foot on the photos' foot,
+// one gutter between them. A block that fills the room sits on the margins; a narrower one (tall
+// photos, or photos held to their own pixels on a big screen) is centred, so what is left over is
+// shared equally at both sides instead of piling up on one. Phone: photos above the words.
 // Returns the photos' top left and the caption's place.
 export function place(W, H, s, group) {
     if (s.phone) {
         const top = Math.max(76, 76 + (H - 76 - 56 - (group.height + 24 + CAPTION_ROOM)) / 2)
         return { left: s.margin, top, caption: { left: s.margin, top: top + group.height + 24 } }
     }
-    const start = s.margin + s.caption + s.gutter
+    const block = s.caption + s.gutter + group.width
+    const left = Math.max(s.margin, (W - block) / 2)
     const top = (H - group.height) / 2
-    return { left: start, top, caption: { left: s.margin, bottom: H - (top + group.height) } }
+    return { left: left + s.caption + s.gutter, top, caption: { left, bottom: H - (top + group.height) } }
 }
 
 // The page's pixels a cut covers, and how wide it is in them.
