@@ -41,6 +41,11 @@ HAND = {
     '2a5489ba8b30adb0b20249f5c981732565a3a9f4fb641804fac22267ea4f40dd': [[341, 349, 1159, 1149]],  # hosq.co: one shelf photo, the cut kept only its lower half
     '14e36525d1f38227ec2e71be759c1c77abd55cdeacfe2544e32ecb67c942af08': [[468, 2, 1033, 849], [468, 851, 1033, 1166], [468, 1170, 1032, 1498]],  # hayfilm: the DJ and the red stage were one tile
     '61b6479f59f21af33da0a8f7464820aaec1bbd7e5cb8566fb94d70d894036bcb': [[2, 543, 538, 957], [542, 544, 956, 957]],  # easy: the right photo's dark foot was cut off
+    'b859c7888efba85a729ecb7ea2bd12d7327bab030ddcdf16a096827bb812fdbe': [[2, 2, 870, 627], [2, 629, 870, 1498], [874, 2, 1498, 1498]],  # bisetka: the tent photo ends at 628, the rail is not a seam
+    '206b062e819c05741f625d5b0be666dca5bb9c280b2cfbe587ab77cd0fc9025f': [[2, 2, 1498, 737], [2, 739, 1498, 1497]],  # alter ego: the projection and the flare photo apart
+    '485c8301c965ab208b66d089e1d73fafee112e5a2e94ea640ccb199f877c5c2c': [[2, 2, 1498, 498], [2, 502, 1498, 999], [2, 1001, 1498, 1498]],  # Cascade club: the bar and the dancers apart
+    'aa1d0fcfbb10e4b1cbd58d3185b276949b084339d265c6c9c3d4ac3e22799de2': [[2, 2, 750, 1498], [752, 2, 1498, 1498]],  # immersion: the glass cube and the red room apart
+    '50120bae2e443852d48c55bfe119046821bf9c61e5a840f66acc7f2717d8e3b1': [[2, 2, 1498, 562], [2, 930, 1498, 1498]],  # dimensions:004: the columns are one photo, not three
 }
 def regions(a):
     h, w, _ = a.shape
