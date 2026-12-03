@@ -101,16 +101,21 @@ export default function StartPage({ nav, storage, providersLoader = getAiProvide
 
     useEffect(() => { saveProgress({ step, system }, storage) }, [step, system, storage])
 
-    // Signed in with a Claude connected? Only then the helper offers it. A visitor
-    // who is not signed in gets 401 here, which simply means "no".
-    useEffect(() => {
-        let live = true
-        Promise.resolve()
-            .then(() => providersLoader?.())
-            .then((answer) => { if (live) setProviders(answer || null) })
-            .catch(() => { if (live) setProviders(null) })
-        return () => { live = false }
-    }, [providersLoader])
+    // Signed in with a Claude connected? Asked only after the visitor pressed send and
+    // the di guide had no answer (privacy, N8315): nothing leaves the page on load.
+    // A visitor who is not signed in gets 401 there, which simply means "no".
+    const providersAsked = useRef(false)
+    const loadProviders = useCallback(async () => {
+        if (providersAsked.current) return providers
+        providersAsked.current = true
+        try {
+            const found = (await providersLoader?.()) || null
+            setProviders(found)
+            return found
+        } catch {
+            return null
+        }
+    }, [providers, providersLoader])
 
     useEffect(() => {
         const log = logRef.current
@@ -119,10 +124,11 @@ export default function StartPage({ nav, storage, providersLoader = getAiProvide
 
     const goToStep = useCallback((n) => setStep(Math.max(0, Math.min(STEP_COUNT, n))), [])
 
-    const answer = useCallback((text) => {
+    const answer = useCallback(async (text) => {
         const typed = String(text || '').trim()
         if (!typed) return
-        const pick = pickAnswerer({ text: typed, providers })
+        let pick = pickAnswerer({ text: typed, providers })
+        if (pick.who === 'person') pick = pickAnswerer({ text: typed, providers: await loadProviders() })
         const you = { from: 'you', text: typed }
         let reply
         if (pick.who === 'guide') {
@@ -150,7 +156,7 @@ export default function StartPage({ nav, storage, providersLoader = getAiProvide
             }
         }
         setMessages((list) => [...list, you, reply])
-    }, [providers, step, system])
+    }, [providers, loadProviders, step, system])
 
     const askClaude = useCallback(async (typed) => {
         const index = { current: -1 }
@@ -258,7 +264,7 @@ export default function StartPage({ nav, storage, providersLoader = getAiProvide
                 </section>
 
                 <section className="start-col start-talk" aria-label="Helper" id="start-helper" ref={helperRef}>
-                    <p className="start-kicker">Talk · AI helper</p>
+                    <p className="start-kicker">Talk · helper</p>
                     <h2 className="start-h">Or just tell me</h2>
                     <p className="start-dim" data-testid="start-helper-step">
                         {current
@@ -301,8 +307,9 @@ export default function StartPage({ nav, storage, providersLoader = getAiProvide
                     </form>
                     <p className="start-who">{ANSWERERS_LINE}</p>
                     <p className="start-who" data-testid="start-privacy">
-                        This page and the installer send nothing about you. The di guide answers here, in your browser; a question
-                        goes to your own Claude or to a person from us only when you press that.
+                        No tracking. This page sends nothing about you; the di guide answers here, in your browser. Only when it has no
+                        answer does it check whether you are signed in with your own Claude. The installer only fetches di from GitHub
+                        and Node from nodejs.org.
                     </p>
                 </section>
             </main>

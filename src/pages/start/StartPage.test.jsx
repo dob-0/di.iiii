@@ -43,7 +43,7 @@ describe('/start — the page', () => {
     it('names the open source on GitHub and says plainly what is sent (N8314, N8315)', () => {
         render(<StartPage nav={MAC} storage={memoryStorage()} providersLoader={noProviders} />)
         expect(screen.getByRole('link', { name: 'GitHub' }).getAttribute('href')).toBe('https://github.com/dob-0/di.iiii')
-        expect(screen.getByTestId('start-privacy').textContent).toMatch(/send nothing about you/)
+        expect(screen.getByTestId('start-privacy').textContent).toMatch(/sends nothing about you/)
     })
 
     it('starts on the detected system, and the switcher changes the line', () => {
@@ -79,10 +79,23 @@ describe('/start — the page', () => {
         expect(screen.getByTestId('start-helper-step').textContent).toContain('step 2')
     })
 
-    it('something unknown: a person from us, with the real address', () => {
+    it('asks nothing about the visitor on load; only after send with no guide answer (N8315)', async () => {
+        let asked = 0
+        render(<StartPage nav={MAC} storage={memoryStorage()} providersLoader={async () => { asked += 1; return null }} />)
+        await act(async () => {})
+        expect(asked).toBe(0)
+        fireEvent.change(screen.getByLabelText('What your screen says'), { target: { value: 'curl: command not found' } })
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'send' })) })
+        expect(asked).toBe(0)
+        fireEvent.change(screen.getByLabelText('What your screen says'), { target: { value: 'the screen went purple' } })
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'send' })) })
+        expect(asked).toBe(1)
+    })
+
+    it('something unknown: a person from us, with the real address', async () => {
         render(<StartPage nav={MAC} storage={memoryStorage()} providersLoader={noProviders} />)
         fireEvent.change(screen.getByLabelText('What your screen says'), { target: { value: 'the screen went purple' } })
-        fireEvent.click(screen.getByRole('button', { name: 'send' }))
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'send' })) })
         expect(screen.getByText(/A person from us can help/)).toBeTruthy()
         expect(screen.getByRole('link', { name: /Write to/ }).getAttribute('href')).toMatch(/^mailto:/)
     })

@@ -325,3 +325,11 @@
         cursor: pointer;
     }
 }
+
+/* A laptop-height screen (864 px and less): the whole page, step 2 included, fits
+   without scrolling (fit check 12-03: it was 13 px over at 1536x864). */
+@media (min-width: 761px) and (max-height: 900px) {
+    .start-root { padding: var(--di-space-4) var(--di-space-6); gap: var(--di-space-3); }
+    .start-col { padding: var(--di-space-4) var(--di-space-5); }
+    .start-pic { height: 48px; }
+}
