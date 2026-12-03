@@ -1,0 +1,166 @@
+{
+ "_about": "The start walk's works (owner N8345/N8350/N8358, 12-03). Each work starts at a page of the room (its asset id) and takes the pages after it until the next work. Words are read from the slides by eye (page = the page they come from, 1..76 in walk order); OCR (scripts/world/cut_pages.py --words) was only a draft. Lowercase fragments, brand voice; titles as the slides spell them.",
+ "works": [
+  {
+   "page": "b82b67470610ba6cc3b928fbd55293313763b4d1d4a1d08a207ee85282604c12",
+   "source": "page 7",
+   "title": "di.ex: no_map",
+   "kind": "installation · yerevan",
+   "line": "ddd kunsthous — a depth scanner tracks the body, to question maps and borders"
+  },
+  {
+   "page": "1a6ed4f7c6a0d650d0ef4bb9ace5795d13e74987c2dce0289656900518a79e44",
+   "source": "page 10",
+   "title": "bisetka",
+   "kind": "public installation · munich",
+   "line": "hochx theater — a piece of armenian communal life inside a completely different urban context"
+  },
+  {
+   "page": "08ff7dde95ed6c5bb31c18da447606c11fd9f323f892dfd8e634ad38341c1020",
+   "source": "page 14",
+   "title": "bisetka v:2 talk_place",
+   "kind": "performance · munich",
+   "line": "pathos theater — bisetka re-presented as a site of collective memory, hospitality and cultural reflection"
+  },
+  {
+   "page": "8af04a061f027915eaa8c69c6d729731ad492a669c2c63294b994de71fdd5869",
+   "source": "page 18",
+   "title": "9enerat0r",
+   "kind": "research programme · munich",
+   "line": "culture moves europe — collaboration, research"
+  },
+  {
+   "page": "762f3996277e068a430648fab9617462231300047b8101629ac27e7596016278",
+   "source": "page 20",
+   "title": "recordAR",
+   "kind": "xr platform · munich",
+   "line": "xr hub bavaria — an art and educational program: memory and identity through analog processes and digital storytelling"
+  },
+  {
+   "page": "f618f41b27890b4508b655dcb414aa32da16114f85c6ace9337e6aabddea42f2",
+   "source": "page 24",
+   "title": "OUT",
+   "kind": "performance · yerevan",
+   "line": "npak — perception, identity and inclusion through an immersive sensory experience"
+  },
+  {
+   "page": "9fa51f0c56493cda13d8b48fa67857b2d262f5b7907b9b4a7de0fcb8f22a5fae",
+   "source": "page 27",
+   "title": "hosq.co",
+   "kind": "live visuals · yerevan",
+   "line": "with hosq.co — audiovisual sessions and experimental public happenings"
+  },
+  {
+   "page": "78db5b357ffe7022e9ad6ba5673ba06801351c85efecd0acab037de34b929090",
+   "source": "page 31",
+   "title": "hayfilm cluster",
+   "kind": "artistic research · yerevan",
+   "line": "a creative playground: light shows with music, 3d mapping, xr and interactive installations"
+  },
+  {
+   "page": "2e55d1c6a2f1b00b1db9ad66b9490dbb00cbce9e3230ab36f5752b9b3e062f26",
+   "source": "page 34",
+   "title": "alter ego",
+   "kind": "mixed media · yerevan",
+   "line": "public television company of armenia — a tv show where guests meet their ai-created alter egos"
+  },
+  {
+   "page": "61b6479f59f21af33da0a8f7464820aaec1bbd7e5cb8566fb94d70d894036bcb",
+   "source": "page 37",
+   "title": "easy",
+   "kind": "mixed media · dilijan",
+   "line": "an interactive installation for easypay"
+  },
+  {
+   "page": "e8ac442e459fd76fe160e882543534ad550f9767889e345f7dbce6d81244b536",
+   "source": "page 39",
+   "title": "engineering city",
+   "kind": "stage environment · armenia",
+   "line": "the opening ceremony — engineering processes translated into light, sound and movement"
+  },
+  {
+   "page": "533458f16f547e259b84d484b0ec5959988ef63f125664cf4196a7e408d72aa5",
+   "source": "page 43",
+   "title": "WIDS",
+   "kind": "audio_visual design · gyumri",
+   "line": "gtc — a multimedia installation series for the wids armenia conference"
+  },
+  {
+   "page": "28154b7efd73e094fab4dae8a957aa93db7010fec30032dcd743db6b054c2117",
+   "source": "page 48",
+   "title": "ai.sd",
+   "kind": "installation · yerevan",
+   "line": "tumo — an ai-based installation exploring digital interaction, generated in real time"
+  },
+  {
+   "page": "951499b4c742d589d081dc2ed236205088a3d21dea821b00fbbb067c6c84d183",
+   "source": "page 51",
+   "title": "Gyumri Game Conferance",
+   "kind": "stage design · gyumri",
+   "line": "gtc — a youth-focused tech event by unicef armenia and the eif: immersive environment, interactive installations"
+  },
+  {
+   "page": "516ecb3498b423ff6f06e574f009b491978eb778928a4129362350b4097dca2b",
+   "source": "page 53",
+   "title": "game_changers",
+   "kind": "educational program · virtual",
+   "line": "unicef game changers coalition program — young people engaging in video game creation"
+  },
+  {
+   "page": "108b4771cf2e81233b3965ee7ba31930c0bc4b94220e82d637991ad75e94822a",
+   "source": "page 55",
+   "title": "zoo.3d",
+   "kind": "3d modeling · yerevan",
+   "line": "a 3d master plan visualization for the yerevan zoo"
+  },
+  {
+   "page": "275e5fe329a4f010e41bebca06b89dc2d70171b6d32935a6dd5460dbcfdb2d4c",
+   "source": "page 57",
+   "title": "Cascade club",
+   "kind": "spatial space · virtual",
+   "line": "yodoor metaverse — a digital copy of yerevan’s 1990s cascade club, an interactive 360° experience"
+  },
+  {
+   "page": "e0344e88cbd5cdd3fd93550d5cd248e94ebf73c9cc53a0434161435211243160",
+   "source": "page 59",
+   "title": "immersion: 8.8.8",
+   "kind": "sensory installation · gyumri",
+   "line": "gyumri art week — exploring emotions through a computer vision system"
+  },
+  {
+   "page": "6ee81996d1ada5d1568ff4ea8832575283cb4733f0b88ea14991138042eadc22",
+   "source": "page 62",
+   "title": "echo/4",
+   "kind": "multimedia installation · gyumri",
+   "line": "live projection — highlighting the house of armenian writer shushanik kurghinyan"
+  },
+  {
+   "page": "00e31806c97d42d21425656902d76509b5b221b322285c31d10162bcb8c8d790",
+   "source": "page 65",
+   "title": "f33d6ack",
+   "kind": "data-driven installation · yerevan",
+   "line": "npak — cultural research turned into a feedback loop: data informs the artwork, the artwork generates new reflections"
+  },
+  {
+   "page": "0968325f0e4044c826b99ac3c04b5e59a49195919fd0f9d61c703fdbd0346daa",
+   "source": "page 67",
+   "title": "Yokozo",
+   "kind": "sculpture exhibition · yerevan",
+   "line": "hayfilm cluster — 3d-printed sculptures, a sound and light takeover, laser projection"
+  },
+  {
+   "page": "7b12dc5d52b19c0acaa4cba3c19842a91f8c019771ae17fbd37490c8f8df761a",
+   "source": "page 70",
+   "title": "dimensions:004",
+   "kind": "installation · munich",
+   "line": "academy of fine arts — a depth sensor turns movement into collapses, reconstructions and distortions"
+  },
+  {
+   "page": "9593e25fc61be5daeb15e61268d1e2012d7ef9d389a23d5ace9e554182cbd4db",
+   "source": "page 72",
+   "title": "techno_sapiens",
+   "kind": "audio-visual installation · gyumri",
+   "line": "train station — the clash between the techno generation and those meeting digital realities for the first time"
+  }
+ ]
+}

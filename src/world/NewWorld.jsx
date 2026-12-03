@@ -29,9 +29,7 @@ import {
     UniformsUtils,
     Vector3
 } from 'three'
-import { listServerSpaces } from '../services/serverSpaces.js'
-import { getProjectDocument } from '../project/services/projectsApi.js'
-import { buildAssetMap } from '../project/viewport/buildAssetMap.js'
+import useRoomWorld from './useRoomWorld.js'
 import { TROIKA_FONT_URL } from '../project/viewport/troikaFont.js'
 import WorldPost from './WorldPost.jsx'
 import {
@@ -46,8 +44,7 @@ import {
     walkEnds,
     WORK_SIZE,
     workIndexAt,
-    workPose,
-    worldFromDocument
+    workPose
 } from './worldData.js'
 import { darkenPages } from './darkPages.js'
 import './world.css'
@@ -70,31 +67,10 @@ const CYAN = '#4df9ff'
 // of #4df9ff, so the dot leaves the screen as exactly 77,249,255.
 const CYAN_FOR_TROIKA = new Color(CYAN).getHex(LinearSRGBColorSpace)
 const FOV = 50
-const PREFERRED_SPACE_ID = 'main'
 
 const mediaMatches = (query) => typeof window !== 'undefined' && Boolean(window.matchMedia?.(query)?.matches)
 
 const damp = (from, to, lambda, delta) => MathUtils.damp(from, to, lambda, delta)
-
-// ── data ────────────────────────────────────────────────────────────────────
-function useWorld() {
-    const [state, setState] = useState({ world: null, error: false })
-    useEffect(() => {
-        let cancelled = false
-        ;(async () => {
-            const spaces = await listServerSpaces()
-            const withProject = spaces.filter((space) => space.publishedProjectId)
-            const home = withProject.find((space) => space.id === PREFERRED_SPACE_ID) || withProject[0]
-            if (!home) throw new Error('no public room')
-            const response = await getProjectDocument(home.publishedProjectId)
-            const doc = response?.document || response || {}
-            const world = worldFromDocument(doc, buildAssetMap(doc, home.publishedProjectId), spaces)
-            if (!cancelled) setState({ world, error: false })
-        })().catch(() => { if (!cancelled) setState({ world: null, error: true }) })
-        return () => { cancelled = true }
-    }, [])
-    return state
-}
 
 // Text that types itself in through a few random glyphs (Igloo Inc's headings).
 const GLYPHS = '01/\\_-:+*#<>'
@@ -661,7 +637,7 @@ export default function NewWorld() {
         phone: mediaMatches('(pointer: coarse)') || (typeof window !== 'undefined' && window.innerWidth < 700),
         reduced: mediaMatches('(prefers-reduced-motion: reduce)')
     }))
-    const { world, error } = useWorld()
+    const { world, error } = useRoomWorld()
     const [dpr, setDpr] = useState(() => (env.phone ? 1.5 : 2))
     const [focus, setFocusState] = useState(null)
     const [hoverWork, setHoverWorkState] = useState(null)

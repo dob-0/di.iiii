@@ -12,6 +12,11 @@ const searchOf = (win) => (win && win.location ? win.location.search : '')
 export const worldIsNew = (win = typeof window !== 'undefined' ? window : null) =>
     new URLSearchParams(searchOf(win)).get('world') === 'new'
 
+// ?world=start: the start walk (owner N8358, 12-03), the works taken apart into their photos.
+// The 3D walk stays at ?world=new; the front page without a switch is unchanged.
+export const worldIsStart = (win = typeof window !== 'undefined' ? window : null) =>
+    new URLSearchParams(searchOf(win)).get('world') === 'start'
+
 // Pages were imported as 1.webp .. 77.webp: their number is their order.
 const numberIn = (name) => {
     const match = /(\d+)/.exec(String(name || ''))
@@ -37,6 +42,7 @@ export function worldFromDocument(doc, assets = new Map(), spaces = []) {
             const asset = assets.get(entity.components.media.assetId) || null
             return {
                 id: entity.id,
+                assetId: entity.components.media.assetId,
                 url: asset?.url || null,
                 name: asset?.name || entity.name || '',
                 order: numberIn(asset?.name),
@@ -45,7 +51,7 @@ export function worldFromDocument(doc, assets = new Map(), spaces = []) {
         })
         .filter((work) => work.url)
         .sort((a, b) => (a.order - b.order) || (a.docIndex - b.docIndex))
-        .map(({ id, url, name }, index) => ({ id, url, name, index }))
+        .map(({ id, assetId, url, name }, index) => ({ id, assetId, url, name, index }))
 
     const spaceById = new Map((spaces || []).map((space) => [space.id, space]))
     const doors = entities

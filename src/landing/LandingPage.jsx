@@ -13,7 +13,7 @@ import { enterFromElement } from '../components/entryTransition/entryTransition.
 import { buildJamPublicPath } from '../project/routing/jamRouting.js'
 import { WORK_IDS } from '../works/works.js'
 import { classicLandingBackdropOn, landingBackdropOn, landingIsClassic } from '../utils/decorative3d.js'
-import { worldIsNew } from '../world/worldData.js'
+import { worldIsNew, worldIsStart } from '../world/worldData.js'
 import { FRONT_INDEX, frontIndexHref } from './frontIndex.js'
 
 // Lazy, not static. As a plain import this pulled three.js (1.47 MB) and
@@ -938,9 +938,20 @@ function LandingPageInner() {
 // ?world=new: the new world in place of the page (2026-12-02, owner: "look to react and threejs and take all best things" —
 // R3F, drei, three together). Without the switch nothing here changes.
 const NewWorld = lazy(() => import('../world/NewWorld.jsx'))
+// ?world=start: the start walk (2026-12-03, owner N8358 "yes better" to sketch 3), the works taken apart
+// into their photos in a CSS 3D walk. Beside ?world=new; the page without a switch is unchanged.
+const StartWalk = lazy(() => import('../world/StartWalk.jsx'))
 
 export default function LandingPage() {
     const [newWorld] = useState(() => worldIsNew())
+    const [startWalk] = useState(() => worldIsStart())
+    if (startWalk) {
+        return (
+            <Suspense fallback={null}>
+                <StartWalk />
+            </Suspense>
+        )
+    }
     if (newWorld) {
         return (
             <Suspense fallback={null}>
