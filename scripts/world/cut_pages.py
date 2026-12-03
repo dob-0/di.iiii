@@ -31,9 +31,16 @@ HAND = {
     '6e3b462dc7cb81aed965087f3d8eb1a4dcf39857bb2518d3afc2802e52ac0e3b': [[0, 0, 748, 441], [0, 441, 748, 1500], [748, 0, 1144, 1500], [1145, 0, 1500, 1500]],  # di.ex: no_map
     '6aeda3fc4e9471b490afaa10afcee65b6ade25907163c3f43e7f5811e3395d4f': [[0, 0, 1500, 691], [0, 695, 749, 1500], [750, 695, 1500, 1500]],  # echo/4, two photos side by side below
     '33a060eeebf038d47779ed69cb261db8ae4eb0c41650f1fa179a7bf99e815583': [[0, 242, 1500, 1500]],  # echo/4, one photo across a dark pillar (the seam test splits it)
-    '0968325f0e4044c826b99ac3c04b5e59a49195919fd0f9d61c703fdbd0346daa': [[1036, 0, 1396, 310], [1036, 310, 1396, 676], [1036, 677, 1396, 1030], [1036, 1034, 1396, 1411]],  # Yokozo: crowd and figure were one tile
+    '0968325f0e4044c826b99ac3c04b5e59a49195919fd0f9d61c703fdbd0346daa': [[1036, 0, 1396, 310], [1036, 310, 1396, 676], [1036, 677, 1396, 1030], [1036, 1068, 1396, 1411]],  # Yokozo: crowd and figure were one tile
     'fe87c525ef3573f4b9d466a877f5d1af19afe8061783c2ea9089da196067679a': [[6, 254, 1034, 1244], [1178, 254, 1500, 1244]],  # Yokozo: the shelf photo was cut in two and its left part missed
-    '315560de08d1e50762f027244b334968be9a901cb05220c6718df92534078e1a': [[225, 0, 746, 606], [746, 0, 1270, 606], [225, 607, 1270, 1034], [230, 1152, 574, 1500], [574, 1152, 920, 1500], [920, 1152, 1274, 1500]],  # Yokozo: the seam is at 606, not 588
+    '315560de08d1e50762f027244b334968be9a901cb05220c6718df92534078e1a': [[225, 0, 746, 606], [746, 0, 1270, 606], [225, 607, 680, 1034], [682, 607, 1270, 1034], [230, 1152, 574, 1500], [574, 1152, 920, 1500], [920, 1152, 1274, 1500]],  # Yokozo: the seam is at 606, not 588; the middle row is two photos
+    '3d654f5422ea04acd54d742bb0cd58ce818351d6c583db2cf645c92dcfba6f50': [[2, 2, 505, 463], [2, 465, 505, 1151], [507, 2, 1498, 1151]],  # bisetka v:2: two reflections beside the main photo
+    'b4eb575e49bb61b2c93bd89443ef211cd12ff309fc89143ff4865e2607b8c862': [[314, 2, 1187, 604], [314, 608, 519, 917], [521, 608, 980, 917], [982, 608, 1187, 917], [314, 919, 1187, 1497]],  # bisetka v:2: three photos above the house
+    '516ecb3498b423ff6f06e574f009b491978eb778928a4129362350b4097dca2b': [[2, 549, 643, 948], [647, 633, 817, 948], [819, 551, 1498, 948]],  # game_changers: the whole poster; webcam and panel apart (the cyan square is not a photo)
+    '31f14fb09ddd3ae1ea00cd69e95de1a8dcd0bb8425bf7fae9f16a89dd375d28b': [[2, 2, 629, 657], [631, 2, 1498, 657], [2, 661, 505, 1498], [507, 661, 1011, 1498], [1013, 661, 1498, 1498]],  # hosq.co: two photos above three
+    '2a5489ba8b30adb0b20249f5c981732565a3a9f4fb641804fac22267ea4f40dd': [[341, 349, 1159, 1149]],  # hosq.co: one shelf photo, the cut kept only its lower half
+    '14e36525d1f38227ec2e71be759c1c77abd55cdeacfe2544e32ecb67c942af08': [[468, 2, 1033, 849], [468, 851, 1033, 1166], [468, 1170, 1032, 1498]],  # hayfilm: the DJ and the red stage were one tile
+    '61b6479f59f21af33da0a8f7464820aaec1bbd7e5cb8566fb94d70d894036bcb': [[2, 543, 538, 957], [542, 544, 956, 957]],  # easy: the right photo's dark foot was cut off
 }
 def regions(a):
     h, w, _ = a.shape
