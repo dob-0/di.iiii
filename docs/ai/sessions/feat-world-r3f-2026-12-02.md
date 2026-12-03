@@ -6,3 +6,6 @@
 - Read-only: GET /api/spaces and the main document. The only POST seen in the browser is the app-wide anonymous /api/track beacon from src/index.jsx, not this code.
 - Measured on the agent browser, 1536×864 and 390×844: 60 fps at start, mid-walk and at the doors; 0 console errors; nothing out of the screen. Tests: src/world 11 new, src/landing + src/world 294 pass.
 - Not done: the owner has not seen it; no name per work (the document holds only 1.webp..77.webp), so a work shows its number; door insides are a shared shape, not each space's own picture.
+
+## Round 2 (2026-12-03)
+Reviewer FIX FIRST: the heart from the document, exact white and cyan (flat + troika linear cyan), doors show their own names, footer shade, lit-while-whole works, phone poses. Handover: ~/work/agent-reports-2026-12-02/world/HANDOVER-world-r3f.md

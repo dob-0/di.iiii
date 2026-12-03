@@ -61,7 +61,31 @@ export function worldFromDocument(doc, assets = new Map(), spaces = []) {
     const title = texts.find((value) => !/\s/.test(value)) || DEFAULT_WORDS.title
     const line = texts.find((value) => value !== title) || DEFAULT_WORDS.line
 
-    return { works, doors, words: { title, line } }
+    // The room's 3D pieces (model entities). The same file placed twice is one piece.
+    const seenAssets = new Set()
+    const pieces = entities
+        .filter((entity) => entity?.type === 'model' && entity.components?.media?.assetId)
+        .filter((entity) => {
+            const id = entity.components.media.assetId
+            if (seenAssets.has(id)) return false
+            seenAssets.add(id)
+            return true
+        })
+        .map((entity) => {
+            const asset = assets.get(entity.components.media.assetId) || null
+            const fileName = String(asset?.name || '')
+            const extension = (/\.([a-z0-9]+)$/i.exec(fileName)?.[1] || '').toLowerCase()
+            return {
+                id: entity.id,
+                url: asset?.url || null,
+                kind: extension,
+                label: fileName.replace(/\.[a-z0-9]+$/i, '').trim() || entity.name || '',
+                rotation: entity.components.transform?.rotation || [0, 0, 0]
+            }
+        })
+        .filter((piece) => piece.url && piece.kind === 'stl')
+
+    return { works, doors, pieces, words: { title, line } }
 }
 
 // ── Where things stand ─────────────────────────────────────────────────────
@@ -74,16 +98,18 @@ const FIRST_WORK_Z = -9
 const SIDE_X = 2.2
 const TURN = 0.5
 
-// A phone's narrow view keeps the works close to the line and turned further in,
-// like the pages of an open book, so each one is on the screen as it is passed.
-const PHONE_SIDE_X = 0.95
-const PHONE_TURN = 0.9
+// A phone's narrow view: smaller works, close to the line and nearly facing the
+// walker, so a work is whole on the screen while it is lit (it fades as it passes).
+const PHONE_SIDE_X = 0.56
+const PHONE_TURN = 0.22
+export const PHONE_WORK_SIZE = 1.0
 
 export const workPose = (index, compact = false) => {
     const side = index % 2 === 0 ? -1 : 1
     const rotationY = side * (compact ? PHONE_TURN : TURN) * -1
     return {
-        position: [side * (compact ? PHONE_SIDE_X : SIDE_X), 1.3, FIRST_WORK_Z - index * SPACING],
+        size: compact ? PHONE_WORK_SIZE : WORK_SIZE,
+        position: [side * (compact ? PHONE_SIDE_X : SIDE_X), compact ? 1.25 : 1.3, FIRST_WORK_Z - index * SPACING],
         rotationY,
         // the way the picture faces: its plane's +z turned by rotationY
         normal: [Math.sin(rotationY), 0, Math.cos(rotationY)]
@@ -134,6 +160,19 @@ export const focusDistance = (fovDeg, aspect, size = WORK_SIZE) => {
 export const journeyEndZ = (workCount, viewDistance) => doorsZ(workCount) + viewDistance
 
 // Which work is nearest ahead of a walker standing at z.
+// A work is lit (full colour) only while it is whole on the screen. The walk's
+// index puts the current work 2.9 to 6.1 m ahead; the lit one is chosen further
+// ahead, from the first distance at which the whole work fits the view's width.
+const INDEX_NEAR = 4.5 - SPACING / 2
+export const wholeFrom = (fovDeg, aspect, compact = false) => {
+    const pose = workPose(0, compact)
+    const half = pose.size / 2
+    const lateral = Math.abs(pose.position[0]) + half * Math.cos(pose.rotationY)
+    const t = Math.tan((fovDeg * Math.PI) / 360) * aspect
+    return lateral / t + half * Math.abs(Math.sin(pose.rotationY))
+}
+export const litShift = (fovDeg, aspect, compact = false) => Math.max(0, wholeFrom(fovDeg, aspect, compact) - INDEX_NEAR + 0.1)
+
 export const workIndexAt = (z, workCount) => {
     if (!workCount) return 0
     const ahead = z - 4.5

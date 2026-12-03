@@ -1,5 +1,6 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber'
+import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import {
     Float,
     MeshPortalMaterial,
@@ -14,7 +15,10 @@ import {
 import {
     Color,
     EdgesGeometry,
+    Euler,
+    LinearSRGBColorSpace,
     MathUtils,
+    Matrix4,
     PlaneGeometry,
     ShaderMaterial,
     SRGBColorSpace,
@@ -34,6 +38,7 @@ import {
     doorViewDistance,
     focusDistance,
     journeyEndZ,
+    litShift,
     offsetForWork,
     pad2,
     START_Z,
@@ -59,7 +64,9 @@ import './world.css'
 //   three EffectComposer          — glow over white only, vignette, light grain (WorldPost)
 const CYAN = '#4df9ff'
 // The accent pushed above white, so only it reaches the glow's threshold.
-const CYAN_GLOW = new Color(CYAN).multiplyScalar(1.8)
+// troika packs colorRanges as bytes the shader reads as linear: hand it the linear value
+// of #4df9ff, so the dot leaves the screen as exactly 77,249,255.
+const CYAN_FOR_TROIKA = new Color(CYAN).getHex(LinearSRGBColorSpace)
 const FOV = 50
 const PREFERRED_SPACE_ID = 'main'
 
@@ -170,8 +177,8 @@ const makeWorkMaterial = () => new ShaderMaterial({
     uniforms: UniformsUtils.merge([UniformsLib.fog, {
         map: { value: null },
         hasMap: { value: 0 },
-        grayscale: { value: 0.92 },
-        dim: { value: 0.8 },
+        grayscale: { value: 0.2 },
+        dim: { value: 0.12 },
         zoom: { value: 1 }
     }]),
     vertexShader: workVertex,
@@ -179,7 +186,7 @@ const makeWorkMaterial = () => new ShaderMaterial({
     fog: true
 })
 
-function Work({ work, near, hovered, focused, dimmed, onHover, onPick, edges, compact }) {
+function Work({ work, near, lit, hovered, focused, dimmed, onHover, onPick, edges, compact }) {
     const pose = workPose(work.index, compact)
     const texture = useNearTexture(work.url, near)
     const material = useMemo(() => makeWorkMaterial(), [])
@@ -194,8 +201,11 @@ function Work({ work, near, hovered, focused, dimmed, onHover, onPick, edges, co
         const delta = Math.min(dt, 0.05)
         const on = hovered || focused
         const u = material.uniforms
-        u.grayscale.value = damp(u.grayscale.value, on ? 0 : 0.92, 6, delta)
-        u.dim.value = damp(u.dim.value, dimmed ? 0.3 : (on ? 1 : 0.78), 6, delta)
+        // The picture is always itself, only lower: full while lit (whole on the screen),
+        // hovered or chosen; dimmed into the black while it waits or passes (dim is in
+        // linear light: 0.12 reads as about 38 % on the screen, 0.06 as about 27 %).
+        u.grayscale.value = damp(u.grayscale.value, on || lit ? 0 : 0.2, 6, delta)
+        u.dim.value = damp(u.dim.value, dimmed ? 0.04 : (on || lit ? 1 : (compact ? 0.06 : 0.12)), 5, delta)
         u.zoom.value = damp(u.zoom.value, hovered && !focused ? 1.06 : 1, 6, delta)
         if (group.current) group.current.position.y = damp(group.current.position.y, pose.position[1] + (hovered && !focused ? 0.1 : 0), 6, delta)
         if (edge.current) edge.current.material.opacity = damp(edge.current.material.opacity, on ? 1 : 0, 8, delta)
@@ -208,31 +218,37 @@ function Work({ work, near, hovered, focused, dimmed, onHover, onPick, edges, co
                 onPointerOut={() => onHover(null, work.index)}
                 onClick={(event) => { event.stopPropagation(); onPick(work.index) }}
             >
-                <planeGeometry args={[WORK_SIZE, WORK_SIZE]} />
+                <planeGeometry args={[pose.size, pose.size]} />
             </mesh>
-            <lineSegments ref={edge} geometry={edges} position={[0, 0, 0.003]}>
-                <lineBasicMaterial color={CYAN_GLOW} transparent opacity={0} toneMapped={false} />
+            <lineSegments ref={edge} geometry={edges} scale={[pose.size / WORK_SIZE, pose.size / WORK_SIZE, 1]} position={[0, 0, 0.003]}>
+                <lineBasicMaterial color={CYAN} transparent opacity={0} toneMapped={false} />
             </lineSegments>
         </group>
     )
 }
 
 // ── the doors ───────────────────────────────────────────────────────────────
-function DoorInside({ reduced, height }) {
-    const shape = useRef(null)
-    useFrame((_, dt) => {
-        if (reduced || !shape.current) return
-        shape.current.rotation.y += dt * 0.25
-        shape.current.rotation.x += dt * 0.11
-    })
+// Inside a door: the space's own name in our type, close to the glass so the
+// portal's parallax never pushes it past the frame. (The four spaces give no cover
+// picture: previewImageAssetId is empty for all of them.)
+function DoorInside({ label, hovered, width, height }) {
+    const size = Math.min(height * 0.085, (width * 0.78) / (Math.max(5, label.length) * 0.56))
     return (
         <>
-            <color attach="background" args={['#000']} />
-            <mesh ref={shape} position={[0, 0, -0.9]}>
-                <icosahedronGeometry args={[height * 0.2, 1]} />
-                <meshBasicMaterial color={CYAN} wireframe transparent opacity={0.7} />
-            </mesh>
-            <Sparkles count={24} scale={[1.1, height * 0.9, 1.6]} position={[0, 0, -0.9]} size={2.2} speed={reduced ? 0 : 0.25} color={CYAN} opacity={0.8} />
+            <color attach="background" args={['#050506']} />
+            <Text
+                font={TROIKA_FONT_URL}
+                position={[0, 0, -0.12]}
+                fontSize={size}
+                maxWidth={width * 0.8}
+                textAlign="center"
+                letterSpacing={-0.01}
+                color={hovered ? CYAN : '#ffffff'}
+                anchorX="center"
+                anchorY="middle"
+            >
+                {label}
+            </Text>
         </>
     )
 }
@@ -258,23 +274,12 @@ function Door({ door, index, layout, z, hovered, onHover, onStep, stepping, redu
             >
                 <planeGeometry args={[layout.width, layout.height]} />
                 <MeshPortalMaterial ref={material} resolution={phone ? 256 : 512} blur={0}>
-                    <DoorInside reduced={reduced} height={layout.height} />
+                    <DoorInside label={label || door.label} hovered={hovered} width={layout.width} height={layout.height} />
                 </MeshPortalMaterial>
             </mesh>
             <lineSegments geometry={edges} ref={edge} scale={[layout.width / WORK_SIZE, layout.height / WORK_SIZE, 1]} position={[0, 0, 0.003]}>
-                <lineBasicMaterial color={phone ? CYAN : CYAN_GLOW} transparent opacity={0.3} toneMapped={false} />
+                <lineBasicMaterial color={phone ? CYAN : CYAN} transparent opacity={0.3} toneMapped={false} />
             </lineSegments>
-            <Text
-                font={TROIKA_FONT_URL}
-                position={[0, -layout.height / 2 - 0.12, 0]}
-                fontSize={phone ? 0.085 : 0.095}
-                letterSpacing={0.04}
-                color={hovered ? CYAN : '#ffffff'}
-                anchorX="center"
-                anchorY="top"
-            >
-                {label || door.label}
-            </Text>
         </group>
     )
     return body
@@ -287,7 +292,7 @@ function Words({ words, reduced }) {
     const titleSize = Math.min(1.15, (visibleWidth * 0.62) / 2.1)
     const title = useScramble(words.title, !reduced, 900)
     const dot = title.indexOf('.')
-    const colorRanges = dot >= 0 && title === words.title ? { 0: 0xffffff, [dot]: 0x4df9ff, [dot + 1]: 0xffffff } : undefined
+    const colorRanges = dot >= 0 && title === words.title ? { 0: 0xffffff, [dot]: CYAN_FOR_TROIKA, [dot + 1]: 0xffffff } : undefined
     const content = (
         <group position={[0, 2.0, 0]}>
             <Text font={TROIKA_FONT_URL} fontSize={titleSize} letterSpacing={-0.04} color="#ffffff" anchorX="center" anchorY="bottom" colorRanges={colorRanges} material-toneMapped={false}>
@@ -302,12 +307,48 @@ function Words({ words, reduced }) {
     return <Float speed={0.8} rotationIntensity={0.04} floatIntensity={0.25} floatingRange={[-0.04, 0.04]}>{content}</Float>
 }
 
+// The room's own 3D piece (Yeva's heart, from the document's model entity), the
+// first thing on the walk: alone on the line, under the words, lit white with a cyan rim.
+const PIECE_Z = -3.6
+function Piece({ piece, phone, reduced }) {
+    const source = useLoader(STLLoader, piece.url)
+    const height = phone ? 0.95 : 1.05
+    const geometry = useMemo(() => {
+        const g = source.clone()
+        g.applyMatrix4(new Matrix4().makeRotationFromEuler(new Euler(...piece.rotation)))
+        g.computeBoundingBox()
+        const box = g.boundingBox
+        const scale = height / Math.max(1e-6, box.max.y - box.min.y)
+        g.translate(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2)
+        g.scale(scale, scale, scale)
+        if (!g.attributes.normal) g.computeVertexNormals()
+        return g
+    }, [source, piece.rotation, height])
+    useEffect(() => () => geometry.dispose(), [geometry])
+    const turn = useRef(null)
+    useFrame((_, dt) => { if (turn.current && !reduced) turn.current.rotation.y += Math.min(dt, 0.05) * 0.3 })
+    return (
+        <group position={[0, 0.03, PIECE_Z]}>
+            <group ref={turn}>
+                <mesh geometry={geometry} raycast={() => null}>
+                    <meshStandardMaterial color="#6a6a70" roughness={0.38} metalness={0.25} />
+                </mesh>
+            </group>
+            <pointLight position={[1.3, 2.3, 1.6]} intensity={7} distance={5} decay={2} color="#ffffff" />
+            <pointLight position={[-1.1, 0.9, -1.2]} intensity={5} distance={3} decay={2} color={CYAN} />
+            <Text font={TROIKA_FONT_URL} position={[0, height + 0.16, 0]} fontSize={phone ? 0.06 : 0.085} letterSpacing={0.04} color="#9aa3ad" anchorX="center" anchorY="bottom">
+                {piece.label}
+            </Text>
+        </group>
+    )
+}
+
 function PathLine({ endZ, phone }) {
     const length = START_Z + 2 - endZ
     return (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, START_Z + 2 - length / 2]}>
             <planeGeometry args={[0.014, length]} />
-            <meshBasicMaterial color={phone ? CYAN : CYAN_GLOW} toneMapped={false} />
+            <meshBasicMaterial color={phone ? CYAN : CYAN} toneMapped={false} />
         </mesh>
     )
 }
@@ -350,6 +391,9 @@ function Walk({ world, env, focus, setFocus, hoverWork, setHoverWork, hoverDoor,
     const edges = useMemo(() => new EdgesGeometry(new PlaneGeometry(WORK_SIZE, WORK_SIZE)), [])
     const [index, setIndex] = useState(0)
     const indexRef = useRef(0)
+    const [lit, setLit] = useState(-1)
+    const litRef = useRef(-1)
+    const shift = litShift(FOV, aspect, env.phone)
     const awayRef = useRef(false)
     const look = useRef(new Vector3(0, 1.3, 0))
     const goal = useMemo(() => ({ position: new Vector3(), look: new Vector3() }), [])
@@ -376,7 +420,7 @@ function Walk({ world, env, focus, setFocus, hoverWork, setHoverWork, hoverDoor,
             lambda = 1.8
         } else if (focus !== null) {
             const pose = workPose(focus, env.phone)
-            const distance = focusDistance(FOV, aspect)
+            const distance = focusDistance(FOV, aspect, pose.size)
             const [px, py, pz] = pose.position
             goal.position.set(px + pose.normal[0] * distance, py, pz + pose.normal[2] * distance)
             goal.look.set(px, py, pz)
@@ -401,6 +445,10 @@ function Walk({ world, env, focus, setFocus, hoverWork, setHoverWork, hoverDoor,
             setIndex(next)
             onIndex(next)
         }
+        // Lit: the one work that is whole on the screen now (none on the title, none at the doors).
+        const ahead = workIndexAt(camera.position.z - shift, count)
+        const litNow = offset > 0.004 && offset < 0.97 ? ahead : -1
+        if (litNow !== litRef.current) { litRef.current = litNow; setLit(litNow) }
         const away = offset > 0.02
         if (away !== awayRef.current) { awayRef.current = away; onAway(away) }
         if (progressRef.current) progressRef.current.style.transform = `scaleX(${offset.toFixed(4)})`
@@ -417,6 +465,15 @@ function Walk({ world, env, focus, setFocus, hoverWork, setHoverWork, hoverDoor,
             works: count,
             doors: world.doors.length,
             work: (i) => { const p = workPose(i, env.phone).position; return project(p[0], p[1], p[2]) },
+            lit: () => litRef.current,
+            // a work's four corners on the screen, for the fit check
+            corners: (i) => {
+                const pose = workPose(i, env.phone)
+                const h = pose.size / 2
+                const c = Math.cos(pose.rotationY)
+                const sn = Math.sin(pose.rotationY)
+                return [[-h, -h], [h, -h], [h, h], [-h, h]].map(([u, v]) => project(pose.position[0] + u * c, pose.position[1] + v, pose.position[2] - u * sn))
+            },
             door: (i) => { const p = layout.doors[i].position; return project(p[0], p[1], zDoors) }
         }
         return () => { delete window.__diWorld }
@@ -430,11 +487,17 @@ function Walk({ world, env, focus, setFocus, hoverWork, setHoverWork, hoverDoor,
             {!env.phone && <Floor endZ={zDoors - 10} />}
             <PathLine endZ={zDoors} phone={env.phone} />
             <Words words={world.words} reduced={env.reduced} />
+            {world.pieces[0] && index < 3 && (
+                <Suspense fallback={null}>
+                    <Piece piece={world.pieces[0]} phone={env.phone} reduced={env.reduced} />
+                </Suspense>
+            )}
             {world.works.map((work) => (Math.abs(work.index - index) <= reach + 2 ? (
                 <Work
                     key={work.id}
                     work={work}
                     near={Math.abs(work.index - index) <= reach}
+                    lit={lit === work.index}
                     hovered={hoverWork === work.index}
                     focused={focus === work.index}
                     dimmed={anyFocus && focus !== work.index}
@@ -536,6 +599,7 @@ export default function NewWorld() {
             <Canvas
                 className="dw-canvas"
                 dpr={dpr}
+                flat
                 camera={{ fov: FOV, position: [0, 1.35, START_Z], near: 0.1, far: 80 }}
                 gl={{ antialias: env.phone, powerPreference: 'high-performance' }}
                 onPointerMissed={() => setFocus(null)}
@@ -575,10 +639,17 @@ export default function NewWorld() {
                 <a className="dw-out" href="/">← Back</a>
             </header>
 
+            <div className="dw-shade" aria-hidden="true" />
             <footer className="dw-foot">
                 <div className="dw-count">
-                    <span className="dw-count-now">{focus !== null ? focusLabel : pad2(Math.min(count, index + 1))}</span>
-                    {focus === null && <span className="dw-count-all"> / {pad2(count)}</span>}
+                    {focus === null && !away
+                        ? <span className="dw-count-now">{count ? `${count} works` : ''}</span>
+                        : (
+                            <>
+                                <span className="dw-count-now">{focus !== null ? focusLabel : pad2(Math.min(count, index + 1))}</span>
+                                {focus === null && <span className="dw-count-all"> / {pad2(count)}</span>}
+                            </>
+                        )}
                     <span className="dw-bar"><i ref={progressRef} /></span>
                 </div>
                 <p className="dw-hint">{error ? 'The room did not answer.' : (world ? hint : 'Loading the room…')}</p>

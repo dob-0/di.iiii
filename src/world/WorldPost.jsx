@@ -32,10 +32,12 @@ const GrainVignetteShader = {
         float rand(vec2 co) { return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453); }
         void main() {
             vec4 color = texture2D(tDiffuse, vUv);
+            // Our white type and the cyan (a channel at full) leave this pass untouched.
+            float exact = step(0.996, max(color.r, max(color.g, color.b)));
             float edge = smoothstep(0.95, 0.25, length(vUv - 0.5) * vignette);
-            color.rgb *= mix(0.42, 1.0, edge);
+            color.rgb *= mix(mix(0.42, 1.0, edge), 1.0, exact);
             float n = rand(vUv * vec2(1733.0, 977.0) + fract(time) * 61.0) - 0.5;
-            color.rgb += n * grain;
+            color.rgb += n * grain * (1.0 - exact);
             gl_FragColor = color;
         }
     `

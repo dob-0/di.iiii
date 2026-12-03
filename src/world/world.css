@@ -25,6 +25,17 @@
     /* White over a passing white page turns dark: the words stay readable over any work. */
     mix-blend-mode: difference;
 }
+/* A black floor under the footer: the cyan line and passing works never run under its words. */
+.dw-shade {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 96px;
+    pointer-events: none;
+    z-index: 1;
+    background: linear-gradient(to top, #000 0, #000 64px, rgba(0, 0, 0, 0) 96px);
+}
 .dw-top { top: clamp(14px, 2.4vw, 28px); }
 .dw-foot { bottom: clamp(16px, 2.6vw, 30px); align-items: flex-end; }
 
@@ -94,6 +105,7 @@
 @media (max-width: 480px) {
     .dw-hint, .dw-count { font-size: 12px; }
     /* A phone stacks the count over the hint, clear of the bottom edge's own chrome. */
+    .dw-shade { height: 190px; background: linear-gradient(to top, #000 0, #000 150px, rgba(0, 0, 0, 0) 190px); }
     .dw-foot { flex-direction: column; align-items: flex-start; gap: 8px; bottom: 52px; }
     .dw-hint { text-align: left; max-width: 100%; }
 }

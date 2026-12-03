@@ -8,7 +8,9 @@ import {
     workIndexAt,
     workPose,
     worldFromDocument,
-    worldIsNew
+    worldIsNew,
+    litShift,
+    wholeFrom
 } from './worldData.js'
 
 const winAt = (search) => ({ location: { search } })
@@ -23,12 +25,15 @@ const doc = {
         { id: 'door-0', type: 'portal', components: { reference: { spaceId: '' } } },
         { id: 't1', type: 'text', components: { text: { value: 'di.iiii' } } },
         { id: 't2', type: 'text', components: { text: { value: 'a link while it runs,\na file when it ends' } } },
-        { id: 'heart', type: 'model', components: { media: { assetId: 'h' } } }
+        { id: 'heart', type: 'model', components: { media: { assetId: 'h' }, transform: { rotation: [0, 1, 0] } } },
+        { id: 'heart-again', type: 'model', components: { media: { assetId: 'h' } } },
+        { id: 'cone', type: 'cone', components: {} }
     ]
 }
 const assets = new Map([
     ['a', { id: 'a', name: '2.webp', url: '/serverXR/api/projects/p/assets/a' }],
-    ['b', { id: 'b', name: '10.webp', url: '/serverXR/api/projects/p/assets/b' }]
+    ['b', { id: 'b', name: '10.webp', url: '/serverXR/api/projects/p/assets/b' }],
+    ['h', { id: 'h', name: 'Yeva skulpture (heart).stl', url: '/serverXR/api/projects/p/assets/h' }]
 ])
 
 describe('the new world switch', () => {
@@ -61,10 +66,17 @@ describe('worldFromDocument', () => {
         expect(world.words).toEqual({ title: 'di.iiii', line: 'a link while it runs, a file when it ends' })
     })
 
+    it('brings the room\'s 3D piece once, however many times it is placed, and no primitives', () => {
+        expect(world.pieces).toEqual([
+            { id: 'heart', url: '/serverXR/api/projects/p/assets/h', kind: 'stl', label: 'Yeva skulpture (heart)', rotation: [0, 1, 0] }
+        ])
+    })
+
     it('stands empty but whole for an empty document', () => {
         const empty = worldFromDocument({}, new Map(), [])
         expect(empty.works).toEqual([])
         expect(empty.doors).toEqual([])
+        expect(empty.pieces).toEqual([])
         expect(empty.words.title).toBe('di.iiii')
     })
 })
@@ -106,5 +118,20 @@ describe('where things stand', () => {
 
     it('stands further back from a work on a narrow screen', () => {
         expect(focusDistance(50, 390 / 844)).toBeGreaterThan(focusDistance(50, 1536 / 864))
+    })
+
+    it('lights a work only while it is whole on the screen, phone and desktop', () => {
+        for (const [aspect, compact] of [[390 / 844, true], [1536 / 864, false]]) {
+            const shift = litShift(50, aspect, compact)
+            // the nearest a lit work ever is: its index window starts at 2.9 m, moved by the shift
+            expect(2.9 + shift).toBeGreaterThanOrEqual(wholeFrom(50, aspect, compact))
+        }
+    })
+
+    it('keeps a phone\'s work whole on its screen from 5 m', () => {
+        const pose = workPose(1, true)
+        const halfView = 5 * Math.tan((50 * Math.PI) / 360) * (390 / 844)
+        const outer = Math.abs(pose.position[0]) + (pose.size / 2) * Math.cos(pose.rotationY)
+        expect(outer).toBeLessThan(halfView)
     })
 })
