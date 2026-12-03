@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+    doorsZ,
+    walkEnds,
     pieceTitle,
     doorLayout,
     doorViewDistance,
@@ -141,5 +143,19 @@ describe('pieceTitle', () => {
     it('keeps only the work\'s own word, never the name from the file (N8330)', () => {
         expect(pieceTitle('Yeva skulpture (heart)')).toBe('heart')
         expect(pieceTitle('Someone piece')).toBe('')
+    })
+})
+
+describe('walkEnds (N8336: the heart is the last one, not the first)', () => {
+    it('puts the heart after the last work, and the walker passes it before the doors', () => {
+        for (const view of [4.5, 6.4, 9.2]) {
+            const { pieceZ, zDoors, endZ } = walkEnds(76, true, view)
+            expect(pieceZ).toBeLessThan(workPose(75).position[2])
+            expect(zDoors).toBeLessThan(pieceZ)
+            expect(endZ).toBeLessThan(pieceZ)
+        }
+    })
+    it('without a piece the doors stay where they were', () => {
+        expect(walkEnds(76, false, 6).zDoors).toBe(doorsZ(76))
     })
 })

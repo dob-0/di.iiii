@@ -36,20 +36,20 @@ import { TROIKA_FONT_URL } from '../project/viewport/troikaFont.js'
 import WorldPost from './WorldPost.jsx'
 import {
     doorLayout,
-    doorsZ,
     doorViewDistance,
     focusDistance,
-    journeyEndZ,
     litShift,
     offsetForWork,
     pad2,
     START_Z,
     SPACING,
+    walkEnds,
     WORK_SIZE,
     workIndexAt,
     workPose,
     worldFromDocument
 } from './worldData.js'
+import { darkenPages } from './darkPages.js'
 import './world.css'
 
 // THE NEW WORLD (?world=new, 2026-12-02). One line forward through every work in the
@@ -152,6 +152,23 @@ const contentBox = (image) => {
     }
 }
 
+// The page with its white paper turned black and its text white (darkenPages).
+const darkPage = (image) => {
+    try {
+        const canvas = document.createElement('canvas')
+        canvas.width = image.width
+        canvas.height = image.height
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })
+        ctx.drawImage(image, 0, 0)
+        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height)
+        darkenPages(pixels.data, canvas.width, canvas.height)
+        ctx.putImageData(pixels, 0, 0)
+        return canvas
+    } catch {
+        return null
+    }
+}
+
 // A picture's texture exists only while the walker is near it: 76 pages of
 // 1500 × 1500 at once would hold ~900 MB of video memory.
 function useNearTexture(url, near) {
@@ -165,7 +182,15 @@ function useNearTexture(url, near) {
             if (!alive) { tex.dispose(); return }
             tex.colorSpace = SRGBColorSpace
             tex.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy())
-            tex.userData.box = contentBox(tex.image)
+            const box = contentBox(tex.image)
+            const dark = darkPage(tex.image)
+            if (dark) {
+                tex.dispose()
+                tex = new CanvasTexture(dark)
+                tex.colorSpace = SRGBColorSpace
+                tex.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy())
+            }
+            tex.userData.box = box
             loaded = tex
             setTexture(tex)
         }, undefined, () => {})
@@ -386,8 +411,7 @@ function Words({ words, reduced }) {
 }
 
 // The room's own 3D piece (the heart, from the document's model entity), the
-// first thing on the walk: alone on the line, under the words, lit white with a cyan rim.
-const PIECE_Z = -3.6
+// last thing on the walk (N8336): alone on the line after the last work, lit white with a cyan rim.
 // A near-black glossy body with a cyan rim (fresnel): it reads on black as an object.
 const makePieceMaterial = () => {
     const material = new MeshStandardMaterial({ color: '#0d0d10', roughness: 0.22, metalness: 0.35 })
@@ -402,7 +426,7 @@ const makePieceMaterial = () => {
     return material
 }
 
-function Piece({ piece, phone, reduced }) {
+function Piece({ piece, z, phone, reduced }) {
     const source = useLoader(STLLoader, piece.url)
     const height = phone ? 0.9 : 1.0
     const geometry = useMemo(() => {
@@ -426,7 +450,7 @@ function Piece({ piece, phone, reduced }) {
     const turn = useRef(null)
     useFrame(({ clock }) => { if (turn.current && !reduced) turn.current.rotation.y = Math.sin(clock.elapsedTime * 0.35) * 0.45 })
     return (
-        <group position={[0, 0.1, PIECE_Z]}>
+        <group position={[0, 0.1, z]}>
             <group ref={turn}>
                 <mesh geometry={geometry} material={material} raycast={() => null} />
             </group>
@@ -485,8 +509,7 @@ function Walk({ world, env, focus, setFocus, hoverWork, setHoverWork, hoverDoor,
     const count = world.works.length
     const layout = useMemo(() => doorLayout(world.doors.length, env.phone), [world.doors.length, env.phone])
     const viewDistance = doorViewDistance(layout, FOV, aspect)
-    const endZ = journeyEndZ(count, viewDistance)
-    const zDoors = doorsZ(count)
+    const { pieceZ, zDoors, endZ } = walkEnds(count, Boolean(world.pieces[0]), viewDistance)
     const doorCenterY = layout.tall / 2 + 0.45
     const edges = useMemo(() => new EdgesGeometry(new PlaneGeometry(WORK_SIZE, WORK_SIZE)), [])
     const [index, setIndex] = useState(0)
@@ -585,11 +608,11 @@ function Walk({ world, env, focus, setFocus, hoverWork, setHoverWork, hoverDoor,
     return (
         <>
             {!env.phone && <Floor endZ={zDoors - 10} />}
-            <PathLine endZ={zDoors} startZ={world.pieces[0] ? PIECE_Z - 0.9 : START_Z + 2} focused={focus !== null} />
+            <PathLine endZ={zDoors} startZ={START_Z + 2} focused={focus !== null} />
             <Words words={world.words} reduced={env.reduced} />
-            {world.pieces[0] && index < 3 && (
+            {world.pieces[0] && index >= count - 3 && (
                 <Suspense fallback={null}>
-                    <Piece piece={world.pieces[0]} phone={env.phone} reduced={env.reduced} />
+                    <Piece piece={world.pieces[0]} z={pieceZ} phone={env.phone} reduced={env.reduced} />
                 </Suspense>
             )}
             {world.works.map((work) => (Math.abs(work.index - index) <= reach + 2 ? (
@@ -663,7 +686,7 @@ export default function NewWorld() {
         if (!el) return
         const aspect = window.innerWidth / Math.max(1, window.innerHeight)
         const layout = doorLayout(world.doors.length, env.phone)
-        const endZ = journeyEndZ(world.works.length, doorViewDistance(layout, FOV, aspect))
+        const { endZ } = walkEnds(world.works.length, Boolean(world.pieces[0]), doorViewDistance(layout, FOV, aspect))
         const target = offsetForWork(i, world.works.length, endZ)
         focusRawRef.current = target
         el.scrollTop = target * (el.scrollHeight - el.clientHeight)

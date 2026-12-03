@@ -166,6 +166,19 @@ export const focusDistance = (fovDeg, aspect, size = WORK_SIZE) => {
 // The walk: scroll 0 stands before the words, scroll 1 before the doors.
 export const journeyEndZ = (workCount, viewDistance) => doorsZ(workCount) + viewDistance
 
+// The room's 3D piece (the heart) is the LAST thing on the walk (owner N8336, 12-03:
+// "make hearth the last one not he 1st"): one spacing after the last work, and the
+// doors far enough beyond it that the walker always passes it before the door view.
+export const walkEnds = (workCount, hasPiece, viewDistance) => {
+    if (!hasPiece) {
+        const zDoors = doorsZ(workCount)
+        return { pieceZ: null, zDoors, endZ: zDoors + viewDistance }
+    }
+    const pieceZ = FIRST_WORK_Z - workCount * SPACING
+    const zDoors = pieceZ - Math.max(8, viewDistance + 2)
+    return { pieceZ, zDoors, endZ: zDoors + viewDistance }
+}
+
 // Which work is nearest ahead of a walker standing at z.
 // A work is lit (full colour) only while it is whole on the screen. The walk's
 // index puts the current work 2.9 to 6.1 m ahead; the lit one is chosen further
@@ -195,3 +208,4 @@ export const offsetForWork = (index, workCount, endZ) => {
 }
 
 export const pad2 = (n) => String(n).padStart(2, '0')
+
