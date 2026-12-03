@@ -29,11 +29,17 @@
 .sw-nav button { padding: 6px 0; transition: color 0.18s; }
 .sw-nav button:hover { color: #fff; }
 
-.sw-enter { position: fixed; left: 50%; top: 46%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 26px; transition: opacity 0.18s; z-index: 4; }
+.sw-enter { position: fixed; left: 50%; top: 46%; transform: translate(-50%, -50%); display: grid; grid-template-columns: 1fr auto 1fr; grid-template-areas: "left mark right" ". rule ." ". down ."; align-items: center; justify-items: center; column-gap: clamp(24px, 5vw, 96px); row-gap: 22px; transition: opacity 0.18s; z-index: 4; }
 .sw-enter svg { width: clamp(72px, 8vw, 112px); height: auto; color: #fff; display: block; }
 .sw-enter svg .core { transition: fill 0.18s; }
-.sw-enter:hover svg .core, .sw-enter:focus-visible svg .core { fill: var(--di-cyan); }
-.sw-enter .rule { width: 1px; height: 48px; background: var(--sw-line); }
+.sw-mark { grid-area: mark; }
+.sw-mark:hover svg .core, .sw-mark:focus-visible svg .core { fill: var(--di-cyan); }
+.sw-enter .rule { grid-area: rule; width: 1px; height: 40px; background: var(--sw-line); }
+.sw .sw-path { color: rgba(255, 255, 255, 0.82); font-size: clamp(12px, 0.85vw, 16px); padding: 10px 0; white-space: nowrap; transition: color 0.18s; }
+.sw .sw-path:hover { color: #fff; }
+.sw-path.left { grid-area: left; justify-self: end; }
+.sw-path.right { grid-area: right; justify-self: start; }
+.sw-path.down { grid-area: down; }
 
 .sw-cap { position: fixed; width: var(--sw-cap); transition: opacity 0.18s; z-index: 4; }
 .sw-cap .eyebrow { color: var(--sw-dim); }
@@ -74,6 +80,12 @@
 .sw-index li button:hover { background-color: rgba(77, 249, 255, 0.06); }
 .sw-index .thumb { display: block; position: relative; width: 100%; aspect-ratio: 3 / 2; overflow: hidden; margin-bottom: 14px; background: #0a0a0a; }
 .sw-index .thumb img { position: absolute; max-width: none; }
+.sw-make ol { grid-template-columns: repeat(3, 1fr); }
+.sw-make li a { display: block; padding: 20px 16px; height: 100%; transition: background-color 0.18s; }
+.sw-make li a:hover { background-color: rgba(77, 249, 255, 0.06); }
+.sw-make .line { display: block; margin-top: 10px; color: var(--sw-dim); font-size: 15px; line-height: 1.5; }
+.sw-foot button { color: inherit; transition: color 0.18s; }
+.sw-foot button:hover { color: #fff; }
 .sw-index li b { display: block; font-weight: 700; font-size: 20px; letter-spacing: -0.02em; margin-top: 8px; }
 .sw-index .k { color: var(--sw-dim); }
 .sw-view .frame { position: absolute; left: var(--sw-m); right: var(--sw-m); top: 72px; bottom: 64px; overflow: hidden; }
@@ -91,6 +103,7 @@
     .sw-doors-head h2 { font-size: 28px; }
     .sw .sw-door { height: auto; min-height: 0; padding: 14px 16px; }
     .sw-nav { gap: 18px; }
+    .sw-make ol { grid-template-columns: 1fr; }
     .sw-foot span:first-child { display: none; }
     .sw-foot .count { display: none; } /* the words already carry the number */
 }

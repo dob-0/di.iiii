@@ -5,6 +5,15 @@ import checked from './startWorks.json'
 import { cutSize, justify, place, shownPhotos, stage, startWorks } from './startData.js'
 import './start.css'
 
+const PATH_KEY = 'di.path'
+// The make path's ways in, fastest first.
+const MAKE = [
+    { kind: 'In the browser', title: 'Open the studio', line: 'Start a project now. Nothing to install.', href: '/studio' },
+    { kind: 'On your machine', title: 'Install di.iiii', line: 'One line. Your work lives on your disk and runs with no internet.', href: '/wiki#di-cli-local' },
+    { kind: 'Signed in', title: 'Your spaces', line: 'Pick up where you left off.', href: '/spaces' }
+]
+const STOP_KEY = 'di.path.story'
+
 // The start walk (?world=start; owner N8345 "where u touch the di and your path is starting in to
 // tech", N8347 "diiii.xyz its the home ... next to other spaces", N8350 brand fonts and a composed
 // space, N8358 "yes better" to sketch 3). The page scrolls natively and snaps one work per screen;
@@ -64,6 +73,8 @@ export default function StartWalk() {
     const [cur, setCur] = useState(0)
     const [indexOpen, setIndexOpen] = useState(false)
     const [view, setView] = useState(null) // { work, j }
+    const [makeOpen, setMakeOpen] = useState(false)
+    const dialog = Boolean(indexOpen || view || makeOpen)
     const [pageSizes, setPageSizes] = useState({}) // the same page sizes, for what renders
     const [viewport, setViewport] = useState(() => ({ W: window.innerWidth, H: window.innerHeight }))
 
@@ -210,11 +221,36 @@ export default function StartWalk() {
         scroller?.scrollTo({ top: stop * scroller.clientHeight, behavior: reduced ? 'auto' : 'smooth' })
     }, [])
 
+    // diiii.xyz is a crossroads (owner N8367/N8368, 12-04): at the mark you pick a path — the story
+    // (the works, for a first visit), the spaces, or make (start, install, work). The path taken is
+    // remembered, so a returning visitor opens where they went last time.
+    const choose = useCallback((path, stop) => {
+        try { localStorage.setItem(PATH_KEY, path) } catch { /* private mode: nothing remembered */ }
+        if (path === 'make') setMakeOpen(true)
+        else if (path === 'spaces') scrollEl.current?.scrollTo({ top: stop * scrollEl.current.clientHeight, behavior: 'auto' }) // the fast way: no flight through every work
+        else go(stop)
+    }, [go])
+    const restored = useRef(false)
+    useEffect(() => {
+        if (restored.current || !N) return
+        restored.current = true
+        let path = null, stop = 0
+        try { path = localStorage.getItem(PATH_KEY); stop = Number(localStorage.getItem(STOP_KEY)) || 0 } catch { /* nothing remembered */ }
+        const jump = (to) => scrollEl.current?.scrollTo({ top: to * scrollEl.current.clientHeight, behavior: 'auto' })
+        if (path === 'spaces') jump(N + 1)
+        else if (path === 'story' && stop > 1 && stop <= N) jump(stop)
+        else if (path === 'make') setMakeOpen(true)
+    }, [N])
+    useEffect(() => {
+        if (cur < 1 || cur > N) return
+        try { if (localStorage.getItem(PATH_KEY) === 'story') localStorage.setItem(STOP_KEY, String(cur)) } catch { /* nothing remembered */ }
+    }, [cur, N])
+
     // A dialog takes focus and gives it back to what opened it (or to the walk, on first load).
     const closeRef = useRef(null)
     const opener = useRef(null)
     useEffect(() => {
-        if (indexOpen || view) {
+        if (dialog) {
             // Safari does not focus a button on click: then the walk itself takes focus back.
             if (!opener.current) opener.current = document.activeElement === document.body ? scrollEl.current : document.activeElement
             closeRef.current?.focus()
@@ -223,10 +259,10 @@ export default function StartWalk() {
         const back = opener.current?.isConnected ? opener.current : scrollEl.current
         opener.current = null
         back?.focus({ preventScroll: true })
-    }, [indexOpen, view])
+    }, [dialog])
     useEffect(() => {
         const onKey = (event) => {
-            if (event.key === 'Tab' && (indexOpen || view)) {
+            if (event.key === 'Tab' && dialog) {
                 // The open dialog keeps focus inside it, wrapping at both ends (WAI-ARIA modal dialog pattern).
                 const all = [...(scrollEl.current?.querySelectorAll('.sw-over button, .sw-over a[href]') || [])]
                 if (!all.length) return
@@ -239,9 +275,10 @@ export default function StartWalk() {
             if (event.key === 'Escape') {
                 setIndexOpen(false)
                 setView(null)
+                setMakeOpen(false)
                 return
             }
-            if (!indexOpen && !view && !event.altKey && !event.ctrlKey && !event.metaKey) {
+            if (!dialog && !event.altKey && !event.ctrlKey && !event.metaKey) {
                 const onControl = event.target?.closest?.('button, a, input, textarea')
                 const stop = live.current.cur < 0 ? 0 : live.current.cur
                 const steps = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1, ' ': event.shiftKey ? -1 : 1 }
@@ -261,7 +298,7 @@ export default function StartWalk() {
         }
         window.addEventListener('keydown', onKey)
         return () => window.removeEventListener('keydown', onKey)
-    }, [view, works, indexOpen, N, go])
+    }, [view, works, dialog, N, go])
 
     const current = works[cur - 1]
     const dots = []
@@ -271,7 +308,7 @@ export default function StartWalk() {
         <div className="sw" ref={scrollEl} tabIndex={-1}>
             {Array.from({ length: N + 2 }, (_, i) => <div key={i} className="sw-snap" />)}
 
-            <div className="sw-walk" inert={indexOpen || view ? '' : undefined}>
+            <div className="sw-walk" inert={dialog ? '' : undefined}>
             <div className="sw-stage">
                 <div className="sw-world" ref={worldEl}>
                     {dots.map((z, i) => (
@@ -299,11 +336,13 @@ export default function StartWalk() {
                 </nav>
             </header>
 
-            <button className="sw-enter" ref={enterEl} onClick={() => go(1)} aria-label="Enter">
-                <Mark />
+            <nav className="sw-enter" ref={enterEl} aria-label="Pick a path">
+                <button className="sw-path left sw-mono" onClick={() => choose('spaces', N + 1)}><span aria-hidden="true">← </span>Spaces</button>
+                <button className="sw-mark" onClick={() => choose('story', 1)} aria-label="The story — walk the works"><Mark /></button>
+                <button className="sw-path right sw-mono" onClick={() => choose('make', 0)}>Make<span aria-hidden="true"> →</span></button>
                 <span className="rule" />
-                <span className="sw-mono">Enter</span>
-            </button>
+                <button className="sw-path down sw-mono" onClick={() => choose('story', 1)}>The story<span aria-hidden="true"> ↓</span></button>
+            </nav>
 
             <div className="sw-cap" ref={capEl} style={{ opacity: 0 }}>
                 {current && (
@@ -337,10 +376,34 @@ export default function StartWalk() {
 
             <div className="sw-foot sw-mono">
                 <span>diiii.xyz</span>
-                <span className={cur > 0 && cur <= N && !error ? 'count' : undefined}>{error ? 'the works did not load — reload' : cur === 0 ? 'Scroll ↓' : cur === N + 1 ? '↑ start' : `${pad(cur)} / ${pad(N)}`}</span>
+                <span className={cur > 0 && cur <= N && !error ? 'count' : undefined}>{error ? 'the works did not load — reload' : cur === 0 ? 'Scroll ↓' : cur === N + 1 ? <button className="sw-mono" onClick={() => go(0)}>↺ back to the di</button> : `${pad(cur)} / ${pad(N)}`}</span>
             </div>
             <div className="sw-bar"><i ref={barEl} /></div>
             </div>
+
+            {makeOpen && (
+                <div className="sw-over sw-index sw-make" role="dialog" aria-modal="true" aria-label="Make">
+                    <div className="bar">
+                        <button className="sw-word" onClick={() => { setMakeOpen(false); go(0) }} aria-label="di.iiii, back to the start">di<i>.</i>iiii</button>
+                        <button ref={closeRef} className="close sw-mono" onClick={() => setMakeOpen(false)}>Close<span className="esc"> · Esc</span></button>
+                    </div>
+                    <div className="inner">
+                        <div className="sw-mono k">Make</div>
+                        <h2>start working</h2>
+                        <ol>
+                            {MAKE.map((way) => (
+                                <li key={way.href}>
+                                    <a href={way.href}>
+                                        <span className="sw-mono k">{way.kind}</span>
+                                        <b>{way.title}</b>
+                                        <span className="line">{way.line}</span>
+                                    </a>
+                                </li>
+                            ))}
+                        </ol>
+                    </div>
+                </div>
+            )}
 
             {indexOpen && (
                 <div className="sw-over sw-index" role="dialog" aria-modal="true" aria-label="Index">

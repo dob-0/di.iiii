@@ -17,7 +17,7 @@ import StartWalk from './StartWalk.jsx'
 describe('the start walk', () => {
     it('opens on the mark, with one screen per work plus the start and the spaces', () => {
         const { container } = render(<StartWalk />)
-        expect(screen.getByRole('button', { name: 'Enter' })).toBeTruthy()
+        expect(screen.getByRole('button', { name: 'The story — walk the works' })).toBeTruthy()
         expect(container.querySelectorAll('.sw-snap')).toHaveLength(checked.works.length + 2)
     })
 
@@ -58,5 +58,31 @@ describe('the start walk', () => {
     it('the hidden spaces are out of the tab order until the walk reaches them', () => {
         const { container } = render(<StartWalk />)
         expect(container.querySelector('.sw-doors').hasAttribute('inert')).toBe(true)
+    })
+})
+
+describe('the crossroads at the mark (owner N8367/N8368)', () => {
+    it('offers three paths: the story, the spaces and make', () => {
+        render(<StartWalk />)
+        const paths = screen.getByRole('navigation', { name: 'Pick a path' })
+        for (const name of [/Spaces/, /The story/, /Make/]) expect(within(paths).getAllByRole('button', { name }).length).toBeGreaterThan(0)
+    })
+
+    it('make opens the ways to start working, and remembers the path', () => {
+        localStorage.clear()
+        render(<StartWalk />)
+        fireEvent.click(within(screen.getByRole('navigation', { name: 'Pick a path' })).getByRole('button', { name: /^Make/ }))
+        const dialog = screen.getByRole('dialog', { name: 'Make' })
+        expect(within(dialog).getByRole('link', { name: /Open the studio/ }).getAttribute('href')).toBe('/studio')
+        expect(within(dialog).getByRole('link', { name: /Install di.iiii/ }).getAttribute('href')).toBe('/wiki#di-cli-local')
+        expect(localStorage.getItem('di.path')).toBe('make')
+        localStorage.clear()
+    })
+
+    it('a returning artist opens on the make path', () => {
+        localStorage.setItem('di.path', 'make')
+        render(<StartWalk />)
+        expect(screen.getByRole('dialog', { name: 'Make' })).toBeTruthy()
+        localStorage.clear()
     })
 })
