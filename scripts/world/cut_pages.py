@@ -31,6 +31,9 @@ HAND = {
     '6e3b462dc7cb81aed965087f3d8eb1a4dcf39857bb2518d3afc2802e52ac0e3b': [[0, 0, 748, 441], [0, 441, 748, 1500], [748, 0, 1144, 1500], [1145, 0, 1500, 1500]],  # di.ex: no_map
     '6aeda3fc4e9471b490afaa10afcee65b6ade25907163c3f43e7f5811e3395d4f': [[0, 0, 1500, 691], [0, 695, 749, 1500], [750, 695, 1500, 1500]],  # echo/4, two photos side by side below
     '33a060eeebf038d47779ed69cb261db8ae4eb0c41650f1fa179a7bf99e815583': [[0, 242, 1500, 1500]],  # echo/4, one photo across a dark pillar (the seam test splits it)
+    '0968325f0e4044c826b99ac3c04b5e59a49195919fd0f9d61c703fdbd0346daa': [[1036, 0, 1396, 310], [1036, 310, 1396, 676], [1036, 677, 1396, 1030], [1036, 1034, 1396, 1411]],  # Yokozo: crowd and figure were one tile
+    'fe87c525ef3573f4b9d466a877f5d1af19afe8061783c2ea9089da196067679a': [[6, 254, 1034, 1244], [1178, 254, 1500, 1244]],  # Yokozo: the shelf photo was cut in two and its left part missed
+    '315560de08d1e50762f027244b334968be9a901cb05220c6718df92534078e1a': [[225, 0, 746, 606], [746, 0, 1270, 606], [225, 607, 1270, 1034], [230, 1152, 574, 1500], [574, 1152, 920, 1500], [920, 1152, 1274, 1500]],  # Yokozo: the seam is at 606, not 588
 }
 def regions(a):
     h, w, _ = a.shape

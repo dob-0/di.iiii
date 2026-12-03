@@ -115,18 +115,18 @@ export function stage(W, H) {
     const frame = phone
         ? { w: W - 2 * margin, h: H - 76 - 56 - CAPTION_ROOM - 24 }
         : { w: W - 2 * margin - caption - gutter, h: H - 2 * DESK_EDGE } // all the height between the header and the foot
-    return { phone, margin, caption, gutter, frame, gap: phone ? 8 : 16, maxRows: phone ? 4 : 3, minSide: Math.max(48, 0.08 * frame.w) }
+    return { phone, margin, caption, gutter, frame, gap: phone ? 8 : 16, maxRows: phone ? MAX_PHOTOS : 3, minSide: Math.max(48, 0.08 * frame.w) }
 }
 
 // Where the group stands. Desk: words and photos are one block, the words' foot on the photos' foot,
 // one gutter between them. A block that fills the room sits on the margins; a narrower one (tall
 // photos, or photos held to their own pixels on a big screen) is centred, so what is left over is
-// shared equally at both sides instead of piling up on one. Phone: photos above the words.
+// shared equally at both sides instead of piling up on one. Phone: photos above the words, centred.
 // Returns the photos' top left and the caption's place.
 export function place(W, H, s, group) {
     if (s.phone) {
         const top = Math.max(76, 76 + (H - 76 - 56 - (group.height + 24 + CAPTION_ROOM)) / 2)
-        return { left: s.margin, top, caption: { left: s.margin, top: top + group.height + 24 } }
+        return { left: (W - group.width) / 2, top, caption: { left: s.margin, top: top + group.height + 24 } }
     }
     const block = s.caption + s.gutter + group.width
     const left = Math.max(s.margin, (W - block) / 2)

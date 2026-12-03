@@ -114,3 +114,16 @@ describe('the stage', () => {
         expect(cutSize([0, 0, 0.5, 0.25], { w: 1500, h: 1500 })).toEqual({ ratio: 2, pixels: 750 })
     })
 })
+
+describe('the phone (fourth review)', () => {
+    const s = stage(390, 844)
+    it('centres the photos, so no empty band is left on one side', () => {
+        const at = place(390, 844, s, { width: 300, height: 400 })
+        expect(at.left).toBeCloseTo(45)
+    })
+    it('stacks wide photos one per row instead of a row of slivers', () => {
+        const wide = Array.from({ length: 6 }, () => ({ ratio: 4, pixels: 1400 }))
+        const g = justify(wide, s.frame, s.gap, s.maxRows, s.minSide)
+        expect(Math.min(...g.items.map((i) => i.h))).toBeGreaterThanOrEqual(s.minSide)
+    })
+})
