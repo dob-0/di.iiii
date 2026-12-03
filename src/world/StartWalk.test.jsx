@@ -8,7 +8,15 @@ const pages = checked.works.flatMap((work, i) => [
     { id: `p${i}b`, assetId: `after-${i}`, url: `/a/after-${i}`, name: `${i * 2 + 1}.webp`, index: i * 2 + 1 }
 ])
 vi.mock('./useRoomWorld.js', () => ({
-    default: () => ({ world: { works: pages, doors: [{ id: 'd1', spaceId: 'br_id_ge', label: 'br_id_ge', href: '/br_id_ge' }], pieces: [], words: {} }, error: false })
+    // the first work's space is public, renamed in the spaces page; the second's is private
+    default: () => ({
+        world: { works: pages, doors: [], pieces: [], words: {} },
+        spaces: [
+            { id: 'di-ex-no-map', label: 'no_map, renamed', blurb: 'the line from the space', isPublic: true },
+            { id: 'bisetka', label: 'bisetka', isPublic: false }
+        ],
+        error: false
+    })
 }))
 window.matchMedia = window.matchMedia || (() => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
 
@@ -17,7 +25,7 @@ import StartWalk from './StartWalk.jsx'
 describe('the start walk', () => {
     it('opens on the mark, with one screen per work plus the start and the spaces', () => {
         const { container } = render(<StartWalk />)
-        expect(screen.getByRole('button', { name: 'The story — walk the works' })).toBeTruthy()
+        expect(screen.getByRole('button', { name: 'di.iiii — walk the spaces' })).toBeTruthy()
         expect(container.querySelectorAll('.sw-snap')).toHaveLength(checked.works.length + 2)
     })
 
@@ -25,20 +33,28 @@ describe('the start walk', () => {
         render(<StartWalk />)
         fireEvent.click(screen.getByRole('button', { name: 'Index' }))
         const dialog = screen.getByRole('dialog', { name: 'Index' })
-        for (const work of checked.works) expect(within(dialog).getByText(work.title)).toBeTruthy()
+        for (const work of checked.works.slice(1)) expect(within(dialog).getByText(work.title)).toBeTruthy()
         fireEvent.keyDown(window, { key: 'Escape' })
         expect(screen.queryByRole('dialog', { name: 'Index' })).toBeNull()
     })
 
-    it('the spaces end in the room\'s doors with the home among them', () => {
+    it('a work is its space: the name and line come from the space, and a public space can be walked into', () => {
         render(<StartWalk />)
-        expect(screen.getByRole('link', { name: /br_id_ge/ }).getAttribute('href')).toBe('/br_id_ge')
-        expect(screen.getByText('You are here')).toBeTruthy()
+        fireEvent.click(screen.getByRole('button', { name: 'Index' }))
+        expect(within(screen.getByRole('dialog', { name: 'Index' })).getByText('no_map, renamed')).toBeTruthy()
+    })
+
+    it('the end leads back to the mark and to all the spaces, with no second list of them', () => {
+        const { container } = render(<StartWalk />)
+        const end = container.querySelector('.sw-end')
+        expect(within(end).getByRole('button', { name: /back to the di/ })).toBeTruthy()
+        expect(within(end).getByRole('link', { name: /All spaces/ }).getAttribute('href')).toBe('/spaces')
+        expect(container.querySelectorAll('.sw-door')).toHaveLength(0)
     })
 
     it('a photo opens on its own and steps through all photos of its work', () => {
         render(<StartWalk />)
-        fireEvent.click(screen.getByRole('button', { name: `${checked.works[0].title}, photo 1` }))
+        fireEvent.click(screen.getByRole('button', { name: 'no_map, renamed, photo 1' }))
         const dialog = screen.getByRole('dialog', { name: new RegExp(`photo 1 of`) })
         fireEvent.click(within(dialog).getByRole('button', { name: 'Next →' }))
         expect(screen.getByRole('dialog', { name: /photo 2 of/ })).toBeTruthy()
@@ -62,10 +78,12 @@ describe('the start walk', () => {
 })
 
 describe('the crossroads at the mark (owner N8367/N8368)', () => {
-    it('offers three paths: the story, the spaces and make', () => {
+    it('offers two ways (owner N8371: the story and the spaces are one): walk the spaces, or make', () => {
         render(<StartWalk />)
         const paths = screen.getByRole('navigation', { name: 'Pick a path' })
-        for (const name of [/Spaces/, /The story/, /Make/]) expect(within(paths).getAllByRole('button', { name }).length).toBeGreaterThan(0)
+        expect(within(paths).getAllByRole('button', { name: /walk the spaces/i })).toHaveLength(2)
+        expect(within(paths).getByRole('button', { name: /^Make/ })).toBeTruthy()
+        expect(within(paths).queryByRole('button', { name: /^Spaces|The story/ })).toBeNull()
     })
 
     it('make opens the ways to start working, and remembers the path', () => {

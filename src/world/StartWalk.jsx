@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useRoomWorld from './useRoomWorld.js'
 import cuts from './pageCuts.json'
 import checked from './startWorks.json'
-import { cutSize, justify, place, shownPhotos, stage, startWorks } from './startData.js'
+import links from './storySpaces.json'
+import { cutSize, justify, linkSpaces, place, shownPhotos, stage, startWorks } from './startData.js'
+import { portalHref } from '../project/viewport/portalHref.js'
 import { buildJamPublicPath } from '../project/routing/jamRouting.js'
 import './start.css'
 
@@ -62,14 +64,9 @@ const SQUARE = { w: 1, h: 1 }
 const ratioOf = (photo, page = SQUARE) => cutSize(photo.box, page).ratio
 
 export default function StartWalk() {
-    const { world, error } = useRoomWorld()
-    const works = useMemo(() => startWorks(world, cuts, checked.works), [world])
+    const { world, spaces, error } = useRoomWorld()
+    const works = useMemo(() => linkSpaces(startWorks(world, cuts, checked.works), links.works, spaces, (id) => portalHref(id)), [world, spaces])
     const shown = useMemo(() => works.map((work) => shownPhotos(work.photos, area)), [works])
-    const doors = useMemo(() => {
-        const list = (world?.doors || []).map((door) => ({ ...door, here: false }))
-        list.splice(Math.floor(list.length / 2), 0, { id: 'here', label: 'di.iiii', here: true })
-        return list
-    }, [world])
     const N = works.length
 
     const [cur, setCur] = useState(0)
@@ -229,7 +226,6 @@ export default function StartWalk() {
     const choose = useCallback((path, stop) => {
         try { localStorage.setItem(PATH_KEY, path) } catch { /* private mode: nothing remembered */ }
         if (path === 'make') setMakeOpen(true)
-        else if (path === 'spaces') scrollEl.current?.scrollTo({ top: stop * scrollEl.current.clientHeight, behavior: 'auto' }) // the fast way: no flight through every work
         else go(stop)
     }, [go])
     const install = useMemo(() => (isWindows() ? INSTALL.windows : INSTALL.unix), [])
@@ -244,8 +240,7 @@ export default function StartWalk() {
         let path = null, stop = 0
         try { path = localStorage.getItem(PATH_KEY); stop = Number(localStorage.getItem(STOP_KEY)) || 0 } catch { /* nothing remembered */ }
         const jump = (to) => scrollEl.current?.scrollTo({ top: to * scrollEl.current.clientHeight, behavior: 'auto' })
-        if (path === 'spaces') jump(N + 1)
-        else if (path === 'story' && stop > 1 && stop <= N) jump(stop)
+        if (path === 'story' && stop > 1 && stop <= N) jump(stop)
         else if (path === 'make') setMakeOpen(true)
     }, [N])
     useEffect(() => {
@@ -339,16 +334,13 @@ export default function StartWalk() {
                 <button className="sw-word" onClick={() => go(0)} aria-label="di.iiii, back to the start">di<i>.</i>iiii</button>
                 <nav className="sw-nav sw-mono">
                     <button onClick={() => setIndexOpen(true)}>Index</button>
-                    <button onClick={() => choose('spaces', N + 1)}>Spaces</button>
                 </nav>
             </header>
 
             <nav className="sw-enter" ref={enterEl} aria-label="Pick a path">
-                <button className="sw-path left sw-mono" onClick={() => choose('spaces', N + 1)}><span aria-hidden="true">← </span>Spaces</button>
-                <button className="sw-mark" onClick={() => choose('story', 1)} aria-label="The story — walk the works"><Mark /></button>
+                <button className="sw-path left sw-mono" onClick={() => choose('story', 1)}>Walk the spaces<span aria-hidden="true"> ↓</span></button>
+                <button className="sw-mark" onClick={() => choose('story', 1)} aria-label="di.iiii — walk the spaces"><Mark /></button>
                 <button className="sw-path right sw-mono" onClick={() => choose('make', 0)}>Make<span aria-hidden="true"> →</span></button>
-                <span className="rule" />
-                <button className="sw-path down sw-mono" onClick={() => choose('story', 1)}>The story<span aria-hidden="true"> ↓</span></button>
             </nav>
 
             <div className="sw-cap" ref={capEl} style={{ opacity: 0 }}>
@@ -359,27 +351,18 @@ export default function StartWalk() {
                         </div>
                         <h1 style={{ '--len': Math.max(...current.title.split(/\s+/).map((word) => word.length)) }}>{current.title}</h1>
                         <p>{current.line}</p>
+                        {current.href && <a className="sw-in sw-mono" href={current.href}>Walk in<span aria-hidden="true"> →</span></a>}
                     </>
                 )}
             </div>
 
-            <div className="sw-doors" ref={doorsEl} inert="" style={{ opacity: 0, pointerEvents: 'none', '--sw-cols': Math.min(5, doors.length) }}>
-                <div className="sw-doors-head">
-                    <div className="sw-mono">Spaces</div>
-                    <h2>the home is one of them</h2>
+            <div className="sw-doors sw-end" ref={doorsEl} inert="" style={{ opacity: 0, pointerEvents: 'none' }}>
+                <div className="sw-mono">{N} spaces</div>
+                <h2>the end is the start</h2>
+                <div className="ways">
                     <button className="sw-back sw-mono" onClick={() => go(0)}>↺ back to the di</button>
+                    <a className="sw-back sw-mono" href={portalHref('spaces')}>All spaces<span aria-hidden="true"> →</span></a>
                 </div>
-                {doors.map((door) => door.here ? (
-                    <button key="here" className="sw-door here" onClick={() => go(0)}>
-                        <span className="top"><span className="sw-mono">You are here</span><Mark core={false} /></span>
-                        <span className="name">{door.label}</span>
-                    </button>
-                ) : (
-                    <a key={door.id} className="sw-door" href={door.href}>
-                        <span className="top"><span className="sw-mono">Space</span><span className="sw-mono" aria-hidden="true">↗</span></span>
-                        <span className="name">{door.label}</span>
-                    </a>
-                ))}
             </div>
 
             <div className="sw-foot sw-mono">

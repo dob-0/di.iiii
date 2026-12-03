@@ -20,8 +20,8 @@ export default function useRoomWorld() {
             const response = await getProjectDocument(home.publishedProjectId)
             const doc = response?.document || response || {}
             const world = worldFromDocument(doc, buildAssetMap(doc, home.publishedProjectId), spaces)
-            if (!cancelled) setState({ world, error: false })
-        })().catch(() => { if (!cancelled) setState({ world: null, error: true }) })
+            if (!cancelled) setState({ world, spaces, error: false })
+        })().catch(() => { if (!cancelled) setState({ world: null, spaces: [], error: true }) })
         return () => { cancelled = true }
     }, [])
     return state

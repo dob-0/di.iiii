@@ -22,7 +22,7 @@ export function startWorks(world, cuts = {}, list = []) {
         const work = works[works.length - 1]
         if (!work) continue // pages before the first work: the studio's own pages, not works
         const boxes = Object.prototype.hasOwnProperty.call(cuts, page.assetId) ? cuts[page.assetId] : [[0, 0, 1, 1]]
-        for (const box of boxes) work.photos.push({ key: `${page.id}:${box.join(',')}`, url: page.url, box })
+        for (const box of boxes) work.photos.push({ key: `${page.id}:${box.join(',')}`, url: page.url, assetId: page.assetId, box })
     }
     return works
         .filter((work) => work.photos.length)
@@ -31,6 +31,27 @@ export function startWorks(world, cuts = {}, list = []) {
             index,
             photos: work.photos.map((photo, j) => ({ ...photo, depth: DEPTHS[j % DEPTHS.length] }))
         }))
+}
+
+// A story and a space are one thing (owner N8371/N8372, 12-04): each work is a space (storySpaces.json,
+// written by scripts/world/works-to-spaces.mjs). The space gives the work its name and line (so changing them in
+// the spaces page changes the walk), its own copy of the photos, and the way in when the space is public.
+// links: [{ title, space, project?, pages? }]. spaces: the spaces this visitor can see. hrefOf(spaceId) -> address.
+export function linkSpaces(works, links = [], spaces = [], hrefOf = (id) => `/${id}`) {
+    const byTitle = new Map(links.map((link) => [link.title, link]))
+    const byId = new Map((spaces || []).map((space) => [space.id, space]))
+    return works.map((work) => {
+        const link = byTitle.get(work.title)
+        const space = link && byId.get(link.space)
+        if (!space) return work
+        const photos = link.project
+            ? work.photos.map((photo) => {
+                const id = link.pages?.[photo.assetId]
+                return id ? { ...photo, url: photo.url.replace(/\/api\/projects\/[^/]+\/assets\/[^/?#]+/, `/api/projects/${link.project}/assets/${id}`) } : photo
+            })
+            : work.photos
+        return { ...work, title: space.label || work.title, line: space.blurb || work.line, space: space.id, href: space.isPublic === false ? null : hrefOf(space.id), photos }
+    })
 }
 
 // The photos a work shows at its stop: the biggest ones, kept in page order. The rest are a

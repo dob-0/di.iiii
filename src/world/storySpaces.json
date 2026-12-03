@@ -1,0 +1,215 @@
+{
+  "_about": "Each work of the start walk and its space (scripts/world/works-to-spaces.mjs). pages: the home room's page id -> its id in the space.",
+  "works": [
+    {
+      "title": "di.ex: no_map",
+      "space": "di-ex-no-map",
+      "project": "di-ex-no-map-story",
+      "pages": {
+        "b82b67470610ba6cc3b928fbd55293313763b4d1d4a1d08a207ee85282604c12": "728177990ed857ce3350ad765cbe06747e98cc131894872d3ae6725ecf2b7515",
+        "6e3b462dc7cb81aed965087f3d8eb1a4dcf39857bb2518d3afc2802e52ac0e3b": "9c7477c154449e6fdfbfc033fd36876bccf7b54236b39671b57a170729314b76",
+        "90d594850e2b9cda5588db1793056d42359661826e2755968e1f6fa609d0539a": "0ad6dacea1fe92ae67bddd53e211ace0b52c10f798c99a55f5888221114ec84f"
+      }
+    },
+    {
+      "title": "bisetka",
+      "space": "bisetka",
+      "project": "bisetka-story",
+      "pages": {
+        "1a6ed4f7c6a0d650d0ef4bb9ace5795d13e74987c2dce0289656900518a79e44": "102966a35779eeef4567afee4dbf6632f0775161ff0bb7f796f7215f00d7c4e7",
+        "09cff9edec9170cde64ea0d9d45b7dc02e39842ddbf5fac17a198dd8dc47b668": "0bef66b25d7d1276194d65d7641f2a7cba8a366a72b7e0dda91da9c279525a2f",
+        "86db94bf29deb6812782d8abb710481096f74a86d3eb231cb3af8e650bdab51b": "881ded6c2c440cd843df3a66a7ba417dbf3a00cbb011755b771ef3ee54359758",
+        "b859c7888efba85a729ecb7ea2bd12d7327bab030ddcdf16a096827bb812fdbe": "f38b5e9f126c4a7c38b81b7d000e02497219fbc436256ead1ac88fc046edd932"
+      }
+    },
+    {
+      "title": "bisetka v:2 talk_place",
+      "space": "bisetka-v-2-talk-place",
+      "project": "bisetka-v-2-talk-place-story",
+      "pages": {
+        "08ff7dde95ed6c5bb31c18da447606c11fd9f323f892dfd8e634ad38341c1020": "52717456ec7e63a19d51ed95db9a2b9f99122e2481acfbe1c0b258623d27c81f",
+        "f0f62976055a1ab5af4683e5605f639c7a98af5e7b9eb55c008bf5cff2553170": "9a118a04a5f93c913eb982ab24314b662e5a8d4f9c8a0a887ee9c1f8fa5f3d43",
+        "3d654f5422ea04acd54d742bb0cd58ce818351d6c583db2cf645c92dcfba6f50": "3948ea9d8d7996ac329fe9b94da25ac540dce66dbef9a04232ed1d6bbd56a33a",
+        "b4eb575e49bb61b2c93bd89443ef211cd12ff309fc89143ff4865e2607b8c862": "3504d1513237e12f73872738100bb08124c770dced42e8d3ee26e1e397083a14"
+      }
+    },
+    {
+      "title": "9enerat0r",
+      "space": "9enerat0r",
+      "project": "9enerat0r-story",
+      "pages": {
+        "8af04a061f027915eaa8c69c6d729731ad492a669c2c63294b994de71fdd5869": "a6d81d0885e1d5764aff0e8670906ee21851df6affb0903ddeaf593e73cff529",
+        "d880fe6a1a4847fe7455f2c650875ab169dd849f8569b76386d8cec112882a9e": "49867f9d0dcc8f94a62ac5ff63a7cb2af499e59884afb84f2fb7359e52b049fa"
+      }
+    },
+    {
+      "title": "recordAR",
+      "space": "platform-recordar",
+      "existing": true
+    },
+    {
+      "title": "OUT",
+      "space": "out",
+      "project": "out-story",
+      "pages": {
+        "f618f41b27890b4508b655dcb414aa32da16114f85c6ace9337e6aabddea42f2": "17c35eb31243946269491c2ff47aa2475f02031aa942050f3c1b6880803bc804",
+        "cd105cec939dc3de998549957913bf03e479fa0dcb7aaf22d8c7c73d8599a773": "d5661bef8a6e9e203546e849481a9d68dc0d7716926a76acd2b6d2e4b907f1ce",
+        "e24a9771b7683abb4888403a4df4e8ea7f7c70ec13268b34257aaf1ac74e3266": "640226ea181c36707e18ca02785c001147a217d153c16186075c98ed224ca1a3"
+      }
+    },
+    {
+      "title": "hosq.co",
+      "space": "hosq",
+      "existing": true
+    },
+    {
+      "title": "hayfilm cluster",
+      "space": "hayfilm",
+      "existing": true
+    },
+    {
+      "title": "alter ego",
+      "space": "alter-ego",
+      "project": "alter-ego-story",
+      "pages": {
+        "2e55d1c6a2f1b00b1db9ad66b9490dbb00cbce9e3230ab36f5752b9b3e062f26": "e8bcf196db5e70578fcaea220ac55c7ba7a83ceed405128b0028da579c2f9b44",
+        "206b062e819c05741f625d5b0be666dca5bb9c280b2cfbe587ab77cd0fc9025f": "e34eb28d7b6a7a32d7ce6f10b61303432df2fe73cb68d410947b1e7edebe6efa",
+        "b27380f1f5881c374b288a1f35d5a933e3ff835f6358ef0e4b65babe04f1e1f9": "1890c96dc789ad038971f9664855497550543392874b72dc341fc3cb45bcdf04"
+      }
+    },
+    {
+      "title": "easy",
+      "space": "easy",
+      "project": "easy-story",
+      "pages": {
+        "61b6479f59f21af33da0a8f7464820aaec1bbd7e5cb8566fb94d70d894036bcb": "a12e3fe129d7c362fc0c66280e1583fbb9433c380dd32b721c4a73bf94440dee",
+        "e032e6682e44f91421b91fd2c9f835590da84a1feef5a8d7cc04779eb50990ad": "0cc6adec75802b5140310a360dd54d4c095d2dd169408bb32f1bb4aa1866ab86"
+      }
+    },
+    {
+      "title": "engineering city",
+      "space": "engineering-city",
+      "project": "engineering-city-story",
+      "pages": {
+        "e8ac442e459fd76fe160e882543534ad550f9767889e345f7dbce6d81244b536": "297d6ce16b17e7ec8001c2f1d73fee8b4549485275d7ee997b49cfb10533ed76",
+        "b9e3e43aa2a7806981fe95274822492eded20c86db82ec0220b4768662e5ead3": "23473ab9c9a434678d66a1de1ddb0553dd80e91c8a0d920eab52a74d153855c8",
+        "b26ce234e483b9cbf6331a9f3cf203aa3a7902ad9b4f37faa8118dd429d42ae9": "cf9bd33bb56c463c7c5b264db8fc4871fab1f1fe3191442236a45a3ab6d1e12e",
+        "f33aa6312a991eb4898b9c4104c1e8e3a270aaac6aff638a55314167bd7c59b6": "8c49370eab1a1c8a89d61a45a661bb8ba3025d4bc5f639ba1a9156ddb4069876"
+      }
+    },
+    {
+      "title": "WIDS",
+      "space": "wids",
+      "project": "wids-story",
+      "pages": {
+        "533458f16f547e259b84d484b0ec5959988ef63f125664cf4196a7e408d72aa5": "1b30da2055d48fc3199053348b7f103f8840f0f10d8c6f6fb88e4f4a88aea577",
+        "2c535f6c14ff59a2b802c26555591e1fbc9d407a72d31d5daf8d159a3a0d73c4": "d6e7af82c52dab888afb4ae0f4f844b5aeae6b9bf6a9b2e8b20d487425ad9c21",
+        "ca971d6f8570517d49de82dce45408f3444d59bfa442835b4928bd261d42f872": "255b73a67501eef42caffab59519ec1b63dbd30d72cf051bda9d7f2a7c5eebc3",
+        "9cfb703e07975bdf0ab012f5be5f2680514bbf30e075cb25fd60dbfa7303c3c8": "6aa80c19fea2194df59a415b311370c79f05c4322d41c3b417749a45ea04acec",
+        "29e992bf8ae730d285df4cd0f97edd6e58f20df8091cf2e5e8ece6e69a56d2ff": "57b64089bc0428ec095a5c9567eb8e624dd824b200df1fd68e3854fd4d803c0a"
+      }
+    },
+    {
+      "title": "ai.sd",
+      "space": "ai-sd",
+      "project": "ai-sd-story",
+      "pages": {
+        "28154b7efd73e094fab4dae8a957aa93db7010fec30032dcd743db6b054c2117": "360f5f63c5d769a676dbd5f6552f10e76bc5c337d614916e2f1d1ddbbf61f165",
+        "b1f2460e420167f53927f448acb33c571844319063a4e8c31cddbe9715322776": "39f8d5c05d5e6cff4d48ff45f4ffbaa17997907212c4044b7220cc45a6e6546d",
+        "732a213745956b98f8917de6d64dfb82e00c06291a8d468be67d238d81c48b0d": "3fcb0d997ba9c87f431d9b24a54374831c5d09fb2f52efbc4963f8269d7a8806"
+      }
+    },
+    {
+      "title": "Gyumri Game Conferance",
+      "space": "gyumri-game-conferance",
+      "project": "gyumri-game-conferance-story",
+      "pages": {
+        "951499b4c742d589d081dc2ed236205088a3d21dea821b00fbbb067c6c84d183": "6135d93033019d79ab789ed8c46fb129771cab17dcb0a17f2bf37dcdc9f5935d",
+        "632f7fe58a8b700935704ec509b43ab9955b634f94a2fb6b904e9045345202fb": "e16f91e9d27fb1882d096a18b27ec5a32a38374662d691d7dc625f6e69af3ba1"
+      }
+    },
+    {
+      "title": "game_changers",
+      "space": "game-changers",
+      "project": "game-changers-story",
+      "pages": {
+        "516ecb3498b423ff6f06e574f009b491978eb778928a4129362350b4097dca2b": "38e25893c0fe8d1dc484d4ff996741e9f2ec559af0048c2b5a2d85cfb4b910a5",
+        "28a6b077e5e8925f18cbf2db7219375573e58fa98a1f64f173a9d17a0cb5ab49": "0ad76be34cf6d35b6df31dea0611ada77b73eb7698d690661ab52545196faf47"
+      }
+    },
+    {
+      "title": "zoo.3d",
+      "space": "zoo-3d",
+      "project": "zoo-3d-story",
+      "pages": {
+        "108b4771cf2e81233b3965ee7ba31930c0bc4b94220e82d637991ad75e94822a": "3c13d8ad00c2c9f5dcbafca84f695e41cc78bc776e23a4c354a381834c7c949c",
+        "c7c0f320ca2425fca380c1ad9471dd432bf03a34e60d7c0a742e2251d8620f25": "57e67de1cd497f776a41ba8d976e5f79ab3e17e6fa0fc08f5780650831bc2f31"
+      }
+    },
+    {
+      "title": "Cascade club",
+      "space": "cascade",
+      "existing": true
+    },
+    {
+      "title": "immersion: 8.8.8",
+      "space": "immersion-8-8-8",
+      "project": "immersion-8-8-8-story",
+      "pages": {
+        "e0344e88cbd5cdd3fd93550d5cd248e94ebf73c9cc53a0434161435211243160": "e4086de5cfc38f4cd634a5298e71aa96f0430c1dd176fd293448f37d91906e46",
+        "c737622096057d273f1e1c492af1afa80b93aa0dd32ca728e3270672bf146d03": "f4968e9f27f31b1996d2b192b19a01d71f86d560d5f3ae73e29082ca5a542688",
+        "aa1d0fcfbb10e4b1cbd58d3185b276949b084339d265c6c9c3d4ac3e22799de2": "c82771982ebba8c67a880e5444589cfc33e1b5bc7136f8db43fcf3e87cbc7c80"
+      }
+    },
+    {
+      "title": "echo/4",
+      "space": "echo-4",
+      "project": "echo-4-story",
+      "pages": {
+        "6ee81996d1ada5d1568ff4ea8832575283cb4733f0b88ea14991138042eadc22": "9e8db88540bd24900e1a323c4280841399912625b102b726789b01385a653c4e",
+        "33a060eeebf038d47779ed69cb261db8ae4eb0c41650f1fa179a7bf99e815583": "e9fdb17f997dd2df699dd9bc3246f71f69baa6e93c0f88e5c3acc939e0cf3cf7",
+        "6aeda3fc4e9471b490afaa10afcee65b6ade25907163c3f43e7f5811e3395d4f": "966cb7701b276465dcca2d8e9b54e5518755d00897b7cbc832e7e321e50dba3c"
+      }
+    },
+    {
+      "title": "f33d6ack",
+      "space": "f33d6ack",
+      "project": "f33d6ack-story",
+      "pages": {
+        "00e31806c97d42d21425656902d76509b5b221b322285c31d10162bcb8c8d790": "f4e52f0260860dd363fb988bc3ea2da21255d19f4735a1e388fc392961d4c088",
+        "90ab2ad302f9792cf2e89028cb7e7afc9cd64171b0f3aa2a27ee0ed1d6d8d0b7": "5d7396dc42f3e5041a5fd29fec1ee1e4624f9eabc3e3e1f41fc7cd655edd658b"
+      }
+    },
+    {
+      "title": "Yokozo",
+      "space": "yokozo",
+      "project": "yokozo-story",
+      "pages": {
+        "0968325f0e4044c826b99ac3c04b5e59a49195919fd0f9d61c703fdbd0346daa": "146bffbd81faab0068d72263784e61cda24eadc5fee8d9085dca846af91bea22",
+        "fe87c525ef3573f4b9d466a877f5d1af19afe8061783c2ea9089da196067679a": "907262f87d83df3903b5632a6fe7afb776b8737006aa99b077590c2b62ed6417",
+        "315560de08d1e50762f027244b334968be9a901cb05220c6718df92534078e1a": "b60281ac553d1f88e85d1e0d16dfbcd39d39ac84dbbeb344de00fa35b4d276d7"
+      }
+    },
+    {
+      "title": "dimensions:004",
+      "space": "dimensions-004",
+      "project": "dimensions-004-story",
+      "pages": {
+        "7b12dc5d52b19c0acaa4cba3c19842a91f8c019771ae17fbd37490c8f8df761a": "13873f484d78f75c1ffc3be4a2b48bd3cb90df93799d620f0f920447abfb1c5b",
+        "50120bae2e443852d48c55bfe119046821bf9c61e5a840f66acc7f2717d8e3b1": "3c9e2e3cd696fdf5067eafc42ee7395f51cff0d81dfebc51f74fb2d2be815804"
+      }
+    },
+    {
+      "title": "techno_sapiens",
+      "space": "techno-sapiens",
+      "project": "techno-sapiens-story",
+      "pages": {
+        "9593e25fc61be5daeb15e61268d1e2012d7ef9d389a23d5ace9e554182cbd4db": "8a2d3f54a3efafc3e103227aceca5fe7def827681b8e2f29de73dd2eadfcb197",
+        "6dceb163a9de86994492290adae8b6eefa33e743195638ef7ef8b49947d18626": "77170e9546ff7ec73e5b6946eda77bd65e22e042c6731c3b953add55ed2ebf73",
+        "68e891c6f1f129a6daab18069e24a146205bfac57ca2e24390ae6b199ac29382": "f8030dd81c7150411066949a76b712df20b339a1db7b4f726c953cf660a5712c",
+        "37bc96ef78dc3b9935f205a44f44ce09ca27891b536c841e9e677ba5c1add217": "9d3604c8d0a77e325124825ba10718252e344108b29ff1c62032a87ac49c4d72",
+        "40f1e6e63d18dc3adeafbfbca40f885ef395ff8bcc790d04c7860f1ebda16a2f": "f680efb61b2ddd02b93433cf407225777de3bd0169a1fd53a87a109cef3ad123"
+      }
+    }
+  ]
+}

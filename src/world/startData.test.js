@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import cuts from './pageCuts.json'
 import checked from './startWorks.json'
-import { cutSize, justify, MAX_PHOTOS, place, shownPhotos, stage, startWorks } from './startData.js'
+import { linkSpaces, cutSize, justify, MAX_PHOTOS, place, shownPhotos, stage, startWorks } from './startData.js'
 
 const page = (n, assetId = `a${n}`) => ({ id: `p${n}`, assetId, url: `/a/${assetId}`, name: `${n}.webp`, index: n })
 
@@ -125,5 +125,18 @@ describe('the phone (fourth review)', () => {
         const wide = Array.from({ length: 6 }, () => ({ ratio: 4, pixels: 1400 }))
         const g = justify(wide, s.frame, s.gap, s.maxRows, s.minSide)
         expect(Math.min(...g.items.map((i) => i.h))).toBeGreaterThanOrEqual(s.minSide)
+    })
+})
+
+describe('a work is its space (owner N8371/N8372)', () => {
+    const work = { title: 'One', line: 'old line', photos: [{ key: 'k', assetId: 'a1', url: '/serverXR/api/projects/main-dii-project/assets/a1', box: [0, 0, 1, 1] }] }
+    const links = [{ title: 'One', space: 'one', project: 'one-story', pages: { a1: 'b1' } }]
+    it('takes the name, line and photos from the space, and links in when it is public', () => {
+        const [out] = linkSpaces([work], links, [{ id: 'one', label: 'One!', blurb: 'new line', isPublic: true }])
+        expect([out.title, out.line, out.href, out.photos[0].url]).toEqual(['One!', 'new line', '/one', '/serverXR/api/projects/one-story/assets/b1'])
+    })
+    it('a private space gives no way in, and a space this visitor cannot see changes nothing', () => {
+        expect(linkSpaces([work], links, [{ id: 'one', label: 'One', isPublic: false }])[0].href).toBeNull()
+        expect(linkSpaces([work], links, [])[0]).toBe(work)
     })
 })
