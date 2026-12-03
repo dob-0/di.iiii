@@ -16,8 +16,9 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { userAgent, saveDocument } from '../space/pages-lib.mjs'
 
-// Works whose space exists already (checked 12-04 against the spaces list): title -> space id.
-export const EXISTING = { 'Cascade club': 'cascade', 'hosq.co': 'hosq', 'hayfilm cluster': 'hayfilm', recordAR: 'platform-recordar' }
+// Works whose space exists already (checked 12-04 against the spaces lists): title -> space id. Yokozo is taronx on
+// diiii.xyz (its domain is yokozo.xyz); where that space is missing (a local di) the work gets its own space.
+export const EXISTING = { 'Cascade club': 'cascade', 'hosq.co': 'hosq', 'hayfilm cluster': 'hayfilm', recordAR: 'platform-recordar', Yokozo: 'taronx' }
 export const HOME = 'main'
 
 export const slugOf = (title) => String(title).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
@@ -102,8 +103,11 @@ async function main() {
     const backup = flag('--backup') || `works-to-spaces-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`
     const keep = () => { if (apply) writeFileSync(backup, JSON.stringify({ api, made }, null, 2)) }
     for (const work of works) {
+        if (work.existing && !spaces.has(work.space)) {
+            console.log(`note  ${work.title}: its space ${work.space} is not on ${api}; it gets its own`)
+            Object.assign(work, { existing: false, space: slugOf(work.title) })
+        }
         if (work.existing) {
-            if (!spaces.has(work.space)) throw new Error(`${work.title}: its space ${work.space} is not on ${api}`)
             map.push({ title: work.title, space: work.space, existing: true })
             console.log(`link  ${work.title} -> its space ${work.space} (unchanged)`)
             continue
