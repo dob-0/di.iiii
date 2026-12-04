@@ -2132,3 +2132,17 @@ A code page (sandboxed srcdoc iframe, origin `null`) cannot `fetch` the desk: `/
 - **Upload listing.** `GET /api/spaces/:id/assets` listed every upload of a readable space. Now owner, admin or an editor whose scope reaches the space; one file by id still answers every reader (`serverXR/src/index.js` mayListSpaceAssets, guard `spaceAssetListGate.test.js`).
 - **Sitemap.** The hand-kept `scripts/sitemap-spaces.json` named two private spaces; the server now drops built entries for any space its records do not list (guard `sitemapRoutes.test.js`).
 - **Wiki.** The Monitor board article (owner-only screen) moved to the private di-atlas repo (`ops/monitor-board.md`) (guard `src/wiki/wikiPublic.test.js`).
+
+## The mapping desk and the wall stuttered: clip pages throttled, and sixteen canvases per frame (2026-12-04)
+
+Symptom (at the bar desk, "mapping desk is laggy"): the Output and Preview monitors and the /out wall stuttered. Measured on ponyo (Chrome, RTX 5060, 1646×1029 at 175 %): the same clip page that runs 120 fps alone ran 48–57 fps inside the desk with about half its frames late (up to 50 ms), and 25–30 fps on /out.
+Cause, two parts:
+1. The relay pages sat in `.map-relay-rack` at `opacity: 0`. Chrome treats a fully transparent cross-origin (sandboxed) frame as hidden and throttles its animation frames: 1 fps in a bare harness, 25–57 fps and uneven in the desk. The 11-12 relay measurement (117 of 122 frames) predates the Chrome version that does this.
+2. Unthrottled, the pages then saturated Chrome's GPU thread: every slice drew its own canvas (a WebGL draw, a snapshot and a 2D canvas copy per slice per frame). With 16 cubes that was ~5600 GPU command flushes a second, CrGpuMain at 97 %, and /out at ~60 fps of a 120 fps page. The desk also ran each clip page twice (Output and Preview had a rack each).
+Fix:
+- `src/map/mapSurface.css`: the rack is a 1 px window at opacity 0.01 (the pages are still laid out full size; nothing visible).
+- `src/map/stageBatch.js` + `meshRenderer.js` `drawStage`: a stage whose surfaces are all meshes with a plain look (no CSS opacity, filter or blend: `plainLook` in `MapStage.jsx`) and no crossfade in progress paints every slice into one stage-sized picture, in order, with premultiplied "over" blending, and copies it once. Otherwise, and for a frame of handover, the slices draw themselves exactly as before. The switch is done inside one renderer frame; both sides draw from the same rack textures. Off switch for comparing: `localStorage['di.map.oneCanvas'] = 'off'`.
+- `src/map/MapRackHost.jsx`: the desk (`MapSurface.jsx`) shares one rack between all its stages, so a clip shown in Output and Preview is one page, uploaded once per frame. /out keeps its own.
+- `MapMeshLayer.jsx`: draw item split out (`prepare`), stage-space positions, layout-effect registration so a new slice canvas is hidden before its first paint.
+Result (same harness, headless Chrome on the NVIDIA GPU): /out clip 30 → 120 fps, 236 → 0 late frames, relay 30 → 120/s; desk 120 fps with its clip page at 120 and 0 late frames, CrGpuMain 76 % (was 96 % with the pages unthrottled and unshared). Pixels: painter on vs off on a frozen /out frame max difference 2/255.
+Guard: `src/map/stageBatch.test.js` (which stages may batch, ordering, redraw only on change, crossfade handover in one frame, eligibility and off switch, no-WebGL fallback, and the rack CSS must keep opacity > 0 and an area; the CSS check fails on the old rule).
