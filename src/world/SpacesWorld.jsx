@@ -2,12 +2,15 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Billboard, Grid, PerformanceMonitor, Text } from '@react-three/drei'
 import { createXRStore, XR, XROrigin } from '@react-three/xr'
-import { SRGBColorSpace, TextureLoader } from 'three'
+import { SRGBColorSpace, TextureLoader, Vector3 } from 'three'
 import { listServerSpaces } from '../services/serverSpaces.js'
 import { apiBaseUrl } from '../services/apiClient.js'
 import { getProjectDocument } from '../project/services/projectsApi.js'
 import { buildAssetMap } from '../project/viewport/buildAssetMap.js'
 import { portalHref } from '../project/viewport/portalHref.js'
+import { buildWikiPath } from '../utils/spaceRouting.js'
+import { buildSpacesPath } from '../studio/utils/studioRouting.js'
+import { buildJamPublicPath } from '../project/routing/jamRouting.js'
 import { TROIKA_FONT_URL } from '../project/viewport/troikaFont.js'
 import links from './storySpaces.json'
 import MakePanel from './MakePanel.jsx'
@@ -22,6 +25,12 @@ import './spaces.css'
 // Desktop: drag to look, WASD or arrows to walk, wheel to step. Phone: drag to look, tap a space.
 // Headset: Enter VR when the browser offers it; point at a space and pull to go to it.
 // Old pages stay one switch away: ?world=classic (the landing page), ?world=start (the walk), ?world=new.
+//
+// Two looks (owner N8413 "use the 3d space and the 2d together mixed reality", N8416 "minimalist and in our
+// style", yes N8418): the default, "mixed", opens at the first space: the 3D world behind, the 2D front page on
+// top (a line, Step inside, Open space), a 2D name under the space you stand at that follows it as you walk,
+// and one line of every space's name along the bottom that flies you there. No mark in the middle, the other
+// spaces dimmed. The first world (the mark in the middle of the ring) stays as ?world=ring.
 
 const CYAN = '#4df9ff'
 const ROW = 4.2
@@ -29,6 +38,12 @@ const ORDER = links.works.map((work) => work.space)
 const STORIES = Object.fromEntries(links.works.filter((work) => work.project).map((work) => [work.space, work.project]))
 const pictureUrl = (space) => (space.picture ? `${apiBaseUrl}/api/spaces/${space.id}/assets/${space.picture}` : null)
 const mediaMatches = (q) => typeof window !== 'undefined' && window.matchMedia?.(q).matches
+const lookFromUrl = () => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('world') === 'ring' ? 'ring' : 'mixed')
+// a hairline at 0.30 and 0.15 of the accent and of white, on black (di-brand SYSTEM.md rule 1 and 3)
+const LINE_ON = '#174b4d'
+const LINE = '#262626'
+// mixed: more metres per space round the ring, so the neighbours stand off to the sides, not beside the one you look at
+const MIXED_SLOT = 5.6
 
 function useTexture(url, on) {
     const [texture, setTexture] = useState(null)
@@ -50,10 +65,11 @@ function useTexture(url, on) {
 
 // A picture that keeps its own shape inside a box of width w, height h, centred at height y; with a frame
 // colour it sits on a hairline frame cut to its own shape.
-function Picture({ url, on, w, h, y, dim = 1, frame = null }) {
+function Picture({ url, on, w, h, y, dim = 1, frame = null, onSize = null }) {
     const tex = useTexture(url, on)
     const r = tex?.image ? tex.image.width / tex.image.height : w / h
     const pw = Math.min(w, h * r), ph = pw / r
+    useEffect(() => { onSize?.(pw, ph) }, [onSize, pw, ph])
     return (
         <group position={[0, y, 0]}>
             {frame && (
@@ -73,7 +89,7 @@ function Picture({ url, on, w, h, y, dim = 1, frame = null }) {
 
 // A space without a picture stands as its name on a dark card, the same size as a picture, so it never
 // reads as an empty box (fresh review 12-04).
-function NameCard({ label, lit }) {
+function NameCard({ label, lit, dim = 1 }) {
     return (
         <group position={[0, 2.0, 0]}>
             <mesh position={[0, 0, -0.01]}>
@@ -84,7 +100,7 @@ function NameCard({ label, lit }) {
                 <planeGeometry args={[3.3, 2.2]} />
                 <meshBasicMaterial color="#0a0a0a" toneMapped={false} />
             </mesh>
-            <Text font={TROIKA_FONT_URL} position={[-1.45, -0.85, 0.01]} fontSize={0.34} letterSpacing={-0.03} lineHeight={1} color="#fff" anchorX="left" anchorY="bottom" maxWidth={2.9}>
+            <Text font={TROIKA_FONT_URL} position={[-1.45, -0.85, 0.01]} fontSize={0.34} letterSpacing={-0.03} lineHeight={1} color={dim < 1 ? '#5c5c5c' : '#fff'} anchorX="left" anchorY="bottom" maxWidth={2.9}>
                 {label}
             </Text>
         </group>
@@ -112,9 +128,13 @@ function Photos({ space, on }) {
     ))
 }
 
-function Stand({ space, place, index, near, open, hovered, focused, onHover, onPick }) {
+function Stand({ space, place, index, near, open, hovered, focused, onHover, onPick, mixed }) {
     const url = pictureUrl(space)
     const lit = hovered || focused
+    // mixed: the space you stand at is sharp, the others step back
+    const dim = mixed ? (lit || open ? 1 : 0.3) : (lit ? 1 : 0.9)
+    const onSize = useCallback((pw, ph) => SIZES.set(space.id, { pw, ph }), [space.id])
+    const frame = mixed ? (lit ? CYAN : open ? LINE_ON : LINE) : (lit ? CYAN : '#1c1c1c')
     return (
         <group position={[place.x, 0, place.z]} rotation={[0, place.ry, 0]}>
             <group
@@ -123,10 +143,10 @@ function Stand({ space, place, index, near, open, hovered, focused, onHover, onP
                 onPointerOut={() => onHover(null, index)}
             >
                 {url
-                    ? <Picture url={url} on={near < 40} w={3.3} h={2.2} y={2.0} dim={lit ? 1 : 0.9} frame={lit ? CYAN : '#1c1c1c'} />
-                    : <NameCard label={space.label} lit={lit} />}
+                    ? <Picture url={url} on={near < 40} w={3.3} h={2.2} y={2.0} dim={dim} frame={frame} onSize={onSize} />
+                    : <NameCard label={space.label} lit={lit} dim={dim} />}
             </group>
-            {url && !focused && (
+            {url && !focused && !mixed && (
                 <Text font={TROIKA_FONT_URL} position={[-1.65, 3.25, 0]} fontSize={0.26} letterSpacing={-0.02} color="#fff" anchorX="left" anchorY="bottom" maxWidth={3.3}>
                     {space.label}
                 </Text>
@@ -200,6 +220,30 @@ function Distances({ body, places, onNear }) {
     return null
 }
 
+// The 2D name under the space you stand at follows it on screen: each frame the bottom-left corner of its
+// picture is projected and the caption moved there (a transform, no re-render). Off screen or behind: hidden.
+const CORNER = new Vector3()
+// each picture's drawn size, so the caption starts at the picture's own left edge (a name card is 3.3 x 2.2)
+const SIZES = new Map()
+function Follow({ place, id, captionRef }) {
+    const camera = useThree((s) => s.camera)
+    const size = useThree((s) => s.size)
+    useFrame(() => {
+        const el = captionRef.current
+        if (!el) return
+        if (!place) { el.style.opacity = '0'; return }
+        const c = Math.cos(place.ry), sn = Math.sin(place.ry)
+        const { pw, ph } = SIZES.get(id) || { pw: 3.3, ph: 2.2 }
+        const left = -pw / 2
+        CORNER.set(place.x + left * c, 2.0 - ph / 2 - 0.14, place.z - left * sn).project(camera)
+        const x = ((CORNER.x + 1) / 2) * size.width, y = ((1 - CORNER.y) / 2) * size.height
+        const seen = CORNER.z < 1 && x > -40 && x < size.width - 60 && y > 0 && y < size.height - 120
+        el.style.opacity = seen ? '1' : '0'
+        el.style.transform = `translate3d(${Math.round(Math.max(16, x))}px, ${Math.round(y)}px, 0)`
+    })
+    return null
+}
+
 export default function SpacesWorld() {
     const [env] = useState(() => ({
         phone: mediaMatches('(pointer: coarse)') || (typeof window !== 'undefined' && window.innerWidth < 700),
@@ -213,6 +257,11 @@ export default function SpacesWorld() {
     const [near, setNear] = useState([])
     const [panel, setPanel] = useState(null) // 'index' | 'make' | null
     const [vr, setVr] = useState(false)
+    const [look] = useState(lookFromUrl)
+    const mixed = look === 'mixed'
+    const captionRef = useRef(null)
+    const indexRef = useRef(null)
+    const moved = useRef(false)
     const body = useRef({ x: START[0], z: START[2], yaw: 0, pitch: -0.04 })
     const target = useRef(null)
     const keys = useRef({})
@@ -226,22 +275,34 @@ export default function SpacesWorld() {
         navigator.xr?.isSessionSupported?.('immersive-vr').then((ok) => { if (alive) setVr(Boolean(ok)) }, () => {})
         return () => { alive = false }
     }, [])
-    const places = useMemo(() => ringLayout(spaces?.length || 0), [spaces])
+    const places = useMemo(() => ringLayout(spaces?.length || 0, mixed ? MIXED_SLOT : undefined), [spaces, mixed])
 
     const setHover = useCallback((i, leaving) => setHoverState((h) => (i === null ? (h === leaving ? null : h) : i)), [])
     useEffect(() => { document.body.style.cursor = hover !== null ? 'pointer' : ''; return () => { document.body.style.cursor = '' } }, [hover])
 
+    // far enough that the picture and its photos (3.6 m wide) fit across the screen, phone included
+    const viewFor = useCallback((i) => {
+        const aspect = window.innerWidth / Math.max(1, window.innerHeight)
+        const half = Math.atan(Math.tan((60 / 2) * (Math.PI / 180)) * aspect)
+        return { ...viewPoint(places[i], Math.max(5.4, (ROW / 2 + 0.15) / Math.tan(half))), pitch: 0.12 }
+    }, [places])
+    // mixed: the world opens standing at the first space, not at the mark
+    useEffect(() => {
+        if (!mixed || !places.length || moved.current) return
+        moved.current = true
+        Object.assign(body.current, viewFor(0))
+    }, [mixed, places, viewFor])
     const goTo = useCallback((i) => {
         setPanel(null)
         setFocus(i)
-        if (i === null) { target.current = { x: START[0], z: START[2], yaw: 0, pitch: -0.04 }; return }
-        // far enough that the picture and its photos (3.6 m wide) fit across the screen, phone included
-        const aspect = window.innerWidth / Math.max(1, window.innerHeight)
-        const half = Math.atan(Math.tan((60 / 2) * (Math.PI / 180)) * aspect)
-        const view = { ...viewPoint(places[i], Math.max(5.4, (ROW / 2 + 0.15) / Math.tan(half))), pitch: 0.12 }
+        if (i === null) {
+            target.current = mixed && places.length ? viewFor(0) : { x: START[0], z: START[2], yaw: 0, pitch: -0.04 }
+            return
+        }
+        const view = viewFor(i)
         target.current = view
         if (env.reduced) Object.assign(body.current, { x: view.x, z: view.z, yaw: view.yaw, pitch: view.pitch })
-    }, [places, env.reduced])
+    }, [places, env.reduced, mixed, viewFor])
     const home = useCallback(() => goTo(null), [goTo])
     const walkIn = useCallback((i) => { if (spaces?.[i]) window.location.assign(portalHref(spaces[i].id)) }, [spaces])
 
@@ -299,7 +360,15 @@ export default function SpacesWorld() {
         return best
     }, [near])
     const open = focus ?? nearest
-    let hint = env.phone ? 'Drag to look · Tap a space' : 'Drag to look · W A S D to walk · Click a space'
+    const here = open !== null ? spaces?.[open] : null
+    // the name line along the bottom keeps the space you stand at in view
+    useEffect(() => {
+        const bar = indexRef.current
+        const item = bar?.querySelector(`[data-i="${open}"]`)
+        if (!bar || !item) return
+        bar.scrollTo({ left: item.offsetLeft - bar.clientWidth / 2 + item.offsetWidth / 2, behavior: env.reduced ? 'auto' : 'smooth' })
+    }, [open, env.reduced])
+    let hint = env.phone ? 'Drag to look · Tap a space' : mixed ? 'Drag to look · W A S D to walk' : 'Drag to look · W A S D to walk · Click a space'
     if (current) hint = env.phone ? 'Tap it again to walk in' : 'Enter or click again to walk in · Esc back'
     else if (hover !== null && spaces?.[hover]) hint = spaces[hover].label
 
@@ -312,15 +381,18 @@ export default function SpacesWorld() {
                         <fog attach="fog" args={['#000', 14, 52]} />
                         <PerformanceMonitor onDecline={() => setDpr(1)} />
                         <XROrigin ref={origin} />
-                        <Walker body={body} target={target} keys={keys} origin={origin} bound={ringRadius(spaces?.length || 0) + 8} />
-                        <Grid args={[120, 120]} position={[0, 0, 0]} cellSize={1} cellThickness={0.5} cellColor="#0f2a2d" sectionSize={6} sectionThickness={0.8} sectionColor="#1a4f53" fadeDistance={60} fadeStrength={1.4} infiniteGrid />
+                        <Walker body={body} target={target} keys={keys} origin={origin} bound={ringRadius(spaces?.length || 0, mixed ? MIXED_SLOT : undefined) + 8} />
+                        {mixed
+                            ? <Grid args={[120, 120]} position={[0, 0, 0]} cellSize={2} cellThickness={0.6} cellColor="#141414" sectionSize={6} sectionThickness={0.6} sectionColor="#1e1e1e" fadeDistance={46} fadeStrength={1.6} infiniteGrid />
+                            : <Grid args={[120, 120]} position={[0, 0, 0]} cellSize={1} cellThickness={0.5} cellColor="#0f2a2d" sectionSize={6} sectionThickness={0.8} sectionColor="#1a4f53" fadeDistance={60} fadeStrength={1.4} infiniteGrid />}
                         <Suspense fallback={null}>
-                            <Mark />
+                            {!mixed && <Mark />}
                             {spaces && places.length === spaces.length && spaces.map((space, i) => (
-                                <Stand key={space.id} space={space} place={places[i]} index={i} near={near[i] ?? 99} open={open === i} hovered={hover === i} focused={focus === i} onHover={setHover} onPick={pick} />
+                                <Stand key={space.id} space={space} place={places[i]} index={i} near={near[i] ?? 99} open={open === i} hovered={hover === i} focused={focus === i} onHover={setHover} onPick={pick} mixed={mixed} />
                             ))}
                         </Suspense>
                         {spaces && <Distances body={body} places={places} onNear={setNear} />}
+                        {mixed && <Follow place={open !== null ? places[open] : null} id={open !== null ? spaces[open]?.id : null} captionRef={captionRef} />}
                     </XR>
                 </Canvas>
             </div>
@@ -329,12 +401,41 @@ export default function SpacesWorld() {
                 <button className="sp-word" onClick={home} aria-label="di.iiii — back to the mark">di<i>.</i>iiii</button>
                 <nav className="sp-nav sp-mono">
                     <button onClick={() => setPanel('index')}>Spaces</button>
+                    {mixed && <a href={buildWikiPath()}>Wiki</a>}
                     <button onClick={() => setPanel('make')}>Make</button>
                     {vr && <button onClick={() => store.enterVR()}>Enter VR</button>}
                 </nav>
             </header>
 
-            <div className={`sp-cap${current ? ' on' : ''}`} aria-live="polite">
+            {mixed && (
+                <>
+                    <section className="sp-intro">
+                        <div className="sp-mono k">Public spaces · on the open web</div>
+                        <p>Make a space, hand out the address.<br />A link while it runs, a file when it ends.</p>
+                        <div className="ways">
+                            <a className="sp-step sp-mono" href={buildSpacesPath()}>Step inside</a>
+                            <a className="sp-back sp-mono" href={buildJamPublicPath()}>Open space</a>
+                        </div>
+                    </section>
+                    <div ref={captionRef} className="sp-here" aria-live="polite" style={{ opacity: 0 }}>
+                        {here && (
+                            <>
+                                <div className="n">{here.label}</div>
+                                <div className="sp-mono k">
+                                    {String(open + 1).padStart(2, '0')} / {String(spaces.length).padStart(2, '0')} · <a href={portalHref(here.id)}>{focus === open ? 'Walk in →' : 'Open →'}</a>
+                                </div>
+                            </>
+                        )}
+                    </div>
+                    <div className="sp-hint sp-mono">{error ? 'The spaces did not answer — reload' : spaces ? hint : 'Loading the spaces…'}</div>
+                    <nav ref={indexRef} className="sp-index sp-mono" aria-label="Every space">
+                        {spaces?.map((space, i) => (
+                            <button key={space.id} data-i={i} className={open === i ? 'on' : undefined} aria-current={open === i ? 'true' : undefined} onClick={() => goTo(i)}>{space.label}</button>
+                        ))}
+                    </nav>
+                </>
+            )}
+            {!mixed && <div className={`sp-cap${current ? ' on' : ''}`} aria-live="polite">
                 {current && (
                     <>
                         <div className="sp-mono k">{String(focus + 1).padStart(2, '0')} / {String(spaces.length).padStart(2, '0')} · space</div>
@@ -346,11 +447,13 @@ export default function SpacesWorld() {
                         </div>
                     </>
                 )}
-            </div>
-            <footer className="sp-foot sp-mono">
-                <span>{error ? 'The spaces did not answer — reload' : spaces ? `${spaces.length} spaces` : 'Loading the spaces…'}</span>
-                <span className="hint">{hint}</span>
-            </footer>
+            </div>}
+            {!mixed && (
+                <footer className="sp-foot sp-mono">
+                    <span>{error ? 'The spaces did not answer — reload' : spaces ? `${spaces.length} spaces` : 'Loading the spaces…'}</span>
+                    <span className="hint">{hint}</span>
+                </footer>
+            )}
 
             {panel === 'make' && (
                 <div className="sw sp-over">

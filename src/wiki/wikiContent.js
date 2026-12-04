@@ -146,8 +146,9 @@ export const WIKI_ARTICLES = [
         id: 'the-world',
         category: 'Getting started',
         title: 'The front door: one world you walk in',
-        summary: 'di.iiii opens into one world: the di mark in the middle and every public space standing round it. Walk to one, then walk in.',
+        summary: 'di.iiii opens into one world you walk in, with the page you read on top of it: every public space stands in it, and a line of their names along the bottom takes you to any one.',
         body: [
+            'The front page is the 3D world and a 2D page on top of it, as one. You open standing at the first space: its picture sharp in the middle, its name and Open under it, the other spaces dimmed to the sides. Bottom left: one line about di.iiii, Step inside (the Spaces page) and Open space. Along the bottom: the name of every space; click one and you walk to it, and as you walk the name under the space you stand at follows it. The first world, with the di mark in the middle of the ring, is kept at /?world=ring.',
             'Since 4 December 2026 the front page is a world, not a page. The di mark stands in the middle and every public space stands in one ring round it, each with its picture and name; a space with no picture stands as its name. Come near one and the photos of its story come up above it.',
             'On a computer, drag to look round, walk with W A S D or the arrows, and turn the wheel to step. On a phone, drag to look and tap a space. In a headset, Enter VR appears when the browser offers it. Choose a space and you walk up to it; choose it again (or Walk in) and you are in its own world. The di.iiii mark at the top of every page brings you back here.',
             'Spaces at the top lists every space in the world by name and line, to jump straight to one. Make opens a new space, the install line for your own machine, and your spaces.',

@@ -25,12 +25,12 @@ export function worldSpaces(spaces = [], order = [], stories = {}) {
 }
 
 // The ring's radius for n stands: nothing stands behind anything, seen from inside.
-export const ringRadius = (n) => Math.max(RING, (n * SLOT) / (2 * Math.PI))
+export const ringRadius = (n, slot = SLOT) => Math.max(RING, (n * slot) / (2 * Math.PI))
 
 // Where n stands go: evenly round one ring, each stand facing the mark. ry turns a plane (which faces +z)
 // towards the centre. The first stands straight ahead of the start, beyond the mark.
-export function ringLayout(n) {
-    const r = ringRadius(n)
+export function ringLayout(n, slot = SLOT) {
+    const r = ringRadius(n, slot)
     return Array.from({ length: n }, (_, k) => {
         const a = Math.PI + (2 * Math.PI * k) / n
         const x = r * Math.sin(a), z = r * Math.cos(a)

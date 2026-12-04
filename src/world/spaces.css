@@ -44,3 +44,34 @@
     .sp-root .sp-list li button { grid-template-columns: 3em 1fr; }
     .sp-root .sp-list li .line { grid-column: 2; white-space: normal; }
 }
+
+/* The mixed look (default; owner N8413/N8416, yes N8418): the 2D front page over the 3D world. The intro sits
+   bottom-left, the name of the space you stand at follows it (moved by SpacesWorld's Follow), one line of every
+   space's name runs along the bottom on a scrim (rule 4: rgba(4,6,14,0.9) over a live scene), the current one
+   marked by the 2px accent bar (rule 3). */
+.sp-root { --sp-bar: 56px; }
+.sp-nav a { padding: 6px 0; transition: color 0.18s; }
+.sp-nav a:hover { color: #fff; }
+.sp-intro { position: fixed; left: var(--sp-m); bottom: calc(var(--sp-bar) + 56px); width: min(440px, calc(100vw - 2 * var(--sp-m))); z-index: 4; }
+.sp-intro .k { color: var(--sp-dim); }
+.sp-intro p { font-size: clamp(17px, 1.35vw, 24px); line-height: 1.35; letter-spacing: -0.01em; margin: 12px 0 22px; }
+.sp-intro .ways { display: flex; gap: 24px; align-items: center; }
+.sp-root .sp-step { color: var(--di-cyan); border: 1px solid var(--di-cyan); padding: 11px 16px; transition: color 0.18s, background-color 0.18s; }
+.sp-root .sp-step:hover { background: rgba(77, 249, 255, 0.10); }
+.sp-here { position: fixed; left: 0; top: 0; z-index: 3; pointer-events: none; transition: opacity 0.18s; max-width: 320px; }
+.sp-here a { pointer-events: auto; color: var(--di-cyan); }
+.sp-here a:hover { color: #fff; }
+.sp-here .n { font-weight: 700; font-size: clamp(17px, 1.3vw, 22px); letter-spacing: -0.02em; line-height: 1.15; }
+.sp-here .k { margin-top: 6px; color: var(--sp-dim); }
+.sp-hint { position: fixed; right: var(--sp-m); bottom: calc(var(--sp-bar) + 22px); color: rgba(255, 255, 255, 0.4); z-index: 4; pointer-events: none; }
+.sp-index { position: fixed; left: 0; right: 0; bottom: 0; height: var(--sp-bar); z-index: 4; display: flex; align-items: center; gap: 26px; padding: 0 var(--sp-m); overflow-x: auto; scrollbar-width: none; white-space: nowrap; background: rgba(4, 6, 14, 0.9); border-top: 1px solid rgba(255, 255, 255, 0.15); }
+.sp-index::-webkit-scrollbar { display: none; }
+.sp-root .sp-index button { flex: none; color: rgba(255, 255, 255, 0.5); padding: 8px 0; transition: color 0.18s; }
+.sp-root .sp-index button:hover { color: #fff; }
+.sp-root .sp-index button.on { color: #fff; box-shadow: inset 0 -2px 0 var(--di-cyan); }
+@media (max-width: 699.98px) {
+    .sp-intro { bottom: calc(var(--sp-bar) + 20px); }
+    .sp-intro p { display: none; }
+    .sp-hint { display: none; }
+    .sp-index { gap: 20px; }
+}

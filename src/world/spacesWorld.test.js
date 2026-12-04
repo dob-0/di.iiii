@@ -21,6 +21,13 @@ describe('the spaces world', () => {
             expect(nx * (-p.x / r) + nz * (-p.z / r)).toBeCloseTo(1)
         }
     })
+    it('gives each stand a wider slot when asked (the mixed look), so neighbours stand off to the sides', () => {
+        const wide = ringLayout(26, 5.6), plain = ringLayout(26)
+        const gap = (p) => Math.hypot(p[1].x - p[0].x, p[1].z - p[0].z)
+        expect(ringRadius(26, 5.6)).toBeGreaterThan(ringRadius(26))
+        expect(gap(wide)).toBeGreaterThan(5.4)
+        expect(gap(plain)).toBeLessThan(4.7)
+    })
     it('stands everyone on one ring, a stand apart, none behind another', () => {
         const places = ringLayout(40)
         for (const p of places) expect(Math.hypot(p.x, p.z)).toBeCloseTo(ringRadius(40))
