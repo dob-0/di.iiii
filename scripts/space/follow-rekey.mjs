@@ -60,8 +60,10 @@ async function main() {
     let ok = 0
     for (const space of spaces) {
         const lines = []
+        let hostPublic = false
         if (makePublic) {
             const r = await call(host, 'PATCH', `/api/spaces/${space}`, { isPublic: true })
+            hostPublic = r.status === 200
             lines.push(r.status === 200 ? 'public on the host' : r.status === 202 ? 'public on the host WAITS for your yes in di-bo' : `host said ${r.status} to public (${r.data?.error || ''})`)
         }
         const oldId = keyId(follows[space].token)
@@ -80,8 +82,13 @@ async function main() {
             const rev = oldId ? await call(host, 'DELETE', `/api/spaces/${space}/sync-keys/${oldId}`) : { status: 0 }
             lines.push(`new key in use, old key ${rev.status === 200 ? 'revoked' : `NOT revoked (${rev.status})`}`)
             if (rev.status === 200) ok++
-        } else lines.push(`new key NOT confirmed in use (follow exit ${follow.status}, following ${following}); old key kept`)
-        if (makePublic) {
+        } else {
+            // the new key never took over: take it back, so no unused key stays live on the host (fresh review 12-04)
+            const back = mint.data.key?.id ? await call(host, 'DELETE', `/api/spaces/${space}/sync-keys/${mint.data.key.id}`) : { status: 0 }
+            lines.push(`new key NOT confirmed in use (follow exit ${follow.status}, following ${following}); old key kept, new key ${back.status === 200 ? 'withdrawn' : `NOT withdrawn (${back.status})`}`)
+        }
+        if (makePublic && !hostPublic) lines.push('not made public here: the host is not public yet, the next follow would undo it')
+        if (makePublic && hostPublic) {
             const r = await call(local, 'PATCH', `/api/spaces/${space}`, { isPublic: true }, false)
             const now = await call(local, 'GET', `/api/spaces/${space}`, null, false)
             lines.push((now.data?.space || now.data)?.isPublic ? 'public here' : `not public here yet (${r.status})`)
