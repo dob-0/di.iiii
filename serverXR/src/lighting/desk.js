@@ -26,6 +26,10 @@ const {
 const { FX_MODES, FX_SPATIAL, DEFAULT_FX, sanitizeFxPatch, fxActive, beatGrid, BEATS_PER_BAR } = require('./fx');
 const { sanitizeFollow } = require('./cues');
 const { sanitizeColorFx, COLORFX_MODES } = require('./colorfx');
+const { defaultLive, applyLivePatch, publicLive, resetLook } = require('./live');
+// The group faders a scene picked by hand puts back to full (her ask 11-28): beams and the LED. The bulbs fader stays
+// where she left it, and so do the pan/tilt offsets.
+const SCENE_FULL_SUBS = ['beams', 'led'];
 const { sanitizeObjects, OBJECT_KINDS, MAX_OBJECTS } = require('./ui/objcore');
 const { sanitizeMarkers, MAX_MARKERS } = require('./markers');
 // Video pixel-mapping (from the studio desk): where the picture sits, and its live colours.
@@ -116,6 +120,8 @@ function createDesk(opts = {}) {
     midi: { maps: [] },
     // Which look sits on which APC40 pad: look ids (null = empty slot), or null for desk order (padOrder.js). Never reorders `looks`.
     padOrder: null,
+    // Group faders (2026-11-27, the XONE:K2): [{id, name, fixtureIds, level, pan, tilt}], on top of every scene.
+    submasters: [],
     // The content model: looks are lists of steps, layers are looks under a finger.
     // Both empty means the desk renders exactly as it did before they existed.
     looks: [],
@@ -393,6 +399,7 @@ function createDesk(opts = {}) {
       s.banks = sanitizeBanks(disk.banks);
       s.colors = sanitizeColors(disk.colors);
       s.midi = sanitizeMidi(disk.midi) || { maps: [] };
+      s.submasters = sanitizeSubmasters(disk.submasters);
       s.looks = sanitizeLooks(disk.looks) || [];
       s.padOrder = sanitizePadOrder(disk.padOrder, s.looks);
       if (s.padOrder) warmBrightness(s.looks);   // a few looks at a time, so a later looks/add scores only the new look
@@ -447,6 +454,9 @@ function createDesk(opts = {}) {
   // pointed at it. Everything below reads them at the moment it runs.
   let state = attachAudio(loadState());
   const engine = new Engine(state);
+  // The K2 live layer (live.js) as engine.k2 (engine.live is the DMX output buffer): on the engine, not in `state`, because the whole state is the show file and a held
+  // flash or a muted group must never come back after a restart. It outlives a show switch, like the master would.
+  engine.k2 = defaultLive();
   const artnet = new ArtNet({
     port: state.output.port,
     plan: () => bcPlan(),
@@ -1595,6 +1605,27 @@ function createDesk(opts = {}) {
     return { enabled: true, text, level, live: live.length, universes: cfg.universes.length };
   }
 
+  // Group faders: [{id, name, fixtureIds, level 0..255, pan/tilt -255..255}], at most 16. A missing number is the
+  // neutral one (full, no offset), never 0: a fader that came back from disk at 0 would be a group gone dark.
+  function sanitizeSubmasters(list) {
+    if (!Array.isArray(list)) return [];
+    const num = (v, lo, hi, d) => (v != null && v !== '' && Number.isFinite(+v) ? Math.max(lo, Math.min(hi, Math.round(+v))) : d);
+    const out = [];
+    const seen = new Set();
+    for (const s of list.slice(0, 16)) {
+      if (!s || typeof s !== 'object') continue;
+      const id = String(s.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      const ids = (Array.isArray(s.fixtureIds) ? s.fixtureIds : []).filter((x) => typeof x === 'string' && x && x.length <= 64);
+      out.push({
+        id, name: String(s.name || id).slice(0, 40), fixtureIds: [...new Set(ids)].slice(0, 512),
+        level: num(s.level, 0, 255, 255), pan: num(s.pan, -255, 255, 0), tilt: num(s.tilt, -255, 255, 0),
+      });
+    }
+    return out;
+  }
+
   // {maps: [...]} of flat objects — strings, finite numbers, booleans — nothing nested,
   // nothing long. The MIDI page owns the meaning of the fields; the server keeps them.
   function sanitizeMidi(midi) {
@@ -1621,6 +1652,7 @@ function createDesk(opts = {}) {
     return Object.assign({}, state, {
       now: nowOnDesk(),
       onAir: onAirNow(),
+      live: publicLive(engine.k2, Date.now()),
       // Who holds each manual channel (holds.js), filled in for a show that predates tags.
       rawOwners: holds.sanitizeRawOwners(state.rawOwners, state.raw),
       // How much of each scene still exists. Recall skips fixtures that have been unpatched,
@@ -2080,6 +2112,33 @@ function createDesk(opts = {}) {
 
     // MIDI mappings live with the show, not in one browser's storage: every surface on
     // the desk sees the same controller layout. Replace-whole, like sets and LFOs.
+    // Group faders. {submasters:[...]} replaces the list (the K2 preset builds it from the patch); {id, level?, pan?,
+    // tilt?} moves one, which is what a fader or an endless knob sends 25 times a second. Neither touches a fixture,
+    // a scene or the active scene: this is the layer on top, like the master.
+    'POST /api/submasters': (req, res, body) => {
+      if (!Array.isArray(body.submasters)) return json(res, { error: 'submasters must be a list' }, 400);
+      state.submasters = sanitizeSubmasters(body.submasters);
+      save(); pushFrame(); json(res, { ok: true, submasters: state.submasters });
+    },
+    'POST /api/submaster': (req, res, body) => {
+      const s = (state.submasters || []).find((x) => x.id === body.id);
+      if (!s) return json(res, { error: 'no such group fader' }, 404);
+      const next = { ...s };
+      for (const k of ['level', 'pan', 'tilt']) if (body[k] != null) next[k] = body[k];
+      const clean = sanitizeSubmasters([next])[0];
+      s.level = clean.level; s.pan = clean.pan; s.tilt = clean.tilt;
+      save(); pushFrame(); json(res, { ok: true, submaster: s });
+    },
+
+    // The K2 live layer: {target: room|strobe|bulbs|beams|led, ...fields} (live.js applyLivePatch). Not saved, no
+    // scene dropped: it sits on top of whatever plays. Held buttons send {strobe|flash|hold} again every second while
+    // down and let go by themselves 2.5 s after the last one, so a closed tab cannot leave a strobe running.
+    'POST /api/live': (req, res, body) => {
+      const r = applyLivePatch(engine.k2, body, Date.now());
+      if (r.error) return json(res, { error: r.error }, 400);
+      pushFrame(); json(res, { ok: true, live: publicLive(engine.k2, Date.now()) });
+    },
+
     'GET /api/midi': (req, res) => json(res, { midi: state.midi }),
     'POST /api/midi': (req, res, body) => {
       const midi = sanitizeMidi(body.midi);
@@ -2794,6 +2853,11 @@ function createDesk(opts = {}) {
     },
 
     'POST /api/scenes/recall': (req, res, body) => {
+      // A scene picked by hand: the K2 look lets go, the beams and LED faders go back to full (saved with the show).
+      const handRecall = () => {
+        resetLook(engine.k2);
+        for (const s of state.submasters || []) if (SCENE_FULL_SUBS.includes(s.id)) s.level = 255;
+      };
       const scene = state.scenes.find((s) => s.id === body.id);
       // Same grid as a look: hold the recall until the next beat or bar when asked to.
       const wait = scene ? quantiseWait(body.quantize) : 0;
@@ -2806,7 +2870,7 @@ function createDesk(opts = {}) {
         const at = Date.now() + wait;
         pending.push(setTimeout(() => {
           if (state.chase.enabled) { state.chase.enabled = false; engine.chase.running = false; }
-          if (engine.recallScene(scene, body.fadeMs, recallOwner, { origin })) engine.cues.onManualRecall(scene, body.fadeMs);
+          if (engine.recallScene(scene, body.fadeMs, recallOwner, { origin })) { handRecall(); engine.cues.onManualRecall(scene, body.fadeMs); }
           save(); pushFrame();
         }, wait));
         return json(res, { ok: true, quantized: body.quantize, at, inMs: wait });
@@ -2827,6 +2891,9 @@ function createDesk(opts = {}) {
       const fxWasOn = fxActive(state.fx);
       const rawBefore = Object.keys(state.raw);
       const ok = engine.recallScene(scene, body.fadeMs, recallOwner, { origin });
+      // A scene picked by hand starts from the scene's own look: the K2's colours, mutes and effects let go (live.js
+      // resetLook). A chase or follow step never comes through here, so those keep what the K2 is doing.
+      if (ok) handRecall();
       const out = { ok };
       // A scene with a follow starts its sequence; any other scene ends a running one.
       const cue = ok ? engine.cues.onManualRecall(scene, body.fadeMs) : null;
