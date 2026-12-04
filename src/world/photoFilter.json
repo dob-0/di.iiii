@@ -25,7 +25,23 @@
    "page": "75",
    "photo": 15,
    "reason": "the same photo as 74-1, cut smaller (fresh review 12-04; the twin rule stays strict so it never drops a different photo)"
+  },
+  {
+   "page": "54",
+   "photo": 1,
+   "reason": "a game title graphic (WELCOME TO GAMECHANGERS), not a photo (fresh review 13)"
+  },
+  {
+   "page": "46",
+   "photo": 4,
+   "reason": "a blurred close-up with a strip of the next photo glued on its top (fresh review 13)"
+  },
+  {
+   "page": "75",
+   "photo": 14,
+   "reason": "a near-empty red haze, the lowest contrast of all (fresh review 13)"
   }
  ],
- "rules": "Also left out by rule in works-to-spaces.mjs: a sliver (longer than 3.5:1), an almost black frame, the same photo (or its mirror) twice in one space; plain bands at a photo's edge are trimmed."
+ "rules": "Also left out by rule in works-to-spaces.mjs: a sliver (longer than 3.5:1), an almost black frame, the same photo (or its mirror) twice in one space; plain bands at a photo's edge are trimmed.",
+ "kept_as_in_the_deck": "Sideways or upside-down photos (bisetka 10-1, bisetka-v-2-talk-place 16-1/16-2, f33d6ack 66-1, out 24-1, techno-sapiens 75-2) are kept as the deck shows them: the turn is the deck's design; change only by the owner's word."
 }
