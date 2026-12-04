@@ -5128,7 +5128,7 @@
 
 .raw-desk-group h4 button {
     font-size: var(--di-text-3);
-    color: #fff;
+    color: var(--di-text);
 }
 
 .raw-desk-group ul {
