@@ -2160,3 +2160,10 @@ Guard: `serverXR/src/lighting/ui/studioPortUi.test.js` "the status line floats o
 **Cause:** `renderAll` called `fitStage` for Touch on every state poll; the pages also shared one view.
 **Fix:** each page keeps its own view, tool and light size (`views`, `tools`, `nodeSize` in `ui/app.js`); `fitFirstTime(page)` frames a page once. Setup still frames the whole plan each time it opens (`setupNeedFit`, dev's rule), and the Touch view a hand set survives a resize (`touchHandView`).
 Guard: `serverXR/src/lighting/ui/studioPortUi.test.js` "a refresh never re-frames a stage".
+
+### 2026-12-04 — Setup's patch list looked gone on a laptop
+
+**Symptom:** on the light desk's Setup page the Library and the Patch list (the universe grid) were missing; only the stage plan and the panels under it showed.
+**Cause:** `ui/aimpanel.js` folded them by default on any window under 1200 px tall (#1372) — every laptop — and the only way back was the small Patch ▾ button in the Aim panel.
+**Fix:** they open by default; Patch ▾ still folds them, and a fold is still remembered per browser (`aimPatchHidden`).
+Guard: `serverXR/src/lighting/ui/studioPortUi.test.js` "Setup opens with the library and the patch list showing".

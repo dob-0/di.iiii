@@ -34,6 +34,13 @@ describe('the light desk, fixes from the studio desk', () => {
     expect(app).toMatch(/dragging = dy < 0 \? 'max' : 'min';/)
   })
 
+  it('Setup opens with the library and the patch list showing, unless this browser folded them', () => {
+    // They started folded on any window under 1200 px tall (every laptop), and the patch list read as gone.
+    const aim = fs.readFileSync(path.join(dir, 'aimpanel.js'), 'utf8')
+    expect(aim).toMatch(/patchHidden\(stored === '1', false\);/)
+    expect(aim).not.toMatch(/innerHeight < 1200/)
+  })
+
   it('a refresh never re-frames a stage: each page frames the rig once, then keeps its own zoom', () => {
     // Touch used to fit the stage inside renderAll on every 1.5 s poll, which threw away the zoom a moment later.
     expect(fn('renderAll')).not.toMatch(/fitStage\(/)

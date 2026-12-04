@@ -30,16 +30,19 @@ patch #1393–#1406, on-air poll, flash cap setting N7618).
   they survive edits).
 - **Engine**: a level's fine byte is 0 when its coarse output is below 0.5 (known-fixes 2026-12-04).
 
+## Changed from dev, at the owner's ask
+- Setup's Library + Patch list open by default (`aimpanel.js`). Dev (#1372, 11-26) folded them on any window under
+  1200 px tall, so on her laptop the patch list read as gone ("we need keep light patch list we had"). Patch ▾ still
+  folds them and the choice is still remembered (`aimPatchHidden`). Guard: `ui/studioPortUi.test.js`.
+
 ## Kept from dev where the two disagreed
-- Setup re-frames the whole plan each time it opens (`setupNeedFit`); the library + patch strip folds away on screens
-  under 1200 px (`aimpanel.js`, Patch ▾). The owner noticed the fold on the preview; told her the button, offered to
-  change the default (her call, it changes it for everyone).
+- Setup re-frames the whole plan each time it opens (`setupNeedFit`).
 - `ROLE_DEFAULTS[role]` (dev dropped `roleDefault()`); dev's flash depth inside the K2's motion softening.
 
 ## Checked
 - `npx eslint serverXR/src/lighting src/wiki`: 0 errors; `npm run lint:api-contract`: ok.
 - New tests: `liveLayer.test.js` (18), `groupFaders.test.js` (9), `lfoPhaseDuty.test.js` (5), `colorfxRange.test.js` (3),
-  `deskLiveRoutes.test.js` (6, a desk in-process, offline, temp dir), `ui/studioPortUi.test.js` (3).
+  `deskLiveRoutes.test.js` (6, a desk in-process, offline, temp dir), `ui/studioPortUi.test.js` (4).
 - `vitest serverXR/src/lighting src/wiki src/copyVocabulary` against a clean dev worktree on the same Windows laptop,
   both with LF files: the same 4 failures on both (test-http.js, test-strobe-cap.js, looksCache timing, copyVocabulary's
   pre-existing hits outside the desk); everything else passes, including `midiArm` (31) and `test-wiring.js`
