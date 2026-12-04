@@ -13,7 +13,7 @@ import { enterFromElement } from '../components/entryTransition/entryTransition.
 import { buildJamPublicPath } from '../project/routing/jamRouting.js'
 import { WORK_IDS } from '../works/works.js'
 import { classicLandingBackdropOn, landingBackdropOn, landingIsClassic } from '../utils/decorative3d.js'
-import { worldIsNew, worldIsStart } from '../world/worldData.js'
+import { worldIsNew, worldIsSpaces, worldIsStart } from '../world/worldData.js'
 import { FRONT_INDEX, frontIndexHref } from './frontIndex.js'
 
 // Lazy, not static. As a plain import this pulled three.js (1.47 MB) and
@@ -941,10 +941,21 @@ const NewWorld = lazy(() => import('../world/NewWorld.jsx'))
 // ?world=start: the start walk (2026-12-03, owner N8358 "yes better" to sketch 3), the works taken apart
 // into their photos in a CSS 3D walk. Beside ?world=new; the page without a switch is unchanged.
 const StartWalk = lazy(() => import('../world/StartWalk.jsx'))
+// ?world=spaces: one world you walk in, every space standing in it (2026-12-04, owner N8376 "one type where u
+// enter the main landing page and u can walk with xr world (we can have per space what we have)", yes N8383).
+const SpacesWorld = lazy(() => import('../world/SpacesWorld.jsx'))
 
 export default function LandingPage() {
     const [newWorld] = useState(() => worldIsNew())
     const [startWalk] = useState(() => worldIsStart())
+    const [spacesWorld] = useState(() => worldIsSpaces())
+    if (spacesWorld) {
+        return (
+            <Suspense fallback={null}>
+                <SpacesWorld />
+            </Suspense>
+        )
+    }
     if (startWalk) {
         return (
             <Suspense fallback={null}>

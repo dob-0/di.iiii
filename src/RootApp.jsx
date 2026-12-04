@@ -92,6 +92,11 @@ const PLATFORM_HOME_SPACE_ID = 'main'
 // product you have already installed. Lazy so a hosted visitor never downloads
 // MUI to render a page that will not use it.
 const LocalHome = lazy(() => import('./landing/LocalHome.jsx'))
+// The front door is one world you walk in, every space standing in it (2026-12-04, owner N8376 "one type where
+// u enter the main landing page and u can walk with xr world", yes N8383). The page before it stays one switch
+// away: ?world=classic (and ?world=new, ?world=start, the two earlier worlds) open the landing page.
+const SpacesWorld = lazy(() => import('./world/SpacesWorld.jsx'))
+const LANDING_WORLDS = new Set(['classic', 'new', 'start'])
 const StudioApp = lazy(() => import('./studio/StudioApp.jsx'))
 // Its own chunk, and deliberately not part of the experience's: the landing
 // page draws on a 2D canvas and must never pull three.js for a visitor who has
@@ -964,7 +969,7 @@ function AppRouter() {
         }
         return (
             <Suspense fallback={<RouteSurfaceFallback label="Loading" detail="" />}>
-                <LandingPage />
+                {LANDING_WORLDS.has(rootQuery.get('world')) ? <LandingPage /> : <SpacesWorld />}
             </Suspense>
         )
     }

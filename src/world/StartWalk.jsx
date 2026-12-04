@@ -5,17 +5,10 @@ import checked from './startWorks.json'
 import links from './storySpaces.json'
 import { cutSize, justify, linkSpaces, place, shownPhotos, stage, startWorks } from './startData.js'
 import { portalHref } from '../project/viewport/portalHref.js'
-import { buildJamPublicPath } from '../project/routing/jamRouting.js'
+import MakePanel from './MakePanel.jsx'
 import './start.css'
 
 const PATH_KEY = 'di.path'
-// The make path's ways in, fastest first.
-// Install: the one line itself, ready to copy (the same lines as the wiki's di-cli-local article).
-const INSTALL = {
-    unix: { label: 'macOS · Linux', line: 'curl -fsSL https://diiii.xyz/get | sh' },
-    windows: { label: 'Windows · PowerShell', line: 'irm https://diiii.xyz/get.ps1 | iex' }
-}
-const isWindows = () => /win/i.test(navigator.userAgentData?.platform || navigator.platform || '')
 const STOP_KEY = 'di.path.story'
 
 // The start walk (?world=start; owner N8345 "where u touch the di and your path is starting in to
@@ -228,11 +221,6 @@ export default function StartWalk() {
         if (path === 'make') setMakeOpen(true)
         else go(stop)
     }, [go])
-    const install = useMemo(() => (isWindows() ? INSTALL.windows : INSTALL.unix), [])
-    const [copied, setCopied] = useState(false)
-    const copy = useCallback(() => {
-        navigator.clipboard?.writeText(install.line).then(() => setCopied(true), () => setCopied(false))
-    }, [install])
     const restored = useRef(false)
     useEffect(() => {
         if (restored.current || !N) return
@@ -372,43 +360,7 @@ export default function StartWalk() {
             <div className="sw-bar"><i ref={barEl} /></div>
             </div>
 
-            {makeOpen && (
-                <div className="sw-over sw-index sw-make" role="dialog" aria-modal="true" aria-label="Make">
-                    <div className="bar">
-                        <button className="sw-word" onClick={() => { setMakeOpen(false); go(0) }} aria-label="di.iiii, back to the start">di<i>.</i>iiii</button>
-                        <button ref={closeRef} className="close sw-mono" onClick={() => setMakeOpen(false)}>Close<span className="esc"> · Esc</span></button>
-                    </div>
-                    <div className="inner">
-                        <div className="sw-mono k">Make</div>
-                        <h2>start working</h2>
-                        <ol>
-                            <li>
-                                <a href={buildJamPublicPath()}>
-                                    <span className="sw-mono k">Now · no account</span>
-                                    <b>Walk into the Open Space</b>
-                                    <span className="line">Build right here in the browser. Anyone can.</span>
-                                </a>
-                            </li>
-                            <li className="install">
-                                <div className="pad">
-                                    <span className="sw-mono k">On your machine · {install.label}</span>
-                                    <b>Install di.iiii</b>
-                                    <span className="line">One line. Your work lives on your disk and runs with no internet.</span>
-                                    <span className="cmd"><code>{install.line}</code><button className="sw-mono" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button></span>
-                                    <a className="more sw-mono" href="/wiki#di-cli-local">Other systems · how it works →</a>
-                                </div>
-                            </li>
-                            <li>
-                                <a href="/spaces">
-                                    <span className="sw-mono k">Signed in</span>
-                                    <b>Your spaces</b>
-                                    <span className="line">Pick up where you left off.</span>
-                                </a>
-                            </li>
-                        </ol>
-                    </div>
-                </div>
-            )}
+            {makeOpen && <MakePanel closeRef={closeRef} onClose={() => setMakeOpen(false)} onHome={() => { setMakeOpen(false); go(0) }} />}
 
             {indexOpen && (
                 <div className="sw-over sw-index" role="dialog" aria-modal="true" aria-label="Index">

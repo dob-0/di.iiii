@@ -113,6 +113,12 @@ vi.mock('./landing/LandingPage.jsx', () => ({
     }
 }))
 
+vi.mock('./world/SpacesWorld.jsx', () => ({
+    default: function MockSpacesWorld() {
+        return <div>spaces-world</div>
+    }
+}))
+
 vi.mock('./landing/LocalHome.jsx', () => ({
     default: function MockLocalHome() {
         return <div>local-home</div>
@@ -135,10 +141,22 @@ describe('what "/" opens', () => {
     })
 
     // Moved, not deleted.
-    it('still shows the tour at /?tour=1', async () => {
+    it('still shows the front door at /?tour=1: the spaces world', async () => {
         window.history.pushState({}, '', '/?tour=1')
         render(<RootApp />)
-        expect(await screen.findByText('landing-page')).toBeInTheDocument()
+        expect(await screen.findByText('spaces-world')).toBeInTheDocument()
+    })
+
+    // The page before the world: kept, one switch away (owner rule: a build adds; what it replaces survives).
+    it('keeps the landing page at ?world=classic, and the two earlier worlds', async () => {
+        mockServerConfig.value = { local: false }
+        for (const world of ['classic', 'new', 'start']) {
+            window.history.pushState({}, '', `/?world=${world}`)
+            const { unmount } = render(<RootApp />)
+            expect(await screen.findByText('landing-page')).toBeInTheDocument()
+            expect(screen.queryByText('spaces-world')).toBeNull()
+            unmount()
+        }
     })
 
     // The front door is the room — and the landing IS the front door. It was
@@ -151,7 +169,7 @@ describe('what "/" opens', () => {
         mockServerConfig.value = { local: false }
         window.history.pushState({}, '', '/')
         render(<RootApp />)
-        expect(await screen.findByText('landing-page')).toBeInTheDocument()
+        expect(await screen.findByText('spaces-world')).toBeInTheDocument()
         expect(screen.queryByText('local-home')).toBeNull()
     })
 
@@ -191,7 +209,7 @@ describe('what "/" opens', () => {
         mockServerConfig.value = { local: true, requireAuth: true }
         window.history.pushState({}, '', '/')
         render(<RootApp />)
-        expect(await screen.findByText('landing-page')).toBeInTheDocument()
+        expect(await screen.findByText('spaces-world')).toBeInTheDocument()
     })
 })
 

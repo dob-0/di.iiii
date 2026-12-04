@@ -17,6 +17,10 @@ export const worldIsNew = (win = typeof window !== 'undefined' ? window : null) 
 export const worldIsStart = (win = typeof window !== 'undefined' ? window : null) =>
     new URLSearchParams(searchOf(win)).get('world') === 'start'
 
+// ?world=spaces: one world you walk in, every space standing in it (owner N8376, yes N8383, 12-04).
+export const worldIsSpaces = (win = typeof window !== 'undefined' ? window : null) =>
+    new URLSearchParams(searchOf(win)).get('world') === 'spaces'
+
 // Pages were imported as 1.webp .. 77.webp: their number is their order.
 const numberIn = (name) => {
     const match = /(\d+)/.exec(String(name || ''))

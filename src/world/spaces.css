@@ -1,0 +1,35 @@
+/* The spaces world (?world=spaces). Held to di-brand SYSTEM.md, register "house", like start.css: Inter 700
+   display tracked closed, JetBrains Mono uppercase for facts, one accent only for meaning (hover, focus, the
+   way in), square corners, 1px hairlines, no shadow, chrome motion 0.18 s. Tokens from src/styles/base.css. */
+.sp-root { --sp-m: clamp(20px, 4vw, 72px); --sp-dim: rgba(255, 255, 255, 0.56); position: fixed; inset: 0; background: #000; color: #fff; font-family: var(--di-sans); -webkit-font-smoothing: antialiased; overflow: hidden; }
+.sp-root button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.sp-root a { color: inherit; text-decoration: none; }
+.sp-root :focus-visible { outline: 1px solid var(--di-cyan); outline-offset: 4px; }
+.sp-stage { position: absolute; inset: 0; touch-action: none; cursor: grab; }
+.sp-stage:active { cursor: grabbing; }
+.sp-root .sp-mono { font-family: var(--di-mono); text-transform: uppercase; letter-spacing: 0.14em; font-size: 11px; font-weight: 400; }
+.sp-head { position: fixed; left: var(--sp-m); right: var(--sp-m); top: 22px; display: flex; align-items: baseline; justify-content: space-between; z-index: 5; pointer-events: none; }
+.sp-head > * { pointer-events: auto; }
+.sp-root .sp-word { font-weight: 700; font-size: 20px; letter-spacing: -0.03em; padding: 4px 0; }
+.sp-word i { font-style: normal; color: var(--di-cyan); }
+.sp-nav { display: flex; gap: 28px; color: var(--sp-dim); }
+.sp-nav button { padding: 6px 0; transition: color 0.18s; }
+.sp-nav button:hover { color: #fff; }
+.sp-cap { position: fixed; left: var(--sp-m); bottom: 64px; width: min(520px, calc(100vw - 2 * var(--sp-m))); z-index: 4; opacity: 0; transition: opacity 0.18s; pointer-events: none; }
+.sp-cap.on { opacity: 1; pointer-events: auto; }
+.sp-cap .k { color: var(--sp-dim); }
+.sp-cap h1 { font-weight: 700; letter-spacing: -0.03em; line-height: 1; margin: 12px 0; font-size: clamp(30px, 3.4vw, 64px); overflow-wrap: anywhere; }
+.sp-cap p { font-size: clamp(14px, 1vw, 18px); line-height: 1.5; color: var(--sp-dim); margin: 0; max-width: 40ch; }
+.sp-cap .ways { display: flex; gap: 28px; align-items: baseline; margin-top: 16px; }
+.sp-root .sp-in { color: var(--di-cyan); font-size: clamp(12px, 0.85vw, 16px); padding: 8px 0; transition: color 0.18s; }
+.sp-root .sp-in:hover { color: #fff; }
+.sp-root .sp-back { color: var(--sp-dim); font-size: clamp(12px, 0.85vw, 16px); padding: 8px 0; transition: color 0.18s; }
+.sp-root .sp-back:hover { color: #fff; }
+.sp-foot { position: fixed; left: var(--sp-m); right: var(--sp-m); bottom: 22px; display: flex; justify-content: space-between; gap: 24px; color: var(--sp-dim); z-index: 4; pointer-events: none; }
+.sw .sp-thumb img { inset: 0; width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 699.98px) {
+    .sp-nav { gap: 18px; }
+    .sp-cap { bottom: 72px; }
+    .sp-foot span:first-child { display: none; }
+}
+.sp-root .sp-over { z-index: 10; }
