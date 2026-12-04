@@ -10,6 +10,22 @@
    "page": "35",
    "photo": 1,
    "reason": "a near-black strip, nothing to see"
+  },
+  {
+   "page": "68",
+   "photo": 2,
+   "reason": "a white sculpture piece from the slide glued into its bottom edge (fresh review 12-04)"
+  },
+  {
+   "page": "19",
+   "photo": 5,
+   "reason": "a blurred door, 535 px (fresh review 12-04)"
+  },
+  {
+   "page": "75",
+   "photo": 15,
+   "reason": "the same photo as 74-1, cut smaller (fresh review 12-04; the twin rule stays strict so it never drops a different photo)"
   }
- ]
+ ],
+ "rules": "Also left out by rule in works-to-spaces.mjs: a sliver (longer than 3.5:1), an almost black frame, the same photo (or its mirror) twice in one space; plain bands at a photo's edge are trimmed."
 }

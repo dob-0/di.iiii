@@ -99,9 +99,44 @@ export async function cutPhotos(buffer, boxes) {
         const left = Math.round(x0 * width), top = Math.round(y0 * height)
         const w = Math.max(1, Math.round((x1 - x0) * width)), h = Math.max(1, Math.round((y1 - y0) * height))
         const fit = { width: LONGEST, height: LONGEST, fit: 'inside', withoutEnlargement: true }
-        return { data: await sharp(buffer).extract({ left, top, width: w, height: h }).resize(fit).webp({ quality: 88 }).toBuffer(), ratio: w / h, side: Math.max(w, h) }
+        // a cut that caught a plain band of the slide (a black bar, a white rule) loses it: trim edges of one colour, but only
+        // while the photo keeps at least 70 % of itself (a dark night shot is not cropped away)
+        let cut = await sharp(buffer).extract({ left, top, width: w, height: h }).png().toBuffer()
+        try {
+            const t = await sharp(cut).trim({ threshold: 24 }).png().toBuffer({ resolveWithObject: true })
+            if (t.info.width * t.info.height >= 0.7 * w * h && t.info.width < w + 1) cut = t.data
+        } catch { /* nothing to trim */ }
+        const meta = await sharp(cut).metadata()
+        // stats() reads the input's channels (greyscale() does not apply to it): light is the luma of the R, G, B means
+        const { channels: c } = await sharp(cut).stats()
+        const light = c.length >= 3 ? 0.299 * c[0].mean + 0.587 * c[1].mean + 0.114 * c[2].mean : c[0].mean
+        return { data: await sharp(cut).resize(fit).webp({ quality: 88 }).toBuffer(), ratio: meta.width / meta.height, side: Math.max(meta.width, meta.height), light, hash: await photoHash(cut) }
     }))
 }
+
+// A photo that does not suit a space (owner N8373 "filter not suite ones"; fresh review 12-04 found slivers, near-black frames,
+// the same photo twice): the reason it is left out, or null. Rules, so the next deck is filtered the same way.
+export const SLIVER = 3.5
+export const DARK = 14
+export function unfit(part) {
+    if (part.ratio > SLIVER || part.ratio < 1 / SLIVER) return `a sliver (${part.ratio >= 1 ? part.ratio.toFixed(1) : (1 / part.ratio).toFixed(1)}:1)`
+    if (part.light < DARK) return 'almost black'
+    return null
+}
+
+// A 64-bit difference hash and its mirror: two cuts of the same photo (or one flipped) differ in a few bits only.
+export async function photoHash(buffer) {
+    const px = await sharp(buffer).greyscale().resize(9, 8, { fit: 'fill' }).raw().toBuffer()
+    let plain = 0n, mirror = 0n
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+        plain = (plain << 1n) | (px[y * 9 + x] < px[y * 9 + x + 1] ? 1n : 0n)
+        mirror = (mirror << 1n) | (px[y * 9 + 8 - x] < px[y * 9 + 7 - x] ? 1n : 0n)
+    }
+    return { plain, mirror }
+}
+const bits = (n) => { let c = 0; while (n) { c += Number(n & 1n); n >>= 1n } return c }
+export const SAME = 6
+export const samePhoto = (a, b) => Math.min(bits(a.plain ^ b.plain), bits(a.plain ^ b.mirror)) <= SAME
 
 async function main() {
     const args = process.argv.slice(2)
@@ -132,6 +167,7 @@ async function main() {
     const list = JSON.parse(readFileSync(here('../../src/world/startWorks.json'), 'utf8')).works
     const cuts = JSON.parse(readFileSync(here('../../src/world/pageCuts.json'), 'utf8'))
     const hidden = new Set(JSON.parse(readFileSync(here('../../src/world/photoFilter.json'), 'utf8')).hidden.map((h) => `${h.page}-${h.photo}`))
+    const left = []   // photos the rules left out: shown at the end, so a person can look at what was dropped
     const pagesDir = flag('--pages')
     const opens = new Set((flag('--open') || '').split(',').filter(Boolean))
     const spacesRes = await call('GET', '/api/spaces')
@@ -207,12 +243,15 @@ async function main() {
                 const parts = await cutPhotos(buffer, cuts[asset.id])
                 for (const [j, part] of parts.entries()) {
                     if (hidden.has(`${base}-${j + 1}`)) { say(`leave out photo ${base}-${j + 1} (photoFilter.json)`); continue }
+                    const twin = photos.find((p) => p.hash && samePhoto(p.hash, part.hash))
+                    const why = unfit(part) || (twin ? `the same photo as ${twin.name.replace(/\.webp$/, '')}` : null)
+                    if (why) { say(`leave out photo ${base}-${j + 1}: ${why}`); left.push({ space: work.space, photo: `${base}-${j + 1}`, why }); continue }
                     const name = `${base}-${j + 1}.webp`
                     const form = new FormData()
                     form.append('asset', new Blob([part.data], { type: 'image/webp' }), name)
                     const up = await fetch(`${api}/api/projects/${projectId}/assets`, { method: 'POST', headers: { ...ua, ...auth }, body: form })
                     if (!up.ok) throw new Error(`photo ${name}: ${up.status} ${(await up.text()).slice(0, 120)}`)
-                    photos.push({ id: (await up.json())?.asset?.id, name, mimeType: 'image/webp', ratio: part.ratio, data: part.data, sharp: Boolean(sharpPage), side: part.side })
+                    photos.push({ id: (await up.json())?.asset?.id, name, mimeType: 'image/webp', ratio: part.ratio, data: part.data, sharp: Boolean(sharpPage), side: part.side, hash: part.hash })
                 }
             }
             if (!photos.length || photos.some((p) => !p.id)) throw new Error(`${work.title}: no photos cut`)
@@ -247,6 +286,7 @@ async function main() {
     }
     const out = flag('--out')
     if (out && apply) writeFileSync(out, JSON.stringify({ _about: 'Each work of the start walk and its space (scripts/world/works-to-spaces.mjs). pages: the home room\'s page id -> its id in the space.', works: map }, null, 2) + '\n')
+    console.log(`photos left out by rule: ${left.length}${left.length ? ` (${left.map((l) => `${l.photo} ${l.why}`).join('; ')})` : ''}`)
     console.log(`${works.length} works: ${map.filter((m) => m.existing).length} linked to their space, ${works.length - map.filter((m) => m.existing).length} as their own space; made now: ${made.length}${apply ? `; backup ${backup}` : ' (dry run)'}`)
 }
 

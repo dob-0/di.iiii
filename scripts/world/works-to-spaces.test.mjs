@@ -56,3 +56,27 @@ describe('photos cut from a sharp deck page (owner N8373: better quality)', () =
         for (const h of hidden) expect(h.page && h.photo && h.reason).toBeTruthy()
     })
 })
+
+describe('photos that do not suit (fresh review 12-04)', () => {
+    it('leaves out slivers and almost black frames, keeps an ordinary photo', async () => {
+        const { unfit } = await import('./works-to-spaces.mjs')
+        expect(unfit({ ratio: 5, light: 80 })).toMatch(/sliver/)
+        expect(unfit({ ratio: 1 / 4, light: 80 })).toMatch(/sliver/)
+        expect(unfit({ ratio: 1.5, light: 6 })).toBe('almost black')
+        expect(unfit({ ratio: 1.5, light: 80 })).toBeNull()
+    })
+    it('knows the same photo, and its mirror, from a different one', async () => {
+        const sharp = (await import('sharp')).default
+        const { photoHash, samePhoto } = await import('./works-to-spaces.mjs')
+        const w = 64, h = 48, raw = Buffer.alloc(w * h * 3)
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = (x * 4 + ((y * 7) % 50)) & 255; raw.set([v, v, v], (y * w + x) * 3) }
+        const img = await sharp(raw, { raw: { width: w, height: h, channels: 3 } }).png().toBuffer()
+        const a = await photoHash(img)
+        const flipped = await photoHash(await sharp(img).flop().png().toBuffer())
+        const smaller = await photoHash(await sharp(img).resize(32, 24).png().toBuffer())
+        const other = await photoHash(await sharp(img).rotate(90).png().toBuffer())
+        expect(samePhoto(a, smaller)).toBe(true)
+        expect(samePhoto(a, flipped)).toBe(true)
+        expect(samePhoto(a, other)).toBe(false)
+    })
+})
