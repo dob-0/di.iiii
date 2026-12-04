@@ -20,7 +20,7 @@ afterEach(async () => {
     while (cleanups.length) await cleanups.pop()()
 })
 
-const boot = async ({ auth = null, forward = async () => ({ status: 200, payload: { ok: true } }), onThisMachine } = {}) => {
+const boot = async ({ auth = null, forward = async () => ({ status: 200, payload: { ok: true } }), onThisMachine, machineThings } = {}) => {
     const hub = createMachineHub()
     const forwarded = []
     const app = express()
@@ -36,7 +36,8 @@ const boot = async ({ auth = null, forward = async () => ({ status: 200, payload
         normalizeSpaceId: (value) => value,
         spaceExists: async (spaceId) => spaceId !== 'missing',
         forward: async (link, body) => { forwarded.push({ link, body }); return forward(link, body) },
-        ...(onThisMachine ? { onThisMachine } : {})
+        ...(onThisMachine ? { onThisMachine } : {}),
+        ...(machineThings ? { machineThings } : {})
     })
     app.use(router)
     const server = await new Promise((resolve) => {
@@ -56,6 +57,29 @@ const boot = async ({ auth = null, forward = async () => ({ status: 200, payload
 }
 
 describe('machine routes', () => {
+    it('hello adds what the machine itself has (screens, graphics…) to what the page listed', async () => {
+        const machineThings = async () => [
+            { kind: 'screen', id: 'DP-3', label: 'MT5531 · DP-3', width: 1360, height: 768 },
+            { kind: 'gpu', id: '0000:01:00.0', label: 'NVIDIA GeForce RTX 3080 Mobile' }
+        ]
+        const { call } = await boot({ machineThings })
+        const devices = [{ kind: 'screen', id: 'screen-0', label: 'Screen', width: 2560, height: 1440 }, { kind: 'camera', id: 'cam', label: 'Webcam' }]
+        const answer = await call('POST', `/api/spaces/${SPACE}/machines/hello`, { peerId: 'tab', devices })
+        expect(answer.status).toBe(200)
+        expect(answer.body.peers.find((peer) => peer.peerId === 'tab').devices).toEqual([
+            { kind: 'camera', id: 'cam', label: 'Webcam' },
+            { kind: 'screen', id: 'DP-3', label: 'MT5531 · DP-3', width: 1360, height: 768 },
+            { kind: 'gpu', id: '0000:01:00.0', label: 'NVIDIA GeForce RTX 3080 Mobile' }
+        ])
+    })
+
+    it('a page on another computer adds none of the machine things: they are not where that person is', async () => {
+        const machineThings = async () => [{ kind: 'gpu', id: 'g', label: 'NVIDIA' }]
+        const { call } = await boot({ machineThings, onThisMachine: () => false })
+        const answer = await call('POST', `/api/spaces/${SPACE}/machines/hello`, { peerId: 'visitor', devices: [] })
+        expect(answer.body.peers.find((peer) => peer.peerId === 'visitor').devices).toEqual([])
+    })
+
     it('hello answers with this machine and every live peer', async () => {
         const { hub, call } = await boot()
         hub.recordRemotePeers(SPACE, viaLink('http://host'), [{ peerId: 'there', machineId: 'h', machineName: 'asuz' }])

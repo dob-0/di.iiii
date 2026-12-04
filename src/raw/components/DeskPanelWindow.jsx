@@ -10,17 +10,36 @@ import { describeRigRows, useRigVisibility } from '../../rig/rigVisibility.js'
 // on the machine the device is plugged into. A machine appears while a di.iiii
 // page is open on it (an editor, or the projector page of a kiosk).
 
+// Cameras, mics, speakers and one screen come from the page; everything a
+// browser cannot see (every screen output, capture cards, MIDI, USB, graphics,
+// keyboards, mice, the clipboard) from the machine's own di.iiii
+// (serverXR/src/machines/things.js, docs/architecture/SPEC_machine_share.md).
 const GROUPS = [
-    { kind: 'camera', label: 'Cameras', place: 'top.camera', action: 'Camera In' },
     { kind: 'screen', label: 'Screens', place: 'top.out', action: 'Picture Out' },
-    { kind: 'mic', label: 'Microphones' },
-    { kind: 'speaker', label: 'Speakers' },
+    { kind: 'camera', label: 'Cameras and capture cards', place: 'top.camera', action: 'Camera In' },
+    { kind: 'gpu', label: 'Graphics' },
+    { kind: 'speaker', label: 'Sound out' },
+    { kind: 'mic', label: 'Sound in' },
+    { kind: 'midi-in', label: 'MIDI in' },
+    { kind: 'midi-out', label: 'MIDI out' },
+    { kind: 'keyboard', label: 'Keyboards' },
+    { kind: 'mouse', label: 'Mice and touchpads' },
+    { kind: 'usb', label: 'USB devices' },
+    { kind: 'clipboard', label: 'Clipboard' },
     // What each machine's own di.iiii can see on the network, kept current by its
     // autoscan. Not hardware, but the same question: can that machine show it?
     { kind: 'ndi', label: 'NDI sources' }
 ]
 
-const describe = (device) => (device.kind === 'screen' && device.width ? `${device.label} · ${device.width}×${device.height}` : device.label)
+const describe = (device) => [
+    device.label,
+    device.kind === 'screen' && device.width ? `${device.width}×${device.height}` : null,
+    device.detail || null
+].filter(Boolean).join(' · ')
+
+// A camera the machine listed (/dev/video0) is not one this page can open; its
+// Camera In button waits for the page's own entry for the same device.
+const canPlace = (group, device) => Boolean(group.place) && !(group.kind === 'camera' && String(device.id).startsWith('/dev/'))
 
 export default function DeskPanelWindow({ spaceId, onPlace }) {
     const { machine, machines, ndiScan } = useMachinePresence(spaceId)
@@ -67,9 +86,9 @@ export default function DeskPanelWindow({ spaceId, onPlace }) {
                                 <h4>{group.label}</h4>
                                 <ul>
                                     {devices.map((device) => (
-                                        <li key={`${device.kind}:${device.id}`}>
+                                        <li key={`${device.kind}:${device.id}`} data-desk-thing={device.kind}>
                                             <span>{describe(device)}</span>
-                                            {group.place ? (
+                                            {canPlace(group, device) ? (
                                                 <button
                                                     type="button"
                                                     onClick={() => onPlace?.(group.place, {

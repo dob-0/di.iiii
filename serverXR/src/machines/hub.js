@@ -41,7 +41,8 @@ const cleanText = (value, max) => (typeof value === 'string' && value.trim() ? v
 // and the NDI® sources its own serverXR can see on the network. Shown to the
 // other machines on the desk, so it is capped and plain — a label and an id,
 // never whatever a browser happened to put in the object.
-const DEVICE_KINDS = new Set(['camera', 'mic', 'speaker', 'screen', 'midi-in', 'midi-out', 'ndi'])
+// The last five are read by the machine's own serverXR (things.js), never by a page.
+const DEVICE_KINDS = new Set(['camera', 'mic', 'speaker', 'screen', 'midi-in', 'midi-out', 'ndi', 'usb', 'gpu', 'keyboard', 'mouse', 'clipboard'])
 
 // THE CAP IS PER KIND, not for the list as a whole (changed 2026-09-20, when
 // `ndi` arrived). It was one shared ceiling of 32, and NDI breaks that: a
@@ -85,6 +86,7 @@ const cleanDevices = (list) => {
             kind: device.kind,
             id: cleanText(device.id, 200) || '',
             label: cleanText(device.label, 80) || '',
+            ...(cleanText(device.detail, 40) ? { detail: cleanText(device.detail, 40) } : {}),
             ...(Number.isFinite(device.width) ? { width: Math.round(device.width) } : {}),
             ...(Number.isFinite(device.height) ? { height: Math.round(device.height) } : {})
         })

@@ -5039,11 +5039,17 @@
     display: grid;
     gap: var(--di-space-3);
     align-content: start;
-    /* One column that may shrink: a long device name must ellipsise, not
-       widen the grid past its window and push the buttons out of sight. */
-    grid-template-columns: minmax(0, 1fr);
+    /* One card per machine, side by side while each keeps 280 px, one column
+       below that. A long device name wraps; it never widens the grid past its
+       window or pushes the buttons out of sight. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
     background: var(--di-surface);
     box-sizing: border-box;
+}
+
+.raw-desk-hint {
+    grid-column: 1 / -1;
+    margin: 0;
 }
 
 .raw-desk-panel.is-empty,
@@ -5111,9 +5117,7 @@
 
 .raw-desk-group li span {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .raw-desk-group button {
