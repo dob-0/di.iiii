@@ -225,21 +225,26 @@ function Distances({ body, places, onNear }) {
 const CORNER = new Vector3()
 // each picture's drawn size, so the caption starts at the picture's own left edge (a name card is 3.3 x 2.2)
 const SIZES = new Map()
-function Follow({ place, id, captionRef }) {
+function Follow({ place, id, captionRef, keepClearRef }) {
     const camera = useThree((s) => s.camera)
     const size = useThree((s) => s.size)
     useFrame(() => {
         const el = captionRef.current
         if (!el) return
-        if (!place) { el.style.opacity = '0'; return }
+        const show = (on) => { el.style.opacity = on ? '1' : '0'; el.style.visibility = on ? 'visible' : 'hidden' }
+        if (!place) { show(false); return }
         const c = Math.cos(place.ry), sn = Math.sin(place.ry)
         const { pw, ph } = SIZES.get(id) || { pw: 3.3, ph: 2.2 }
         const left = -pw / 2
         CORNER.set(place.x + left * c, 2.0 - ph / 2 - 0.14, place.z - left * sn).project(camera)
         const x = ((CORNER.x + 1) / 2) * size.width, y = ((1 - CORNER.y) / 2) * size.height
         const seen = CORNER.z < 1 && x > -40 && x < size.width - 60 && y > 0 && y < size.height - 120
-        el.style.opacity = seen ? '1' : '0'
-        el.style.transform = `translate3d(${Math.round(Math.max(16, x))}px, ${Math.round(y)}px, 0)`
+        const sx = Math.round(Math.max(16, x)), sy = Math.round(y)
+        // never over the intro (fresh review 12-04: one step sideways put the name on its line)
+        const box = keepClearRef.current?.getBoundingClientRect()
+        const clash = box && sx < box.right && sx + el.offsetWidth > box.left && sy < box.bottom && sy + el.offsetHeight > box.top
+        show(seen && !clash)
+        el.style.transform = `translate3d(${sx}px, ${sy}px, 0)`
     })
     return null
 }
@@ -260,6 +265,15 @@ export default function SpacesWorld() {
     const [look] = useState(lookFromUrl)
     const mixed = look === 'mixed'
     const captionRef = useRef(null)
+    const introRef = useRef(null)
+    // the name line fades at an edge that has more names past it, so a cut name reads as "more this way"
+    const [edges, setEdges] = useState({ start: true, end: false })
+    const readEdges = useCallback(() => {
+        const bar = indexRef.current
+        if (!bar) return
+        const start = bar.scrollLeft < 4, end = bar.scrollLeft + bar.clientWidth > bar.scrollWidth - 4
+        setEdges((e) => (e.start === start && e.end === end ? e : { start, end }))
+    }, [])
     const indexRef = useRef(null)
     const moved = useRef(false)
     const body = useRef({ x: START[0], z: START[2], yaw: 0, pitch: -0.04 })
@@ -313,7 +327,8 @@ export default function SpacesWorld() {
             if (panel) { if (e.key === 'Escape') setPanel(null); return }
             if (map[e.code]) { keys.current[map[e.code]] = true; setFocus(null); e.preventDefault() }
             else if (e.key === 'Escape') home()
-            else if (e.key === 'Enter' && focus !== null) walkIn(focus)
+            // Enter on a focused link or button is that control's own (fresh review 12-04: Tab then Enter walked into the wrong space)
+            else if (e.key === 'Enter' && focus !== null && !e.target.closest?.('a, button, input, textarea, select')) walkIn(focus)
         }
         const up = (e) => { if (map[e.code]) keys.current[map[e.code]] = false }
         const blur = () => { keys.current = {} }
@@ -361,6 +376,11 @@ export default function SpacesWorld() {
     }, [near])
     const open = focus ?? nearest
     const here = open !== null ? spaces?.[open] : null
+    useEffect(() => {
+        readEdges()
+        window.addEventListener('resize', readEdges)
+        return () => window.removeEventListener('resize', readEdges)
+    }, [readEdges, spaces])
     // the name line along the bottom keeps the space you stand at in view
     useEffect(() => {
         const bar = indexRef.current
@@ -392,13 +412,13 @@ export default function SpacesWorld() {
                             ))}
                         </Suspense>
                         {spaces && <Distances body={body} places={places} onNear={setNear} />}
-                        {mixed && <Follow place={open !== null ? places[open] : null} id={open !== null ? spaces[open]?.id : null} captionRef={captionRef} />}
+                        {mixed && <Follow place={open !== null ? places[open] : null} id={open !== null ? spaces[open]?.id : null} captionRef={captionRef} keepClearRef={introRef} />}
                     </XR>
                 </Canvas>
             </div>
 
             <header className="sp-head">
-                <button className="sp-word" onClick={home} aria-label="di.iiii — back to the mark">di<i>.</i>iiii</button>
+                <button className="sp-word" onClick={home} aria-label={mixed ? 'di.iiii — back to the first space' : 'di.iiii — back to the mark'}>di<i>.</i>iiii</button>
                 <nav className="sp-nav sp-mono">
                     <button onClick={() => setPanel('index')}>Spaces</button>
                     {mixed && <a href={buildWikiPath()}>Wiki</a>}
@@ -409,7 +429,7 @@ export default function SpacesWorld() {
 
             {mixed && (
                 <>
-                    <section className="sp-intro">
+                    <section ref={introRef} className="sp-intro">
                         <div className="sp-mono k">Public spaces · on the open web</div>
                         <p>Make a space, hand out the address.<br />A link while it runs, a file when it ends.</p>
                         <div className="ways">
@@ -428,7 +448,7 @@ export default function SpacesWorld() {
                         )}
                     </div>
                     <div className="sp-hint sp-mono">{error ? 'The spaces did not answer — reload' : spaces ? hint : 'Loading the spaces…'}</div>
-                    <nav ref={indexRef} className="sp-index sp-mono" aria-label="Every space">
+                    <nav ref={indexRef} className={`sp-index sp-mono${edges.start ? '' : ' more-left'}${edges.end ? '' : ' more-right'}`} aria-label="Every space" onScroll={readEdges}>
                         {spaces?.map((space, i) => (
                             <button key={space.id} data-i={i} className={open === i ? 'on' : undefined} aria-current={open === i ? 'true' : undefined} onClick={() => goTo(i)}>{space.label}</button>
                         ))}

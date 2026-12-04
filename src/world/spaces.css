@@ -56,6 +56,7 @@
 .sp-intro .k { color: var(--sp-dim); }
 .sp-intro p { font-size: clamp(17px, 1.35vw, 24px); line-height: 1.35; letter-spacing: -0.01em; margin: 12px 0 22px; }
 .sp-intro .ways { display: flex; gap: 24px; align-items: center; }
+.sp-root .sp-intro .sp-back { font-size: 11px; }
 .sp-root .sp-step { color: var(--di-cyan); border: 1px solid var(--di-cyan); padding: 11px 16px; transition: color 0.18s, background-color 0.18s; }
 .sp-root .sp-step:hover { background: rgba(77, 249, 255, 0.10); }
 .sp-here { position: fixed; left: 0; top: 0; z-index: 3; pointer-events: none; transition: opacity 0.18s; max-width: 320px; }
@@ -66,12 +67,16 @@
 .sp-hint { position: fixed; right: var(--sp-m); bottom: calc(var(--sp-bar) + 22px); color: rgba(255, 255, 255, 0.4); z-index: 4; pointer-events: none; }
 .sp-index { position: fixed; left: 0; right: 0; bottom: 0; height: var(--sp-bar); z-index: 4; display: flex; align-items: center; gap: 26px; padding: 0 var(--sp-m); overflow-x: auto; scrollbar-width: none; white-space: nowrap; background: rgba(4, 6, 14, 0.9); border-top: 1px solid rgba(255, 255, 255, 0.15); }
 .sp-index::-webkit-scrollbar { display: none; }
+.sp-index.more-right { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 96px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 96px), transparent); }
+.sp-index.more-left { -webkit-mask-image: linear-gradient(90deg, transparent, #000 96px); mask-image: linear-gradient(90deg, transparent, #000 96px); }
+.sp-index.more-left.more-right { -webkit-mask-image: linear-gradient(90deg, transparent, #000 96px, #000 calc(100% - 96px), transparent); mask-image: linear-gradient(90deg, transparent, #000 96px, #000 calc(100% - 96px), transparent); }
 .sp-root .sp-index button { flex: none; color: rgba(255, 255, 255, 0.5); padding: 8px 0; transition: color 0.18s; }
 .sp-root .sp-index button:hover { color: #fff; }
 .sp-root .sp-index button.on { color: #fff; box-shadow: inset 0 -2px 0 var(--di-cyan); }
 @media (max-width: 699.98px) {
     .sp-intro { bottom: calc(var(--sp-bar) + 20px); }
     .sp-intro p { display: none; }
+    .sp-intro .ways { margin-top: 14px; }
     .sp-hint { display: none; }
     .sp-index { gap: 20px; }
 }
