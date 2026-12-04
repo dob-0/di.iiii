@@ -7,39 +7,35 @@ export const SPEED = 5.5
 export const EYE = 1.6
 export const NEAR = 11
 export const START = [0, EYE, 7]
-// Rings around the mark: the first at RING metres, then one every STEP; a stand needs SLOT metres of ring.
+// One ring around the mark, at least RING metres out, wide enough that every stand has SLOT metres of it.
+// (Two rings hid the outer stands behind the inner ones: fresh review 12-04, "pictures overlap, names cut".)
 export const RING = 9
-export const STEP = 7
-export const SLOT = 5.6
+export const SLOT = 4.6
 
 // Who stands in the world: every public space with a published project, the home (it IS the world) and
 // sandboxes left out. The walk's order first (the works, as the start walk tells them), then the rest by name.
-export function worldSpaces(spaces = [], order = []) {
+// stories: space id -> the project its photos come from, when that is not its published one (an existing
+// space keeps its own published project; its photos stand in <space>-story beside it, owner N8385).
+export function worldSpaces(spaces = [], order = [], stories = {}) {
     const rank = new Map(order.map((id, i) => [id, i]))
     return spaces
         .filter((space) => space && space.id !== 'main' && space.isPublic !== false && space.publishedProjectId && space.kind !== 'sandbox')
-        .map((space) => ({ id: space.id, label: space.label || space.id, line: (space.blurb || '').trim(), picture: space.previewImageAssetId || null, project: space.publishedProjectId, projects: space.projectCount ?? null }))
+        .map((space) => ({ id: space.id, label: space.label || space.id, line: (space.blurb || '').trim(), picture: space.previewImageAssetId || null, project: space.publishedProjectId, photos: stories[space.id] || space.publishedProjectId, projects: space.projectCount ?? null }))
         .sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9) || a.label.localeCompare(b.label))
 }
 
-// Where n stands go: rings around the mark, each ring filled before the next, each stand facing the mark.
-// ry turns a plane (which faces +z) towards the centre.
+// The ring's radius for n stands: nothing stands behind anything, seen from inside.
+export const ringRadius = (n) => Math.max(RING, (n * SLOT) / (2 * Math.PI))
+
+// Where n stands go: evenly round one ring, each stand facing the mark. ry turns a plane (which faces +z)
+// towards the centre. The first stands straight ahead of the start, beyond the mark.
 export function ringLayout(n) {
-    const out = []
-    for (let ring = 0; out.length < n; ring++) {
-        const r = RING + ring * STEP
-        const room = Math.max(1, Math.floor((2 * Math.PI * r) / SLOT))
-        const here = Math.min(room, n - out.length)
-        // a ring that is not full spreads its stands evenly; odd rings turn half a slot so rings do not line up
-        const turn = ring % 2 ? Math.PI / here : 0
-        for (let k = 0; k < here; k++) {
-            // the first stand straight ahead of the start, beyond the mark
-            const a = Math.PI + turn + (2 * Math.PI * k) / here
-            const x = r * Math.sin(a), z = r * Math.cos(a)
-            out.push({ x, z, ry: Math.atan2(-x, -z), ring })
-        }
-    }
-    return out
+    const r = ringRadius(n)
+    return Array.from({ length: n }, (_, k) => {
+        const a = Math.PI + (2 * Math.PI * k) / n
+        const x = r * Math.sin(a), z = r * Math.cos(a)
+        return { x, z, ry: Math.atan2(-x, -z), ring: 0 }
+    })
 }
 
 // Where the walker stops to look at a stand: dist metres in front of it, towards the mark, facing it.

@@ -38,6 +38,11 @@ const ALLOWED_LINES = [
         file: 'docs/deck/README.md',
         includes: 'It was tracked as `di.ii XR studio_network .pdf` until',
         why: 'records the file\'s old tracked name and the date it was renamed (2026-09-02)'
+    },
+    {
+        file: 'src/world/startData.test.js',
+        includes: 'expect(words).not.toMatch(/studio_network/i)',
+        why: 'the guard that keeps the retired name out of the walk\'s words (it names it to forbid it)'
     }
 ]
 

@@ -300,7 +300,8 @@ export default function SurfaceBar({
 
     return (
         <nav ref={barRef} className={`sbar${float ? ' sbar--float' : ''}${syncShown ? ' sbar--sync' : ''}`} aria-label="di.iiii">
-            <a className="sbar-home" href="/spaces">di.iiii</a>
+            {/* the mark leads to the front door: on a hosted di the one world every space stands in (owner N8376, yes N8383) */}
+            <a className="sbar-home" href="/">di.iiii</a>
             {space && (
                 <>
                     <span className="sbar-sep" aria-hidden="true">·</span>

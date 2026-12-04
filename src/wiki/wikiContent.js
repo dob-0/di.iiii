@@ -143,6 +143,20 @@ export const WIKI_ARTICLES = [
         updated: '2026-11-29'
     },
     {
+        id: 'the-world',
+        category: 'Getting started',
+        title: 'The front door: one world you walk in',
+        summary: 'di.iiii opens into one world: the di mark in the middle and every public space standing round it. Walk to one, then walk in.',
+        body: [
+            'Since 4 December 2026 the front page is a world, not a page. The di mark stands in the middle and every public space stands in one ring round it, each with its picture and name; a space with no picture stands as its name. Come near one and the photos of its story come up above it.',
+            'On a computer, drag to look round, walk with W A S D or the arrows, and turn the wheel to step. On a phone, drag to look and tap a space. In a headset, Enter VR appears when the browser offers it. Choose a space and you walk up to it; choose it again (or Walk in) and you are in its own world. The di.iiii mark at the top of every page brings you back here.',
+            'Spaces at the top lists every space in the world by name and line, to jump straight to one. Make opens a new space, the install line for your own machine, and your spaces.',
+            'The page that was here before is kept: /?world=classic. The two earlier walks are at /?world=start and /?world=new. On your own machine the front page stays your home; the world is at /?tour=1.'
+        ],
+        tags: ['front page', 'landing', 'world', 'walk', 'xr', 'vr', 'spaces', 'home'],
+        updated: '2026-12-04'
+    },
+    {
         id: 'spaces-and-projects',
         category: 'Getting started',
         title: 'Spaces & projects',

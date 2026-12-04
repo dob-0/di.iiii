@@ -11,7 +11,7 @@ import { portalHref } from '../project/viewport/portalHref.js'
 import { TROIKA_FONT_URL } from '../project/viewport/troikaFont.js'
 import links from './storySpaces.json'
 import MakePanel from './MakePanel.jsx'
-import { EYE, NEAR, SPEED, START, projectPhotos, ringLayout, turnTo, viewPoint, worldSpaces } from './spacesWorld.js'
+import { EYE, NEAR, SPEED, START, projectPhotos, ringLayout, ringRadius, turnTo, viewPoint, worldSpaces } from './spacesWorld.js'
 import './start.css'
 import './spaces.css'
 
@@ -26,6 +26,7 @@ import './spaces.css'
 const CYAN = '#4df9ff'
 const ROW = 4.2
 const ORDER = links.works.map((work) => work.space)
+const STORIES = Object.fromEntries(links.works.filter((work) => work.project).map((work) => [work.space, work.project]))
 const pictureUrl = (space) => (space.picture ? `${apiBaseUrl}/api/spaces/${space.id}/assets/${space.picture}` : null)
 const mediaMatches = (q) => typeof window !== 'undefined' && window.matchMedia?.(q).matches
 
@@ -70,14 +71,34 @@ function Picture({ url, on, w, h, y, dim = 1, frame = null }) {
     )
 }
 
+// A space without a picture stands as its name on a dark card, the same size as a picture, so it never
+// reads as an empty box (fresh review 12-04).
+function NameCard({ label, lit }) {
+    return (
+        <group position={[0, 2.0, 0]}>
+            <mesh position={[0, 0, -0.01]}>
+                <planeGeometry args={[3.36, 2.26]} />
+                <meshBasicMaterial color={lit ? CYAN : '#2a2a2a'} toneMapped={false} />
+            </mesh>
+            <mesh>
+                <planeGeometry args={[3.3, 2.2]} />
+                <meshBasicMaterial color="#0a0a0a" toneMapped={false} />
+            </mesh>
+            <Text font={TROIKA_FONT_URL} position={[-1.45, -0.85, 0.01]} fontSize={0.34} letterSpacing={-0.03} lineHeight={1} color="#fff" anchorX="left" anchorY="bottom" maxWidth={2.9}>
+                {label}
+            </Text>
+        </group>
+    )
+}
+
 function Photos({ space, on }) {
     const [photos, setPhotos] = useState([])
     useEffect(() => {
         if (!on || photos.length) return undefined
         let alive = true
-        getProjectDocument(space.project).then((res) => {
+        getProjectDocument(space.photos).then((res) => {
             const doc = res?.document || res || {}
-            if (alive) setPhotos(projectPhotos(doc, buildAssetMap(doc, space.project)).filter((p) => p.id !== space.picture))
+            if (alive) setPhotos(projectPhotos(doc, buildAssetMap(doc, space.photos)).filter((p) => p.id !== space.picture))
         }).catch(() => {})
         return () => { alive = false }
     }, [on, space, photos.length])
@@ -101,9 +122,11 @@ function Stand({ space, place, index, near, open, hovered, focused, onHover, onP
                 onPointerOver={(e) => { e.stopPropagation(); onHover(index) }}
                 onPointerOut={() => onHover(null, index)}
             >
-                <Picture url={url} on={near < 40} w={3.3} h={2.2} y={2.0} dim={lit ? 1 : 0.9} frame={lit ? CYAN : '#1c1c1c'} />
+                {url
+                    ? <Picture url={url} on={near < 40} w={3.3} h={2.2} y={2.0} dim={lit ? 1 : 0.9} frame={lit ? CYAN : '#1c1c1c'} />
+                    : <NameCard label={space.label} lit={lit} />}
             </group>
-            {!focused && (
+            {url && !focused && (
                 <Text font={TROIKA_FONT_URL} position={[-1.65, 3.25, 0]} fontSize={0.26} letterSpacing={-0.02} color="#fff" anchorX="left" anchorY="bottom" maxWidth={3.3}>
                     {space.label}
                 </Text>
@@ -127,7 +150,7 @@ function Mark() {
 
 // The walker: keys, drag and wheel move a body; a glide takes it to a space. The camera (or the headset's
 // origin) follows the body every frame.
-function Walker({ body, target, keys, origin }) {
+function Walker({ body, target, keys, origin, bound }) {
     const camera = useThree((s) => s.camera)
     const xr = useThree((s) => s.gl.xr)
     useFrame((_, dt) => {
@@ -150,7 +173,7 @@ function Walker({ body, target, keys, origin }) {
             if (Math.hypot(t.x - b.x, t.z - b.z) < 0.01) target.current = null
         }
         // stay inside the world: a little beyond the outer ring
-        const r = Math.hypot(b.x, b.z), max = 40
+        const r = Math.hypot(b.x, b.z), max = bound
         if (r > max) { b.x *= max / r; b.z *= max / r }
         if (xr.isPresenting) {
             origin.current?.position.set(b.x, 0, b.z)
@@ -199,7 +222,7 @@ export default function SpacesWorld() {
 
     useEffect(() => {
         let alive = true
-        listServerSpaces().then((list) => { if (alive) setSpaces(worldSpaces(list, ORDER)) }).catch(() => { if (alive) setError(true) })
+        listServerSpaces().then((list) => { if (alive) setSpaces(worldSpaces(list, ORDER, STORIES)) }).catch(() => { if (alive) setError(true) })
         navigator.xr?.isSessionSupported?.('immersive-vr').then((ok) => { if (alive) setVr(Boolean(ok)) }, () => {})
         return () => { alive = false }
     }, [])
@@ -289,7 +312,7 @@ export default function SpacesWorld() {
                         <fog attach="fog" args={['#000', 14, 52]} />
                         <PerformanceMonitor onDecline={() => setDpr(1)} />
                         <XROrigin ref={origin} />
-                        <Walker body={body} target={target} keys={keys} origin={origin} />
+                        <Walker body={body} target={target} keys={keys} origin={origin} bound={ringRadius(spaces?.length || 0) + 8} />
                         <Grid args={[120, 120]} position={[0, 0, 0]} cellSize={1} cellThickness={0.5} cellColor="#0f2a2d" sectionSize={6} sectionThickness={0.8} sectionColor="#1a4f53" fadeDistance={60} fadeStrength={1.4} infiniteGrid />
                         <Suspense fallback={null}>
                             <Mark />
@@ -336,7 +359,7 @@ export default function SpacesWorld() {
             )}
             {panel === 'index' && spaces && (
                 <div className="sw sp-over">
-                    <div className="sw-over sw-index" role="dialog" aria-modal="true" aria-label="Spaces">
+                    <div className="sw-over sw-index sp-list" role="dialog" aria-modal="true" aria-label="Spaces">
                         <div className="bar">
                             <button className="sw-word" onClick={home} aria-label="di.iiii — back to the mark">di<i>.</i>iiii</button>
                             <button ref={closeRef} className="close sw-mono" onClick={() => setPanel(null)}>Close<span className="esc"> · Esc</span></button>
@@ -348,9 +371,9 @@ export default function SpacesWorld() {
                                 {spaces.map((space, i) => (
                                     <li key={space.id}>
                                         <button onClick={() => goTo(i)}>
-                                            <span className="thumb sp-thumb">{pictureUrl(space) && <img src={pictureUrl(space)} alt="" loading="lazy" />}</span>
                                             <span className="sw-mono k">{String(i + 1).padStart(2, '0')}</span>
                                             <b>{space.label}</b>
+                                            {space.line && <span className="line">{space.line}</span>}
                                         </button>
                                     </li>
                                 ))}

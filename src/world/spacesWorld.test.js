@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { RING, ringLayout, projectPhotos, turnTo, viewPoint, worldSpaces } from './spacesWorld.js'
+import { RING, SLOT, ringLayout, ringRadius, projectPhotos, turnTo, viewPoint, worldSpaces } from './spacesWorld.js'
 
 const space = (id, extra = {}) => ({ id, label: id.toUpperCase(), isPublic: true, publishedProjectId: `${id}-p`, ...extra })
 
@@ -12,7 +12,8 @@ describe('the spaces world', () => {
         const places = ringLayout(30)
         expect(places).toHaveLength(30)
         expect(places[0].x).toBeCloseTo(0)
-        expect(places[0].z).toBeCloseTo(-RING)
+        expect(places[0].z).toBeCloseTo(-ringRadius(30))
+        expect(ringRadius(3)).toBe(RING)
         for (const p of places) {
             // the stand's front (a plane faces +z, turned by ry) points at the centre
             const nx = Math.sin(p.ry), nz = Math.cos(p.ry)
@@ -20,10 +21,11 @@ describe('the spaces world', () => {
             expect(nx * (-p.x / r) + nz * (-p.z / r)).toBeCloseTo(1)
         }
     })
-    it('keeps neighbours on a ring at least a stand apart', () => {
+    it('stands everyone on one ring, a stand apart, none behind another', () => {
         const places = ringLayout(40)
+        for (const p of places) expect(Math.hypot(p.x, p.z)).toBeCloseTo(ringRadius(40))
         for (let i = 0; i < places.length; i++) for (let j = i + 1; j < places.length; j++) {
-            expect(Math.hypot(places[i].x - places[j].x, places[i].z - places[j].z)).toBeGreaterThan(3.6)
+            expect(Math.hypot(places[i].x - places[j].x, places[i].z - places[j].z)).toBeGreaterThan(SLOT * 0.99)
         }
     })
     it('stops in front of a stand looking at it', () => {

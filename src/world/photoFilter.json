@@ -1,0 +1,15 @@
+{
+ "why": "Photos left out of a space (owner N8373: filter the ones that do not suit). Reversible: remove a line and re-run works-to-spaces.mjs.",
+ "hidden": [
+  {
+   "page": "54",
+   "photo": 2,
+   "reason": "a video-call screenshot, 155 px"
+  },
+  {
+   "page": "35",
+   "photo": 1,
+   "reason": "a near-black strip, nothing to see"
+  }
+ ]
+}

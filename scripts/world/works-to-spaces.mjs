@@ -10,9 +10,19 @@
 // Writes the map work -> space to --out (src/world/storySpaces.json): what the walk reads.
 // Nothing is deleted. Dry run unless --apply; --apply writes a backup listing every space it made, and
 // --undo BACKUP sends those spaces to the trash (restorable from the Trash).
-//   node scripts/world/works-to-spaces.mjs --api URL [--out FILE] [--apply] [--backup FILE]
+//   node scripts/world/works-to-spaces.mjs --api URL [--out FILE] [--apply] [--backup FILE] [--pages DIR]
+// --pages DIR: sharper page pictures to cut the photos from, DIR/<page number>.png (scripts/world/deck-pages.sh
+// renders them from the original deck at the photos' own sharpness); a page without one is cut from its copy.
+// Photos listed in src/world/photoFilter.json (unfit: a screenshot, a near-empty strip, a blur) are left out.
+// A re-run replaces a space's photos and picture and deletes the ones it made before (files only it wrote).
 //   node scripts/world/works-to-spaces.mjs --api URL --undo BACKUP.json [--apply]
-import { readFileSync, writeFileSync } from 'node:fs'
+// --open SPACE,SPACE: a work whose space already exists is only linked, unless its space is named here (owner
+// N8385, 12-04: Cascade Club, hosq and Hayfilm public, standing in the world like the others). Then that space
+// is made public, gets its photos as a story project beside its own projects (<space>-story) and a picture if
+// it has none, and a line if it has none. Its own projects and its published one are not touched; the backup
+// keeps what it was, so --undo puts it back.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 import { userAgent, saveDocument } from '../space/pages-lib.mjs'
@@ -79,13 +89,17 @@ export function storyDocument(base, work, projectId, photos) {
 }
 
 // The photos of one page, cut by its boxes ([x0, y0, x1, y1] in parts of the page); no boxes = the whole page.
+// The longest side a photo keeps; more is weight, not sight, at any screen the world is drawn on.
+export const LONGEST = 2400
+
 export async function cutPhotos(buffer, boxes) {
     const { width, height } = await sharp(buffer).metadata()
     const list = boxes && boxes.length ? boxes : [[0, 0, 1, 1]]
     return Promise.all(list.map(async ([x0, y0, x1, y1]) => {
         const left = Math.round(x0 * width), top = Math.round(y0 * height)
         const w = Math.max(1, Math.round((x1 - x0) * width)), h = Math.max(1, Math.round((y1 - y0) * height))
-        return { data: await sharp(buffer).extract({ left, top, width: w, height: h }).webp({ quality: 88 }).toBuffer(), ratio: w / h }
+        const fit = { width: LONGEST, height: LONGEST, fit: 'inside', withoutEnlargement: true }
+        return { data: await sharp(buffer).extract({ left, top, width: w, height: h }).resize(fit).webp({ quality: 88 }).toBuffer(), ratio: w / h, side: Math.max(w, h) }
     }))
 }
 
@@ -109,13 +123,17 @@ async function main() {
 
     const undo = flag('--undo')
     if (undo) {
-        const made = JSON.parse(readFileSync(undo, 'utf8')).made || []
+        const { made = [], opened = [] } = JSON.parse(readFileSync(undo, 'utf8'))
         for (const space of made) { say(`send space ${space} to the trash`); if (apply) await call('DELETE', `/api/spaces/${space}`) }
+        for (const { space, was } of opened) { say(`put space ${space} back as it was (${was.isPublic ? 'public' : 'private'})`); if (apply) await call('PATCH', `/api/spaces/${space}`, was) }
         return
     }
 
     const list = JSON.parse(readFileSync(here('../../src/world/startWorks.json'), 'utf8')).works
     const cuts = JSON.parse(readFileSync(here('../../src/world/pageCuts.json'), 'utf8'))
+    const hidden = new Set(JSON.parse(readFileSync(here('../../src/world/photoFilter.json'), 'utf8')).hidden.map((h) => `${h.page}-${h.photo}`))
+    const pagesDir = flag('--pages')
+    const opens = new Set((flag('--open') || '').split(',').filter(Boolean))
     const spacesRes = await call('GET', '/api/spaces')
     const spaces = new Map((spacesRes.spaces || spacesRes).map((s) => [s.id, s]))
     const home = spaces.get(HOME)
@@ -124,22 +142,25 @@ async function main() {
     const works = groupWorks(homeDoc, list)
     if (works.length !== list.length) throw new Error(`found ${works.length} of ${list.length} works in the home room`)
 
-    const made = []
-    const map = []
     const backup = flag('--backup') || `works-to-spaces-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`
-    const keep = () => { if (apply) writeFileSync(backup, JSON.stringify({ api, made }, null, 2)) }
+    // a re-run with the same backup keeps what the first run recorded, so --undo still goes back to the start
+    const prior = existsSync(backup) ? JSON.parse(readFileSync(backup, 'utf8')) : {}
+    const made = prior.made || []
+    const opened = prior.opened || []
+    const map = []
+    const keep = () => { if (apply) writeFileSync(backup, JSON.stringify({ api, made, opened }, null, 2)) }
     for (const work of works) {
         if (work.existing && !spaces.has(work.space)) {
             console.log(`note  ${work.title}: its space ${work.space} is not on ${api}; it gets its own`)
             Object.assign(work, { existing: false, space: slugOf(work.title) })
         }
-        if (work.existing) {
+        if (work.existing && !opens.has(work.space)) {
             map.push({ title: work.title, space: work.space, existing: true })
             console.log(`link  ${work.title} -> its space ${work.space} (unchanged)`)
             continue
         }
         const ours = spaces.get(work.space)
-        if (ours && ours.label !== work.title) throw new Error(`${work.title}: a different space already has the id ${work.space} (${ours.label})`)
+        if (ours && !work.existing && ours.label !== work.title) throw new Error(`${work.title}: a different space already has the id ${work.space} (${ours.label})`)
         if (!ours) {
             say(`make space ${work.space} "${work.title}"`)
             if (apply) { await call('POST', '/api/spaces', { label: work.title, slug: work.space }); made.push(work.space); keep() }
@@ -166,26 +187,37 @@ async function main() {
             if (!up.ok) throw new Error(`copy ${asset.name} into ${projectId}: ${up.status} ${(await up.text()).slice(0, 120)}`)
             ids[asset.id] = (await up.json().catch(() => ({})))?.asset?.id || asset.id
         }
-        say(`cut ${projectId}'s photos, write them in a row, publish it, and set ${work.space}'s words, picture and public`)
+        say(work.existing
+            ? `cut ${projectId}'s photos into a row beside ${work.space}'s own projects; make ${work.space} public, add a picture and line only where it has none`
+            : `cut ${projectId}'s photos, write them in a row, publish it, and set ${work.space}'s words, picture and public`)
         if (apply) {
             const photos = []
             for (const { asset } of work.pages) {
                 // a page whose entry is empty holds only words (they are the space's line): no photo
                 if (Object.prototype.hasOwnProperty.call(cuts, asset.id) && !cuts[asset.id].length) continue
-                const res = await fetch(`${api}/api/projects/${projectId}/assets/${ids[asset.id] || asset.id}`, { headers: { ...ua, ...auth } })
-                if (!res.ok) throw new Error(`${asset.name}: ${res.status}`)
-                const parts = await cutPhotos(Buffer.from(await res.arrayBuffer()), cuts[asset.id])
+                const base = asset.name.replace(/\.\w+$/, '')
+                const sharpPage = pagesDir && existsSync(join(pagesDir, `${base}.png`)) ? join(pagesDir, `${base}.png`) : null
+                let buffer
+                if (sharpPage) buffer = readFileSync(sharpPage)
+                else {
+                    const res = await fetch(`${api}/api/projects/${projectId}/assets/${ids[asset.id] || asset.id}`, { headers: { ...ua, ...auth } })
+                    if (!res.ok) throw new Error(`${asset.name}: ${res.status}`)
+                    buffer = Buffer.from(await res.arrayBuffer())
+                }
+                const parts = await cutPhotos(buffer, cuts[asset.id])
                 for (const [j, part] of parts.entries()) {
-                    const name = `${asset.name.replace(/\.\w+$/, '')}-${j + 1}.webp`
+                    if (hidden.has(`${base}-${j + 1}`)) { say(`leave out photo ${base}-${j + 1} (photoFilter.json)`); continue }
+                    const name = `${base}-${j + 1}.webp`
                     const form = new FormData()
                     form.append('asset', new Blob([part.data], { type: 'image/webp' }), name)
                     const up = await fetch(`${api}/api/projects/${projectId}/assets`, { method: 'POST', headers: { ...ua, ...auth }, body: form })
                     if (!up.ok) throw new Error(`photo ${name}: ${up.status} ${(await up.text()).slice(0, 120)}`)
-                    photos.push({ id: (await up.json())?.asset?.id, name, mimeType: 'image/webp', ratio: part.ratio, data: part.data })
+                    photos.push({ id: (await up.json())?.asset?.id, name, mimeType: 'image/webp', ratio: part.ratio, data: part.data, sharp: Boolean(sharpPage), side: part.side })
                 }
             }
             if (!photos.length || photos.some((p) => !p.id)) throw new Error(`${work.title}: no photos cut`)
             const current = await call('GET', `/api/projects/${projectId}/document`)
+            const before = (current.document?.assets || []).filter((a) => /^\d+-\d+\.webp$/.test(a.name || '')).map((a) => a.id)
             await saveDocument(call, projectId, storyDocument(current.document, work, projectId, photos), { from: current, clientId: 'di-works-to-spaces' })
             // the space's picture is its biggest photo, kept with the space itself (not inside the project)
             const best = [...photos].sort((a, b) => b.data.length - a.data.length)[0]
@@ -195,9 +227,23 @@ async function main() {
             if (!up.ok) throw new Error(`${work.space}: picture ${up.status} ${(await up.text()).slice(0, 120)}`)
             const upped = await up.json()
             const picture = upped?.asset?.id || upped?.assetId || upped?.id
-            await call('PATCH', `/api/spaces/${work.space}`, { blurb: work.line.replace(/\s+/g, ' ').slice(0, 160), isPublic: true, publishedProjectId: projectId, previewImageAssetId: picture })
+            const now = (await call('GET', `/api/spaces/${work.space}`))?.space || {}
+            const line = work.line.replace(/\s+/g, ' ').slice(0, 160)
+            let was = now.previewImageAssetId
+            if (work.existing) {
+                // an existing space: what it was is kept first, so --undo puts it back; only what it lacks is added
+                const first = opened.find((o) => o.space === work.space) || { space: work.space, was: { isPublic: Boolean(now.isPublic), blurb: now.blurb || '', previewImageAssetId: now.previewImageAssetId || null } }
+                if (!opened.includes(first)) { opened.push(first); keep() }
+                if (first.was.previewImageAssetId) { await fetch(`${api}/api/spaces/${work.space}/assets/${picture}`, { method: 'DELETE', headers: { ...ua, ...auth } }); was = null }
+                await call('PATCH', `/api/spaces/${work.space}`, { isPublic: true, ...(first.was.blurb ? {} : { blurb: line }), ...(first.was.previewImageAssetId ? {} : { previewImageAssetId: picture }) })
+            } else await call('PATCH', `/api/spaces/${work.space}`, { blurb: line, isPublic: true, publishedProjectId: projectId, previewImageAssetId: picture })
+            // only now, with the new photos written and shown, the ones this tool made before go
+            const made = new Set(photos.map((p) => p.id))
+            for (const id of before) if (!made.has(id)) await fetch(`${api}/api/projects/${projectId}/assets/${id}`, { method: 'DELETE', headers: { ...ua, ...auth } })
+            if (was && was !== picture) await fetch(`${api}/api/spaces/${work.space}/assets/${was}`, { method: 'DELETE', headers: { ...ua, ...auth } })
+            say(`${work.space}: ${photos.length} photos (${photos.filter((p) => p.sharp).length} from the sharp deck), ${before.filter((id) => !made.has(id)).length} old ones deleted`)
         }
-        map.push({ title: work.title, space: work.space, project: projectId, pages: Object.fromEntries(work.pages.map(({ asset }) => [asset.id, ids[asset.id] || asset.id])) })
+        map.push({ title: work.title, space: work.space, ...(work.existing ? { existing: true } : {}), project: projectId, pages: Object.fromEntries(work.pages.map(({ asset }) => [asset.id, ids[asset.id] || asset.id])) })
     }
     const out = flag('--out')
     if (out && apply) writeFileSync(out, JSON.stringify({ _about: 'Each work of the start walk and its space (scripts/world/works-to-spaces.mjs). pages: the home room\'s page id -> its id in the space.', works: map }, null, 2) + '\n')

@@ -60,12 +60,25 @@
     {
       "title": "hosq.co",
       "space": "hosq",
-      "existing": true
+      "existing": true,
+      "project": "hosq-story",
+      "pages": {
+        "9fa51f0c56493cda13d8b48fa67857b2d262f5b7907b9b4a7de0fcb8f22a5fae": "5938293832251936e7637c696297a626e1cc4f1e9cc86543dd7b04f42f3de599",
+        "31f14fb09ddd3ae1ea00cd69e95de1a8dcd0bb8425bf7fae9f16a89dd375d28b": "3749e4b1afc816b7fdf64bd0b57b2fa6b429165b1e5af016780496fcc3ebbaaf",
+        "2a5489ba8b30adb0b20249f5c981732565a3a9f4fb641804fac22267ea4f40dd": "cd1eb3a00f4cd80c51c4aff4c0a46db20bdc8f12141fa7e4d184126373f332b4",
+        "de7e541e5c9705b35a4aa43c17035ec5077cab5895eef9e15525b794cb2d7485": "461f780db94db8b70d9c1d9092cab3445350b74f8a3bb69e383c1e77b298bb0c"
+      }
     },
     {
       "title": "hayfilm cluster",
       "space": "hayfilm",
-      "existing": true
+      "existing": true,
+      "project": "hayfilm-story",
+      "pages": {
+        "78db5b357ffe7022e9ad6ba5673ba06801351c85efecd0acab037de34b929090": "3f66909d2df5a739c11c7f2cde7f37fdfc9c435dff8b9676db70f18f16a3b19b",
+        "bce914d67e38e4dbf2b5b3a7716ea7271297fff3548b1310a9eb30352a1a677e": "1e49b941ed7451ada9e1e1a9c344229d93fa0dc065ba944d81b83352fe8d1fa4",
+        "14e36525d1f38227ec2e71be759c1c77abd55cdeacfe2544e32ecb67c942af08": "cc51fb5f554636ec01eeb1a4abc8ce41dfc791ea02a495faf47d230581f934be"
+      }
     },
     {
       "title": "alter ego",
@@ -149,7 +162,12 @@
     {
       "title": "Cascade club",
       "space": "cascade",
-      "existing": true
+      "existing": true,
+      "project": "cascade-story",
+      "pages": {
+        "275e5fe329a4f010e41bebca06b89dc2d70171b6d32935a6dd5460dbcfdb2d4c": "97cca5fed510eb1be1414519d7342d841781e8341342d8eb440f1551770c4a69",
+        "485c8301c965ab208b66d089e1d73fafee112e5a2e94ea640ccb199f877c5c2c": "45d686faa9a41f8888d80a51974f132c6f4897fb2e2104d25d55274751a922d1"
+      }
     },
     {
       "title": "immersion: 8.8.8",

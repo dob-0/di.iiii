@@ -26,10 +26,21 @@
 .sp-root .sp-back { color: var(--sp-dim); font-size: clamp(12px, 0.85vw, 16px); padding: 8px 0; transition: color 0.18s; }
 .sp-root .sp-back:hover { color: #fff; }
 .sp-foot { position: fixed; left: var(--sp-m); right: var(--sp-m); bottom: 22px; display: flex; justify-content: space-between; gap: 24px; color: var(--sp-dim); z-index: 4; pointer-events: none; }
-.sw .sp-thumb img { inset: 0; width: 100%; height: 100%; object-fit: cover; }
 @media (max-width: 699.98px) {
     .sp-nav { gap: 18px; }
     .sp-cap { bottom: 72px; }
     .sp-foot span:first-child { display: none; }
 }
 .sp-root .sp-over { z-index: 10; }
+
+/* The spaces list: a plain text list (name, line), not a third grid of pictures: the world is the picture
+   (fresh review 12-04). One row per space, hairlines between. */
+.sp-root .sp-list ol { display: block; border-left: 0; }
+.sp-root .sp-list li { border-right: 0; }
+.sp-root .sp-list li button { display: grid; grid-template-columns: 3.5em minmax(10em, 22em) 1fr; gap: 0 24px; align-items: baseline; padding: 14px 0; }
+.sp-root .sp-list li b { font-weight: 600; font-size: 18px; letter-spacing: -0.01em; }
+.sp-root .sp-list li .line { color: rgba(255, 255, 255, 0.62); font-size: 14px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 720px) {
+    .sp-root .sp-list li button { grid-template-columns: 3em 1fr; }
+    .sp-root .sp-list li .line { grid-column: 2; white-space: normal; }
+}

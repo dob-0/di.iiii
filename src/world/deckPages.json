@@ -1,0 +1,274 @@
+{
+ "source": "the original Canva deck the walk pages were exported from (96 pages, kept in the owner's Documents/papers)",
+ "how": "each walk page matched to its deck page by picture difference (mean abs diff under 12 of 255 on a 256 px grey thumbnail); dpi = the page's photos' own resolution, 300..900. Pages 4, 27-30, 41-43, 51 were edited after the deck: no match, cut from their walk copy.",
+ "pages": {
+  "1": {
+   "deck": 7,
+   "dpi": 300
+  },
+  "2": {
+   "deck": 2,
+   "dpi": 300
+  },
+  "3": {
+   "deck": 3,
+   "dpi": 454
+  },
+  "5": {
+   "deck": 5,
+   "dpi": 300
+  },
+  "6": {
+   "deck": 6,
+   "dpi": 300
+  },
+  "7": {
+   "deck": 8,
+   "dpi": 300
+  },
+  "8": {
+   "deck": 9,
+   "dpi": 498
+  },
+  "9": {
+   "deck": 10,
+   "dpi": 589
+  },
+  "10": {
+   "deck": 11,
+   "dpi": 300
+  },
+  "11": {
+   "deck": 12,
+   "dpi": 383
+  },
+  "12": {
+   "deck": 13,
+   "dpi": 484
+  },
+  "13": {
+   "deck": 14,
+   "dpi": 575
+  },
+  "14": {
+   "deck": 15,
+   "dpi": 527
+  },
+  "15": {
+   "deck": 16,
+   "dpi": 662
+  },
+  "16": {
+   "deck": 17,
+   "dpi": 543
+  },
+  "17": {
+   "deck": 18,
+   "dpi": 900
+  },
+  "18": {
+   "deck": 19,
+   "dpi": 451
+  },
+  "19": {
+   "deck": 20,
+   "dpi": 451
+  },
+  "20": {
+   "deck": 21,
+   "dpi": 394
+  },
+  "21": {
+   "deck": 22,
+   "dpi": 542
+  },
+  "22": {
+   "deck": 23,
+   "dpi": 534
+  },
+  "23": {
+   "deck": 24,
+   "dpi": 773
+  },
+  "24": {
+   "deck": 25,
+   "dpi": 300
+  },
+  "25": {
+   "deck": 26,
+   "dpi": 300
+  },
+  "26": {
+   "deck": 27,
+   "dpi": 397
+  },
+  "31": {
+   "deck": 39,
+   "dpi": 418
+  },
+  "32": {
+   "deck": 40,
+   "dpi": 516
+  },
+  "33": {
+   "deck": 41,
+   "dpi": 506
+  },
+  "35": {
+   "deck": 43,
+   "dpi": 300
+  },
+  "36": {
+   "deck": 44,
+   "dpi": 300
+  },
+  "37": {
+   "deck": 45,
+   "dpi": 300
+  },
+  "38": {
+   "deck": 46,
+   "dpi": 661
+  },
+  "39": {
+   "deck": 47,
+   "dpi": 900
+  },
+  "40": {
+   "deck": 48,
+   "dpi": 339
+  },
+  "44": {
+   "deck": 51,
+   "dpi": 806
+  },
+  "45": {
+   "deck": 52,
+   "dpi": 442
+  },
+  "46": {
+   "deck": 53,
+   "dpi": 571
+  },
+  "47": {
+   "deck": 54,
+   "dpi": 454
+  },
+  "48": {
+   "deck": 55,
+   "dpi": 524
+  },
+  "49": {
+   "deck": 56,
+   "dpi": 397
+  },
+  "50": {
+   "deck": 57,
+   "dpi": 300
+  },
+  "52": {
+   "deck": 59,
+   "dpi": 412
+  },
+  "53": {
+   "deck": 60,
+   "dpi": 610
+  },
+  "54": {
+   "deck": 61,
+   "dpi": 372
+  },
+  "55": {
+   "deck": 62,
+   "dpi": 302
+  },
+  "56": {
+   "deck": 63,
+   "dpi": 334
+  },
+  "57": {
+   "deck": 64,
+   "dpi": 300
+  },
+  "58": {
+   "deck": 65,
+   "dpi": 455
+  },
+  "59": {
+   "deck": 66,
+   "dpi": 345
+  },
+  "60": {
+   "deck": 67,
+   "dpi": 300
+  },
+  "61": {
+   "deck": 68,
+   "dpi": 532
+  },
+  "62": {
+   "deck": 69,
+   "dpi": 453
+  },
+  "63": {
+   "deck": 70,
+   "dpi": 300
+  },
+  "64": {
+   "deck": 71,
+   "dpi": 300
+  },
+  "65": {
+   "deck": 72,
+   "dpi": 410
+  },
+  "66": {
+   "deck": 73,
+   "dpi": 400
+  },
+  "67": {
+   "deck": 74,
+   "dpi": 300
+  },
+  "68": {
+   "deck": 75,
+   "dpi": 900
+  },
+  "69": {
+   "deck": 76,
+   "dpi": 318
+  },
+  "70": {
+   "deck": 77,
+   "dpi": 423
+  },
+  "71": {
+   "deck": 78,
+   "dpi": 397
+  },
+  "72": {
+   "deck": 79,
+   "dpi": 492
+  },
+  "73": {
+   "deck": 80,
+   "dpi": 347
+  },
+  "74": {
+   "deck": 81,
+   "dpi": 346
+  },
+  "75": {
+   "deck": 82,
+   "dpi": 443
+  },
+  "76": {
+   "deck": 83,
+   "dpi": 300
+  },
+  "77": {
+   "deck": 7,
+   "dpi": 300
+  }
+ }
+}

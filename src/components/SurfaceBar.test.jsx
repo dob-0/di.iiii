@@ -153,7 +153,7 @@ describe('SurfaceBar', () => {
     it('always leads home to one screen under one name', () => {
         render(<SurfaceBar />)
         const home = document.querySelector('.sbar-home')
-        expect(home.getAttribute('href')).toBe('/spaces')
+        expect(home.getAttribute('href')).toBe('/')
         expect(screen.getByText('di.iiii')).toBeTruthy()
         // "back to spaces" / "← Spaces" / "Spaces" / "← Home" were four names for
         // this one destination. There is one now.
