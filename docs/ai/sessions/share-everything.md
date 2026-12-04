@@ -18,5 +18,11 @@
 - Seen maximised at 1280×800 (studio-mac), 1536×864 (aylmo's three screens at their scales) and a 390×844 phone,
   both machines listed: 0 items cut or past an edge. Open: a maximised window still reaches under the open side
   panel (window system, not the Desk).
+- A fresh review found 10 things; fixed: pactl lost PipeWire without a session env (aylmo listed no sound),
+  guests received the hardware lists, "Mic" in the input skip list dropped Microsoft devices, sound listed twice
+  under page and machine names, unclear names, duplicate screen ids across two cards, ids that change on a
+  replug, Picture Out shown per screen though it picks none, NDI crowding out hardware. Open: sound names on
+  Intel boards stay long ("500 Series Chipset Family HD Audio Speaker"); MIDI read from real hardware is
+  unchecked (no MIDI device plugged into either machine today); a Pi's graphics name unchecked on r-di.
 - Checked live on studio-mac and aylmo (the reader run on each; the hello through a scratch stack on studio-mac).
 - Not done yet: wires (step 2, capture card → aylmo's TV "MT5531" first), sound/MIDI, USB/clipboard/folders, keyboard+mouse.
