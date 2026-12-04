@@ -63,4 +63,14 @@ describe('the Desk lists everything each machine has', () => {
         fireEvent.click(withButton[0].querySelector('button'))
         expect(onPlace).toHaveBeenCalledWith('top.camera', { machine: 'studio', device: 'page-cam-id', deviceLabel: 'USB Video: USB Video (534d:2109)' })
     })
+
+    it('offers one Picture Out per machine, on the Screens heading, not one per screen', () => {
+        const onPlace = vi.fn()
+        const { container } = render(<DeskPanelWindow spaceId="s" onPlace={onPlace} />)
+        expect(container.querySelectorAll('[data-desk-thing="screen"] button')).toHaveLength(0)
+        const headings = [...container.querySelectorAll('h4')].filter((h) => h.textContent.startsWith('Screens'))
+        expect(headings).toHaveLength(2)
+        fireEvent.click(headings[1].querySelector('button'))
+        expect(onPlace).toHaveBeenCalledWith('top.out', { machine: 'aylmo' })
+    })
 })

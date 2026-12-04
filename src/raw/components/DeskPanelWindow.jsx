@@ -15,7 +15,9 @@ import { describeRigRows, useRigVisibility } from '../../rig/rigVisibility.js'
 // keyboards, mice, the clipboard) from the machine's own di.iiii
 // (serverXR/src/machines/things.js, docs/architecture/SPEC_machine_share.md).
 const GROUPS = [
-    { kind: 'screen', label: 'Screens', place: 'top.out', action: 'Picture Out' },
+    // Picture Out is one per machine (the output page picks the screen), so its
+    // button sits on the heading, not beside each screen as if it chose one.
+    { kind: 'screen', label: 'Screens', place: 'top.out', action: 'Picture Out', once: true },
     { kind: 'camera', label: 'Cameras and capture cards', place: 'top.camera', action: 'Camera In' },
     { kind: 'gpu', label: 'Graphics' },
     { kind: 'speaker', label: 'Sound out' },
@@ -39,7 +41,7 @@ const describe = (device) => [
 
 // A camera the machine listed (/dev/video0) is not one this page can open; its
 // Camera In button waits for the page's own entry for the same device.
-const canPlace = (group, device) => Boolean(group.place) && !(group.kind === 'camera' && String(device.id).startsWith('/dev/'))
+const canPlace = (group, device) => Boolean(group.place) && !group.once && !(group.kind === 'camera' && String(device.id).startsWith('/dev/'))
 
 export default function DeskPanelWindow({ spaceId, onPlace }) {
     const { machine, machines, ndiScan } = useMachinePresence(spaceId)
@@ -72,41 +74,52 @@ export default function DeskPanelWindow({ spaceId, onPlace }) {
                 </p>
             ) : null}
             {ndiLine ? <p className="raw-desk-hint" role="status">{ndiLine}</p> : null}
-            {machines.map((entry) => (
-                <section key={entry.id} className={`raw-desk-machine${entry.self ? ' is-self' : ''}`}>
-                    <header>
-                        <strong>{entry.name}</strong>
-                        <span>{entry.self ? 'this machine' : `${entry.pages} page${entry.pages === 1 ? '' : 's'} open`}</span>
-                    </header>
-                    {GROUPS.map((group) => {
-                        const devices = (entry.devices || []).filter((device) => device.kind === group.kind)
-                        if (!devices.length) return null
-                        return (
-                            <div key={group.kind} className="raw-desk-group">
-                                <h4>{group.label}</h4>
-                                <ul>
-                                    {devices.map((device) => (
-                                        <li key={`${device.kind}:${device.id}`} data-desk-thing={device.kind}>
-                                            <span>{describe(device)}</span>
-                                            {canPlace(group, device) ? (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => onPlace?.(group.place, {
-                                                        machine: entry.id,
-                                                        ...(group.kind === 'camera' ? { device: device.id, deviceLabel: device.label } : {})
-                                                    })}
-                                                >
+            <div className="raw-desk-machines">
+                {machines.map((entry) => (
+                    <section key={entry.id} className={`raw-desk-machine${entry.self ? ' is-self' : ''}`}>
+                        <header>
+                            <strong>{entry.name}</strong>
+                            <span>{entry.self ? 'this machine' : `${entry.pages} page${entry.pages === 1 ? '' : 's'} open`}</span>
+                        </header>
+                        <div className="raw-desk-groups">
+                            {GROUPS.map((group) => {
+                                const devices = (entry.devices || []).filter((device) => device.kind === group.kind)
+                                if (!devices.length) return null
+                                return (
+                                    <div key={group.kind} className="raw-desk-group">
+                                        <h4>
+                                            {group.label}
+                                            {group.once ? (
+                                                <button type="button" onClick={() => onPlace?.(group.place, { machine: entry.id })}>
                                                     + {group.action}
                                                 </button>
                                             ) : null}
-                                        </li>
-                                    ))}
-                                </ul>
-                            </div>
-                        )
-                    })}
-                </section>
-            ))}
+                                        </h4>
+                                        <ul>
+                                            {devices.map((device) => (
+                                                <li key={`${device.kind}:${device.id}`} data-desk-thing={device.kind}>
+                                                    <span>{describe(device)}</span>
+                                                    {canPlace(group, device) ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => onPlace?.(group.place, {
+                                                                machine: entry.id,
+                                                                ...(group.kind === 'camera' ? { device: device.id, deviceLabel: device.label } : {})
+                                                            })}
+                                                        >
+                                                            + {group.action}
+                                                        </button>
+                                                    ) : null}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )
+                            })}
+                        </div>
+                    </section>
+                ))}
+            </div>
         </div>
     )
 }

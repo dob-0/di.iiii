@@ -9,5 +9,14 @@
   Hosted tiers pass no reader (`hasLocalRuntime()`), so they list nothing new.
 - The Desk node groups them per machine (Screens, Cameras and capture cards, Graphics, Sound out/in, MIDI in/out,
   Keyboards, Mice and touchpads, USB devices, Clipboard, NDI), machines side by side, names wrap instead of eliding.
+- A screen reports the size it runs at now (Hyprland `monitors -j`, found from the user's runtime dir when the
+  server has no session env), not the first EDID mode: the TV "MT5531" prefers 1360×768 and runs at 1920×1080.
+- This machine's own card shows what its server read (`machinesIn` merged peer devices into the self card too);
+  named screens replace the page's "Screen 1". The Mac trackpad (`bcm5974`) reads "Built-in trackpad".
+- Inside a card the kinds flow into columns (`.raw-desk-groups`), cards do not stretch (`align-items: start`:
+  a stretched card spilled its columns sideways under the side panel, seen in a picture).
+- Seen maximised at 1280×800 (studio-mac), 1536×864 (aylmo's three screens at their scales) and a 390×844 phone,
+  both machines listed: 0 items cut or past an edge. Open: a maximised window still reaches under the open side
+  panel (window system, not the Desk).
 - Checked live on studio-mac and aylmo (the reader run on each; the hello through a scratch stack on studio-mac).
 - Not done yet: wires (step 2, capture card → aylmo's TV "MT5531" first), sound/MIDI, USB/clipboard/folders, keyboard+mouse.

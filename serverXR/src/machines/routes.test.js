@@ -222,6 +222,22 @@ describe('machine routes', () => {
     // name a person picked for their own machine is not part of what a guest
     // needs to see. An owner, or any other real (non-guest) editor, still
     // reads the name unchanged.
+    it('a guest never sees what a machine read of its own hardware; the owner does', async () => {
+        const devices = [
+            { kind: 'camera', id: 'cam', label: 'Webcam' },
+            { kind: 'keyboard', id: 'k', label: 'DELL Technologies Keyboard', from: 'machine' },
+            { kind: 'usb', id: 'u', label: 'ARTURIA MiniFuse 1', from: 'machine' }
+        ]
+        const guest = await boot({ auth: { authenticated: true, type: 'guest', role: 'editor', spaces: [SPACE] } })
+        guest.hub.recordRemotePeers(SPACE, viaLink('http://host'), [{ peerId: 'peer-tab', machineId: 'peer-1', devices }])
+        const listAsGuest = await guest.call('GET', `/api/spaces/${SPACE}/machines`)
+        expect(listAsGuest.body.peers[0].devices).toEqual([{ kind: 'camera', id: 'cam', label: 'Webcam' }])
+
+        const owner = await boot({ auth: { authenticated: true, type: 'session', subject: 'account-1', role: 'editor', spaces: [SPACE] } })
+        owner.hub.recordRemotePeers(SPACE, viaLink('http://host'), [{ peerId: 'peer-tab', machineId: 'peer-1', devices }])
+        expect((await owner.call('GET', `/api/spaces/${SPACE}/machines`)).body.peers[0].devices.map((d) => d.kind)).toEqual(['camera', 'keyboard', 'usb'])
+    })
+
     it('hides the machine name from a guest, and shows it to everyone else', async () => {
         const guest = await boot({ auth: { authenticated: true, type: 'guest', role: 'editor', spaces: [SPACE] } })
         guest.hub.recordRemotePeers(SPACE, viaLink('http://host'), [{ peerId: 'peer-tab', machineId: 'peer-1', machineName: 'peer-box' }])

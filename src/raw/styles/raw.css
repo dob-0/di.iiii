@@ -5039,17 +5039,36 @@
     display: grid;
     gap: var(--di-space-3);
     align-content: start;
-    /* One card per machine, side by side while each keeps 280 px, one column
-       below that. A long device name wraps; it never widens the grid past its
-       window or pushes the buttons out of sight. */
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    /* One column that may shrink: a long device name wraps, it never widens
+       the grid past its window or pushes the buttons out of sight. */
+    grid-template-columns: minmax(0, 1fr);
     background: var(--di-surface);
     box-sizing: border-box;
 }
 
 .raw-desk-hint {
-    grid-column: 1 / -1;
     margin: 0;
+}
+
+/* One card per machine, side by side while each keeps 280 px, one under the
+   other below that; inside a card the kinds of things flow into as many
+   columns as its width holds, so a wide window is used, not left empty. */
+.raw-desk-machines {
+    display: grid;
+    gap: var(--di-space-3);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    /* Not stretched: a card made taller than its content by its neighbour
+       spills its columns sideways, out of the window (seen 2026-12-04). */
+    align-items: start;
+}
+
+.raw-desk-groups {
+    columns: 240px auto;
+    column-gap: var(--di-space-4);
+}
+
+.raw-desk-groups .raw-desk-group {
+    break-inside: avoid;
 }
 
 .raw-desk-panel.is-empty,
@@ -5097,6 +5116,19 @@
 
 .raw-desk-group {
     margin-top: var(--di-space-2);
+}
+
+/* A heading that carries the machine's one Picture Out button. */
+.raw-desk-group h4 {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--di-space-2);
+}
+
+.raw-desk-group h4 button {
+    font-size: var(--di-text-3);
+    color: #fff;
 }
 
 .raw-desk-group ul {

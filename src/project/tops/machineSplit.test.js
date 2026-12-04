@@ -107,6 +107,23 @@ describe('a patch across machines', () => {
         expect(canCapture({ isSecureContext: true, navigator: {} })).toBe(false)
     })
 
+    it("this machine's card shows what its own server read, and its named screens replace the page's one", () => {
+        const pageDevices = [{ kind: 'screen', id: 'screen-0', label: 'Screen', width: 2560, height: 1600 }, { kind: 'camera', id: 'cam', label: 'Camera 1' }]
+        const peers = [
+            { peerId: 'me', machineId: 'studio', machineName: 'studio-mac', devices: [
+                { kind: 'camera', id: 'cam', label: 'Camera 1' },
+                { kind: 'screen', id: 'eDP-1', label: 'Built-in screen · eDP-1', width: 2560, height: 1600 },
+                { kind: 'gpu', id: 'g', label: 'Intel Iris Graphics 6100' }
+            ] },
+            { peerId: 'tv', machineId: 'aylmo', machineName: 'aylmo', devices: [{ kind: 'screen', id: 'DP-3', label: 'MT5531 · DP-3' }, { kind: 'screen', id: 'screen-0', label: 'Screen' }] }
+        ]
+        const [self, other] = machinesIn(peers, { id: 'studio', name: 'studio-mac' }, pageDevices)
+        expect(self.pages).toBe(1)
+        expect(self.devices.map((d) => `${d.kind}: ${d.label}`)).toEqual(['camera: Camera 1', 'screen: Built-in screen · eDP-1', 'gpu: Intel Iris Graphics 6100'])
+        expect(other.devices.map((d) => d.label)).toEqual(['MT5531 · DP-3'])
+        expect(pageDevices).toHaveLength(2)
+    })
+
     it('lists each machine once, this one first', () => {
         const list = machinesIn(
             [{ machineId: 'asuz', machineName: 'asuz' }, { machineId: 'asuz', machineName: 'asuz' }, { machineId: 'pc', machineName: 'aylmo' }],

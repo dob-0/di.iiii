@@ -87,6 +87,9 @@ const cleanDevices = (list) => {
             id: cleanText(device.id, 200) || '',
             label: cleanText(device.label, 80) || '',
             ...(cleanText(device.detail, 40) ? { detail: cleanText(device.detail, 40) } : {}),
+            // Read by the machine's own di.iiii (things.js), not by a page: kept so a
+            // guest's copy can leave the machine's hardware out (routes.js).
+            ...(device.from === 'machine' ? { from: 'machine' } : {}),
             ...(Number.isFinite(device.width) ? { width: Math.round(device.width) } : {}),
             ...(Number.isFinite(device.height) ? { height: Math.round(device.height) } : {})
         })

@@ -38,10 +38,19 @@ const isGuestActor = (authState) => Boolean(authState) && (authState.type === 'g
 // peer's name (the client already reads `peer.machineName || peer.machineId.slice(0, 8)`,
 // its existing fallback for "no name was ever given" — a guest sees that same
 // honest shrug, never the name a person picked).
+// The same for what a machine read of its own hardware (screens by name,
+// keyboards, USB, graphics, …): an anonymous visitor to a public space is an
+// "editor" here, and never needs to know what is plugged into the owner's
+// machines. What the page itself listed (its cameras, mics, its one screen)
+// travels as before.
 const redactForGuest = ({ machine, peers, ...rest }) => ({
     ...rest,
     machine: machine ? { ...machine, name: null } : machine,
-    peers: (peers || []).map((peer) => ({ ...peer, machineName: null }))
+    peers: (peers || []).map((peer) => ({
+        ...peer,
+        machineName: null,
+        ...(Array.isArray(peer.devices) ? { devices: peer.devices.filter((device) => device?.from !== 'machine') } : {})
+    }))
 })
 
 const MAX_WAIT_SECONDS = 25

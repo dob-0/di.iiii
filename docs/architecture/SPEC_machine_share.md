@@ -58,8 +58,16 @@ puts its wires back.
 
 1. **What each machine has (server side).** Each machine's own serverXR (local runtime only) reads its
    hardware: v4l2, DRM/Hyprland monitors, PipeWire sinks/sources, ALSA MIDI, USB, plus the always-there things
-   (keyboard+mouse, clipboard, folders). It adds them to the machine's presence, beside what the browser
-   page lists. New kinds join `DEVICE_KINDS` in `serverXR/src/machines/hub.js`.
+   (keyboard+mouse, clipboard). It adds them to the machine's presence, beside what the browser
+   page lists. New kinds join `DEVICE_KINDS` in `serverXR/src/machines/hub.js`. Folders are not listed: a
+   folder is chosen when its wire is made (step 4).
+   - **Ids survive a reboot and a replug**, because a stored wire names them: cameras by `/dev/v4l/by-id`,
+     MIDI by client and port name, USB by vendor:product + serial (else the socket), two of one make
+     numbered. Screens by output name, the full `cardN-` name when two graphics cards share one.
+   - **A guest never sees them.** Things the machine read carry `from: 'machine'`; the guest copy of
+     the machine list drops them (`redactForGuest`). The page's own cameras and mics travel as before.
+   - Free outputs (nothing plugged in) show as one line per machine: an Intel card names one socket
+     twice (DP-1 and HDMI-A-1), so a line each would count sockets the machine does not have.
 2. **Wires.** A wire `{ from: {machine, kind, id}, to: {machine, kind, id}, options }` is stored in the space,
    so `di follow` carries it to every machine. Each machine's serverXR runs **its own half** of each wire as a
    systemd user unit (`Restart=always`), never a transient one, so it survives a reboot and fails loudly
