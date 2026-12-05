@@ -13,7 +13,7 @@ Owner's ask (2026-12-04, verbatim):
 > rearrange the things so mb from some space we need to hdmi out from some we need to keyboard and from the other
 > gpu to generate visuals and in other show"
 
-Worked example he gave: the HDMI capture card on studio-mac shown full screen on the TV plugged into aylmo.
+Worked example he gave: the HDMI capture card on studio-laptop shown full screen on the TV plugged into main-desk.
 
 ## What it is
 
@@ -28,7 +28,7 @@ shows one card per machine with cameras, screens, mics, speakers and NDI, and pl
 
 All machines together are **one system**. Each space (a show, a work) answers, and can re-answer at any time:
 
-- **Where it is made** — which machine's GPU renders the visuals (today: aylmo, RTX 3080 Mobile; studio-mac
+- **Where it is made** — which machine's GPU renders the visuals (today: main-desk, RTX 3080 Mobile; studio-laptop
   has an Intel Iris 6100). This is the existing "Runs on" field of the picture operators, raised to the space.
 - **Where it is shown** — which screens / HDMI outputs / projectors / speakers, on any machine.
 - **Where it is controlled from** — which keyboard, mouse, MIDI controller, capture card or camera, on any machine.
@@ -40,7 +40,7 @@ puts its wires back.
 
 | Kind (port) | Out port (shares) | In port (receives) | How it travels (standard, cited) | We have it already |
 |---|---|---|---|---|
-| Picture: capture card, camera | each v4l2 video device | a screen (full screen), a window, a virtual camera, a di.iiii picture node | H.264 (VA-API on the GPU when present, else x264 zerolatency) in MPEG-TS over **SRT** (Haivision, IETF draft-sharabayko-srt) | `di-cam360` (di-atlas `tools/di-cam360.sh`): SRT + VA-API, receiver writes a v4l2loopback camera on aylmo |
+| Picture: capture card, camera | each v4l2 video device | a screen (full screen), a window, a virtual camera, a di.iiii picture node | H.264 (VA-API on the GPU when present, else x264 zerolatency) in MPEG-TS over **SRT** (Haivision, IETF draft-sharabayko-srt) | `di-cam360` (di-atlas `tools/di-cam360.sh`): SRT + VA-API, receiver writes a v4l2loopback camera on main-desk |
 | Picture: a screen | each monitor (Wayland screencast / kmsgrab) | same as above | same SRT path | — |
 | Picture: inside a page | Camera In / Picture Out nodes | Picture nodes on another machine | **WebRTC** browser to browser (`picturePeers.js`) | yes, proven (cac0a5f65, dcfa85dbd) |
 | Picture: NDI | NDI sources on the network | NDI In | **NDI** (`serverXR/src/ndi`) | yes |
@@ -91,5 +91,5 @@ used (home network or tailnet) and its CPU cost on both machines.
 ## Limits
 
 - A source with HDCP copy protection gives a blank picture through a capture card.
-- The studio-mac capture card (MacroSilicon 2109, USB 2) gives full HD at 60 frames only as MJPEG.
+- The studio-laptop capture card (MacroSilicon 2109, USB 2) gives full HD at 60 frames only as MJPEG.
 - USB/IP needs root once per machine (install + module load): one `di-ask` window.

@@ -15,14 +15,14 @@
   named screens replace the page's "Screen 1". The Mac trackpad (`bcm5974`) reads "Built-in trackpad".
 - Inside a card the kinds flow into columns (`.raw-desk-groups`), cards do not stretch (`align-items: start`:
   a stretched card spilled its columns sideways under the side panel, seen in a picture).
-- Seen maximised at 1280×800 (studio-mac), 1536×864 (aylmo's three screens at their scales) and a 390×844 phone,
+- Seen maximised at 1280×800 (studio-laptop), 1536×864 (main-desk's three screens at their scales) and a 390×844 phone,
   both machines listed: 0 items cut or past an edge. Open: a maximised window still reaches under the open side
   panel (window system, not the Desk).
-- A fresh review found 10 things; fixed: pactl lost PipeWire without a session env (aylmo listed no sound),
+- A fresh review found 10 things; fixed: pactl lost PipeWire without a session env (main-desk listed no sound),
   guests received the hardware lists, "Mic" in the input skip list dropped Microsoft devices, sound listed twice
   under page and machine names, unclear names, duplicate screen ids across two cards, ids that change on a
   replug, Picture Out shown per screen though it picks none, NDI crowding out hardware. Open: sound names on
   Intel boards stay long ("500 Series Chipset Family HD Audio Speaker"); MIDI read from real hardware is
-  unchecked (no MIDI device plugged into either machine today); a Pi's graphics name unchecked on r-di.
-- Checked live on studio-mac and aylmo (the reader run on each; the hello through a scratch stack on studio-mac).
-- Not done yet: wires (step 2, capture card → aylmo's TV "MT5531" first), sound/MIDI, USB/clipboard/folders, keyboard+mouse.
+  unchecked (no MIDI device plugged into either machine today); a Pi's graphics name unchecked on test-pi.
+- Checked live on studio-laptop and main-desk (the reader run on each; the hello through a scratch stack on studio-laptop).
+- Not done yet: wires (step 2, capture card → main-desk's TV "MT5531" first), sound/MIDI, USB/clipboard/folders, keyboard+mouse.

@@ -13,7 +13,7 @@ const { registerMachineRoutes } = require('./routes.js')
 const { getMachine, forgetMachines } = require('../machineIdentity.js')
 
 const SPACE = 'shared-room'
-const HERE = { id: 'machine-here', name: 'aylmo' }
+const HERE = { id: 'machine-here', name: 'main-desk' }
 const cleanups = []
 
 afterEach(async () => {
@@ -86,12 +86,12 @@ describe('machine routes', () => {
         const answer = await call('POST', `/api/spaces/${SPACE}/machines/hello`, { peerId: 'tab', role: 'viewer' })
         expect(answer.status).toBe(200)
         expect(answer.body.machine).toEqual(HERE)
-        expect(answer.body.peers.map(peer => [peer.peerId, peer.machineName]).sort()).toEqual([['tab', 'aylmo'], ['there', 'asuz']])
+        expect(answer.body.peers.map(peer => [peer.peerId, peer.machineName]).sort()).toEqual([['tab', 'main-desk'], ['there', 'asuz']])
         expect((await call('GET', `/api/spaces/${SPACE}/machines`)).body.peers).toHaveLength(2)
     })
 
-    // 2026-10-02: aylmo's browser opened asuz's di by address, became "asuz"
-    // with aylmo's screen on asuz's card, and ran asuz's camera itself.
+    // 2026-10-02: main-desk's browser opened asuz's di by address, became "asuz"
+    // with main-desk's screen on asuz's card, and ran asuz's camera itself.
     it('a page whose browser is on another computer is away: no devices, and it is told so', async () => {
         const { call } = await boot({ onThisMachine: () => false })
         const devices = [{ kind: 'screen', id: 'screen-0', label: 'Screen', width: 2561, height: 1440 }]
@@ -166,12 +166,12 @@ describe('machine routes', () => {
     })
 
     it('remembers which machine followed and when — but never on a guest\'s word', async () => {
-        // The host's sync light says "followed by ponyo". An anonymous visitor to a
+        // The host's sync light says "followed by show-laptop". An anonymous visitor to a
         // public space is an editor and may call /machines/sync, so it must not be
         // able to make machines up.
         const follower = await boot({ auth: { authenticated: true, type: 'sync-key', role: 'editor', subject: 'sync-key:k1', spaces: [SPACE] } })
-        await follower.call('POST', `/api/spaces/${SPACE}/machines/sync`, { machine: { id: 'f1', name: 'ponyo' }, peers: [] })
-        expect(follower.hub.followersOf(SPACE).map(one => [one.machineId, one.name])).toEqual([['f1', 'ponyo']])
+        await follower.call('POST', `/api/spaces/${SPACE}/machines/sync`, { machine: { id: 'f1', name: 'show-laptop' }, peers: [] })
+        expect(follower.hub.followersOf(SPACE).map(one => [one.machineId, one.name])).toEqual([['f1', 'show-laptop']])
 
         const guest = await boot({ auth: { authenticated: true, type: 'guest', role: 'editor', subject: 'guest:abc', spaces: [SPACE] } })
         await guest.call('POST', `/api/spaces/${SPACE}/machines/sync`, { machine: { id: 'made-up', name: 'liar' }, peers: [] })

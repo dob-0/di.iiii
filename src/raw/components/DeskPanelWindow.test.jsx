@@ -1,17 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 
-// Two machines as the owner has them (2026-12-04): studio-mac with the capture
-// card, aylmo with the TV and the RTX 3080. What each machine's own di.iiii
+// Two machines as the owner has them (2026-12-04): studio-laptop with the capture
+// card, main-desk with the TV and the RTX 3080. What each machine's own di.iiii
 // read (things.js) arrives in the same device list as what the page read.
 vi.mock('../../project/tops/useMachinePresence.js', () => ({
     useMachinePresence: () => ({
-        machine: { id: 'studio', name: 'studio-mac' },
+        machine: { id: 'studio', name: 'studio-laptop' },
         link: null,
         ndiScan: null,
         machines: [
             {
-                id: 'studio', name: 'studio-mac', self: true, pages: 1,
+                id: 'studio', name: 'studio-laptop', self: true, pages: 1,
                 devices: [
                     { kind: 'camera', id: 'page-cam-id', label: 'USB Video: USB Video (534d:2109)' },
                     { kind: 'camera', id: '/dev/video2', label: 'Apple Facetime HD' },
@@ -21,7 +21,7 @@ vi.mock('../../project/tops/useMachinePresence.js', () => ({
                 ]
             },
             {
-                id: 'aylmo', name: 'aylmo', self: false, pages: 1,
+                id: 'main-desk', name: 'main-desk', self: false, pages: 1,
                 devices: [
                     { kind: 'screen', id: 'DP-3', label: 'MT5531 · DP-3', width: 1360, height: 768 },
                     { kind: 'gpu', id: '0000:01:00.0', label: 'NVIDIA GeForce RTX 3080 Mobile / Max-Q 8GB/16GB' },
@@ -71,6 +71,6 @@ describe('the Desk lists everything each machine has', () => {
         const headings = [...container.querySelectorAll('h4')].filter((h) => h.textContent.startsWith('Screens'))
         expect(headings).toHaveLength(2)
         fireEvent.click(headings[1].querySelector('button'))
-        expect(onPlace).toHaveBeenCalledWith('top.out', { machine: 'aylmo' })
+        expect(onPlace).toHaveBeenCalledWith('top.out', { machine: 'main-desk' })
     })
 })

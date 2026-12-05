@@ -265,7 +265,7 @@ const createMachineHub = ({
      * Which machines follow this space, and when each last called in — for the
      * sync light on the HOST (the host is never told anything else about them).
      * Kept apart from `spaces`, which prunes a machine nobody has heard from in
-     * thirty seconds: "ponyo has not answered for two minutes" needs the machine
+     * thirty seconds: "show-laptop has not answered for two minutes" needs the machine
      * to be remembered after it went quiet. In memory, so a restart forgets;
      * bounded, so a space cannot grow it.
      */

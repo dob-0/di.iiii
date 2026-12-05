@@ -8,7 +8,7 @@
  * mouse, its clipboard. Those are the things the owner wants to wire from one
  * machine to another (docs/architecture/SPEC_machine_share.md).
  *
- * Linux only for now (aylmo, studio-mac, r-di). Any other system, and any
+ * Linux only for now (main-desk, studio-laptop, test-pi). Any other system, and any
  * reader that fails, gives an empty list: a machine that cannot tell says
  * nothing, it never guesses. Every reader is a pure parser over text it is
  * handed, so the tests run on fixtures copied from the real machines.
@@ -107,7 +107,7 @@ const parseScreens = (connectors, current = {}) => {
 }
 
 // USB ids of HDMI capture chips: the card calls itself "USB Video", which says
-// nothing. MacroSilicon MS2109 (534d:2109, the studio-mac card) and MS2130
+// nothing. MacroSilicon MS2109 (534d:2109, the studio-laptop card) and MS2130
 // (345f:2130), from the linux-usb.org usb.ids list.
 const CAPTURE_CHIPS = new Set(['534d:2109', '345f:2130'])
 
@@ -290,7 +290,7 @@ const parseHyprMonitors = (json) => {
 
 // A server started over ssh or by a unit may have no session around it: no
 // XDG_RUNTIME_DIR (pactl then cannot find PipeWire and every speaker vanishes,
-// seen on aylmo 2026-12-04) and no HYPRLAND_INSTANCE_SIGNATURE. The user's own
+// seen on main-desk 2026-12-04) and no HYPRLAND_INSTANCE_SIGNATURE. The user's own
 // runtime dir holds both; the newest Hyprland there is the one on the screens.
 const runtimeDir = () => process.env.XDG_RUNTIME_DIR || `/run/user/${process.getuid?.() ?? 1000}`
 const sessionEnv = () => {

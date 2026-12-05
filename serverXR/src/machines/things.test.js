@@ -15,7 +15,7 @@ const edidNamed = (name) => {
 }
 
 describe('what this machine has', () => {
-    it('lists each connected screen output with its monitor name and size (aylmo, 2026-12-04)', () => {
+    it('lists each connected screen output with its monitor name and size (main-desk, 2026-12-04)', () => {
         const screens = t.parseScreens([
             { name: 'card0-DP-3', status: 'connected\n', modes: '1360x768\n1920x1080\n', edid: edidNamed('MT5531') },
             { name: 'card0-HDMI-A-1', status: 'connected\n', modes: '1920x1080\n', edid: edidNamed('PHL 240V5') },
