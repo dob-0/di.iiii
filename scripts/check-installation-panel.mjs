@@ -12,6 +12,8 @@
 //      machine and wires: its "How to find it" rule ("usb 1209:*") is checked
 //      against what the machine lists (a plain USB device, as any machine
 //      lists it), so the thing turns into the add-on only once the rule is there;
+//      its row names the kind, and renaming the Kind keeps the thing's port and
+//      its wire (the port is the thing, not the kind it is drawn as);
 //   5. a kind the panel has never seen is drawn under "Other" (never dropped);
 //   6. a long card folds ("N more") and opens on a click;
 //   7. a machine's camera is wired into a di visual node (a Level operator);
@@ -286,7 +288,9 @@ const run = async () => {
         const lookedBeforeJoin = Date.now()
         others.set(machineC.id, machineC)
         await say()
-        await until('Machine C never joined', async () => (await card(page, machineC.id).count()) === 1, 20000)
+        // 45 s: the page before the reload stays listed for up to 30 s, and while
+        // its peer id sorts first no page writes (one writer, isInstallationWriter).
+        await until('Machine C never joined', async () => (await card(page, machineC.id).count()) === 1, 45000)
         const eyebrow = await card(page, machineC.id).locator('.raw-graph-node-category').textContent()
         if (!/joined/.test(eyebrow)) fail(`Machine C says "${eyebrow}", not joined`)
         const fresh = await card(page, machineC.id).locator('.raw-install-thing.is-new').count()
@@ -324,6 +328,34 @@ const run = async () => {
         const kindRows = await kindCard.locator('.raw-install-thing-label').allTextContents()
         if (kindTitle !== 'Glow wall' || kindRows.join(',') !== 'Name,Group,Side,Fits,How to find it') fail(`the Kind card reads "${kindTitle}" / ${kindRows.join(',')}`)
         ok(`a made-up kind ("Glow wall", registered by a Kind node titled "${kindTitle}", rows ${kindRows.join(' · ')}) appeared on Machine C and took a wire`)
+
+        // 4b. The wire is on the THING, not on the kind it is drawn as (X1 of the
+        // second review of #1430): its row names the kind, and renaming the Kind
+        // keeps the board's port id and its wire.
+        const boardDetail = (await glow.locator('.raw-install-thing-detail').textContent()).trim()
+        if (boardDetail !== 'Glow wall') fail(`the matched row's detail says "${boardDetail}", not "Glow wall"`)
+        const boardLabel = await glow.locator('.raw-install-thing-label').evaluate((el) => el.firstChild?.textContent?.trim() || '')
+        ok(`the matched row reads "${boardLabel} · ${boardDetail}"`)
+        await kindCard.locator('.raw-graph-node-label').click()
+        if (!(await field('Name').count())) await kindCard.locator('.raw-graph-node-label').dblclick()
+        await until('the Kind\'s settings did not open', async () => (await field('Name').count()) > 0)
+        await field('Name').fill('Light wall')
+        // The Kind's settings may open as its own page ("← Back"): back to the
+        // canvas, which draws only the cards in view, then fit.
+        const back = page.getByRole('button', { name: /Back/ })
+        if (await back.count()) await back.first().click()
+        if (await close.count()) await close.first().click()
+        await fit(page)
+        const renamed = card(page, machineC.id).locator('.raw-install-thing[data-thing-id="usb:1209:0001"][data-thing-kind="addon-light-wall"]')
+        await until('renaming the Kind did not redraw the board as "Light wall"', async () => (await renamed.count()) === 1, 20000)
+        await page.waitForTimeout(1500)
+        const afterRename = await get(`/api/projects/${projectId}/document`)
+        const edgesNow = afterRename.document?.edges || afterRename.snapshot?.edges || afterRename.edges || []
+        const onBoard = edgesNow.filter((edge) => edge.toNodeId === `machine-${machineC.id}` && edge.toPort === 'usb:1209:0001')
+        if (onBoard.length !== 1) fail(`after the rename ${onBoard.length} stored wires end on the board (usb:1209:0001), not 1`)
+        const titles = await page.locator('[data-wire-status] title').allTextContents()
+        if ((await wireCount(page)) !== 2 || titles.some((t) => /no such thing|unplugged/.test(t))) fail(`after the rename the wires say: ${titles.join(' | ')}`)
+        ok(`Kind renamed "Glow wall" → "Light wall": the board keeps port usb:1209:0001, its stored wire is still there (${await wireCount(page)} wires, none "no such thing")`)
 
         // 6. A long card folds: Machine A (10 demo things) shows its wired ones and "N more".
         const foldRow = selfCard.locator('[data-fold-row]')

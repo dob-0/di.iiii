@@ -76,7 +76,18 @@ export const cardWidthFor = (portDefs = []) => {
 }
 export const machineNodeId = (machineId) => `machine-${String(machineId).replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 80)}`
 
+// A thing's port id is the thing as its machine lists it: the kind the machine
+// lists it as and its id there (`usb:1209:0001`; a MIDI port is listed twice,
+// in and out, with one id, so the id alone is not enough). Never the kind it is
+// DRAWN as: a kind add-on that matches it, or its new name, would change the id
+// and cut every wire on it (X1 of the second review of #1430). For a thing an
+// add-on does not match this is the id it always had, so stored wires stay.
+const listedKind = (device) => (/^[a-z][a-z0-9-]{0,47}$/.test(String(device?.kind || '')) ? String(device.kind) : 'thing')
 const thingPortId = (kind, id) => `${kind}:${id}`.slice(0, 200)
+// The device id a stored port names: its own field, or (a port stored before
+// 2026-12-06) what follows its kind in its id.
+const portDeviceId = (port) => (port?.deviceId != null ? String(port.deviceId)
+    : port?.kind && String(port.id).startsWith(`${port.kind}:`) ? String(port.id).slice(port.kind.length + 1) : null)
 
 const thingDetail = (device) => [
     Number.isFinite(device.width) && Number.isFinite(device.height) ? `${device.width}×${device.height}` : null,
@@ -118,8 +129,17 @@ export const layoutRows = (ports) => {
  * before and is gone now keeps its port, marked gone, so its wires stay (greyed)
  * until it returns.
  */
-export const buildThingPorts = (devices = [], previous = [], { now = Date.now(), network = false, kinds = BUILT_IN_KINDS, wired = null } = {}) => {
+export const buildThingPorts = (devices = [], previous = [], { now = Date.now(), network = false, kinds = BUILT_IN_KINDS, wired = null, renamed = null } = {}) => {
     const before = new Map((previous || []).map((port) => [port.id, port]))
+    // Ports stored under an add-on's id (`addon-glow-wall:1209:0001`, before
+    // 2026-12-06), by the device id they name: moved to the thing's own id.
+    const legacy = new Map()
+    for (const port of previous || []) {
+        if (port?.deviceKind || !String(port?.kind || '').startsWith(ADDON_PREFIX)) continue
+        const deviceId = portDeviceId(port)
+        if (deviceId != null && !legacy.has(deviceId)) legacy.set(deviceId, port)
+    }
+    const moved = new Set()
     const seen = new Set()
     const ports = []
     for (const device of devices || []) {
@@ -127,10 +147,18 @@ export const buildThingPorts = (devices = [], previous = [], { now = Date.now(),
         // Every listed thing is drawn: a kind nobody registered sits under "Other".
         const kind = kinds.resolve(device)
         if (kind.network !== network) continue
-        const id = thingPortId(kind.id, device.id ?? device.label ?? '')
+        const deviceKind = listedKind(device)
+        const deviceId = String(device.id ?? device.label ?? '')
+        const id = thingPortId(deviceKind, deviceId)
         if (seen.has(id)) continue
         seen.add(id)
-        const old = before.get(id)
+        let old = before.get(id)
+        const stored = legacy.get(deviceId)
+        if (!old && stored && stored.id !== id && !moved.has(stored.id)) {
+            old = stored
+            moved.add(stored.id)
+            renamed?.set(stored.id, id)
+        }
         ports.push({
             id,
             dir: kind.side,
@@ -138,7 +166,10 @@ export const buildThingPorts = (devices = [], previous = [], { now = Date.now(),
             label: String(device.label || kind.label).slice(0, 60),
             kind: kind.id,
             group: kind.group,
-            detail: thingDetail(device),
+            deviceKind,
+            deviceId,
+            // A thing an add-on matched names that kind: "Demo LED board · Glow wall".
+            detail: [kind.matched ? kind.label : null, thingDetail(device) || null].filter(Boolean).join(' · '),
             // Plugged back in after it was gone: new again.
             addedAt: old && !old.gone ? old.addedAt : now,
             gone: false
@@ -147,7 +178,7 @@ export const buildThingPorts = (devices = [], previous = [], { now = Date.now(),
     // A thing that is gone keeps its port while a wire holds it (greyed until it
     // returns); with no wire it goes, so cards do not grow without end.
     for (const old of previous || []) {
-        if (!seen.has(old.id) && (!wired || wired.has(old.id))) ports.push({ ...old, gone: true })
+        if (!seen.has(old.id) && !moved.has(old.id) && (!wired || wired.has(old.id))) ports.push({ ...old, gone: true })
     }
     return layoutRows(ports)
 }
@@ -198,6 +229,17 @@ export const installationSyncOps = ({ nodes = [], machines = [], edges = null, k
     const hasInstallation = nodes.some((node) => node.typeId === MACHINE_TYPE)
     if (!hasInstallation && !start) return []
     const ops = []
+    const edgeOps = []
+    // A wire stored on a port id that moved (portDeviceId above) follows it.
+    const moveWires = (nodeId, renamed) => {
+        if (!renamed.size || !edges) return
+        for (const edge of edges) {
+            const patch = {}
+            if (edge.fromNodeId === nodeId && renamed.has(edge.fromPort)) patch.fromPort = renamed.get(edge.fromPort)
+            if (edge.toNodeId === nodeId && renamed.has(edge.toPort)) patch.toPort = renamed.get(edge.toPort)
+            if (Object.keys(patch).length) edgeOps.push({ type: 'updateEdge', payload: { edgeId: edge.id, patch } })
+        }
+    }
     const linked = new Set()
     let slot = 0
     const nextPlace = (rows, width) => (place ? place(slot++, { rows: rows.rowCount, width }) : { x: 40, y: 40 + 360 * slot++ })
@@ -206,7 +248,9 @@ export const installationSyncOps = ({ nodes = [], machines = [], edges = null, k
         const id = machineNodeId(machine.id)
         linked.add(id)
         const existing = byId.get(id)
-        const rows = buildThingPorts(machine.devices, existing?.values?.portDefs, { now: existing || !start ? now : 0, kinds, wired: wiredOf(id) })
+        const renamed = new Map()
+        const rows = buildThingPorts(machine.devices, existing?.values?.portDefs, { now: existing || !start ? now : 0, kinds, wired: wiredOf(id), renamed })
+        moveWires(id, renamed)
         if (!existing) {
             const width = cardWidthFor(rows.portDefs)
             const at = nextPlace(rows, width)
@@ -250,7 +294,9 @@ export const installationSyncOps = ({ nodes = [], machines = [], edges = null, k
     }
     const network = byId.get(NETWORK_NODE_ID)
     if (found.length || network) {
-        const rows = buildThingPorts(found, network?.values?.portDefs, { now: network || !start ? now : 0, network: true, kinds, wired: wiredOf(NETWORK_NODE_ID) })
+        const renamed = new Map()
+        const rows = buildThingPorts(found, network?.values?.portDefs, { now: network || !start ? now : 0, network: true, kinds, wired: wiredOf(NETWORK_NODE_ID), renamed })
+        moveWires(NETWORK_NODE_ID, renamed)
         if (!network) {
             const at = nextPlace(rows, 260)
             const node = createNode(NETWORK_TYPE, {
@@ -265,7 +311,8 @@ export const installationSyncOps = ({ nodes = [], machines = [], edges = null, k
             ops.push({ type: 'updateNode', payload: { nodeId: NETWORK_NODE_ID, patch: { values: rows } } })
         }
     }
-    return ops
+    // Ports first, then the wires that follow them.
+    return [...ops, ...edgeOps]
 }
 
 // A device node added by hand (by kind, or by its address): one port, its kind's.
@@ -397,6 +444,7 @@ export const machineWires = (edges = [], nodesById) => edges.flatMap((edge) => {
     const a = portOf(from, edge.fromPort)
     const b = portOf(to, edge.toPort)
     if (!a || !b) return []
-    const end = (node, port) => ({ machine: node.values.machineId, kind: port.kind, id: port.id.slice(port.kind.length + 1) })
+    // The thing as its machine listed it, never the kind the panel draws it as.
+    const end = (node, port) => ({ machine: node.values.machineId, kind: port.deviceKind || port.kind, id: portDeviceId(port) ?? port.id })
     return [{ id: edge.id, arrangement: edge.arrangement || FIRST_ARRANGEMENT, from: end(from, a), to: end(to, b) }]
 })

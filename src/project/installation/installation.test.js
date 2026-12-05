@@ -250,3 +250,78 @@ describe('a long card folds', () => {
         expect(foldThings({ ...node, values: buildThingPorts(devices.slice(0, 8), [], { now: 1 }) }, new Set(), { lookedAt: 5 })).toEqual({ ...node, values: buildThingPorts(devices.slice(0, 8), [], { now: 1 }) })
     })
 })
+
+describe('a thing keeps its port whatever kind it is drawn as (X1 of review 1430b)', () => {
+    const board = { kind: 'usb', id: '1209:0001', label: 'Demo LED board' }
+    const machineC = { id: 'm-c', name: 'Machine C', devices: [board, { kind: 'usb', id: '1234:0001', label: 'Demo key' }] }
+    const kindNode = (name) => ({ id: 'k9', typeId: 'machine.kind', values: { name, group: 'shows', side: 'in', fits: 'data', find: 'usb 1209:*' } })
+    const bookOf = (name) => createKindBook(name ? documentKinds([kindNode(name)]) : [])
+    const sync = (nodes, kinds, edges = []) => installationSyncOps({ nodes, machines: [machineC], edges, kinds, start: !nodes.length, now: 7, createNode })
+    const boardPort = (nodes) => nodes.find((n) => n.id === machineNodeId('m-c')).values.portDefs.find((p) => p.label === 'Demo LED board')
+
+    it('the port id is the thing as its machine lists it: adding or renaming a kind add-on never changes it', () => {
+        let nodes = applyOps([], sync([], bookOf(null)))
+        const before = boardPort(nodes)
+        expect(before).toMatchObject({ id: 'usb:1209:0001', kind: 'usb', deviceKind: 'usb', deviceId: '1209:0001' })
+        const edge = { id: 'w1', fromNodeId: 'other', fromPort: 'out', toNodeId: machineNodeId('m-c'), toPort: before.id }
+        nodes = applyOps(nodes, sync(nodes, bookOf('Glow wall'), [edge]))
+        expect(boardPort(nodes)).toMatchObject({ id: before.id, kind: 'addon-glow-wall', dir: 'in', gone: false })
+        nodes = applyOps(nodes, sync(nodes, bookOf('Light wall'), [edge]))
+        expect(boardPort(nodes)).toMatchObject({ id: before.id, kind: 'addon-light-wall' })
+        // No second, gone copy of the board, and the wire is not "no such thing".
+        expect(nodes.find((n) => n.id === machineNodeId('m-c')).values.portDefs.filter((p) => p.deviceId === '1209:0001')).toHaveLength(1)
+        expect(installationWireStatus(edge, new Map(nodes.map((n) => [n.id, n])))).toMatchObject({ state: 'saved' })
+    })
+
+    it('a matched row shows its kind as detail ("Demo LED board · Glow wall")', () => {
+        const nodes = applyOps([], sync([], bookOf('Glow wall')))
+        const port = boardPort(nodes)
+        expect(`${port.label} · ${port.detail}`).toBe('Demo LED board · Glow wall')
+        // A thing drawn as its own kind gets no such word.
+        expect(nodes[0].values.portDefs.find((p) => p.label === 'Demo key').detail).toBe('')
+    })
+
+    it('a wire stored on an old "<add-on>:<device>" port id is moved to the new id (updateEdge), no gone port left', () => {
+        const old = { id: 'addon-glow-wall:1209:0001', dir: 'in', type: 'data', label: 'Demo LED board', kind: 'addon-glow-wall', group: 'shows', detail: '', addedAt: 3, gone: false, row: 1 }
+        const stored = { id: machineNodeId('m-c'), typeId: MACHINE_TYPE, label: 'Machine C', values: { machineId: 'm-c', online: true, portDefs: [old], headings: [] } }
+        const edge = { id: 'w2', fromNodeId: 'other', fromPort: 'out', toNodeId: stored.id, toPort: old.id }
+        const ops = sync([stored], bookOf('Light wall'), [edge])
+        expect(ops).toContainEqual({ type: 'updateEdge', payload: { edgeId: 'w2', patch: { toPort: 'usb:1209:0001' } } })
+        const ports = applyOps([stored], ops)[0].values.portDefs
+        expect(ports.filter((p) => p.gone)).toEqual([])
+        expect(ports.find((p) => p.id === 'usb:1209:0001')).toMatchObject({ addedAt: 3 })
+    })
+
+    it('a machine runs its wire as the thing it listed, whatever kind the panel draws it as', () => {
+        const nodes = applyOps([], sync([], bookOf('Glow wall')))
+        const byId = new Map(nodes.map((n) => [n.id, n]))
+        const c = byId.get(machineNodeId('m-c'))
+        const key = c.values.portDefs.find((p) => p.label === 'Demo key')
+        const wire = { id: 'w3', fromNodeId: c.id, fromPort: key.id, toNodeId: c.id, toPort: boardPort(nodes).id }
+        expect(machineWires([wire], byId)[0]).toMatchObject({ from: { kind: 'usb', id: '1234:0001' }, to: { kind: 'usb', id: '1209:0001' } })
+    })
+})
+
+describe('a thing of a kind no code knows can be wired (X2 of review 1430b)', () => {
+    it('its machine says side and carrier per thing; data and out when it says nothing', () => {
+        const rows = buildThingPorts([
+            { kind: 'glow-ring', id: 'r1', label: 'Demo ring', side: 'in', carries: 'light' },
+            { kind: 'odd-box', id: 'b1', label: 'Demo box', side: 'in' },
+            { kind: 'odd-box', id: 'b2', label: 'Demo box two', side: 'sideways', carries: 'any' }
+        ], [])
+        expect(rows.portDefs.map((p) => [p.label, p.dir, p.type, p.group])).toEqual([
+            ['Demo ring', 'in', 'light', 'other'], ['Demo box', 'in', 'data', 'other'], ['Demo box two', 'out', 'data', 'other']
+        ])
+        // A receiving thing nobody registered takes a data wire from a USB device.
+        expect(arePortsCompatible(getKind('usb').carries, rows.portDefs[1].type)).toBe(true)
+    })
+
+    it('a data wire may end on a generic in-port: "Data in", by kind or by address', () => {
+        expect(getKind('data-in')).toMatchObject({ side: 'in', carries: 'data', group: 'controls' })
+        const values = deviceNodeValues('data-in', '10.0.0.7')
+        const node = { id: 'd9', typeId: 'machine.device', label: 'Data in', values }
+        expect(getNodeInputs(node).map((p) => [p.id, p.type])).toEqual([['address', 'string'], ['thing', 'data']])
+        const unknownOut = buildThingPorts([{ kind: 'odd-box', id: 'b3', label: 'Demo box' }], []).portDefs[0]
+        expect(arePortsCompatible(unknownOut.type, 'data')).toBe(true)
+    })
+})

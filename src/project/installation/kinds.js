@@ -132,18 +132,27 @@ const BUILT_IN = [
     { id: 'light-node', label: 'Light node', group: 'lights', side: 'in', carries: 'light', network: true, examples: 'Art-Net', find: 'by address (Art-Net)' },
     { id: 'laser', label: 'Laser', group: 'lights', side: 'in', carries: 'light', examples: 'laser', find: 'by address' },
     { id: 'motion', label: 'Motion sensor', group: 'senses', side: 'out', carries: 'motion', examples: 'motion', find: 'by address' },
-    { id: 'stream', label: 'Stream', group: 'sees', side: 'out', carries: 'picture', examples: 'stream', find: 'by address' }
+    { id: 'stream', label: 'Stream', group: 'sees', side: 'out', carries: 'picture', examples: 'stream', find: 'by address' },
+    // The generic receiver: anything that takes data (a thing no kind knows, a
+    // tool on another machine) is added by its address and wired from any data out.
+    { id: 'data-in', label: 'Data in', group: 'controls', side: 'in', carries: 'data', examples: 'any receiver', find: 'by address' }
 ].map(makeKind)
 const BUILT_IN_BY_ID = new Map(BUILT_IN.map((kind) => [kind.id, kind]))
 
 /**
- * A kind for a device whose kind nobody registered: "Other", its own name, a
- * data port out (what it carries is unknown, so it fits only data).
+ * A kind for a device whose kind nobody registered: "Other", its own name. Its
+ * machine may say, per thing, which side it is on and what it carries (the
+ * hello's `side` and `carries`, kept by serverXR/src/machines/hub.js); when it
+ * says nothing the port is a data port out. A receiving thing ("side": "in")
+ * is a data in-port, so any data out (a USB device, the clipboard) wires to it.
  */
-export const unknownKind = (id) => {
+export const unknownKind = (id, device = null) => {
     const clean = SLUG.test(String(id || '')) ? String(id) : 'thing'
     const words = clean.replace(/-/g, ' ')
-    return { id: clean, label: words.charAt(0).toUpperCase() + words.slice(1), group: 'other', side: 'out', carries: 'data', find: 'the machine lists it', network: false, examples: words, source: 'machine', unknown: true }
+    const side = SIDES.has(device?.side) ? device.side : 'out'
+    const wanted = slugOf(device?.carries)
+    const carries = side === 'none' ? null : (wanted && !NEVER_CARRIED.has(wanted) && SLUG.test(wanted) ? wanted : 'data')
+    return { id: clean, label: words.charAt(0).toUpperCase() + words.slice(1), group: 'other', side, carries, find: 'the machine lists it', network: false, examples: words, source: 'machine', unknown: true }
 }
 
 // Kinds somebody added on the canvas: each `machine.kind` node is one add-on.
@@ -191,9 +200,10 @@ export const createKindBook = (addOns = []) => {
         resolve: (device) => {
             const own = byId.get(device?.kind)
             const rule = withRules.find((kind) => kind.rule.test(device))
-            // A matched add-on keeps where its thing was found (a network find stays one).
-            if (rule) return { ...rule, network: Boolean(own?.network) }
-            return own || unknownKind(device?.kind)
+            // A matched add-on keeps where its thing was found (a network find
+            // stays one) and says it matched (its row names the kind).
+            if (rule) return { ...rule, network: Boolean(own?.network), matched: true }
+            return own || unknownKind(device?.kind, device)
         },
         // A group's examples for the right-click menu ("camera · NDI · stream"),
         // from the kinds in it: an add-on's kind shows up here too.

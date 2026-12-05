@@ -213,6 +213,19 @@ describe('what a machine has', () => {
         expect(cleanDevices(Array.from({ length: 50 }, (_, i) => ({ kind: 'mic', id: `m${i}` })))).toHaveLength(32)
     })
 
+    it('keeps the side and carrier a machine says for a thing (a kind no code knows can be wired)', () => {
+        const { cleanDevices } = require('./hub')
+        expect(cleanDevices([
+            { kind: 'glow-ring', id: 'r1', label: 'Demo ring', side: 'in', carries: 'light' },
+            { kind: 'odd-box', id: 'b1', side: 'sideways', carries: 'Not A Carrier!' },
+            { kind: 'odd-box', id: 'b2', side: 'none', carries: '__proto__' }
+        ])).toEqual([
+            { kind: 'glow-ring', id: 'r1', label: 'Demo ring', side: 'in', carries: 'light' },
+            { kind: 'odd-box', id: 'b1', label: '' },
+            { kind: 'odd-box', id: 'b2', label: '', side: 'none' }
+        ])
+    })
+
     it('caps each KIND on its own, so thirty NDI sources cannot push out the screens', () => {
         const { cleanDevices } = require('./hub')
         // A festival LAN advertising thirty NDI sources is an ordinary night.
