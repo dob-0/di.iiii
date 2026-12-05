@@ -27,6 +27,6 @@
     "ws": "8.23.1"
   },
   "optionalDependencies": {
-    "koffi": "3.3.6"
+    "koffi": "3.4.0"
   }
 }
