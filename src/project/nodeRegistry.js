@@ -1208,11 +1208,13 @@ export const NODE_TYPES = {
         inputs: [],
         outputs: [],
         defaultValues: {},
+        // A card on the canvas only: nothing in the scene or a panel.
+        render: 'hidden',
     },
     // Things on the network with no di.iiii on them (light nodes, streams).
     'network.found': {
         id: 'network.found',
-        label: 'Found on the network',
+        label: 'Network finds',
         category: 'device',
         runtime: 'any',
         singleton: false,
@@ -1222,6 +1224,8 @@ export const NODE_TYPES = {
         inputs: [],
         outputs: [],
         defaultValues: {},
+        // A card on the canvas only: nothing in the scene or a panel.
+        render: 'hidden',
     },
     // A device di.iiii cannot find by itself: its kind and its address.
     'machine.device': {
@@ -1236,6 +1240,8 @@ export const NODE_TYPES = {
         inputs: [],
         outputs: [],
         defaultValues: { address: '' },
+        // A card on the canvas only: nothing in the scene or a panel.
+        render: 'hidden',
     },
     // A kind add-on: name, group, side, what it fits, how it is found (kinds.js).
     'machine.kind': {
@@ -1257,6 +1263,8 @@ export const NODE_TYPES = {
         ],
         outputs: [],
         defaultValues: {},
+        // A card on the canvas only: nothing in the scene or a panel.
+        render: 'hidden',
     },
 
     'stream.monitor': {
