@@ -23,4 +23,4 @@ and the show's pull requests with their checks.
   with lines `NOW:` / `NEXT:` / `NEEDS OWNER:` / `RISK:`, and an optional `facts.md` (`## card title`, then `- line`).
 - Page: `ledger_page.html` (light and dark, phone width). Test: `python3 -m unittest scripts/show/board/test_ledger_board.py`.
 - First show: a concert on 2026-11-14, written by its lead chat as `build.py` in the show folder; this script draws the same
-  page from the same sources (compared on aylmo 2026-11-12: 2 differing lines, the footer naming its source).
+  page from the same sources (compared on main-desk 2026-11-12: 2 differing lines, the footer naming its source).

@@ -53,7 +53,7 @@ Compressed; the full version is the operating contract.
 - Fixed a bug? The same change ships a `docs/ai/known-fixes.md` entry AND a regression guard (test or executable contract). The fix alone is not "done".
 - Verified it? Not until you looked at it in a real browser, desktop **and** phone (see Validation). A screenshot you never opened is not verification.
 
-## Local Run (aylmo)
+## Local Run (main-desk)
 
 - Start a dev server ONLY with `di-dev up <tree>` (`--api scratch` for a throwaway serverXR); `di-dev ls` shows every tree, port and owner; `di-dev doctor` explains a broken one; `di-dev down <tree>` stops it. Never `npm run dev`, `npx vite`, `nohup`, `systemd-run` or `pkill`.
 - Addresses are always `diiii.localhost`: own installed di `http://diiii.localhost/<space>/<slug>`, a tree `http://<tree>.diiii.localhost/`, index `http://stacks.diiii.localhost/`. Never a bare port.

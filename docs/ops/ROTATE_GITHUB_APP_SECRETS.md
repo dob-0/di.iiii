@@ -117,7 +117,7 @@ docker compose … logs --since 5m server | grep github/webhook
 
 **Think before re-linking anything.** `syncLinkedSpace` replaces the space's
 document with the repo's content. `landing`, `newww` and `v-oooooo` are
-repo-authoritative; `br-id-ge-hosq` is Studio-authoritative *by design* and has
+repo-authoritative; `br-id-ge-camp` is Studio-authoritative *by design* and has
 no repo file — linking it would push older repo content over live Studio work.
 The current br_id_ge workflow syncs by script/CI push, not through App links.
 

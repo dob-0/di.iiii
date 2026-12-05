@@ -15803,7 +15803,7 @@ app itself loads nothing from anywhere else; the faults were around it.
   realpath with `dereference` now; test in `updateSafety.test.js`.
 
 Still reaching out, by design or by data: `the-light-put-back`'s page loads three.js and
-Google Fonts from CDNs (a work, re-cut owed); `hosq`'s page loads Google Fonts; `/wcc` is
+Google Fonts from CDNs (a work, re-cut owed); a camp space's page loads Google Fonts; `/wcc` is
 left out of a local build on purpose.
 
 Owner's words of the day, verbatim: `docs/ai/owner-notes/2026-09-06.md`.
@@ -17955,7 +17955,7 @@ is tracked with the portal-label bug rather than fixed here.
 Built the `map` lane: `/{space}/map/{projectId}` (the desk) and
 `/{space}/map/{projectId}/out` (the signal). A map is a project whose entities
 are other projects — a list of surfaces, each one four corners, a polygon mask
-and a source. Written for the hosq Dilijan showcase, where five children's
+and a source. Written for a day-camp showcase, where five children's
 worlds have to land on five coloured rectangles of paper taped to a container
 wall, from one projector.
 
@@ -18032,7 +18032,7 @@ was traced out of its photograph into a real mapping.
 
 **The Dilijan wall is traced.** `scripts/` has no part in this — the tracing was
 done against the photograph in the camp's own material and the result lives at
-`~/Documents/hosq-camp/dilijan-wall-mapping.json`: five surfaces named for the
+`~/Documents/sample-camp/dilijan-wall-mapping.json`: five surfaces named for the
 five kids, corners from each paper's extreme points, and a MASK per surface from
 the simplified convex hull of its blob, which is what carries the cut corners the
 papers actually have (9–13 points each). Verified by underlaying the photograph

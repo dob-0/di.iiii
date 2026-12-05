@@ -130,7 +130,7 @@ guards: serverXR/src/cliLoginStore.test.js, serverXR/src/cliTokenGate.test.js, s
 ## Connecting a machine — `di connect` (2026-11-22)
 
 **Why.** Keys were one per space (`di invite` on the host, a four-word join code). A person with six spaces on dev had a machine that
-followed one. Measured on studio-mac 2026-11-22: local Main had 0 projects, dev's Main had 6, only one space followed.
+followed one. Measured on studio-laptop 2026-11-22: local Main had 0 projects, dev's Main had 6, only one space followed.
 
 **Method.** The same device grant (RFC 8628) with a `scope`: `POST /api/auth/device/start` takes `{ scope: 'connect' }` (default `login`).
 No second flow: the same codes, limits, ten minutes, `/device` page.

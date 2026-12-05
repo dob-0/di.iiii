@@ -1,6 +1,6 @@
 ## 2026-11-27 — Light desk: the APC40 grid plays the desk's looks, 40 a page, with lights
 
-Owner (Reika night): the 5 x 8 grid plays the desk's LOOKS in desk order (the order of `looks` in /api/state), not the cue list; 67 looks = 2 pages.
+Owner (a show night): the 5 x 8 grid plays the desk's LOOKS in desk order (the order of `looks` in /api/state), not the cue list; 67 looks = 2 pages.
 - Slot k (0 = top-left) of page p fires `looks[40 p + k]` with the call a tap on that look's tile makes (`api/looks/fire {id}`), through the ARM gate; a slot past the last look is empty and does nothing. Targets `lookpad:0..39`; `cue:<i>` pads stay learnable but are off the preset grid.
 - Page buttons `lookpage:prev` / `lookpage:next` = APC40 LEFT 0x61 / RIGHT 0x60. Akai v1.2 inbound note table: "RIGHT 0x60 (C_7)", "LEFT 0x61 (C#7)" (UP 0x5E, DOWN 0x5F are the other two arrows, unmapped). The doc does not use the words "bank select"; I took the arrow cluster. The page is per surface, never saved, never sent to the desk, works armed or not; shown on the MIDI page (`#miLookPage`) and in the flash line; count = ceil(looks / 40), clamped when the list changes.
 - Lights (same mechanism as before): look on air (layer `cue`) red 5, other looks on the page ember 10, empty slot 0; all 40 pads are re-sent on a page change; transport lights kept.

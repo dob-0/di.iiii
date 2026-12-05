@@ -47,7 +47,7 @@ is in the "mess found" column. Numbers are project counts: local / dev / live.
 | emily | 4 | — | — | one tier only | Emilya's WCC landing v1/v2/v3 plus a demo room, rebuilt here 09-10 01:00–01:09; 3 of 4 archived | owner decides (see Emilya's footprint) |
 | festival-test (private) | 1 | 1 | — | same | test space (`lights-test`, 6 entities) | archive candidate |
 | funding (private) | 2 | 2 | 1 | same | same content, but local publishes `funding-board-v2` while dev and live publish `funding-board` (local marked it archived) | owner decides which board is the front |
-| hosq (private) | 4 | 4 | — | same | local not permanent | keep as is |
+| camp (private) | 4 | 4 | — | same | local not permanent | keep as is |
 | kids | 1 | — | — | one tier only | one project, "360 Cinema (Emily, 1 Aug)"; **all 8 of its videos return 404** | owner decides |
 | lab (private) | 3 | — | — | one tier only | 3 VJ sketches 09-14; 1 more in the trash | archive candidate |
 | library (private) | 1 | 2 | 1 | newer on dev | `di-library` on dev is v13 09-10 (868k); local equals live (452k); `di-multimedia` is on dev only; **on live, all 51 PDFs in the library return 404** | pull dev→local |
@@ -63,7 +63,7 @@ is in the "mess found" column. Numbers are project counts: local / dev / live.
 | the-model-arena (private) | 1 | 1 | — | same | — | keep as is |
 | the-system (private) | 1 | — | — | one tier only | one page, 09-10 | owner decides |
 | wcc | 15 | 11 | 11 | local ahead | local has 4 extra *archived* copies; `main` and `jeny-gevorgyan`: local and dev are the same, **live is newer (08-21), Emilya's white variant**. Local's `main-prod-white-variant` has the same 20 entities as live `main` | owner decides |
-| what-we-have (private) | 5 | 5 | — | both changed | `map` newer on local (v53, 6 nodes vs 0); `r-di-led-panel` newer on dev (09-16, 1.57 MB vs 1.04 MB); `loose-files` differs; `names` on local only; `suite-sketch` in local's trash, live on dev | owner decides |
+| what-we-have (private) | 5 | 5 | — | both changed | `map` newer on local (v53, 6 nodes vs 0); `test-pi-led-panel` newer on dev (09-16, 1.57 MB vs 1.04 MB); `loose-files` differs; `names` on local only; `suite-sketch` in local's trash, live on dev | owner decides |
 
 Hidden from every list: guest and account sandboxes. There is 1 on local
 (`sandbox-d5e851f9d8284645`, 07-18), 6 on dev and 3 on live. The API gives only

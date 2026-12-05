@@ -130,7 +130,7 @@ failed, 2 refused before any write. Against a live desk, take `di show checkpoin
 
 - The 60 s soak, the 10 s interval, 85/90 C, 600 s kernel window: our numbers, no source (RESEARCH-show-safety 3 found
   none for a soak). Replace the soak by "until the temperature slope is below x C/min or N minutes" once load-in data sets x and N.
-- Never run against the real stage machine yet: the probe and the checkpoint ran here on aylmo against a temporary di home
+- Never run against the real stage machine yet: the probe and the checkpoint ran here on main-desk against a temporary di home
   and a local HTTP server (`checkpoint.test.mjs`). GO must be seen once on the real machine, in daylight, by the owner.
 - `journalctl -k` as the ssh user needs read access to the kernel log; when it is missing GO says so (NO-GO), it does not count zero.
 

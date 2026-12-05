@@ -43,10 +43,10 @@ Scale anchor then: one measured distance, otherwise a 2.1 m door **guess**, labe
 | **09-28** | **32** | **The big build day.** Hall rebuilt as a parametric model (VGGT dims: span 24 × pitch 6) → hall v2 (flat space frame, the owner's zones: red backstage / green stage / blue dance floor) → DJ place, centred. Fixtures identified and modelled (UPlight codes), 5 looks, the **rig-builder line**: patch sheet, power sheet, MVR 1.6 + GDTF 1.2 export validated against the XSDs, plot at true scale, "cards" (rental list as data), equipment as a game inventory, versions Minimal / Middle / Full. Preview `0.4.16-rigbuilder.2` installed. |
 | 09-29 | 26 | The crane: the lights hang from the overhead crane, "the cut" (one straight 12 m diagonal), the halo, the X lying down; beams in haze as light (#660); smart view; show patch planned on 4 universes; crane heights measured by single-view metrology |
 | 09-30 | 25 | Real scenes (9 Minimal / 11 Full), movers on the ground, statics on the truss, light footprints per device, square-controls rule, "make MOXIR work in the cloud" (= Claude cloud routines), install `.10`–`.13` |
-| 10-01 | 55 | Work light (the room read too dark), handover to Emilya's PC (PONYO), dev `/moxir` found **black** → 3 fixes (#713 camera-controls frozen preset, #714 WebGL retry with `default`, #715), merged on the owner's word |
+| 10-01 | 55 | Work light (the room read too dark), handover to Emilya's PC (SHOW-LAPTOP), dev `/moxir` found **black** → 3 fixes (#713 camera-controls frozen preset, #714 WebGL retry with `default`, #715), merged on the owner's word |
 | 10-02 | 11 | Emilya's area-realism line (#739, 105 commits); haze/beam fall-off (#716); hall photos requested for heights |
-| 10-03 | 4 | #743 lands PONYO's line; dev = newest; dev `/moxir` black again on the studio → install `.15` |
-| 10-04 | 7 | Split decided (aylmo = code + dev data, PONYO = Known rooms); **"all MOXIR things in the moxir space"** (inventory); 12 original X-T5 photos added to `moxir-sources`; version control problem named; **edit MOXIR on dev only** (stopgap, di-atlas #36); lasercube branch (#754); "keep the others as concept, concentrate on the new setup" → **Known · full** |
+| 10-03 | 4 | #743 lands SHOW-LAPTOP's line; dev = newest; dev `/moxir` black again on the studio → install `.15` |
+| 10-04 | 7 | Split decided (main-desk = code + dev data, SHOW-LAPTOP = Known rooms); **"all MOXIR things in the moxir space"** (inventory); 12 original X-T5 photos added to `moxir-sources`; version control problem named; **edit MOXIR on dev only** (stopgap, di-atlas #36); lasercube branch (#754); "keep the others as concept, concentrate on the new setup" → **Known · full** |
 | 10-05 | 13 | Deep audit A–D (22 findings, B1–B8 control, W1–W2, C1–C7, D1–D6); Emilya's safety fixes (#772: measured crane 7.95 / rail 8.1); fixtures from the vendor without lasers + 6 cubes; gear and rental list page; public-repo price leak found and closed (#775) |
 | 10-06 | 0 | Claude account switch day; no MOXIR commits |
 | **10-07** | **39** | **ONE version** ("too many versions, not synced"): 20 projects archived + private on dev and local. Photo analysis, aerial survey (OSM, Microsoft ML footprints, two Maxar captures), the space fixed (hall v5 → v8), the stage on his green line (z 24.5), the cut kept low house-left and **hung behind the DJ** (crane z 21, 1 m left) = **MOXIR beta v0.9**. Venue protocol + process audit (di-atlas #56). The flip misread undone. |
@@ -93,8 +93,8 @@ Not in the table (no commit that day but work happened): the 10-05 → 10-06 syn
 
 | Thing | Role |
 |---|---|
-| **aylmo** (owner's PC, RTX 3080) | main work, local Meshroom, VGGT, real-GPU renders (60 fps on the 3080; **14–18 fps on the Intel iGPU in the Flatpak browser**) |
-| **PONYO** (Emilya's PC) | the "Known" rooms, real-GPU looks, her fork PRs (#704–#712, #739, #772) |
+| **main-desk** (owner's PC, RTX 3080) | main work, local Meshroom, VGGT, real-GPU renders (60 fps on the 3080; **14–18 fps on the Intel iGPU in the Flatpak browser**) |
+| **SHOW-LAPTOP** (Emilya's PC) | the "Known" rooms, real-GPU looks, her fork PRs (#704–#712, #739, #772) |
 | **dev.diiii.xyz** | the team hub; since 10-04 MOXIR is **edited on dev only** (stopgap) |
 | Google Colab Pro+ (`colab` CLI, `colab-mcp`) | first scans; the $250 Claude-cloud credit was for routines, not Colab |
 | di.bo (Telegram) | media from the owner and Emilya; sha256-checked pull every 15 min to `/mnt/data/footage/inbox/` |
@@ -183,13 +183,13 @@ Venue protocol (12 stages, #56) and `AUDIT_MOXIR_2026-10-07.md` (9 failure class
 | 2 | Hall architecture wrong (pitched trusses assumed) | photos misread; corrected 09-28 → flat space frame | yes, v2+ |
 | 3 | Lamp light too dark; room "porthole" | ambient 0, 82 of 90 lamps beam-only; fog far 32 m | work light #699; fog fixed |
 | 4 | Dev `/moxir` **black** (10-01, again 10-03) | camera-controls frozen preset; `high-performance` WebGL refused | #713/#714; the same trap cost the overview page again on 10-09 |
-| 5 | Too many versions, not synced | 20+ copies across aylmo, PONYO, dev | one version rule 10-07; follow; edit-on-dev stopgap |
+| 5 | Too many versions, not synced | 20+ copies across main-desk, SHOW-LAPTOP, dev | one version rule 10-07; follow; edit-on-dev stopgap |
 | 6 | The truss "flip" misread | a text menu, not his drawing; undone | his pink line settled it (cut NOT flipped) |
 | 7 | Supplier prices in a public repo | rental JSON committed | #775; history not rewritten (**check**) |
-| 8 | Desk on aylmo does not hold Known · full | the desk is the owner's live rig; never loaded | **open** (B1/B2/B3) |
+| 8 | Desk on main-desk does not hold Known · full | the desk is the owner's live rig; never loaded | **open** (B1/B2/B3) |
 | 9 | Follow overwrote new local pages | converge replaced a fresh page with dev's empty copy | found 10-09, **fix owed** |
-| 10 | Many freezes / crashes on aylmo (10-07: 4 frozen boots) | heat, wifi/GPU hypotheses — not closed | diagnose-wide thread, **open** |
-| 11 | Headless SwiftShader render froze aylmo (09-28) | software GL | `rig-look.mjs` refuses software GL |
+| 10 | Many freezes / crashes on main-desk (10-07: 4 frozen boots) | heat, wifi/GPU hypotheses — not closed | diagnose-wide thread, **open** |
+| 11 | Headless SwiftShader render froze main-desk (09-28) | software GL | `rig-look.mjs` refuses software GL |
 | 12 | Photo analysis claims overreached | column count and 953 fit | gates added; failures labelled |
 
 ---
@@ -220,7 +220,7 @@ Venue protocol (12 stages, #56) and `AUDIT_MOXIR_2026-10-07.md` (9 failure class
 5. **Control:** desk holds the wrong show (B1/B2), show clock off (B3), DMX channel orders of PL5403 / B380F unknown (needs a fixture test day).
 6. **Crowd and site safety:** capacity, exits, stewards, first aid, the bags' contents.
 7. **Hazers:** the owner chose smoke only; the haze density estimate is 40× apart between two models (0.017 vs 0.0004 /m) — measure on the night.
-8. **Housekeeping:** 7 old open PRs need keep/close; 25 worktrees with unpushed edits belong to other sessions; the follow overwrite bug; dev-router unit edit into the install step; the aylmo freezes.
+8. **Housekeeping:** 7 old open PRs need keep/close; 25 worktrees with unpushed edits belong to other sessions; the follow overwrite bug; dev-router unit edit into the install step; the main-desk freezes.
 9. **Rights check** (section 7) before partners see media.
 
 ---

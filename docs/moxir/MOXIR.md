@@ -411,7 +411,7 @@ Inventory = the rental order (50 UP-PL5403 PAR, 18 UP-B380F beam, 12 UP-250BSW, 
 ### 5.2 Rigging
 - The cut on the crane: 3 picks ≤ 146 kg each, bridles ≤ 120°, safety steels on separate points, picks shackled to the chords (a sloped truss slides in basket slings), tie-offs with ≥ 0.5 m clearance to fixed things and 1.0 m to anything that moves (the cab). **Owed:** the crane's rating plate (SWL), inspection record, the venue's written consent, lock-out of the crane and trolley before anyone rigs (ISO 12480-1; the post-Soviet crane rules PB 10-382-00 ask a partial inspection every 12 months, a full one every 3 years — Armenian text not found, verify with the venue), a rigger's sign-off (DGUV V17/18, EN 17206, ANSI E1.2/E1.4-1).
 - Ground support: the goal post for lasers 1–3 (20 kg on a 12 m span rated 290–450 kg), the 6.5 m tower for cube 6 and the plan-B post: **towers, base plates, outriggers, ballast and a stability check are owed** (ANSI E1.21, the tower maker's table).
-- The cut hangs 0.2 m higher in the PONYO copy than git derives (8.0 m clamps on a 7.95 m girder) — check before the show. At a measured 7.70 m the low end drops to 2.99 m, under the 0.5 m hands margin.
+- The cut hangs 0.2 m higher in the SHOW-LAPTOP copy than git derives (8.0 m clamps on a 7.95 m girder) — check before the show. At a measured 7.70 m the low end drops to 2.99 m, under the 0.5 m hands margin.
 
 ### 5.3 Crowd and effects
 - Barrier at **z 8.2, x −11.6…2.0** (v1.1 / v2, §4.0: 1 m in front of the R box, a 2.55 m pit from the DJ step's front; v1.0's barrier and 1.3 m pit, §4, are the record only); **capacity, exit widths, emergency lights, extinguishers, stewards and first aid are not in any file** — the promoter's safety lead owes them (Green Guide / Purple Guide method: 2 persons/m², 82 persons/min per metre of exit).
@@ -499,7 +499,7 @@ gh pr view 823 -R dob-0/di.iiii --web                         # the PR with the 
 |---|---|---|---|
 | Laser brightness | 907 cd/m² (STATE.md, lasers-v2.html: 10 W, one beam) vs 227 (epic REPORT: 6 W, 2 beams, 0.45 duty) | **v1.1 (10-09): 6 W, ONE beam, duty 1 — §4.0a; 227 and 907 are both superseded; 10 W/1 beam stays for safety** | owner: "calculate it as 6 W"; a 2-point scan halves each beam's time; safety keeps the scan-failure case (IEC TR 60825-3) |
 | NOHD | 703 / 724 / 544 / 608 m | **608 (7.5 W, the real cubes, N449)**; 724 (10 W), 544 (6 W) superseded | 703 used the nominal 10 W; the diodes sum to 10.6 W. All exceed the hall — separation is the control |
-| Crane girder underside | 8.15 m (the 09-29 rig, the PONYO copy) vs 7.95 (photo 007, #772/#816) | **7.95, range 7.69–8.24** | measured on a photo, not guessed; near crane ASSUMED same → tape today |
+| Crane girder underside | 8.15 m (the 09-29 rig, the SHOW-LAPTOP copy) vs 7.95 (photo 007, #772/#816) | **7.95, range 7.69–8.24** | measured on a photo, not guessed; near crane ASSUMED same → tape today |
 | The cut flipped or not | flipped (#816's first text, the 10-07 morning) vs not flipped (his pink line 05:40, "today's version is better") | **not flipped** | his own drawing from the audience; the flip was a misread of a text menu |
 | Crane park | z 4.8 (photos, v0.5) · z 24 over the DJ (v0.8) · z 21 behind the DJ (v0.9) | **z 21** (v1.0 re-checks by numbers; plan B kept) | owner "but behind the DJ"; nobody has seen the crane move → item 1 |
 | DJ step | 1.2 m riser (base rig) · 0.2 ("one step") · 0.4 ("two decks low") | **0.4 m** | the sightline table; his pick |
@@ -515,7 +515,7 @@ gh pr view 823 -R dob-0/di.iiii --web                         # the PR with the 
 | Cube count / power | 3 seen in his photo vs 6; 10 W vs 6 W | **6 (owner)**; power unknown | label photo owed |
 | Blinders | "behind, aimed up" (placement check: 0 eyes) vs the reviewer (on the cut facing the crowd, capped) | **v1.0 decides** | the 0-eyes rule is a laser rule leaking into lighting; the owner accepted the placement before the review existed |
 | v1.0's definition | VERSIONS.md ("v0.9 + the tape + lights") vs N328 ("v1.0 = beta + the epic lights, tape ASSUMED; v1.1 after the tape") | **N328** | newer, the owner's "yes v1.1" |
-| Where the work lives | memory 10-01 "all MOXIR work on PONYO" vs 10-04 "split" vs today | **aylmo scratch + dev; PONYO's Known rooms are history** | the ledger since 10-04 |
+| Where the work lives | memory 10-01 "all MOXIR work on SHOW-LAPTOP" vs 10-04 "split" vs today | **main-desk scratch + dev; SHOW-LAPTOP's Known rooms are history** | the ledger since 10-04 |
 
 ---
 
@@ -537,7 +537,7 @@ gh pr view 823 -R dob-0/di.iiii --web                         # the PR with the 
 | `docs/moxir/LIGHT_AUDIT_2026-10-07.md`, `PHOTO_ANALYSIS_2026-10-07.md`, `AERIAL_2026-10-07.md`, `MODEL_VS_REAL_2026-10-07.md` (branch feat/moxir-site-survey), `docs/ai/audits/moxir-2026-10-05/`, `docs/moxir/TOOLS_MAP_2026-10-05.md` | **sources**, still valid as evidence; their conclusions are carried here |
 | Rig families `moxir-2026-10-17-{minimal,middle,full,*-ground,*-halo,*-xflat,*-cut-movers}.json`, the 20 archived projects on dev/local, `~/archive/moxir-2026-10-17/` | the versions before Known · full; archived + private 10-07 (undo in `~/di-backups/moxir-one-version-2026-10-07/`) |
 | `~/Downloads/moxir-crane-rig/*.html`, `~/Downloads/moxir-versions/`, `~/Downloads/moxir-hall/`, `~/Downloads/moxir-show/` | the September sketches and shots |
-| Memory `project_dii_moxir_place.md` lines about "all work on PONYO" (10-01) and the flip "decided" (10-07 morning) | each is marked superseded in the file itself |
+| Memory `project_dii_moxir_place.md` lines about "all work on SHOW-LAPTOP" (10-01) and the flip "decided" (10-07 morning) | each is marked superseded in the file itself |
 
 ---
 

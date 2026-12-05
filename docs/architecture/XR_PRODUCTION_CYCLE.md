@@ -47,7 +47,7 @@ the layer model: the picture, the full map, the network plan, the connect step, 
 
 ## 1. The cycle, stage by stage
 
-Who: **owner** (decides by looking: LOOK), **Emilya** (content and scenes, PONYO), an **agent role** from
+Who: **owner** (decides by looking: LOOK), **Emilya** (content and scenes, SHOW-LAPTOP), an **agent role** from
 event layers §2.1, a **signer** (rigging engineer, laser safety officer, electrician: SIGN). A stage is
 done only with its CHECK and its LOOK; the on-site stages also need SIGN (event layers §0).
 
@@ -156,7 +156,7 @@ writing picture values. `apply-picture.mjs --dry-run` prints `before → after`;
 | the phone camera page | `/{space}/scan`, `src/scan/ScanSurface.jsx`; walk pieces of 30 s uploaded as they close; coaching on sharpness, directions covered, one measured wall (`docs/architecture/PLACE.md` "Scanning from the platform") | seen on a Playwright phone at DPR 3; a real phone end to end is **not verified** (memory, 09-22) |
 | the build route | `POST /api/spaces/:id/place/build`, `serverXR/src/routes/placeRoutes.js`; local install only, hosted tiers answer 404 | spawns `place.mjs` detached |
 | the pipeline | `scripts/place/place.mjs --from <dir>` or `--from-space <space>`; frames → reconstruction (Meshroom on Colab L4 or local 3080) → crush → fit → `import.mjs` | about an hour, nearly all reconstruction (`scripts/place/README.md`) |
-| the di.bo inbox | files sent to the bot land on the Mac and are pulled to aylmo `/mnt/data/footage/inbox/` every 15 min, sha256-checked (`di-inbox-pull.timer`; `ExecStart=~/.local/share/di-inbox-pull/pull-inbox.sh`) | the pull script lives **outside any repo** (SUSPECTED: `~/.local/share/` is not a checkout): a rule-5 gap, owed |
+| the di.bo inbox | files sent to the bot land on the Mac and are pulled to main-desk `/mnt/data/footage/inbox/` every 15 min, sha256-checked (`di-inbox-pull.timer`; `ExecStart=~/.local/share/di-inbox-pull/pull-inbox.sh`) | the pull script lives **outside any repo** (SUSPECTED: `~/.local/share/` is not a checkout): a rule-5 gap, owed |
 | large files | Bot API caps downloads at 20 MB; the large-file door `fetch-large.py` (di-bo's `setup-fetch-large` script) takes any size | videos needed this door; the owner opened it 09-21 |
 | a scan command in di.bo | **none** (grep of di-bo `README.md` and `CURRENT.md` for scan / place / mesh: no hit; `bot.mjs`'s `COMMANDS` table not read: SUSPECTED none) | |
 
@@ -240,7 +240,7 @@ who.
 |---|---|---|---|---|
 | 1 | **`picture` block** in the rig file; `apply-picture.mjs` reads it; `realism.mjs` stops writing picture values | small (one script, one field rename, one test) | the six-place drift that cost the 10-04 "porthole" night | every scene reads one source; the owner's "environment parameters" get one home |
 | 2 | **network file + `connect.mjs` + the red/green page** (§2.2) | medium (a JSON schema, a script over `artnet.poll`, one page) | the get-in hours spent typing IPs and guessing which node is which | this IS the one click; the first run on 10-16 measures it |
-| 3 | **`build-show.mjs` + the show lock** (tool map §4.3) | medium | re-building a version by hand from scripts outside git | the next place starts from git, not from PONYO |
+| 3 | **`build-show.mjs` + the show lock** (tool map §4.3) | medium | re-building a version by hand from scripts outside git | the next place starts from git, not from SHOW-LAPTOP |
 | 4 | **the full map**: people, devices, cable and power paths as objects with a `role`; printed on the plot | medium (a schema in `src/rigbuild/`, the plot layer, `power.csv` joins) | the "where does the VJ sit" questions on site | the owner asked for it by name |
 | 5 | **di.bo → wall**: the inbox step + `/place <space>` (§4.2); the pull script into a repo | small | the manual copy from the inbox to `add-sources.mjs` | the footage, not the tool, is still the limit, so this is 5th, not 1st |
 | 6 | **the job record** (L0) and `job.get` | small | nothing holds a production today | needed before an agent can run the runbook unattended |

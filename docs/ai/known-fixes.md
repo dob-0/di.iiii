@@ -3,13 +3,13 @@
 **Check here before investigating any bug.** If a symptom matches a row, use the recorded fix instead of re-investigating.
 When you solve something that took >5 min to find, add a row here and update `CURRENT.md`'s Last commit line.
 
-## Light desk heads moved in 8-bit steps on profiles that name the fine channels pan_fine / tilt_fine (2026-11-26, Reika)
+## Light desk heads moved in 8-bit steps on profiles that name the fine channels pan_fine / tilt_fine (2026-11-26, Sample Night)
 
-Symptom: on the Reika rig (MovingBar43: pan, pan_fine, tilt, tilt_fine; BAR1240PIX57: tilt, tilt_fine) a look that moves heads drifted in jerky steps, about 2 degrees per step on a 540-degree pan, while the Limits trim already used 16 bits.
+Symptom: on the Sample Night rig (MovingBar43: pan, pan_fine, tilt, tilt_fine; BAR1240PIX57: tilt, tilt_fine) a look that moves heads drifted in jerky steps, about 2 degrees per step on a 540-degree pan, while the Limits trim already used 16 bits.
 Cause: `headsPose` in `serverXR/src/lighting/headMotion.js` looked for the fine channel by the single names `panFine` / `tiltFine`; a profile spelling it `pan_fine` / `tilt_fine` counted as 8-bit, so only the coarse byte was written and the fine byte stayed at its rest value.
 Fix: `headsPose` finds the fine partner with `fineRoleIn` from `serverXR/src/lighting/roles.js` (the resolver the engine's trim and `desk.js` already use) and writes the fine byte under the profile's own name. Profiles with no fine channel, and `panFine` / `tiltFine` profiles, give the same bytes as before.
 Regression test: `serverXR/src/lighting/tests/test-head-fine.js` (7 cases: both bytes written and coarse*256+fine equals the 16-bit target; both namings equal; tilt-only bar; panFine and 8-bit profiles byte-identical to a copy of the old function; whole-desk render with a sweep look; a non-moving fixture unchanged). 4 of the 7 fail on the old code.
-Not done: not run on the real rig. The room's client port `src/rigbuild/headMotion.js` was not touched. The Reika profiles live in the desk's data (read from the live desk's profile list), not in repo profile files.
+Not done: not run on the real rig. The room's client port `src/rigbuild/headMotion.js` was not touched. The Sample Night profiles live in the desk's data (read from the live desk's profile list), not in repo profile files.
 
 ## Light desk camera: a stalled camera shown as live, leaked timers, ffmpeg outliving the desk, slow splitter (2026-11-26, PR #1376 review)
 
@@ -2110,9 +2110,9 @@ Guard: `scripts/di/autoupdate.test.js` "a machine that stays hot updates anyway 
 
 ### 2026-11-26 — The fine byte stayed behind under Invert and Swap; pan_fine was no fine channel
 
-**Symptom:** the Limits trim moved in whole DMX steps only, even on the Reika MovingBar43 bars that have fine pan and tilt channels ("can we have more steps ... i want tune best best", N6857); and on a 16-bit head with Invert or Swap on, the fine byte went out unmirrored and unswapped, so a set fine value landed up to one step off.
+**Symptom:** the Limits trim moved in whole DMX steps only, even on the Sample Night MovingBar43 bars that have fine pan and tilt channels ("can we have more steps ... i want tune best best", N6857); and on a 16-bit head with Invert or Swap on, the fine byte went out unmirrored and unswapped, so a set fine value landed up to one step off.
 **Cause:** `engine.js` mirrored, swapped, limited and trimmed the coarse byte alone (the trim cast to a whole number with `| 0`) and passed the fine channel through untouched; and the fine partner was known only as panFine / tiltFine, so a hand-made profile's pan_fine / tilt_fine had no fine handling at all.
-**Fix:** a coarse channel with a fine partner (`roles.js` `FINE_NAMES` / `fineRoleIn`: panFine or pan_fine, tiltFine or tilt_fine) renders as one 16-bit position: coarse + fine/256 + the test swing, mirrored as a whole, limited by the whole-step min/max, plus a trim with two decimals, then split back into its two bytes. A head with no fine partner keeps whole steps (`desk.js` `limitsFor` rounds the stored trim). Whole trims with fine 0 give exactly the old bytes (a frame of the live Reika desk through both engines: "2048 bytes compared, 0 differ").
+**Fix:** a coarse channel with a fine partner (`roles.js` `FINE_NAMES` / `fineRoleIn`: panFine or pan_fine, tiltFine or tilt_fine) renders as one 16-bit position: coarse + fine/256 + the test swing, mirrored as a whole, limited by the whole-step min/max, plus a trim with two decimals, then split back into its two bytes. A head with no fine partner keeps whole steps (`desk.js` `limitsFor` rounds the stored trim). Whole trims with fine 0 give exactly the old bytes (a frame of the live Sample Night desk through both engines: "2048 bytes compared, 0 differ").
 Guard: `serverXR/src/lighting/tests/test.js` "Invert and Swap move the fine byte with its coarse, as one 16-bit pair" (since 2026-11-27, #1374: it replaced the two older checks of this entry, Invert mirroring the fine byte and Swap taking it along), "a fraction of a trim goes to the fine byte on a 16-bit head, whichever way the fine channel is named", "whole trims give exactly the old bytes on a 16-bit head, fine value and all"; `tests/test-http.js` "a trim keeps two decimals on a head with fine channels and whole steps on one without".
 
 ### 2026-11-26 — The fine-trim engine changed bytes for shows that use no fine trim; a re-press snapped a swinging head

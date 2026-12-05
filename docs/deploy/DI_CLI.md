@@ -355,7 +355,7 @@ What it does and does not change:
 
 Without it, `di up` starts the server detached and walks away: if the process
 dies — a crash, an out-of-memory kill, a `pkill -f` aimed at some other dev
-server (that killed the installed di on aylmo three times in September 2026) —
+server (that killed the installed di on main-desk three times in September 2026) —
 nothing notices and nothing starts it again. `di service install` hands the
 server to systemd:
 
@@ -375,10 +375,10 @@ di service remove             # undo exactly that; a running server comes back u
 - **The unit names `~/.di/current`, never a version.** `di update` stops the
   unit, flips `current`, starts it: the same unit runs the new build.
 - **`di up / down / status / logs / update` drive the unit** once it is
-  installed. `di logs` reads the journal (`journalctl --user -u di-server`).
+  installed. `di logs` reads the journal (`journalctl --user -u di-server.service`).
 - **The environment is the same one the detached start uses** (one
   `serverEnv()`), written to `~/.di/run/server.env` (0600). `--lan` and
-  `--guests` go to `$XDG_RUNTIME_DIR/di-server.start.env`: a crash-restart keeps
+  `--guests` go to `$XDG_RUNTIME_DIR/<unit>.start.env` (`<unit>` = the unit file's name without `.service`): a crash-restart keeps
   them, a reboot forgets them — `--lan` is still per start.
 - **A user unit runs while you are logged in**, like any login item. To have it
   from boot without a login: `loginctl enable-linger $USER`.

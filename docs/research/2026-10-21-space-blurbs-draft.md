@@ -19,8 +19,8 @@ characters as JavaScript counts them (`String.length`).
 | br_id_ge | կամուրջ, a bridge: cross it, be read into Armenian letters, answer one question, leave a chrome core. Notations #2, 2026. | 121 | src/wiki/wikiContent.js (br_id_ge article) |
 | beyond-form | Beyond Form: an exhibition from Gyumri, and the open call it was gathered by. | 77 | docs/ai/known-fixes.md, docs/ai/golden_rules.md (open-call template) |
 | algovrithm | algovrithm: a WebXR piece by Emilya Nikoghosyan, shown at Notations #2, State Philharmonia of Armenia, 2026. | 108 | src/wiki/wikiContent.js; spaces/network/people.json |
-| dilijan (English) | Rooms children aged 10 to 17 built on their own phones at a hosq day camp in Dilijan, August 2026. | 98 | src/wiki/wikiContent.js; docs/architecture/PROJECTION_MAPPING.md; PROGRESS.md (camp day 2 = 2026-08-26) |
-| dilijan (Armenian, FIRST) | Սենյակներ, որ 10–17 տարեկան երեխաները կառուցել են իրենց հեռախոսներով hosq-ի ցերեկային ճամբարում, Դիլիջան, օգոստոս 2026։ | 119 | the English line above, translated — NOT checked by a native speaker |
+| dilijan (English) | Rooms children aged 10 to 17 built on their own phones at a day camp, August 2026. | 98 | src/wiki/wikiContent.js; docs/architecture/PROJECTION_MAPPING.md; PROGRESS.md (camp day 2 = 2026-08-26) |
+| dilijan (Armenian, FIRST) | Սենյակներ, որ 10–17 տարեկան երեխաները կառուցել են իրենց հեռախոսներով ցերեկային ճամբարում, Դիլիջան, օգոստոս 2026։ | 119 | the English line above, translated — NOT checked by a native speaker |
 | azd | ազդ \| azd: a piece and the essay beside it, made in di.iiii Studio. | 67 | PROGRESS.md (title, essay); spaces/azd/di-space.space.json — thin, see below |
 | platform-recordar | RecordAR: mentored at Import Export, Munich, October 2025. | 58 | spaces/network/people.json — thin, see below |
 | cascade | Cascade Club: Yerevan's Cascade of the 1990s, rebuilt to walk through in VR, 2025. | 82 | spaces/network/people.json |
@@ -34,7 +34,7 @@ characters as JavaScript counts them (`String.length`).
 - **Dilijan, the numbers.** The wiki says five children built rooms; the live
   copy holds 19 projects (`docs/research/2026-09-16-spaces-audit.md`). The line
   names neither number on purpose. The credits line naming Green Rock
-  Foundation × hosq and Apicius School needs their yes and their wording:
+  Foundation × a partner and Apicius School needs their yes and their wording:
   nothing in the repo names either, so no draft is given.
 - **azd** and **RecordAR** are thin: the repo says almost nothing about what
   they are. The owner should replace both lines rather than approve them.
