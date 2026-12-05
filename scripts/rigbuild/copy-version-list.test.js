@@ -13,10 +13,10 @@ describe('copy-version: the list step', () => {
     })
 
     it('a version brought from another install under its own id (--from-api, from == to) is a candidate, not a kept copy', () => {
-        const mark = { set: SET, id: 'known-full', copyOf: { projectId: 'moxir-hall-known-full', id: 'known-full', label: 'PONYO 10-04' } }
-        const out = copyListing(mark, { from: 'moxir-hall-known-full', to: 'moxir-hall-known-full', fromApi: 'http://ponyo:4100/serverXR' })
+        const mark = { set: SET, id: 'known-full', copyOf: { projectId: 'moxir-hall-known-full', id: 'known-full', label: 'SHOW-LAPTOP 10-04' } }
+        const out = copyListing(mark, { from: 'moxir-hall-known-full', to: 'moxir-hall-known-full', fromApi: 'http://show-laptop:4100/serverXR' })
         expect(out).toMatchObject({ status: 'candidate', madeFrom: null })
-        expect(out.note).toMatch(/another install \(http:\/\/ponyo:4100\/serverXR\)/)
+        expect(out.note).toMatch(/another install \(http:\/\/show-laptop:4100\/serverXR\)/)
     })
 
     it('a copy of a project with no version mark is not a version and is not listed', () => {

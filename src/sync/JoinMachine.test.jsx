@@ -7,7 +7,7 @@ const api = vi.hoisted(() => ({ previewJoin: vi.fn(), joinWithCode: vi.fn() }))
 vi.mock('./syncApi.js', () => api)
 
 const type = (label, value) => fireEvent.change(screen.getByPlaceholderText(label), { target: { value } })
-const FOUND = { ok: true, spaceId: 'moxir', label: 'MOXIR', projects: 16, hostName: 'aylmo', localExists: false }
+const FOUND = { ok: true, spaceId: 'moxir', label: 'MOXIR', projects: 16, hostName: 'main-desk', localExists: false }
 
 beforeEach(() => { api.previewJoin.mockReset(); api.joinWithCode.mockReset() })
 
@@ -25,20 +25,20 @@ describe('Join — four words and an address', () => {
 
     it('shows what it found before anything is spent, then joins on the second step', async () => {
         api.previewJoin.mockResolvedValue(FOUND)
-        api.joinWithCode.mockResolvedValue({ ok: true, spaceId: 'moxir', label: 'MOXIR', hostName: 'aylmo', merged: false })
+        api.joinWithCode.mockResolvedValue({ ok: true, spaceId: 'moxir', label: 'MOXIR', hostName: 'main-desk', merged: false })
         const joined = vi.fn()
         render(<JoinMachine onJoined={joined} />)
         type('192.168.1.9:3000', '192.168.1.9:3000')
         type('AMBER · DESK · NINE · RIVER', 'AMBER · DESK · NINE · RIVER')
         fireEvent.click(screen.getByText('Find'))
         await waitFor(() => expect(screen.getByText('found')).toBeTruthy())
-        expect(document.body.textContent).toContain('aylmo · space MOXIR · 16 projects')
+        expect(document.body.textContent).toContain('main-desk · space MOXIR · 16 projects')
         expect(api.joinWithCode).not.toHaveBeenCalled()
 
         fireEvent.click(screen.getByText('Join — copy it here and keep it in step'))
         await waitFor(() => expect(joined).toHaveBeenCalled())
         expect(api.joinWithCode).toHaveBeenCalledWith({ address: '192.168.1.9:3000', code: 'AMBER · DESK · NINE · RIVER', into: false })
-        expect(document.body.textContent).toContain('Joined MOXIR from aylmo')
+        expect(document.body.textContent).toContain('Joined MOXIR from main-desk')
         expect(screen.getByText('Open it').getAttribute('href')).toBe('/moxir')
     })
 

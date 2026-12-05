@@ -22,8 +22,8 @@ const dnsAt = (address) => async () => address
 
 describe('what counts as a network name', () => {
     it('a bare label: letters, digits and a dash, no dot, no scheme, no port', () => {
-        for (const ok of ['ponyo-k7q2', 'dob-a3f9', 'a1']) expect(isLabelInput(ok), ok).toBe(true)
-        for (const bad of ['https://x', 'local.thedi.studio', '192.168.1.5', 'host:4000', '', 'Ponyo K', '-x', 'x-']) expect(isLabelInput(bad), bad).toBe(false)
+        for (const ok of ['show-laptop-k7q2', 'dob-a3f9', 'a1']) expect(isLabelInput(ok), ok).toBe(true)
+        for (const bad of ['https://x', 'local.thedi.studio', '192.168.1.5', 'host:4000', '', 'Show-laptop K', '-x', 'x-']) expect(isLabelInput(bad), bad).toBe(false)
     })
     it('the zone is a config value: env, then the own name file, then l.diiii.xyz', () => {
         expect(DEFAULT_ZONE).toBe('l.diiii.xyz')
@@ -32,18 +32,18 @@ describe('what counts as a network name', () => {
         expect(zoneFrom({ env: { DI_NAME_ZONE: 'x.test' }, own: { zone: 'team.example' } })).toBe('x.test')
     })
     it('the name and the base keep the label, and the port only when it is not 443', () => {
-        expect(nameOf('ponyo-k7q2')).toBe('ponyo-k7q2.l.diiii.xyz')
-        expect(baseOf('ponyo-k7q2', 'l.diiii.xyz')).toBe('https://ponyo-k7q2.l.diiii.xyz')
-        expect(baseOf('ponyo-k7q2', 'l.diiii.xyz', 8443)).toBe('https://ponyo-k7q2.l.diiii.xyz:8443')
+        expect(nameOf('show-laptop-k7q2')).toBe('show-laptop-k7q2.l.diiii.xyz')
+        expect(baseOf('show-laptop-k7q2', 'l.diiii.xyz')).toBe('https://show-laptop-k7q2.l.diiii.xyz')
+        expect(baseOf('show-laptop-k7q2', 'l.diiii.xyz', 8443)).toBe('https://show-laptop-k7q2.l.diiii.xyz:8443')
     })
 })
 
 describe('resolveName — beacon, then DNS, then the last address', () => {
-    const base = { label: 'ponyo-k7q2', zone: 'l.diiii.xyz' }
+    const base = { label: 'show-laptop-k7q2', zone: 'l.diiii.xyz' }
 
     it('the beacon wins when it is heard, with its port', async () => {
         const found = await resolveName({ ...base, listen: heard('192.168.1.20', 8443), lookup: dnsAt('10.0.0.9'), last: { address: '10.1.1.1' } })
-        expect(found).toMatchObject({ ok: true, route: 'beacon', address: '192.168.1.20', port: 8443, base: 'https://ponyo-k7q2.l.diiii.xyz:8443' })
+        expect(found).toMatchObject({ ok: true, route: 'beacon', address: '192.168.1.20', port: 8443, base: 'https://show-laptop-k7q2.l.diiii.xyz:8443' })
     })
     it('DNS next, when nothing was heard', async () => {
         const found = await resolveName({ ...base, listen: never, lookup: dnsAt('10.0.0.9'), last: { address: '10.1.1.1' } })
@@ -66,7 +66,7 @@ describe('resolveName — beacon, then DNS, then the last address', () => {
         const found = await resolveName({ ...base, listen: heard('192.168.1.99'), lookup: dnsAt('10.0.0.9'), last: { address: '10.1.1.1' }, probe })
         expect(found).toMatchObject({ ok: true, route: 'last', address: '10.1.1.1' })
         expect(probe.mock.calls.map(([c]) => c.route)).toEqual(['beacon', 'dns', 'last'])
-        expect(probe.mock.calls.every(([c]) => c.name === 'ponyo-k7q2.l.diiii.xyz')).toBe(true)
+        expect(probe.mock.calls.every(([c]) => c.name === 'show-laptop-k7q2.l.diiii.xyz')).toBe(true)
     })
     it('every probe failing is a refusal naming the routes that had an address', async () => {
         const found = await resolveName({ ...base, listen: heard('192.168.1.99'), lookup: dnsAt('10.0.0.9'), last: { address: '10.1.1.1' }, probe: async () => false })
@@ -86,29 +86,29 @@ describe('resolveName — beacon, then DNS, then the last address', () => {
 
 describe('the beacon packet', () => {
     it('round-trips { label, port } and nothing else', () => {
-        expect(decode(encode({ label: 'ponyo-k7q2', port: 443 }))).toEqual({ label: 'ponyo-k7q2', port: 443 })
+        expect(decode(encode({ label: 'show-laptop-k7q2', port: 443 }))).toEqual({ label: 'show-laptop-k7q2', port: 443 })
     })
     it('refuses a bad label or port, and ignores other traffic on the port', () => {
         expect(encode({ label: 'a.b', port: 443 })).toBe(null)
-        expect(encode({ label: 'ponyo-k7q2', port: 0 })).toBe(null)
-        expect(encode({ label: 'ponyo-k7q2', port: 99999 })).toBe(null)
+        expect(encode({ label: 'show-laptop-k7q2', port: 0 })).toBe(null)
+        expect(encode({ label: 'show-laptop-k7q2', port: 99999 })).toBe(null)
         for (const junk of ['', 'hello', '{"kind":"other"}', '{"v":1,"kind":"di-name","label":"x.y","port":1}', '[1]']) expect(decode(Buffer.from(junk)), junk).toBe(null)
-        expect(isLabel('ponyo-k7q2')).toBe(true)
+        expect(isLabel('show-laptop-k7q2')).toBe(true)
     })
     it('announce and listen meet on loopback; another label is not heard', async () => {
         const beaconPort = 41931
-        const wanted = listen({ label: 'ponyo-k7q2', timeoutMs: 1500, beaconPort })
+        const wanted = listen({ label: 'show-laptop-k7q2', timeoutMs: 1500, beaconPort })
         await new Promise((resolve) => setTimeout(resolve, 100))
-        expect(await announce({ label: 'ponyo-k7q2', port: 8443, beaconPort, target: '127.0.0.1' })).toBe(true)
+        expect(await announce({ label: 'show-laptop-k7q2', port: 8443, beaconPort, target: '127.0.0.1' })).toBe(true)
         expect(await wanted).toEqual({ address: '127.0.0.1', port: 8443 })
         // One listener at a time: loopback unicast reaches only one socket on a shared port.
         const other = listen({ label: 'kiara-zzzz', timeoutMs: 400, beaconPort })
         await new Promise((resolve) => setTimeout(resolve, 100))
-        await announce({ label: 'ponyo-k7q2', port: 8443, beaconPort, target: '127.0.0.1' })
+        await announce({ label: 'show-laptop-k7q2', port: 8443, beaconPort, target: '127.0.0.1' })
         expect(await other).toBe(null)
     })
     it('silence is null at the end of the wait, never a throw', async () => {
-        expect(await listen({ label: 'ponyo-k7q2', timeoutMs: 80, beaconPort: 41932 })).toBe(null)
+        expect(await listen({ label: 'show-laptop-k7q2', timeoutMs: 80, beaconPort: 41932 })).toBe(null)
         expect(await listen({ label: 'not a label', timeoutMs: 10 })).toBe(null)
     })
 })
@@ -137,7 +137,7 @@ describe('the pin keeps the name: Host, SNI and the certificate check', () => {
     })
 
     it('reaches the pinned address under the name, sending Host = the name, when the certificate is for that name', async () => {
-        const name = 'ponyo-k7q2.l.test'
+        const name = 'show-laptop-k7q2.l.test'
         const pair = certFor(name)
         tls.setDefaultCACertificates([...tls.rootCertificates, pair.cert.toString()])
         const seen = {}
@@ -150,32 +150,32 @@ describe('the pin keeps the name: Host, SNI and the certificate check', () => {
         const wrong = certFor('somebody-else.l.test')
         tls.setDefaultCACertificates([...tls.rootCertificates, wrong.cert.toString()])
         const port = await serve(wrong, {})
-        await expect(httpRequest(`https://ponyo-k7q2.l.test:${port}/serverXR/api/health`, { address: '127.0.0.1', timeoutMs: 4000 })).rejects.toThrow(/altnames|Hostname\/IP/i)
+        await expect(httpRequest(`https://show-laptop-k7q2.l.test:${port}/serverXR/api/health`, { address: '127.0.0.1', timeoutMs: 4000 })).rejects.toThrow(/altnames|Hostname\/IP/i)
     })
     it('refuses a certificate nobody vouches for, even when the name matches', async () => {
-        const name = 'ponyo-k7q2.l.test'
+        const name = 'show-laptop-k7q2.l.test'
         const port = await serve(certFor(name), {})
         await expect(httpRequest(`https://${name}:${port}/serverXR/api/health`, { address: '127.0.0.1', timeoutMs: 4000 })).rejects.toThrow()
     })
 })
 
 describe('createReresolver — the running follower asks again when the install moved', () => {
-    const remote = () => ({ base: 'https://ponyo-k7q2.l.diiii.xyz/serverXR', address: '192.168.1.20' })
-    const name = { label: 'ponyo-k7q2', zone: 'l.diiii.xyz' }
+    const remote = () => ({ base: 'https://show-laptop-k7q2.l.diiii.xyz/serverXR', address: '192.168.1.20' })
+    const name = { label: 'show-laptop-k7q2', zone: 'l.diiii.xyz' }
 
     it('moves address and base in place, keeps /serverXR, remembers the route, and says it moved', async () => {
         const side = remote()
         const onRoute = vi.fn()
-        const resolve = vi.fn(async () => ({ ok: true, address: '192.168.1.77', port: 8443, route: 'beacon', base: 'https://ponyo-k7q2.l.diiii.xyz:8443' }))
+        const resolve = vi.fn(async () => ({ ok: true, address: '192.168.1.77', port: 8443, route: 'beacon', base: 'https://show-laptop-k7q2.l.diiii.xyz:8443' }))
         const again = createReresolver({ name, remote: side, resolve, probe: async () => true, onRoute })
         expect(await again()).toBe(true)
-        expect(side).toEqual({ base: 'https://ponyo-k7q2.l.diiii.xyz:8443/serverXR', address: '192.168.1.77' })
+        expect(side).toEqual({ base: 'https://show-laptop-k7q2.l.diiii.xyz:8443/serverXR', address: '192.168.1.77' })
         expect(onRoute).toHaveBeenCalledWith({ route: 'beacon', address: '192.168.1.77', port: 8443 })
         expect(resolve.mock.calls[0][0].last).toEqual({ address: '192.168.1.20', port: 443 })
     })
     it('the same place is "did not move", so nothing is asked twice for nothing', async () => {
         const side = remote()
-        const again = createReresolver({ name, remote: side, resolve: async () => ({ ok: true, address: '192.168.1.20', port: 443, route: 'last', base: 'https://ponyo-k7q2.l.diiii.xyz' }) })
+        const again = createReresolver({ name, remote: side, resolve: async () => ({ ok: true, address: '192.168.1.20', port: 443, route: 'last', base: 'https://show-laptop-k7q2.l.diiii.xyz' }) })
         expect(await again()).toBe(false)
     })
     it('a failed search leaves the remote alone and is not repeated inside the gap', async () => {
@@ -192,7 +192,7 @@ describe('createReresolver — the running follower asks again when the install 
         expect(side.address).toBe('192.168.1.20')
     })
     it('a store that cannot remember does not break the follow', async () => {
-        const again = createReresolver({ name, remote: remote(), resolve: async () => ({ ok: true, address: '10.0.0.5', port: 443, route: 'dns', base: 'https://ponyo-k7q2.l.diiii.xyz' }), onRoute: async () => { throw new Error('disk') } })
+        const again = createReresolver({ name, remote: remote(), resolve: async () => ({ ok: true, address: '10.0.0.5', port: 443, route: 'dns', base: 'https://show-laptop-k7q2.l.diiii.xyz' }), onRoute: async () => { throw new Error('disk') } })
         expect(await again()).toBe(true)
     })
 })

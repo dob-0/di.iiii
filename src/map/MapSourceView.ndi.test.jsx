@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react'
 // WHAT AN NDI® SURFACE SAYS WHEN THERE IS NO PICTURE.
 //
 // This is the part a newcomer meets first, because the common case is a
-// machine with no NDI runtime — aylmo is one, and so is every hosted di.iiii.
+// machine with no NDI runtime — main-desk is one, and so is every hosted di.iiii.
 // A black or white rectangle on a wall is indistinguishable from a mapping
 // mistake, so each of these states has to say which of several very different
 // jobs is waiting for whoever is at the rig: install the runtime, start the
@@ -56,7 +56,7 @@ describe('an NDI surface with no picture', () => {
     })
 
     it('names the runtime and repeats the server’s own one line on fixing it', async () => {
-        // THE TRUE STATE ON AYLMO, and on any machine a newcomer starts from.
+        // THE TRUE STATE ON MAIN-DESK, and on any machine a newcomer starts from.
         // The sentence after the dash is the server's `how`, verbatim — a
         // second vocabulary for the same fact is how two answers to one
         // question get into a building.
@@ -98,7 +98,7 @@ describe('an NDI surface with no picture', () => {
         // reached" from "the session is open and nothing is coming down it" —
         // two different jobs at the rig. Repeating that sentence is the point;
         // paraphrasing it would lose the address, which the SENDER chose.
-        const detail = 'no connection to "AYLMO (td_out_windows)" at 192.168.15.53:5961 after 12 s — check the firewall on that machine, and the route to it'
+        const detail = 'no connection to "MAIN-DESK (td_out_windows)" at 192.168.15.53:5961 after 12 s — check the firewall on that machine, and the route to it'
         ndiTrouble.mockResolvedValue({ ready: true, settled: false, detail })
         render(<MapSourceView surface={ndiSurface('td_out')} label="ԳՈՌ" />)
         expect(await showing(detail)).toBeTruthy()

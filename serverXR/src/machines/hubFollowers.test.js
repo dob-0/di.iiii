@@ -9,21 +9,21 @@ describe('which machines follow a space (the host’s sync light)', () => {
         let at = 1000
         const hub = createMachineHub({ now: () => at, peerTtlMs: 30_000 })
         hub.noteServer('moxir', 'machine-aaaa')
-        hub.noteFollower('moxir', 'machine-aaaa', 'ponyo')
+        hub.noteFollower('moxir', 'machine-aaaa', 'show-laptop')
         at += 120_000
         // the hub forgot it as a live server...
         hub.listPeers('moxir')
-        expect(hub.followersOf('moxir')).toEqual([{ machineId: 'machine-aaaa', name: 'ponyo', seenAt: 1000 }])
+        expect(hub.followersOf('moxir')).toEqual([{ machineId: 'machine-aaaa', name: 'show-laptop', seenAt: 1000 }])
     })
 
     it('updates last seen and name on each call, newest first, per space', () => {
         let at = 1
         const hub = createMachineHub({ now: () => at })
-        hub.noteFollower('moxir', 'machine-aaaa', 'ponyo')
+        hub.noteFollower('moxir', 'machine-aaaa', 'show-laptop')
         at = 5
-        hub.noteFollower('moxir', 'machine-bbbb', 'asuz')
+        hub.noteFollower('moxir', 'machine-bbbb', 'team-laptop')
         at = 9
-        hub.noteFollower('moxir', 'machine-aaaa', 'ponyo')
+        hub.noteFollower('moxir', 'machine-aaaa', 'show-laptop')
         expect(hub.followersOf('moxir').map((one) => [one.machineId, one.seenAt])).toEqual([['machine-aaaa', 9], ['machine-bbbb', 5]])
         expect(hub.followersOf('elsewhere')).toEqual([])
     })
@@ -37,7 +37,7 @@ describe('which machines follow a space (the host’s sync light)', () => {
 
     it('a follower can be forgotten', () => {
         const hub = createMachineHub({ now: () => 1 })
-        hub.noteFollower('moxir', 'machine-aaaa', 'ponyo')
+        hub.noteFollower('moxir', 'machine-aaaa', 'show-laptop')
         expect(hub.forgetFollower('moxir', 'machine-aaaa')).toBe(true)
         expect(hub.followersOf('moxir')).toEqual([])
     })

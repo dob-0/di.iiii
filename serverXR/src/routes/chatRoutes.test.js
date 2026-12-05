@@ -26,9 +26,9 @@ const SPACES = [
 ]
 
 const LINES = {
-    main: [{ text: 'the door code is 4417', userName: 'Gevorg', timestamp: 3000 }],
+    main: [{ text: 'the door code is 4417', userName: 'Alex', timestamp: 3000 }],
     dilijan: [{ text: 'x'.repeat(400), userName: 'Emilya', timestamp: 9000 }],
-    'main#staff': [{ text: 'do not put the code in the open room', userName: 'Gevorg', timestamp: 5000 }]
+    'main#staff': [{ text: 'do not put the code in the open room', userName: 'Alex', timestamp: 5000 }]
 }
 
 const setup = () => {

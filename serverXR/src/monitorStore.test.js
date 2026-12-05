@@ -12,10 +12,10 @@ const { createMonitorStore, findClaudeHomes, REMOTE_SESSIONS_COMMAND, CREDITS_CO
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'di-monitor-'))
 
 const tailscale = JSON.stringify({
-  Self: { HostName: 'aylmo', OS: 'linux', TailscaleIPs: ['100.1.1.1'], Online: true },
+  Self: { HostName: 'main-desk', OS: 'linux', TailscaleIPs: ['100.1.1.1'], Online: true },
   Peer: {
-    a: { HostName: 'r-di', OS: 'linux', TailscaleIPs: ['100.1.1.2'], Online: true, TxBytes: 5, RxBytes: 7, LastSeen: '2026-11-13T10:00:00Z' },
-    b: { HostName: 'r-di', OS: 'windows', TailscaleIPs: ['100.1.1.9'], Online: false, LastSeen: '0001-01-01T00:00:00Z' }
+    a: { HostName: 'test-pi', OS: 'linux', TailscaleIPs: ['100.1.1.2'], Online: true, TxBytes: 5, RxBytes: 7, LastSeen: '2026-11-13T10:00:00Z' },
+    b: { HostName: 'test-pi', OS: 'windows', TailscaleIPs: ['100.1.1.9'], Online: false, LastSeen: '0001-01-01T00:00:00Z' }
   }
 })
 
@@ -32,7 +32,7 @@ describe('monitor snapshot', () => {
     expect(panels.machines.ok).toBe(true)
     expect(panels.machines.total).toBe(3)
     expect(panels.machines.online).toBe(2)
-    expect(panels.machines.rows[0]).toMatchObject({ name: 'aylmo', self: true, ip: '100.1.1.1' })
+    expect(panels.machines.rows[0]).toMatchObject({ name: 'main-desk', self: true, ip: '100.1.1.1' })
     expect(panels.machines.rows[2].lastSeen).toBeNull()
     // ids are unique even when two machines share a host name
     expect(new Set(panels.machines.rows.map((r) => r.id)).size).toBe(3)
@@ -153,7 +153,7 @@ describe('monitor snapshot', () => {
     const answers = {
       '/laser/api/state': { armed: true, sim: false, cubes: [{ connected: true }, { connected: false }] },
       '/laser/desk/api/state': { live: { id: 'x' }, liveId: 'ring', master: 0.5, bpm: 128 },
-      '/show-status': { machine: 'ponyo', light: { seen: true, scene: 'Hush', blackout: false }, controller: { wired: true, name: 'K2' }, link: { state: 'ok' }, heat: { max_c: 61 } },
+      '/show-status': { machine: 'show-laptop', light: { seen: true, scene: 'Hush', blackout: false }, controller: { wired: true, name: 'K2' }, link: { state: 'ok' }, heat: { max_c: 61 } },
       '/osc/api/state': { listeners: [{}], sent: { messages: 4 } },
       '/api/admin/app-visitors': { totals: { browser: { today: 7, agents: 1 } } }
     }
@@ -168,7 +168,7 @@ describe('monitor snapshot', () => {
     expect(by.laser).toMatchObject({ state: 'live' })
     expect(by.laser.detail).toMatch(/1\/2 cubes connected · ARMED/)
     expect(by['laser-desk'].detail).toMatch(/playing ring · master 50% · 128 bpm/)
-    expect(by.show.title).toMatch(/ponyo/)
+    expect(by.show.title).toMatch(/show-laptop/)
     expect(by.show.detail).toMatch(/light Hush · controller K2 · link ok · heat 61°C/)
     expect(by.ndi).toMatchObject({ state: 'off' })
     expect(by.osc.detail).toMatch(/1 listener/)
@@ -224,14 +224,14 @@ describe('monitor snapshot', () => {
         }
         throw new Error('not installed')
       }
-      const store = createMonitorStore({ home, configPath: config(home, [{ name: 'r-di', ssh: 'r-di' }]), runCommand, fetchImpl: null })
+      const store = createMonitorStore({ home, configPath: config(home, [{ name: 'test-pi', ssh: 'test-pi' }]), runCommand, fetchImpl: null })
       const { panels } = await store.getMonitor()
       expect(calls).toHaveLength(1)
-      expect(calls[0][1]).toEqual(['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=3', 'r-di', REMOTE_SESSIONS_COMMAND])
+      expect(calls[0][1]).toEqual(['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=3', 'test-pi', REMOTE_SESSIONS_COMMAND])
       expect(panels.agents.ok).toBe(true)
       expect(panels.agents.rows).toHaveLength(1)
-      expect(panels.agents.rows[0]).toMatchObject({ machine: 'r-di', account: '.claude', title: 'di-58', status: 'busy', cwd: '/home/di' })
-      expect(panels.agents.remotes).toEqual([{ name: 'r-di', ok: true, live: 1 }])
+      expect(panels.agents.rows[0]).toMatchObject({ machine: 'test-pi', account: '.claude', title: 'di-58', status: 'busy', cwd: '/home/di' })
+      expect(panels.agents.remotes).toEqual([{ name: 'test-pi', ok: true, live: 1 }])
     })
 
     it('greys only the unreachable machine, keeps local rows and the others', async () => {
@@ -286,9 +286,9 @@ describe('monitor store review fixes', () => {
 describe('monitor devices and credits', () => {
   it('leaves Funnel ingress placeholders out of the machine list and counts', async () => {
     const withFunnel = JSON.stringify({
-      Self: { HostName: 'aylmo', OS: 'linux', TailscaleIPs: ['100.1.1.1'], Online: true },
+      Self: { HostName: 'main-desk', OS: 'linux', TailscaleIPs: ['100.1.1.1'], Online: true },
       Peer: {
-        a: { HostName: 'r-di', OS: 'linux', TailscaleIPs: ['100.1.1.2'], Online: true },
+        a: { HostName: 'test-pi', OS: 'linux', TailscaleIPs: ['100.1.1.2'], Online: true },
         f1: { HostName: 'funnel-ingress-node', OS: '', TailscaleIPs: ['fd7a::1'], Online: false, Tags: ['tag:ingress'] },
         f2: { HostName: 'funnel-ingress-node', OS: '', TailscaleIPs: ['fd7a::2'], Online: false, Tags: ['tag:ingress'] }
       }
@@ -296,7 +296,7 @@ describe('monitor devices and credits', () => {
     const store = createMonitorStore({ home: tmp(), runCommand: fakeRun({ tailscale: () => withFunnel }), fetchImpl: null })
     const { panels } = await store.getMonitor()
     expect(panels.machines.total).toBe(2)
-    expect(panels.machines.rows.map((r) => r.name)).toEqual(['aylmo', 'r-di'])
+    expect(panels.machines.rows.map((r) => r.name)).toEqual(['main-desk', 'test-pi'])
   })
 
   it('credits: no feed is "not configured"; a feed is cleaned and counted; an address becomes "login"', async () => {

@@ -54,8 +54,8 @@ describe('the pin', () => {
     it('is one per room, and the last pin wins', () => {
         line('a')
         line('b')
-        setPin('main', { messageId: 'a', pinnedBy: 'account-7', pinnedByName: 'Gevorg' })
-        setPin('main', { messageId: 'b', pinnedBy: 'account-7', pinnedByName: 'Gevorg' })
+        setPin('main', { messageId: 'a', pinnedBy: 'account-7', pinnedByName: 'Alex' })
+        setPin('main', { messageId: 'b', pinnedBy: 'account-7', pinnedByName: 'Alex' })
         expect(getPin('main').message.id).toBe('b')
     })
 

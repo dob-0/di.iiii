@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 const require = createRequire(import.meta.url)
 const { onThisMachine } = require('./onThisMachine.js')
 
-// aylmo holds 192.168.15.20 on the wifi and 100.67.142.106 on the tailnet.
+// main-desk holds 192.168.15.20 on the wifi and 100.67.142.106 on the tailnet.
 const interfaces = {
     lo: [{ address: '127.0.0.1' }, { address: '::1' }],
     wlan0: [{ address: '192.168.15.20' }],

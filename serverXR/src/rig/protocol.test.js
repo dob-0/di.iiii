@@ -110,8 +110,8 @@ describe('rig protocol 1 readers', () => {
   })
 
   it('builds a hello that reads back as itself', () => {
-    const hello = buildHello({ identity: { id: 'me', name: 'aylmo' }, release: '0.5.0', part: 'stage', room: 'club', port: 4000, base: '/serverXR', features: LOCAL_FEATURES, now: () => 123 })
-    expect(hello).toEqual({ rig: 1, kind: 'hello', release: '0.5.0', machine: { id: 'me', name: 'aylmo' }, part: 'stage', room: 'club', http: { port: 4000, base: '/serverXR', scheme: 'http', tls: null }, features: { ...LOCAL_FEATURES }, sentAt: 123 })
+    const hello = buildHello({ identity: { id: 'me', name: 'main-desk' }, release: '0.5.0', part: 'stage', room: 'club', port: 4000, base: '/serverXR', features: LOCAL_FEATURES, now: () => 123 })
+    expect(hello).toEqual({ rig: 1, kind: 'hello', release: '0.5.0', machine: { id: 'me', name: 'main-desk' }, part: 'stage', room: 'club', http: { port: 4000, base: '/serverXR', scheme: 'http', tls: null }, features: { ...LOCAL_FEATURES }, sentAt: 123 })
     expect(readHello(JSON.parse(JSON.stringify(hello)))).toEqual(hello)
   })
 })

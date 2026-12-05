@@ -35,8 +35,8 @@ describe('report store', () => {
   it('stores per host and flags a report stale after 120 s', () => {
     let t = 1000
     const store = createReportStore({ now: () => t })
-    expect(store.put({ host: 'aylmo', panels })).toEqual({ ok: true, host: 'aylmo' })
-    expect(store.list()[0]).toMatchObject({ host: 'aylmo', stale: false })
+    expect(store.put({ host: 'main-desk', panels })).toEqual({ ok: true, host: 'main-desk' })
+    expect(store.list()[0]).toMatchObject({ host: 'main-desk', stale: false })
     t += STALE_MS + 1
     expect(store.list()[0].stale).toBe(true)
     t += 3600 * 1000
@@ -62,10 +62,10 @@ describe('report store', () => {
     expect(store.put({ host: 'one-more', panels }, { subject: 'late' }).status).toBe(429)
   })
 
-  it('a machine is keyed by sender and name: two people may both have aylmo; one subject holds at most 12', () => {
+  it('a machine is keyed by sender and name: two people may both have main-desk; one subject holds at most 12', () => {
     const store = createReportStore({ now: () => 1000 })
-    expect(store.put({ host: 'aylmo', panels }, { subject: 'u1' }).ok).toBe(true)
-    expect(store.put({ host: 'aylmo', panels }, { subject: 'u2' }).ok).toBe(true)
+    expect(store.put({ host: 'main-desk', panels }, { subject: 'u1' }).ok).toBe(true)
+    expect(store.put({ host: 'main-desk', panels }, { subject: 'u2' }).ok).toBe(true)
     expect(store.list({ subjects: ['u1'] })).toHaveLength(1)
     expect(store.list({ subjects: [7] }).length).toBe(0)
     store.put({ host: 'num', panels }, { subject: 7 })
@@ -101,7 +101,7 @@ describe('report store', () => {
 
   it('keeps only known panels and cleans ledger asks', () => {
     const store = createReportStore()
-    store.put({ host: 'aylmo', panels: { ...panels, secret: { ok: true } }, asks: [{ id: 'N1', state: 'NEW', touched: '11-16 01:00', text: 'a‮b' }, { id: '', text: 'no id' }] }, { ledger: true })
+    store.put({ host: 'main-desk', panels: { ...panels, secret: { ok: true } }, asks: [{ id: 'N1', state: 'NEW', touched: '11-16 01:00', text: 'a‮b' }, { id: '', text: 'no id' }] }, { ledger: true })
     expect(Object.keys(store.list()[0].panels)).not.toContain('secret')
     expect(store.raw()[0].asks).toEqual([{ id: 'N1', state: 'NEW', touched: '11-16 01:00', text: 'ab', source: 'ledger' }])
   })
@@ -159,10 +159,10 @@ describe('hub snapshot', () => {
 
   it('adds reports, tiers, spaces, asks and map in the contract shapes', async () => {
     const { hub, reports } = build()
-    reports.put({ host: 'aylmo', panels, asks: [{ id: 'N9', state: 'NEW', touched: '11-16 01:00', text: 'do it' }], commit: 'ccccccc3' }, { ledger: true })
+    reports.put({ host: 'main-desk', panels, asks: [{ id: 'N9', state: 'NEW', touched: '11-16 01:00', text: 'do it' }], commit: 'ccccccc3' }, { ledger: true })
     const snap = await hub.getSnapshot()
-    expect(snap.reports[0]).toMatchObject({ host: 'aylmo', stale: false })
-    expect(snap.tiers.rows.map((r) => r.id).sort()).toEqual(['dev', 'local:aylmo', 'prod'])
+    expect(snap.reports[0]).toMatchObject({ host: 'main-desk', stale: false })
+    expect(snap.tiers.rows.map((r) => r.id).sort()).toEqual(['dev', 'local:main-desk', 'prod'])
     expect(snap.tiers.rows.find((r) => r.id === 'dev')).toMatchObject({ status: 200, commit: 'aaaaaaa1', behindDev: 0 })
     expect(snap.tiers.rows.find((r) => r.id === 'prod')).toMatchObject({ commit: 'bbbbbbb2', behindDev: 3 })
     expect(snap.spaces.rows).toEqual([
@@ -172,12 +172,12 @@ describe('hub snapshot', () => {
     ])
     expect(snap.asks.rows.map((r) => [r.id, r.source])).toEqual([['page-1', 'page'], ['N9', 'ledger']])
     const ids = new Set(snap.map.nodes.map((n) => n.id))
-    expect(ids).toContain('machine:aylmo')
+    expect(ids).toContain('machine:main-desk')
     expect(ids).toContain('tier:dev')
     expect(ids).toContain('space:alpha')
-    expect(ids).toContain('show:aylmo:s1')
+    expect(ids).toContain('show:main-desk:s1')
     for (const e of snap.map.edges) { expect(ids.has(e.from) && ids.has(e.to)).toBe(true) }
-    expect(snap.map.edges.some((e) => e.kind === 'serves' && e.to === 'machine:aylmo')).toBe(true)
+    expect(snap.map.edges.some((e) => e.kind === 'serves' && e.to === 'machine:main-desk')).toBe(true)
     expect(snap.map.edges.some((e) => e.kind === 'works-on')).toBe(true)
     expect(snap.map.edges.some((e) => e.kind === 'shows-on')).toBe(true)
   })
@@ -185,7 +185,7 @@ describe('hub snapshot', () => {
   it('lends the other machines\' own spaces; the map is the same whichever machine draws it (11-24)', async () => {
     const agentRows = (n, host) => Array.from({ length: n }, (_, i) => ({ sessionId: `${String(i).padStart(3, "0")}${host}`, title: `${host} ${i}`, status: 'busy' }))
     const mac = { host: 'studio', panels: { spaces: { ok: true, rows: [{ slug: 'alpha', visibility: 'public' }, { slug: 'sample-venue', visibility: 'private' }] }, agents: { ok: true, rows: agentRows(30, 'studio') } } }
-    const aylmo = { host: 'aylmo', panels: { spaces: { ok: true, rows: [{ slug: 'alpha', visibility: 'public' }, { slug: 'platina', visibility: 'private' }, { slug: '', visibility: 'x' }] }, agents: { ok: true, rows: agentRows(30, 'aylmo') } } }
+    const main-desk = { host: 'main-desk', panels: { spaces: { ok: true, rows: [{ slug: 'alpha', visibility: 'public' }, { slug: 'platina', visibility: 'private' }, { slug: '', visibility: 'x' }] }, agents: { ok: true, rows: agentRows(30, 'main-desk') } } }
     const draw = async (self, other) => {
       const viewStore = { getMonitor: async () => ({ generatedAt: 'now', host: self.host, configured: true, panels: { ...panels, ...self.panels } }) }
       // a local install: its own tier is local:<host>, its own spaces come from its server, the other machine's from its report
@@ -193,32 +193,32 @@ describe('hub snapshot', () => {
       const { hub } = build({ store: viewStore, hostname: () => self.host, releaseInfo: () => ({ deployEnv: '', gitCommit: 'aaaaaaa1' }), listSpaces: async () => own })
       return hub.getSnapshot({ account: { state: 'ok', reports: [{ ...other, panels: { ...panels, ...other.panels }, reportedAt: Date.now() }] } })
     }
-    const onMac = await draw(mac, aylmo)
-    const onAylmo = await draw(aylmo, mac)
+    const onMac = await draw(mac, main-desk)
+    const onAylmo = await draw(main-desk, mac)
     // the other machine's spaces arrive as its local tier; a row without a name is dropped
     expect(onMac.spaces.rows).toEqual(expect.arrayContaining([
-      { tier: 'local:aylmo', slug: 'alpha', visibility: 'public' },
-      { tier: 'local:aylmo', slug: 'platina', visibility: 'private' }
+      { tier: 'local:main-desk', slug: 'alpha', visibility: 'public' },
+      { tier: 'local:main-desk', slug: 'platina', visibility: 'private' }
     ]))
     expect(onMac.spaces.rows.some((r) => r.slug === '')).toBe(false)
-    expect(onMac.spaces.lentFrom).toEqual(['aylmo'])
+    expect(onMac.spaces.lentFrom).toEqual(['main-desk'])
     // one node per space name, held by every tier that has it
     const spaceNodes = (snap) => snap.map.nodes.filter((n) => n.kind === 'space').map((n) => n.id).sort()
     expect(spaceNodes(onMac)).toContain('space:platina')
-    expect(onMac.map.edges.filter((e) => e.to === 'space:alpha' && e.kind === 'holds').map((e) => e.from)).toContain('tier:local:aylmo')
+    expect(onMac.map.edges.filter((e) => e.to === 'space:alpha' && e.kind === 'holds').map((e) => e.from)).toContain('tier:local:main-desk')
     // agents: each machine gets its share (40 over 2 machines = 20 each), the viewer is not first
     const agentNodes = (snap) => snap.map.nodes.filter((n) => n.kind === 'agent').map((n) => n.id).sort()
-    expect(agentNodes(onMac).filter((id) => id.startsWith('agent:aylmo:')).length).toBe(20)
+    expect(agentNodes(onMac).filter((id) => id.startsWith('agent:main-desk:')).length).toBe(20)
     expect(agentNodes(onMac).filter((id) => id.startsWith('agent:studio:')).length).toBe(20)
     expect(agentNodes(onMac)).toEqual(agentNodes(onAylmo))
-    expect(onMac.tiers.rows.map((r) => r.id)).toEqual(['dev', 'prod', 'local:aylmo', 'local:studio'])
+    expect(onMac.tiers.rows.map((r) => r.id)).toEqual(['dev', 'prod', 'local:main-desk', 'local:studio'])
     expect(onAylmo.tiers.rows.map((r) => r.id)).toEqual(onMac.tiers.rows.map((r) => r.id))
     // the same order and the same lines from either side: the page draws in list order (11-24: same nodes, different picture)
     const shape = (snap) => ({ nodes: snap.map.nodes.map((n) => `${n.kind} ${n.id}`), edges: snap.map.edges.map((e) => `${e.from} ${e.kind} ${e.to}`) })
     expect(shape(onMac).nodes.filter((x) => !x.startsWith('machine'))).toEqual(shape(onAylmo).nodes.filter((x) => !x.startsWith('machine')))
-    expect(shape(onMac).nodes.filter((x) => x.startsWith('machine'))).toEqual(['machine machine:aylmo', 'machine machine:studio'])
+    expect(shape(onMac).nodes.filter((x) => x.startsWith('machine'))).toEqual(['machine machine:main-desk', 'machine machine:studio'])
     expect(shape(onMac).nodes.filter((x) => x.startsWith('machine'))).toEqual(shape(onAylmo).nodes.filter((x) => x.startsWith('machine')))
-    expect(shape(onMac).edges.filter((x) => x.includes(' runs tier:local:'))).toEqual(['machine:aylmo runs tier:local:aylmo', 'machine:studio runs tier:local:studio'])
+    expect(shape(onMac).edges.filter((x) => x.includes(' runs tier:local:'))).toEqual(['machine:main-desk runs tier:local:main-desk', 'machine:studio runs tier:local:studio'])
     for (const e of onMac.map.edges) { expect(onMac.map.nodes.some((n) => n.id === e.from) && onMac.map.nodes.some((n) => n.id === e.to)).toBe(true) }
   })
 
@@ -272,12 +272,12 @@ describe('hub snapshot', () => {
   it('getShared with no PR list says so; the snapshot lends the shared PR list only when its own failed', async () => {
     const { hub } = build()
     expect((await hub.getShared({ subjects: ['o'] })).pullRequests).toMatchObject({ ok: false, rows: [] })
-    const data = { pullRequests: { ok: true, from: 'aylmo', reportedAt: '2026-11-21T10:00:00.000Z', rows: [{ number: 7, title: 'x', draft: true }] } }
+    const data = { pullRequests: { ok: true, from: 'main-desk', reportedAt: '2026-11-21T10:00:00.000Z', rows: [{ number: 7, title: 'x', draft: true }] } }
     const withShared = await hub.getSnapshot({ shared: { state: 'offline', lastGoodAt: 'then', data } })
     expect(withShared.shared).toMatchObject({ state: 'offline', lastGoodAt: 'then' })
     const own = build({ store: { getMonitor: async () => ({ host: 'studio', panels: { ...panels, pullRequests: { ok: false, rows: [], error: 'gh: not logged in' } } }) } })
     const lent = (await own.hub.getSnapshot({ shared: { state: 'ok', data } })).panels.pullRequests
-    expect(lent).toMatchObject({ ok: true, from: 'aylmo', open: 1, drafts: 1 })
+    expect(lent).toMatchObject({ ok: true, from: 'main-desk', open: 1, drafts: 1 })
     const fine = build({ store: { getMonitor: async () => ({ host: 'studio', panels: { ...panels, pullRequests: { ok: true, rows: [{ number: 3 }] } } }) } })
     expect((await fine.hub.getSnapshot({ shared: { state: 'ok', data } })).panels.pullRequests.rows[0].number).toBe(3)
     expect((await hub.getSnapshot()).shared).toBeNull()
@@ -286,7 +286,7 @@ describe('hub snapshot', () => {
   it('PR count: every open PR passes the shared path with its real totals, not the first 40 rows (57 showed as 30, 11-23)', async () => {
     const { hub, reports } = build()
     const rows = Array.from({ length: 57 }, (_, i) => ({ number: i + 1, title: 't', draft: i < 28 }))
-    reports.put({ host: 'aylmo', panels: { pullRequests: { ok: true, rows, open: 57, drafts: 28 } } }, { subject: 'o', ledger: true })
+    reports.put({ host: 'main-desk', panels: { pullRequests: { ok: true, rows, open: 57, drafts: 28 } } }, { subject: 'o', ledger: true })
     const shared = await hub.getShared({ subjects: ['o'] })
     expect(shared.pullRequests).toMatchObject({ ok: true, open: 57, drafts: 28 })
     expect(shared.pullRequests.rows).toHaveLength(57)
@@ -297,7 +297,7 @@ describe('hub snapshot', () => {
 
   it('a 3xx answer is not up; labels are never "undefined"; the serves edge goes to the tier that took the report', async () => {
     const { hub, reports } = build({ fetchImpl: async (url) => (url.endsWith('/api/health') ? { ok: false, status: 302 } : { ok: false, status: 302 }), hostname: () => 'studio.local' })
-    reports.put({ host: 'aylmo', panels: { shows: { ok: true, rows: [{ ok: true }] }, agents: { ok: true, rows: [{ status: 'busy' }, {}] } } })
+    reports.put({ host: 'main-desk', panels: { shows: { ok: true, rows: [{ ok: true }] }, agents: { ok: true, rows: [{ status: 'busy' }, {}] } } })
     const snap = await hub.getSnapshot()
     expect(snap.tiers.rows.find((r) => r.id === 'prod').status).toBe(302)
     expect(snap.tiers.ok).toBe(false)
@@ -311,14 +311,14 @@ describe('hub snapshot', () => {
     let t = 1_800_000_000_000
     const { hub, reports } = build({ now: () => t })
     const src = { v: 2, generatedAt: t / 1000, chats: [{ sessionId: 's1', title: 'Light desk', group: 'ask', status: 'idle', idleMinutes: 3, you: { text: 'PRIVATE' }, says: { first: 'waiting' }, asks: ['!! Say done.'] }] }
-    reports.put({ host: 'aylmo', panels: { ...panels, chats: { ok: true, source: src } } })
+    reports.put({ host: 'main-desk', panels: { ...panels, chats: { ok: true, source: src } } })
     const snap = await hub.getSnapshot()
     expect(snap.chats).toMatchObject({ state: 'live', counts: { ask: 1, total: 1 } })
-    expect(snap.chats.rows[0]).toMatchObject({ title: 'Light desk', host: 'aylmo', asks: ['!! Say done.'] })
+    expect(snap.chats.rows[0]).toMatchObject({ title: 'Light desk', host: 'main-desk', asks: ['!! Say done.'] })
     expect(JSON.stringify(snap)).not.toContain('PRIVATE')
     expect(snap.reports[0].panels.chats).toBeUndefined()
     t += 200 * 1000
-    reports.put({ host: 'aylmo', panels: { ...panels, chats: { ok: true, source: src } } })
+    reports.put({ host: 'main-desk', panels: { ...panels, chats: { ok: true, source: src } } })
     expect((await hub.getSnapshot()).chats.state).toBe('stale')
   })
 
@@ -332,24 +332,24 @@ describe('hub snapshot', () => {
   describe('network and services on every machine (owner 11-23: "make that be synced")', () => {
     const svc = (unit, active = 'active') => ({ unit, active, sub: 'running' })
     const probe = (id, ok = true) => ({ id, name: id, ok, status: ok ? 200 : 0, ms: 5 })
-    const mk = (services, network) => build({ store: { getMonitor: async () => ({ host: 'studio-mac.tail', configured: true, panels: { services, network } }) } })
+    const mk = (services, network) => build({ store: { getMonitor: async () => ({ host: 'studio-laptop.tail', configured: true, panels: { services, network } }) } })
     const at = () => ({ subject: 'o', ledger: true })
 
     it('lists every fresh machine\'s rows, own first, each tagged and with an id that never collides', async () => {
       const { hub, reports } = mk({ ok: true, rows: [svc('di-server.service')], running: 1, failed: 0 }, { ok: true, rows: [probe('https://dev.diiii.xyz')] })
-      reports.put({ host: 'aylmo', panels: { services: { ok: true, rows: [svc('di-server.service'), svc('wivrn.service', 'failed')] }, network: { ok: true, rows: [probe('https://dev.diiii.xyz'), probe('http://127.0.0.1:4790/', false)] } } }, at())
+      reports.put({ host: 'main-desk', panels: { services: { ok: true, rows: [svc('di-server.service'), svc('wivrn.service', 'failed')] }, network: { ok: true, rows: [probe('https://dev.diiii.xyz'), probe('http://127.0.0.1:4790/', false)] } } }, at())
       const snap = await hub.getSnapshot()
-      expect(snap.panels.services.rows.map((r) => r.id)).toEqual(['studio-mac/di-server.service', 'aylmo/di-server.service', 'aylmo/wivrn.service'])
-      expect(snap.panels.services).toMatchObject({ running: 2, failed: 1, lentFrom: ['aylmo'] })
-      expect(snap.panels.network.rows.map((r) => [r.machine, r.id])).toEqual([['studio-mac', 'studio-mac/https://dev.diiii.xyz'], ['aylmo', 'aylmo/https://dev.diiii.xyz'], ['aylmo', 'aylmo/http://127.0.0.1:4790/']])
+      expect(snap.panels.services.rows.map((r) => r.id)).toEqual(['studio-laptop/di-server.service', 'main-desk/di-server.service', 'main-desk/wivrn.service'])
+      expect(snap.panels.services).toMatchObject({ running: 2, failed: 1, lentFrom: ['main-desk'] })
+      expect(snap.panels.network.rows.map((r) => [r.machine, r.id])).toEqual([['studio-laptop', 'studio-laptop/https://dev.diiii.xyz'], ['main-desk', 'main-desk/https://dev.diiii.xyz'], ['main-desk', 'main-desk/http://127.0.0.1:4790/']])
     })
 
     it('skips stale, failed or keyless lists and itself; nothing to add returns the same object', async () => {
       const own = { ok: true, rows: [svc('a.service')] }
-      const { hub, reports } = build({ store: { getMonitor: async () => ({ host: 'studio-mac', configured: true, panels: { services: own } }) } })
+      const { hub, reports } = build({ store: { getMonitor: async () => ({ host: 'studio-laptop', configured: true, panels: { services: own } }) } })
       reports.put({ host: 'broken', panels: { services: { ok: false, error: 'no systemctl', rows: [] } } }, at())
       reports.put({ host: 'keyless', panels: { services: { ok: true, rows: [{ active: 'active' }] } } }, at())
-      reports.put({ host: 'studio-mac', panels: { services: { ok: true, rows: [svc('dup.service')] } } }, at())
+      reports.put({ host: 'studio-laptop', panels: { services: { ok: true, rows: [svc('dup.service')] } } }, at())
       const account = { state: 'ok', reports: [{ host: 'old', stale: true, reportedAt: '2026-11-01T00:00:00.000Z', panels: { services: { ok: true, rows: [svc('x.service')] } } }] }
       const snap = await hub.getSnapshot({ account })
       expect(snap.panels.services).toBe(own)
@@ -357,47 +357,47 @@ describe('hub snapshot', () => {
 
     it('lists the other machines when this one could not read its own, and says so', async () => {
       const { hub, reports } = mk({ ok: false, error: 'systemctl timed out', rows: [] }, undefined)
-      reports.put({ host: 'aylmo', panels: { services: { ok: true, rows: [svc('di-server.service')] } } }, at())
+      reports.put({ host: 'main-desk', panels: { services: { ok: true, rows: [svc('di-server.service')] } } }, at())
       const s = (await hub.getSnapshot()).panels.services
-      expect(s).toMatchObject({ ok: true, ownError: 'systemctl timed out', lentFrom: ['aylmo'] })
-      expect(s.rows.map((r) => r.id)).toEqual(['aylmo/di-server.service'])
+      expect(s).toMatchObject({ ok: true, ownError: 'systemctl timed out', lentFrom: ['main-desk'] })
+      expect(s.rows.map((r) => r.id)).toEqual(['main-desk/di-server.service'])
     })
   })
 
   describe('tasks and shows on every machine', () => {
     const feed = (id, extra = {}) => ({ id, title: `T ${id}`, ok: true, lines: ['a line'], ...extra })
-    const own = (tasks, shows) => build({ store: { getMonitor: async () => ({ host: 'studio-mac.tail', configured: true, panels: { tasks, shows } }) } }).hub
+    const own = (tasks, shows) => build({ store: { getMonitor: async () => ({ host: 'studio-laptop.tail', configured: true, panels: { tasks, shows } }) } }).hub
     const sharedWith = (tasks, shows = []) => ({ state: 'ok', data: { tasks, shows } })
 
     it('lends another machine\'s rows the machine has not, tagged with the machine; own rows first and never replaced', async () => {
       const hub = own({ ok: true, rows: [feed('chats-ask', { lines: ['mine'] })] }, { ok: true, rows: [] })
       const snap = await hub.getSnapshot({ shared: sharedWith(
-        [{ machine: 'aylmo', ...feed('chats-ask', { lines: ['theirs'] }) }, { machine: 'aylmo', ...feed('ledger') }, { machine: 'aylmo', ...feed('left-open') }],
-        [{ machine: 'aylmo.tail', ...feed('platina-facts') }]
+        [{ machine: 'main-desk', ...feed('chats-ask', { lines: ['theirs'] }) }, { machine: 'main-desk', ...feed('ledger') }, { machine: 'main-desk', ...feed('left-open') }],
+        [{ machine: 'main-desk.tail', ...feed('platina-facts') }]
       ) })
-      expect(snap.panels.tasks.rows.map((r) => [r.id, r.machine || null])).toEqual([['chats-ask', null], ['ledger', 'aylmo'], ['left-open', 'aylmo']])
+      expect(snap.panels.tasks.rows.map((r) => [r.id, r.machine || null])).toEqual([['chats-ask', null], ['ledger', 'main-desk'], ['left-open', 'main-desk']])
       expect(snap.panels.tasks.rows[0].lines).toEqual(['mine'])
-      expect(snap.panels.tasks.lentFrom).toEqual(['aylmo'])
-      expect(snap.panels.shows).toMatchObject({ ok: true, lentFrom: ['aylmo'], rows: [{ id: 'platina-facts', machine: 'aylmo' }] })
+      expect(snap.panels.tasks.lentFrom).toEqual(['main-desk'])
+      expect(snap.panels.shows).toMatchObject({ ok: true, lentFrom: ['main-desk'], rows: [{ id: 'platina-facts', machine: 'main-desk' }] })
     })
 
     it('never lends this machine\'s own rows back, nor stale, failing, broken or duplicate rows', async () => {
       const mine = { ok: true, rows: [] }
       const hub = own(mine, mine)
       const snap = await hub.getSnapshot({ shared: sharedWith([
-        { machine: 'studio-mac', ...feed('self') },
-        { machine: 'Studio-Mac.lan', ...feed('self2') },
-        { machine: 'aylmo', stale: true, ...feed('old') },
-        { machine: 'aylmo', ...feed('down', { ok: false, error: 'x' }) },
-        { machine: 'aylmo', ...feed('nolines', { lines: 'x' }) },
-        { machine: 'aylmo', ...feed('badline', { lines: [1] }) },
-        { machine: 'aylmo', ...feed(7) },
+        { machine: 'studio-laptop', ...feed('self') },
+        { machine: 'Studio-laptop.lan', ...feed('self2') },
+        { machine: 'main-desk', stale: true, ...feed('old') },
+        { machine: 'main-desk', ...feed('down', { ok: false, error: 'x' }) },
+        { machine: 'main-desk', ...feed('nolines', { lines: 'x' }) },
+        { machine: 'main-desk', ...feed('badline', { lines: [1] }) },
+        { machine: 'main-desk', ...feed(7) },
         { machine: '', ...feed('nomachine') },
         'not a row',
-        { machine: 'aylmo', ...feed('dup', { lines: ['newest'] }) },
-        { machine: 'r-di', ...feed('dup', { lines: ['older'] }) }
+        { machine: 'main-desk', ...feed('dup', { lines: ['newest'] }) },
+        { machine: 'test-pi', ...feed('dup', { lines: ['older'] }) }
       ]) })
-      expect(snap.panels.tasks.rows.map((r) => [r.id, r.machine, r.lines[0]])).toEqual([['dup', 'aylmo', 'newest']])
+      expect(snap.panels.tasks.rows.map((r) => [r.id, r.machine, r.lines[0]])).toEqual([['dup', 'main-desk', 'newest']])
       expect(snap.panels.shows).toBe(mine)
     })
 
@@ -406,21 +406,21 @@ describe('hub snapshot', () => {
       const hub = own(tasks, undefined)
       expect((await hub.getSnapshot()).panels.tasks).toBe(tasks)
       expect((await hub.getSnapshot({ shared: { state: 'offline', data: null } })).panels.tasks).toBe(tasks)
-      const snap = await hub.getSnapshot({ shared: sharedWith([{ machine: 'aylmo', ...feed('chats-ask') }]) })
+      const snap = await hub.getSnapshot({ shared: sharedWith([{ machine: 'main-desk', ...feed('chats-ask') }]) })
       expect(snap.panels.tasks).toBe(tasks)
       expect(snap.panels.shows).toBeUndefined()
     })
 
     it('a machine with no feed of its own (or a failed one) still shows the account\'s rows', async () => {
       const hub = own(undefined, { ok: false, error: 'no feed', rows: [] })
-      const snap = await hub.getSnapshot({ shared: sharedWith([{ machine: 'aylmo', ...feed('ledger') }], [{ machine: 'aylmo', ...feed('platina-lanes') }]) })
-      expect(snap.panels.tasks).toMatchObject({ ok: true, rows: [{ id: 'ledger', machine: 'aylmo' }] })
+      const snap = await hub.getSnapshot({ shared: sharedWith([{ machine: 'main-desk', ...feed('ledger') }], [{ machine: 'main-desk', ...feed('platina-lanes') }]) })
+      expect(snap.panels.tasks).toMatchObject({ ok: true, rows: [{ id: 'ledger', machine: 'main-desk' }] })
       expect(snap.panels.shows).toMatchObject({ ok: false, error: 'no feed', rows: [{ id: 'platina-lanes' }] })
     })
 
     it('lends at most 40 rows', async () => {
       const hub = own({ ok: true, rows: [] }, { ok: true, rows: [] })
-      const many = Array.from({ length: 60 }, (_, i) => ({ machine: 'aylmo', ...feed(`t${i}`) }))
+      const many = Array.from({ length: 60 }, (_, i) => ({ machine: 'main-desk', ...feed(`t${i}`) }))
       expect((await hub.getSnapshot({ shared: sharedWith(many) })).panels.tasks.rows).toHaveLength(40)
     })
   })
@@ -444,19 +444,19 @@ describe('hub snapshot', () => {
     it('a machine with no credits feed shows the list another machine reported, marked with whose and when', async () => {
       const local = nothing()
       const { hub, reports } = make(local)
-      reports.put({ host: 'aylmo', panels: { credits: list() } })
+      reports.put({ host: 'main-desk', panels: { credits: list() } })
       const snap = await hub.getSnapshot()
-      expect(snap.panels.credits).toMatchObject({ ok: true, configured: 1, ready: 1, total: 2, from: 'aylmo', reportedAt: new Date(T0).toISOString(), ms: 4, at: 111 })
+      expect(snap.panels.credits).toMatchObject({ ok: true, configured: 1, ready: 1, total: 2, from: 'main-desk', reportedAt: new Date(T0).toISOString(), ms: 4, at: 111 })
       expect(snap.panels.credits.rows.map((r) => [r.name, r.available])).toEqual([['plan:dob', true], ['api:lab', false]])
       // the machine's own panel is not touched: the next scan starts from the same local truth, and a report never carries a lent list
       expect(local).toEqual(nothing())
-      expect(snap.reports.find((r) => r.host === 'aylmo').panels.credits.from).toBeUndefined()
+      expect(snap.reports.find((r) => r.host === 'main-desk').panels.credits.from).toBeUndefined()
     })
 
     it('a panel that is missing altogether is filled the same way', async () => {
       const { hub, reports } = make(null)
-      reports.put({ host: 'aylmo', panels: { credits: list() } })
-      expect((await hub.getSnapshot()).panels.credits).toMatchObject({ ok: true, configured: 1, total: 2, from: 'aylmo' })
+      reports.put({ host: 'main-desk', panels: { credits: list() } })
+      expect((await hub.getSnapshot()).panels.credits).toMatchObject({ ok: true, configured: 1, total: 2, from: 'main-desk' })
     })
 
     it('its own list always wins; a failing, a still-checking and an empty configured panel are never covered up', async () => {
@@ -469,7 +469,7 @@ describe('hub snapshot', () => {
       const empty = { ok: true, configured: 1, rows: [], ready: 0, total: 0 }
       for (const mine of [own, unflagged, failing, checking, checkingFirst, empty]) {
         const { hub, reports } = make(mine)
-        reports.put({ host: 'aylmo', panels: { credits: list() } })
+        reports.put({ host: 'main-desk', panels: { credits: list() } })
         const credits = (await hub.getSnapshot()).panels.credits
         expect(credits).toEqual(mine)
         expect(credits.from).toBeUndefined()
@@ -494,10 +494,10 @@ describe('hub snapshot', () => {
       const one = rows.slice(0, 1)
       // a newer short list beats an older long one
       const a = make(nothing())
-      a.reports.put({ host: 'aylmo', panels: { credits: list() } })
+      a.reports.put({ host: 'main-desk', panels: { credits: list() } })
       a.tick(5000)
-      a.reports.put({ host: 'r-di', panels: { credits: list({ rows: one }) } })
-      expect((await a.hub.getSnapshot()).panels.credits).toMatchObject({ from: 'r-di', total: 1, reportedAt: new Date(T0 + 5000).toISOString() })
+      a.reports.put({ host: 'test-pi', panels: { credits: list({ rows: one }) } })
+      expect((await a.hub.getSnapshot()).panels.credits).toMatchObject({ from: 'test-pi', total: 1, reportedAt: new Date(T0 + 5000).toISOString() })
       // the same moment: the longer list wins even when its name sorts later and it came in last
       const b = make(nothing())
       b.reports.put({ host: 'a-short', panels: { credits: list({ rows: one }) } })
@@ -577,16 +577,16 @@ describe('hub snapshot', () => {
       const local = own([agent('own-1', { status: 'busy' }), agent('own-2')])
       const { hub, reports } = make(local)
       const sent = theirs([agent('mac-1', { status: 'busy', title: 'credits' }), agent('mac-2')], { total: 12 })
-      reports.put({ host: 'studio-mac', panels: { agents: sent } })
-      reports.put({ host: 'di-server', panels: { agents: theirs([], { total: 25 }) } })
+      reports.put({ host: 'studio-laptop', panels: { agents: sent } })
+      reports.put({ host: 'studio-server', panels: { agents: theirs([], { total: 25 }) } })
       const snap = await hub.getSnapshot()
       const a = snap.panels.agents
-      expect(a.rows.map((r) => [r.machine, r.sessionId])).toEqual([['studio', 'own-1'], ['studio', 'own-2'], ['studio-mac', 'mac-1'], ['studio-mac', 'mac-2']])
+      expect(a.rows.map((r) => [r.machine, r.sessionId])).toEqual([['studio', 'own-1'], ['studio', 'own-2'], ['studio-laptop', 'mac-1'], ['studio-laptop', 'mac-2']])
       expect(a).toMatchObject({ ok: true, live: 4, busy: 2, total: 40 + 12 + 25, accounts: ['.claude'], ms: 3, at: 111 })
       expect(a.machines).toEqual([
         { host: 'studio', state: 'ok', live: 2, self: true },
-        { host: 'di-server', state: 'ok', total: 25, live: 0, shown: 0 },
-        { host: 'studio-mac', state: 'ok', total: 12, live: 2, shown: 2 }
+        { host: 'studio-server', state: 'ok', total: 25, live: 0, shown: 0 },
+        { host: 'studio-laptop', state: 'ok', total: 12, live: 2, shown: 2 }
       ])
       // `from` is the credits note's field: the agents box never sets it
       expect(a.from).toBeUndefined()
@@ -607,10 +607,10 @@ describe('hub snapshot', () => {
 
       // the same rows with a machine that brings none, with one whose report went stale, and with one that brings rows
       const quiet = make(own())
-      quiet.reports.put({ host: 'di-server', panels: { agents: theirs([]) } })
+      quiet.reports.put({ host: 'studio-server', panels: { agents: theirs([]) } })
       const q = (await quiet.hub.getSnapshot()).panels.agents
       expect(q.rows).toEqual([agent('own-1', { status: 'busy', machine: 'studio' })])
-      expect(q.machines.map((m) => [m.host, m.state, m.live])).toEqual([['studio', 'ok', 1], ['di-server', 'ok', 0]])
+      expect(q.machines.map((m) => [m.host, m.state, m.live])).toEqual([['studio', 'ok', 1], ['studio-server', 'ok', 0]])
       quiet.tick(STALE_MS + 1000)
       expect((await quiet.hub.getSnapshot()).panels.agents.rows).toEqual(q.rows)
     })
@@ -626,22 +626,22 @@ describe('hub snapshot', () => {
       ]
       for (const [mine, named, ms, at] of cases) {
         const { hub, reports } = make(mine)
-        reports.put({ host: 'studio-mac', panels: { agents: theirs([agent('mac-1', { status: 'busy' })], { total: 12, accounts: ['.claude-di'] }) } })
+        reports.put({ host: 'studio-laptop', panels: { agents: theirs([agent('mac-1', { status: 'busy' })], { total: 12, accounts: ['.claude-di'] }) } })
         const a = (await hub.getSnapshot()).panels.agents
         expect(a).toMatchObject({ ok: true, ms, at, live: 1, busy: 1, total: 12, accounts: ['.claude-di'], remotes: [] })
         expect(a.error).toBeUndefined()
         expect(a.from).toBeUndefined()
-        expect(a.rows.map((r) => [r.machine, r.sessionId])).toEqual([['studio-mac', 'mac-1']])
-        expect(a.machines).toEqual([{ host: 'studio', ...named, self: true }, { host: 'studio-mac', state: 'ok', total: 12, live: 1, shown: 1 }])
+        expect(a.rows.map((r) => [r.machine, r.sessionId])).toEqual([['studio-laptop', 'mac-1']])
+        expect(a.machines).toEqual([{ host: 'studio', ...named, self: true }, { host: 'studio-laptop', state: 'ok', total: 12, live: 1, shown: 1 }])
       }
     })
 
     it('a list with no agents at all is still a list to lend: the box says nothing is live, and this machine\'s unreadable list is named', async () => {
       const { hub, reports } = make({ ok: false, error: 'no Claude homes found' })
-      reports.put({ host: 'studio-mac', panels: { agents: theirs([], { total: 9 }) } })
+      reports.put({ host: 'studio-laptop', panels: { agents: theirs([], { total: 9 }) } })
       const a = (await hub.getSnapshot()).panels.agents
       expect(a).toMatchObject({ ok: true, live: 0, busy: 0, total: 9, rows: [] })
-      expect(a.machines.map((m) => [m.host, m.state])).toEqual([['studio', 'failed'], ['studio-mac', 'ok']])
+      expect(a.machines.map((m) => [m.host, m.state])).toEqual([['studio', 'failed'], ['studio-laptop', 'ok']])
     })
 
     it('when this machine\'s own list cannot be read and no other machine has a list to lend, its panel stays exactly as it was', async () => {
@@ -663,9 +663,9 @@ describe('hub snapshot', () => {
     it('a row that is no agent in this machine\'s own list is left out and never fails the snapshot', async () => {
       const junky = { ok: true, ms: 3, rows: [null, 'abc', 7, agent('own-1', { status: 'busy' })], live: 4, busy: 1, total: 40, accounts: ['.claude'], remotes: [], at: 111 }
       const { hub, reports } = make(junky)
-      reports.put({ host: 'studio-mac', panels: { agents: theirs([agent('mac-1')]) } })
+      reports.put({ host: 'studio-laptop', panels: { agents: theirs([agent('mac-1')]) } })
       const a = (await hub.getSnapshot()).panels.agents
-      expect(a.rows.map((r) => [r.machine, r.sessionId])).toEqual([['studio', 'own-1'], ['studio-mac', 'mac-1']])
+      expect(a.rows.map((r) => [r.machine, r.sessionId])).toEqual([['studio', 'own-1'], ['studio-laptop', 'mac-1']])
       expect(a).toMatchObject({ live: 2, busy: 1 })
       expect(a.machines[0]).toEqual({ host: 'studio', state: 'ok', live: 1, self: true })
     })
@@ -725,9 +725,9 @@ describe('hub snapshot', () => {
 
     it('a row whose machine is not a name (an object, a number) is named by the machine that reported it', async () => {
       const { hub, reports } = make(own([agent('own-1', { machine: { x: 1 } }), agent('own-2', { machine: 5 })]))
-      reports.put({ host: 'studio-mac', panels: { agents: theirs([agent('m1', { machine: { x: 1 } }), agent('m2', { machine: 5 })]) } })
+      reports.put({ host: 'studio-laptop', panels: { agents: theirs([agent('m1', { machine: { x: 1 } }), agent('m2', { machine: 5 })]) } })
       const a = (await hub.getSnapshot()).panels.agents
-      expect(a.rows.map((r) => [r.sessionId, r.machine])).toEqual([['own-1', 'studio'], ['own-2', 'studio'], ['m1', 'studio-mac'], ['m2', 'studio-mac']])
+      expect(a.rows.map((r) => [r.sessionId, r.machine])).toEqual([['own-1', 'studio'], ['own-2', 'studio'], ['m1', 'studio-laptop'], ['m2', 'studio-laptop']])
     })
 
     it('a session another machine already lists is a copy, not a cut: 50 agents and one copy of another machine\'s session do not make the machine "cut"', async () => {
@@ -758,10 +758,10 @@ describe('hub snapshot', () => {
     })
 
     it('a row keeps the machine it names (one reached by ssh); a row that names none gets the machine that reported it', async () => {
-      const { hub, reports } = make(own([agent('own-1', { machine: 'di-jet' }), agent('own-2')]))
-      reports.put({ host: 'studio-mac', panels: { agents: theirs([agent('m1', { machine: 'di-server' }), agent('m2'), agent('m3', { machine: '' })]) } })
+      const { hub, reports } = make(own([agent('own-1', { machine: 'bot-box' }), agent('own-2')]))
+      reports.put({ host: 'studio-laptop', panels: { agents: theirs([agent('m1', { machine: 'studio-server' }), agent('m2'), agent('m3', { machine: '' })]) } })
       const a = (await hub.getSnapshot()).panels.agents
-      expect(a.rows.map((r) => [r.sessionId, r.machine])).toEqual([['own-1', 'di-jet'], ['own-2', 'studio'], ['m1', 'di-server'], ['m2', 'studio-mac'], ['m3', 'studio-mac']])
+      expect(a.rows.map((r) => [r.sessionId, r.machine])).toEqual([['own-1', 'bot-box'], ['own-2', 'studio'], ['m1', 'studio-server'], ['m2', 'studio-laptop'], ['m3', 'studio-laptop']])
     })
 
     it('the list is cut at 50 per machine and 150 in all, and the machine says so', async () => {
@@ -896,10 +896,10 @@ describe('hub snapshot', () => {
 
     it('the map still draws each agent once: a lent row is not a second node', async () => {
       const { hub, reports } = make()
-      reports.put({ host: 'studio-mac', panels: { agents: theirs([agent('mac-1'), agent('mac-2')]) } })
+      reports.put({ host: 'studio-laptop', panels: { agents: theirs([agent('mac-1'), agent('mac-2')]) } })
       const snap = await hub.getSnapshot()
       const nodes = snap.map.nodes.filter((n) => n.kind === 'agent')
-      expect(nodes.map((n) => n.id).sort()).toEqual(['agent:studio-mac:mac-1', 'agent:studio-mac:mac-2', 'agent:studio:own-1'])
+      expect(nodes.map((n) => n.id).sort()).toEqual(['agent:studio-laptop:mac-1', 'agent:studio-laptop:mac-2', 'agent:studio:own-1'])
     })
   })
 
@@ -964,23 +964,23 @@ describe('hub snapshot', () => {
   })
 
   it('every tailnet device is a map node: online ok, offline off; a reporting host is not doubled', async () => {
-    const machines = { ok: true, rows: [{ name: 'studio-mac', online: true }, { name: 'asuz.tail.ts.net', online: false }, { name: 'aylmo', online: true }, { name: '' }] }
-    const { hub } = build({ store: { getMonitor: async () => ({ host: 'aylmo', panels: { machines } }) } })
+    const machines = { ok: true, rows: [{ name: 'studio-laptop', online: true }, { name: 'team-laptop.tail.ts.net', online: false }, { name: 'main-desk', online: true }, { name: '' }] }
+    const { hub } = build({ store: { getMonitor: async () => ({ host: 'main-desk', panels: { machines } }) } })
     const snap = await hub.getSnapshot()
     const ms = snap.map.nodes.filter((n) => n.kind === 'machine')
-    expect(ms.map((n) => [n.id, n.state]).sort()).toEqual([['machine:asuz', 'off'], ['machine:aylmo', 'ok'], ['machine:studio-mac', 'ok']])
+    expect(ms.map((n) => [n.id, n.state]).sort()).toEqual([['machine:team-laptop', 'off'], ['machine:main-desk', 'ok'], ['machine:studio-laptop', 'ok']])
   })
 
   it('a tailnet name that differs only by letter case is the same device', async () => {
-    const machines = { ok: true, rows: [{ name: 'AYLMO.tail.ts.net', online: true }, { name: 'Pixel', online: true }] }
-    const { hub } = build({ store: { getMonitor: async () => ({ host: 'aylmo', panels: { machines } }) } })
+    const machines = { ok: true, rows: [{ name: 'MAIN-DESK.tail.ts.net', online: true }, { name: 'Pixel', online: true }] }
+    const { hub } = build({ store: { getMonitor: async () => ({ host: 'main-desk', panels: { machines } }) } })
     const snap = await hub.getSnapshot()
-    expect(snap.map.nodes.filter((n) => n.kind === 'machine').map((n) => n.id).sort()).toEqual(['machine:Pixel', 'machine:aylmo'])
+    expect(snap.map.nodes.filter((n) => n.kind === 'machine').map((n) => n.id).sort()).toEqual(['machine:Pixel', 'machine:main-desk'])
   })
 
   it('a machine seen from a local build is served by no tier', async () => {
     const { hub, reports } = build({ releaseInfo: () => ({}) })
-    reports.put({ host: 'aylmo', panels })
+    reports.put({ host: 'main-desk', panels })
     const snap = await hub.getSnapshot()
     expect(snap.map.edges.some((e) => e.kind === 'serves')).toBe(false)
   })
@@ -1001,22 +1001,22 @@ describe('hub snapshot', () => {
     let t = 0
     const reports = createReportStore({ now: () => t })
     const { hub } = build({ reports })
-    reports.put({ host: 'aylmo', panels })
+    reports.put({ host: 'main-desk', panels })
     t += STALE_MS + 1
     const snap = await hub.getSnapshot()
-    expect(snap.map.nodes.find((n) => n.id === 'machine:aylmo').state).toBe('off')
-    expect(snap.tiers.rows.find((r) => r.id === 'local:aylmo')).toMatchObject({ source: 'report', status: null, ms: null, state: 'warn' })
-    expect(snap.map.nodes.find((n) => n.id === 'tier:local:aylmo').state).toBe('warn')
-    expect(snap.map.edges.some((e) => e.from === 'machine:aylmo' && e.to === 'tier:local:aylmo' && e.kind === 'runs')).toBe(true) // every machine "runs" its own local tier, seen from any machine (11-24)
+    expect(snap.map.nodes.find((n) => n.id === 'machine:main-desk').state).toBe('off')
+    expect(snap.tiers.rows.find((r) => r.id === 'local:main-desk')).toMatchObject({ source: 'report', status: null, ms: null, state: 'warn' })
+    expect(snap.map.nodes.find((n) => n.id === 'tier:local:main-desk').state).toBe('warn')
+    expect(snap.map.edges.some((e) => e.from === 'machine:main-desk' && e.to === 'tier:local:main-desk' && e.kind === 'runs')).toBe(true) // every machine "runs" its own local tier, seen from any machine (11-24)
   })
 
   it('a fresh report-only machine is state ok with no invented probe; probed rows say so', async () => {
     const { hub, reports } = build()
-    reports.put({ host: 'aylmo', panels })
+    reports.put({ host: 'main-desk', panels })
     const snap = await hub.getSnapshot()
-    expect(snap.tiers.rows.find((r) => r.id === 'local:aylmo')).toMatchObject({ source: 'report', status: null, state: 'ok' })
+    expect(snap.tiers.rows.find((r) => r.id === 'local:main-desk')).toMatchObject({ source: 'report', status: null, state: 'ok' })
     expect(snap.tiers.rows.find((r) => r.id === 'prod').source).toBe('probe')
-    expect(snap.map.nodes.find((n) => n.id === 'tier:local:aylmo').state).toBe('ok')
+    expect(snap.map.nodes.find((n) => n.id === 'tier:local:main-desk').state).toBe('ok')
   })
 
   it('an unreachable tier is status 0 and ok false; behindDev is null without a git answer', async () => {
@@ -1154,7 +1154,7 @@ describe('tier probe: cold start and shared rounds', () => {
 describe('a reported credits panel', () => {
   it('keeps only the shown fields and shows an e-mail address as "login"', () => {
     const store = createReportStore()
-    store.put({ host: 'r-di', panels: { credits: { ok: true, configured: 1, rows: [
+    store.put({ host: 'test-pi', panels: { credits: { ok: true, configured: 1, rows: [
       { route: 'plan:dob', available: true, meter: '7d 62%', have: 'login me@corp.example', why: '', token: 'secret' },
       { route: 'api:lab', available: false, meter: 'n/a', have: 'key', why: 'denied for dob@studio' }
     ], extra: 'x' } } })
@@ -1167,12 +1167,12 @@ describe('a reported credits panel', () => {
   it('keeps "stale" on a list the machine itself marked old (so it is not lent on), and nothing else of its age', () => {
     const store = createReportStore()
     const rows = [{ route: 'plan:dob', available: true, meter: '', have: 'key', why: '' }]
-    store.put({ host: 'r-di', panels: { credits: { ok: true, configured: 1, rows, stale: true, checkedAt: '2026-11-20T10:00:00.000Z', refreshError: 'x' } } })
+    store.put({ host: 'test-pi', panels: { credits: { ok: true, configured: 1, rows, stale: true, checkedAt: '2026-11-20T10:00:00.000Z', refreshError: 'x' } } })
     expect(store.list()[0].panels.credits).toMatchObject({ ok: true, stale: true, total: 1 })
     expect(store.list()[0].panels.credits.checkedAt).toBeUndefined()
-    store.put({ host: 'r-di', panels: { credits: { ok: true, configured: 1, rows, stale: 'yes' } } })
+    store.put({ host: 'test-pi', panels: { credits: { ok: true, configured: 1, rows, stale: 'yes' } } })
     expect(store.list()[0].panels.credits.stale).toBeUndefined()
-    store.put({ host: 'r-di', panels: { credits: { ok: true, configured: 1, rows } } })
+    store.put({ host: 'test-pi', panels: { credits: { ok: true, configured: 1, rows } } })
     expect(store.list()[0].panels.credits.stale).toBeUndefined()
   })
 
@@ -1186,13 +1186,13 @@ describe('a reported credits panel', () => {
     const { sanitizeCredits } = require('./monitorCredits.js')
     const rows = sanitizeCredits([{ route: 'plan:dob', available: true, meter: '7d', have: 'key', why: '' }, { route: 'ollama', available: false, meter: '', have: '', why: '' }])
     const store = createReportStore()
-    store.put({ host: 'r-di', panels: { credits: { ok: true, configured: 1, rows } } })
+    store.put({ host: 'test-pi', panels: { credits: { ok: true, configured: 1, rows } } })
     expect(store.list()[0].panels.credits).toMatchObject({ ok: true, ready: 1, total: 2, rows })
-    store.put({ host: 'r-di', panels: { credits: { ok: true, configured: 1, rows: [{ label: 'x' }] } } })
+    store.put({ host: 'test-pi', panels: { credits: { ok: true, configured: 1, rows: [{ label: 'x' }] } } })
     expect(store.list()[0].panels.credits).toMatchObject({ ok: false, total: 0 })
-    store.put({ host: 'r-di', panels: { credits: { ok: true, configured: 1, rows: { a: 1 } } } })
+    store.put({ host: 'test-pi', panels: { credits: { ok: true, configured: 1, rows: { a: 1 } } } })
     expect(store.list()[0].panels.credits).toMatchObject({ ok: false })
-    store.put({ host: 'r-di', panels: { credits: { ok: true, configured: 1 } } })
+    store.put({ host: 'test-pi', panels: { credits: { ok: true, configured: 1 } } })
     expect(store.list()[0].panels.credits).toMatchObject({ ok: false })
   })
 

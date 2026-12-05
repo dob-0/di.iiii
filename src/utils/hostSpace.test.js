@@ -18,7 +18,7 @@ afterEach(() => setHostSpace(null))
 describe('which hosts ask the server', () => {
     it('never asks on di.iiii’s own addresses or a local machine', () => {
         for (const host of ['diiii.xyz', 'dev.diiii.xyz', 'di-studio.xyz', 'local.thedi.studio', 'localhost',
-            'aylmo.local', 'machine.tail1234.ts.net', '192.168.1.20', 'di']) {
+            'main-desk.local', 'machine.tail1234.ts.net', '192.168.1.20', 'di']) {
             expect(isPlatformHostname(host), host).toBe(true)
         }
     })

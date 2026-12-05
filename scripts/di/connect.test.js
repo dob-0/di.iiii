@@ -54,7 +54,7 @@ beforeEach(() => {
 const run = async (fn, argv, extra = {}) => {
     const out = []
     const deps = {
-        home, hostname: 'studio-mac', version: '0.4.17', platform: 'linux', env: {}, sleep: async () => {}, now: () => T0,
+        home, hostname: 'studio-laptop', version: '0.4.17', platform: 'linux', env: {}, sleep: async () => {}, now: () => T0,
         say: async (t) => { out.push(String(t)) }, fail: (t) => { out.push(String(t)) }, warn: (t) => { out.push(String(t)) },
         open: () => {}, ...extra
     }

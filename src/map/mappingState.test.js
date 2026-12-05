@@ -317,11 +317,11 @@ describe('what a new surface is born showing', () => {
         // stored, because the sender chooses which of its interfaces to
         // advertise and that choice does not survive the night.
         const document = applyProjectOps(normalizeProjectDocument({}), [
-            { type: 'createMappingSurface', payload: { surface: { id: 'n1', source: { kind: 'ndi', ref: 'AYLMO (td_out_windows)' } } } }
+            { type: 'createMappingSurface', payload: { surface: { id: 'n1', source: { kind: 'ndi', ref: 'MAIN-DESK (td_out_windows)' } } } }
         ])
-        expect(document.mappingState.surfaces[0].source).toEqual({ kind: 'ndi', ref: 'AYLMO (td_out_windows)' })
+        expect(document.mappingState.surfaces[0].source).toEqual({ kind: 'ndi', ref: 'MAIN-DESK (td_out_windows)' })
         expect(normalizeMappingSurface(document.mappingState.surfaces[0]).source)
-            .toEqual({ kind: 'ndi', ref: 'AYLMO (td_out_windows)' })
+            .toEqual({ kind: 'ndi', ref: 'MAIN-DESK (td_out_windows)' })
     })
 
     it('is LOST on a build that predates the kind — the mixed-version trap, stated', () => {
@@ -335,8 +335,8 @@ describe('what a new surface is born showing', () => {
         //
         // It is also why the dim identification card was added as a REF and
         // not a kind (see above): an unknown ref comes back byte-identical.
-        expect(normalizeMappingSurface({ id: 'a', source: { kind: 'ndi-2', ref: 'AYLMO (td_out_windows)' } }).source)
-            .toEqual({ kind: 'test', ref: 'AYLMO (td_out_windows)' })
+        expect(normalizeMappingSurface({ id: 'a', source: { kind: 'ndi-2', ref: 'MAIN-DESK (td_out_windows)' } }).source)
+            .toEqual({ kind: 'test', ref: 'MAIN-DESK (td_out_windows)' })
     })
 
     it('keeps the grid an explicit choice that round-trips untouched', () => {

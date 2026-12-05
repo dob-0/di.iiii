@@ -1,6 +1,6 @@
 // @vitest-environment node
 //
-// THE BRIDLE LIMIT GUARD (cap review, PONYO audit 2026-10-01).
+// THE BRIDLE LIMIT GUARD (cap review, SHOW-LAPTOP audit 2026-10-01).
 //
 // A crane-hung MOXIR pick is a two-leg bridle from the bridge's girders to an apex over the truss.
 // `bridle.max_included_deg` (120, H. Donovan, Entertainment Rigging 2002: at 120 deg each leg carries

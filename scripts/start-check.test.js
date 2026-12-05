@@ -135,7 +135,7 @@ describe('checkCode', () => {
     expect(result.behindOriginDev).toBe(12)
   })
 
-  // 2026-10-02: the push gate enriched all 204 worktrees on aylmo (a git
+  // 2026-10-02: the push gate enriched all 204 worktrees on main-desk (a git
   // status + merge checks each) and held the CPU at 95-100 °C per push.
   it('asks repo-state about this checkout only', () => {
     runWith({
@@ -246,13 +246,13 @@ describe('checkSpaces', () => {
         assets: [{ id: assetId, name: 'dilijan.jpg', mimeType: 'image/jpeg' }]
       }
     })
-    listSpaces.mockResolvedValue(['hosq'])
+    listSpaces.mockResolvedValue(['camp'])
     listProjectMetas.mockImplementation(versionsDiffer)
     call.mockImplementation(async (tier, pathname) => pathname === '/api/trash'
       ? okJson({ projects: [] })
       : okJson(doc(onDev(tier) ? 'c2bd637bdev' : 'a91f00local')))
     try {
-      const result = await checkSpaces({ spaceFilter: 'hosq' })
+      const result = await checkSpaces({ spaceFilter: 'camp' })
       expect(result.notLatest).toBe(false)
       expect(result.projects).toEqual([])
     } finally {

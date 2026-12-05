@@ -129,22 +129,22 @@ const DENIED = 'Denied. Nothing was signed in.'
 
 describe('/device — connected machines', () => {
     it('says connect in its heading and lists each machine with its spaces', async () => {
-        route(MACHINES, () => reply(200, { machines: [{ id: 'ab12cd34', name: 'studio-mac', since: '2026-11-22', spaces: [{ id: 'main', label: 'Main' }, { id: 'x', label: 'Hay' }] }] }))
+        route(MACHINES, () => reply(200, { machines: [{ id: 'ab12cd34', name: 'studio-laptop', since: '2026-11-22', spaces: [{ id: 'main', label: 'Main' }, { id: 'x', label: 'Hay' }] }] }))
         render(<DeviceLoginPage />)
         expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('connect a machine')
-        expect(await screen.findByText('studio-mac')).toBeTruthy()
+        expect(await screen.findByText('studio-laptop')).toBeTruthy()
         expect(screen.getByText(/2 spaces: Main, Hay/)).toBeTruthy()
     })
 
     it('Disconnect asks once, then ends that machine only', async () => {
-        route(MACHINES, () => reply(200, { machines: [{ id: 'ab12cd34', name: 'studio-mac', since: '2026-11-22', spaces: [] }] }))
+        route(MACHINES, () => reply(200, { machines: [{ id: 'ab12cd34', name: 'studio-laptop', since: '2026-11-22', spaces: [] }] }))
         route('DELETE /api/auth/connect/machines/ab12cd34', () => reply(200, { disconnected: 2 }))
         const user = userEvent.setup()
         render(<DeviceLoginPage />)
-        await user.click(await screen.findByRole('button', { name: 'Disconnect studio-mac' }))
+        await user.click(await screen.findByRole('button', { name: 'Disconnect studio-laptop' }))
         expect(calls('DELETE /api/auth/connect/machines/ab12cd34')).toHaveLength(0)
-        await user.click(screen.getByRole('button', { name: 'Yes, disconnect studio-mac' }))
-        expect(await screen.findByText(/Disconnected studio-mac. Its work was not touched./)).toBeTruthy()
+        await user.click(screen.getByRole('button', { name: 'Yes, disconnect studio-laptop' }))
+        expect(await screen.findByText(/Disconnected studio-laptop. Its work was not touched./)).toBeTruthy()
         expect(calls('DELETE /api/auth/connect/machines/ab12cd34')).toHaveLength(1)
     })
 
