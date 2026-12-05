@@ -28,3 +28,10 @@
   it is now written after mount. The picture check measures wire labels against wires, cards and each other.
 - OPEN: "live" needs a runner that writes the wire state (none yet, so a wire says "starting · waiting for <machine>");
   arrangement names exist only once they hold a wire; the 360 camera and TV wires come next, by his word; fresh review; a wire between two far machines can run under a card between them (no routing around cards yet).
+
+## 2026-12-06, fixes after the fresh review
+Done: unknown kinds drawn under "Other"; a kind add-on's "How to find it" is a rule checked against what machines list;
+"By address" says no machine looks for it yet; wires read "saved · not running yet"; one elected page writes the machines;
+installation menu only on an installation or empty canvas; per-document kinds; long cards fold; wires go round cards;
+demo things in pictures. OPEN: a machine probing an address; a runner for live wires; phone sheet "nothing" for a wired
+thing; the dev SCRATCH badge over the phone sheet; machine-made kinds can only be "out"/data (no side hint from the machine).
