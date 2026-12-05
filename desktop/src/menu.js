@@ -24,7 +24,7 @@ const buildMenuTemplate = ({ isMac, onForgetMedia, actions = null }) => {
                 { type: 'separator' },
                 actions && !isMac
                     ? { label: 'Quit', accelerator: 'Ctrl+Q', click: act('quit') }
-                    : isMac ? { role: 'close' } : { role: 'quit' }
+                    : isMac ? (actions ? { role: 'close', accelerator: 'Cmd+Shift+W' } : { role: 'close' }) : { role: 'quit' }
             ]
         },
         { role: 'editMenu' },

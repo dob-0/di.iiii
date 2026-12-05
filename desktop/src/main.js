@@ -120,7 +120,7 @@ if (cdpRefusal) {
 
         protocol.registerSchemesAsPrivileged([
             { scheme: OFFLINE_SCHEME, privileges: { standard: true, secure: true } },
-            { scheme: APP_SCHEME, privileges: { standard: true, secure: true } }
+            ...(plain ? [] : [{ scheme: APP_SCHEME, privileges: { standard: true, secure: true } }])
         ])
 
         app.whenReady().then(() => {
@@ -128,7 +128,7 @@ if (cdpRefusal) {
                 const { status, type, body } = serveOffline(request.url, (name) => fs.readFileSync(path.join(__dirname, name)))
                 return new Response(body, { status, headers: { 'content-type': type } })
             })
-            protocol.handle(APP_SCHEME, (request) => {
+            if (!plain) protocol.handle(APP_SCHEME, (request) => {
                 const { status, type, body, headers } = serveApp(request.url, (name) => fs.readFileSync(path.join(__dirname, 'chrome', name)))
                 return new Response(body, { status, headers: { ...headers, 'content-type': type } })
             })

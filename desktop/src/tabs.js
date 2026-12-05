@@ -89,7 +89,7 @@ const keyAction = (input, isMac = false) => {
 }
 
 // What a locked live desk refuses: everything that would leave, reload or close it.
-const LOCKED_REFUSES = Object.freeze(['reload', 'back', 'forward', 'closeTab', 'quit', 'navigate'])
+const LOCKED_REFUSES = Object.freeze(['reload', 'back', 'forward', 'closeTab', 'quit', 'navigate', 'focusAddress'])
 
 const createTabs = ({ mainOrigin, homeUrl }) => {
     let nextId = 1

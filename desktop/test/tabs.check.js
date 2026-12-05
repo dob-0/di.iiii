@@ -49,6 +49,9 @@ test('--plain and DI_DESKTOP_PLAIN=1 give the plain window; the default is the t
     assert.equal(p.resolvePlain([], { DI_DESKTOP_PLAIN: '1' }), true)
     assert.equal(p.resolvePlain([], { DI_DESKTOP_PLAIN: '0' }), false)
     assert.equal(p.resolveTarget(['--plain', '--local'], {}).origin, LOCAL, '--plain does not change the address')
+    const plainLocal = p.resolveTarget(['--plain', '--local'], {}).allowed
+    assert.equal(plainLocal.copies, null, '--plain trusts its own address only, as before')
+    assert.equal(p.isAllowedUrl('http://tree.diiii.localhost/', plainLocal), false)
 })
 
 test('copy: <tree>.diiii.localhost next to a local di, dev.diiii.xyz next to local or prod; your di is never a copy', () => {
@@ -160,6 +163,7 @@ test('lock: the live desk refuses reload, back, forward, close, quit and the add
     m.navigated(desk, `${LOCAL}/light/`, { canBack: true, canForward: true })
     for (const action of t.LOCKED_REFUSES) assert.equal(m.allows(action, desk), false, action)
     assert.equal(m.allows('toggleBar', desk), true, 'folding the toolbar is not refused')
+    assert.equal(m.allows('focusAddress', desk), false, 'the address key takes no focus on the locked desk')
     assert.equal(m.allows('newTab', desk), true)
     assert.equal(m.close(desk), false)
     const view = m.view().open
@@ -236,4 +240,19 @@ test('menu of the di window: its items go through the tab actions; the plain men
     assert.ok(plain.some((i) => i.role === 'reload'))
     assert.ok(plain.some((i) => i.role === 'quit'))
     assert.equal(plain.some((i) => i.label === 'New tab'), false)
+})
+
+test('window.open in the di window: a plain new tab becomes a tab; pop-outs and outputs stay windows', () => {
+    const h = require('../src/handlers')
+    let handler
+    const opened = []
+    const contents = { on: () => {}, setWindowOpenHandler: (f) => { handler = f } }
+    const { allowed } = p.resolveTarget([], {})
+    h.attachNavigationGuards(contents, { allowed, openExternal: () => {}, openTab: (u) => opened.push(u) })
+    const di = 'https://diiii.xyz/x'
+    assert.deepEqual(handler({ url: di, disposition: 'foreground-tab', frameName: '', features: '' }), { action: 'deny' })
+    assert.deepEqual(opened, [di])
+    assert.deepEqual(handler({ url: di, disposition: 'new-window', frameName: '', features: 'width=800,height=600' }), { action: 'allow' }, 'pop-out')
+    assert.deepEqual(handler({ url: di, disposition: 'foreground-tab', frameName: 'di-output-1', features: '' }), { action: 'allow' }, 'named output')
+    assert.equal(opened.length, 1)
 })

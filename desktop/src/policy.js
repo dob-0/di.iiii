@@ -75,7 +75,7 @@ const resolveTarget = (argv = [], env = {}) => {
     // or local, dev and local are trusted only when that is the target. One
     // family more, and only on your own machine: a local di (diiii.localhost)
     // also trusts its dev copies, <tree>.diiii.localhost, so they open as tabs.
-    const allowed = createAllowList(origin)
+    const allowed = resolvePlain(argv, env) ? createAllowList(origin, { copies: false }) : createAllowList(origin)
     return { url: parsed.href, origin, channel, allowed }
 }
 
@@ -100,9 +100,9 @@ const localCopyName = (value, mainOrigin) => {
 // The set of trusted origins, as one object with .has(origin): the target's own
 // origin, plus its dev copies when the target is a local di. `size` counts the
 // exact origins (always 1); `copies` names the family, or null.
-const createAllowList = (origin) => {
+const createAllowList = (origin, { copies = true } = {}) => {
     const main = parseWebUrl(origin)
-    const family = main && isLocalMain(main)
+    const family = copies && main && isLocalMain(main)
     return Object.freeze({
         size: 1,
         copies: family ? `http://*.${LOCAL_HOST}${main.port ? `:${main.port}` : ''}` : null,
