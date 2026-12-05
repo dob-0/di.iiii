@@ -201,10 +201,14 @@ if (cdpRefusal) {
             // Show mode neither reads nor writes the tabs of last time.
             keeper = createSessionKeeper({ file: sessionFile, enabled: !showMode.show, snapshot: () => diWindows.filter((w) => !w.win.isDestroyed()).map((w) => w.snapshot()) })
 
+        // The other Esc rule (escRule.js), for the test of both settings: an
+        // unpacked app only, DI_DESKTOP_TEST_ESC_TAP=1. The shipped rule is the constant.
+        const escTapLeaves = !app.isPackaged && process.env.DI_DESKTOP_TEST_ESC_TAP === '1' ? true : undefined
             const makeWindow = (start) => {
                 const w = createDiWindow({
                     electron,
                     target,
+                    escTapLeaves,
                     toolbarUrl: TOOLBAR_URL,
                     preload: path.join(__dirname, 'chrome', 'preload.js'),
                     openExternalGate: gate,

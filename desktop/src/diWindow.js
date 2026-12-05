@@ -24,6 +24,7 @@ const { isAllowedUrl, canOpenExternal } = require('./policy')
 const { createCrashRetry, CRASH_DELAYS_MS } = require('./crashRetry')
 const { stepZoom, zoomLabel } = require('./zoom')
 const { QUIT_AGAIN_MS } = require('./quitGuard')
+const { ESC_TAP_LEAVES_FULL_SCREEN, ESC_HOLD_MS, createEscTracker, escLeavesFullScreen } = require('./escRule')
 
 const BAR_HEIGHT = 64
 const FOLDED_HEIGHT = 3
@@ -32,8 +33,6 @@ const EDGE_HEIGHT = 2
 // Show mode: the band of the short hint after a refused key.
 const HINT_HEIGHT = 48
 const HINT_MS = 3000
-// A held Esc (as in Chrome's "press and hold Esc") leaves full screen.
-const ESC_HOLD_MS = 1000
 const PAGE_PREFERENCES = Object.freeze({ contextIsolation: true, sandbox: true, nodeIntegration: false })
 // The world the app reads a copy's page tag in: not the page's own scripts' world.
 const READ_WORLD = 1001
@@ -42,7 +41,7 @@ const READ_MODE = "(() => { const chip = document.querySelector('.tree-chip[data
 const createDiWindow = ({
     electron, target, toolbarUrl, preload, openExternalGate, showOffline, guard,
     zoomStore = null, crashDelays = CRASH_DELAYS_MS, isMac = process.platform === 'darwin',
-    start = {}, screensOf = () => [], displayOf = () => null,
+    start = {}, escTapLeaves = ESC_TAP_LEAVES_FULL_SCREEN, screensOf = () => [], displayOf = () => null,
     onMoveTab = () => {}, onChange = () => {}, onClosing = () => {}, onClosed = () => {}
 }) => {
     const { BaseWindow, WebContentsView, ipcMain } = electron
@@ -60,7 +59,7 @@ const createDiWindow = ({
     let show = Boolean(start.show)
     let hint = null
     let hintTimer = null
-    let escDownAt = null
+    const esc = createEscTracker()
 
     const bounds = start.bounds || { width: 1440, height: 900 }
     const win = new BaseWindow({
@@ -278,28 +277,15 @@ const createDiWindow = ({
         }
     }
 
-    // Esc in full screen. The di pages use Esc for their own things (98 files
-    // of src/: closing a dialog, a list, a selection, the perform windows,
-    // the Light desk), so a tap of Esc stays the page's. It leaves full
-    // screen when the person is at the bar (revealed), or when held 1 s, as in
-    // Chrome; never on the live desk (/light), never in the page's own full
-    // screen (Chromium's Esc ends that), never in show mode.
-    const escLeaves = (input) => {
-        if (!appFull || show || htmlFull() || model.isLive()) return false
-        if (revealed) return true
-        return Boolean(input.isAutoRepeat) && escDownAt !== null && Date.now() - escDownAt >= ESC_HOLD_MS
-    }
+    // Esc in full screen: the rule and its one switch are in escRule.js.
     const onPageKey = (event, input) => {
-        if (input.key === 'Escape') {
-            if (input.type === 'keyUp') escDownAt = null
-            else if (!input.isAutoRepeat) escDownAt = Date.now()
-        }
+        const heldMs = esc.feed(input)
         const action = keyAction(input, isMac)
         if (!action) return
         if (action === 'escape') {
-            if (!escLeaves(input)) return
+            if (!escLeavesFullScreen({ appFull, show, htmlFull: htmlFull(), live: model.isLive(), revealed, heldMs, tapLeaves: escTapLeaves })) return
             event.preventDefault()
-            escDownAt = null
+            esc.reset()
             setFull(false)
             return
         }

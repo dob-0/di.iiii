@@ -45,6 +45,8 @@ const views = (app, winId = 0) => app.evaluate(({ BaseWindow }, id) => {
     const kids = w.contentView.children
     const bar = kids.find((v) => v.webContents.getURL().startsWith('di-app:'))
     const page = kids.find((v) => v.getVisible() && !v.webContents.getURL().startsWith('di-app:'))
+    // a new window whose toolbar page has no URL yet: null, the caller waits
+    if (!bar) return null
     return {
         id: w.id,
         full: w.isFullScreen(),
@@ -213,7 +215,9 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                             await key(app, 'Escape')
                             assert.ok(await S.waitFor(async () => !(await views(app)).full), 'Esc at the revealed bar: out of full screen')
                             assert.equal(await inPage(app, 'window.__esc'), escBefore, 'that Esc was the window\'s')
-                            // A tap of Esc with the bar away is the page's.
+                            // A tap of Esc with the bar away is the page's. The pointer leaves
+                            // the top edge first (there, full screen shows the bar at once).
+                            await pointer(app, 'mouseLeave', Math.round(w / 2), 200)
                             await key(app, 'F11')
                             assert.ok(await S.waitFor(async () => (await views(app)).full && (await views(app)).bar.height === 2))
                             await key(app, 'Escape')
@@ -333,7 +337,7 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                     await bar.locator('#sub .mi', { has: bar.locator('.t', { hasText: /^HDMI-A-1$/ }) }).click()
                     assert.ok(await S.waitFor(async () => (await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().length)) === 2), 'a di window on HDMI-A-1')
                     const second = await app.evaluate(({ BaseWindow }, firstId) => BaseWindow.getAllWindows().find((w) => w.id !== firstId).id, page.id)
-                    const there = await S.waitFor(async () => { const v = await views(app, second); return v.pageId === page.pageId ? v : null })
+                    const there = await S.waitFor(async () => { const v = await views(app, second); return v && v.pageId === page.pageId ? v : null })
                     assert.ok(there, 'the same page (same webContents) is in the new window')
                     tt.diagnostic(`moved: window ${JSON.stringify(there.bounds)}`)
                     assert.ok(there.bounds.x >= 1536 && there.bounds.x + there.bounds.width <= 2400 && there.bounds.y >= 0 && there.bounds.y + there.bounds.height <= 1536, 'inside HDMI-A-1')
@@ -386,6 +390,13 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                     assert.equal(after.bar.height, 48, 'only the hint band, over the page')
                     assert.equal(after.page.y, 0)
                     await fit(bar, `r3 show-hint ${name} ${w}x${h}@${scale}`, tt)
+                    await bar.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+                    const hintAlpha = await barAlpha(app)
+                    tt.diagnostic(`show hint band: ${hintAlpha.pixels} pixels, ${hintAlpha.opaque} drawn`)
+                    assert.ok(hintAlpha.opaque > 0, 'the hint is painted in the toolbar view')
+                    // the hint lasts 3 s from the last refused key: one more, then the picture at once
+                    await key(app, 'R', ['control'])
+                    await S.sleep(200)
                     await shot(app, 'show-hint', size, scale)
                     assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 2, 5000), 'the hint goes after 3 s')
                     // Quit and close ask (answered "keep" here); the window stays.
@@ -492,6 +503,29 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                 if (args[0] === '--show') assert.equal(fs.readFileSync(file, 'utf8'), kept, 'show mode left the file as it was')
             }
             fs.rmSync(dataDir, { recursive: true, force: true })
+        })
+
+        await t.test('the other Esc rule (DI_DESKTOP_TEST_ESC_TAP=1): a tap leaves full screen, never on the live desk', async () => {
+            const di = await S.launch(home, { DI_DESKTOP_TEST_ESC_TAP: '1' }, [], { scale: 1.25, proxyPort: port })
+            runs.push(di)
+            const { app, bar } = di
+            assert.ok(await S.waitFor(async () => (await bar.textContent('#u')).includes('diiii.localhost')))
+            await S.setSize(app, 1536, 864)
+            await key(app, 'F11')
+            assert.ok(await S.waitFor(async () => { const v = await views(app); return v.full && v.bar.height === 2 }), 'F11: full screen, bar away')
+            const before = await inPage(app, 'window.__esc')
+            await key(app, 'Escape')
+            assert.ok(await S.waitFor(async () => !(await views(app)).full), 'a tap of Esc left full screen')
+            assert.equal(await inPage(app, 'window.__esc'), before, 'that Esc was the window\'s')
+            await openTab(bar, '/light/', 'Light')
+            await key(app, 'F11')
+            assert.ok(await S.waitFor(async () => (await views(app)).full), 'the live desk in full screen')
+            const desk = await inPage(app, 'window.__esc')
+            await key(app, 'Escape')
+            await S.sleep(500)
+            assert.equal((await views(app)).full, true, 'the live desk keeps its Esc with this setting too')
+            assert.equal(await inPage(app, 'window.__esc'), desk + 1, 'the desk got its Esc')
+            await S.closeApp(app)
         })
 
         await t.test('r3 pictures: every picture is its own', { skip: !S.SHOTS }, () => {
