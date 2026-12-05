@@ -141,6 +141,14 @@ describe('launcher argv, Ungoogled mode: its own app id and its own profile', ()
         expect(lines[2]).toContain(`flatpak run ${UNGOOGLED} --user-data-dir=/home/x/.local/state/di/out-profile-ungoogled_chromium --remote-debugging-port=9224 --no-first-run --hide-crash-restore-bubble --app=`)
         expect(lines[3]).toContain(`flatpak run ${UNGOOGLED} --user-data-dir=/home/x/.local/state/di/out-profile-ungoogled_chromium `)
     })
+    it('stage-open.sh with no --space/--project refuses with one plain line and status 2 (no made-up default)', () => {
+        for (const args of [[], ['--space', 'venue-b'], ['--project', 'venue-b-screen']]) {
+            const r = stageDry({}, args)
+            expect(r.status).toBe(2)
+            expect(r.out).toBe('')
+            expect(r.err).toMatch(/^stage-open: --space and --project are required[^\n]*$/)
+        }
+    })
     it('stage-open.sh refuses an unknown value with one line and status 2', () => {
         const r = stageDry({ DI_BROWSER_APP: 'firefox' })
         expect(r.status).toBe(2)
@@ -155,8 +163,8 @@ describe('no launcher still names the Chromium app directly', () => {
     })
 })
 
-function stageDry(env) {
-    const r = spawnSync('bash', [path.join(scripts, 'show/stage-open.sh'), '--dry-run'], {
+function stageDry(env, args = ['--space', 'venue-b', '--project', 'venue-b-screen']) {
+    const r = spawnSync('bash', [path.join(scripts, 'show/stage-open.sh'), ...args, '--dry-run'], {
         env: { PATH: process.env.PATH, HOME: '/home/x', ...env }, encoding: 'utf8',
     })
     return { out: r.stdout.trim(), err: r.stderr.trim(), status: r.status }
@@ -205,7 +213,7 @@ describe('stage-open.sh started through a symlink', () => {
         const dir = tmp()
         const link = path.join(dir, 'stage-open')
         fs.symlinkSync(path.join(scripts, 'show/stage-open.sh'), link)
-        const r = spawnSync('bash', [link, '--dry-run'], { env: { PATH: process.env.PATH, HOME: '/home/x' }, encoding: 'utf8' })
+        const r = spawnSync('bash', [link, '--space', 'venue-b', '--project', 'venue-b-screen', '--dry-run'], { env: { PATH: process.env.PATH, HOME: '/home/x' }, encoding: 'utf8' })
         expect(r.stderr).not.toMatch(/No such file/)
         expect(r.status).toBe(0)
     })

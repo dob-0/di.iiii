@@ -2,15 +2,19 @@
 // For every public project: page errors, console errors, failed loads (>= 400), every link on the page and every door in
 // its scene, each followed to say whether it lands (a /space/project path must name a project that exists and is public),
 // and a picture on a wide screen and on a phone. A link that names the space by its old id (not its address) is flagged. One page open at a time; ends on about:blank.
-//   BASE=https://dev.diiii.xyz SPACE=sample-camp OUT=dir di-test-browser run scripts/space/sweep-space.cjs
-// BASE is the site, API the server (default BASE + /serverXR), SPACE the address. Writes OUT/report.json and OUT/<project>-{wide,phone}.png.
+//   BASE=https://dev.diiii.xyz SPACE=<space> OUT=dir di-test-browser run scripts/space/sweep-space.cjs
+// BASE is the site, API the server (default BASE + /serverXR), SPACE the address (required: no default space). Writes OUT/report.json and OUT/<project>-{wide,phone}.png.
 const fs = require('node:fs')
 const path = require('node:path')
+if (!process.env.SPACE) {
+  console.error('sweep-space: SPACE is required (the address of the space to sweep, e.g. SPACE=<space>); there is no default space')
+  process.exit(2)
+}
 const { chromium } = require(path.join(__dirname, '..', '..', 'node_modules', 'playwright'))
 
 const BASE = (process.env.BASE || 'https://dev.diiii.xyz').replace(/\/$/, '')
 const API = (process.env.API || `${BASE}/serverXR`).replace(/\/$/, '')
-const SPACE = process.env.SPACE || 'sample-camp'
+const SPACE = process.env.SPACE
 const OUT = process.env.OUT || path.join(process.cwd(), 'sweep')
 const SETTLE = Number(process.env.SETTLE_MS || 9000)
 const WIDE = { width: 1440, height: 900 }
