@@ -124,6 +124,7 @@ import { RAW_NARROW_VIEWPORT, RAW_WINDOW_MINIMIZED_HEIGHT, RAW_WINDOW_PADDING, c
 import { CARD_WIDTH, cardHeight, getCardBox } from '../utils/cardGeometry.js'
 import { settleCardStacks } from '../utils/cardStacks.js'
 import { placeNewCard } from '../utils/cardPlacement.js'
+import { pushBelowOpenFolds } from '../utils/foldPush.js'
 import { isPaletteSummons, readChosenZen, resolveZenPreference, writeZenPreference, liftAutoZen, isAutoZen } from '../utils/zenMode.js'
 import {
     clearLocalWorkspaceDocument,
@@ -609,9 +610,18 @@ export default function RawEditor({
                 wired.get(nodeId).add(portId)
             }
         }
-        return nodes
-            .filter((node) => (node.parentId || null) === currentScopeId)
-            .map((node) => foldThings(node, wired.get(node.id), { open: openCards.has(node.id), lookedAt }))
+        const inScope = nodes.filter((node) => (node.parentId || null) === currentScopeId)
+        const drawn = inScope.map((node) => foldThings(node, wired.get(node.id), { open: openCards.has(node.id), lookedAt }))
+        // An opened fold pushes the cards under it down, drawn only (round 3c of #1430).
+        if (!openCards.size) return drawn
+        const stored = new Map(inScope.map((node) => [node.id, node]))
+        return pushBelowOpenFolds(drawn, (card) => ({
+            width: getCardBox(card).width,
+            height: cardHeight(card, nodes),
+            storedHeight: openCards.has(card.id)
+                ? cardHeight(foldThings(stored.get(card.id), wired.get(card.id), { open: false, lookedAt }), nodes)
+                : undefined
+        }))
     }, [nodes, currentScopeId, document.edges, openCards, lookedAt])
     // Edges are scoped along with nodes — an edge whose endpoints aren't both
     // in the current scope's card set has no business rendering here.

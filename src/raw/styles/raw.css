@@ -6161,11 +6161,21 @@
     flex: 0 0 auto;
     max-width: 100%;
     font-size: 13px;
-    line-height: 15px;
+    line-height: 14px;
 }
+/* 5 px above and below (the shared head has 7): the kind line (14) and the
+   name (17) fit its 44 px whole. */
+.raw-graph-node-card.is-installation .raw-graph-node-header {
+    padding-top: 5px;
+    padding-bottom: 5px;
+}
+/* The name keeps its whole line: shrunk by the column head it lost the foot
+   of its g and y ("Light wall" read "Liaht wall", round 3c of #1430). */
 .raw-graph-node-card.is-installation .raw-graph-node-label {
+    flex: 0 0 auto;
     max-width: 100%;
     font-size: 14px;
+    line-height: 17px;
 }
 
 /* The installation's intro line, top left of the canvas (a fit keeps its band free). */

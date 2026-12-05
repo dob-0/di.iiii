@@ -18,8 +18,11 @@ export const JOINED_FOR_MS = 15 * 60 * 1000
 
 // The line at the top of an installation canvas (the approved design's intro).
 export const INSTALLATION_INTRO = 'Every machine that runs di is a node with everything it has. Plug something in and it appears; start di on another machine and its node appears. Wire any thing to any thing that fits.'
-// The band a fit leaves free for it, in screen px (three 18 px lines + air).
-export const INTRO_INSET = 76
+// The band a fit leaves free for it, in screen px: the intro ends at 8 + three
+// 18 px lines = 62, and the fit adds its own 24 px pad (openingView.js
+// OPENING_PAD), so 54 starts the cards 16 px under the text. It was 76: 38 px
+// of empty band, and the laptop fit at 97 % (11.8 px text, round 3c of #1430).
+export const INTRO_INSET = 54
 export const isInstallationNode = (node) => INSTALLATION_TYPES.has(node?.typeId)
 // Cards drawn as an installation card (rows under headings, the pink eyebrow):
 // the installation's own nodes and a kind add-on.

@@ -256,6 +256,12 @@ const measureFit = (page) => page.evaluate(() => {
             if (px < textPx) { textPx = px; textWhat = node.textContent.trim().slice(0, 30) }
         }
     }
+    // A card's name is never cut at its foot (round 3c of #1430: "Light wall"
+    // read "Liaht wall"): its box holds its whole line.
+    for (const el of document.querySelectorAll('.raw-graph-node-card .raw-graph-node-label')) {
+        const r = el.getBoundingClientRect()
+        if (r.width && onScreen(r) && el.scrollHeight > el.clientHeight + 1) problems.push(`name cut at its foot: ${el.textContent.trim().slice(0, 30)}`)
+    }
     // The dev copy's SCRATCH badge never covers content (review of #1430, N9).
     const badge = document.querySelector('.tree-chip:not(.tree-chip--inline)')?.getBoundingClientRect()
     if (badge?.width) {
@@ -416,12 +422,31 @@ const run = async () => {
         if (!(await foldRow.count())) fail('Machine A\'s long list did not fold')
         const foldText = (await foldRow.textContent()).trim()
         const foldedRows = await selfCard.locator('.raw-install-thing').count()
+        // A card stacked 60 under the folded Machine A: opening the fold pushes it
+        // down (drawn only), folding again puts it back (round 3c of #1430).
+        const before = await get(`/api/projects/${projectId}/document`)
+        const nodesBefore = before.document?.nodes || before.snapshot?.nodes || before.nodes || []
+        const idA = await selfCard.getAttribute('data-card-id')
+        const nodeA = nodesBefore.find((node) => node.id === idA) || fail('Machine A is not in the stored project')
+        const boxA = await selfCard.boundingBox()
+        const zoomA = boxA.width / (nodeA.values?.cardSize?.w || 300)
+        await post(`/api/projects/${projectId}/ops`, { baseVersion: Number(before.version ?? 0), ops: [{ type: 'createNode', payload: { node: { id: 'fold-check', typeId: 'top.level', label: 'Fold check', graphX: nodeA.graphX, graphY: Math.round((nodeA.graphY ?? 0) + boxA.height / zoomA + 60), values: {} } } }] })
+        const under = page.locator('[data-card-id="fold-check"]')
+        await until('the card under Machine A never appeared', async () => (await under.count()) === 1, 20000)
+        const underTop = (await under.boundingBox()).y
         await foldRow.click()
         await until('"N more" did not open the card', async () => (await selfCard.locator('.raw-install-thing').count()) > foldedRows)
         const openRows = await selfCard.locator('.raw-install-thing').count()
+        const openA = await selfCard.boundingBox()
+        const pushed = await under.boundingBox()
+        if (pushed.y < openA.y + openA.height) fail(`the open fold covers the card under it (card top ${Math.round(pushed.y)} < fold bottom ${Math.round(openA.y + openA.height)})`)
         await selfCard.locator('[data-fold-row]').click()
         await until('"show fewer" did not fold the card', async () => (await selfCard.locator('.raw-install-thing').count()) === foldedRows)
-        ok(`Machine A folds: ${foldedRows} rows with "${foldText}", ${openRows} open, folded again`)
+        await until('the card under Machine A did not go back', async () => Math.abs((await under.boundingBox()).y - underTop) < 1)
+        ok(`Machine A folds: ${foldedRows} rows with "${foldText}", ${openRows} open, folded again; the card under it moved ${Math.round(pushed.y - underTop)} px down while open (fold bottom ${Math.round(openA.y + openA.height)}, card top ${Math.round(pushed.y)}) and back`)
+        const afterFold = await get(`/api/projects/${projectId}/document`)
+        await post(`/api/projects/${projectId}/ops`, { baseVersion: Number(afterFold.version ?? 0), ops: [{ type: 'deleteNode', payload: { nodeId: 'fold-check' } }] })
+        await until('the card under Machine A was not taken away', async () => (await under.count()) === 0, 20000)
 
         // 7. A machine's camera into a di visual node: a Level operator ("Camera effects"),
         // set in the column under Machine B (its geometry from the stored project).
