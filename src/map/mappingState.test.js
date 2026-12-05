@@ -107,10 +107,10 @@ describe('mapping ops', () => {
     })
 
     it('undoes a surface patch', () => {
-        const doc = applyProjectOps(withSurfaces(['a']), [{ type: 'setMappingSurface', payload: { surfaceId: 'a', patch: { name: 'ԳՈՌ' } } }])
+        const doc = applyProjectOps(withSurfaces(['a']), [{ type: 'setMappingSurface', payload: { surfaceId: 'a', patch: { name: 'ԱՆՈՒՆ' } } }])
         const ops = [{ type: 'setMappingSurface', payload: { surfaceId: 'a', patch: { name: 'wrong', opacity: 0.2 } } }]
         const restored = applyProjectOps(applyProjectOps(doc, ops), invertProjectOps(doc, ops))
-        expect(restored.mappingState.surfaces[0].name).toBe('ԳՈՌ')
+        expect(restored.mappingState.surfaces[0].name).toBe('ԱՆՈՒՆ')
         expect(restored.mappingState.surfaces[0].opacity).toBe(1)
     })
 

@@ -72,13 +72,13 @@ describe('clicking a portal still enters it', () => {
     })
 
     it('routes to the project the reference names', () => {
-        const { container } = render(<PortalObject entity={gateway({ spaceId: 'dilijan', projectId: 'room-3' })} />)
+        const { container } = render(<PortalObject entity={gateway({ spaceId: 'camp', projectId: 'room-3' })} />)
         container.querySelector('mesh').click()
         expect(navigate).toHaveBeenCalledWith('/dilijan/room-3')
     })
 
     it('routes to the space when no project is named', () => {
-        const { container } = render(<PortalObject entity={gateway({ spaceId: 'dilijan', projectId: '' })} />)
+        const { container } = render(<PortalObject entity={gateway({ spaceId: 'camp', projectId: '' })} />)
         container.querySelector('mesh').click()
         expect(navigate).toHaveBeenCalledWith('/dilijan')
     })
@@ -93,7 +93,7 @@ describe('clicking a portal still enters it', () => {
     // stays selectable and movable instead of teleporting its author away.
     it('is inert inside the Studio editor', () => {
         window.history.replaceState(null, '', '/studio/dilijan')
-        const { container } = render(<PortalObject entity={gateway({ spaceId: 'dilijan', projectId: 'room-3' })} />)
+        const { container } = render(<PortalObject entity={gateway({ spaceId: 'camp', projectId: 'room-3' })} />)
         container.querySelector('mesh').click()
         expect(navigate).not.toHaveBeenCalled()
     })

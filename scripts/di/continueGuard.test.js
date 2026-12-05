@@ -23,7 +23,7 @@ describe('stemOf / sameStem', () => {
     it('matches one place under its decorations, and not unrelated names', () => {
         expect(sameStem('sample-hall', 'sample-hall-3d')).toBe(true)
         expect(sameStem('Sample Hall', 'sample-hall-v2')).toBe(true)
-        expect(sameStem('moxir', 'dilijan')).toBe(false)
+        expect(sameStem('moxir', 'camp')).toBe(false)
         expect(sameStem('v2', 'v3')).toBe(false)
     })
     it('allows one typo only in long stems', () => {
@@ -83,7 +83,7 @@ describe('the packed layout (<version>/cli beside <version>/shared)', () => {
     }
     const load = (root) => spawnSync(process.execPath, ['--input-type=module', '-e',
         `import(${JSON.stringify(pathToFileURL(path.join(root, 'cli', 'continueGuard.mjs')).href)})`
-        + '.then((m) => console.log(JSON.stringify([m.sameStem("sample-hall", "sample-hall-3d"), m.sameStem("moxir", "dilijan")])))'],
+        + '.then((m) => console.log(JSON.stringify([m.sameStem("sample-hall", "sample-hall-3d"), m.sameStem("moxir", "camp")])))'],
     { encoding: 'utf8' })
 
     it('finds shared/continueStem.cjs one level up, and applies the same rule', () => {

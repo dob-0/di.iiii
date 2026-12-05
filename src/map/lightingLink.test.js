@@ -232,7 +232,7 @@ describe('the picker in the cue editor', () => {
     it('offers what the desk can fire, looks and scenes both, with none first', async () => {
         vi.stubGlobal('fetch', vi.fn(async () => ok({
             looks: [{ id: 'lk-2', name: 'Ember wave', kind: 'colour', steps: 2 }],
-            scenes: [{ id: 'sc-7', name: 'ԳՈՌ warm', live: 3, missing: 0 }],
+            scenes: [{ id: 'sc-7', name: 'ԱՆՈՒՆ warm', live: 3, missing: 0 }],
         })))
         openEditor()
 
@@ -242,7 +242,7 @@ describe('the picker in the cue editor', () => {
         // The NAME is shown and the ID is what is stored: a renamed look has to stay
         // the same look. The kind travels in the value, because both are just ids.
         expect(options.some((o) => o.textContent.startsWith('Ember wave') && o.value === 'look:lk-2')).toBe(true)
-        expect(options.some((o) => o.textContent === 'ԳՈՌ warm' && o.value === 'scene:sc-7')).toBe(true)
+        expect(options.some((o) => o.textContent === 'ԱՆՈՒՆ warm' && o.value === 'scene:sc-7')).toBe(true)
         expect(picker.value).toBe('scene:sc-7')
     })
 

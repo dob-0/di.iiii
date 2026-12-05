@@ -151,7 +151,7 @@ describe('planAudit', () => {
         expect(audit.missing).toEqual([])
         expect(audit.extra).toEqual([])
         expect(audit.differs).toHaveLength(1)
-        expect(audit.differs[0]).toMatchObject({ spaceId: 'dilijan', projectId: 'welcome' })
+        expect(audit.differs[0]).toMatchObject({ spaceId: 'camp', projectId: 'welcome' })
         expect(audit.differs[0].source.entities).toBe(0)
         expect(audit.differs[0].destination.entities).toBe(265)
     })
@@ -221,7 +221,7 @@ describe('planAudit', () => {
 describe('planChanged', () => {
     const sig = (n) => documentSignature({ entities: Array.from({ length: n }, (_, i) => ({ id: `e${i}` })) })
     const audit = (differs, missing = []) => ({ missing, extra: [], differs, readdressed: [] })
-    const row = (projectId, a, b) => ({ spaceId: 'dilijan', projectId, source: sig(a), destination: sig(b) })
+    const row = (projectId, a, b) => ({ spaceId: 'camp', projectId, source: sig(a), destination: sig(b) })
 
     it('pushes what is missing and what only the source changed', () => {
         const r = row('welcome', 5, 3)
@@ -481,7 +481,7 @@ describe('an overwrite that removes media is counted, and refused without the ex
 describe('applySkip', () => {
     const plan = [
         { spaceId: 'br-id-ge', createSpace: false, projects: ['n2-seed', 'ops-board'] },
-        { spaceId: 'dilijan', createSpace: false, projects: ['camp', 'desk'] },
+        { spaceId: 'camp', createSpace: false, projects: ['camp', 'desk'] },
         { spaceId: 'aaa', createSpace: true, projects: ['name'] }
     ]
 

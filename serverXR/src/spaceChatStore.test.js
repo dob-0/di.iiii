@@ -92,10 +92,10 @@ describe('the pin', () => {
 
     it('is scoped to its room — two rooms hold two pins', () => {
         line('a')
-        appendMessage({ id: 'z', spaceId: 'dilijan', userId: 'u2', userName: 'Other', text: 'hello', ts: Date.now() })
+        appendMessage({ id: 'z', spaceId: 'camp', userId: 'u2', userName: 'Other', text: 'hello', ts: Date.now() })
         setPin('main', { messageId: 'a', pinnedBy: 'account-7' })
-        setPin('dilijan', { messageId: 'z', pinnedBy: 'account-9' })
+        setPin('camp', { messageId: 'z', pinnedBy: 'account-9' })
         expect(getPin('main').message.id).toBe('a')
-        expect(getPin('dilijan').message.id).toBe('z')
+        expect(getPin('camp').message.id).toBe('z')
     })
 })

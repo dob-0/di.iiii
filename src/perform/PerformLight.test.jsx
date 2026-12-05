@@ -39,7 +39,7 @@ const renderLight = (light, spaceId = 'moxir') => render(
 describe('lightRelation: why "Light desk is not open" can show for a project whose clock says up', () => {
     it('says which of four it is', () => {
         expect(lightRelation({ up: true, reachable: true, show: 'moxir' }, 'moxir')).toBe('own')
-        expect(lightRelation({ up: true, reachable: true, show: 'moxir' }, 'platina')).toBe('other')
+        expect(lightRelation({ up: true, reachable: true, show: 'moxir' }, 'venue-b')).toBe('other')
         expect(lightRelation({ up: false, reachable: true }, 'moxir')).toBe('closed')
         expect(lightRelation({ up: false, reachable: false }, 'moxir')).toBe('off')
         expect(lightRelation({ up: true, reachable: true }, 'moxir')).toBe('own')
@@ -63,7 +63,7 @@ describe('the light block', () => {
     })
 
     it('another space’s show: one calm line in four words, and the desk is never asked', async () => {
-        const { container } = renderLight({ up: true, reachable: true, show: 'moxir' }, 'platina')
+        const { container } = renderLight({ up: true, reachable: true, show: 'moxir' }, 'venue-b')
         expect(await screen.findByText('LIGHT: OTHER SHOW')).toBeTruthy()
         expect(container.querySelector('[data-light="other"]')).toBeTruthy()
         expect(gets).toEqual([])
@@ -81,7 +81,7 @@ describe('the light block', () => {
 
     it('a desk that answers 409 for this space is "other show", not an error', async () => {
         world.status = 409
-        renderLight({ up: true, reachable: true, show: 'platina' }, 'platina')
+        renderLight({ up: true, reachable: true, show: 'venue-b' }, 'venue-b')
         expect(await screen.findByText('LIGHT: OTHER SHOW')).toBeTruthy()
     })
 })

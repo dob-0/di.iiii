@@ -25,7 +25,7 @@ const back = (to) => `<a href="${to}" target="_top" onclick="event.preventDefaul
 const yardHtml = `<html><body>${back('/dilijan/worlds')}<script>fetch("https://di-studio.xyz/serverXR/api/projects/the-yard/assets/${H1}")</script></body></html>`
 const wallHtml = `<html><body>${back('/dilijan/worlds')}<script>fetch("https://staging.di-studio.xyz/serverXR/api/projects/elevation/assets/${H2}")</script></body></html>`
 const airHtml = '<html><body>air canvas</body></html>'
-const docOf = (html) => ({ version: 1, projectMeta: { spaceId: 'dilijan' }, nodes: [{ id: 'keep-me' }], presentationState: { mode: 'code', entryView: 'code', codeHtml: html } })
+const docOf = (html) => ({ version: 1, projectMeta: { spaceId: 'camp' }, nodes: [{ id: 'keep-me' }], presentationState: { mode: 'code', entryView: 'code', codeHtml: html } })
 
 // A fake serverXR: documents, assets, and the unidentified-program refusal.
 function fakeApi({ docs, assets = {}, lostPut = {} }) {
@@ -134,10 +134,10 @@ describe('repointAssets', () => {
 describe('relinkPortals (a scene\'s doors, N1248)', () => {
   const door = (id, r) => ({ id, type: 'portal', components: { reference: { mode: 'portal', label: id, ...r } } })
   it('repoints a door to a hidden project, with the part of the page, and leaves the rest alone', () => {
-    const ents = [door('a', { spaceId: 'dilijan', projectId: 'worlds' }), door('b', { spaceId: 'dilijan', projectId: 'the-yard' }), { id: 'c', type: 'box', components: {} }, door('d', { projectId: 'worlds', mode: 'embed' })]
-    const r = relinkPortals(ents, '/dilijan/worlds', '/dilijan#works', 'dilijan')
+    const ents = [door('a', { spaceId: 'camp', projectId: 'worlds' }), door('b', { spaceId: 'camp', projectId: 'the-yard' }), { id: 'c', type: 'box', components: {} }, door('d', { projectId: 'worlds', mode: 'embed' })]
+    const r = relinkPortals(ents, '/dilijan/worlds', '/dilijan#works', 'camp')
     expect(r.count).toBe(1)
-    expect(r.entities[0].components.reference).toMatchObject({ spaceId: 'dilijan', projectId: '', anchor: 'works', label: 'a' })
+    expect(r.entities[0].components.reference).toMatchObject({ spaceId: 'camp', projectId: '', anchor: 'works', label: 'a' })
     expect(r.entities[1]).toBe(ents[1]); expect(r.entities[3]).toBe(ents[3])
     expect(ents[0].components.reference.projectId).toBe('worlds') // pure
   })
@@ -390,7 +390,7 @@ describe('combine-pages.mjs against a fake serverXR', () => {
     expect(kept.codeHtml).not.toContain('/dilijan/worlds')
     expect(kept.entryView).toBe('code')
     expect(api.assets[`yard-original/${H3}`]).toBeDefined()
-    expect(api.created).toEqual([{ space: 'dilijan', slug: 'yard-original', visibility: 'private' }])
+    expect(api.created).toEqual([{ space: 'camp', slug: 'yard-original', visibility: 'private' }])
     expect(isCombined(api.docs['the-yard'].presentationState.codeHtml)).toBe(true)
     // undo: the target has its page again, the kept copy goes empty (the project stays), and the combine can run again
     expect((await run(['--api', api.url, '--undo', backup, '--apply'])).code).toBe(0)

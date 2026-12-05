@@ -102,7 +102,7 @@ describe('the beacon packet', () => {
         expect(await announce({ label: 'show-laptop-k7q2', port: 8443, beaconPort, target: '127.0.0.1' })).toBe(true)
         expect(await wanted).toEqual({ address: '127.0.0.1', port: 8443 })
         // One listener at a time: loopback unicast reaches only one socket on a shared port.
-        const other = listen({ label: 'kiara-zzzz', timeoutMs: 400, beaconPort })
+        const other = listen({ label: 'sample-user-k-zzzz', timeoutMs: 400, beaconPort })
         await new Promise((resolve) => setTimeout(resolve, 100))
         await announce({ label: 'show-laptop-k7q2', port: 8443, beaconPort, target: '127.0.0.1' })
         expect(await other).toBe(null)

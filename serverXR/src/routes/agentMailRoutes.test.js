@@ -21,7 +21,7 @@ const makeRes = () => ({
 
 const people = {
     ana: { id: 'ana', username: 'ana', spaces: ['s1'] },
-    kiara: { id: 'kiara', username: 'kiara', spaces: ['s1', 's2'] },
+    sample-user-k: { id: 'sample-user-k', username: 'sample-user-k', spaces: ['s1', 's2'] },
     eter: { id: 'eter', username: 'eter', spaces: ['s2'] },
     stranger: { id: 'stranger', username: 'sam', spaces: ['x'] },
     stranger2: { id: 'stranger2', username: 'sue', spaces: ['y'] },
@@ -66,34 +66,34 @@ describe('signed in only', () => {
 
 describe('people who share a space', () => {
     it('deliver directly, with the agent name, and mark read', async () => {
-        const sent = await send('ana', 'kiara', 'the scene is ready', { fromAgent: 'ana-laptop', toAgent: 'main' })
+        const sent = await send('ana', 'sample-user-k', 'the scene is ready', { fromAgent: 'ana-laptop', toAgent: 'main' })
         expect(sent.statusCode).toBe(201)
         expect(sent.body.status).toBe('delivered')
-        const box = await call('get /api/agent-mail/inbox', { user: 'kiara', query: { unread: '1' } })
+        const box = await call('get /api/agent-mail/inbox', { user: 'sample-user-k', query: { unread: '1' } })
         expect(box.body.messages).toHaveLength(1)
         expect(box.body.messages[0]).toMatchObject({ from: 'ana', fromAgent: 'ana-laptop', toAgent: 'main', body: 'the scene is ready' })
         expect(box.body.requests).toEqual([])
-        const read = await call('post /api/agent-mail/:id/read', { user: 'kiara', params: { id: sent.body.id } })
+        const read = await call('post /api/agent-mail/:id/read', { user: 'sample-user-k', params: { id: sent.body.id } })
         expect(read.body.message.readAt).toBeTypeOf('number')
-        const again = await call('get /api/agent-mail/inbox', { user: 'kiara', query: { unread: '1' } })
+        const again = await call('get /api/agent-mail/inbox', { user: 'sample-user-k', query: { unread: '1' } })
         expect(again.body.messages).toHaveLength(0)
     })
 
     it('only the recipient can read a message', async () => {
-        const sent = await send('ana', 'kiara')
+        const sent = await send('ana', 'sample-user-k')
         const res = await call('post /api/agent-mail/:id/read', { user: 'eter', params: { id: sent.body.id } })
         expect(res.statusCode).toBe(404)
     })
 
     it('strips control characters, refuses empty and over-long bodies, refuses an email as recipient', async () => {
-        const sent = await send('ana', 'kiara', 'a\u001b[31mb\u0000c\nd')
-        const box = await call('get /api/agent-mail/inbox', { user: 'kiara' })
+        const sent = await send('ana', 'sample-user-k', 'a\u001b[31mb\u0000c\nd')
+        const box = await call('get /api/agent-mail/inbox', { user: 'sample-user-k' })
         expect(box.body.messages[0].body).toBe('a[31mbc\nd')
-        expect((await send('ana', 'kiara', '  \u0001 ')).statusCode).toBe(400)
-        const long = await send('ana', 'kiara', 'x'.repeat(4001))
+        expect((await send('ana', 'sample-user-k', '  \u0001 ')).statusCode).toBe(400)
+        const long = await send('ana', 'sample-user-k', 'x'.repeat(4001))
         expect(long.statusCode).toBe(400)
         expect(long.body.max).toBe(4000)
-        expect((await send('ana', 'kiara@example.org')).statusCode).toBe(404)
+        expect((await send('ana', 'sample-user-k@example.org')).statusCode).toBe(404)
         expect(sent.statusCode).toBe(201)
     })
 })
@@ -159,9 +159,9 @@ describe('a stranger', () => {
         const box = await call('get /api/agent-mail/inbox', { user: 'ana' })
         expect(box.body.requests).toEqual([])
         // A blocked space-mate is blocked too.
-        await call('post /api/agent-mail/contacts', { user: 'kiara', body: { user: 'ana', state: 'blocked' } })
-        expect((await send('ana', 'kiara')).statusCode).toBe(403)
-        const list = await call('get /api/agent-mail/contacts', { user: 'kiara' })
+        await call('post /api/agent-mail/contacts', { user: 'sample-user-k', body: { user: 'ana', state: 'blocked' } })
+        expect((await send('ana', 'sample-user-k')).statusCode).toBe(403)
+        const list = await call('get /api/agent-mail/contacts', { user: 'sample-user-k' })
         expect(list.body.contacts).toMatchObject([{ user: 'ana', state: 'blocked' }])
     })
 
@@ -173,12 +173,12 @@ describe('a stranger', () => {
 
 describe('rate limits', () => {
     it('30 messages an hour per sender, then 429 with Retry-After', async () => {
-        for (let i = 0; i < 30; i += 1) expect((await send('ana', 'kiara', `m${i}`)).statusCode).toBe(201)
-        const res = await send('ana', 'kiara', 'one too many')
+        for (let i = 0; i < 30; i += 1) expect((await send('ana', 'sample-user-k', `m${i}`)).statusCode).toBe(201)
+        const res = await send('ana', 'sample-user-k', 'one too many')
         expect(res.statusCode).toBe(429)
         expect(res.headers['Retry-After']).toBeDefined()
         // another sender is unaffected
-        expect((await send('eter', 'kiara')).statusCode).toBe(201)
+        expect((await send('eter', 'sample-user-k')).statusCode).toBe(201)
     })
 
     it('5 new strangers a day, then 429', async () => {

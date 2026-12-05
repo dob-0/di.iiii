@@ -5,24 +5,24 @@ const at = (pathname) => getMapLocationState({ pathname })
 
 describe('map lane routing', () => {
     it('builds the desk and output addresses', () => {
-        expect(buildMapPath('dilijan', 'wall')).toBe('/dilijan/map/wall')
-        expect(buildMapOutputPath('dilijan', 'wall')).toBe('/dilijan/map/wall/out')
+        expect(buildMapPath('camp', 'wall')).toBe('/dilijan/map/wall')
+        expect(buildMapOutputPath('camp', 'wall')).toBe('/dilijan/map/wall/out')
     })
 
     it('opens the stage window by name WITHOUT noopener (which would ignore the name) and cuts the opener by hand', () => {
         const win = { opener: {} }
         const open = vi.fn(() => win)
-        openMapOutput('dilijan', 'wall', open)
+        openMapOutput('camp', 'wall', open)
         expect(open).toHaveBeenCalledWith('/dilijan/map/wall/out', 'di-map-out-wall')
         expect(win.opener).toBeNull()
     })
 
     it('reads the desk address', () => {
-        expect(at('/dilijan/map/wall')).toEqual({ isMap: true, isOutput: false, spaceId: 'dilijan', projectId: 'wall' })
+        expect(at('/dilijan/map/wall')).toEqual({ isMap: true, isOutput: false, spaceId: 'camp', projectId: 'wall' })
     })
 
     it('reads the output address', () => {
-        expect(at('/dilijan/map/wall/out')).toEqual({ isMap: true, isOutput: true, spaceId: 'dilijan', projectId: 'wall' })
+        expect(at('/dilijan/map/wall/out')).toEqual({ isMap: true, isOutput: true, spaceId: 'camp', projectId: 'wall' })
     })
 
     it('tolerates a trailing slash', () => {

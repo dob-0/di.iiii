@@ -214,7 +214,7 @@ describe('SpaceSurfaceApp', () => {
     it('tells the viewer the URL itself named the project only on the direct-link route', async () => {
         getServerSpace.mockResolvedValue({ id: 'wcc', label: 'WCC Exhibition', publishedProjectId: 'live-project' })
 
-        render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'wcc', projectId: 'mery-petrosyan' }} />)
+        render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'wcc', projectId: 'sample-user-b2' }} />)
         expect(await screen.findByText(/:title-carries-project/)).toBeInTheDocument()
 
         render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'wcc' }} />)
@@ -232,12 +232,12 @@ describe('SpaceSurfaceApp', () => {
 
         it('names a non-platform space once it is ready', async () => {
             document.title = 'di.iiii — public spaces on the open web'
-            getServerSpace.mockResolvedValue({ id: 'dilijan', label: 'Dilijan Camp', publishedProjectId: null })
+            getServerSpace.mockResolvedValue({ id: 'camp', label: 'Sample Camp', publishedProjectId: null })
 
-            render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'dilijan' }} />)
+            render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'camp' }} />)
 
             await screen.findByText(/empty-space-view/)
-            await waitFor(() => expect(document.title).toBe('Dilijan Camp — di.iiii'))
+            await waitFor(() => expect(document.title).toBe('Sample Camp — di.iiii'))
         })
 
         it('leaves the tab title alone for the platform’s own space', async () => {

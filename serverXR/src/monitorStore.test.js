@@ -138,14 +138,14 @@ describe('monitor snapshot', () => {
 
   it('lists who is connected per space and project from the hub maps', async () => {
     const home = tmp()
-    const spaces = new Map([['platina', new Map([['s1', { userName: 'Emilya', joinedAt: 1700000000000 }], ['s2', { userId: 'u9' }]])], ['empty', new Map()]])
-    const projects = new Map([['proj-1', new Map([['s3', { userName: 'Kiara' }]])]])
+    const spaces = new Map([['venue-b', new Map([['s1', { userName: 'Sample User B', joinedAt: 1700000000000 }], ['s2', { userId: 'u9' }]])], ['empty', new Map()]])
+    const projects = new Map([['proj-1', new Map([['s3', { userName: 'Sample User K' }]])]])
     const store = createMonitorStore({ home, runCommand: fakeRun(), fetchImpl: null, connections: { spaces, projects } })
     const { panels } = await store.getMonitor()
     expect(panels.presence.people).toBe(3)
     expect(panels.presence.places).toBe(2)
-    expect(panels.presence.rows[0]).toMatchObject({ id: 'space:platina', kind: 'space' })
-    expect(panels.presence.rows[0].people.map((p) => p.name)).toEqual(['Emilya', 'u9'])
+    expect(panels.presence.rows[0]).toMatchObject({ id: 'space:venue-b', kind: 'space' })
+    expect(panels.presence.rows[0].people.map((p) => p.name)).toEqual(['Sample User B', 'u9'])
   })
 
   it('reads connected things from this server and shows a missing one as off', async () => {

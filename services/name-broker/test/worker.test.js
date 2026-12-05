@@ -6,7 +6,7 @@ import { LIMITS, privateAddressType, whoFrom } from '../src/worker.js'
 const accounts = {
   'tok-dob': { id: 'u-dob', name: 'dob' },
   'tok-show-laptop': { id: 'u-show-laptop', name: 'Show-laptop Fish' },
-  'tok-mail': { id: 'u-mail', name: 'kiara.r@example.com' }
+  'tok-mail': { id: 'u-mail', name: 'sample-user-k.r@example.com' }
 }
 
 let world
@@ -58,7 +58,7 @@ describe('claim', () => {
     const a = await claimOne(world, key, { token: 'tok-show-laptop' })
     expect(a.data.label).toMatch(/^show-laptop-[a-z2-7]{4}$/)
     const b = await claimOne(world, key, { token: 'tok-mail' })
-    expect(b.data.label).toMatch(/^kiara-[a-z2-7]{4}$/)
+    expect(b.data.label).toMatch(/^sample-user-k-[a-z2-7]{4}$/)
   })
   it('takes a labelHint as the handle, cleaned to [a-z0-9-]', async () => {
     const { data } = await claimOne(world, key, { labelHint: 'Studio_Laptop!' })

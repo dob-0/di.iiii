@@ -6,7 +6,7 @@ import {
 
 const space = (id, over = {}) => ({ id, label: id, isPublic: false, publishedProjectId: null, ...over })
 
-const open1 = space('dilijan', { label: 'Dilijan', isPublic: true, publishedProjectId: 'welcome', lastTouchedAt: 300 })
+const open1 = space('camp', { label: 'Dilijan', isPublic: true, publishedProjectId: 'welcome', lastTouchedAt: 300 })
 const open2 = space('azd', { label: 'azd', isPublic: true, publishedProjectId: 'azd', lastTouchedAt: 100 })
 // A public space nothing is published into, and no work owns its segment —
 // the one case that genuinely needs a door. Deliberately not named
@@ -36,12 +36,12 @@ describe('spaceState', () => {
 describe('arrangeSpaces', () => {
     it('recent puts what there is something to look at first, then the newest touch', () => {
         expect(arrangeSpaces(all, 'recent').map(s => s.id))
-            .toEqual(['dilijan', 'library', 'azd', 'festival-test', 'unfinished-room'])
+            .toEqual(['camp', 'library', 'azd', 'festival-test', 'unfinished-room'])
     })
 
     it('name sorts by the label a person reads, not the id', () => {
         expect(arrangeSpaces(all, 'name').map(s => s.id))
-            .toEqual(['azd', 'dilijan', 'festival-test', 'library', 'unfinished-room'])
+            .toEqual(['azd', 'camp', 'festival-test', 'library', 'unfinished-room'])
     })
 
     it('state leads with what a visitor can actually open', () => {
@@ -74,7 +74,7 @@ describe('filterSpaces', () => {
     })
 
     it('each filter keeps only its own state', () => {
-        expect(filterSpaces(all, 'open').map(s => s.id).sort()).toEqual(['azd', 'dilijan'])
+        expect(filterSpaces(all, 'open').map(s => s.id).sort()).toEqual(['azd', 'camp'])
         expect(filterSpaces(all, 'nodoor').map(s => s.id)).toEqual(['unfinished-room'])
         expect(filterSpaces(all, 'private').map(s => s.id).sort()).toEqual(['festival-test', 'library'])
     })
@@ -108,6 +108,6 @@ describe('archived spaces', () => {
 
 describe('applyView', () => {
     it('filters first, then arranges what is left', () => {
-        expect(applyView(all, { filter: 'open', arrange: 'name' }).map(s => s.id)).toEqual(['azd', 'dilijan'])
+        expect(applyView(all, { filter: 'open', arrange: 'name' }).map(s => s.id)).toEqual(['azd', 'camp'])
     })
 })

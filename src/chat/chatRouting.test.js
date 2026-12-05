@@ -11,14 +11,14 @@ describe('chat routing', () => {
 
     it('reads /chat/{space} as that space’s room', () => {
         expect(getChatLocationState({ pathname: '/chat/main' })).toEqual({ isChat: true, isHome: false, spaceId: 'main' })
-        expect(getChatLocationState({ pathname: '/chat/dilijan' })).toEqual({ isChat: true, isHome: false, spaceId: 'dilijan' })
+        expect(getChatLocationState({ pathname: '/chat/dilijan' })).toEqual({ isChat: true, isHome: false, spaceId: 'camp' })
     })
 
     // The address the room had before the list existed. Links to it are out
     // there — in the wiki's history, in somebody's messages — and a link that
     // used to open a room must not start opening nothing.
     it('still reads the old /{space}/chat as the same room', () => {
-        expect(getChatLocationState({ pathname: '/dilijan/chat' })).toEqual({ isChat: true, isHome: false, spaceId: 'dilijan' })
+        expect(getChatLocationState({ pathname: '/dilijan/chat' })).toEqual({ isChat: true, isHome: false, spaceId: 'camp' })
     })
 
     it('claims neither a deeper path nor a project called chat-something', () => {
@@ -34,12 +34,12 @@ describe('chat routing', () => {
         expect(buildChatHomePath()).toBe('/chat')
         expect(buildChatPath()).toBe('/chat/main')
         expect(buildChatPath('main')).toBe('/chat/main')
-        expect(buildChatPath('dilijan')).toBe('/chat/dilijan')
-        expect(buildChatPath('dilijan').startsWith(buildChatHomePath())).toBe(true)
+        expect(buildChatPath('camp')).toBe('/chat/dilijan')
+        expect(buildChatPath('camp').startsWith(buildChatHomePath())).toBe(true)
     })
 
     it('keeps a private conversation a query on the list, never a shareable path', () => {
-        const path = buildPrivateChatPath('account-7', 'Emilya')
+        const path = buildPrivateChatPath('account-7', 'Sample User B')
         expect(path.startsWith('/chat?')).toBe(true)
         expect(getChatLocationState({ pathname: '/chat' }).isHome).toBe(true)
         expect(getPrivateChatTarget({ search: path.slice(path.indexOf('?')) })).toBe('account-7')

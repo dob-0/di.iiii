@@ -25,7 +25,7 @@ describe('detail fields: every field, nothing summarised', () => {
         expect(byLabel.Failed).toBe('no')
     })
     it('nested records and lists of records are walked leaf by leaf', () => {
-        const f = fieldsOf({ people: [{ name: 'Emilya', since: '2026-11-19T00:00:00Z' }, { name: 'Kiara', since: null }], panels: { agents: { live: 2 } } })
+        const f = fieldsOf({ people: [{ name: 'Sample User B', since: '2026-11-19T00:00:00Z' }, { name: 'Sample User K', since: null }], panels: { agents: { live: 2 } } })
         expect(f.map((x) => x.label)).toEqual(['People · 1 · Name', 'People · 1 · Since', 'People · 2 · Name', 'People · 2 · Since', 'Panels · Agents · Live'])
         expect(f[1].time).toBe('2026-11-19T00:00:00Z')
         expect(f[1].age).toBeTruthy()

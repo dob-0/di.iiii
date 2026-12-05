@@ -322,7 +322,7 @@ describe('the scan address', () => {
         })
 
         it('drops the space segment when it is the slug rather than the id', () => {
-            expect(buildShareUrl({ spaceId: 'taronx', spaceSlug: 'taron', domain: 'yokozo.xyz', path: '/taron/x' }))
+            expect(buildShareUrl({ spaceId: 'taronx', spaceSlug: 'sample-user-d', domain: 'yokozo.xyz', path: '/sample-user-d/x' }))
                 .toBe('https://yokozo.xyz/x')
         })
 

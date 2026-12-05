@@ -42,7 +42,7 @@ export const violations = (rig, hall) => {
 
 // Against the measured 09-29 hall (girder underside 7.95 m, not the 8.15 m guess) the high pick's apex
 // (7.56 m) leaves the clamp 0.24 m above it: 144.4 deg, legs at about 1.63 x the load (geometry only).
-// 2026-10-05 (audit A-01, Emilya, PR #772): the 10-02 hall now carries the 09-29 MEASURED crane (girder underside
+// 2026-10-05 (audit A-01, Sample User B, PR #772): the 10-02 hall now carries the 09-29 MEASURED crane (girder underside
 // 7.95 m) and versions.mjs re-derived every trim and bridle from it — so against the measured hall there is no
 // violation left, and this list is empty. 2026-10-07: Known · full hangs the cut MIRRORED (high house left); its
 // trim is re-derived from the same 7.95 m girder, so the mirrored rig is held to the same empty list.

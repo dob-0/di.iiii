@@ -20,15 +20,15 @@ const map = () => ({
         { id: 'tier:dev', kind: 'tier', label: 'dev', state: 'warn' },
         { id: 'machine:main-desk', kind: 'machine', label: 'main-desk', state: 'ok' },
         { id: 'machine:team-laptop', kind: 'machine', label: 'team-laptop', state: 'off' },
-        { id: 'space:platina', kind: 'space', label: 'platina', state: 'warn' },
+        { id: 'space:venue-b', kind: 'space', label: 'venue-b', state: 'warn' },
         { id: 'show:muth', kind: 'show', label: 'MUTH', state: 'ok' },
         { id: 'agent:a1', kind: 'agent', label: 'PC performance', state: 'ok' },
         { id: 'repo:di', kind: 'repo', label: 'di.iiii', state: 'ok' }
     ],
     edges: [
         { from: 'machine:main-desk', to: 'tier:dev', kind: 'runs' },
-        { from: 'tier:dev', to: 'space:platina', kind: 'serves' },
-        { from: 'space:platina', to: 'show:muth', kind: 'holds' },
+        { from: 'tier:dev', to: 'space:venue-b', kind: 'serves' },
+        { from: 'space:venue-b', to: 'show:muth', kind: 'holds' },
         { from: 'agent:a1', to: 'machine:main-desk', kind: 'works-on' }
     ]
 })
@@ -92,9 +92,9 @@ describe('layoutMap', () => {
         const l = layoutMap(map())
         const r = (id) => { const p = l.pos.get(id); return Math.hypot(p.x / ASPECT, p.y) }
         expect(r('tier:dev')).toBeLessThan(r('machine:main-desk'))
-        expect(r('machine:main-desk')).toBeLessThan(r('space:platina'))
+        expect(r('machine:main-desk')).toBeLessThan(r('space:venue-b'))
         expect(l.pos.get('tier:dev').h).toBeGreaterThan(l.pos.get('machine:main-desk').h)
-        expect(l.pos.get('machine:main-desk').h).toBeGreaterThan(l.pos.get('space:platina').h)
+        expect(l.pos.get('machine:main-desk').h).toBeGreaterThan(l.pos.get('space:venue-b').h)
     })
 
     it('drops edges to unknown nodes and copes with no map', () => {
@@ -151,7 +151,7 @@ describe('MonitorMap views', () => {
         const dim = [...document.querySelectorAll('[data-map-node].is-dim')].map((g) => g.getAttribute('data-map-node')).sort()
         expect(dim).toEqual(['agent:a1', 'machine:team-laptop', 'repo:di', 'show:muth', 'tier:prod'])
         expect(document.querySelector('[data-map-node="machine:main-desk"]').classList.contains('is-dim')).toBe(false)
-        expect(document.querySelector('[data-map-node="space:platina"]').classList.contains('is-dim')).toBe(false)
+        expect(document.querySelector('[data-map-node="space:venue-b"]').classList.contains('is-dim')).toBe(false)
         expect(document.querySelectorAll('.monitor-edge.is-lit').length).toBe(2)
         expect(document.querySelectorAll('.monitor-edge.is-dim').length).toBe(2)
         expect(document.querySelector('.monitor-tip')).toBeNull() // a short label is not cut: no tip
@@ -171,8 +171,8 @@ describe('MonitorMap views', () => {
     it('a click opens the node in 2D, List and 3D', async () => {
         const onPick = vi.fn()
         render(<MonitorMap map={map()} onPick={onPick} />)
-        fireEvent.click(document.querySelector('[data-map-node="space:platina"]'))
-        expect(onPick).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'space:platina' }))
+        fireEvent.click(document.querySelector('[data-map-node="space:venue-b"]'))
+        expect(onPick).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'space:venue-b' }))
         fireEvent.click(document.querySelector('[data-map-view="list"]'))
         fireEvent.click(document.querySelector('[data-map-node="machine:team-laptop"]'))
         expect(onPick).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'machine:team-laptop' }))

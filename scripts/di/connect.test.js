@@ -18,7 +18,7 @@ import { paths } from './paths.mjs'
 
 const GRANT = { deviceCode: 'devicecode-0123456789abcdef', userCode: 'BDFG-HJKL', verificationPath: '/device', expiresIn: 600, interval: 5 }
 const KEY = (n) => `dii_sync_k${n}0123456789abcdef.SECRETSECRET${n}SECRETSECRET${n}SECRET`
-const BODY = (spaces) => ({ scope: 'connect', user: { id: 'u1', name: 'Taron' }, keys: spaces.map((id, i) => ({ spaceId: id, name: id, key: KEY(i + 1), expiresAt: 1999999999999 })) })
+const BODY = (spaces) => ({ scope: 'connect', user: { id: 'u1', name: 'Sample User D' }, keys: spaces.map((id, i) => ({ spaceId: id, name: id, key: KEY(i + 1), expiresAt: 1999999999999 })) })
 const T0 = 1_800_000_000_000
 
 let server

@@ -29,7 +29,7 @@ const snapshot = (over = {}) => ({
         ] },
         agents: { ok: true, live: 2, busy: 1, total: 9, accounts: ['.claude', '.claude-di'], rows: [
             { account: '.claude', sessionId: 'aaaaaaaa-1', title: 'Build the monitor', status: 'busy', kind: 'interactive', branch: 'feat/monitor', cwd: '/w', model: 'm', lastActivity: new Date().toISOString() },
-            { account: '.claude-di', sessionId: 'bbbbbbbb-2', title: 'Platina lights', status: 'idle', kind: 'interactive', branch: null, cwd: '/w2', model: 'm', lastActivity: new Date().toISOString() }
+            { account: '.claude-di', sessionId: 'bbbbbbbb-2', title: 'Venue B lights', status: 'idle', kind: 'interactive', branch: null, cwd: '/w2', model: 'm', lastActivity: new Date().toISOString() }
         ] },
         services: { ok: true, running: 3, failed: 1, rows: [
             { unit: 'di-server.service', active: 'active', sub: 'running', description: 'di server' },
@@ -40,8 +40,8 @@ const snapshot = (over = {}) => ({
             { id: 'osc', title: 'OSC', state: 'ok', detail: '1 listener' }
         ] },
         presence: { ok: true, people: 3, places: 1, rows: [
-            { id: 'space:platina', kind: 'space', target: 'platina', people: [
-                { name: 'Emilya', since: new Date().toISOString() }, { name: 'Kiara', since: null }, { name: 'guest', since: null }
+            { id: 'space:venue-b', kind: 'space', target: 'venue-b', people: [
+                { name: 'Sample User B', since: new Date().toISOString() }, { name: 'Sample User K', since: null }, { name: 'guest', since: null }
             ] }
         ] },
         pullRequests: { ok: false, error: 'gh not installed', rows: [] },
@@ -65,7 +65,7 @@ const contract = (over = {}) => ({
         { id: 'local:test-pi', url: 'http://test-pi', status: 'ok', ms: 30, commit: 'bbbbbbb2222', builtAt: new Date().toISOString(), behindDev: 0 }
     ] },
     spaces: { ok: true, rows: [
-        { tier: 'dev', slug: 'platina', visibility: 'private' }, { tier: 'dev', slug: 'docs', visibility: 'public' }, { tier: 'prod', slug: 'docs', visibility: 'public' }
+        { tier: 'dev', slug: 'venue-b', visibility: 'private' }, { tier: 'dev', slug: 'docs', visibility: 'public' }, { tier: 'prod', slug: 'docs', visibility: 'public' }
     ] },
     asks: { ok: true, rows: [
         { id: 'N1', state: 'open', touched: '2026-11-15T10:00:00Z', text: 'older ask', source: 'ledger' },
@@ -76,14 +76,14 @@ const contract = (over = {}) => ({
             { id: 'machine:main-desk', kind: 'machine', label: 'main-desk', state: 'ok' },
             { id: 'machine:team-laptop', kind: 'machine', label: 'team-laptop', state: 'off' },
             { id: 'tier:dev', kind: 'tier', label: 'dev', state: 'ok' },
-            { id: 'space:platina', kind: 'space', label: 'platina', state: 'warn' },
+            { id: 'space:venue-b', kind: 'space', label: 'venue-b', state: 'warn' },
             { id: 'show:muth', kind: 'show', label: 'MUTH', state: 'ok' },
             { id: 'agent:a1', kind: 'agent', label: 'Build the monitor', state: 'ok' }
         ],
         edges: [
             { from: 'machine:main-desk', to: 'tier:dev', kind: 'runs' },
-            { from: 'tier:dev', to: 'space:platina', kind: 'holds' },
-            { from: 'space:platina', to: 'show:muth', kind: 'holds' },
+            { from: 'tier:dev', to: 'space:venue-b', kind: 'holds' },
+            { from: 'space:venue-b', to: 'show:muth', kind: 'holds' },
             { from: 'agent:a1', to: 'machine:main-desk', kind: 'works-on' }
         ]
     },
@@ -155,7 +155,7 @@ describe('MonitorSection', () => {
         render(<MonitorSection />)
         await waitFor(() => expect(screen.getByText('2/3')).toBeTruthy())
         expect(screen.getByText('Build the monitor')).toBeTruthy()
-        expect(screen.getByText('Platina lights')).toBeTruthy()
+        expect(screen.getByText('Venue B lights')).toBeTruthy()
         expect(screen.getByText(/gh not installed/)).toBeTruthy()
         expect(screen.getByText(/N1 fix lights/)).toBeTruthy()
         // failed services sort first
@@ -238,9 +238,9 @@ describe('MonitorSection', () => {
         getMonitor.mockResolvedValue(snapshot())
         render(<MonitorSection />)
         await waitFor(() => screen.getByText('Build the monitor'))
-        fireEvent.change(screen.getByLabelText('Filter every panel'), { target: { value: 'platina' } })
+        fireEvent.change(screen.getByLabelText('Filter every panel'), { target: { value: 'venue-b' } })
         expect(screen.queryByText('Build the monitor')).toBeNull()
-        fireEvent.click(screen.getByText('Platina lights'))
+        fireEvent.click(screen.getByText('Venue B lights'))
         expect(screen.getByText('Account')).toBeTruthy()
         expect(screen.getByText('/w2')).toBeTruthy()
     })
@@ -346,7 +346,7 @@ describe('MonitorSection', () => {
         const row = (id, title, machine, status = 'idle') => ({ account: '.claude', machine, sessionId: id, title, status, kind: 'interactive', branch: null, cwd: '/w', model: 'm', lastActivity: new Date(at - 60 * 1000).toISOString() })
         const snap = contract()
         snap.panels.agents = { ok: true, at, live: 3, busy: 2, total: 20, accounts: ['.claude'], rows: [
-            row('aaaaaaaa-1', 'Build the monitor', 'main-desk', 'busy'), row('bbbbbbbb-2', 'Platina lights', 'main-desk'), row('cccccccc-3', 'Studio chat', 'studio-laptop', 'busy')
+            row('aaaaaaaa-1', 'Build the monitor', 'main-desk', 'busy'), row('bbbbbbbb-2', 'Venue B lights', 'main-desk'), row('cccccccc-3', 'Studio chat', 'studio-laptop', 'busy')
         ], machines: [
             { host: 'main-desk', state: 'ok', live: 2, self: true },
             { host: 'bad-pc', state: 'failed', error: 'no Claude homes found' },
@@ -378,7 +378,7 @@ describe('MonitorSection', () => {
         expect(panel.querySelectorAll('[data-agents]').length).toBe(5)
         // the tile dots and the lanes name the machine too
         expect([...document.querySelectorAll('[data-count-id="agents"] .monitor-dot')].map((d) => d.getAttribute('title'))).toEqual([
-            'Build the monitor · main-desk: busy', 'Platina lights · main-desk: idle', 'Studio chat · studio-laptop: busy'
+            'Build the monitor · main-desk: busy', 'Venue B lights · main-desk: idle', 'Studio chat · studio-laptop: busy'
         ])
         expect(document.querySelector('[data-count-id="agents"]').textContent).toMatch(/Agents live · 2 busy/)
         fireEvent.click(document.querySelector('[data-monitor-tab="workspace"]'))
@@ -512,9 +512,9 @@ describe('MonitorSection', () => {
         expect(screen.getByText('People now · 1 place')).toBeTruthy()
         expect(screen.getByText('3')).toBeTruthy()
         expect(screen.getByText(/0\/6 cubes connected/)).toBeTruthy()
-        fireEvent.click(screen.getByText('space platina'))
-        expect(screen.getByText('Emilya')).toBeTruthy()
-        expect(screen.getByText('Kiara')).toBeTruthy()
+        fireEvent.click(screen.getByText('space venue-b'))
+        expect(screen.getByText('Sample User B')).toBeTruthy()
+        expect(screen.getByText('Sample User K')).toBeTruthy()
     })
 
     it('says plainly when the server refuses (not local, not admin)', async () => {
@@ -593,8 +593,8 @@ describe('MonitorSection overview, map, workspace and live', () => {
         expect(document.querySelector('[data-monitor-map="graph"]')).toBeTruthy()
         expect(document.querySelectorAll('[data-map-node]').length).toBe(6)
         expect(document.querySelectorAll('.monitor-edge').length).toBe(4)
-        fireEvent.click(document.querySelector('[data-map-node="space:platina"]'))
-        expect(document.querySelector('.monitor-drawer-title').textContent).toBe('platina')
+        fireEvent.click(document.querySelector('[data-map-node="space:venue-b"]'))
+        expect(document.querySelector('.monitor-drawer-title').textContent).toBe('venue-b')
         expect(within(document.querySelector('.monitor-drawer')).getAllByText('warn').length).toBeGreaterThan(0)
         expect(within(document.querySelector('.monitor-inspector')).getByText('MUTH')).toBeTruthy() // its neighbour, from the edges
     })

@@ -38,7 +38,7 @@ const account = (overrides = {}) => ({
     local: false,
     authenticated: true,
     type: 'session',
-    label: 'Taron',
+    label: 'Sample User D',
     loading: false,
     error: null,
     refresh: vi.fn(),
@@ -72,7 +72,7 @@ const calls = (key) => fetchMock.mock.calls
     .map(([, init]) => ({ init, json: init?.body ? JSON.parse(init.body) : undefined }))
 
 const lookupAnswer = (overrides = {}) => ({
-    label: 'taron-laptop (di 0.4.17)',
+    label: 'sample-user-d-laptop (di 0.4.17)',
     requestedAt: NOW - 2 * 60 * 1000,
     expiresAt: NOW + 8 * 60 * 1000,
     from: '203.0.x.x',
@@ -441,7 +441,7 @@ describe('what is asking', () => {
 
         // The label sits under "What asked", set apart from this screen's own words.
         const asked = screen.getByText('What asked').nextElementSibling
-        expect(asked).toHaveTextContent('taron-laptop (di 0.4.17)')
+        expect(asked).toHaveTextContent('sample-user-d-laptop (di 0.4.17)')
         expect(screen.getByText('Where from').nextElementSibling).toHaveTextContent('203.0.x.x')
 
         // "2 minutes ago", with the exact time on the element and written out beside it.
@@ -575,7 +575,7 @@ describe('what is asking', () => {
 
 // ── the terminals already signed in ─────────────────────────────────────────
 
-const LAPTOP = { id: 'a1b2c3d4e5f60718', label: 'taron-laptop (di 0.4.17)', createdAt: Date.parse('2026-10-01T09:00:00Z'), lastUsedAt: null, expiresAt: NOW + 90 * 86400000 }
+const LAPTOP = { id: 'a1b2c3d4e5f60718', label: 'sample-user-d-laptop (di 0.4.17)', createdAt: Date.parse('2026-10-01T09:00:00Z'), lastUsedAt: null, expiresAt: NOW + 90 * 86400000 }
 const STUDIO = { id: '99aabbccddeeff00', label: 'studio-pc', createdAt: '2026-09-20T10:00:00Z', lastUsedAt: Date.parse('2026-10-05T18:30:00Z'), expiresAt: NOW + 80 * 86400000 }
 
 describe('terminals signed in as you', () => {
@@ -587,12 +587,12 @@ describe('terminals signed in as you', () => {
         const rows = within(list).getAllByRole('listitem')
         // Newest sign-in first, whatever order the server used.
         expect(rows).toHaveLength(2)
-        expect(rows[0]).toHaveTextContent('taron-laptop (di 0.4.17)')
+        expect(rows[0]).toHaveTextContent('sample-user-d-laptop (di 0.4.17)')
         expect(rows[0]).toHaveTextContent(/Signed in 1 Oct 2026 · Last used not yet/)
         expect(rows[1]).toHaveTextContent('studio-pc')
         // Newer ICU data writes "Sept" for en-GB, older "Sep": the month is not what is under test.
         expect(rows[1]).toHaveTextContent(/Signed in 20 Sep\w* 2026 · Last used 5 Oct 2026/)
-        expect(within(rows[0]).getByRole('button', { name: 'Revoke taron-laptop (di 0.4.17)' })).toBeInTheDocument()
+        expect(within(rows[0]).getByRole('button', { name: 'Revoke sample-user-d-laptop (di 0.4.17)' })).toBeInTheDocument()
         expect(within(rows[1]).getByRole('button', { name: 'Revoke studio-pc' })).toBeInTheDocument()
         expect(calls(TOKENS)).toHaveLength(1)
     })
@@ -602,7 +602,7 @@ describe('terminals signed in as you', () => {
         route(TOKENS, () => reply(200, { tokens: [LAPTOP] }))
         await reachQuestion(user)
         expect(screen.getByRole('heading', { name: 'Terminals signed in as you' })).toBeInTheDocument()
-        expect(await screen.findByRole('button', { name: 'Revoke taron-laptop (di 0.4.17)' })).toBeInTheDocument()
+        expect(await screen.findByRole('button', { name: 'Revoke sample-user-d-laptop (di 0.4.17)' })).toBeInTheDocument()
     })
 
     it('says "None yet" when there are none', async () => {
@@ -628,7 +628,7 @@ describe('terminals signed in as you', () => {
         route(TOKENS, () => reply(200, { tokens: [LAPTOP] }))
         await user.click(within(alert).getByRole('button', { name: 'Try again' }))
 
-        expect(await screen.findByRole('button', { name: 'Revoke taron-laptop (di 0.4.17)' })).toBeInTheDocument()
+        expect(await screen.findByRole('button', { name: 'Revoke sample-user-d-laptop (di 0.4.17)' })).toBeInTheDocument()
         expect(screen.queryByText('Loading…')).toBeNull()
     })
 
@@ -636,28 +636,28 @@ describe('terminals signed in as you', () => {
         const user = userEvent.setup()
         route(TOKENS, () => reply(200, { tokens: [LAPTOP, STUDIO] }))
         render(<DeviceLoginPage />)
-        const revoke = await screen.findByRole('button', { name: 'Revoke taron-laptop (di 0.4.17)' })
+        const revoke = await screen.findByRole('button', { name: 'Revoke sample-user-d-laptop (di 0.4.17)' })
 
         // Step one asks; nothing has been sent, and focus is on the safe answer.
         await user.click(revoke)
         expect(calls('DELETE /api/auth/cli/tokens/a1b2c3d4e5f60718')).toHaveLength(0)
-        const group = screen.getByRole('group', { name: 'Really revoke taron-laptop (di 0.4.17)?' })
+        const group = screen.getByRole('group', { name: 'Really revoke sample-user-d-laptop (di 0.4.17)?' })
         expect(within(group).getByText('Really revoke?')).toBeInTheDocument()
-        expect(within(group).getByRole('button', { name: 'No, keep taron-laptop (di 0.4.17)' })).toHaveFocus()
+        expect(within(group).getByRole('button', { name: 'No, keep sample-user-d-laptop (di 0.4.17)' })).toHaveFocus()
 
         // No puts it back, and focus returns to the button that was pressed.
         await user.click(within(group).getByRole('button', { name: /^No/ }))
         expect(calls('DELETE /api/auth/cli/tokens/a1b2c3d4e5f60718')).toHaveLength(0)
-        expect(screen.getByRole('button', { name: 'Revoke taron-laptop (di 0.4.17)' })).toHaveFocus()
+        expect(screen.getByRole('button', { name: 'Revoke sample-user-d-laptop (di 0.4.17)' })).toHaveFocus()
 
         // Step two ends it: the right route, the right method, and only this row goes.
         route('DELETE /api/auth/cli/tokens/a1b2c3d4e5f60718', () => reply(200, { revoked: true }))
-        await user.click(screen.getByRole('button', { name: 'Revoke taron-laptop (di 0.4.17)' }))
-        await user.click(screen.getByRole('button', { name: 'Yes, revoke taron-laptop (di 0.4.17)' }))
+        await user.click(screen.getByRole('button', { name: 'Revoke sample-user-d-laptop (di 0.4.17)' }))
+        await user.click(screen.getByRole('button', { name: 'Yes, revoke sample-user-d-laptop (di 0.4.17)' }))
 
-        expect(await screen.findByText('Revoked taron-laptop (di 0.4.17). That terminal is signed out.')).toBeInTheDocument()
+        expect(await screen.findByText('Revoked sample-user-d-laptop (di 0.4.17). That terminal is signed out.')).toBeInTheDocument()
         expect(calls('DELETE /api/auth/cli/tokens/a1b2c3d4e5f60718')).toHaveLength(1)
-        expect(screen.queryByRole('button', { name: 'Revoke taron-laptop (di 0.4.17)' })).toBeNull()
+        expect(screen.queryByRole('button', { name: 'Revoke sample-user-d-laptop (di 0.4.17)' })).toBeNull()
         expect(screen.getByRole('button', { name: 'Revoke studio-pc' })).toBeInTheDocument()
         expect(screen.getByRole('heading', { name: 'Terminals signed in as you' })).toHaveFocus()
     })
@@ -667,17 +667,17 @@ describe('terminals signed in as you', () => {
         route(TOKENS, () => reply(200, { tokens: [LAPTOP] }))
         render(<DeviceLoginPage />)
         route('DELETE /api/auth/cli/tokens/a1b2c3d4e5f60718', () => reply(500, { error: 'boom' }))
-        await user.click(await screen.findByRole('button', { name: 'Revoke taron-laptop (di 0.4.17)' }))
+        await user.click(await screen.findByRole('button', { name: 'Revoke sample-user-d-laptop (di 0.4.17)' }))
         await user.click(screen.getByRole('button', { name: /^Yes/ }))
 
         const alert = await screen.findByRole('alert')
-        expect(alert).toHaveTextContent('Could not revoke taron-laptop (di 0.4.17) (error 500). It is still signed in. Press Revoke to try again.')
-        expect(screen.getByRole('button', { name: 'Revoke taron-laptop (di 0.4.17)' })).toHaveFocus()
+        expect(alert).toHaveTextContent('Could not revoke sample-user-d-laptop (di 0.4.17) (error 500). It is still signed in. Press Revoke to try again.')
+        expect(screen.getByRole('button', { name: 'Revoke sample-user-d-laptop (di 0.4.17)' })).toHaveFocus()
         expect(screen.queryByText(/signed out/)).toBeNull()
 
         // And the second try really is sent.
         route('DELETE /api/auth/cli/tokens/a1b2c3d4e5f60718', () => reply(200, { revoked: true }))
-        await user.click(screen.getByRole('button', { name: 'Revoke taron-laptop (di 0.4.17)' }))
+        await user.click(screen.getByRole('button', { name: 'Revoke sample-user-d-laptop (di 0.4.17)' }))
         await user.click(screen.getByRole('button', { name: /^Yes/ }))
         expect(await screen.findByText(/That terminal is signed out/)).toBeInTheDocument()
         expect(calls('DELETE /api/auth/cli/tokens/a1b2c3d4e5f60718')).toHaveLength(2)
@@ -688,11 +688,11 @@ describe('terminals signed in as you', () => {
         route(TOKENS, () => reply(200, { tokens: [LAPTOP] }))
         render(<DeviceLoginPage />)
         route('DELETE /api/auth/cli/tokens/a1b2c3d4e5f60718', () => { throw new TypeError('Failed to fetch') })
-        await user.click(await screen.findByRole('button', { name: 'Revoke taron-laptop (di 0.4.17)' }))
+        await user.click(await screen.findByRole('button', { name: 'Revoke sample-user-d-laptop (di 0.4.17)' }))
         await user.click(screen.getByRole('button', { name: /^Yes/ }))
 
-        expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach di.iiii, so taron-laptop (di 0.4.17) is still signed in. Press Revoke to try again.')
-        expect(screen.getByRole('button', { name: 'Revoke taron-laptop (di 0.4.17)' })).toBeInTheDocument()
+        expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach di.iiii, so sample-user-d-laptop (di 0.4.17) is still signed in. Press Revoke to try again.')
+        expect(screen.getByRole('button', { name: 'Revoke sample-user-d-laptop (di 0.4.17)' })).toBeInTheDocument()
     })
 
     it('drops the row and says why when the server no longer has it', async () => {
@@ -700,11 +700,11 @@ describe('terminals signed in as you', () => {
         route(TOKENS, () => reply(200, { tokens: [LAPTOP] }))
         render(<DeviceLoginPage />)
         route('DELETE /api/auth/cli/tokens/a1b2c3d4e5f60718', () => reply(404, { error: 'not_found' }))
-        await user.click(await screen.findByRole('button', { name: 'Revoke taron-laptop (di 0.4.17)' }))
+        await user.click(await screen.findByRole('button', { name: 'Revoke sample-user-d-laptop (di 0.4.17)' }))
         await user.click(screen.getByRole('button', { name: /^Yes/ }))
 
-        expect(await screen.findByText('taron-laptop (di 0.4.17) is not in your list any more.')).toBeInTheDocument()
-        expect(screen.queryByRole('button', { name: 'Revoke taron-laptop (di 0.4.17)' })).toBeNull()
+        expect(await screen.findByText('sample-user-d-laptop (di 0.4.17) is not in your list any more.')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Revoke sample-user-d-laptop (di 0.4.17)' })).toBeNull()
     })
 
     it('puts an id that needs escaping into the address safely', async () => {

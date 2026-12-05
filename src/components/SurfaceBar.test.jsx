@@ -70,7 +70,7 @@ describe('SurfaceBar', () => {
     })
 
     it('keeps the space you are standing in — Studio and Nodes mean THIS space', () => {
-        render(<SurfaceBar space="dilijan" spaceLabel="Dilijan" here="studio" />)
+        render(<SurfaceBar space="camp" spaceLabel="Dilijan" here="studio" />)
         expect(hrefFor('Studio')).toBe('/dilijan/studio')
         expect(hrefFor('Nodes')).toBe('/dilijan/raw/projects')
         const where = document.querySelector('.sbar-where')
@@ -112,10 +112,10 @@ describe('SurfaceBar', () => {
         })
 
         it('says a named space\'s name and links to its address, whichever address was typed', () => {
-            for (const typed of ['dilijan', 'dilijan-camp']) {
-                const { unmount } = render(<SurfaceBar space={typed} spaceLabel="Dilijan As A Screen" spaceAddress="dilijan-camp" here="studio" />)
-                expect(barLeft()).toBe('di.iiii · Dilijan As A Screen')
-                expect(spaceWord().getAttribute('href')).toBe('/dilijan-camp')
+            for (const typed of ['camp', 'sample-camp']) {
+                const { unmount } = render(<SurfaceBar space={typed} spaceLabel="Sample Camp As A Screen" spaceAddress="sample-camp" here="studio" />)
+                expect(barLeft()).toBe('di.iiii · Sample Camp As A Screen')
+                expect(spaceWord().getAttribute('href')).toBe('/sample-camp')
                 // only the space link moved: the tools still open from the space as the surface was reached
                 expect(hrefFor('Studio')).toBe(`/${typed}/studio`)
                 unmount()

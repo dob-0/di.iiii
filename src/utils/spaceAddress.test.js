@@ -3,7 +3,7 @@ import { spaceAddressOf } from './spaceAddress.js'
 
 describe('spaceAddressOf', () => {
     it('is the slug when the space has one', () => {
-        expect(spaceAddressOf({ id: 'dilijan', slug: 'dilijan-camp' }, 'dilijan')).toBe('dilijan-camp')
+        expect(spaceAddressOf({ id: 'camp', slug: 'sample-camp' }, 'camp')).toBe('sample-camp')
     })
     it('is the id otherwise', () => {
         expect(spaceAddressOf({ id: 'open', slug: null }, 'open')).toBe('open')
@@ -15,6 +15,6 @@ describe('spaceAddressOf', () => {
 describe('spaceAddressOf with the space alone', () => {
     it('takes the id from the space', () => {
         expect(spaceAddressOf({ id: 'open' })).toBe('open')
-        expect(spaceAddressOf({ id: 'dilijan', slug: 'dilijan-camp' })).toBe('dilijan-camp')
+        expect(spaceAddressOf({ id: 'camp', slug: 'sample-camp' })).toBe('sample-camp')
     })
 })
