@@ -515,7 +515,6 @@ export default function MapSurface({ projectId, spaceId }) {
             visual={selectedVisual}
             playing={playing}
             compEffects={compEffects}
-            aspect={output.width / output.height}
             onVisualChange={updateVisual}
             onCompEffects={(effects) => setOutput({ effects })}
             onTempo={(tempo) => setOutput({ tempo })}

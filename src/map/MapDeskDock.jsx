@@ -3,7 +3,7 @@ import MapStage from './MapStage.jsx'
 import { useMeasuredStage } from './MapDeskParts.jsx'
 import { resolveMapSourceRef } from './MapSourceView.jsx'
 import {
-    EFFECT_GROUPS, editableParams, effectCatalogue, effectDef, effectParams, hasCssForm, newEffect, visualTakesShaders
+    EFFECT_GROUPS, effectCatalogue, effectDef, effectParams, hasCssForm, newEffect, paramSpecs, visualTakesShaders
 } from './visualEffects.js'
 import { paramValue } from './visualParams.js'
 import {
@@ -687,7 +687,7 @@ const halfOf = (event) => {
     return event.clientY < rect.top + (rect.height / 2) ? 'before' : 'after'
 }
 
-function EffectCard({ effect, index, count, cssOnly, aspect, open, dropSide, dragging, onToggleOpen, onChange, onMove, onRemove, onGrab, onRelease, dropHandlers }) {
+function EffectCard({ effect, index, count, cssOnly, open, dropSide, dragging, onToggleOpen, onChange, onMove, onRemove, onGrab, onRelease, dropHandlers }) {
     const cardRef = useRef(null)
     const def = effectDef(effect.type)
     const dropClass = dropSide ? ` is-drop-${dropSide}` : ''
@@ -721,8 +721,10 @@ function EffectCard({ effect, index, count, cssOnly, aspect, open, dropSide, dra
         )
     }
     const params = effectParams(effect)
+    // An old saved look keeps its own controls (paramSpecs), so an edit never moves it.
+    const specs = paramSpecs(effect)
     const skipped = cssOnly && !hasCssForm(effect.type)
-    const changed = def.params.some((spec) => params[spec.key] !== spec.default) || Object.keys(effect.lfo || {}).length > 0
+    const changed = specs.some((spec) => params[spec.key] !== spec.default) || Object.keys(effect.lfo || {}).length > 0
     const swinging = anyLfoMoving(effect.lfo)
     return (
         <li
@@ -740,7 +742,7 @@ function EffectCard({ effect, index, count, cssOnly, aspect, open, dropSide, dra
                     <button type="button" className="map-fx-icon map-fx-reset" title="Every setting of this effect back to how it comes"
                         onClick={() => {
                             const fresh = {}
-                            def.params.forEach((spec) => { fresh[spec.key] = spec.default })
+                            specs.forEach((spec) => { fresh[spec.key] = spec.default })
                             onChange({ ...effect, params: fresh, lfo: {} })
                         }}>↺</button>
                 ) : null}
@@ -755,12 +757,12 @@ function EffectCard({ effect, index, count, cssOnly, aspect, open, dropSide, dra
             {skipped ? <p className="map-fx-note">Not drawn on a web link or di project: only video, image, camera, test, colour and HTML visuals take it.</p> : null}
             {open ? (
                 <div className="map-fx-params">
-                    {def.params.map((spec) => (
+                    {specs.map((spec) => (
                         <ParamRow
                             key={spec.key}
                             spec={spec}
                             value={params[spec.key]}
-                            onChange={(value) => onChange({ ...effect, params: { ...editableParams(effect, { aspect }), [spec.key]: value } })}
+                            onChange={(value) => onChange({ ...effect, params: { ...(effect.params || {}), [spec.key]: value } })}
                             lfo={effect.lfo?.[spec.key]}
                             onLfo={(next) => onChange({ ...effect, lfo: withLfo(effect.lfo, spec.key, next) })}
                         />
@@ -775,7 +777,7 @@ function EffectCard({ effect, index, count, cssOnly, aspect, open, dropSide, dra
 // lands where it is dropped — between two cards, or at the end — and a card
 // dragged by its grip moves to where it is let go, the blue line showing
 // where (Resolume's effect chain).
-function EffectStack({ effects, cssOnly, aspect, emptyText, onChange }) {
+function EffectStack({ effects, cssOnly, emptyText, onChange }) {
     const [closed, setClosed] = useState(() => new Set())
     const [dragIndex, setDragIndex] = useState(null)
     const [dropAt, setDropAt] = useState(null)
@@ -829,7 +831,6 @@ function EffectStack({ effects, cssOnly, aspect, emptyText, onChange }) {
                             index={index}
                             count={list.length}
                             cssOnly={cssOnly}
-                            aspect={aspect}
                             open={!closed.has(effect.id)}
                             dragging={dragIndex === index}
                             dropSide={dropAt?.index === index ? dropAt.side : null}
@@ -928,7 +929,7 @@ function ClipSettings({ visual, onChange, onLfo }) {
 // source, its effects as cards, and the list of effects to add on the right.
 
 export function MapEffectsPanel({
-    tab, onTab, visual, playing, compEffects, sourceEditor, browser, aspect,
+    tab, onTab, visual, playing, compEffects, sourceEditor, browser,
     onVisualChange, onCompEffects, onAddEffect, onPlay, onTempo
 }) {
     const cssOnly = visual ? !visualTakesShaders(visual) : false
@@ -1007,7 +1008,6 @@ export function MapEffectsPanel({
                             <EffectStack
                                 effects={visual.effects}
                                 cssOnly={cssOnly}
-                                aspect={aspect}
                                 emptyText={`No effects on “${clipName(visual)}” yet. Drag one here from the list, or press + next to it.`}
                                 onChange={(effects) => onVisualChange(visual.id, { effects })}
                             />
@@ -1016,7 +1016,6 @@ export function MapEffectsPanel({
                         <EffectStack
                             effects={compEffects}
                             cssOnly={false}
-                            aspect={aspect}
                             emptyText="No effects on the whole wall. They apply after each clip’s own; a screen that plays one clip alone skips them."
                             onChange={onCompEffects}
                         />

@@ -115,26 +115,15 @@ const OLD_SHAPE_IDS = ['circle', 'box', 'diamond']
 const SHAPE_NEW_KEYS = ['area', 'count', 'move', 'every', 'turn', 'line']
 const isOldShapeMask = (raw = {}) => SHAPE_NEW_KEYS.every((key) => raw[key] === undefined)
     && (raw.shape === undefined || OLD_SHAPE_IDS.includes(raw.shape))
-const finiteOr = (value, fallback) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback)
-// The same look in the new Shape's terms. With the screen shape set to the
-// picture's own (`aspect`, width / height) one unit is one picture height and
-// x is a fraction of the width, as before; y now points up; a diamond's size
-// is its corner reach, √2 × the old edge reach. Softness over 0.2 is past the
-// new slider and stops there (the only part that can change).
-const upgradeOldShapeMask = (params, aspect) => {
-    const shape = params.shape ?? 'circle'
-    const size = finiteOr(params.size, 0.6)
-    const y = finiteOr(params.y, 0)
-    return {
-        ...params,
-        shape,
-        area: Math.min(4, Math.max(0.5, finiteOr(aspect, 16 / 9))),
-        x: finiteOr(params.x, 0),
-        y: y ? -y : 0,
-        size: Math.min(2, shape === 'diamond' ? size * Math.SQRT2 : size),
-        soft: Math.min(0.2, Math.max(0, finiteOr(params.soft, 0.01)))
-    }
-}
+// Shape Mask's controls as they were before 2026-12-04 (dev 768bdef5c), for looks saved then.
+const OLD_SHAPE_MASK_PARAMS = [
+    choice('shape', 'Shape', [['circle', 'Circle'], ['box', 'Square'], ['diamond', 'Diamond']], 'circle'),
+    num('size', 'Size', 0, 2, 0.001, 0.6),
+    num('soft', 'Softness', 0, 0.5, 0.001, 0.01),
+    num('x', 'Middle X', -0.5, 0.5, 0.001, 0),
+    num('y', 'Middle Y', -0.5, 0.5, 0.001, 0),
+    choice('keep', 'Keep', [['inside', 'Inside'], ['outside', 'Outside']], 'inside')
+]
 // How long one shape is along the way it moves (band: down; the rest: across).
 const shapeAlong = (shape, size, area) => {
     if (shape === 'column' || shape === 'band') return size * 0.5
@@ -1512,15 +1501,10 @@ vec4 effect(vec2 uv) {
             num('area', 'Screen shape', 0.5, 4, 0.01, 2.4, ': 1')
         ],
         animated: (p) => p.move !== 'still' && !p.legacy,
-        // A look saved before Shape replaced Shape Mask (no `area`) plays as it
-        // was saved: picture-fraction middle, y down, the old softness. The
-        // first edit in the dock moves it to the new Shape (`upgrade`).
-        saved: (raw) => (isOldShapeMask(raw)
-            ? { legacy: true, soft: Math.min(0.5, Math.max(0, typeof raw.soft === 'number' && Number.isFinite(raw.soft) ? raw.soft : 0.01)) }
-            : null),
-        // An old look kept its LFOs against the old Softness slider (0 … 0.5).
-        savedParams: [num('soft', 'Softness', 0, 0.5, 0.001, 0.01)],
-        upgrade: (params, { aspect } = {}) => (isOldShapeMask(params) ? upgradeOldShapeMask(params, aspect) : params),
+        // A look saved before Shape replaced Shape Mask stays an old Shape Mask:
+        // it plays, edits and swings (LFO) on its own old controls, never
+        // converted, so nothing about it moves. New looks get the new Shape.
+        oldForm: { is: isOldShapeMask, params: OLD_SHAPE_MASK_PARAMS },
         // Packed: a.x = shape + 16·outside + 32·wrap (+ 64 for an old Shape Mask look),
         // a.z = how many + 16·(lit + 1), b.w = outline in thousandths + 4·softness (soft < 0.25 stays the fraction).
         uniforms: (p, t, beat = 0) => {
@@ -1704,21 +1688,18 @@ export const effectParams = (effect, beat) => {
     const def = effectDef(effect?.type)
     if (!def) return {}
     const out = {}
-    def.params.forEach((spec) => { out[spec.key] = readParam(spec, effect?.params?.[spec.key]) })
-    // An effect whose saved shape is older than its controls says how to read it.
-    const old = def.saved?.(effect?.params || {})
-    if (old) Object.assign(out, old)
-    const specs = old && def.savedParams
-        ? def.params.map((spec) => def.savedParams.find((was) => was.key === spec.key) || spec)
-        : def.params
+    const specs = paramSpecs(effect)
+    specs.forEach((spec) => { out[spec.key] = readParam(spec, effect?.params?.[spec.key]) })
+    if (specs !== def.params) out.legacy = true
     return beat === undefined ? out : valuesAt(specs, out, effect?.lfo, beat)
 }
 
-// The stored params an edit in the dock starts from: an old saved shape moves
-// to the current one here, on its first edit, never on load.
-export const editableParams = (effect, context = {}) => {
-    const params = effect?.params || {}
-    return BY_TYPE.get(effect?.type)?.upgrade?.(params, context) || params
+// The controls a saved effect has: its old form's when it was saved before
+// the effect changed shape (an old Shape Mask look), else today's.
+export function paramSpecs(effect) {
+    const def = BY_TYPE.get(effect?.type)
+    if (!def) return []
+    return def.oldForm?.is(effect?.params || {}) ? def.oldForm.params : def.params
 }
 
 export const newEffect = (type) => {
