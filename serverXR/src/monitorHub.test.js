@@ -185,7 +185,7 @@ describe('hub snapshot', () => {
   it('lends the other machines\' own spaces; the map is the same whichever machine draws it (11-24)', async () => {
     const agentRows = (n, host) => Array.from({ length: n }, (_, i) => ({ sessionId: `${String(i).padStart(3, "0")}${host}`, title: `${host} ${i}`, status: 'busy' }))
     const mac = { host: 'studio', panels: { spaces: { ok: true, rows: [{ slug: 'alpha', visibility: 'public' }, { slug: 'sample-venue', visibility: 'private' }] }, agents: { ok: true, rows: agentRows(30, 'studio') } } }
-    const main-desk = { host: 'main-desk', panels: { spaces: { ok: true, rows: [{ slug: 'alpha', visibility: 'public' }, { slug: 'platina', visibility: 'private' }, { slug: '', visibility: 'x' }] }, agents: { ok: true, rows: agentRows(30, 'main-desk') } } }
+    const mainDesk = { host: 'main-desk', panels: { spaces: { ok: true, rows: [{ slug: 'alpha', visibility: 'public' }, { slug: 'sample-private', visibility: 'private' }, { slug: '', visibility: 'x' }] }, agents: { ok: true, rows: agentRows(30, 'main-desk') } } }
     const draw = async (self, other) => {
       const viewStore = { getMonitor: async () => ({ generatedAt: 'now', host: self.host, configured: true, panels: { ...panels, ...self.panels } }) }
       // a local install: its own tier is local:<host>, its own spaces come from its server, the other machine's from its report
@@ -193,31 +193,31 @@ describe('hub snapshot', () => {
       const { hub } = build({ store: viewStore, hostname: () => self.host, releaseInfo: () => ({ deployEnv: '', gitCommit: 'aaaaaaa1' }), listSpaces: async () => own })
       return hub.getSnapshot({ account: { state: 'ok', reports: [{ ...other, panels: { ...panels, ...other.panels }, reportedAt: Date.now() }] } })
     }
-    const onMac = await draw(mac, main-desk)
-    const onAylmo = await draw(main-desk, mac)
+    const onMac = await draw(mac, mainDesk)
+    const onMainDesk = await draw(mainDesk, mac)
     // the other machine's spaces arrive as its local tier; a row without a name is dropped
     expect(onMac.spaces.rows).toEqual(expect.arrayContaining([
       { tier: 'local:main-desk', slug: 'alpha', visibility: 'public' },
-      { tier: 'local:main-desk', slug: 'platina', visibility: 'private' }
+      { tier: 'local:main-desk', slug: 'sample-private', visibility: 'private' }
     ]))
     expect(onMac.spaces.rows.some((r) => r.slug === '')).toBe(false)
     expect(onMac.spaces.lentFrom).toEqual(['main-desk'])
     // one node per space name, held by every tier that has it
     const spaceNodes = (snap) => snap.map.nodes.filter((n) => n.kind === 'space').map((n) => n.id).sort()
-    expect(spaceNodes(onMac)).toContain('space:platina')
+    expect(spaceNodes(onMac)).toContain('space:sample-private')
     expect(onMac.map.edges.filter((e) => e.to === 'space:alpha' && e.kind === 'holds').map((e) => e.from)).toContain('tier:local:main-desk')
     // agents: each machine gets its share (40 over 2 machines = 20 each), the viewer is not first
     const agentNodes = (snap) => snap.map.nodes.filter((n) => n.kind === 'agent').map((n) => n.id).sort()
     expect(agentNodes(onMac).filter((id) => id.startsWith('agent:main-desk:')).length).toBe(20)
     expect(agentNodes(onMac).filter((id) => id.startsWith('agent:studio:')).length).toBe(20)
-    expect(agentNodes(onMac)).toEqual(agentNodes(onAylmo))
+    expect(agentNodes(onMac)).toEqual(agentNodes(onMainDesk))
     expect(onMac.tiers.rows.map((r) => r.id)).toEqual(['dev', 'prod', 'local:main-desk', 'local:studio'])
-    expect(onAylmo.tiers.rows.map((r) => r.id)).toEqual(onMac.tiers.rows.map((r) => r.id))
+    expect(onMainDesk.tiers.rows.map((r) => r.id)).toEqual(onMac.tiers.rows.map((r) => r.id))
     // the same order and the same lines from either side: the page draws in list order (11-24: same nodes, different picture)
     const shape = (snap) => ({ nodes: snap.map.nodes.map((n) => `${n.kind} ${n.id}`), edges: snap.map.edges.map((e) => `${e.from} ${e.kind} ${e.to}`) })
-    expect(shape(onMac).nodes.filter((x) => !x.startsWith('machine'))).toEqual(shape(onAylmo).nodes.filter((x) => !x.startsWith('machine')))
+    expect(shape(onMac).nodes.filter((x) => !x.startsWith('machine'))).toEqual(shape(onMainDesk).nodes.filter((x) => !x.startsWith('machine')))
     expect(shape(onMac).nodes.filter((x) => x.startsWith('machine'))).toEqual(['machine machine:main-desk', 'machine machine:studio'])
-    expect(shape(onMac).nodes.filter((x) => x.startsWith('machine'))).toEqual(shape(onAylmo).nodes.filter((x) => x.startsWith('machine')))
+    expect(shape(onMac).nodes.filter((x) => x.startsWith('machine'))).toEqual(shape(onMainDesk).nodes.filter((x) => x.startsWith('machine')))
     expect(shape(onMac).edges.filter((x) => x.includes(' runs tier:local:'))).toEqual(['machine:main-desk runs tier:local:main-desk', 'machine:studio runs tier:local:studio'])
     for (const e of onMac.map.edges) { expect(onMac.map.nodes.some((n) => n.id === e.from) && onMac.map.nodes.some((n) => n.id === e.to)).toBe(true) }
   })
@@ -373,12 +373,12 @@ describe('hub snapshot', () => {
       const hub = own({ ok: true, rows: [feed('chats-ask', { lines: ['mine'] })] }, { ok: true, rows: [] })
       const snap = await hub.getSnapshot({ shared: sharedWith(
         [{ machine: 'main-desk', ...feed('chats-ask', { lines: ['theirs'] }) }, { machine: 'main-desk', ...feed('ledger') }, { machine: 'main-desk', ...feed('left-open') }],
-        [{ machine: 'main-desk.tail', ...feed('platina-facts') }]
+        [{ machine: 'main-desk.tail', ...feed('sample-facts') }]
       ) })
       expect(snap.panels.tasks.rows.map((r) => [r.id, r.machine || null])).toEqual([['chats-ask', null], ['ledger', 'main-desk'], ['left-open', 'main-desk']])
       expect(snap.panels.tasks.rows[0].lines).toEqual(['mine'])
       expect(snap.panels.tasks.lentFrom).toEqual(['main-desk'])
-      expect(snap.panels.shows).toMatchObject({ ok: true, lentFrom: ['main-desk'], rows: [{ id: 'platina-facts', machine: 'main-desk' }] })
+      expect(snap.panels.shows).toMatchObject({ ok: true, lentFrom: ['main-desk'], rows: [{ id: 'sample-facts', machine: 'main-desk' }] })
     })
 
     it('never lends this machine\'s own rows back, nor stale, failing, broken or duplicate rows', async () => {
@@ -413,9 +413,9 @@ describe('hub snapshot', () => {
 
     it('a machine with no feed of its own (or a failed one) still shows the account\'s rows', async () => {
       const hub = own(undefined, { ok: false, error: 'no feed', rows: [] })
-      const snap = await hub.getSnapshot({ shared: sharedWith([{ machine: 'main-desk', ...feed('ledger') }], [{ machine: 'main-desk', ...feed('platina-lanes') }]) })
+      const snap = await hub.getSnapshot({ shared: sharedWith([{ machine: 'main-desk', ...feed('ledger') }], [{ machine: 'main-desk', ...feed('sample-lanes') }]) })
       expect(snap.panels.tasks).toMatchObject({ ok: true, rows: [{ id: 'ledger', machine: 'main-desk' }] })
-      expect(snap.panels.shows).toMatchObject({ ok: false, error: 'no feed', rows: [{ id: 'platina-lanes' }] })
+      expect(snap.panels.shows).toMatchObject({ ok: false, error: 'no feed', rows: [{ id: 'sample-lanes' }] })
     })
 
     it('lends at most 40 rows', async () => {
@@ -585,15 +585,15 @@ describe('hub snapshot', () => {
       expect(a).toMatchObject({ ok: true, live: 4, busy: 2, total: 40 + 12 + 25, accounts: ['.claude'], ms: 3, at: 111 })
       expect(a.machines).toEqual([
         { host: 'studio', state: 'ok', live: 2, self: true },
-        { host: 'studio-server', state: 'ok', total: 25, live: 0, shown: 0 },
-        { host: 'studio-laptop', state: 'ok', total: 12, live: 2, shown: 2 }
+        { host: 'studio-laptop', state: 'ok', total: 12, live: 2, shown: 2 },
+        { host: 'studio-server', state: 'ok', total: 25, live: 0, shown: 0 }
       ])
       // `from` is the credits note's field: the agents box never sets it
       expect(a.from).toBeUndefined()
       // the machine's own panel is not written into, and a report keeps exactly what its machine sent
       expect(local.rows.map((r) => r.machine)).toEqual([undefined, undefined])
       expect(local.machines).toBeUndefined()
-      expect(snap.reports.find((r) => r.host === a.machines[2].host).panels.agents).toEqual({ ...sent, layer: 'private' })
+      expect(snap.reports.find((r) => r.host === a.machines[1].host).panels.agents).toEqual({ ...sent, layer: 'private' })
     })
 
     it('this machine\'s own rows are named with it whatever the other machines do (a name that came and went would change the label of every agent of this machine each time)', async () => {
@@ -968,7 +968,7 @@ describe('hub snapshot', () => {
     const { hub } = build({ store: { getMonitor: async () => ({ host: 'main-desk', panels: { machines } }) } })
     const snap = await hub.getSnapshot()
     const ms = snap.map.nodes.filter((n) => n.kind === 'machine')
-    expect(ms.map((n) => [n.id, n.state]).sort()).toEqual([['machine:team-laptop', 'off'], ['machine:main-desk', 'ok'], ['machine:studio-laptop', 'ok']])
+    expect(ms.map((n) => [n.id, n.state]).sort()).toEqual([['machine:main-desk', 'ok'], ['machine:studio-laptop', 'ok'], ['machine:team-laptop', 'off']])
   })
 
   it('a tailnet name that differs only by letter case is the same device', async () => {

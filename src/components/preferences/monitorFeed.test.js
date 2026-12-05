@@ -6,7 +6,7 @@ const base = () => ({
         machines: { rows: [{ id: 'm1', name: 'main-desk', online: true }] },
         network: { rows: [{ id: 'n1', name: 'dev tier', ok: true }] },
         agents: { rows: [{ machine: 'main-desk', sessionId: 's1', title: 'PC performance', status: 'busy' }] },
-        services: { rows: [{ unit: 'di-server.service', active: 'active' }] },
+        services: { rows: [{ unit: 'sample-app.service', active: 'active' }] },
         connected: { rows: [{ id: 'osc', title: 'OSC', state: 'ok' }] },
         presence: { rows: [{ id: 'space:a', target: 'a', people: [{ name: 'x' }] }] },
         pullRequests: { rows: [{ number: 1, draft: true }] }
@@ -59,7 +59,7 @@ describe('diffSnapshots', () => {
         expect(text).toContain('studio-laptop reported')
         expect(text).toContain('new ask: light the hall')
         expect(text).toContain('machine main-desk went offline')
-        expect(text).toContain('service studio-server active → failed')
+        expect(text).toContain('service sample-app active → failed')
         expect(e.find((x) => x.text.startsWith('service')).tone).toBe('danger')
     })
 

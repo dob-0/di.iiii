@@ -12,9 +12,9 @@ describe('machines against dev', () => {
       { id: 'local:main-desk', commit: B, builtAt: null, behindDev: 3, status: 200 },
       { id: 'local:old', commit: null, status: 200 }
     ] } }
-    const [dev, main-desk, old] = buildMachines(snap)
+    const [dev, mainDesk, old] = buildMachines(snap)
     expect(dev).toMatchObject({ name: 'dev', short: 'aaaaaaaaa', built: '2026-11-20', note: 'the reference' })
-    expect(main-desk).toMatchObject({ name: 'local · main-desk', behind: 3, tone: 'warning', note: '3 behind dev', built: null })
+    expect(mainDesk).toMatchObject({ name: 'local · main-desk', behind: 3, tone: 'warning', note: '3 behind dev', built: null })
     expect(old).toMatchObject({ short: null, note: 'commit unknown' })
     expect(buildMachines(null)).toEqual([])
   })
