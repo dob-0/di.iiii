@@ -436,13 +436,14 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                     tt.diagnostic(`show-hint picture took ${Date.now() - t0} ms`)
                     if (S.SHOTS) {
                         // the picture holds the hint in its corner and nothing in the middle (the page is black there)
-                        const lit = await app.evaluate(({ nativeImage }, [file, sf, box]) => {
-                            const img = nativeImage.createFromPath(file)
+                        // read the bytes here: createFromPath takes "@1.25x" in the file name as a scale and halves the size
+                        const lit = await app.evaluate(({ nativeImage }, [b64, sf, box]) => {
+                            const img = nativeImage.createFromBuffer(Buffer.from(b64, "base64"))
                             const { width } = img.getSize()
                             const bmp = img.toBitmap()
                             const count = (x0, y0, x1, y1) => { let n = 0; for (let y = Math.round(y0 * sf); y < Math.round(y1 * sf); y++) for (let x = Math.round(x0 * sf); x < Math.round(x1 * sf); x++) { const i = (y * width + x) * 4; if (bmp[i] + bmp[i + 1] + bmp[i + 2] > 60) n++ } return n }
                             return { corner: count(box.x, box.y, box.x + box.width, box.y + box.height), middle: count(box.w / 2 - 100, box.h / 2 - 40, box.w / 2 + 100, box.h / 2 + 40) }
-                        }, [path.join(S.SHOTS, shotName('show-hint', size, scale)), scale, { ...after.bar, w, h }])
+                        }, [fs.readFileSync(path.join(S.SHOTS, shotName('show-hint', size, scale))).toString('base64'), scale, { ...after.bar, w, h }])
                         tt.diagnostic(`show-hint picture: ${lit.corner} lit pixels in the corner box, ${lit.middle} in the middle`)
                         assert.ok(lit.corner > 200, 'the hint is in the picture, in its corner')
                         assert.equal(lit.middle, 0, 'nothing over the middle of the page')
