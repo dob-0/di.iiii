@@ -2135,7 +2135,7 @@ A code page (sandboxed srcdoc iframe, origin `null`) cannot `fetch` the desk: `/
 
 ## The mapping desk and the wall stuttered: clip pages throttled, and sixteen canvases per frame (2026-12-04)
 
-Symptom (at the bar desk, "mapping desk is laggy"): the Output and Preview monitors and the /out wall stuttered. Measured on ponyo (Chrome, RTX 5060, 1646×1029 at 175 %): the same clip page that runs 120 fps alone ran 48–57 fps inside the desk with about half its frames late (up to 50 ms), and 25–30 fps on /out.
+Symptom (at the bar desk, "mapping desk is laggy"): the Output and Preview monitors and the /out wall stuttered. Measured on the bar machine (Chrome, RTX 5060, 1646×1029 at 175 %): the same clip page that runs 120 fps alone ran 48–57 fps inside the desk with about half its frames late (up to 50 ms), and 25–30 fps on /out.
 Cause, two parts:
 1. The relay pages sat in `.map-relay-rack` at `opacity: 0`. Chrome treats a fully transparent cross-origin (sandboxed) frame as hidden and throttles its animation frames: 1 fps in a bare harness, 25–57 fps and uneven in the desk. The 11-12 relay measurement (117 of 122 frames) predates the Chrome version that does this.
 2. Unthrottled, the pages then saturated Chrome's GPU thread: every slice drew its own canvas (a WebGL draw, a snapshot and a 2D canvas copy per slice per frame). With 16 cubes that was ~5600 GPU command flushes a second, CrGpuMain at 97 %, and /out at ~60 fps of a 120 fps page. The desk also ran each clip page twice (Output and Preview had a rack each).

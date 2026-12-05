@@ -3,8 +3,8 @@
 // A stage's slices (MapMeshLayer.jsx) used to each draw their own canvas:
 // per slice, per frame, a WebGL draw, a snapshot of it and a 2D copy. With
 // the bar's sixteen cubes that was ~5600 GPU flushes a second, Chrome's GPU
-// thread sat at 97%, and the wall showed a 120 fps visual at ~60 (Emily,
-// 12-04: "mapping desk is laggy"). This hands the whole stage to the
+// thread sat at 97%, and the wall showed a 120 fps visual at ~60 (12-04:
+// "mapping desk is laggy"). This hands the whole stage to the
 // renderer's drawStage instead: one picture, one copy, per frame.
 //
 // It is only a faster way to paint the SAME thing, so it is used only when
@@ -18,7 +18,7 @@
 //
 // A member (one slice) gives:
 //   order()           its surface's place in the mapping (later = in front)
-//   phase()           its crossfade layer's phase: 'loading' | 'shown' | 'leaving'
+//   phase()           its crossfade layer's phase: 'loading' | 'entering' | 'shown' | 'leaving'
 //   prepare(force)    its draw item if it changed since it last drew, or (force)
 //                     in any case; null when it cannot draw
 //   frame()           draw itself, slice by slice (the old path)

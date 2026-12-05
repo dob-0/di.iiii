@@ -109,6 +109,12 @@ export const strobeColourAt = (p, beat) => {
 // screen heights, Middle X in screen widths, Middle Y in screen heights (up).
 // The shape only ever moves (jumps, steps, walks); it never bends or blurs.
 const SHAPE_IDS = ['circle', 'box', 'diamond', 'triangle', 'arch', 'column', 'band', 'window', 'half']
+// Shape Mask (before 2026-12-04) had only these three, in this order.
+const OLD_SHAPE_IDS = ['circle', 'box', 'diamond']
+// A saved Shape Mask look: none of the keys Shape added, and one of its three shapes.
+const SHAPE_NEW_KEYS = ['area', 'count', 'move', 'every', 'turn', 'line']
+const isOldShapeMask = (raw = {}) => SHAPE_NEW_KEYS.every((key) => raw[key] === undefined)
+    && (raw.shape === undefined || OLD_SHAPE_IDS.includes(raw.shape))
 // How long one shape is along the way it moves (band: down; the rest: across).
 const shapeAlong = (shape, size, area) => {
     if (shape === 'column' || shape === 'band') return size * 0.5
@@ -1485,10 +1491,23 @@ vec4 effect(vec2 uv) {
             num('soft', 'Softness', 0, 0.2, 0.001, 0),
             num('area', 'Screen shape', 0.5, 4, 0.01, 2.4, ': 1')
         ],
-        animated: (p) => p.move !== 'still',
-        // Packed: a.x = shape + 16·outside + 32·wrap, a.z = how many + 16·(lit + 1),
-        // b.w = outline in thousandths + 4·softness (soft < 0.25 stays the fraction).
+        animated: (p) => p.move !== 'still' && !p.legacy,
+        // A look saved before Shape replaced Shape Mask (no `area`) plays as it
+        // was saved: picture-fraction middle, y down, the old softness. The
+        // first edit in the dock moves it to the new Shape (`upgrade`).
+        saved: (raw) => (isOldShapeMask(raw)
+            ? { legacy: true, soft: Math.min(0.5, Math.max(0, typeof raw.soft === 'number' && Number.isFinite(raw.soft) ? raw.soft : 0.01)) }
+            : null),
+        upgrade: (params) => (isOldShapeMask(params) ? { ...params, area: 2.4 } : params),
+        // Packed: a.x = shape + 16·outside + 32·wrap (+ 64 for an old Shape Mask look),
+        // a.z = how many + 16·(lit + 1), b.w = outline in thousandths + 4·softness (soft < 0.25 stays the fraction).
         uniforms: (p, t, beat = 0) => {
+            if (p.legacy) {
+                return {
+                    a: [Math.max(0, OLD_SHAPE_IDS.indexOf(p.shape)) + (p.keep === 'outside' ? 16 : 0) + 64, p.size * 0.5, Math.max(0.0005, p.soft * 0.5), 0],
+                    b: [p.x, p.y, 0, 0]
+                }
+            }
             const at = shapeAt(p, beat)
             const shape = Math.max(0, SHAPE_IDS.indexOf(p.shape))
             return {
@@ -1525,6 +1544,15 @@ float shapeSd(float shape, vec2 q, float s, float area, float count, float turn)
 }
 vec4 effect(vec2 uv) {
     vec4 c = texture2D(u_input, uv);
+    if (u_a.x > 63.5) {
+        // An old Shape Mask look, drawn exactly as before.
+        float oldShape = mod(floor(u_a.x + 0.5), 16.0);
+        float oldOutside = mod(floor((u_a.x + 0.5) / 16.0), 2.0);
+        vec2 o = (uv - 0.5 - u_b.xy) * vec2(u_size.x / u_size.y, 1.0);
+        float od = oldShape < 0.5 ? length(o) : (oldShape < 1.5 ? max(abs(o.x), abs(o.y)) : (abs(o.x) + abs(o.y)) * 0.7071);
+        float oin = 1.0 - smoothstep(u_a.y - u_a.z, u_a.y + u_a.z, od);
+        return vec4(c.rgb, c.a * (oldOutside > 0.5 ? 1.0 - oin : oin));
+    }
     float area = u_b.z;
     float aspect = u_size.x / u_size.y;
     float high = min(1.0, aspect / area);
@@ -1655,7 +1683,17 @@ export const effectParams = (effect, beat) => {
     if (!def) return {}
     const out = {}
     def.params.forEach((spec) => { out[spec.key] = readParam(spec, effect?.params?.[spec.key]) })
+    // An effect whose saved shape is older than its controls says how to read it.
+    const old = def.saved?.(effect?.params || {})
+    if (old) Object.assign(out, old)
     return beat === undefined ? out : valuesAt(def.params, out, effect?.lfo, beat)
+}
+
+// The stored params an edit in the dock starts from: an old saved shape moves
+// to the current one here, on its first edit, never on load.
+export const editableParams = (effect) => {
+    const params = effect?.params || {}
+    return BY_TYPE.get(effect?.type)?.upgrade?.(params) || params
 }
 
 export const newEffect = (type) => {

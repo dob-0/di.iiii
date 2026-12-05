@@ -501,7 +501,7 @@ function createMeshRenderer() {
     // canvas. The slice-by-slice path costs a WebGL snapshot plus a 2D canvas
     // per slice per frame; with sixteen cubes that was ~5600 GPU flushes a
     // second and Chrome's GPU thread sat at 97%, so the wall managed ~60 fps
-    // of a 120 fps visual (Emily, 12-04: "mapping desk is laggy").
+    // of a 120 fps visual (12-04: "mapping desk is laggy").
     //   items: what draw() takes per slice, minus target/width/height, with
     //   positions in the STAGE's clip space. Later items are in front.
     // Slices are blended like stacked canvases (premultiplied "over"). Only

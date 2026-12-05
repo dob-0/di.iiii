@@ -3,7 +3,7 @@ import MapStage from './MapStage.jsx'
 import { useMeasuredStage } from './MapDeskParts.jsx'
 import { resolveMapSourceRef } from './MapSourceView.jsx'
 import {
-    EFFECT_GROUPS, effectCatalogue, effectDef, effectParams, hasCssForm, newEffect, visualTakesShaders
+    EFFECT_GROUPS, editableParams, effectCatalogue, effectDef, effectParams, hasCssForm, newEffect, visualTakesShaders
 } from './visualEffects.js'
 import { paramValue } from './visualParams.js'
 import {
@@ -760,7 +760,7 @@ function EffectCard({ effect, index, count, cssOnly, open, dropSide, dragging, o
                             key={spec.key}
                             spec={spec}
                             value={params[spec.key]}
-                            onChange={(value) => onChange({ ...effect, params: { ...effect.params, [spec.key]: value } })}
+                            onChange={(value) => onChange({ ...effect, params: { ...editableParams(effect), [spec.key]: value } })}
                             lfo={effect.lfo?.[spec.key]}
                             onLfo={(next) => onChange({ ...effect, lfo: withLfo(effect.lfo, spec.key, next) })}
                         />

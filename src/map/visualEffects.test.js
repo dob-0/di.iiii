@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
     chainIsAnimated, cssLook, effectCatalogue, effectChain, effectDef, effectParams,
-    glPasses, glslFor, hasCssForm, newEffect, shapeAt, visualTakesShaders
+    editableParams, glPasses, glslFor, hasCssForm, newEffect, shapeAt, visualTakesShaders
 } from './visualEffects.js'
 
 describe('visual effects catalogue', () => {
@@ -71,6 +71,35 @@ describe('visual effects catalogue', () => {
         expect(cssLook([strobe], 10.1).flash).toBe('#ffffff')
         expect(cssLook([strobe], 10.3).flash).toBe(null)
         expect(effectDef('blur').passes).toBe(2)
+    })
+})
+
+describe('Shape: a look saved as Shape Mask (before 2026-12-04)', () => {
+    const old = { type: 'shapeMask', on: true, params: { shape: 'diamond', size: 0.5, soft: 0.3, x: 0.1, y: -0.2, keep: 'outside' } }
+
+    it('plays exactly as the old Shape Mask did: same packing as before, y down, old softness up to 0.5', () => {
+        const [pass] = glPasses([old], 0, 0)
+        // The old uniforms were a: [shape, size/2, max(0.0005, soft/2), outside], b: [x, y, 0, 0];
+        // here outside rides in a.x (16) with the 64 flag that picks the old drawing in the shader.
+        expect(pass.a).toEqual([2 + 16 + 64, 0.25, 0.15, 0])
+        expect(pass.b).toEqual([0.1, -0.2, 0, 0])
+        expect(glslFor('shapeMask')).toMatch(/u_a\.x > 63\.5/)
+        expect(glslFor('shapeMask')).toMatch(/\(uv - 0\.5 - u_b\.xy\) \* vec2\(u_size\.x \/ u_size\.y, 1\.0\)/)
+        expect(chainIsAnimated([old])).toBe(false)
+    })
+
+    it('a missing softness is the old default 0.01', () => {
+        const [pass] = glPasses([{ type: 'shapeMask', params: { shape: 'circle', size: 0.6, x: 0, y: 0 } }], 0, 0)
+        expect(pass.a).toEqual([64, 0.3, 0.005, 0])
+    })
+
+    it('the first edit moves it to the new Shape; a new or newer look is never read as old', () => {
+        expect(editableParams(old).area).toBe(2.4)
+        const [moved] = glPasses([{ ...old, params: { ...editableParams(old), size: 0.4 } }], 0, 0)
+        expect(moved.a[0]).toBeLessThan(64)
+        expect(editableParams(newEffect('shapeMask'))).toEqual(newEffect('shapeMask').params)
+        expect(glPasses([newEffect('shapeMask')], 0, 0)[0].a[0]).toBeLessThan(64)
+        expect(glPasses([{ type: 'shapeMask', params: { shape: 'window', count: 3 } }], 0, 0)[0].a[0]).toBeLessThan(64)
     })
 })
 
