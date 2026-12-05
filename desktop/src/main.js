@@ -2,16 +2,22 @@
 
 const path = require('node:path')
 const fs = require('node:fs')
-const { app, BrowserWindow, Menu, session, shell, desktopCapturer, dialog, protocol } = require('electron')
-const { resolveTarget, resolveCdpPort, refuseCdp } = require('./policy')
-const { createPermissionHandlers, createDisplayMediaHandler, attachNavigationGuards } = require('./handlers')
+const electron = require('electron')
+const { app, BrowserWindow, Menu, session, shell, desktopCapturer, dialog, protocol } = electron
+const { resolveTarget, resolveCdpPort, refuseCdp, resolvePlain } = require('./policy')
+const { createPermissionHandlers, createDisplayMediaHandler, attachNavigationGuards, createExternalGate } = require('./handlers')
 const { buildMenuTemplate, mediaDialogDetail } = require('./menu')
 const { createMediaStore } = require('./mediaStore')
 const { SCHEME: OFFLINE_SCHEME, offlineUrl, serveOffline } = require('./offlineProtocol')
+const { SCHEME: APP_SCHEME, TOOLBAR_URL, serveApp } = require('./appProtocol')
+const { createDiWindow } = require('./diWindow')
 
 const argv = process.argv.slice(app.isPackaged ? 1 : 2)
 const target = resolveTarget(argv, process.env)
 const cdp = resolveCdpPort(process.env)
+// --plain (or DI_DESKTOP_PLAIN=1): the window as it was before the toolbar,
+// one page and no tabs. Default: the di window with the toolbar.
+const plain = resolvePlain(argv, process.env)
 
 const fail = (message) => {
     process.stderr.write(`di.iiii: ${message}\n`)
@@ -60,19 +66,28 @@ if (cdpRefusal) {
         app.quit()
     } else {
         let mainWindow = null
+        let diWindow = null
         app.on('second-instance', () => {
+            if (diWindow) return diWindow.focus()
             if (!mainWindow) return
             if (mainWindow.isMinimized()) mainWindow.restore()
             mainWindow.focus()
         })
 
+        // Every webContents gets the guard: the plain window, each tab, the toolbar.
+        // In the di window a di address opened as a new window becomes a tab.
         app.on('web-contents-created', (event, contents) => {
-            attachNavigationGuards(contents, { allowed: target.allowed, openExternal })
+            attachNavigationGuards(contents, { allowed: target.allowed, openExternal, openTab: plain ? null : (url) => diWindow && diWindow.openTab(url) })
         })
 
         const showOffline = (win, code) => {
             win.loadURL(offlineUrl(target.url, code))
         }
+
+        // A live desk that is locked keeps the app open: quit does nothing.
+        app.on('before-quit', (event) => {
+            if (diWindow && diWindow.anyLocked()) event.preventDefault()
+        })
 
         const chooseSource = async (sources) => {
             const shown = sources.slice(0, 8)
@@ -103,12 +118,19 @@ if (cdpRefusal) {
             return response === 0
         }
 
-        protocol.registerSchemesAsPrivileged([{ scheme: OFFLINE_SCHEME, privileges: { standard: true, secure: true } }])
+        protocol.registerSchemesAsPrivileged([
+            { scheme: OFFLINE_SCHEME, privileges: { standard: true, secure: true } },
+            { scheme: APP_SCHEME, privileges: { standard: true, secure: true } }
+        ])
 
         app.whenReady().then(() => {
             protocol.handle(OFFLINE_SCHEME, (request) => {
                 const { status, type, body } = serveOffline(request.url, (name) => fs.readFileSync(path.join(__dirname, name)))
                 return new Response(body, { status, headers: { 'content-type': type } })
+            })
+            protocol.handle(APP_SCHEME, (request) => {
+                const { status, type, body, headers } = serveApp(request.url, (name) => fs.readFileSync(path.join(__dirname, 'chrome', name)))
+                return new Response(body, { status, headers: { ...headers, 'content-type': type } })
             })
             const permissions = createPermissionHandlers(target.allowed, { mediaStore, askMedia })
             const ses = session.defaultSession
@@ -123,7 +145,27 @@ if (cdpRefusal) {
                 { useSystemPicker: true }
             )
 
-            Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate({ isMac: process.platform === 'darwin', onForgetMedia: () => mediaStore.clear() })))
+            const actions = plain ? null : (name) => diWindow && diWindow.run(name)
+            Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate({ isMac: process.platform === 'darwin', onForgetMedia: () => mediaStore.clear(), actions })))
+
+            if (!plain) {
+                // The toolbar's own key or Enter is a person's input: the system
+                // browser opens under the same gate as a link in a page.
+                const gate = createExternalGate({ openExternal })
+                diWindow = createDiWindow({
+                    electron,
+                    target,
+                    toolbarUrl: TOOLBAR_URL,
+                    preload: path.join(__dirname, 'chrome', 'preload.js'),
+                    openExternalGate: gate,
+                    showOffline: (contents, url, code) => contents.loadURL(offlineUrl(url, code)),
+                    onClosed: () => { diWindow = null }
+                })
+                mainWindow = diWindow.win
+                diWindow.toolbar.on('input-event', (event, input) => gate.noteInput(input))
+                diWindow.win.on('closed', () => { mainWindow = null })
+                return
+            }
 
             mainWindow = new BrowserWindow({
                 width: 1440,

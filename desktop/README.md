@@ -13,13 +13,26 @@ npm start                          # https://diiii.xyz
 npm start -- --dev                 # https://dev.diiii.xyz
 npm start -- --local               # http://diiii.localhost
 npm start -- --url http://127.0.0.1:5173   # any other address (or DI_DESKTOP_URL)
+npm start -- --local --plain       # the plain window of before: one page, no toolbar (or DI_DESKTOP_PLAIN=1)
 ```
 
 Each address keeps its own profile (`di-desktop-prod`, `-dev`, `-local`, `-custom-<hash>` under the system's app data folder), so sign-ins never cross.
 
+## The di window (toolbar and tabs)
+
+The default window is the di window drawn and approved on 2026-11-29 (`agent-reports-2026-11-29/di-window/fable/final.src.html`): no browser bar, a 64 px toolbar in di's own tokens and fonts, and the pages under it.
+
+- Row 1, tabs: the open tab has a 2 px cyan line; a dev copy's tab says `copy` in amber before its title; the live Light desk has a padlock and no close; `+` opens a new tab on your di's address; tabs that do not fit go into `N more` (a list of them); a long title ends in `…` and shows whole on hover. A tab shows the page's title without the trailing ` — di.iiii`.
+- Row 2: back, forward, reload, the address box (the host bright, the rest dim; on a copy the copy's name is the bright part). Enter opens the address in the open tab when it is di, and in the system browser otherwise (the same gate as a link). On a copy the right side says `dev copy · your di's data`.
+- Your di and its copies are tabs of ONE window. A dev copy is `<tree>.diiii.localhost` next to a local di (`--local`), or `dev.diiii.xyz` next to a di that is not the dev tier. Only a local di trusts its copies (see below); a prod or dev window trusts its own address only, so dev.diiii.xyz never becomes a tab of a prod window.
+- The live desk: `/light` on the window's own address (never on a copy) opens locked. Reload, back, forward, close, quit, the address box and their keys do nothing until you click `locked`. A tab that leaves the desk and comes back is locked again.
+- Keys: `Ctrl+Shift+B` (`Cmd+Shift+B` on macOS) folds the toolbar to a 3 px line (amber on a copy) and back, View > Show the toolbar; browsers use it for their bookmarks bar and no di page uses it. `Ctrl+T` new tab, `Ctrl+W` close tab, `Ctrl+R`/`F5` reload, `Alt+Left`/`Alt+Right` back and forward (`Cmd+[`/`Cmd+]`), `Ctrl+L` address, `Ctrl+Q` quit.
+- How it is built: one `BaseWindow`; the toolbar is a local page (`src/chrome/`, served by the app's own `di-app://chrome/` scheme with a CSP that allows only itself) in a `WebContentsView`; each tab is one `WebContentsView` with the same settings as the plain window. The toolbar page talks to the app through two functions of a sandboxed preload, and the app takes actions only from that page. What a tab is (copy, live, locked) is decided in `src/tabs.js`, which has no Electron import.
+- `--plain` or `DI_DESKTOP_PLAIN=1` gives exactly the window of before (one `BrowserWindow`, one page).
+
 ## What the window allows
 
-- The window trusts its own address and nothing else: the default window `https://diiii.xyz` (prod does not trust dev or local); `--dev` trusts `https://dev.diiii.xyz`; `--local` trusts `http://diiii.localhost`; `--url` trusts that one origin. A link to anything else opens in the system browser (web and mail links only; other schemes are dropped), only after a click or key press in that window (within 2 s), at most 1 per second and 5 per minute; a refused open is logged once per host. The rule is for the main frame and windows opened from it; an iframe loads as in a browser tab. The click or key counts from any frame of the window: Electron's `input-event` gives only a type and modifiers (the `InputEvent` structure has no frame field), and `setWindowOpenHandler` details have no frame either, so input in an iframe cannot be told apart from input in the main frame; the 2 s window, the 1 per second and 5 per minute limits and the one-use input bound it.
+- The window trusts its own address and nothing else: the default window `https://diiii.xyz` (prod does not trust dev or local); `--dev` trusts `https://dev.diiii.xyz`; `--local` trusts `http://diiii.localhost` and its dev copies `http://<tree>.diiii.localhost` (one label, same port; only for a local di); `--url` trusts that one origin. A link to anything else opens in the system browser (web and mail links only; other schemes are dropped), only after a click or key press in that window (within 2 s), at most 1 per second and 5 per minute; a refused open is logged once per host. The rule is for the main frame and windows opened from it; an iframe loads as in a browser tab. The click or key counts from any frame of the window: Electron's `input-event` gives only a type and modifiers (the `InputEvent` structure has no frame field), and `setWindowOpenHandler` details have no frame either, so input in an iframe cannot be told apart from input in the main frame; the 2 s window, the 1 per second and 5 per minute limits and the one-use input bound it.
 - Web MIDI (with sysex) is granted to those origins and refused everywhere else, for page and frame alike. Screen share goes through the app's own picker. Camera and microphone are asked once per address and kind with a native dialog that names the address; the answer is kept in `media-permissions.json` in the profile, and File, Forget camera and microphone answers clears it. Full screen, pointer lock and copy-out keep working as in a browser tab.
 - The page gets no Node: `contextIsolation` and `sandbox` on, `nodeIntegration` off, `webSecurity` untouched.
 - Screen share: the system picker on macOS 15 and later, a short list otherwise (on Linux the system's own picker lists the sources).
@@ -44,7 +57,7 @@ npm run test:unit                                  # origin, permission, navigat
 xvfb-run -a npm run test:smoke                     # real window against a local fixture page
 ```
 
-The smoke test needs a display: use `xvfb-run` or `di-agent-screen exec`, never a person's own screen. On a runner without user namespaces add `DI_TEST_NO_SANDBOX=1` (adds `--no-sandbox` to the test launch only). `DI_DESKTOP_SHOTS=<dir>` writes pictures at 1536x864 and 864x1536.
+The smoke test needs a display: use `xvfb-run` or `di-agent-screen exec`, never a person's own screen. On a runner without user namespaces add `DI_TEST_NO_SANDBOX=1` (adds `--no-sandbox` to the test launch only). `DI_DESKTOP_SHOTS=<dir>` writes pictures: the plain window at 1536x864 and 864x1536, the di window at the design's five sizes (1536x832 twice, 768x832, 480x360, 864x1504) with 4 tabs, 12 tabs and the locked desk, folded, and offline. At every size the test checks the toolbar's fit: 0 elements past the edge, clipped, overlapping or on two lines (a title or address may end in `…` when its whole text is on hover). Playwright's keyboard goes in through DevTools, which Electron's `before-input-event` does not see, so the test sends keys with `webContents.sendInputEvent`.
 
 ## Installers (unsigned)
 
@@ -55,5 +68,7 @@ The smoke test needs a display: use `xvfb-run` or `di-agent-screen exec`, never 
 - **Linux**: AppImage and deb need no signing.
 
 ## Undo
+
+The toolbar: `--plain` (or `DI_DESKTOP_PLAIN=1`) gives the window of before; reverting the toolbar's pull request removes it.
 
 Delete `desktop/` and `.github/workflows/desktop-app.yml`. Nothing else in the repo refers to them except the copy-guard file list in `src/copyVocabulary.test.js`.

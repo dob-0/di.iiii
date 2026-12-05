@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>di.iiii toolbar</title>
+<link rel="stylesheet" href="toolbar.css">
+</head><body>
+<!-- The di window's toolbar, as drawn in agent-reports-2026-11-29/di-window/fable/final.src.html (approved 29 Nov). -->
+<svg class="defs" aria-hidden="true">
+ <symbol id="i-back" viewBox="0 0 16 16"><path d="M13 8H3.5M7.5 4l-4 4 4 4"/></symbol>
+ <symbol id="i-fwd" viewBox="0 0 16 16"><path d="M3 8h9.5M8.5 4l4 4-4 4"/></symbol>
+ <symbol id="i-reload" viewBox="0 0 16 16"><path d="M11.8 10.5A4.75 4.75 0 1 1 10.55 4.86L13 7M13 3.5V7H9.5"/></symbol>
+ <symbol id="i-close" viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 14 14"><path d="M7 2.5v9M2.5 7h9"/></symbol>
+ <symbol id="i-lock" viewBox="0 0 14 14"><path d="M4.25 6.5V3.25h5.5V6.5"/><rect x="2.5" y="6.5" width="9" height="6" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="i-down" viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3"/></symbol>
+</svg>
+<div class="bar" id="bar">
+ <div class="tabs" role="tablist" id="tabs">
+  <button class="more" id="more" aria-label="More tabs" hidden><span class="n">0 more</span><svg aria-hidden="true"><use href="#i-down"/></svg></button>
+  <button class="new" id="new" aria-label="New tab" title="New tab"><svg aria-hidden="true"><use href="#i-plus"/></svg></button>
+ </div>
+ <div class="tools" id="tools">
+  <button class="b" id="back" aria-label="Back" title="Back"><svg aria-hidden="true"><use href="#i-back"/></svg></button>
+  <button class="b" id="fwd" aria-label="Forward" title="Forward"><svg aria-hidden="true"><use href="#i-fwd"/></svg></button>
+  <button class="b" id="reload" aria-label="Reload" title="Reload"><svg aria-hidden="true"><use href="#i-reload"/></svg></button>
+  <div class="ad" id="ad"><span class="u" id="u"><b></b><span class="after"></span></span><input class="in" id="in" type="text" spellcheck="false" autocomplete="off" aria-label="Address" hidden></div>
+  <span class="tag" id="tag" hidden>dev copy<span class="rest"> · your di's data</span></span>
+  <button class="lockb" id="lockb" aria-label="Locked. Click to unlock" title="The live desk is locked: reload, back, close, quit and keys do nothing. Click to unlock." hidden><svg aria-hidden="true"><use href="#i-lock"/></svg>locked</button>
+ </div>
+</div>
+<div class="fold" id="fold" title="The toolbar is hidden. Ctrl+Shift+B shows it." hidden></div>
+<script src="toolbar.js"></script>
+</body></html>

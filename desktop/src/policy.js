@@ -72,10 +72,52 @@ const resolveTarget = (argv = [], env = {}) => {
         ? known[0]
         : `custom-${crypto.createHash('sha1').update(origin).digest('hex').slice(0, 8)}`
     // A window trusts its own target and nothing else: prod does not trust dev
-    // or local, dev and local are trusted only when that is the target.
-    const allowed = new Set([origin])
+    // or local, dev and local are trusted only when that is the target. One
+    // family more, and only on your own machine: a local di (diiii.localhost)
+    // also trusts its dev copies, <tree>.diiii.localhost, so they open as tabs.
+    const allowed = createAllowList(origin)
     return { url: parsed.href, origin, channel, allowed }
 }
+
+// Dev copies of a local di: `di-dev up <tree>` serves <tree>.diiii.localhost
+// (AGENTS.md). One DNS label, letters, digits and '-', same scheme and port.
+const LOCAL_HOST = 'diiii.localhost'
+const COPY_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+const isLocalMain = (main) => main.protocol === 'http:' && main.hostname === LOCAL_HOST
+
+// The copy's name (<tree>) when `value` is a dev copy of a local main origin, else null.
+const localCopyName = (value, mainOrigin) => {
+    const url = parseWebUrl(value)
+    const main = parseWebUrl(mainOrigin)
+    if (!url || !main || !isLocalMain(main)) return null
+    if (url.protocol !== 'http:' || url.port !== main.port) return null
+    const suffix = `.${LOCAL_HOST}`
+    if (!url.hostname.endsWith(suffix)) return null
+    const label = url.hostname.slice(0, -suffix.length)
+    return COPY_LABEL.test(label) ? label : null
+}
+
+// The set of trusted origins, as one object with .has(origin): the target's own
+// origin, plus its dev copies when the target is a local di. `size` counts the
+// exact origins (always 1); `copies` names the family, or null.
+const createAllowList = (origin) => {
+    const main = parseWebUrl(origin)
+    const family = main && isLocalMain(main)
+    return Object.freeze({
+        size: 1,
+        copies: family ? `http://*.${LOCAL_HOST}${main.port ? `:${main.port}` : ''}` : null,
+        has: (value) => {
+            if (value === origin) return true
+            if (!family || typeof value !== 'string') return false
+            const url = parseWebUrl(value)
+            // an origin, never a whole URL: the caller passes url.origin
+            return Boolean(url) && url.origin === value && localCopyName(value, origin) !== null
+        }
+    })
+}
+
+// --plain or DI_DESKTOP_PLAIN=1: the plain window of before the toolbar.
+const resolvePlain = (argv = [], env = {}) => argv.includes('--plain') || env.DI_DESKTOP_PLAIN === '1'
 
 const originOf = (value) => {
     const parsed = parseWebUrl(value)
@@ -130,6 +172,10 @@ const refuseCdp = ({ argv = [], env = {}, isPackaged = false, platform = process
 
 module.exports = {
     refuseCdp,
+    createAllowList,
+    resolvePlain,
+    localCopyName,
+    parseWebUrl,
     DI_ORIGINS,
     GRANTED_PERMISSIONS,
     resolveTarget,

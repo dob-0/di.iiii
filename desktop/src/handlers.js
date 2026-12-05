@@ -111,7 +111,9 @@ const createExternalGate = ({ openExternal, now = Date.now, log = (line) => proc
 // page's own CSP governs what it may embed.
 // Electron 45 passes one details event: details.url, details.isMainFrame
 // (WebContentsWillNavigateEventParams / WebContentsWillRedirectEventParams).
-const attachNavigationGuards = (webContents, { allowed, openExternal, now, log }) => {
+// `openTab(url)`, when given, takes a di address that a page opens in a new
+// window (the toolbar window shows it as a tab instead of a second window).
+const attachNavigationGuards = (webContents, { allowed, openExternal, now, log, openTab = null }) => {
     const gate = createExternalGate({ openExternal, now, log })
     webContents.on('input-event', (event, input) => gate.noteInput(input))
     const guard = (details) => {
@@ -123,7 +125,11 @@ const attachNavigationGuards = (webContents, { allowed, openExternal, now, log }
     webContents.on('will-navigate', guard)
     webContents.on('will-redirect', guard)
     webContents.setWindowOpenHandler(({ url }) => {
-        if (isAllowedUrl(url, allowed)) return { action: 'allow' }
+        if (isAllowedUrl(url, allowed)) {
+            if (!openTab) return { action: 'allow' }
+            openTab(url)
+            return { action: 'deny' }
+        }
         if (canOpenExternal(url)) gate.open(url)
         return { action: 'deny' }
     })
