@@ -721,7 +721,7 @@ describe('a followed space answers at once, edit after edit', () => {
         })
         expect(made.status).toBe(201)
         // A second project, read after the first in every tick (streams are
-        // in id order) — a space like hayfilm holds several, and each one read
+        // in id order) — a busy production space holds several, and each one read
         // after the edited project is one more round trip of gap.
         const another = await fetch(`${hosting.baseUrl}/api/spaces/${FOLLOWED}/projects`, {
             method: 'POST', headers: authHeaders, body: JSON.stringify({ slug: `${PIECE}-later`, title: `${PIECE}-later` })

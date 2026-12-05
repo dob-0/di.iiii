@@ -24,7 +24,7 @@ characters as JavaScript counts them (`String.length`).
 | azd | ազդ \| azd: a piece and the essay beside it, made in di.iiii Studio. | 67 | PROGRESS.md (title, essay); spaces/azd/di-space.space.json — thin, see below |
 | platform-recordar | RecordAR: mentored at Import Export, Munich, October 2025. | 58 | spaces/network/people.json — thin, see below |
 | cascade | Cascade Club: Yerevan's Cascade of the 1990s, rebuilt to walk through in VR, 2025. | 82 | spaces/network/people.json |
-| the-light-put-back | 14 laser photographs by Davit Nersisyan from MOCT × MECHATRONICA, each taken apart into the algorithm that drew it. | 115 | spaces/the-light-put-back/README.md |
+| the-light-put-back | 14 laser photographs by Davit Nersisyan from a club night, each taken apart into the algorithm that drew it. | 115 | spaces/the-light-put-back/README.md |
 
 ## What a reader must check
 

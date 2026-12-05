@@ -281,7 +281,7 @@ export default function PropertyInspector({
     // The selection sheet passes this: something IS selected, it just has no
     // fields. `.raw-empty-state` is the canvas's centred, absolutely placed
     // hint — inside the sheet it left no in-flow content and the sheet
-    // collapsed to a 2px teal stripe under the toolbar (NOPA audit F11).
+    // collapsed to a 2px teal stripe under the toolbar (Nodes audit F11).
     showHeaderWhenEmpty = false,
     // Opens the selected node's inside view. The same thing double-click and
     // Enter do (audit 2026-10-05 B2); on a phone it is the way in.

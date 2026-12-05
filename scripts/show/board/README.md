@@ -1,8 +1,8 @@
 # scripts/show/board — the show board (global view)
 
 One page for a show night: the picture (`board.md`) plus one live lane file per chat (`lanes/<chat>.md`), rendered to
-`global-view.html` in the di.iiii frame, refreshing itself every 20 s. Born 2026-11-07 for the hosq x ReA opening at Cinema House
-(owner: "make the global view of rea … the other agents to works there … check them, help and manage them").
+`global-view.html` in the di.iiii frame, refreshing itself every 20 s. Born 2026-11-07 for a group's opening night at a hall
+(owner: "make the global view … the other agents to works there … check them, help and manage them").
 
 - `board.py --watch` re-renders on change and every 30 s; run it as a user service: `systemd-run --user --unit show-board python3 scripts/show/board/board.py --watch`; stop: `systemctl --user stop show-board`.
 - Show it: `di-show ~/di-health/rea/global-view.html` (one di browser over the agent's chat).

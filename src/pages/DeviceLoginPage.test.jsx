@@ -860,7 +860,7 @@ describe('the stylesheet keeps its promises to a phone', () => {
 describe('a machine asking to connect (di connect)', () => {
     const SPACES = [
         { id: 'main', label: 'Main Space', role: 'owner' },
-        { id: 'hayfilm', label: 'Hayfilm', role: 'editor' },
+        { id: 'sample-venue', label: 'Sample Venue', role: 'editor' },
         { id: 'x', label: '<img src=x onerror=alert(1)>', role: 'owner' }
     ]
     const reachConnect = async (user) => {
@@ -886,7 +886,7 @@ describe('a machine asking to connect (di connect)', () => {
     it('sends only the ticked spaces when "Connect this machine" is pressed', async () => {
         const user = userEvent.setup()
         await reachConnect(user)
-        await user.click(screen.getByRole('checkbox', { name: /Hayfilm/ }))
+        await user.click(screen.getByRole('checkbox', { name: /Sample Venue/ }))
         route(DECISION, () => reply(200, { approved: true }))
         await user.click(screen.getByRole('button', { name: 'Connect this machine' }))
         expect(await screen.findByText('Connected. You can close this tab and go back to the terminal.')).toBeInTheDocument()

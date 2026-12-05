@@ -39,7 +39,7 @@ Scale anchor then: one measured distance, otherwise a 2.1 m door **guess**, labe
 |---|---|---|
 | 09-21 | 1 | place pipeline lands as PR; one command `place.mjs --from <dir> --name <space> --scale-edge <m>` |
 | 09-22 | 5 | Colab hardening; phone scan; batch land #534; install `0.4.15-place.1` |
-| 09-23 → 09-27 | – | gap in MOXIR commits (other work: Hayfilm/NOPA, desk) |
+| 09-23 → 09-27 | – | gap in MOXIR commits (other work: a venue's nights, desk) |
 | **09-28** | **32** | **The big build day.** Hall rebuilt as a parametric model (VGGT dims: span 24 × pitch 6) → hall v2 (flat space frame, the owner's zones: red backstage / green stage / blue dance floor) → DJ place, centred. Fixtures identified and modelled (UPlight codes), 5 looks, the **rig-builder line**: patch sheet, power sheet, MVR 1.6 + GDTF 1.2 export validated against the XSDs, plot at true scale, "cards" (rental list as data), equipment as a game inventory, versions Minimal / Middle / Full. Preview `0.4.16-rigbuilder.2` installed. |
 | 09-29 | 26 | The crane: the lights hang from the overhead crane, "the cut" (one straight 12 m diagonal), the halo, the X lying down; beams in haze as light (#660); smart view; show patch planned on 4 universes; crane heights measured by single-view metrology |
 | 09-30 | 25 | Real scenes (9 Minimal / 11 Full), movers on the ground, statics on the truss, light footprints per device, square-controls rule, "make MOXIR work in the cloud" (= Claude cloud routines), install `.10`–`.13` |

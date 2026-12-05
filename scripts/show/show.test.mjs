@@ -108,9 +108,9 @@ describe('venue profile', () => {
         expect(checkMarker(p, '')).toMatchObject({ ok: false, missing: true })
     })
 
-    it('ships two seed profiles, both waiting for the owner to confirm them', () => {
+    it('ships one made-up example profile, waiting to be confirmed (real venues stay out of this repo)', () => {
         const seeds = listVenues({ flags: {}, env: {}, home: tmp() }).filter((v) => v.file.startsWith(SEED_DIR))
-        expect(seeds.length).toBe(2)
+        expect(seeds.length).toBe(1)
         for (const { venue } of seeds) {
             const p = loadProfile({ flags: { venue }, env: {}, home: tmp() })
             expect(p.confirmed).toBe(false)

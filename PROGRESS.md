@@ -5004,7 +5004,7 @@ Branch `fix/raw-778-rework-2026-10-07`, from `cloud/raw-bar-tokens-2026-10-05` (
 
 - Merge: Help is #778's one sheet, shown inside #777's right region (no modal). Inside a node the bar holds `← Back` and the crumb; the strip under it keeps the meta line only, and the whole strip only where there is no bar (zen). Summary tier and in-card edit both kept. Bar cells say scene / object.
 - First load (finding seen 10-05: To do + Contacts windows stacked over the canvas): List/Text have no windows since #777, so nothing covers the canvas; guarded by `RawRegionAndInside.test.jsx` "first load", red with List/Text windows allowed, green now. Tool windows (Monitor, Webcam…) a project remembers as open still open on load — 21 tests encode that as the project's arrangement; left as a question for the owner, not changed.
-- Opening view is fit-to-width (§3.7 says so; #778 fitted width and height, which opened MOCT at 66 % in the summary tier at 1920x1080). Seen: 100 %, full tier, first card 24 px under the bar. Fit (H) is still the overview.
+- Opening view is fit-to-width (§3.7 says so; #778 fitted width and height, which opened the club-night project at 66 % in the summary tier at 1920x1080). Seen: 100 %, full tier, first card 24 px under the bar. Fit (H) is still the overview.
 - The right region started at y 0 under the bar (z 1350 over z 60) and covered the bar's Chat, ?, ⋯ and account; it now starts below the bar.
 - Inside a node: the bar's place line continues `› To do` then `← Back Esc` (SurfaceBar `trail` slot); the strip keeps the meta line. On a phone the trail does not fit, so Back and the name stand in the strip.
 - Phone bar (390x844 measured, scrollWidth 529 in 390): bar is cell+1 px on a finger; only `?` and `⋯` on the right, Scene / outliner count / Chat / Perform / account are rows of ⋯.
@@ -5024,13 +5024,13 @@ Not done: only the new chrome sheet is on the token scale — the rest of `raw.c
 
 ## 2026-10-07 — cards are laid out from their real heights, not an assumed one
 
-- A production's project (di-atlas production-new) put its cards in rows at a fixed y; the product alone knows a card's height (cardGeometry.js: header, ports, wrapped lines, or the size a person gave it). On the MOCT project the Pricing card is 580 tall and covered Across the night (owner, ledger N146/N164).
+- A production's project (di-atlas production-new) put its cards in rows at a fixed y; the product alone knows a card's height (cardGeometry.js: header, ports, wrapped lines, or the size a person gave it). On the club-night project the Pricing card is 580 tall and covered Across the night (owner, ledger N146/N164).
 - New `src/raw/utils/cardRows.js` (`separateCards`, `coveredPairs`): moves a card down only when it covers one above, from real boxes; columns and order kept; a clean layout is unchanged. `scripts/separate-cards.mjs` runs it on a document and prints the moves (writes nothing).
-- Test: `src/raw/utils/cardRows.test.js`. The editor does not move stored cards by itself; only tools call this. Still owed: apply the new positions to the hayfilm MOCT project on dev (the owner's cards there were already moved by hand).
+- Test: `src/raw/utils/cardRows.test.js`. The editor does not move stored cards by itself; only tools call this. Still owed: apply the new positions to the club-night project on dev (the owner's cards there were already moved by hand).
 
 ## 2026-10-07 — Raw: the wordmark and the zoom strip sit behind the cards
 
-Branch `fix/raw-chrome-behind-cards-2026-10-07`, stacked on `cloud/raw-bar-tokens-2026-10-05` (PR #778, which moved the zoom strip into `rawChrome.css`). Owner row N164: on a Raw project in the `hayfilm` space the di mark and the zoom box drew over the cards.
+Branch `fix/raw-chrome-behind-cards-2026-10-07`, stacked on `cloud/raw-bar-tokens-2026-10-05` (PR #778, which moved the zoom strip into `rawChrome.css`). Owner row N164: on a Raw project in the `sample-venue` space the di mark and the zoom box drew over the cards.
 
 - **Cause.** `.raw-surface-wordmark` was `position: fixed; z-index: 1200`, `.raw-graph-zoom-controls` was `z-index: 2`, and `.raw-graph-stage` (the cards) had no z-index, so both painted over any card under them.
 - **Fix.** `.raw-graph-stage` z 1; the wordmark and the zoom strip z 0 (above the canvas ground, below the cards). CSS only.
@@ -5536,7 +5536,7 @@ Owner, with a screenshot of a Raw project: the settings panel "comes from the ri
 
 ## 2026-10-04 — follow carries projects that were made empty
 
-Seen on main-desk following dev.diiii.xyz (space `hayfilm`): six follower-only projects at documentVersion 0 never reached the host.
+Seen on main-desk following dev.diiii.xyz (space `sample-venue`): six follower-only projects at documentVersion 0 never reached the host.
 
 **Cause.** `refreshStreams` (follow/follower.js) made a project only when the host had it and the follower did not. The other direction relied on ops arriving, but a project that does not exist on the host answers 404 on its ops stream and is skipped, and an empty project has no ops. The follower also titled a made project with its id, not its title. Separately, creating a project woke no one, so a host-made empty project waited out the 20 s park.
 
@@ -5548,7 +5548,7 @@ Seen on main-desk following dev.diiii.xyz (space `hayfilm`): six follower-only p
 
 **Review fix.** Making projects in both directions would have resurrected a project deleted on one side (deletes are not carried, and the create route restores a trashed id). `refreshStreams` reads each side's trash and skips trashed ids, warning once per id. Tests: 2 more integration cases (trashed on host, trashed on follower), red on 639d8684 (2 failed), now follow 75/75, server-contracts 193/193, eslint clean.
 
-**Sync-key check.** Reported: `GET /api/trash?space=hayfilm` with a hayfilm sync key answers 403 on dev.diiii.xyz. On a real auth-on server here the same call answers 200 for the key's own space, 403 for another, and the unscoped list excludes other spaces (new contract test); the empty-project integration tests now use that key on an auth-on host. The 403 on dev is not reproduced and not explained: owed, needs the body of the answer and dev's build (dev.diiii.xyz not touched from here). When the trash cannot be read the follower makes nothing there and says so once.
+**Sync-key check.** Reported: `GET /api/trash?space=sample-venue` with a sample-venue sync key answers 403 on dev.diiii.xyz. On a real auth-on server here the same call answers 200 for the key's own space, 403 for another, and the unscoped list excludes other spaces (new contract test); the empty-project integration tests now use that key on an auth-on host. The 403 on dev is not reproduced and not explained: owed, needs the body of the answer and dev's build (dev.diiii.xyz not touched from here). When the trash cannot be read the follower makes nothing there and says so once.
 
 ## 2026-10-04 — fix/follow-cli-safety-2026-10-04: di follow refuses unsafe merges, keeps a corrupt follows.json, writes keys 0600
 
@@ -5628,7 +5628,7 @@ Decisions and limits:
   124.
 - **Reproduced** (two real servers, `followIntegration.test.js`): a whole-work op with no opId in each log (what an
   older log holds) pinned the cursor and the message never cleared. Whole-work ops that do carry an opId did NOT
-  pin it on the base branch (that case passed before the fix and is kept as a guard) — so hayfilm, whose ops have
+  pin it on the base branch (that case passed before the fix and is kept as a guard) — so sample-venue, whose ops have
   ids, cleared by itself. This is the best-supported cause, not proven on the wcc data itself (that data was not
   opened, by rule).
 - **Fix.** `followPlan.accountedThrough` passes whole-work ops; `follower.js` compares the copies when it sees one
@@ -5642,7 +5642,7 @@ Decisions and limits:
 
 ## 2026-10-04 — a followed space carries the edit made right after another at once, not after 20 s
 
-- **What was wrong.** It was measured on main-desk following dev.diiii.xyz, in the `hayfilm` space. After a quiet
+- **What was wrong.** It was measured on main-desk following dev.diiii.xyz, in the `sample-venue` space. After a quiet
   spell an edit crossed in about 0.5 s. But an edit made right after another had crossed waited out the whole
   20-second park, in both directions: main-desk→dev 652 / 21389 / 21482 ms, dev→main-desk 20789 / 20676 / 20697 ms.
   `di follows` said "following" with no error.
@@ -5669,7 +5669,7 @@ Decisions and limits:
      same as before, never worse.
 - **Measured.** The new test runs the follow inside the following server, started from its `follows.json` the way
   `di follow` sets it up, and reaches the host through a proxy that delays every chunk 80 ms each way. The edits
-  alternate, each made as soon as the last one landed. There are two projects, as in hayfilm.
+  alternate, each made as soon as the last one landed. There are two projects, as in sample-venue.
   - On origin/dev code: follower→host 21091 / 20740 / 20743 ms and host→follower 20782 / 20777 / 20786 ms. That
     reproduces both real failures.
   - With the fix: 745–1090 ms every time (two runs).
@@ -6248,7 +6248,7 @@ One branch for everything MOXIR built on show-laptop since #704–#712 landed (E
 
 ## 2026-10-03 — rows wrap instead of vanishing; a short graph is centred on a phone
 
-- Owner on the NOPA To do card: "text in a row is invisible, it goes out of the window". Rows now wrap up to 6 lines, counted with the browser's text metrics before drawing (`textWrap.js`), so the card reserves exactly the lines it draws. Measured on NOPA: 0 of 51 lines clipped at 1440×900 (DPR 1 and 2) and 390×844 (DPR 3); before, 24 of 51 were cut.
+- Owner on a production's To do card: "text in a row is invisible, it goes out of the window". Rows now wrap up to 6 lines, counted with the browser's text metrics before drawing (`textWrap.js`), so the card reserves exactly the lines it draws. Measured on that project: 0 of 51 lines clipped at 1440×900 (DPR 1 and 2) and 390×844 (DPR 3); before, 24 of 51 were cut.
 - Phone: the canvas opened with a blank band on top. The fit's clamp now centres any axis whose content fits the free band beside docked windows; the F7 docked-List test still holds.
 - The work was started by a session cut off by the main-desk reboot; finished and checked in session dob-96.
 - Window resize: the canvas kept the fit of the size it opened at (a new window opened at 800×600, then tiled: 49 % instead of 82 %). An untouched view now re-fits when the surface changes size; a view the person has zoomed or panned is left alone (measured in a real browser: 49 % → 80 %, then 97 % kept).
@@ -6353,8 +6353,8 @@ One branch for everything MOXIR built on show-laptop since #704–#712 landed (E
 
 ## 2026-10-02 — Nodes keeps its cards on screen; selecting a card no longer writes to the project
 
-Fixes from the NOPA bug hunt (di-atlas-nopa `audits/2026-10-02-raw-nodes-nopa-bugs.md`), measured
-before/after with Playwright on a scratch copy of the NOPA project (8 cards), 0 page errors.
+Fixes from the Nodes bug hunt (a private audit note, 2026-10-02), measured
+before/after with Playwright on a scratch copy of the audited project (8 cards), 0 page errors.
 
 - **F4 selection is per viewer** (`utils/localSelection.js`, `RawEditor.jsx`): the selection half of
   every op batch is held in editor state and only the rest reaches `useProjectDocumentSync`. A card
@@ -9713,7 +9713,7 @@ two bar tests. The mock now carries them. Gate on the batch: build ok; vitest 63
 - **Fixed, owner-seen 09-24:** BPM 300.0 (double-click taps averaged in), dark non-playing slots
   (stills now), blend names cut, the deck window over its own wired cards. Rows in known-fixes.
 - **Seen:** desktop 1440x900 DPR2 and phone 390x844 DPR3, every preset; walk: /lab/perform/<new>
-  ?preset=vj → add deck → upload two clips → play → save as mine → reload → "friday at MOCT" kept;
+  ?preset=vj → add deck → upload two clips → play → save as mine → reload → "friday at the club" kept;
   Projection → Perform → Desk. Phone found two faults the unit tests had not: windows under the
   120 px floor overlapped (all seven presets now guarded by a test), and the Projection panes had
   no stylesheet unless the Projection desk had been opened first.
@@ -17625,7 +17625,7 @@ two-line loop would have been a standing outage.
 
 ## 2026-09-02 — The Light Put Back arrives as a space, and space:code-push turns out to be broken three ways
 
-A new work — 14 laser photographs from MOCT × MECHATRONICA (Davit Nersisyan) run
+A new work — 14 laser photographs from a club night (Davit Nersisyan) run
 through a photo → threshold → vector → depth-cloud → scan → ILDA pipeline — lands on
 staging as the space `the-light-put-back`, not as repo code. `src/works/works.js`
 says a third work never joins the platform tree, and this obeys that.
@@ -24908,7 +24908,7 @@ preview WIP found in the tree, per the owner's ask ("preview of spaces which has
 
 - Ran a full audit of `dev` (lint, build, full vitest suite, server-contracts, schema-sync, three-vendor, docs:ai:check — all pass) plus a live manual walkthrough (Studio, WCC, asset upload, SpaceSyncPanel, live staging dry-run sync). Full findings in `docs/ai/audit-2026-06-22.md`. `scripts/e2e-smoke.mjs`'s 16 failures were root-caused to the script itself (stale `default-scene-test` fixture ID, stale Studio tab selectors, Beta's by-design empty-canvas-until-Node-0 behavior) — not app bugs; script still needs updating, not done this session.
 - **Real bug found + fixed:** landing page sections below the hero (`What is di.iiii?`, `How to use di.iiii`, `Made for everyone`, etc.) rendered with only their eyebrow label visible — body text/cards were invisible because `GridFloorBackground`'s `position: fixed; z-index: 0` canvas spans the whole scrollable page and paints over non-positioned static section content. Fixed by giving `.lp-section` `position: relative; z-index: 1; background: var(--di-black)`, matching the pattern already used on `.lp-hero-inner`. See `docs/ai/known-fixes.md`.
-- **Copy fix:** landing page credit lines referenced "Hayfilm Studio," which doesn't appear anywhere in the project's own identity deck (`docs/deck/di.ii XR studio_network.pdf` — real identity is "di.i — XR studio_network", site `thedi.studio`). Changed `src/landing/LandingPage.jsx`'s Ready-section line to "Armenia · Web XR · thedi.studio" and the footer note to "Open source · Web XR · thedi.studio".
+- **Copy fix:** landing page credit lines referenced a venue's studio name, which doesn't appear anywhere in the project's own identity deck (`docs/deck/di.ii XR studio_network.pdf` — real identity is "di.i — XR studio_network", site `thedi.studio`). Changed `src/landing/LandingPage.jsx`'s Ready-section line to "Armenia · Web XR · thedi.studio" and the footer note to "Open source · Web XR · thedi.studio".
 - OAuth round-trip remains unverified in this dev environment (still an open item from prior sessions — user completed a real login but the session check method used couldn't confirm it from this side).
 - Set up a personal (outside-repo) dev-browser launcher at `~/bin/di-dev-browser` — isolated flatpak Chromium profile for testing, `--wipe` flag to reset. Not part of the repo.
 

@@ -234,7 +234,9 @@ describe('the save box', () => {
         fireEvent.click(screen.getByRole('menuitem', { name: 'Save as mine…' }))
         const placeholder = screen.getByLabelText('Name for your preset').getAttribute('placeholder')
         expect(placeholder).toBeTruthy()
-        expect(placeholder).not.toMatch(/MOCT|MOXIR|Dilijan|Hayfilm/i)
+        // plain lower-case words only: a production, venue or place name would carry a capital
+        expect(placeholder).toMatch(/^[a-z ,]+$/)
+        expect(placeholder).not.toMatch(/MOXIR|Dilijan/i)
     })
 })
 

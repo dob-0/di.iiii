@@ -10,7 +10,7 @@ import { layoutScopeKey } from './workspaceLayout.js'
 afterEach(() => window.localStorage.clear())
 
 const scope = { spaceId: 'lab', projectId: 'show', viewportWidth: 1440 }
-const preset = { id: 'mine:fri', name: 'friday at MOCT', windows: [{ id: 'deck', kind: 'deck' }], wide: { deck: [0, 0, 100, 100] } }
+const preset = { id: 'mine:fri', name: 'friday at the club', windows: [{ id: 'deck', kind: 'deck' }], wide: { deck: [0, 0, 100, 100] } }
 
 describe('the presets slot', () => {
     it('a preset saved as mine is there after a reload, with the one that was open', () => {

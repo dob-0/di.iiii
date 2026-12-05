@@ -141,15 +141,15 @@ describe('import --replace keeps the rig\'s night and opening shot', async () =>
 
 describe('continue, never recreate (N1880)', async () => {
     const { continueTarget, continueAdvice } = await import('./import.mjs')
-    const spaces = [{ id: 'cinema-house', label: 'Cinema House' }, { id: 'moxir', label: 'MOXIR' }]
+    const spaces = [{ id: 'sample-hall', label: 'Sample Hall' }, { id: 'moxir', label: 'MOXIR' }]
     it('a sibling name finds the existing space; an exact id or an unrelated name does not', () => {
-        expect(continueTarget(spaces, 'cinema-house-3d', 'Cinema House 3D')?.id).toBe('cinema-house')
-        expect(continueTarget(spaces, 'cinema-house', 'Cinema House')).toBeNull()
-        expect(continueTarget(spaces, 'hayfilm', 'Hayfilm')).toBeNull()
+        expect(continueTarget(spaces, 'sample-hall-3d', 'Sample Hall 3D')?.id).toBe('sample-hall')
+        expect(continueTarget(spaces, 'sample-hall', 'Sample Hall')).toBeNull()
+        expect(continueTarget(spaces, 'sample-venue', 'Sample Venue')).toBeNull()
     })
     it('the advice names the space and the project command', () => {
-        const line = continueAdvice(spaces[0], { work: '/w', hallProject: 'cinema-house-hall' })
-        expect(line).toContain('continue: cinema-house (Cinema House) — use it; to add this work as a project:')
-        expect(line).toContain('--name cinema-house --project cinema-house-hall')
+        const line = continueAdvice(spaces[0], { work: '/w', hallProject: 'sample-hall-plan' })
+        expect(line).toContain('continue: sample-hall (Sample Hall) — use it; to add this work as a project:')
+        expect(line).toContain('--name sample-hall --project sample-hall-plan')
     })
 })

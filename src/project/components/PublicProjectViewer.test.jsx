@@ -104,13 +104,13 @@ describe('PublicProjectViewer', () => {
     it('opens the plain project view, not an empty 3D room, for a project with no scene and no code', async () => {
         getProjectDocumentMock.mockResolvedValue({
             version: 1,
-            document: { projectMeta: { id: 'cinema', title: 'Cinema House' }, entities: [] }
+            document: { projectMeta: { id: 'cinema', title: 'Sample Hall' }, entities: [] }
         })
         listProjectOpsMock.mockResolvedValue({ ops: [], latestVersion: 1 })
 
-        render(<PublicProjectViewer spaceId="cinema-house" projectId="cinema" spaceLabel="Cinema House" />)
+        render(<PublicProjectViewer spaceId="sample-hall" projectId="cinema" spaceLabel="Sample Hall" />)
 
-        expect(await screen.findByTestId('project-plain-view')).toHaveTextContent('Cinema House')
+        expect(await screen.findByTestId('project-plain-view')).toHaveTextContent('Sample Hall')
         expect(screen.queryByText(/viewer-scene/)).toBeNull()
     })
 
@@ -123,7 +123,7 @@ describe('PublicProjectViewer', () => {
             })
             listProjectOpsMock.mockResolvedValue({ ops: [], latestVersion: 1 })
 
-            render(<PublicProjectViewer spaceId="cinema-house" projectId="only" spaceLabel="Cinema House" />)
+            render(<PublicProjectViewer spaceId="sample-hall" projectId="only" spaceLabel="Sample Hall" />)
 
             expect(await screen.findByTestId('project-plain-view')).toBeInTheDocument()
             const choices = screen.getByTestId('project-choices')

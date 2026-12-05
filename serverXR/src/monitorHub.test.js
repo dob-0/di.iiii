@@ -184,7 +184,7 @@ describe('hub snapshot', () => {
 
   it('lends the other machines\' own spaces; the map is the same whichever machine draws it (11-24)', async () => {
     const agentRows = (n, host) => Array.from({ length: n }, (_, i) => ({ sessionId: `${String(i).padStart(3, "0")}${host}`, title: `${host} ${i}`, status: 'busy' }))
-    const mac = { host: 'studio', panels: { spaces: { ok: true, rows: [{ slug: 'alpha', visibility: 'public' }, { slug: 'hayfilm', visibility: 'private' }] }, agents: { ok: true, rows: agentRows(30, 'studio') } } }
+    const mac = { host: 'studio', panels: { spaces: { ok: true, rows: [{ slug: 'alpha', visibility: 'public' }, { slug: 'sample-venue', visibility: 'private' }] }, agents: { ok: true, rows: agentRows(30, 'studio') } } }
     const aylmo = { host: 'aylmo', panels: { spaces: { ok: true, rows: [{ slug: 'alpha', visibility: 'public' }, { slug: 'platina', visibility: 'private' }, { slug: '', visibility: 'x' }] }, agents: { ok: true, rows: agentRows(30, 'aylmo') } } }
     const draw = async (self, other) => {
       const viewStore = { getMonitor: async () => ({ generatedAt: 'now', host: self.host, configured: true, panels: { ...panels, ...self.panels } }) }

@@ -171,8 +171,8 @@ switch on: step 1 (`frames.mjs`) looks inside each file and cuts every sphere in
 
 ```bash
 # export from Insta360 Studio first: Export, MP4 / JPG, "Panoramic" (not Reframe), highest resolution
-node scripts/place/place.mjs --from /mnt/data/footage/hayfilm-walk --name hayfilm --scale-edge 24   # phone + 360 mixed
-node scripts/place/place.mjs --from-space hayfilm --name hayfilm --scale-edge 24                    # a space's own footage
+node scripts/place/place.mjs --from /mnt/data/footage/sample-venue-walk --name sample-venue --scale-edge 24   # phone + 360 mixed
+node scripts/place/place.mjs --from-space sample-venue --name sample-venue --scale-edge 24                    # a space's own footage
 node scripts/place/frames.mjs --from <folder> --work <work> --views 8 --pano-fov 90 --mask-sector 180:50   # step 1 alone
 ```
 

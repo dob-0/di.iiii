@@ -815,7 +815,7 @@ export default function RawGraphSurface({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [fitSignal])
 
-    // A window that changes size keeps its cards (NOPA audit F1, 2026-10-02:
+    // A window that changes size keeps its cards (Nodes audit F1, 2026-10-02:
     // 2560 -> 1200 left 2 of 8 cards on screen). Untouched since the last fit,
     // the view fits again — it was a fit, and the fit is what the person saw.
     // Moved by hand, it keeps the zoom and keeps the same graph point in the
