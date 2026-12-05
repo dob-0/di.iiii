@@ -26,7 +26,7 @@ describe('a patch across machines', () => {
         expect(split.local.map((node) => node.id).sort()).toEqual(['diff', 'edge', 'level'])
         expect(split.remote).toEqual(['cam'])
         expect(split.previews).toEqual(['out'])
-        expect(Object.fromEntries(split.byMachine)).toEqual({ team-laptop: ['cam', 'out'] })
+        expect(Object.fromEntries(split.byMachine)).toEqual({ 'team-laptop': ['cam', 'out'] })
     })
 
     it('on team-laptop: computes camera and out, receives the difference as video, previews the edge', () => {
