@@ -44,7 +44,7 @@ puts its wires back.
 | Picture: a screen | each monitor (Wayland screencast / kmsgrab) | same as above | same SRT path | — |
 | Picture: inside a page | Camera In / Picture Out nodes | Picture nodes on another machine | **WebRTC** browser to browser (`picturePeers.js`) | yes, proven (cac0a5f65, dcfa85dbd) |
 | Picture: NDI | NDI sources on the network | NDI In | **NDI** (`serverXR/src/ndi`) | yes |
-| Remote control of a screen | a monitor | a window on another machine | **VNC** (RFB, RFC 6143) via wayvnc | `di-vnc@`, `di-mac-screen` |
+| Remote control of a screen | a monitor | a window on another machine | **VNC** (RFB, RFC 6143) via wayvnc | `di-vnc@`, a screen unit per machine |
 | Sound | each PipeWire output monitor / input | each PipeWire output | **RTP** (RFC 3550, L16/AES67) via PipeWire `module-rtp-sink` / `module-rtp-source` | modules installed on both machines |
 | MIDI | each ALSA MIDI port | a virtual MIDI port on the other machine | `di-jam` (raw MIDI over TCP) | yes, proven 2026-12-03 (`recipe_di_jam.md`) |
 | USB device | each USB device (not hubs) | attach on the other machine | **USB/IP** (Linux kernel `usbip-host` / `vhci-hcd`) | kernel modules on both; the `usbip` tool is not installed yet |

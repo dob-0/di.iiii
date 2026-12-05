@@ -82,16 +82,16 @@ describe('machine routes', () => {
 
     it('hello answers with this machine and every live peer', async () => {
         const { hub, call } = await boot()
-        hub.recordRemotePeers(SPACE, viaLink('http://host'), [{ peerId: 'there', machineId: 'h', machineName: 'asuz' }])
+        hub.recordRemotePeers(SPACE, viaLink('http://host'), [{ peerId: 'there', machineId: 'h', machineName: 'team-laptop' }])
         const answer = await call('POST', `/api/spaces/${SPACE}/machines/hello`, { peerId: 'tab', role: 'viewer' })
         expect(answer.status).toBe(200)
         expect(answer.body.machine).toEqual(HERE)
-        expect(answer.body.peers.map(peer => [peer.peerId, peer.machineName]).sort()).toEqual([['tab', 'main-desk'], ['there', 'asuz']])
+        expect(answer.body.peers.map(peer => [peer.peerId, peer.machineName]).sort()).toEqual([['tab', 'main-desk'], ['there', 'team-laptop']])
         expect((await call('GET', `/api/spaces/${SPACE}/machines`)).body.peers).toHaveLength(2)
     })
 
-    // 2026-10-02: main-desk's browser opened asuz's di by address, became "asuz"
-    // with main-desk's screen on asuz's card, and ran asuz's camera itself.
+    // 2026-10-02: main-desk's browser opened team-laptop's di by address, became "team-laptop"
+    // with main-desk's screen on team-laptop's card, and ran team-laptop's camera itself.
     it('a page whose browser is on another computer is away: no devices, and it is told so', async () => {
         const { call } = await boot({ onThisMachine: () => false })
         const devices = [{ kind: 'screen', id: 'screen-0', label: 'Screen', width: 2561, height: 1440 }]
@@ -123,9 +123,9 @@ describe('machine routes', () => {
         const { hub, call, forwarded } = await boot()
         const link = { base: 'http://host/serverXR', spaceId: 'room-there', token: 'dii_sync_k' }
         hub.setLink(SPACE, link)
-        hub.recordRemotePeers(SPACE, viaLink(link.base), [{ peerId: 'on-host', machineId: 'h', machineName: 'asuz' }])
+        hub.recordRemotePeers(SPACE, viaLink(link.base), [{ peerId: 'on-host', machineId: 'h', machineName: 'team-laptop' }])
         const synced = await call('POST', `/api/spaces/${SPACE}/machines/sync`, {
-            machine: { id: 'f1', name: 'asuz-follower' },
+            machine: { id: 'f1', name: 'team-laptop-follower' },
             peers: [{ peerId: 'on-follower', machineId: 'lies', machineName: 'lies' }]
         })
         expect(synced.status).toBe(200)
@@ -140,7 +140,7 @@ describe('machine routes', () => {
         const mail = await call('GET', `/api/spaces/${SPACE}/signal?server=f1&wait=0`)
         expect(mail.body.messages.map(message => message.payload)).toEqual([2])
         const peers = (await call('GET', `/api/spaces/${SPACE}/machines`)).body.peers
-        expect(peers.find(peer => peer.peerId === 'on-follower')).toMatchObject({ machineId: 'f1', machineName: 'asuz-follower' })
+        expect(peers.find(peer => peer.peerId === 'on-follower')).toMatchObject({ machineId: 'f1', machineName: 'team-laptop-follower' })
     })
 
     it('carries what a follower machine has to the host — its cameras and screens, cleaned', async () => {
@@ -185,7 +185,7 @@ describe('machine routes', () => {
         expect((await call('POST', `/api/spaces/${SPACE}/signal`, { from: 'a', to: 'a', payload: 'x'.repeat(70_000) })).status).toBe(413)
         expect((await call('GET', `/api/spaces/${SPACE}/signal?peer=nobody`)).status).toBe(404)
         hub.setLink(SPACE, { base: 'http://host', spaceId: SPACE, token: null })
-        hub.recordRemotePeers(SPACE, viaLink('http://host'), [{ peerId: 'on-host', machineId: 'h', machineName: 'asuz' }])
+        hub.recordRemotePeers(SPACE, viaLink('http://host'), [{ peerId: 'on-host', machineId: 'h', machineName: 'team-laptop' }])
         expect((await call('POST', `/api/spaces/${SPACE}/signal`, { from: 'a', to: 'on-host', payload: 1 })).status).toBe(502)
         expect((await call('POST', `/api/spaces/${SPACE}/signal`, { from: 'a', to: 'on-host', payload: 1, hops: 3 })).status).toBe(508)
         expect((await call('GET', `/api/spaces/missing/machines`)).status).toBe(404)
@@ -286,9 +286,9 @@ describe('machine identity', () => {
         expect((await stat(path.join(dir, 'machine.json'))).mode & 0o777).toBe(0o600)
 
         forgetMachines()
-        await writeFile(path.join(dir, 'machine.json'), JSON.stringify({ ...stored, name: 'asuz' }))
+        await writeFile(path.join(dir, 'machine.json'), JSON.stringify({ ...stored, name: 'team-laptop' }))
         delete process.env.DI_DESK_SCRIPTS
-        expect(getMachine(dir)).toEqual({ id: first.id, name: 'asuz', scripts: false })
+        expect(getMachine(dir)).toEqual({ id: first.id, name: 'team-laptop', scripts: false })
         process.env.DI_MACHINE_NAME = 'stage-left'
         expect(getMachine(dir)).toEqual({ id: first.id, name: 'stage-left', scripts: false })
         // Running desk scripts is the machine owner's word in di.env, and only that.
