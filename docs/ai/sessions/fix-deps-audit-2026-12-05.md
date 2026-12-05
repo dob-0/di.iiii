@@ -9,7 +9,7 @@ Owner N8430: "yes fix it first then the merges" (the CI `checks` job failed on e
 - Root: ws pinned to 8.23.1; an override scoped to engine.io-client (`"engine.io-client": { "ws": "$ws" }`) so socket.io-client's engine.io-client (asks `~8.21.0`)
   uses the same patched ws instead of npm's suggested downgrade of socket.io-client to 4.2.0. cross-spawn → 7.1.2.
 - serverXR: ws pinned to 8.23.1; `npm audit fix` moved engine.io → 6.6.13, socket.io-adapter → 2.5.9, node-forge → 1.4.4.
-- Lockfiles written with npm 12 on di-work (`--package-lock-only`, then `npm ci` to prove they install); the full test suite runs in CI.
+- Lockfiles written with npm 12 on the build machine (`--package-lock-only`, then `npm ci` to prove they install); the full test suite runs in CI.
 - Remove the override once engine.io-client ships a ws range that allows 8.23 (6.6.8 still asks `~8.21.0`).
 
 ## Measured
