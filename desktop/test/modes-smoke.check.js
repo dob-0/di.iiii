@@ -162,6 +162,9 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                     await activate(bar, 'di.iiii — public spaces on the open web')
 
                     // Hide: Ctrl+Shift+B folds the bar to a 3 px line (amber on a copy).
+                    // The pointer off the top edge first (the clicks on the tabs left it
+                    // there), or the line reveals the bar during the picture.
+                    await pointer(app, 'mouseLeave', Math.round(w / 2), 200)
                     await key(app, 'B', ['control', 'shift'])
                     assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 3), 'folded to 3 px')
                     const folded = await views(app)
@@ -169,6 +172,7 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                     assert.ok(await S.waitFor(() => bar.evaluate(() => document.getElementById('fold').className === 'fold copy')), 'amber line on a copy')
                     await fit(bar, `r3 folded ${name} ${w}x${h}@${scale}`, tt)
                     await shot(app, 'folded', size, scale)
+                    assert.equal((await views(app)).bar.height, 3, 'still folded through the picture')
 
                     // Revealed: the pointer at the top edge brings the bar back OVER the page.
                     await pointer(app, 'mouseMove', Math.round(w / 2), 1)
@@ -416,12 +420,22 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                     await S.closeApp(app)
                 }
                 if (scale === 1.25) {
-                    // An unknown screen: the primary, said on stderr; SIGTERM quits at once, no question.
+                    // An unknown screen: said on stderr. The line comes at start, before
+                    // Playwright hands over the process (its own reader has taken it by then),
+                    // so this start is a plain spawn of the same app that reads stderr from
+                    // its first byte. SIGTERM quits at once, no question.
+                    const direct = S.spawnApp(home, { DI_DESKTOP_TEST_SCREENS: run.screens }, ['--show', '--screen', 'HDMI-A-9'], { scale, proxyPort: port })
+                    runs.push(direct)
+                    assert.ok(await S.waitFor(() => /no screen "HDMI-A-9"; screens: 1 eDP-1 1536×864, 2 DP-5 1536×864, 3 HDMI-A-1 864×1536/.test(direct.stderr.join('')), 30000), `said on stderr; it said: ${direct.stderr.join('').slice(-800)}`)
+                    await S.sleep(1500)
+                    direct.proc.kill('SIGTERM')
+                    assert.ok(await S.waitFor(() => direct.proc.exitCode !== null || direct.proc.signalCode !== null, 12000), 'SIGTERM quit show mode')
+                    assert.deepEqual(S.readLog(direct.confirmLog), [], 'no question')
+                    // ...and it opens on the primary.
                     const sh = await S.launch(home, { DI_DESKTOP_TEST_SCREENS: run.screens }, ['--show', '--screen', 'HDMI-A-9'], { scale, proxyPort: port })
                     runs.push(sh)
                     assert.ok(await S.waitFor(async () => (await views(sh.app)).full, 10000))
                     assert.deepEqual([(await views(sh.app)).bounds.x, (await views(sh.app)).bounds.y], [0, 0], 'on the primary')
-                    assert.ok(await S.waitFor(() => /no screen "HDMI-A-9"; screens: 1 eDP-1 1536×864, 2 DP-5 1536×864, 3 HDMI-A-1 864×1536/.test(sh.stderr.join('')), 15000), `said on stderr; it said: ${sh.stderr.join('').slice(-800)}`)
                     sh.proc.kill('SIGTERM')
                     assert.ok(await S.waitFor(() => sh.proc.exitCode !== null || sh.proc.signalCode !== null, 12000), 'SIGTERM quit show mode')
                     assert.deepEqual(S.readLog(sh.confirmLog), [], 'no question')
@@ -543,7 +557,8 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
         })
     } finally {
         for (const run of runs) {
-            await S.closeApp(run.app).catch(() => {})
+            if (run.app) await S.closeApp(run.app).catch(() => {})
+            else if (run.proc.exitCode === null && run.proc.signalCode === null) run.proc.kill('SIGKILL')
             if (!run.tmp.includes('di-desktop-restore-')) fs.rmSync(run.tmp, { recursive: true, force: true })
         }
         await new Promise((r) => server.close(r))

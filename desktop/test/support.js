@@ -7,7 +7,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { execFileSync } = require('node:child_process')
+const { execFileSync, spawn } = require('node:child_process')
 const { _electron: electron } = require('playwright-core')
 
 const appDir = path.join(__dirname, '..')
@@ -25,8 +25,8 @@ const DESIGN_SIZES = [['laptop', 1536, 832, 1.6667], ['dp3', 1536, 832, 1.25], [
 const SCALES = [1.6667, 1.25]
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-// `dataDir`: a profile folder kept between two starts (the restore test).
-const launch = async (url, extraEnv = {}, extraArgs = [], { scale = 0, proxyPort = 0, dataDir = '' } = {}) => {
+// The same start as launch(), as env and args (shared with spawnApp).
+const startOf = (url, extraEnv, extraArgs, { scale = 0, proxyPort = 0, dataDir = '' }) => {
     const tmp = dataDir || withTmp()
     const env = {
         ...process.env,
@@ -51,6 +51,12 @@ const launch = async (url, extraEnv = {}, extraArgs = [], { scale = 0, proxyPort
     // and its copies reach the fixture through the proxy, with no port.
     if (proxyPort) args.push(`--proxy-server=http://127.0.0.1:${proxyPort}`, '--proxy-bypass-list=<-loopback>')
     args.push(...extraArgs)
+    return { tmp, env, args }
+}
+
+// `dataDir`: a profile folder kept between two starts (the restore test).
+const launch = async (url, extraEnv = {}, extraArgs = [], opts = {}) => {
+    const { tmp, env, args } = startOf(url, extraEnv, extraArgs, opts)
     const app = await electron.launch({ args, env, timeout: 60000 })
     const stderr = []
     app.process().stderr.on('data', (chunk) => stderr.push(String(chunk)))
@@ -58,6 +64,17 @@ const launch = async (url, extraEnv = {}, extraArgs = [], { scale = 0, proxyPort
     const page = plain ? await app.firstWindow() : await pageOf(app, (u) => u !== TOOLBAR)
     const bar = plain ? null : await pageOf(app, (u) => u === TOOLBAR)
     return { app, proc: app.process(), page, bar, tmp, stderr, externalLog: path.join(tmp, 'external.log'), confirmLog: path.join(tmp, 'confirm.log') }
+}
+
+// The same app started as a plain child process, no Playwright: stderr is read
+// from its first byte (a line the app writes at start reaches the test). No
+// page handles; stop it with proc.kill.
+const spawnApp = (url, extraEnv = {}, extraArgs = [], opts = {}) => {
+    const { tmp, env, args } = startOf(url, extraEnv, extraArgs, opts)
+    const proc = spawn(require('electron'), args, { env, stdio: ['ignore', 'ignore', 'pipe'] })
+    const stderr = []
+    proc.stderr.on('data', (chunk) => stderr.push(String(chunk)))
+    return { app: null, proc, tmp, stderr, externalLog: path.join(tmp, 'external.log'), confirmLog: path.join(tmp, 'confirm.log') }
 }
 
 // The page (a tab, or the toolbar) whose address matches.
@@ -318,4 +335,4 @@ const waitFor = async (fn, ms = 8000) => {
 }
 
 
-module.exports = { appDir, SHOTS, SIZES, listen, withTmp, TOOLBAR, DESIGN_SIZES, SCALES, sleep, launch, pageOf, tabPages, closeApp, windowPicture, setSize, fitToolbar, fitLines, checkFit, atSizes, pngSize, writeShot, hasImport, screenGrab, menuRow, keyTo, shoot, readLog, waitFor }
+module.exports = { appDir, SHOTS, SIZES, listen, withTmp, TOOLBAR, DESIGN_SIZES, SCALES, sleep, launch, spawnApp, pageOf, tabPages, closeApp, windowPicture, setSize, fitToolbar, fitLines, checkFit, atSizes, pngSize, writeShot, hasImport, screenGrab, menuRow, keyTo, shoot, readLog, waitFor }
