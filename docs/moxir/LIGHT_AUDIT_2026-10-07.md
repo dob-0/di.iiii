@@ -13,7 +13,7 @@ Status of this file: **read-only audit, nothing written to dev or to the install
 | 18:01–21:09 | The stage on his line (z 24.5 on video 954): DJ on one 0.4 m step, PA ±5.4 m, crane z 21, cut as today, 1.0 m house-left | **MOXIR beta v0.9** (his choice b) | PR #823 |
 | 20:52 | Archive of the other copies (his run) | only the beta and the versions list are live on scratch | `archive-versions.mjs` |
 
-**Where each state lives (the honest picture):** dev and the installed di still hold **v0.5** (Known · full, hall of 10-02). v0.6–v0.9 exist **only in the main-desk scratch stack** (`moxir-flip`, data under `~/.cache/di-dev/moxir-flip/data`). PRs #772, #816, #822, #823 are all **OPEN**, none merged. #772 is Emilya's safety fixes.
+**Where each state lives (the honest picture):** dev and the installed di still hold **v0.5** (Known · full, hall of 10-02). v0.6–v0.9 exist **only in the main-desk scratch stack** (`moxir-flip`, data under `~/.cache/di-dev/moxir-flip/data`). PRs #772, #816, #822, #823 are all **OPEN**, none merged. #772 is Sample User B's safety fixes.
 
 ## 2. Every material, one list
 

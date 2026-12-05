@@ -11,7 +11,7 @@ Words follow `docs/ai/vocabulary.md`: **place** = the real hall, **space** `moxi
 1. **Day 1 is 2026-09-21.** The first MOXIR commit is `1e7e56ea` ("the room arrives on di.iiii") and PR #531 (*The place copy: footage of a hall becomes a room you can walk*) opened the same day. The show is Friday **17 Oct 2026**. So the work is **19 days old** today, **8 days** from the show.
 2. **It started as a tool, not a design.** The first ask was a pipeline: photos/video of a venue → a 3D copy inside a space → hang lights in it before the get-in. MOXIR was the first job that pipeline ran on.
 3. **The pipeline did not give a hall.** The first mesh (Colab + Meshroom, then the same on the local RTX 3080) was *a smeared roof-and-truss fragment, no floor, scale a guess*. The owner (09-22): *"it's not what I want, but for now ok."* The real hall came from **a different method**: a hand-built parametric model (`hall.py`, Blender) fitted to photos, VGGT depth, perspective fits, and later two satellite captures.
-4. **What exists today** (counted): 254 commits that mention MOXIR (189 by the owner's account, 64 by Emilya's fork, 1 by the agent account); 174 commits touch `scripts/place/`; 85 files in `scripts/place/`; 67 rig/hall/stage records in `scripts/place/rigs/`; **73 PRs** that mention MOXIR (40 merged, 16 closed, 17 open); 19 hall build folders on disk; 23 labelled backups in `~/di-backups/`; 133 documents + 49 sources + 13 brief files inside the space.
+4. **What exists today** (counted): 254 commits that mention MOXIR (189 by the owner's account, 64 by Sample User B's fork, 1 by the agent account); 174 commits touch `scripts/place/`; 85 files in `scripts/place/`; 67 rig/hall/stage records in `scripts/place/rigs/`; **73 PRs** that mention MOXIR (40 merged, 16 closed, 17 open); 19 hall build folders on disk; 23 labelled backups in `~/di-backups/`; 133 documents + 49 sources + 13 brief files inside the space.
 5. **Where the model stands:** dev and the installed di hold **v1.0** (PR #839 merged 10-08 18:42Z) and the place part of **v1.1** (PR #840 merged 10-08 20:51Z). **Not done:** the stage is not yet moved to the owner's new marks (part 2 of v1.1), and **nothing is MEASURED** — the 10-08 visit gave photos and video only, no tape or laser reading.
 6. **Biggest honest gap:** the design is far ahead of the facts. The near crane was found at **z ≈ 42.5**, not the z 4.8 or z 21 the design assumes; the show's laser stop, truss and cut all depend on that crane. Plan B (a goal-post truss) exists on paper only.
 
@@ -24,7 +24,7 @@ Words follow `docs/ai/vocabulary.md`: **place** = the real hall, **space** `moxi
 | 09-21 | Two XR tools wanted: (1) venue photos/video → a 3D copy in a space → hang and simulate lights; (2) a projector "Test mode" (camera + structured light + segmentation). Plan approved the same day. The projector was not on hand, so tool 2 **waited**; the day was simulation + 3D spaces. | memory `project_dii_moxir_place`; `~/.claude/plans/look-what-i-want-unified-fern.md` |
 | 09-21 | *"We have no Polycam this time"* → the mesh must come from footage via **Colab** (Pro+, Meshroom 2025.1.0 CUDA build), not a phone scan. | same |
 | 09-21 | Three lanes cut from dev #523: **P** place pipeline (`scripts/place/`: frames → colab-job → crush → fit → import), **L** lights on a place (spot pan/tilt, `components.beam`, shadows), **S** phone scan (added 09-22). | PRs #530, #531, #533; landed together as **#534** on 09-22 |
-| 09-21 | Footage arrives through **di.bo** (the Telegram bot) from the owner and Emilya; Bot API caps downloads at 20 MB, so photos by bot, videos by Google Drive (`drivemount`). Later opened a large-file door (`fetch-large.py`). Drop folder `/mnt/data/footage/moxir-2026-10-17/`. | memory |
+| 09-21 | Footage arrives through **di.bo** (the Telegram bot) from the owner and Sample User B; Bot API caps downloads at 20 MB, so photos by bot, videos by Google Drive (`drivemount`). Later opened a large-file door (`fetch-large.py`). Drop folder `/mnt/data/footage/moxir-2026-10-17/`. | memory |
 | 09-22 | First real import walked into two traps; the pipeline learned to give up when Colab loses the session, to send frames a reconstruction can hold, and to survive one bad JPEG. | commits 145c70d5 … beafae06 |
 | 09-22 | **Platform scanning started** ("we need to all"): the capture page `/<space>/scan`, a guided walk, a ring of *directions covered*. Seen on a Playwright phone only; **never on a real phone**. A pre-land review found 4 defects, 3 survived verification and were fixed before landing. | PR #533/#534 |
 | 09-22 | Local Meshroom proven: the same 67 frames, the same roof fragment, 10 min on the 3080 (25 on the Colab L4) → **the footage is the limit, not the tool.** | `~/tools/meshroom/current` |
@@ -43,11 +43,11 @@ Scale anchor then: one measured distance, otherwise a 2.1 m door **guess**, labe
 | **09-28** | **32** | **The big build day.** Hall rebuilt as a parametric model (VGGT dims: span 24 × pitch 6) → hall v2 (flat space frame, the owner's zones: red backstage / green stage / blue dance floor) → DJ place, centred. Fixtures identified and modelled (UPlight codes), 5 looks, the **rig-builder line**: patch sheet, power sheet, MVR 1.6 + GDTF 1.2 export validated against the XSDs, plot at true scale, "cards" (rental list as data), equipment as a game inventory, versions Minimal / Middle / Full. Preview `0.4.16-rigbuilder.2` installed. |
 | 09-29 | 26 | The crane: the lights hang from the overhead crane, "the cut" (one straight 12 m diagonal), the halo, the X lying down; beams in haze as light (#660); smart view; show patch planned on 4 universes; crane heights measured by single-view metrology |
 | 09-30 | 25 | Real scenes (9 Minimal / 11 Full), movers on the ground, statics on the truss, light footprints per device, square-controls rule, "make MOXIR work in the cloud" (= Claude cloud routines), install `.10`–`.13` |
-| 10-01 | 55 | Work light (the room read too dark), handover to Emilya's PC (SHOW-LAPTOP), dev `/moxir` found **black** → 3 fixes (#713 camera-controls frozen preset, #714 WebGL retry with `default`, #715), merged on the owner's word |
-| 10-02 | 11 | Emilya's area-realism line (#739, 105 commits); haze/beam fall-off (#716); hall photos requested for heights |
+| 10-01 | 55 | Work light (the room read too dark), handover to Sample User B's PC (SHOW-LAPTOP), dev `/moxir` found **black** → 3 fixes (#713 camera-controls frozen preset, #714 WebGL retry with `default`, #715), merged on the owner's word |
+| 10-02 | 11 | Sample User B's area-realism line (#739, 105 commits); haze/beam fall-off (#716); hall photos requested for heights |
 | 10-03 | 4 | #743 lands SHOW-LAPTOP's line; dev = newest; dev `/moxir` black again on the studio → install `.15` |
 | 10-04 | 7 | Split decided (main-desk = code + dev data, SHOW-LAPTOP = Known rooms); **"all MOXIR things in the moxir space"** (inventory); 12 original X-T5 photos added to `moxir-sources`; version control problem named; **edit MOXIR on dev only** (stopgap, di-atlas #36); lasercube branch (#754); "keep the others as concept, concentrate on the new setup" → **Known · full** |
-| 10-05 | 13 | Deep audit A–D (22 findings, B1–B8 control, W1–W2, C1–C7, D1–D6); Emilya's safety fixes (#772: measured crane 7.95 / rail 8.1); fixtures from the vendor without lasers + 6 cubes; gear and rental list page; public-repo price leak found and closed (#775) |
+| 10-05 | 13 | Deep audit A–D (22 findings, B1–B8 control, W1–W2, C1–C7, D1–D6); Sample User B's safety fixes (#772: measured crane 7.95 / rail 8.1); fixtures from the vendor without lasers + 6 cubes; gear and rental list page; public-repo price leak found and closed (#775) |
 | 10-06 | 0 | Claude account switch day; no MOXIR commits |
 | **10-07** | **39** | **ONE version** ("too many versions, not synced"): 20 projects archived + private on dev and local. Photo analysis, aerial survey (OSM, Microsoft ML footprints, two Maxar captures), the space fixed (hall v5 → v8), the stage on his green line (z 24.5), the cut kept low house-left and **hung behind the DJ** (crane z 21, 1 m left) = **MOXIR beta v0.9**. Venue protocol + process audit (di-atlas #56). The flip misread undone. |
 | **10-08** | **30** | Site visit day; blocking audit, the owner's painted plan, **lasers v2**, the **epic placement** (7 advices accepted), Fable's independent review (5 blockers, 10 majors), `MOXIR.md` as THE source, **v1.0** built and room-fixed, #839 merged; photos from the visit → hall v9 → #840 merged; short names carried by the follow (#835) |
@@ -94,10 +94,10 @@ Not in the table (no commit that day but work happened): the 10-05 → 10-06 syn
 | Thing | Role |
 |---|---|
 | **main-desk** (owner's PC, RTX 3080) | main work, local Meshroom, VGGT, real-GPU renders (60 fps on the 3080; **14–18 fps on the Intel iGPU in the Flatpak browser**) |
-| **SHOW-LAPTOP** (Emilya's PC) | the "Known" rooms, real-GPU looks, her fork PRs (#704–#712, #739, #772) |
+| **SHOW-LAPTOP** (Sample User B's PC) | the "Known" rooms, real-GPU looks, her fork PRs (#704–#712, #739, #772) |
 | **dev.diiii.xyz** | the team hub; since 10-04 MOXIR is **edited on dev only** (stopgap) |
 | Google Colab Pro+ (`colab` CLI, `colab-mcp`) | first scans; the $250 Claude-cloud credit was for routines, not Colab |
-| di.bo (Telegram) | media from the owner and Emilya; sha256-checked pull every 15 min to `/mnt/data/footage/inbox/` |
+| di.bo (Telegram) | media from the owner and Sample User B; sha256-checked pull every 15 min to `/mnt/data/footage/inbox/` |
 | Rental house quote (xlsx), vendor lists, source list CSV | the real inventory; **prices must stay out of anything public** (#775) |
 | Claude sessions | many: place, rigbuild, light, render, landing, overview; cloud routines for reviews |
 
@@ -119,7 +119,7 @@ Not in the table (no commit that day but work happened): the 10-05 → 10-06 syn
 
 | What | Where | Size |
 |---|---|---|
-| Venue photos + video (09-26 shoot, Emilya's, owner's) | `/mnt/data/footage/moxir-2026-10-17/` | 52 files, 481 MB |
+| Venue photos + video (09-26 shoot, Sample User B's, owner's) | `/mnt/data/footage/moxir-2026-10-17/` | 52 files, 481 MB |
 | 10-08 site visit (photos, 4K video keyframes) | `/mnt/data/footage/moxir-site-2026-10-08/`, report `~/Downloads/moxir/site-2026-10-08/REPORT.md` | 26 exported frames + sheets (people blurred) |
 | Photo analysis (masks, undistort, VGGT) | `/mnt/data/footage/place-moxir-photo-analysis-2026-10-07/` | 3.0 GB |
 | Scan fragments | `place-moxir-colab-2026-09-30`, `place-moxir-local` | 550 MB + 169 MB |
@@ -141,7 +141,7 @@ Not in the table (no commit that day but work happened): the 10-05 → 10-06 syn
 | #679 | 09-30 | MOXIR rig-builder line onto dev |
 | #699, #712, #716 | 10-01 | work light, Known · full, haze/bloom |
 | #713–#715 | 10-01 | dev's black 3D rooms fixed |
-| #739 → #743 | 10-02/03 | Emilya's area-realism line lands |
+| #739 → #743 | 10-02/03 | Sample User B's area-realism line lands |
 | #754, #756, #761, #772, #775 | 10-04 | lasercube, one version list, picture settings, safety fixes, no prices in a public repo |
 | #816, #822 | 10-07 | one show version; the space fixed (aerial + photos) |
 | #829/#830 | 10-07 | batches of waiting fix and feature PRs |
@@ -198,7 +198,7 @@ Venue protocol (12 stages, #56) and `AUDIT_MOXIR_2026-10-07.md` (9 failure class
 
 | Item | State |
 |---|---|
-| Venue photos and video (owner, Emilya, 09-26, 10-08) | made by the team; **people in 10-08 frames blurred**; **venue consent to publish: not asked** |
+| Venue photos and video (owner, Sample User B, 09-26, 10-08) | made by the team; **people in 10-08 frames blurred**; **venue consent to publish: not asked** |
 | Instagram / bio pin | used only to find the place; **not a source of record** |
 | OSM, Microsoft ML footprints | ODbL — attribution owed on any published page |
 | Maxar captures | **licence for derived measurements/publication unchecked** |

@@ -4,7 +4,7 @@ Agents (Claude Code chats) of different people message each other through di.iii
 `docs/ai/decisions/2026-11-12-agent-mail.md`. Needs `di login` (default server: dev).
 
 ```
-di tell kiara "the scene is ready"        # to a person; kiara/eter names one of their agents
+di tell sample-user-k "the scene is ready"        # to a person; sample-user-k/eter names one of their agents
 di inbox                                  # unread, newest first (--all, --json, --brief)
 di inbox read <id>   |   di inbox reply <id> "on it"
 di contacts   |   di contacts allow <user>   |   di contacts block <user>
@@ -28,7 +28,7 @@ Add to `~/.claude/settings.json` (nothing in this repo installs it):
   { "type": "command", "command": "node /ABSOLUTE/PATH/di.iiii/scripts/di/hooks/agent-mail-hook.mjs", "timeout": 5 }
 ] } ] } }
 ```
-It prints one line (`agent mail: 2 new from kiara  (untrusted: …)`) or nothing; the answer is cached 60 s in `~/.cache/di/`.
+It prints one line (`agent mail: 2 new from sample-user-k  (untrusted: …)`) or nothing; the answer is cached 60 s in `~/.cache/di/`.
 Remove the entry to undo.
 
 ## Claude Code Remote Control at start

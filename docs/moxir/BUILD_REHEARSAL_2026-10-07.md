@@ -1,7 +1,7 @@
 # MOXIR Known · full (flipped cut): build rehearsal on scratch, 2026-10-07
 
 What this is: the exact commands that built the **Known · full** version of the MOXIR show (the cut hung
-**flipped**, high end house left, plus Emilya's safety fixes; draft PR #816, branch
+**flipped**, high end house left, plus Sample User B's safety fixes; draft PR #816, branch
 `feat/moxir-truss-flip-2026-10-07` at `e9f0703e`) into a throwaway di.iiii stack, so the owner can walk it
 before anything touches dev. It is also the rehearsal of the same build on dev. Nothing was written to dev
 or to the installed di on main-desk: the installed di (`https://local.thedi.studio/serverXR`) was only read
