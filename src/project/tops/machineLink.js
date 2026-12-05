@@ -221,13 +221,15 @@ export const machinesIn = (peers, self, selfDevices = []) => {
     const byId = new Map()
     // An away page (its browser on another computer) is not that machine: no
     // "this machine" card, and away pages add no devices and count as no page.
-    if (self?.id && !self.away) byId.set(self.id, { id: self.id, name: self.name || 'this machine', self: true, scripts: self.scripts === true, devices: selfDevices, pages: 1 })
+    if (self?.id && !self.away) byId.set(self.id, { id: self.id, name: self.name || 'this machine', self: true, scripts: self.scripts === true, devices: [...selfDevices], pages: 1 })
     for (const peer of peers || []) {
         if (!peer.machineId || peer.away === true) continue
         const known = byId.get(peer.machineId)
         if (known) {
-            if (known.self) continue
-            known.pages += 1
+            // This machine's own card takes what its server read (screens by
+            // monitor name, capture cards, MIDI, USB, graphics — things.js) from
+            // this page's own echo; other pages of it are not counted as pages.
+            if (!known.self) known.pages += 1
             // Two pages on one machine may see different things (a camera
             // unplugged between them); the union is what the machine has.
             for (const device of peer.devices || []) {
@@ -237,5 +239,14 @@ export const machinesIn = (peers, self, selfDevices = []) => {
         }
         byId.set(peer.machineId, { id: peer.machineId, name: peer.machineName || peer.machineId.slice(0, 8), self: false, scripts: peer.scripts === true, devices: [...(peer.devices || [])], pages: 1 })
     }
+    // Once the machine itself named its screens, the page's "screen-0" (the
+    // one screen a browser may know) is the same screen twice.
+    for (const entry of byId.values()) {
+        if (entry.devices.some((d) => d.kind === 'screen' && !PAGE_SCREEN.test(d.id))) {
+            entry.devices = entry.devices.filter((d) => !(d.kind === 'screen' && PAGE_SCREEN.test(d.id)))
+        }
+    }
     return [...byId.values()]
 }
+
+const PAGE_SCREEN = /^screen-\d+$/
