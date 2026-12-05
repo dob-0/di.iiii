@@ -1,10 +1,10 @@
 import { nextRaiseOf } from '../utils/cardOrder.js'
 import { HEADER_HEIGHT as CARD_HEADER_HEIGHT, PORT_ROW_HEIGHT as CARD_ROW_HEIGHT } from '../utils/cardGeometry.js'
 import {
-    DEVICE_TYPE, KIND_TYPE, FIRST_ARRANGEMENT, arrangementName, deviceNodeValues, edgeInArrangement, installationCount,
+    DEVICE_TYPE, INSTALLATION_INTRO, INTRO_INSET, KIND_CARD_WIDTH, KIND_TYPE, FIRST_ARRANGEMENT, arrangementName, deviceNodeValues, edgeInArrangement, installationCount,
     installationSyncOps, installationWireStatus, isInstallationNode, listArrangements, nextArrangementId
 } from '../../project/installation/installation.js'
-import { THING_GROUPS, kindsInGroup, kindsVersion, listKinds, syncDocumentKinds } from '../../project/installation/kinds.js'
+import { THING_GROUPS, groupExamples, kindsInGroup, kindsVersion, listKinds, syncDocumentKinds } from '../../project/installation/kinds.js'
 import { Fragment, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import PropertyInspector from './PropertyInspector.jsx'
 import { useCueNodeFiring } from './useCueNodeFiring.js'
@@ -459,13 +459,18 @@ export default function RawEditor({
     const [arrangement, setArrangement] = useState(FIRST_ARRANGEMENT)
     const [newArrangements, setNewArrangements] = useState([])
     // "new" marks what was plugged in since this canvas was last looked at.
+    // Read when the canvas opens; "now" is written after, in an effect: an
+    // initializer that wrote it read its own write when run twice (StrictMode),
+    // and nothing was ever new.
+    const lookedKey = `di.installation.looked.${projectId || 'local'}`
     const [lookedAt] = useState(() => {
-        const key = `di.installation.looked.${projectId || 'local'}`
-        let before = 0
-        try { before = Number(window.localStorage.getItem(key)) || 0 } catch { before = 0 }
-        try { window.localStorage.setItem(key, String(Date.now())) } catch { /* private mode */ }
+        let before
+        try { before = Number(window.localStorage.getItem(lookedKey)) || 0 } catch { before = 0 }
         return before || Date.now()
     })
+    useEffect(() => {
+        try { window.localStorage.setItem(lookedKey, String(Date.now())) } catch { /* private mode */ }
+    }, [lookedKey])
     const selectedEntity = entities.find((entity) => entity.id === state.selectedEntityId) || null
     // A selection whose node is gone (deleted here or by someone else) is no
     // selection — the document used to clear this inside deleteNodes.
@@ -1971,9 +1976,10 @@ export default function RawEditor({
         return [
             { heading: 'add a node — right click anywhere' },
             hasInstallation ? null : { id: 'every-machine', label: 'Every machine in this space', run: () => setInstallationWanted(true) },
-            ...groups.map(({ group, kinds }) => ({ id: `group-${group.id}`, label: group.label, items: kindItems(kinds, 'kind') })),
-            { id: 'by-address', label: 'By address', hint: 'a device di cannot find', items: kindItems(listKinds().filter((kind) => kind.side !== 'none'), 'address') },
-            { id: 'new-kind', label: '+ a new kind', hint: 'one add-on', run: () => addInstallationNode(KIND_TYPE, {}, 'New kind', point) },
+            // Each group says what it holds, from its kinds' examples (an add-on's too).
+            ...groups.map(({ group, kinds }) => ({ id: `group-${group.id}`, label: group.label, note: groupExamples(group.id), items: kindItems(kinds, 'kind') })),
+            { id: 'by-address', label: 'By address', note: 'a device di can’t find', hint: 'a device di cannot find', items: kindItems(listKinds().filter((kind) => kind.side !== 'none'), 'address') },
+            { id: 'new-kind', label: '+ a new kind', note: 'one add-on', hint: 'one add-on: its name, how to find it, what it fits', run: () => addInstallationNode(KIND_TYPE, { cardSize: { w: KIND_CARD_WIDTH, h: 1 } }, 'New kind', point) },
             { sep: true }
         ].filter(Boolean)
     }, [addInstallationNode, hasInstallation, kindsSeen])
@@ -2962,6 +2968,7 @@ export default function RawEditor({
                 const state = buildWindowStateFromNode(node, 0, graphContext, frameOf(node))
                 return { x: state.x, y: state.y, width: state.width, height: state.minimized ? RAW_WINDOW_MINIMIZED_HEIGHT : state.height }
             })
+    const showInstallationIntro = hasInstallation && !narrowViewport
     const graphContentInsets = getGraphEdgeInsets({
         frames: [
             // Only PINNED windows dock against the graph's edges now. An
@@ -3646,7 +3653,10 @@ export default function RawEditor({
                     chromeless={!chromeVisible}
                     topInset={graphTopInset}
                     bottomInset={graphBottomInset}
-                    contentInsets={graphContentInsets}
+                    // The installation's intro line sits at the canvas's top left;
+                    // a fit leaves its band free (not on a phone: no room there).
+                    intro={showInstallationIntro ? INSTALLATION_INTRO : null}
+                    contentInsets={showInstallationIntro ? { ...graphContentInsets, top: Math.max(graphContentInsets?.top || 0, INTRO_INSET) } : graphContentInsets}
                     nodes={graphCardNodes}
                     // The room's things, on the same canvas. Selecting one
                     // reaches the same selection the room and the inspector

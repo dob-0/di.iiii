@@ -42,7 +42,7 @@ describe('installation kinds', () => {
     })
 
     it('a made-up kind registered by an add-on appears in its group, gets a port and wires', () => {
-        const kind = registerKind({ id: 'glow-wall', label: 'Glow wall', group: 'shows', side: 'in', carries: 'picture', find: 'by address', source: 'test' })
+        registerKind({ id: 'glow-wall', label: 'Glow wall', group: 'shows', side: 'in', carries: 'picture', find: 'by address', source: 'test' })
         expect(kindsInGroup('shows').map((k) => k.id)).toContain('glow-wall')
         const rows = buildThingPorts([{ kind: 'glow-wall', id: 'wall-1', label: 'Glow wall' }])
         const port = rows.portDefs.find((p) => p.kind === 'glow-wall')

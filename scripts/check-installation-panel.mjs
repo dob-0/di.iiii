@@ -85,8 +85,27 @@ const emptySpot = async (page) => {
     const box = await page.locator('.raw-graph-surface, section[class*="raw-graph"]').first().boundingBox()
     return { x: box.x + box.width - 40, y: box.y + box.height - 60 }
 }
+// A spot of bare canvas: not on a card, a wire label, the settings sheet or
+// any bar. On a phone the sheet covers the lower half, so the corner is no good.
+const bareSpot = (page) => page.evaluate(() => {
+    const surface = document.querySelector('.raw-graph-surface, section[class*="raw-graph"]')
+    const r = surface.getBoundingClientRect()
+    const sheet = document.querySelector('.raw-property-sheet')?.getBoundingClientRect()
+    const bottom = Math.min(r.bottom, sheet?.height ? sheet.top : r.bottom, window.innerHeight) - 30
+    for (let y = bottom; y > r.top + 30; y -= 20) {
+        for (let x = r.right - 30; x > r.left + 30; x -= 20) {
+            const el = document.elementFromPoint(x, y)
+            if (!el || !surface.contains(el)) continue
+            if (el.closest('.raw-graph-node-card, .raw-property-sheet, button, [role="menu"], .raw-installation-intro, text, [data-wire-id]')) continue
+            return { x, y }
+        }
+    }
+    return null
+})
+// A phone has no right button: a long press opens the same menu (the browser
+// fires contextmenu for it), which this sends directly.
 const rightClickCanvas = async (page) => {
-    const spot = await emptySpot(page)
+    const spot = (await bareSpot(page)) || (await emptySpot(page))
     await page.mouse.click(spot.x, spot.y, { button: 'right' })
 }
 const fit = async (page) => {
@@ -126,6 +145,33 @@ const measureFit = (page) => page.evaluate(() => {
     // The bar's own words: the place names and the sync light, not elided.
     look('.sbar-where, .slight-text', 'top bar word')
     look('.raw-ctx-menu, [role="menu"]', 'menu')
+    look('.raw-installation-intro', 'intro')
+    // Wire labels: never across a wire (any wire), a card, the intro or another label.
+    const shrink = (r) => ({ left: r.left + 1, top: r.top + 1, right: r.right - 1, bottom: r.bottom - 1 })
+    const meet = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+    const onScreen = (r) => r.right > 0 && r.bottom > 0 && r.left < vw && r.top < vh
+    const labels = [...document.querySelectorAll('[data-wire-label-for]')].map((el) => ({ el, r: shrink(el.getBoundingClientRect()) })).filter(({ r }) => onScreen(r))
+    const wirePoints = [...document.querySelectorAll('[data-wire-line]')].map((path) => {
+        const m = path.getScreenCTM()
+        const total = path.getTotalLength()
+        const points = []
+        for (let at = 0; at <= total; at += 2) {
+            const p = path.getPointAtLength(at)
+            points.push({ x: p.x * m.a + p.y * m.c + m.e, y: p.x * m.b + p.y * m.d + m.f })
+        }
+        return points
+    })
+    const blocks = [...document.querySelectorAll('.raw-graph-node-card, .raw-installation-intro')].map((el) => el.getBoundingClientRect())
+    labels.forEach(({ el, r }, i) => {
+        const text = el.textContent.trim().slice(0, 40)
+        if (r.left < -1 || r.right > vw + 1 || r.top < -1 || r.bottom > vh + 1) problems.push(`wire label past the edge: ${text}`)
+        if (wirePoints.some((points) => points.some((p) => p.x > r.left && p.x < r.right && p.y > r.top && p.y < r.bottom))) problems.push(`wire label across a wire: ${text}`)
+        if (blocks.some((b) => meet(r, b))) problems.push(`wire label on a card: ${text}`)
+        if (labels.some((other, j) => j !== i && meet(r, other.r))) problems.push(`wire label on a label: ${text}`)
+    })
+    const intro = document.querySelector('.raw-installation-intro')?.getBoundingClientRect()
+    if (intro && [...document.querySelectorAll('.raw-graph-node-card')].some((el) => meet(intro, el.getBoundingClientRect()))) problems.push('intro on a card')
+    window.__fitCounts = { labels: labels.length, wires: wirePoints.length, newMarks: document.querySelectorAll('.raw-install-thing.is-new').length, intro: Boolean(intro) }
     return problems
 })
 
@@ -170,7 +216,9 @@ const run = async () => {
         await until('the wire did not survive a reload (not stored in the space)', async () => (await wireCount(page)) === 1)
         ok('the wire survived a reload')
 
-        // 3. Machine C joins mid-test.
+        // 3. Machine C joins mid-test. The pictures below are taken by a person
+        // who last looked before it joined, so its things are "new" there too.
+        const lookedBeforeJoin = Date.now()
         others.set(machineC.id, machineC)
         await say()
         await until('Machine C never joined', async () => (await card(page, machineC.id).count()) === 1, 20000)
@@ -198,13 +246,18 @@ const run = async () => {
         await fit(page)
         await dragWire(page, camera, glow.locator('.raw-graph-port-dot--in'))
         await until('the made-up kind did not take a wire', async () => (await wireCount(page)) === 2)
-        ok('a made-up kind ("Glow wall", registered by a Kind node) appeared on Machine C and took a wire')
+        const kindCard = page.locator('.raw-graph-node-card.is-machine-kind')
+        const kindTitle = (await kindCard.locator('.raw-graph-node-label').textContent()).trim()
+        const kindRows = await kindCard.locator('.raw-install-thing-label').allTextContents()
+        if (kindTitle !== 'Glow wall' || kindRows.join(',') !== 'Name,Group,Side,Fits,How to find it') fail(`the Kind card reads "${kindTitle}" / ${kindRows.join(',')}`)
+        ok(`a made-up kind ("Glow wall", registered by a Kind node titled "${kindTitle}", rows ${kindRows.join(' · ')}) appeared on Machine C and took a wire`)
 
         // Pictures, before the cut (two wires to see), with the menu open.
         if (SHOTS) {
             fs.mkdirSync(SHOTS, { recursive: true })
             for (const size of SIZES) {
                 const shotContext = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.scale })
+                await shotContext.addInitScript(([key, at]) => { try { window.localStorage.setItem(key, String(at)) } catch { /* none */ } }, [`di.installation.looked.${projectId}`, lookedBeforeJoin])
                 const shot = await shotContext.newPage()
                 await shot.goto(url, { waitUntil: 'domcontentloaded' })
                 await shot.waitForSelector('.raw-zoom-fit', { timeout: 30000 })
@@ -226,12 +279,16 @@ const run = async () => {
                 const problems = await measureFit(shot)
                 const file = path.join(SHOTS, `${size.name}.png`)
                 await shot.screenshot({ path: file })
-                console.log(`shot ${size.name} ${size.width}x${size.height}@${size.scale}: cut or past the edge: ${problems.length}${problems.length ? ` — ${problems.join('; ')}` : ''}`)
+                const counts = await shot.evaluate(() => window.__fitCounts)
+                console.log(`shot ${size.name} ${size.width}x${size.height}@${size.scale}: cut, overlapping or past the edge: ${problems.length}${problems.length ? ` — ${problems.join('; ')}` : ''} (measured: ${counts.labels} wire labels vs ${counts.wires} wires, ${counts.newMarks} "new" marks, intro ${counts.intro ? 'shown' : 'hidden'})`)
                 await rightClickCanvas(shot)
                 await shot.waitForTimeout(300)
+                if (!(await shot.locator('[role="menu"]').count())) fail(`${size.name}: the right-click menu did not open`)
+                const notes = await shot.locator('[role="menu"] .raw-ctx-note').allTextContents()
                 const menuProblems = await measureFit(shot)
+                console.log(`menu ${size.name}: ${notes.length} hints (${notes.slice(0, 3).join(' | ')} …)`)
                 await shot.screenshot({ path: path.join(SHOTS, `${size.name}-menu.png`) })
-                console.log(`shot ${size.name}-menu: cut or past the edge: ${menuProblems.length}${menuProblems.length ? ` — ${menuProblems.join('; ')}` : ''}`)
+                console.log(`shot ${size.name}-menu: cut, overlapping or past the edge: ${menuProblems.length}${menuProblems.length ? ` — ${menuProblems.join('; ')}` : ''}`)
                 await shotContext.close()
             }
         }

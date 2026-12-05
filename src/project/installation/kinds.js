@@ -90,28 +90,33 @@ export const getKind = (id) => kinds.get(id) || null
 export const listKinds = () => [...kinds.values()]
 export const kindsInGroup = (group) => listKinds().filter((kind) => kind.group === group)
 export const kindsVersion = () => version
+// A group's examples for the right-click menu ("camera · NDI · stream"), from
+// the kinds registered in it: an add-on's kind shows up here too.
+export const groupExamples = (group, max = 3) => [...new Set(kindsInGroup(group)
+    .filter((kind) => kind.side !== 'none')
+    .flatMap((kind) => kind.examples.split(' · ')))].slice(0, max).join(' · ')
 export const groupLabel = (id) => THING_GROUPS.find((group) => group.id === id)?.label || id
 
 // The kinds a machine's own di.iiii lists today (serverXR/src/machines/things.js)
 // and the network things its scans find. Registered through the same door as an
 // add-on; nothing below is read by the panel except through getKind.
 const BUILT_IN = [
-    { id: 'camera', label: 'Camera', group: 'sees', side: 'out', carries: 'picture', find: 'the machine lists it (video devices)' },
-    { id: 'screen', label: 'Screen', group: 'shows', side: 'in', carries: 'picture', find: 'the machine lists its outputs' },
-    { id: 'gpu', label: 'Graphics', group: 'makes', side: 'none', find: 'the machine lists its graphics cards' },
-    { id: 'mic', label: 'Sound in', group: 'hears', side: 'out', carries: 'sound', find: 'the machine lists its inputs' },
-    { id: 'speaker', label: 'Sound out', group: 'plays', side: 'in', carries: 'sound', find: 'the machine lists its outputs' },
-    { id: 'midi-in', label: 'MIDI in', group: 'controls', side: 'out', carries: 'midi', find: 'the machine lists its MIDI ports' },
-    { id: 'midi-out', label: 'MIDI out', group: 'controls', side: 'in', carries: 'midi', find: 'the machine lists its MIDI ports' },
-    { id: 'keyboard', label: 'Keyboard', group: 'controls', side: 'out', carries: 'input', find: 'the machine lists its input devices' },
-    { id: 'mouse', label: 'Mouse', group: 'controls', side: 'out', carries: 'input', find: 'the machine lists its input devices' },
-    { id: 'usb', label: 'USB device', group: 'controls', side: 'out', carries: 'data', find: 'the machine lists its USB devices' },
-    { id: 'clipboard', label: 'Clipboard', group: 'makes', side: 'out', carries: 'data', find: 'the machine always has one' },
-    { id: 'ndi', label: 'Video from another app', group: 'sees', side: 'out', carries: 'picture', network: true, find: 'the network scan (NDI)' },
-    { id: 'light-node', label: 'Light node', group: 'lights', side: 'in', carries: 'light', network: true, find: 'by address (Art-Net)' },
-    { id: 'laser', label: 'Laser', group: 'lights', side: 'in', carries: 'light', find: 'by address' },
-    { id: 'motion', label: 'Motion sensor', group: 'senses', side: 'out', carries: 'motion', find: 'by address' },
-    { id: 'stream', label: 'Stream', group: 'sees', side: 'out', carries: 'picture', find: 'by address' }
+    { id: 'camera', label: 'Camera', group: 'sees', side: 'out', carries: 'picture', examples: 'camera', find: 'the machine lists it (video devices)' },
+    { id: 'screen', label: 'Screen', group: 'shows', side: 'in', carries: 'picture', examples: 'screen · TV · projector', find: 'the machine lists its outputs' },
+    { id: 'gpu', label: 'Graphics', group: 'makes', side: 'none', examples: 'graphics', find: 'the machine lists its graphics cards' },
+    { id: 'mic', label: 'Sound in', group: 'hears', side: 'out', carries: 'sound', examples: 'mic · line', find: 'the machine lists its inputs' },
+    { id: 'speaker', label: 'Sound out', group: 'plays', side: 'in', carries: 'sound', examples: 'speakers', find: 'the machine lists its outputs' },
+    { id: 'midi-in', label: 'MIDI in', group: 'controls', side: 'out', carries: 'midi', examples: 'MIDI', find: 'the machine lists its MIDI ports' },
+    { id: 'midi-out', label: 'MIDI out', group: 'controls', side: 'in', carries: 'midi', examples: 'MIDI', find: 'the machine lists its MIDI ports' },
+    { id: 'keyboard', label: 'Keyboard', group: 'controls', side: 'out', carries: 'input', examples: 'keys', find: 'the machine lists its input devices' },
+    { id: 'mouse', label: 'Mouse', group: 'controls', side: 'out', carries: 'input', examples: 'pointer', find: 'the machine lists its input devices' },
+    { id: 'usb', label: 'USB device', group: 'controls', side: 'out', carries: 'data', examples: 'USB', find: 'the machine lists its USB devices' },
+    { id: 'clipboard', label: 'Clipboard', group: 'makes', side: 'out', carries: 'data', examples: 'clipboard', find: 'the machine always has one' },
+    { id: 'ndi', label: 'Video from another app', group: 'sees', side: 'out', carries: 'picture', network: true, examples: 'NDI', find: 'the network scan (NDI)' },
+    { id: 'light-node', label: 'Light node', group: 'lights', side: 'in', carries: 'light', network: true, examples: 'Art-Net', find: 'by address (Art-Net)' },
+    { id: 'laser', label: 'Laser', group: 'lights', side: 'in', carries: 'light', examples: 'laser', find: 'by address' },
+    { id: 'motion', label: 'Motion sensor', group: 'senses', side: 'out', carries: 'motion', examples: 'motion', find: 'by address' },
+    { id: 'stream', label: 'Stream', group: 'sees', side: 'out', carries: 'picture', examples: 'stream', find: 'by address' }
 ]
 for (const kind of BUILT_IN) registerKind(kind)
 

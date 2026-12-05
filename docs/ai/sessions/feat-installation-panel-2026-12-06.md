@@ -20,5 +20,11 @@
   brought in from the paused share-wires branch with made-up names; not started from the canvas.
 - Browser test `scripts/check-installation-panel.mjs`: three made-up machines (one joins mid-test), draw a wire, reload, a
   made-up kind registered by an add-on appears and wires, cut a wire, reload.
+- Part 3 (after the first look): a wire status label is placed beside its wire (src/raw/utils/wireLabel.js), never across a
+  wire, a card or another label; with no room the reason drops and the state stays. The kind add-on card shows its name as the
+  title and one named row per setting (no unlabelled ports). The right-click menu shows each group's examples from its kinds,
+  "By address" and "+ a new kind" with their hints. The intro line sits top left (a fit leaves its band free; hidden on a phone).
+  "new" works: the last-looked time was written in a state initializer, which StrictMode ran twice, so nothing was ever new;
+  it is now written after mount. The picture check measures wire labels against wires, cards and each other.
 - OPEN: "live" needs a runner that writes the wire state (none yet, so a wire says "starting · waiting for <machine>");
-  arrangement names exist only once they hold a wire; the 360 camera and TV wires come next, by his word; fresh review.
+  arrangement names exist only once they hold a wire; the 360 camera and TV wires come next, by his word; fresh review; a wire between two far machines can run under a card between them (no routing around cards yet).

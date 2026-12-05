@@ -1,5 +1,6 @@
 import { paintOrder } from '../utils/cardOrder.js'
-import { installationEyebrow, isInstallationNode, isJoinedRecently, isNewThing } from '../../project/installation/installation.js'
+import { installationEyebrow, installationTitle, isInstallationCardNode, isJoinedRecently, isNewThing, kindCardRows } from '../../project/installation/installation.js'
+import { buildWirePath, placeWireLabel, sampleWire } from '../utils/wireLabel.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import useDeleteConfirm from '../../hooks/useDeleteConfirm.jsx'
 import { createTapTracker } from '../utils/useDoubleTap.js'
@@ -197,10 +198,6 @@ const outputPortCenter = (node, portId, scopeNodes = null) => {
     }
 }
 
-const buildWirePath = (from, to) => {
-    const dx = Math.max(30, Math.abs(to.x - from.x) * 0.4)
-    return `M ${from.x} ${from.y} C ${from.x + dx} ${from.y}, ${to.x - dx} ${to.y}, ${to.x} ${to.y}`
-}
 
 const EMPTY_PREVIEW_EDGES = []
 const EMPTY_PREVIEW_NODES = []
@@ -271,6 +268,7 @@ export default function RawGraphSurface({
     extraCanvasMenuItems = null,
     wireStatusOf = null,
     lookedAt = 0,
+    intro = null,
     // Middle-click a card: what it reads and gives (the reading sheet).
     onShowReading = null,
     // Right-click a card: Duplicate (RawEditor's handleDuplicateNode).
@@ -1542,6 +1540,24 @@ export default function RawGraphSurface({
             const status = wireStatusOf ? wireStatusOf(edge) : null
             out.push({ id: edge.id, from, to, color, status })
         }
+        // A status label sits beside its wire, never across it, a card, another
+        // wire or another label (src/raw/utils/wireLabel.js).
+        if (out.some((wire) => wire.status)) {
+            const boxes = []
+            for (const node of nodeById.values()) {
+                if (!Number.isFinite(node.graphX) || !Number.isFinite(node.graphY)) continue
+                boxes.push({ x: node.graphX - 4, y: node.graphY - 4, w: cardWidth(node) + 8, h: cardHeight(node, portScopeNodes) + 8 })
+            }
+            const samples = out.map((wire) => sampleWire(wire.from, wire.to))
+            out.forEach((wire, index) => {
+                if (!wire.status) return
+                const { state, reason } = wire.status
+                const texts = reason ? [`${state} · ${reason}`, state] : [state]
+                const otherWires = samples.filter((_, other) => other !== index)
+                wire.label = placeWireLabel({ from: wire.from, to: wire.to, texts, boxes, otherWires })
+                boxes.push(wire.label.box)
+            })
+        }
         return out
     }, [edges, nodeById, portScopeNodes, wireStatusOf])
 
@@ -1852,6 +1868,7 @@ export default function RawGraphSurface({
                     {wireNotice.text}
                 </div>
             ) : null}
+            {intro ? <p className="raw-installation-intro" data-installation-intro="">{intro}</p> : null}
             <div className={`raw-graph-zoom-controls${chromeless ? ' is-chromeless' : ''}`}>
                 <button type="button" className="raw-zoom-cell raw-zoom-step" aria-label="Zoom out" onClick={() => updateZoom(zoom - GRAPH_ZOOM_STEP)}>−</button>
                 <button type="button" className="raw-zoom-cell raw-graph-zoom-value" aria-label="Reset zoom to 100%" title="Reset to 100%" onClick={() => updateZoom(1)}>{Math.round(zoom * 100)}%</button>
@@ -1921,16 +1938,18 @@ export default function RawGraphSurface({
                                             setArmedWire({ id: wire.id, x: e.clientX, y: e.clientY })
                                         }}
                                     />
-                                    {wire.status ? (
+                                    {wire.status && wire.label ? (
                                         <text
                                             className={`raw-wire-status is-${wire.status.state}${wire.status.gone ? ' is-gone' : ''}`}
                                             data-wire-status={wire.status.state}
-                                            x={(wire.from.x + wire.to.x) / 2}
-                                            y={(wire.from.y + wire.to.y) / 2 - 6}
+                                            data-wire-label-for={wire.id}
+                                            x={wire.label.x}
+                                            y={wire.label.y}
                                             textAnchor="middle"
+                                            dominantBaseline="central"
                                         >
-                                            {/* The reason only where the wire is long enough to carry it. */}
-                                            {wire.status.state}{wire.status.reason && Math.abs(wire.to.x - wire.from.x) > 300 ? ` · ${wire.status.reason}` : ''}
+                                            {/* The reason only where there is room for it beside the wire. */}
+                                            {wire.label.text}
                                             <title>{`${wire.status.state}${wire.status.reason ? ` · ${wire.status.reason}` : ''}`}</title>
                                         </text>
                                     ) : null}
@@ -1990,7 +2009,7 @@ export default function RawGraphSurface({
                         const typeDef = getNodeType(node.typeId)
                         const showPorts = tier === 'full' || tier === 'summary'
                         const showPortLabels = tier === 'full'
-                        const isInstallationCard = isInstallationNode(node)
+                        const isInstallationCard = isInstallationCardNode(node)
                         return (
                             <div
                                 key={node.id}
@@ -2095,7 +2114,7 @@ export default function RawGraphSurface({
                                             // Under the summary tier the title is all that is left, so it
                                             // is counter-scaled to stay 11px on screen.
                                             style={tier === 'header' ? { fontSize: `${Math.min(LEGIBLE_SCREEN_PX / zoom, 28)}px` } : undefined}
-                                        >{getNodeCardTitle(node)}</span>
+                                        >{installationTitle(node) || getNodeCardTitle(node)}</span>
                                     ) : null}
                                     {onOpenInStudio && node.typeId === 'geom.geo' && tier !== 'block' ? (
                                         // The header's own small glyph button (the ● toggle's
@@ -2243,7 +2262,7 @@ export default function RawGraphSurface({
                                                     {heading.label}
                                                 </div>
                                             ))}
-                                            {(node.values?.portDefs || []).map((port) => {
+                                            {(kindCardRows(node) || node.values?.portDefs || []).map((port) => {
                                                 const fresh = isNewThing(port, lookedAt)
                                                 const compat = pendingWire && port.dir === 'in'
                                                     ? (arePortsCompatible(pendingWire.fromPortType, port.type) ? ' is-compatible' : ' is-incompatible')

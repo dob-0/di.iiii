@@ -16,7 +16,36 @@ export const MACHINE_CARD_WIDTH = 300
 // How long a machine that joined is marked "joined …".
 export const JOINED_FOR_MS = 15 * 60 * 1000
 
+// The line at the top of an installation canvas (the approved design's intro).
+export const INSTALLATION_INTRO = 'Every machine that runs di is a node with everything it has. Plug something in and it appears; start di on another machine and its node appears. Wire any thing to any thing that fits.'
+// The band a fit leaves free for it, in screen px (three 18 px lines + air).
+export const INTRO_INSET = 76
 export const isInstallationNode = (node) => INSTALLATION_TYPES.has(node?.typeId)
+// Cards drawn as an installation card (rows under headings, the pink eyebrow):
+// the installation's own nodes and a kind add-on.
+export const isInstallationCardNode = (node) => isInstallationNode(node) || node?.typeId === KIND_TYPE
+
+// A kind add-on's card says what it is: its name as the title, then one named
+// row per setting with its value. Settings are typed in its sheet, not wired,
+// so its rows carry no port dot.
+const KIND_ROWS = [
+    ['name', 'Name'],
+    ['group', 'Group'],
+    ['side', 'Side'],
+    ['fits', 'Fits'],
+    ['find', 'How to find it']
+]
+export const KIND_CARD_WIDTH = 260
+export const kindCardRows = (node) => {
+    if (node?.typeId !== KIND_TYPE) return null
+    const values = node.values || {}
+    return KIND_ROWS.map(([id, label], row) => {
+        const value = String(values[id] ?? '').trim()
+        const shown = id === 'group' && value ? groupLabel(value) : value
+        return { id, dir: 'none', type: 'string', label, kind: null, group: null, detail: shown || '—', addedAt: 0, gone: false, row }
+    })
+}
+export const installationTitle = (node) => (node?.typeId === KIND_TYPE ? String(node.values?.name || '').trim() || null : null)
 
 // Wide enough for its longest row (label + detail at ~7.4 px a character, 13 px
 // type), never narrower than the design's 300 or wider than 460.
@@ -206,6 +235,7 @@ export const installationEyebrow = (node, now = Date.now()) => {
         const address = String(node.values?.address || '').trim()
         return address ? `by address · ${address}` : 'by address · type its address'
     }
+    if (node?.typeId === KIND_TYPE) return String(node.values?.name || '').trim() ? 'kind add-on' : 'kind add-on · type its name'
     if (node?.typeId !== MACHINE_TYPE) return null
     if (node.values?.online === false) return 'machine · not linked now'
     const joinedAt = Number(node.values?.joinedAt) || 0
