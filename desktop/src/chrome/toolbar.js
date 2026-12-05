@@ -202,7 +202,7 @@ const showTabMenu = (tab, x, y) => {
         act: (node) => openSub(node, rows)
     }, {
         // the only place of this item in the di window: there is no menu row
-        label: 'Forget camera and microphone answers',
+        label: 'Forget camera & mic answers',
         hover: 'Forget camera and microphone answers: each address asks again next time',
         act: () => { closeMenu(); bar.send('forgetMedia') }
     }], x, y, tab.title)
@@ -291,8 +291,16 @@ const draw = () => {
     const fold = $('fold')
     fold.hidden = !(m.folded && !m.fullScreen && !m.show && !m.revealed)
     fold.classList.toggle('copy', Boolean(state.open && state.open.copy))
+    // show mode with no di window to ask in: the one question, as small as the hint, in its place
+    const ask = $('ask')
+    const asking = Boolean(m.show && m.question)
+    $('askt').textContent = m.question || ''
+    if (ask.hidden === asking) {
+        ask.hidden = !asking
+        if (asking) $('askKeep').focus()
+    }
     const hint = $('hint')
-    hint.hidden = !(m.show && m.hint)
+    hint.hidden = !(m.show && m.hint) || asking
     hint.textContent = m.hint || ''
     if (!showBar) {
         closeMenu()
@@ -398,6 +406,8 @@ $('in').addEventListener('blur', endEdit)
 document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
         event.preventDefault()
+        // the corner question: Esc keeps the show
+        if (!$('ask').hidden) return bar.send('answer', false)
         if (menuOpen) return closeMenu()
         if (editing) { endEdit(); return bar.send('focusPage') }
         return bar.send('escape')
@@ -422,6 +432,8 @@ document.addEventListener('keydown', (event) => {
 $('scrim').addEventListener('mousedown', closeMenu)
 $('scrim').addEventListener('contextmenu', (event) => { event.preventDefault(); closeMenu() })
 $('new').addEventListener('click', () => bar.send('newTab'))
+$('askKeep').addEventListener('click', () => bar.send('answer', false))
+$('askEnd').addEventListener('click', () => bar.send('answer', true))
 $('back').addEventListener('click', () => bar.send('back'))
 $('fwd').addEventListener('click', () => bar.send('forward'))
 $('reload').addEventListener('click', () => bar.send('reload'))

@@ -45,7 +45,7 @@ const READ_MODE = "(() => { const chip = document.querySelector('.tree-chip[data
 const createDiWindow = ({
     electron, target, toolbarUrl, preload, openExternalGate, showOffline, guard,
     zoomStore = null, crashDelays = CRASH_DELAYS_MS, isMac = process.platform === 'darwin',
-    start = {}, escTapLeaves = ESC_TAP_LEAVES_FULL_SCREEN, screensOf = () => [], displayOf = () => null,
+    start = {}, holdHint = false, escTapLeaves = ESC_TAP_LEAVES_FULL_SCREEN, screensOf = () => [], displayOf = () => null,
     onMoveTab = () => {}, onChange = () => {}, onClosing = () => {}, onClosed = () => {}, onForgetMedia = () => {}
 }) => {
     const { BaseWindow, WebContentsView, ipcMain } = electron
@@ -63,6 +63,9 @@ const createDiWindow = ({
     let show = Boolean(start.show)
     let hint = null
     let hintTimer = null
+    // show mode, no di window to ask in: the quit or close question in the hint's corner
+    let question = null
+    let answerQuestion = null
     const esc = createEscTracker()
 
     const bounds = start.bounds || { width: 1440, height: 900 }
@@ -108,7 +111,7 @@ const createDiWindow = ({
         toolbar.webContents.send('di-bar-state', {
             ...model.view(),
             focusAddress,
-            mode: { folded: model.isFolded(), fullScreen: appFull, revealed: revealed && collapsed(), show, hint },
+            mode: { folded: model.isFolded(), fullScreen: appFull, revealed: revealed && collapsed(), show, hint, question },
             zoom: zoomLabel(zoomNow()),
             tabCount: model.count(),
             screens: screensOf(api)
@@ -128,15 +131,15 @@ const createDiWindow = ({
         let barHeight
         if (htmlFull()) barHeight = 0
         // show mode: a see-through edge that does nothing, or the hint's band
-        else if (show) barHeight = hint ? HINT_HEIGHT : EDGE_HEIGHT
+        else if (show) barHeight = hint || question ? HINT_HEIGHT : EDGE_HEIGHT
         else if (overlay) barHeight = height
         else if (collapsed() && revealed) barHeight = BAR_HEIGHT
         else if (appFull) barHeight = EDGE_HEIGHT
         else if (model.isFolded()) barHeight = FOLDED_HEIGHT
         else barHeight = BAR_HEIGHT
         toolbar.setVisible(barHeight > 0)
-        // the show hint: its own small box in the bottom right corner
-        if (show && hint) toolbar.setBounds({ x: Math.max(0, width - HINT_WIDTH - HINT_MARGIN), y: Math.max(0, height - HINT_HEIGHT - HINT_MARGIN), width: Math.min(HINT_WIDTH, width), height: HINT_HEIGHT })
+        // the show hint (or the corner question): its own small box in the bottom right corner
+        if (show && (hint || question)) toolbar.setBounds({ x: Math.max(0, width - HINT_WIDTH - HINT_MARGIN), y: Math.max(0, height - HINT_HEIGHT - HINT_MARGIN), width: Math.min(HINT_WIDTH, width), height: HINT_HEIGHT })
         else toolbar.setBounds({ x: 0, y: 0, width, height: Math.max(barHeight, 1) })
         for (const [id, view] of views) {
             const open = id === model.activeId()
@@ -186,10 +189,28 @@ const createDiWindow = ({
     const flashHint = () => {
         hint = `${isMac ? 'Cmd' : 'Ctrl'}+Shift+F11 leaves show mode`
         clearTimeout(hintTimer)
-        hintTimer = setTimeout(() => { hint = null; layout(); send() }, HINT_MS)
+        // a test (unpacked app only) may hold it until it lets go: its picture is no race
+        if (!holdHint) hintTimer = setTimeout(dropHint, HINT_MS)
         layout()
         send()
     }
+    const dropHint = () => { hint = null; layout(); send() }
+    // The smallest question a show window may show: only when no di window
+    // can ask (main.js), for a quit or close. Keep (or Esc) and End.
+    const askInCorner = (text) => new Promise((resolve) => {
+        if (answerQuestion) answerQuestion(false)
+        question = String(text)
+        answerQuestion = (yes) => {
+            answerQuestion = null
+            question = null
+            layout()
+            send()
+            resolve(yes === true)
+        }
+        layout()
+        send()
+        if (!toolbar.webContents.isDestroyed()) toolbar.webContents.focus()
+    })
 
     const applyZoom = (contents, url) => {
         if (!zoomStore || contents.isDestroyed()) return
@@ -210,6 +231,12 @@ const createDiWindow = ({
     // locked live desk, show mode for anything a stray key could do; then
     // nothing happens and nothing takes focus.
     const run = (action, arg) => {
+        // the corner question's answer; a test letting go of the hint: never refused
+        if (action === 'answer') { if (answerQuestion) answerQuestion(arg === true); return }
+        if (action === 'releaseHint') {
+            if (holdHint) { holdHint = false; clearTimeout(hintTimer); if (hint) hintTimer = setTimeout(dropHint, HINT_MS) }
+            return
+        }
         if (show && !showAllows(action)) {
             if (action !== 'reveal' && action !== 'overlay') flashHint()
             return
@@ -251,6 +278,7 @@ const createDiWindow = ({
             show = false
             hint = null
             clearTimeout(hintTimer)
+            if (answerQuestion) answerQuestion(false)
             setFull(false)
             break
         case 'zoomIn': zoomBy(1); break
@@ -510,6 +538,7 @@ const createDiWindow = ({
     win.on('closed', () => {
         ipcMain.removeListener('di-bar', onBar)
         clearTimeout(hintTimer)
+        if (answerQuestion) answerQuestion(false)
         for (const unwire of unwires.values()) unwire()
         for (const view of views.values()) if (!view.webContents.isDestroyed()) view.webContents.close()
         if (!toolbar.webContents.isDestroyed()) toolbar.webContents.close()
@@ -563,6 +592,7 @@ const createDiWindow = ({
         snapshot,
         owns: (contents) => [...views.values()].some((v) => v.webContents === contents) || contents === toolbar.webContents,
         isShow: () => show,
+        askInCorner,
         isFullScreen: () => appFull,
         anyLocked: () => locked(),
         resend: send,

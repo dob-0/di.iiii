@@ -303,17 +303,19 @@ test('media dialog: the detail names a place the person can see (drawn tab menu 
     const { mediaDialogDetail, buildMenuTemplate } = require('../src/menu')
     for (const isMac of [true, false]) {
         // the di window has no menu row (review r3): the drawn tab menu
-        assert.equal(mediaDialogDetail(isMac, { drawn: true }), 'Your answer is remembered for this address. To be asked again: right-click a tab, then Forget camera and microphone answers.', `drawn, isMac ${isMac}`)
+        assert.equal(mediaDialogDetail(isMac, { drawn: true }), 'Your answer is remembered for this address. To be asked again: right-click a tab, then Forget camera & mic answers.', `drawn, isMac ${isMac}`)
+        // a show screen's page asked: the question is in a di window (review r4)
+        assert.equal(mediaDialogDetail(isMac, { drawn: true, fromShow: true }), 'The show screen asked; it never shows a question. Your answer is remembered for this address. To be asked again: in this window, right-click a tab, then Forget camera & mic answers.')
         assert.ok(!/File >|View >|Go >/.test(mediaDialogDetail(isMac, { drawn: true })))
         assert.equal(mediaDialogDetail(isMac), 'Your answer is remembered for this address. To be asked again: File > Forget camera and microphone answers.', `isMac ${isMac}`)
         const file = buildMenuTemplate({ isMac }).find((top) => top.label === 'File')
         assert.ok(file.submenu.some((item) => item.label === 'Forget camera and microphone answers'), `the item is in File, isMac ${isMac}`)
     }
     const src = fs.readFileSync(path.join(__dirname, '../src/main.js'), 'utf8')
-    assert.ok(src.includes("detail: mediaDialogDetail(process.platform === 'darwin', { drawn: !plain })"), 'main.js uses it, drawn unless --plain')
+    assert.ok(src.includes("detail: mediaDialogDetail(process.platform === 'darwin', { drawn: !plain, fromShow })"), 'main.js uses it, drawn unless --plain')
     // the drawn item exists: the toolbar's tab menu sends forgetMedia, the window clears the store
     const bar = fs.readFileSync(path.join(__dirname, '../src/chrome/toolbar.js'), 'utf8')
-    assert.ok(bar.includes("label: 'Forget camera and microphone answers'") && bar.includes("bar.send('forgetMedia')"), 'toolbar.js: the drawn row')
+    assert.ok(bar.includes("label: 'Forget camera & mic answers'") && bar.includes("hover: 'Forget camera and microphone answers: each address asks again next time'") && bar.includes("bar.send('forgetMedia')"), 'toolbar.js: the drawn row')
     assert.ok(fs.readFileSync(path.join(__dirname, '../src/diWindow.js'), 'utf8').includes("case 'forgetMedia': onForgetMedia()"), 'diWindow.js acts on it')
     // no words anywhere a person reads point into the hidden menu row
     for (const rel of ['../README.md', '../src/chrome/toolbar.js', '../src/chrome/toolbar.html', '../src/offline.html', '../src/offline.js']) {

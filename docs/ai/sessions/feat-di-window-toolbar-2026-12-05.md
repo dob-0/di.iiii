@@ -33,3 +33,23 @@
 - Reveal picture waits for a painted frame (no running animation, transform final, two frames); the picture
   helper places each view where it was when captured.
 - Esc rule unchanged (`ESC_TAP_LEAVES_FULL_SCREEN = false`): waits for the owner.
+
+## Round 5 fix (2026-12-06, after REVIEW-r4)
+- Questions and pickers never appear on a show (audience) screen. The camera/mic question, the share picker and the
+  quit/close question go to the normal di window used last (`questionWindow`, by focus order). A show page that asks
+  while a di window is open is asked there ("The show screen: ..."; share always asks then, even for one source).
+  With only show windows open: camera/mic/share are refused, an answer given before still holds, the refusal is not
+  remembered; a quit or close asks "End the show?" (Keep / End, Esc = Keep) drawn in the hints 300x28 corner box.
+
+## Round 5 fix (2026-12-06, after REVIEW-r4)
+- Questions and pickers never appear on a show (audience) screen. The camera/mic question, the share picker and the
+  quit/close question go to the normal di window used last (`questionWindow`, by focus order). A show page that asks
+  while a di window is open is asked there ("The show screen: ..."; share always asks then, even for one source).
+  With only show windows open: camera/mic/share are refused, an answer given before still holds, the refusal is not
+  remembered; a quit or close asks "End the show?" (Keep / End, Esc = Keep) drawn in the hint's 300x28 corner box.
+- Tab menu label "Forget camera & mic answers" (whole at 480x360); the long text is its hover. The fit check now
+  counts text cut with "..." inside any drawn list, menu, hint or question as a problem ("cut in a list"), and the
+  "N more" list is opened at every size (new tabs until it shows); the hint is fit-checked at 480x360, 864x1536, 1536x864.
+- `--show` while a `--plain` app runs: the running app writes one stderr line saying why (plain has no show mode).
+- Show-hint picture: `DI_DESKTOP_TEST_HOLD_HINT=1` (unpacked only) keeps the hint until the test sends `releaseHint`;
+  `DI_DESKTOP_QUESTION_LOG` (unpacked only) records where each question goes. Smoke: "questions never on the show screen".

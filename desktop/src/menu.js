@@ -1,6 +1,10 @@
 'use strict'
 
 const FORGET_MEDIA_LABEL = 'Forget camera and microphone answers'
+// The drawn tab menu's label: short, so it is whole at the minimum 480x360
+// (review r4: the long one was cut to "Forget camera and micropho..."). The
+// long one is its hover text.
+const FORGET_MEDIA_SHORT = 'Forget camera & mic answers'
 
 // `actions`, when given, is the di window with tabs (diWindow.js): the menu
 // items act on the open tab and go through its lock. Without it the menu is
@@ -80,11 +84,14 @@ const buildMenuTemplate = ({ isMac, onForgetMedia, actions = null }) => {
 // no menu row (review r3, 2026-12-06): there the item is in a tab's drawn menu
 // (right-click a tab). The plain window (--plain) keeps its menu row: there it
 // is the top menu and the item, read from the template of that system.
-const FORGET_MEDIA_DRAWN = `right-click a tab, then ${FORGET_MEDIA_LABEL}`
-const mediaDialogDetail = (isMac, { drawn = false } = {}) => {
+const FORGET_MEDIA_DRAWN = `right-click a tab, then ${FORGET_MEDIA_SHORT}`
+// `fromShow`: a show screen's page asked. The question is never on the show
+// screen (review r4); it is in a di window, whose tabs are right there.
+const mediaDialogDetail = (isMac, { drawn = false, fromShow = false } = {}) => {
+    if (drawn && fromShow) return `The show screen asked; it never shows a question. Your answer is remembered for this address. To be asked again: in this window, ${FORGET_MEDIA_DRAWN}.`
     if (drawn) return `Your answer is remembered for this address. To be asked again: ${FORGET_MEDIA_DRAWN}.`
     const menu = buildMenuTemplate({ isMac }).find((top) => top.submenu && top.submenu.some((item) => item.label === FORGET_MEDIA_LABEL))
     return `Your answer is remembered for this address. To be asked again: ${menu.label} > ${FORGET_MEDIA_LABEL}.`
 }
 
-module.exports = { buildMenuTemplate, mediaDialogDetail, FORGET_MEDIA_LABEL, FORGET_MEDIA_DRAWN, SHOW_TOOLBAR_LABEL, UNLOCK_LABEL, FULL_SCREEN_LABEL, LEAVE_SHOW_LABEL }
+module.exports = { buildMenuTemplate, mediaDialogDetail, FORGET_MEDIA_LABEL, FORGET_MEDIA_SHORT, FORGET_MEDIA_DRAWN, SHOW_TOOLBAR_LABEL, UNLOCK_LABEL, FULL_SCREEN_LABEL, LEAVE_SHOW_LABEL }

@@ -1,4 +1,5 @@
 'use strict'
+/* global state -- the toolbar page's own state (toolbar.js), read inside bar.evaluate */
 // Smoke test of round 3 of the di window (2026-12-05, owner: "we can hide it
 // make full screen and other extended things in our browser"): hide (fold +
 // reveal at the top edge), full screen (F11, reveal, Esc rule), zoom, show
@@ -329,8 +330,12 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                     }))
                     tt.diagnostic(`NAMES ${name} ${w}x${h}@${scale}: ${JSON.stringify(rowsFit)}`)
                     for (const r of rowsFit) assert.deepEqual([r.name, r.nameWhole, r.sizeWhole], [r.name, true, true], `"${r.name}" whole, its size whole or dropped`)
-                    // the tab menu holds the one place of "Forget camera and microphone answers"
-                    assert.deepEqual(await bar.locator('#menu .mi .t').allTextContents(), ['Move to screen', 'Forget camera and microphone answers'])
+                    // the tab menu holds the one place of the forget item: short, whole at 480x360 (review r4); the long text on hover
+                    assert.deepEqual(await bar.locator('#menu .mi .t').allTextContents(), ['Move to screen', 'Forget camera & mic answers'])
+                    assert.equal(await bar.locator('#menu .mi').nth(1).getAttribute('title'), 'Forget camera and microphone answers: each address asks again next time')
+                    const menuRows = await bar.evaluate(() => [...document.querySelectorAll('#menu .mi .t, #menu .mh')].map((t) => ({ text: t.textContent, whole: t.scrollWidth <= t.clientWidth + 1 })))
+                    tt.diagnostic(`MENU ${name} ${w}x${h}@${scale}: ${JSON.stringify(menuRows)}`)
+                    for (const r of menuRows) assert.equal(r.whole, true, `"${r.text}" whole in the tab menu`)
                     const covered = await views(app)
                     assert.deepEqual([covered.bar.height, covered.page], [h, before.page], 'the list lies over the window; the page did not move')
                     await fit(bar, `r3 tabmenu ${name} ${w}x${h}@${scale}`, tt)
@@ -338,8 +343,15 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                     await bar.keyboard.press('Escape')
                     assert.ok(await S.waitFor(async () => !(await bar.isVisible('#menu')) && (await views(app)).bar.height === 64), 'Esc closed it')
 
-                    // "N more" is a drawn list too (at the minimum size the tabs do not all fit).
-                    if (await bar.isVisible('#more')) {
+                    // "N more" is a drawn list too, checked at every size (review r4): new tabs until it is there
+                    const keepIds = await bar.evaluate(() => state.tabs.map((x) => x.id))
+                    for (let i = 0; i < 16 && !(await bar.isVisible('#more')); i++) {
+                        await bar.click('#new')
+                        assert.ok(await S.waitFor(() => bar.evaluate((n) => state.tabs.length === n, keepIds.length + i + 1)), 'a new tab')
+                    }
+                    tt.diagnostic(`"N more" at ${w}x${h}: ${(await bar.evaluate(() => state.tabs.length)) - keepIds.length} tabs added`)
+                    assert.ok(await bar.isVisible('#more'), '"N more" is there')
+                    {
                         await bar.click('#more')
                         assert.ok(await S.waitFor(() => bar.isVisible('#menu')), '"N more" list drawn')
                         const items = await bar.locator('#menu .mi .t').allTextContents()
@@ -350,6 +362,9 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                         await bar.locator('#menu .mi').first().click()
                         assert.ok(await onTitle(bar, items[0]), 'a row opens its tab')
                         assert.equal(await bar.isVisible('#menu'), false)
+                        // the added tabs go again
+                        await bar.evaluate((keep) => { for (const x of state.tabs) if (!keep.includes(x.id)) window.diBar.send('closeTab', x.id) }, keepIds)
+                        assert.ok(await S.waitFor(() => bar.evaluate((n) => state.tabs.length === n, keepIds.length)), 'the added tabs closed')
                         await activate(bar, 'di.iiii — public spaces on the open web')
                     }
                 }
@@ -390,7 +405,7 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
             await t.test(`show mode at device scale ${scale}: full screen on the screen asked for, no bar, refused keys, asks to quit, a key leaves`, async (tt) => {
                 for (const size of run.full) {
                     const [name, w, h] = size
-                    const sh = await S.launch(`http://diiii.localhost/t/${encodeURIComponent('Show output')}`, { DI_DESKTOP_TEST_SCREENS: run.screens }, ['--show', '--screen', name], { scale, proxyPort: port })
+                    const sh = await S.launch(`http://diiii.localhost/t/${encodeURIComponent('Show output')}`, { DI_DESKTOP_TEST_SCREENS: run.screens, DI_DESKTOP_TEST_HOLD_HINT: '1' }, ['--show', '--screen', name], { scale, proxyPort: port })
                     runs.push(sh)
                     const { app, bar } = sh
                     assert.ok(await S.waitFor(async () => (await views(app)).full, 10000), 'full screen')
@@ -426,8 +441,7 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                     const hintAlpha = await barAlpha(app)
                     tt.diagnostic(`show hint band: ${hintAlpha.pixels} pixels, ${hintAlpha.opaque} drawn`)
                     assert.ok(hintAlpha.opaque > 0, 'the hint is painted in the toolbar view')
-                    // the hint lasts 2.5 s from the last refused key: one more, then the picture at once
-                    await key(app, 'R', ['control'])
+                    // the test holds the hint (DI_DESKTOP_TEST_HOLD_HINT=1) until it lets go: its picture is no race (review r4)
                     assert.ok(await painted(bar, '#hint'), 'the hint is painted')
                     // ...and the compositor has a frame of it at its corner place (a capture of the toolbar view is not empty)
                     assert.ok(await S.waitFor(async () => (await barAlpha(app)).opaque > 0, 3000), 'a frame of the hint is there')
@@ -448,6 +462,15 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                         assert.ok(lit.corner > 200, 'the hint is in the picture, in its corner')
                         assert.equal(lit.middle, 0, 'nothing over the middle of the page')
                     }
+                    // the hint at the other sizes too (review r4: every drawn list at 480x360, 864x1536 and 1536x864)
+                    for (const [ow, oh] of scale === 1.25 ? [[480, 360], [864, 1536], [1536, 864]] : [[480, 360], [1536, 864]]) {
+                        await S.setSize(app, ow, oh)
+                        assert.ok(await S.waitFor(async () => { const b = (await views(app)).bar; return b.width === 300 && b.x === ow - 312 && b.y === oh - 40 }), `the hint in its corner at ${ow}x${oh}`)
+                        await fit(bar, `r3 show-hint ${ow}x${oh}@${scale}`, tt)
+                    }
+                    await S.setSize(app, w, h)
+                    assert.equal(await bar.isVisible('#hint'), true, 'held until the test lets go')
+                    await bar.evaluate(() => window.diBar.send('releaseHint'))
                     assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 2, 5000), 'the hint goes after 2.5 s')
                     // Quit and close ask (answered "keep" here); the window stays.
                     await key(app, 'Q', ['control'])
@@ -647,9 +670,91 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
             for (const d of [dataA, dataB]) fs.rmSync(d, { recursive: true, force: true })
         })
 
+        await t.test('questions never on the show screen: camera, share and quit ask in the di window; with only a show open, a quit asks in its corner', async (tt) => {
+            const screens = screenList([['DP-5', 0, 0, 1536, 864], ['HDMI-A-1', 1536, 0, 864, 1536]])
+            const ids = (app) => app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().map((w) => w.id))
+            const handOver = async (other) => {
+                runs.push(other)
+                assert.ok(await S.waitFor(() => other.proc.exitCode !== null || other.proc.signalCode !== null, 30000), 'the second start hands over and ends')
+            }
+            const dataQ = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'di-desktop-questions-'))
+            const qlog = path.join(dataQ, 'questions.log')
+            const env = { DI_DESKTOP_TEST_SCREENS: screens, DI_DESKTOP_QUESTION_LOG: qlog }
+            const di = await S.launch(home, env, [], { scale: 1.25, proxyPort: port, dataDir: dataQ })
+            runs.push(di)
+            const [normalId] = await ids(di.app)
+            await handOver(S.spawnApp(home, env, ['--show', '--screen', 'Screen 2'], { scale: 1.25, proxyPort: port, dataDir: dataQ }))
+            assert.ok(await S.waitFor(async () => (await ids(di.app)).length === 2, 15000), 'a show window beside the di window')
+            const showId = (await ids(di.app)).find((id) => id !== normalId)
+            assert.ok(await S.waitFor(async () => { const v = await views(di.app, showId); return v && v.full && v.pageUrl.startsWith('http') }, 15000), 'the show is full screen')
+            assert.ok(await S.waitFor(async () => (await inPage(di.app, 'document.readyState', false, showId)) === 'complete', 15000), 'its page is loaded')
+            const CAM = "navigator.mediaDevices.getUserMedia({ video: true }).then((s) => { s.getTracks().forEach((x) => x.stop()); return 'stream' }, (e) => e.name)"
+            const MIC = "navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => { s.getTracks().forEach((x) => x.stop()); return 'stream' }, (e) => e.name)"
+            const SHARE = "navigator.mediaDevices.getDisplayMedia({ video: true }).then((s) => { s.getTracks().forEach((x) => x.stop()); return 'stream' }, (e) => e.name)"
+            const from = (id) => (id === showId ? `show:${showId}` : `normal:${normalId}`)
+            // 1. a di window and a show window: every question is in the di window
+            const got1 = [await inPage(di.app, CAM, true, normalId), await inPage(di.app, CAM, true, showId), await inPage(di.app, SHARE, true, showId)]
+            await key(di.app, 'Q', ['control'], { winId: normalId })
+            assert.ok(await S.waitFor(() => S.readLog(qlog).some((l) => l.startsWith('quit-')), 8000), 'Ctrl+Q in the di window asked')
+            tt.diagnostic(`with a di window: ${JSON.stringify(got1)}; ${JSON.stringify(S.readLog(qlog))}`)
+            // share: under the test display Chromium refuses getDisplayMedia before the app's handler (no line
+            // is written, measured r5), so its routing is checked as "never on the show", not as a line
+            const noShare = (lines) => lines.filter((l) => !l.startsWith('share '))
+            assert.deepEqual(noShare(S.readLog(qlog)), [`media from=${from(normalId)} on=normal:${normalId}`, `media from=${from(showId)} on=normal:${normalId}`, `quit-show from=${from(showId)} on=normal:${normalId}`], 'each question on the di window, none on the show')
+            assert.ok(!S.readLog(qlog).some((l) => / on=show:/.test(l)), 'nothing asked on the show')
+            assert.ok(got1.every((r) => r !== 'stream'), 'answered no by the test double')
+            assert.equal(di.proc.exitCode, null, 'kept open (answered keep)')
+            // 2. the di window closes: only the show is left
+            await di.app.evaluate(({ BaseWindow }, id) => BaseWindow.fromId(id).close(), normalId)
+            assert.ok(await S.waitFor(async () => (await ids(di.app)).length === 1, 8000), 'only the show window')
+            const n1 = S.readLog(qlog).length
+            const got2 = [await inPage(di.app, MIC, true, showId), await inPage(di.app, SHARE, true, showId)]
+            // the quit guard: a second try within 2 s would quit at once, so each try waits it out
+            await S.sleep(2100)
+            await key(di.app, 'Q', ['control'], { winId: showId })
+            assert.ok(await S.waitFor(() => S.readLog(qlog).slice(n1).some((l) => l.startsWith('quit-')), 8000), 'the quit asked')
+            tt.diagnostic(`only a show: ${JSON.stringify(got2)}; ${JSON.stringify(S.readLog(qlog).slice(n1))}`)
+            assert.deepEqual(noShare(S.readLog(qlog).slice(n1)), [`media from=show:${showId} on=none`, `quit-show from=show:${showId} on=corner:${showId}`])
+            assert.ok(!S.readLog(qlog).some((l) => / on=show:/.test(l)), 'nothing asked on the show')
+            assert.ok(got2.every((r) => r !== 'stream'), 'refused: no question can be shown')
+            const kept = fs.readdirSync(dataQ).map((d) => path.join(dataQ, d, 'media-permissions.json')).filter((f) => fs.existsSync(f)).map((f) => fs.readFileSync(f, 'utf8')).join('')
+            assert.ok(!/microphone/.test(kept), `the refusal is not remembered: ${kept}`)
+            // 3. the drawn corner question itself (no canned answer now)
+            await di.app.evaluate(() => { delete process.env.DI_DESKTOP_CONFIRM_ANSWER })
+            await S.setSize(di.app, 864, 1536)
+            await S.sleep(2100)
+            await key(di.app, 'Q', ['control'], { winId: showId })
+            const bar = await S.waitFor(() => di.app.windows().find((p) => p.url() === TOOLBAR && !p.isClosed()))
+            assert.ok(await S.waitFor(() => bar.isVisible('#ask')), 'the question is drawn in the show window')
+            assert.equal((await bar.textContent('#askt')).trim(), 'End the show?')
+            const box = await S.waitFor(async () => { const v = await views(di.app, showId); return v && v.bar.width === 300 && v.bar.x === 864 - 312 ? v : null })
+            tt.diagnostic(`corner question box: ${JSON.stringify(box && box.bar)} in 864x1536`)
+            assert.deepEqual([box.bar.width, box.bar.height, box.bar.x + box.bar.width, box.bar.y + box.bar.height, box.page.y, box.page.height], [300, 28, 852, 1524, 0, 1536], 'the hint\'s size and corner; the page does not move')
+            await fit(bar, 'r5 show-question HDMI-A-1 864x1536@1.25', tt)
+            assert.ok(await painted(bar, '#ask'), 'the question is painted')
+            assert.equal(await bar.evaluate(() => document.activeElement && document.activeElement.id), 'askKeep', 'Keep has the keys')
+            await S.writeShot(di.app, 'r5-show-question-HDMI-A-1-864x1536@1.25x.png', [864, 1536, 1.25], showId)
+            await bar.click('#askKeep')
+            assert.ok(await S.waitFor(async () => !(await bar.isVisible('#ask')) && (await views(di.app, showId)).bar.height === 2), 'Keep: the question goes, the edge is back')
+            assert.equal(di.proc.exitCode, null, 'the show is still on')
+            await S.sleep(2100)
+            await key(di.app, 'Q', ['control'], { winId: showId })
+            assert.ok(await S.waitFor(() => bar.isVisible('#ask')), 'asked again')
+            await bar.click('#askEnd')
+            assert.ok(await S.waitFor(() => di.proc.exitCode !== null || di.proc.signalCode !== null, 12000), 'End: di.iiii quits')
+            // 4. --plain runs: a --show start says on stderr why it did not open
+            const dataP = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'di-desktop-plain-show-'))
+            const pl = await S.launch(home, {}, ['--plain'], { scale: 1.25, proxyPort: port, dataDir: dataP })
+            runs.push(pl)
+            await handOver(S.spawnApp(home, {}, ['--show'], { scale: 1.25, proxyPort: port, dataDir: dataP }))
+            assert.ok(await S.waitFor(() => /a --show start was not opened: this di\.iiii runs with --plain/.test(pl.stderr.join('')), 10000), `said on stderr; it said: ${pl.stderr.join('').slice(-400)}`)
+            tt.diagnostic(`--plain + --show: ${pl.stderr.join('').split('\n').find((l) => l.includes('--show start'))}`)
+            assert.equal(await pl.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), 1, 'still the one plain window')
+        })
+
         await t.test('r3 pictures: every picture is its own', { skip: !S.SHOTS }, () => {
             const crypto = require('node:crypto')
-            const files = fs.readdirSync(S.SHOTS).filter((f) => f.startsWith('r3-') && f.endsWith('.png'))
+            const files = fs.readdirSync(S.SHOTS).filter((f) => (f.startsWith('r3-') || f.startsWith('r5-')) && f.endsWith('.png'))
             const sums = new Map()
             for (const f of files) {
                 const md5 = crypto.createHash('md5').update(fs.readFileSync(path.join(S.SHOTS, f))).digest('hex')

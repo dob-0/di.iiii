@@ -19,12 +19,12 @@ const createPermissionHandlers = (allowed, { mediaStore = null, askMedia = null 
     // for the kinds still unanswered, in ONE dialog that names all of them. So
     // camera + microphone is one dialog, and two calls at once are one dialog.
     const queues = new Map()
-    const answer = (origin, kinds) => {
+    const answer = (origin, kinds, contents) => {
         const run = (queues.get(origin) || Promise.resolve()).then(async () => {
             const todo = kinds.filter((kind) => mediaStore.get(origin, kind) === undefined)
             if (todo.length) {
-                // A dialog that throws is a no and is not remembered.
-                const yes = await Promise.resolve().then(() => askMedia(origin, todo)).then(Boolean, () => null)
+                // A dialog that throws, or a null (no question could be shown), is a no and is not remembered.
+                const yes = await Promise.resolve().then(() => askMedia(origin, todo, contents)).then((v) => (v === null ? null : Boolean(v)), () => null)
                 if (yes !== null) for (const kind of todo) mediaStore.set(origin, kind, yes)
             }
             return kinds.every((kind) => mediaStore.get(origin, kind) === true)
@@ -41,7 +41,7 @@ const createPermissionHandlers = (allowed, { mediaStore = null, askMedia = null 
             const kinds = mediaKinds(details && details.mediaTypes)
             if (!mediaStore || !askMedia || !kinds || !isAllowedUrl(requesting, allowed)) return callback(false)
             // Whatever goes wrong, the request gets an answer.
-            return answer(origin, kinds).then(callback, () => callback(false))
+            return answer(origin, kinds, webContents).then(callback, () => callback(false))
         },
         check: (webContents, permission, requestingOrigin, details) => {
             if (permission !== 'media') return isPermissionGranted(permission, requestingOrigin, allowed)
@@ -56,12 +56,16 @@ const createPermissionHandlers = (allowed, { mediaStore = null, askMedia = null 
 
 // Screen share. `getSources` is desktopCapturer.getSources; `choose` asks the
 // person when there is more than one source (null = cancelled).
-const createDisplayMediaHandler = ({ allowed, getSources, choose }) => async (request, callback) => {
+// `route(request)`: 'normal'; 'ask' = ask even for one source (a show screen
+// asked, the question is in a di window); 'refuse' = no question can be shown.
+const createDisplayMediaHandler = ({ allowed, getSources, choose, route = () => 'normal' }) => async (request, callback) => {
     if (!isAllowedUrl(request.securityOrigin, allowed)) return callback(null)
+    const way = route(request)
+    if (way === 'refuse') return callback(null)
     try {
         const sources = await getSources({ types: ['screen', 'window'] })
         if (!sources.length) return callback(null)
-        const picked = sources.length === 1 ? sources[0] : await choose(sources)
+        const picked = sources.length === 1 && way !== 'ask' ? sources[0] : await choose(sources, request)
         return callback(picked ? { video: picked } : null)
     } catch {
         // For example the person closed the PipeWire picker on Linux.

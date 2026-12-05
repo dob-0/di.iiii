@@ -208,12 +208,14 @@ const fitToolbar = () => {
         return v
     }
     const linesOf = (e) => { const g = document.createRange(); g.selectNodeContents(e); let n = 0; let last = -1e9; for (const t of [...g.getClientRects()].filter((r) => r.width > 0).map((r) => r.top).sort((a, b) => a - b)) { if (t - last > 6) n += 1; last = t } return n }
-    const out = { past: [], clipped: [], elided: [], overlap: [], spill: [], checked: 0 }
+    // listCut: text cut with "..." inside a drawn list, menu, hint or question: there
+    // every row is something a person reads or picks, so nothing is cut (review r4)
+    const out = { past: [], clipped: [], elided: [], listCut: [], overlap: [], spill: [], checked: 0 }
     // the layout's true size: at a fractional scale (1.6667) the view is e.g.
     // 1536.57 CSS px wide while innerWidth says 1536 (measured), so not innerWidth
     const W = window.visualViewport ? visualViewport.width : innerWidth; const H = window.visualViewport ? visualViewport.height : innerHeight
     if (document.documentElement.scrollWidth > Math.ceil(W) || document.documentElement.scrollHeight > Math.ceil(H)) out.past.push('the page is wider or taller than the view')
-    const roots = ['bar', 'fold', 'menu', 'sub', 'hint'].map((id) => document.getElementById(id)).filter((e) => e && !e.hidden)
+    const roots = ['bar', 'fold', 'menu', 'sub', 'hint', 'ask'].map((id) => document.getElementById(id)).filter((e) => e && !e.hidden)
     const els = roots.flatMap((root) => [root, ...q('*', root)]).filter(shown)
     out.checked = els.length
     for (const e of els) {
@@ -225,9 +227,11 @@ const fitToolbar = () => {
         if (cutX || cutY) {
             const hover = (e.closest('[title]') && e.closest('[title]').title) || ''
             const byRule = cutX && !cutY && cs.textOverflow === 'ellipsis' && cs.overflowX === 'hidden' && cs.whiteSpace === 'nowrap' && hover.includes(e.textContent.trim())
-            ;(byRule ? out.elided : out.clipped).push(`${name(e)} (${e.clientWidth} of ${e.scrollWidth} px)`)
+            const inList = Boolean(e.closest('#menu, #sub, #hint, #ask'))
+            ;(byRule ? (inList ? out.listCut : out.elided) : out.clipped).push(`${name(e)} (${e.clientWidth} of ${e.scrollWidth} px)`)
         }
     }
+    // a list head (.mh, a tab title) wraps rather than being cut: more lines are allowed there
     // a drawn list beside its list must not lie on it
     const lists = ['menu', 'sub'].map((id) => document.getElementById(id)).filter((e) => e && shown(e))
     if (lists.length === 2) {
@@ -241,21 +245,22 @@ const fitToolbar = () => {
             if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) out.overlap.push(`${name(k[i])} x ${name(k[j])}`)
         }
     }
-    for (const e of roots.flatMap((root) => q('.t, .u, .cp, .n, .tag, .lockb, .zm, .k, .mh', root)).concat(roots.filter((r) => r.id === 'hint')).filter(shown)) if (linesOf(e) > 1) out.spill.push(`${name(e)} ${linesOf(e)} lines`)
+    for (const e of roots.flatMap((root) => q('.t, .u, .cp, .n, .tag, .lockb, .zm, .k, .q, .ab', root)).concat(roots.filter((r) => r.id === 'hint' || r.id === 'ask')).filter(shown)) if (linesOf(e) > 1) out.spill.push(`${name(e)} ${linesOf(e)} lines`)
     const tabs = q('#bar .tab').filter(shown)
     out.tabsShown = tabs.length
     out.more = shown(document.getElementById('more')) ? document.getElementById('more').textContent.trim() : ''
-    out.problems = out.past.length + out.clipped.length + out.overlap.length + out.spill.length
+    out.lists = roots.filter((r) => ['menu', 'sub', 'hint', 'ask'].includes(r.id)).map((r) => r.id)
+    out.problems = out.past.length + out.clipped.length + out.listCut.length + out.overlap.length + out.spill.length
     return out
 }
 
 const fitLines = []
 const checkFit = async (run, label, tt) => {
     const m = await run.bar.evaluate(fitToolbar)
-    const line = `FIT ${label}: past ${m.past.length}, clipped ${m.clipped.length}, overlap ${m.overlap.length}, two lines ${m.spill.length} (${m.checked} elements; cut with "…" by rule ${m.elided.length}; tabs shown ${m.tabsShown}${m.more ? ` + "${m.more}"` : ''})`
+    const line = `FIT ${label}: past ${m.past.length}, clipped ${m.clipped.length}, cut in a list ${m.listCut.length}${m.lists.length ? ` [${m.lists.join(' ')}]` : ''}, overlap ${m.overlap.length}, two lines ${m.spill.length} (${m.checked} elements; cut with "…" by rule ${m.elided.length}; tabs shown ${m.tabsShown}${m.more ? ` + "${m.more}"` : ''})`
     fitLines.push(line)
     tt.diagnostic(line)
-    assert.equal(m.problems, 0, `${line}\n${JSON.stringify({ past: m.past, clipped: m.clipped, overlap: m.overlap, spill: m.spill })}`)
+    assert.equal(m.problems, 0, `${line}\n${JSON.stringify({ past: m.past, clipped: m.clipped, listCut: m.listCut, overlap: m.overlap, spill: m.spill })}`)
     return m
 }
 

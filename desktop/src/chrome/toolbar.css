@@ -87,7 +87,13 @@ svg{display:block;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.5;s
 /* a screen's row: the name never gives way; the size shrinks, then drops (toolbar.js dropNotes) */
 .mi.pick .t{flex:0 0 auto;max-width:100%}
 .mi.pick .k{flex:0 1 auto;min-width:0;overflow:hidden}
-.mh{height:24px;line-height:24px;padding:0 12px;overflow:hidden;text-overflow:ellipsis;font:var(--di-text-3)/24px var(--di-mono);letter-spacing:.04em;color:var(--di-front-dim);white-space:nowrap}
+/* a list head (the tab title): wraps, never cut, in a narrow list (review r4) */
+.mh{padding:5px 12px;font:var(--di-text-3)/16px var(--di-mono);letter-spacing:.04em;color:var(--di-front-dim);white-space:normal;overflow-wrap:anywhere}
 
 /* show mode: one short line after a refused key, small, in the bottom right corner of its own small view, then nothing */
 .hint{position:fixed;right:0;bottom:0;max-width:100%;height:28px;display:flex;align-items:center;padding:0 10px;background:var(--di-surface-2);border:1px solid var(--di-front-rule);font:var(--di-text-3)/1.4 var(--di-mono);letter-spacing:.04em;color:var(--di-front-sub);white-space:nowrap}
+/* show mode with no di window to ask in (review r4): the quit or close question, in the hint's place and size */
+.ask{position:fixed;right:0;bottom:0;max-width:100%;height:28px;display:flex;align-items:center;gap:6px;padding:0 3px 0 10px;background:var(--di-surface-2);border:1px solid var(--di-front-rule);font:var(--di-text-3)/1.4 var(--di-mono);letter-spacing:.04em;color:var(--di-text);white-space:nowrap}
+.ask .q{flex:1 1 auto}
+.ab{height:20px;padding:0 8px;border:1px solid var(--di-front-dim);background:transparent;color:var(--di-front-sub);font:inherit;letter-spacing:inherit}
+.ab:hover,.ab:focus-visible{background:var(--di-surface-4);color:var(--di-text);outline:0}

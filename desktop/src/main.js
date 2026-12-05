@@ -90,6 +90,8 @@ if (cdpRefusal) {
         // set once the di windows are up: the wish of a second start (see the lock)
         let openFromAnother = null
         app.on('second-instance', (event, otherArgv, workingDirectory, wish) => {
+            // --plain has no show mode: said on stderr, the plain window comes forward
+            if (plain && wish && wish.show === true) process.stderr.write('di.iiii: a --show start was not opened: this di.iiii runs with --plain (one page, no show mode). Quit it, then start --show again.\n')
             if (openFromAnother && openFromAnother(wish && typeof wish === 'object' ? wish : {})) return
             if (firstDi()) return firstDi().focus()
             if (!mainWindow) return
@@ -118,13 +120,43 @@ if (cdpRefusal) {
         // The question when a quit or close meets the locked desk or a show
         // screen. A test double: DI_DESKTOP_CONFIRM_ANSWER=keep|quit answers it
         // (and DI_DESKTOP_CONFIRM_LOG records it) without a dialog.
+        // Questions and pickers never appear on a show (audience) screen
+        // (review r4): they go to the di window used last that is not a show.
+        let usedCount = 0
+        const live = (w) => w && !w.win.isDestroyed()
+        const questionWindow = () => diWindows.filter((w) => live(w) && !w.isShow()).sort((a, b) => b.usedAt - a.usedAt)[0] || null
+        const ofContents = (contents) => (contents ? diWindows.find((w) => live(w) && w.owns(contents)) || null : null)
+        // the di window of a screen-share request: the page of its frame (by the frame, else by the top frame ids)
+        const ofRequest = (request) => {
+            const frame = request && request.frame
+            if (!frame) return null
+            let contents = null
+            try { contents = electron.webContents.fromFrame(frame) || null } catch { contents = null }
+            if (!contents) {
+                const top = frame.top || frame
+                contents = electron.webContents.getAllWebContents().find((c) => { try { return c.mainFrame.processId === top.processId && c.mainFrame.routingId === top.routingId } catch { return false } }) || null
+            }
+            return ofContents(contents)
+        }
+        // A test double (an unpacked app only): DI_DESKTOP_QUESTION_LOG records
+        // where each question goes; camera and share questions are then not
+        // shown and answered no (not remembered).
+        const questionLog = app.isPackaged ? '' : process.env.DI_DESKTOP_QUESTION_LOG || ''
+        const tag = (w) => (live(w) ? `${w.isShow() ? 'show' : 'normal'}:${w.win.id}` : plain ? 'plain' : 'none')
+        const noteQuestion = (line) => { if (questionLog) fs.appendFileSync(questionLog, `${line}\n`) }
         const confirmQuit = async (win, reason) => {
+            const from = diWindows.find((w) => live(w) && w.win === win) || null
+            const host = questionWindow()
+            // only show windows are open: the smallest drawn question, in the show window's corner
+            const corner = !host && from && from.isShow() ? from : null
+            noteQuestion(`quit-${reason === 'show' ? 'show' : 'locked'} from=${tag(from)} on=${corner ? `corner:${corner.win.id}` : tag(host)}`)
             const canned = process.env.DI_DESKTOP_CONFIRM_ANSWER
             if (canned === 'keep' || canned === 'quit') {
                 if (process.env.DI_DESKTOP_CONFIRM_LOG) fs.appendFileSync(process.env.DI_DESKTOP_CONFIRM_LOG, `quit-${reason === 'show' ? 'show' : 'locked'} ${canned}\n`)
                 return canned === 'quit'
             }
-            const { response } = await dialog.showMessageBox(win, {
+            if (corner) return corner.askInCorner('End the show?')
+            const { response } = await dialog.showMessageBox(host ? host.win : win, {
                 type: 'question',
                 title: 'di.iiii',
                 message: reason === 'show' ? 'This is a show screen.' : 'The live desk is locked.',
@@ -151,12 +183,28 @@ if (cdpRefusal) {
         }
         let keeper = null
 
-        const chooseSource = async (sources) => {
+        // A show screen's page asks to share: the question is in a di window, else none.
+        const routeShare = (request) => {
+            if (plain) return 'normal'
+            const from = ofRequest(request)
+            const host = questionWindow()
+            if (!from || !from.isShow()) {
+                if (!from) noteQuestion(`share from=unknown on=${tag(host)}`)
+                return 'normal'
+            }
+            noteQuestion(`share from=${tag(from)} on=${tag(host)}`)
+            return host ? 'ask' : 'refuse'
+        }
+        const chooseSource = async (sources, request) => {
             const shown = sources.slice(0, 8)
-            const { response } = await dialog.showMessageBox(mainWindow, {
+            const from = plain ? null : ofRequest(request)
+            const host = plain ? null : questionWindow()
+            const parent = plain ? mainWindow : host && host.win
+            if (!parent || questionLog) return null
+            const { response } = await dialog.showMessageBox(parent, {
                 type: 'question',
                 title: 'di.iiii',
-                message: 'Share a screen or window',
+                message: from && from.isShow() ? 'The show screen wants to share a screen or window' : 'Share a screen or window',
                 buttons: [...shown.map((source) => source.name.slice(0, 60)), 'Cancel'],
                 cancelId: shown.length,
                 defaultId: 0
@@ -168,12 +216,19 @@ if (cdpRefusal) {
         // in one small file in this channel's profile; a tab's drawn menu (the
         // di window) or the File menu (--plain) forgets them.
         const mediaStore = createMediaStore({ file: path.join(app.getPath('userData'), 'media-permissions.json') })
-        const askMedia = async (origin, kinds) => {
-            const { response } = await dialog.showMessageBox(mainWindow, {
+        const askMedia = async (origin, kinds, contents) => {
+            const from = plain ? null : ofContents(contents)
+            const fromShow = Boolean(from && from.isShow())
+            const host = plain ? null : questionWindow()
+            const parent = plain ? mainWindow : host && host.win
+            noteQuestion(`media from=${tag(from)} on=${tag(host)}`)
+            // no di window to ask in (only show screens): no question on the audience's screen; a no, not remembered
+            if (!parent || questionLog) return null
+            const { response } = await dialog.showMessageBox(parent, {
                 type: 'question',
                 title: 'di.iiii',
-                message: `${origin} wants to use your ${kinds.join(' and ')}.`,
-                detail: mediaDialogDetail(process.platform === 'darwin', { drawn: !plain }),
+                message: `${fromShow ? 'The show screen: ' : ''}${origin} wants to use your ${kinds.join(' and ')}.`,
+                detail: mediaDialogDetail(process.platform === 'darwin', { drawn: !plain, fromShow }),
                 buttons: ['Allow', 'Do not allow'],
                 cancelId: 1,
                 defaultId: 1
@@ -223,6 +278,8 @@ if (cdpRefusal) {
                     electron,
                     target,
                     escTapLeaves,
+                    // a test's hold on the show hint (an unpacked app only), let go by the test
+                    holdHint: !app.isPackaged && process.env.DI_DESKTOP_TEST_HOLD_HINT === '1',
                     toolbarUrl: TOOLBAR_URL,
                     preload: path.join(__dirname, 'chrome', 'preload.js'),
                     openExternalGate: gate,
@@ -251,6 +308,9 @@ if (cdpRefusal) {
                     }
                 })
                 diWindows.push(w)
+                // the order of use: the di window a question goes to
+                w.usedAt = ++usedCount
+                w.win.on('focus', () => { w.usedAt = ++usedCount })
                 w.toolbar.on('input-event', (event, input) => gate.noteInput(input))
                 if (!mainWindow) mainWindow = w.win
                 return w
@@ -375,7 +435,8 @@ if (cdpRefusal) {
                 createDisplayMediaHandler({
                     allowed: target.allowed,
                     getSources: (options) => desktopCapturer.getSources(options),
-                    choose: chooseSource
+                    choose: chooseSource,
+                    route: routeShare
                 }),
                 { useSystemPicker: true }
             )
