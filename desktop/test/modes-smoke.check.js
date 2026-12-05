@@ -1,0 +1,514 @@
+'use strict'
+// Smoke test of round 3 of the di window (2026-12-05, owner: "we can hide it
+// make full screen and other extended things in our browser"): hide (fold +
+// reveal at the top edge), full screen (F11, reveal, Esc rule), zoom, show
+// mode, restore after a restart, move a tab to another screen, and no native
+// menu row. The real app under Playwright's _electron on a test display (Xvfb
+// in CI, a private Xvnc on the build machine); needs a display of 3000x1920.
+// DI_DESKTOP_SHOTS=<dir> writes r3-*.png at the owner's three screens at their
+// real device scale (hyprctl monitors 2026-12-05: eDP-1 2560x1440 at 1.6667 =
+// 1536x864, DP-5 1920x1080 at 1.25 = 1536x864, HDMI-A-1 turned 1080x1920 at
+// 1.25 = 864x1536) and at the app's minimum 480x360.
+// Several screens: the test display has one X screen, so the app is given the
+// owner's screens as DI_DESKTOP_TEST_SCREENS (honoured by an unpacked app
+// only). Chromium on X11 reads screens from RandR CRTCs, which Xvnc has one of
+// (measured 2026-12-05), so RandR monitors cannot stand in for them.
+// No window manager on the test display: full screen keeps the window's size
+// (measured), so the test sizes the window to the screen for the pictures.
+
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const http = require('node:http')
+const fs = require('node:fs')
+const path = require('node:path')
+const S = require('./support')
+
+const TOOLBAR = S.TOOLBAR
+// [name, width, height] in the page's pixels; the scale is the run's.
+const EDP = ['eDP-1', 1536, 864]
+const DP5 = ['DP-5', 1536, 864]
+const HDMI = ['HDMI-A-1', 864, 1536]
+const MIN = ['minimum', 480, 360]
+const screenList = (list) => JSON.stringify(list.map(([label, x, y, width, height], i) => ({ id: 101 + i, label, bounds: { x, y, width, height } })))
+// The test display is 3000x1920 pixels: 1800x1152 at 1.6667, 2400x1536 at 1.25.
+// At 1.25 DP-5 and HDMI-A-1 both lie on it, so a tab can really move there.
+const RUNS = [
+    { scale: 1.6667, sizes: [EDP, MIN], full: [EDP], screens: screenList([['eDP-1', 0, 0, 1536, 864], ['DP-5', 1536, 0, 1536, 864], ['HDMI-A-1', 3072, 0, 864, 1536]]) },
+    { scale: 1.25, sizes: [DP5, HDMI], full: [DP5, HDMI], screens: screenList([['DP-5', 0, 0, 1536, 864], ['HDMI-A-1', 1536, 0, 864, 1536], ['eDP-1', -1536, 0, 1536, 864]]) }
+]
+
+const shotName = (feature, [name, w, h], scale) => `r3-${feature}-${name}-${w}x${h}@${scale}x.png`
+
+// The window's views: the toolbar's and the open page's place, shown or not.
+const views = (app, winId = 0) => app.evaluate(({ BaseWindow }, id) => {
+    const w = (id && BaseWindow.fromId(id)) || BaseWindow.getAllWindows()[0]
+    const kids = w.contentView.children
+    const bar = kids.find((v) => v.webContents.getURL().startsWith('di-app:'))
+    const page = kids.find((v) => v.getVisible() && !v.webContents.getURL().startsWith('di-app:'))
+    return {
+        id: w.id,
+        full: w.isFullScreen(),
+        content: w.getContentBounds(),
+        bounds: w.getBounds(),
+        barShown: bar.getVisible(),
+        bar: bar.getBounds(),
+        barOnTop: kids[kids.length - 1] === bar,
+        page: page ? page.getBounds() : null,
+        pageUrl: page ? page.webContents.getURL() : '',
+        pageId: page ? page.webContents.id : null,
+        zoom: page ? page.webContents.getZoomFactor() : null,
+        barZoom: bar.webContents.getZoomFactor()
+    }
+}, winId)
+
+// A key as a person types it, to the open page (or the toolbar) of a window.
+const key = (app, keyCode, modifiers = [], { to = 'page', winId = 0, type = 'both' } = {}) => app.evaluate(({ BaseWindow }, [k, m, target, id, kind]) => {
+    const w = (id && BaseWindow.fromId(id)) || BaseWindow.getAllWindows()[0]
+    const kids = w.contentView.children
+    const view = target === 'bar' ? kids.find((v) => v.webContents.getURL().startsWith('di-app:')) : kids.find((v) => v.getVisible() && !v.webContents.getURL().startsWith('di-app:'))
+    if (kind !== 'up') view.webContents.sendInputEvent({ type: 'keyDown', keyCode: k, modifiers: m })
+    if (kind !== 'down') view.webContents.sendInputEvent({ type: 'keyUp', keyCode: k, modifiers: m.filter((x) => x !== 'isAutoRepeat') })
+}, [keyCode, modifiers, to, winId, type])
+
+// The pointer, as the system sends it to the toolbar's view (its own coordinates).
+const pointer = (app, type, x, y, winId = 0) => app.evaluate(({ BaseWindow }, [t, px, py, id]) => {
+    const w = (id && BaseWindow.fromId(id)) || BaseWindow.getAllWindows()[0]
+    const bar = w.contentView.children.find((v) => v.webContents.getURL().startsWith('di-app:'))
+    bar.webContents.sendInputEvent({ type: t, x: px, y: py })
+}, [type, x, y, winId])
+
+// JavaScript in the open page (as a person's gesture when asked).
+const inPage = (app, code, gesture = false, winId = 0) => app.evaluate(({ BaseWindow }, [c, g, id]) => {
+    const w = (id && BaseWindow.fromId(id)) || BaseWindow.getAllWindows()[0]
+    const page = w.contentView.children.find((v) => v.getVisible() && !v.webContents.getURL().startsWith('di-app:'))
+    return page.webContents.executeJavaScript(c, g)
+}, [code, gesture, winId])
+
+// Every pixel of the toolbar's view see-through: no bar and no line.
+const barAlpha = (app) => app.evaluate(async ({ BaseWindow }) => {
+    const w = BaseWindow.getAllWindows()[0]
+    const bar = w.contentView.children.find((v) => v.webContents.getURL().startsWith('di-app:'))
+    await new Promise((r) => setTimeout(r, 400))
+    const bmp = (await bar.webContents.capturePage()).toBitmap()
+    let opaque = 0
+    for (let i = 3; i < bmp.length; i += 4) if (bmp[i] !== 0) opaque += 1
+    return { pixels: bmp.length / 4, opaque }
+})
+
+const menuClick = (app, label) => app.evaluate(({ Menu }, l) => Menu.getApplicationMenu().items.find((i) => i.label === 'View').submenu.items.find((i) => i.label === l).click(), label)
+
+test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, restore; no menu row', async (t) => {
+    // A dark page like di's, with a first line at its top edge (the bar lies over it when revealed).
+    const server = http.createServer((request, res) => {
+        const u = new URL(request.url, `http://${request.headers.host}`)
+        res.setHeader('content-type', 'text/html')
+        const title = u.pathname.startsWith('/light') ? 'Light' : u.pathname.startsWith('/spaces') ? 'Spaces — di.iiii' : u.pathname.startsWith('/t/') ? decodeURIComponent(u.pathname.slice(3)).replace(/[<>&]/g, '') : 'di.iiii — public spaces on the open web'
+        res.end(`<!doctype html><meta charset="utf-8"><title>${title}</title><style>body{margin:0;background:#000;color:#c9ccd2;font:15px system-ui}header{height:40px;display:flex;align-items:center;gap:28px;padding:0 16px;border-bottom:1px solid #1f1f1f}header b{color:#fff}main{padding:24px 16px}h1{margin:0 0 8px;font-size:26px;color:#fff}</style>
+<header><b>di.iiii</b><span>Show</span><span>Light</span><span>Laser</span><span>first line of the page: ${u.host}${u.pathname}</span></header>
+<main><h1>${title}</h1><p>${u.host}${u.pathname}</p></main>
+<script>window.__esc = 0; addEventListener('keydown', (e) => { if (e.key === 'Escape') window.__esc += 1 })</script>`)
+    })
+    const port = await S.listen(server)
+    const runs = []
+    const home = 'http://diiii.localhost/'
+    const copy = 'http://landing-signature.diiii.localhost'
+    const go = async (bar, address) => {
+        await bar.click('#ad')
+        await bar.fill('#in', address)
+        await bar.press('#in', 'Enter')
+    }
+    const onTitle = (bar, title) => S.waitFor(async () => (await bar.locator('.tab.on .t').textContent()) === title)
+    const openTab = async (bar, address, title) => {
+        const before = await bar.locator('.tab').count()
+        await bar.click('#new')
+        await S.waitFor(async () => (await bar.locator('.tab').count()) === before + 1)
+        await go(bar, address)
+        assert.ok(await onTitle(bar, title), `tab "${title}" at ${address}`)
+    }
+    const activate = async (bar, title) => {
+        await bar.locator('.tab', { has: bar.locator('.t', { hasText: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).first().dispatchEvent('mousedown')
+        assert.ok(await onTitle(bar, title), `open "${title}"`)
+    }
+    const fit = (bar, label, tt) => S.checkFit({ bar }, label, tt)
+    const shot = (app, feature, size, scale, winId = 0) => S.writeShot(app, shotName(feature, size, scale), [size[1], size[2], scale], winId)
+    try {
+        for (const run of RUNS) {
+            const { scale } = run
+            await t.test(`at device scale ${scale}: no menu row; fold and reveal; full screen; zoom; drawn lists; pictures`, async (tt) => {
+                const di = await S.launch(home, { DI_DESKTOP_TEST_SCREENS: run.screens }, [], { scale, proxyPort: port })
+                runs.push(di)
+                const { app, bar } = di
+                assert.ok(await S.waitFor(async () => (await bar.textContent('#u')).includes('diiii.localhost')))
+                await go(bar, '/light/')
+                assert.ok(await onTitle(bar, 'Light'))
+                await openTab(bar, `${copy}/`, 'di.iiii — public spaces on the open web')
+                await openTab(bar, '/spaces', 'Spaces')
+
+                // No native menu row, not even with Alt; the menu is there for its keys.
+                const row = await S.menuRow(app)
+                await key(app, 'Alt', ['alt'])
+                await S.sleep(300)
+                const afterAlt = await S.menuRow(app)
+                tt.diagnostic(`menu row: ${JSON.stringify(row)}; after Alt: visible ${afterAlt.visible}`)
+                assert.deepEqual([row.visible, row.autoHide, afterAlt.visible, row.content], [false, false, false, row.window], 'no menu row, before and after Alt')
+                assert.ok(await app.evaluate(({ Menu }) => Menu.getApplicationMenu().items.some((i) => i.label === 'View')), 'the menu holds the keys')
+
+                for (const size of run.sizes) {
+                    const [name, w, h] = size
+                    const first = size === run.sizes[0]
+                    await S.setSize(app, w, h)
+                    await activate(bar, 'di.iiii — public spaces on the open web')
+
+                    // Hide: Ctrl+Shift+B folds the bar to a 3 px line (amber on a copy).
+                    await key(app, 'B', ['control', 'shift'])
+                    assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 3), 'folded to 3 px')
+                    const folded = await views(app)
+                    assert.deepEqual([folded.page.y, folded.page.height], [3, h - 3], 'the page under the line')
+                    assert.ok(await S.waitFor(() => bar.evaluate(() => document.getElementById('fold').className === 'fold copy')), 'amber line on a copy')
+                    await fit(bar, `r3 folded ${name} ${w}x${h}@${scale}`, tt)
+                    await shot(app, 'folded', size, scale)
+
+                    // Revealed: the pointer at the top edge brings the bar back OVER the page.
+                    await pointer(app, 'mouseMove', Math.round(w / 2), 1)
+                    assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 64), 'revealed: the bar is back')
+                    const over = await views(app)
+                    assert.deepEqual(over.page, folded.page, 'the page did not move (no reflow)')
+                    assert.equal(over.barOnTop, true, 'the bar lies over the page')
+                    await fit(bar, `r3 revealed ${name} ${w}x${h}@${scale}`, tt)
+                    await shot(app, 'revealed', size, scale)
+                    await pointer(app, 'mouseLeave', Math.round(w / 2), 200)
+                    assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 3, 4000), 'the pointer left: back to the line')
+                    if (first) {
+                        // Ctrl+L reveals it too, for the address; Esc gives the keys back and it goes.
+                        await key(app, 'L', ['control'])
+                        assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 64 && await bar.isVisible('#in')), 'Ctrl+L: revealed, address open')
+                        assert.equal((await views(app)).page.y, 3, 'still no reflow')
+                        await bar.keyboard.press('Escape')
+                        assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 3, 4000), 'Esc: the address closed, the bar went')
+                    }
+                    await key(app, 'B', ['control', 'shift'])
+                    assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 64), 'shown again')
+
+                    if (run.full.includes(size)) {
+                        // Full screen: F11; no bar and no line; the page fills the screen.
+                        await key(app, 'F11')
+                        assert.ok(await S.waitFor(async () => (await views(app)).full), 'F11: full screen')
+                        await S.setSize(app, w, h)
+                        const full = await views(app)
+                        assert.deepEqual([full.page.y, full.page.height, full.bar.height], [0, h, 2], 'the page from the top; the bar is a 2 px edge')
+                        const alpha = await barAlpha(app)
+                        tt.diagnostic(`full screen edge: ${alpha.pixels} pixels, ${alpha.opaque} not see-through`)
+                        assert.equal(alpha.opaque, 0, 'no bar and no line: the edge is see-through')
+                        await shot(app, 'fullscreen', size, scale)
+                        await pointer(app, 'mouseMove', Math.round(w / 2), 0)
+                        assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 64), 'full screen: revealed at the top edge')
+                        assert.equal((await views(app)).page.y, 0, 'the page did not move')
+                        assert.equal(await bar.isVisible('#fsx'), true, 'the leave-full-screen button')
+                        await fit(bar, `r3 fullscreen-revealed ${name} ${w}x${h}@${scale}`, tt)
+                        await shot(app, 'fullscreen-revealed', size, scale)
+
+                        if (first) {
+                            // Esc while the bar is revealed leaves (a page that is not the live desk).
+                            const escBefore = await inPage(app, 'window.__esc')
+                            await key(app, 'Escape')
+                            assert.ok(await S.waitFor(async () => !(await views(app)).full), 'Esc at the revealed bar: out of full screen')
+                            assert.equal(await inPage(app, 'window.__esc'), escBefore, 'that Esc was the window\'s')
+                            // A tap of Esc with the bar away is the page's.
+                            await key(app, 'F11')
+                            assert.ok(await S.waitFor(async () => (await views(app)).full && (await views(app)).bar.height === 2))
+                            await key(app, 'Escape')
+                            await S.sleep(500)
+                            assert.equal((await views(app)).full, true, 'a tap of Esc does not leave')
+                            assert.equal(await inPage(app, 'window.__esc'), escBefore + 1, 'the page got its Esc')
+                            // Held 1 s, Esc leaves (as Chrome's "press and hold Esc").
+                            await key(app, 'Escape', [], { type: 'down' })
+                            await S.sleep(1150)
+                            await key(app, 'Escape', ['isAutoRepeat'], { type: 'down' })
+                            await key(app, 'Escape', [], { type: 'up' })
+                            assert.ok(await S.waitFor(async () => !(await views(app)).full), 'a held Esc leaves')
+                            // The live desk keeps its Esc: tap, revealed or held, it stays full screen.
+                            await activate(bar, 'Light')
+                            await menuClick(app, 'Full screen')
+                            assert.ok(await S.waitFor(async () => (await views(app)).full), 'View > Full screen')
+                            const deskEsc = await inPage(app, 'window.__esc')
+                            await pointer(app, 'mouseMove', 300, 0)
+                            assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 64))
+                            await key(app, 'Escape')
+                            await key(app, 'Escape', [], { type: 'down' })
+                            await S.sleep(1150)
+                            await key(app, 'Escape', ['isAutoRepeat'], { type: 'down' })
+                            await key(app, 'Escape', [], { type: 'up' })
+                            await S.sleep(400)
+                            assert.equal((await views(app)).full, true, 'the live desk: Esc stays the desk\'s')
+                            assert.equal(await inPage(app, 'window.__esc'), deskEsc + 3, 'the desk got every Esc')
+                            // The page's own full screen inside the window's: the window stays full screen after.
+                            await inPage(app, 'document.documentElement.requestFullscreen()', true)
+                            assert.ok(await S.waitFor(async () => !(await views(app)).barShown), 'the page\'s own full screen: no toolbar')
+                            await inPage(app, 'document.exitFullscreen()', true)
+                            assert.ok(await S.waitFor(async () => (await views(app)).barShown), 'back')
+                            assert.equal((await views(app)).full, true, 'the window is still full screen (F11 is the person\'s)')
+                            // The drawn button leaves it.
+                            await pointer(app, 'mouseMove', 300, 0)
+                            assert.ok(await S.waitFor(() => bar.isVisible('#fsx')))
+                            await bar.click('#fsx')
+                            assert.ok(await S.waitFor(async () => !(await views(app)).full), 'the drawn button leaves full screen')
+                            assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 64 && (await views(app)).page.y === 64), 'bar and page as before')
+                            await activate(bar, 'di.iiii — public spaces on the open web')
+                        } else {
+                            await key(app, 'F11')
+                            assert.ok(await S.waitFor(async () => !(await views(app)).full), 'F11 again: out')
+                        }
+                        await S.setSize(app, w, h)
+                    }
+
+                    // Zoom: Ctrl+= twice, a drawn "125 %" only when not 100 %; a click gives 100 %.
+                    await key(app, '=', ['control'])
+                    await key(app, '=', ['control'])
+                    assert.ok(await S.waitFor(async () => (await bar.isVisible('#zm')) && (await bar.textContent('#zm')) === '125 %'), 'the readout says 125 %')
+                    assert.ok(await S.waitFor(async () => Math.abs((await views(app)).zoom - 1.25) < 0.001), 'the page is at 125 %')
+                    assert.equal((await views(app)).barZoom, 1, 'the toolbar never zooms')
+                    await fit(bar, `r3 zoom ${name} ${w}x${h}@${scale}`, tt)
+                    await shot(app, 'zoom', size, scale)
+                    if (first) {
+                        await key(app, '-', ['control'])
+                        assert.ok(await S.waitFor(async () => (await bar.textContent('#zm')) === '110 %'), 'Ctrl+- : 110 %')
+                        await key(app, '0', ['control'])
+                        assert.ok(await S.waitFor(async () => !(await bar.isVisible('#zm'))), 'Ctrl+0: 100 %, no readout')
+                        // Ctrl+wheel on a page that does not use it zooms it, never the toolbar
+                        await app.evaluate(({ BaseWindow }) => {
+                            const page = BaseWindow.getAllWindows()[0].contentView.children.find((v) => v.getVisible() && !v.webContents.getURL().startsWith('di-app:'))
+                            page.webContents.sendInputEvent({ type: 'mouseWheel', x: 300, y: 300, deltaX: 0, deltaY: 120, wheelTicksY: 1, canScroll: true, modifiers: ['control'] })
+                        })
+                        assert.ok(await S.waitFor(async () => (await views(app)).zoom > 1.05 && (await bar.isVisible('#zm'))), 'Ctrl+wheel zoomed in, the readout shows')
+                        tt.diagnostic(`after one Ctrl+wheel: ${await bar.textContent('#zm')}`)
+                        // per site: the other site (your di) is still 100 %
+                        await activate(bar, 'Spaces')
+                        assert.equal(await bar.isVisible('#zm'), false, 'your di is not zoomed')
+                        await activate(bar, 'di.iiii — public spaces on the open web')
+                    }
+                    await bar.click('#zm')
+                    assert.ok(await S.waitFor(async () => !(await bar.isVisible('#zm')) && Math.abs((await views(app)).zoom - 1) < 0.001), 'the click gave 100 %')
+
+                    // A tab's drawn menu: Move to screen ▸ the screens, over the page (the page does not move).
+                    const before = await views(app)
+                    await bar.locator('.tab.on').click({ button: 'right' })
+                    assert.ok(await S.waitFor(() => bar.isVisible('#menu')), 'the tab menu is drawn')
+                    await bar.locator('#menu .mi').first().hover()
+                    assert.ok(await S.waitFor(() => bar.isVisible('#sub')), 'the screens list is drawn beside it')
+                    const names = await bar.locator('#sub .mi .t').allTextContents()
+                    tt.diagnostic(`Move to screen: ${JSON.stringify(names)}`)
+                    assert.deepEqual([...names].sort(), ['DP-5', 'HDMI-A-1', 'eDP-1'])
+                    const covered = await views(app)
+                    assert.deepEqual([covered.bar.height, covered.page], [h, before.page], 'the list lies over the window; the page did not move')
+                    await fit(bar, `r3 tabmenu ${name} ${w}x${h}@${scale}`, tt)
+                    await shot(app, 'tabmenu', size, scale)
+                    await bar.keyboard.press('Escape')
+                    assert.ok(await S.waitFor(async () => !(await bar.isVisible('#menu')) && (await views(app)).bar.height === 64), 'Esc closed it')
+
+                    // "N more" is a drawn list too (at the minimum size the tabs do not all fit).
+                    if (await bar.isVisible('#more')) {
+                        await bar.click('#more')
+                        assert.ok(await S.waitFor(() => bar.isVisible('#menu')), '"N more" list drawn')
+                        const items = await bar.locator('#menu .mi .t').allTextContents()
+                        tt.diagnostic(`"${(await bar.textContent('#more')).trim()}" lists ${JSON.stringify(items)}`)
+                        assert.ok(items.length >= 1)
+                        await fit(bar, `r3 more ${name} ${w}x${h}@${scale}`, tt)
+                        await shot(app, 'more', size, scale)
+                        await bar.locator('#menu .mi').first().click()
+                        assert.ok(await onTitle(bar, items[0]), 'a row opens its tab')
+                        assert.equal(await bar.isVisible('#menu'), false)
+                        await activate(bar, 'di.iiii — public spaces on the open web')
+                    }
+                }
+
+                if (scale === 1.25) {
+                    // Move to screen: the tab goes with its page as it is (no reload, no copy).
+                    await S.setSize(app, 1536, 864)
+                    await activate(bar, 'Spaces')
+                    await inPage(app, 'window.__mark = "kept"')
+                    const page = await views(app)
+                    await bar.locator('.tab.on').click({ button: 'right' })
+                    await bar.locator('#menu .mi').first().click()
+                    assert.ok(await S.waitFor(() => bar.isVisible('#sub')))
+                    await bar.locator('#sub .mi', { has: bar.locator('.t', { hasText: /^HDMI-A-1$/ }) }).click()
+                    assert.ok(await S.waitFor(async () => (await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().length)) === 2), 'a di window on HDMI-A-1')
+                    const second = await app.evaluate(({ BaseWindow }, firstId) => BaseWindow.getAllWindows().find((w) => w.id !== firstId).id, page.id)
+                    const there = await S.waitFor(async () => { const v = await views(app, second); return v.pageId === page.pageId ? v : null })
+                    assert.ok(there, 'the same page (same webContents) is in the new window')
+                    tt.diagnostic(`moved: window ${JSON.stringify(there.bounds)}`)
+                    assert.ok(there.bounds.x >= 1536 && there.bounds.x + there.bounds.width <= 2400 && there.bounds.y >= 0 && there.bounds.y + there.bounds.height <= 1536, 'inside HDMI-A-1')
+                    assert.equal(await inPage(app, 'window.__mark', false, second), 'kept', 'not loaded again')
+                    assert.equal(await bar.locator('.tab').count(), 2, 'the first window has the other tabs')
+                    assert.equal(await bar.locator('.tab .t', { hasText: /^Spaces$/ }).count(), 0, 'not a copy: the tab left')
+                    const bar2 = await S.waitFor(() => app.windows().find((p) => p.url() === TOOLBAR && p !== bar))
+                    assert.ok(await S.waitFor(async () => (await bar2.locator('.tab .t').allTextContents()).join() === 'Spaces'), 'the new window shows the tab')
+                    await S.writeShot(app, 'r3-moved-HDMI-A-1-window@1.25x.png', null, second)
+                    // and back: into the window already on DP-5; the emptied window closes
+                    await bar2.locator('.tab.on').click({ button: 'right' })
+                    await bar2.locator('#menu .mi').first().click()
+                    await bar2.locator('#sub .mi', { has: bar2.locator('.t', { hasText: /^DP-5$/ }) }).click()
+                    assert.ok(await S.waitFor(async () => (await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().length)) === 1), 'back in one window')
+                    assert.ok(await onTitle(bar, 'Spaces'))
+                    assert.equal(await inPage(app, 'window.__mark'), 'kept', 'still the same page')
+                }
+                await app.evaluate(({ Menu }) => Menu.getApplicationMenu().items.find((i) => i.label === 'View').submenu.items.find((i) => i.label === 'Unlock the live desk').click())
+            })
+
+            await t.test(`show mode at device scale ${scale}: full screen on the screen asked for, no bar, refused keys, asks to quit, a key leaves`, async (tt) => {
+                for (const size of run.full) {
+                    const [name, w, h] = size
+                    const sh = await S.launch(`http://diiii.localhost/t/${encodeURIComponent('Show output')}`, { DI_DESKTOP_TEST_SCREENS: run.screens }, ['--show', '--screen', name], { scale, proxyPort: port })
+                    runs.push(sh)
+                    const { app, bar } = sh
+                    assert.ok(await S.waitFor(async () => (await views(app)).full, 10000), 'full screen')
+                    const v0 = await views(app)
+                    const want = JSON.parse(run.screens).find((d) => d.label === name).bounds
+                    tt.diagnostic(`show on ${name}: window ${JSON.stringify(v0.bounds)}, screen ${JSON.stringify(want)}`)
+                    assert.deepEqual([v0.bounds.x, v0.bounds.y], [want.x, want.y], `on ${name}`)
+                    // no window manager here: full screen keeps the window's size, so the test gives it the screen's
+                    await S.setSize(app, w, h)
+                    const v = await views(app)
+                    assert.deepEqual([v.page.y, v.page.height, v.bar.height], [0, h, 2], 'the page fills the screen; the toolbar is a 2 px edge')
+                    const alpha = await barAlpha(app)
+                    assert.equal(alpha.opaque, 0, `no bar and no line (${alpha.pixels} pixels see-through)`)
+                    await shot(app, 'show', size, scale)
+                    // A stray key does nothing; a short hint says how to leave.
+                    for (const [k, m] of [['W', ['control']], ['F11', []], ['L', ['control']], ['B', ['control', 'shift']], ['=', ['control']], ['T', ['control']], ['R', ['control']]]) await key(app, k, m)
+                    await bar.evaluate(() => window.diBar.send('reveal', true))
+                    await S.sleep(500)
+                    const after = await views(app)
+                    assert.equal(after.full, true, 'still full screen')
+                    assert.equal(Math.abs(after.zoom - 1) < 0.001, true, 'not zoomed')
+                    assert.equal(await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].contentView.children.length), 2, 'still one page (and the toolbar\'s view): no tab opened')
+                    assert.equal(await bar.isVisible('#bar'), false, 'no bar')
+                    assert.equal(await bar.isVisible('#hint'), true, 'the hint after a refused key')
+                    assert.equal((await bar.textContent('#hint')).trim(), 'Show mode · Ctrl+Shift+F11 leaves it')
+                    assert.equal(after.bar.height, 48, 'only the hint band, over the page')
+                    assert.equal(after.page.y, 0)
+                    await fit(bar, `r3 show-hint ${name} ${w}x${h}@${scale}`, tt)
+                    await shot(app, 'show-hint', size, scale)
+                    assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 2, 5000), 'the hint goes after 3 s')
+                    // Quit and close ask (answered "keep" here); the window stays.
+                    await key(app, 'Q', ['control'])
+                    await S.sleep(2300)
+                    await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].close())
+                    await S.sleep(800)
+                    assert.equal(sh.proc.exitCode, null, 'still open')
+                    assert.deepEqual(S.readLog(sh.confirmLog), ['quit-show keep', 'quit-show keep'], 'each stray try asked once')
+                    // The documented key leaves show mode: the bar is back, not full screen.
+                    await key(app, 'F11', ['control', 'shift'])
+                    assert.ok(await S.waitFor(async () => { const x = await views(app); return !x.full && x.bar.height === 64 && x.page.y === 64 }), 'Ctrl+Shift+F11 left show mode')
+                    assert.equal(fs.existsSync(path.join(sh.tmp, 'di-desktop-local', 'session.json')), false, 'show mode wrote no session')
+                    await S.closeApp(app)
+                }
+                if (scale === 1.25) {
+                    // An unknown screen: the primary, said on stderr; SIGTERM quits at once, no question.
+                    const sh = await S.launch(home, { DI_DESKTOP_TEST_SCREENS: run.screens }, ['--show', '--screen', 'HDMI-A-9'], { scale, proxyPort: port })
+                    runs.push(sh)
+                    assert.ok(await S.waitFor(async () => (await views(sh.app)).full, 10000))
+                    assert.deepEqual([(await views(sh.app)).bounds.x, (await views(sh.app)).bounds.y], [0, 0], 'on the primary')
+                    assert.ok(await S.waitFor(() => /no screen "HDMI-A-9"; screens: 1 eDP-1 1536×864, 2 DP-5 1536×864, 3 HDMI-A-1 864×1536/.test(sh.stderr.join(''))), 'said on stderr')
+                    sh.proc.kill('SIGTERM')
+                    assert.ok(await S.waitFor(() => sh.proc.exitCode !== null || sh.proc.signalCode !== null, 12000), 'SIGTERM quit show mode')
+                    assert.deepEqual(S.readLog(sh.confirmLog), [], 'no question')
+                }
+            })
+        }
+
+        await t.test('restore: same tabs, open tab, size, place, folded, full screen, zoom; a gone screen falls back; --show and --fresh never take it', async (tt) => {
+            const dataDir = fs.mkdtempSync(path.join(process.env.TMPDIR || require('node:os').tmpdir(), 'di-desktop-restore-'))
+            const screens = RUNS[1].screens
+            const file = path.join(dataDir, 'di-desktop-local', 'session.json')
+            const first = await S.launch(home, { DI_DESKTOP_TEST_SCREENS: screens }, [], { scale: 1.25, proxyPort: port, dataDir })
+            runs.push(first)
+            const { app, bar } = first
+            await go(bar, '/light/')
+            assert.ok(await onTitle(bar, 'Light'))
+            await openTab(bar, `${copy}/`, 'di.iiii — public spaces on the open web')
+            await openTab(bar, '/spaces', 'Spaces')
+            await activate(bar, 'di.iiii — public spaces on the open web')
+            await key(app, '=', ['control'])
+            assert.ok(await S.waitFor(async () => (await bar.textContent('#zm')) === '110 %'))
+            await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].setBounds({ x: 120, y: 60, width: 1200, height: 700 }))
+            await S.sleep(500)
+            const placed = await views(app)
+            await key(app, 'B', ['control', 'shift'])
+            await key(app, 'F11')
+            assert.ok(await S.waitFor(async () => (await views(app)).full))
+            // unlock the desk so Ctrl+Q quits at once
+            await menuClick(app, 'Unlock the live desk')
+            await key(app, 'Q', ['control'])
+            assert.ok(await S.waitFor(() => first.proc.exitCode !== null || first.proc.signalCode !== null, 12000), 'quit')
+            const saved = JSON.parse(fs.readFileSync(file, 'utf8'))
+            tt.diagnostic(`session.json: ${JSON.stringify(saved)}`)
+
+            const again = await S.launch(home, { DI_DESKTOP_TEST_SCREENS: screens }, [], { scale: 1.25, proxyPort: port, dataDir })
+            runs.push(again)
+            const b2 = again.bar
+            assert.ok(await S.waitFor(async () => (await b2.locator('.tab').count()) === 3 || (await views(again.app)).full, 10000))
+            assert.ok(await S.waitFor(async () => (await views(again.app)).full, 8000), 'full screen again')
+            const back = await views(again.app)
+            assert.equal(back.bar.height, 2, 'full screen: the edge only')
+            // reveal to read the tabs
+            await pointer(again.app, 'mouseMove', 300, 0)
+            assert.ok(await S.waitFor(() => b2.isVisible('#bar')))
+            const tabs = await b2.locator('.tab').evaluateAll((nodes) => nodes.map((n) => `${n.classList.contains('on') ? '*' : ''}${n.querySelector('.lk') ? 'locked ' : ''}${n.querySelector('.t').textContent}`))
+            tt.diagnostic(`restored tabs: ${JSON.stringify(tabs)}`)
+            assert.deepEqual(tabs, ['locked Light', '*di.iiii — public spaces on the open web', 'Spaces'], 'same tabs, same open tab, the desk locked again')
+            assert.equal(await b2.textContent('#zm'), '110 %', 'the copy\'s zoom, per site')
+            assert.ok(await S.waitFor(async () => Math.abs((await views(again.app)).zoom - 1.1) < 0.001), 'the page is at 110 %')
+            assert.deepEqual([back.bounds.x, back.bounds.y, back.bounds.width, back.bounds.height], [placed.bounds.x, placed.bounds.y, placed.bounds.width, placed.bounds.height], 'same size and place')
+            // leave full screen: folded as it was
+            await key(again.app, 'F11')
+            assert.ok(await S.waitFor(async () => !(await views(again.app)).full && (await views(again.app)).bar.height === 3), 'folded, as it was')
+            again.proc.kill('SIGTERM')
+            assert.ok(await S.waitFor(() => again.proc.exitCode !== null || again.proc.signalCode !== null, 12000))
+
+            // The screen it was on is gone: the window comes to the primary, fitted.
+            const gone = JSON.parse(fs.readFileSync(file, 'utf8'))
+            gone.windows[0].display = { id: 999, label: 'HDMI-A-7', bounds: { x: 5000, y: 0, width: 864, height: 1536 } }
+            gone.windows[0].bounds = { x: 5100, y: 100, width: 800, height: 1400 }
+            fs.writeFileSync(file, JSON.stringify(gone))
+            const fell = await S.launch(home, { DI_DESKTOP_TEST_SCREENS: screens }, [], { scale: 1.25, proxyPort: port, dataDir })
+            runs.push(fell)
+            const fb = await views(fell.app)
+            tt.diagnostic(`gone screen: window ${JSON.stringify(fb.bounds)}`)
+            assert.ok(fb.bounds.x >= 0 && fb.bounds.y >= 0 && fb.bounds.x + fb.bounds.width <= 1536 && fb.bounds.y + fb.bounds.height <= 864, 'inside the primary (DP-5)')
+            fell.proc.kill('SIGTERM')
+            assert.ok(await S.waitFor(() => fell.proc.exitCode !== null || fell.proc.signalCode !== null, 12000))
+
+            // --show and --fresh do not take the tabs of last time; show mode does not write them.
+            const kept = fs.readFileSync(file, 'utf8')
+            for (const args of [['--show'], ['--fresh']]) {
+                const other = await S.launch(home, { DI_DESKTOP_TEST_SCREENS: screens }, args, { scale: 1.25, proxyPort: port, dataDir })
+                runs.push(other)
+                await S.sleep(1500)
+                assert.equal(await other.bar.locator('.tab').count(), args[0] === '--show' ? 0 : 1, `${args[0]}: one home tab (in show mode no bar is drawn)`)
+                const tabCount = await other.app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].contentView.children.length - 1)
+                assert.equal(tabCount, 1, `${args[0]}: one page, not the three of last time`)
+                if (args[0] === '--show') assert.equal((await views(other.app)).full, true)
+                other.proc.kill('SIGTERM')
+                assert.ok(await S.waitFor(() => other.proc.exitCode !== null || other.proc.signalCode !== null, 12000))
+                if (args[0] === '--show') assert.equal(fs.readFileSync(file, 'utf8'), kept, 'show mode left the file as it was')
+            }
+            fs.rmSync(dataDir, { recursive: true, force: true })
+        })
+
+        await t.test('r3 pictures: every picture is its own', { skip: !S.SHOTS }, () => {
+            const crypto = require('node:crypto')
+            const files = fs.readdirSync(S.SHOTS).filter((f) => f.startsWith('r3-') && f.endsWith('.png'))
+            const sums = new Map()
+            for (const f of files) {
+                const md5 = crypto.createHash('md5').update(fs.readFileSync(path.join(S.SHOTS, f))).digest('hex')
+                assert.equal(sums.has(md5), false, `${f} has the same bytes as ${sums.get(md5)}`)
+                sums.set(md5, f)
+            }
+        })
+    } finally {
+        for (const run of runs) {
+            await S.closeApp(run.app).catch(() => {})
+            if (!run.tmp.includes('di-desktop-restore-')) fs.rmSync(run.tmp, { recursive: true, force: true })
+        }
+        await new Promise((r) => server.close(r))
+    }
+})

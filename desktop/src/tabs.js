@@ -73,11 +73,21 @@ const addressFromInput = (text, mainOrigin) => {
 // Ctrl+Shift+B (Cmd+Shift+B on macOS) folds the toolbar: browsers use it for
 // their bookmarks bar, and no di page uses it (checked: src/, BoxSelect's B is
 // B alone, with no Ctrl or Shift).
+// F11 (Ctrl+Cmd+F on macOS) is full screen, as in every browser; Ctrl+Shift+F11
+// leaves show mode. Zoom: Ctrl+= (or +), Ctrl+-, Ctrl+0, as in every browser.
+// Escape is 'escape': the window decides whether it is the page's (diWindow.js).
 const keyAction = (input, isMac = false) => {
     if (!input || (input.type !== 'keyDown' && input.type !== 'rawKeyDown')) return null
     const mod = isMac ? input.meta : input.control
     const key = String(input.key || '')
     const lower = key.toLowerCase()
+    if (key === 'Escape' && !input.control && !input.meta && !input.alt && !input.shift) return 'escape'
+    if (key === 'F11' && mod && input.shift && !input.alt) return 'leaveShow'
+    if (key === 'F11' && !input.control && !input.meta && !input.alt && !input.shift) return 'fullScreen'
+    if (isMac && input.meta && input.control && !input.alt && lower === 'f') return 'fullScreen'
+    if (mod && !input.alt && (key === '=' || key === '+')) return 'zoomIn'
+    if (mod && !input.alt && (key === '-' || key === '_')) return 'zoomOut'
+    if (mod && !input.alt && !input.shift && key === '0') return 'zoomReset'
     if (mod && input.shift && !input.alt && lower === 'b') return 'toggleBar'
     if (key === 'F5' || (mod && !input.alt && lower === 'r')) return 'reload'
     if (!isMac && input.alt && !input.control && key === 'ArrowLeft') return 'back'
@@ -91,6 +101,11 @@ const keyAction = (input, isMac = false) => {
     if (mod && !input.alt && !input.shift && lower === 'q') return 'quit'
     return null
 }
+
+// Show mode (a show screen): nothing a stray key or click can do to the page
+// or the window. Quit and close ask (the window's guard); the leave key works.
+const SHOW_REFUSES = Object.freeze(['reload', 'forceReload', 'back', 'forward', 'closeTab', 'newTab', 'navigate', 'focusAddress', 'toggleBar', 'fullScreen', 'zoomIn', 'zoomOut', 'zoomReset', 'activate', 'more', 'tabMenu', 'moveToScreen', 'reveal', 'overlay', 'unlock'])
+const showAllows = (action) => !SHOW_REFUSES.includes(action)
 
 // What a locked live desk refuses: everything that would leave, reload or close it.
 const LOCKED_REFUSES = Object.freeze(['reload', 'back', 'forward', 'closeTab', 'quit', 'navigate', 'focusAddress'])
@@ -114,6 +129,30 @@ const createTabs = ({ mainOrigin, homeUrl }) => {
             tabs.push(tab)
             if (activate || activeId === null) activeId = tab.id
             return tab.id
+        },
+        // A tab moved in from another window (Move to screen): same page, same lock.
+        adopt: ({ url, title = '', unlocked = false, canBack = false, canForward = false, mode = '' } = {}) => {
+            const tab = { id: nextId++, url: String(url || homeUrl), title: String(title || ''), unlocked: Boolean(unlocked), canBack: Boolean(canBack), canForward: Boolean(canForward), mode: String(mode || '') }
+            tabs.push(tab)
+            activeId = tab.id
+            return tab.id
+        },
+        // A tab that moves out to another window: gone from here whatever its
+        // lock (the page itself is not closed). Returns the next open id or null.
+        remove: (id) => {
+            const index = tabs.findIndex((tab) => tab.id === id)
+            if (index === -1) return false
+            tabs.splice(index, 1)
+            if (activeId === id) {
+                const next = tabs[Math.min(index, tabs.length - 1)]
+                activeId = next ? next.id : null
+            }
+            return activeId
+        },
+        count: () => tabs.length,
+        isLive: (id = activeId) => {
+            const tab = find(id)
+            return Boolean(tab && flags(tab).live)
         },
         activate: (id) => {
             if (!find(id)) return false
@@ -227,4 +266,4 @@ const createTabs = ({ mainOrigin, homeUrl }) => {
     return api
 }
 
-module.exports = { createTabs, copyName, isLiveDesk, tabTitle, addressParts, addressFromInput, keyAction, LOCKED_REFUSES, COPY_TAG, COPY_DATA, COPY_SCRATCH }
+module.exports = { createTabs, copyName, isLiveDesk, tabTitle, addressParts, addressFromInput, keyAction, LOCKED_REFUSES, SHOW_REFUSES, showAllows, COPY_TAG, COPY_DATA, COPY_SCRATCH }

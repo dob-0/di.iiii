@@ -119,6 +119,24 @@ const createAllowList = (origin, { copies = true } = {}) => {
 // --plain or DI_DESKTOP_PLAIN=1: the plain window of before the toolbar.
 const resolvePlain = (argv = [], env = {}) => argv.includes('--plain') || env.DI_DESKTOP_PLAIN === '1'
 
+// --show or DI_DESKTOP_SHOW=1: show mode, the window of a show screen (full
+// screen, no toolbar, locked against a stray key or close; Ctrl+Shift+F11
+// leaves it). --screen <name or number> (or DI_DESKTOP_SCREEN) picks the screen
+// (screens.js). Show mode is a mode of the di window, so not with --plain.
+const resolveShow = (argv = [], env = {}) => {
+    const show = argv.includes('--show') || env.DI_DESKTOP_SHOW === '1'
+    const flag = readFlag(argv, '--screen')
+    if (flag.present && (flag.value === undefined || flag.value === '' || String(flag.value).startsWith('--'))) return { error: '--screen needs a screen name or number.' }
+    const screen = flag.present ? flag.value : env.DI_DESKTOP_SCREEN || null
+    if (flag.present && !show) return { error: '--screen is for show mode: use it with --show.' }
+    if (show && resolvePlain(argv, env)) return { error: 'Use --show without --plain: show mode is a mode of the di window.' }
+    return { show, screen: show && screen ? String(screen) : null }
+}
+
+// --fresh or DI_DESKTOP_FRESH=1: start with the home address, not the tabs of
+// last time (the file stays; the next normal quit writes it again).
+const resolveFresh = (argv = [], env = {}) => argv.includes('--fresh') || env.DI_DESKTOP_FRESH === '1'
+
 const originOf = (value) => {
     const parsed = parseWebUrl(value)
     return parsed ? parsed.origin : null
@@ -174,6 +192,8 @@ module.exports = {
     refuseCdp,
     createAllowList,
     resolvePlain,
+    resolveShow,
+    resolveFresh,
     localCopyName,
     parseWebUrl,
     DI_ORIGINS,
