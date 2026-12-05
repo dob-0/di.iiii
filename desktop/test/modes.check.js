@@ -251,3 +251,38 @@ test('tab model: a tab moved out leaves whatever its lock; a tab moved in keeps 
     assert.equal(b.isLive(), true)
     assert.equal(b.view().tabs[0].title, 'Light')
 })
+
+// The Esc rule, at both settings of its one switch (escRule.js).
+test('Esc rule: the shipped switch is "a tap stays the page\'s"; both settings', () => {
+    const { ESC_TAP_LEAVES_FULL_SCREEN, ESC_HOLD_MS, escLeavesFullScreen } = require('../src/escRule')
+    assert.equal(ESC_TAP_LEAVES_FULL_SCREEN, false)
+    assert.equal(ESC_HOLD_MS, 1000)
+    const full = { appFull: true, show: false, htmlFull: false, live: false, revealed: false, heldMs: 0 }
+    for (const tapLeaves of [false, true]) {
+        const at = (s) => escLeavesFullScreen({ ...full, ...s, tapLeaves })
+        assert.equal(at({}), tapLeaves, `a tap, bar away (tapLeaves ${tapLeaves})`)
+        assert.equal(at({ revealed: true }), true, 'a tap at the revealed bar leaves')
+        assert.equal(at({ heldMs: 999 }), tapLeaves, 'held under 1 s')
+        assert.equal(at({ heldMs: 1000 }), true, 'held 1 s leaves')
+        // never: the live desk, the page's own full screen, show mode, not full screen
+        for (const no of [{ live: true }, { htmlFull: true }, { show: true }, { appFull: false }]) {
+            assert.equal(at({ ...no, revealed: true, heldMs: 5000 }), false, JSON.stringify(no))
+        }
+    }
+    // the default is the constant
+    assert.equal(escLeavesFullScreen(full), ESC_TAP_LEAVES_FULL_SCREEN)
+})
+
+test('Esc rule: a held Esc counts without isAutoRepeat; a keyUp ends it', () => {
+    const { createEscTracker } = require('../src/escRule')
+    let now = 0
+    const esc = createEscTracker(() => now)
+    const down = (extra = {}) => esc.feed({ type: 'keyDown', key: 'Escape', ...extra })
+    assert.equal(down(), 0)
+    now = 600; assert.equal(down({ isAutoRepeat: true }), 600)
+    now = 1150; assert.equal(down(), 1150, 'a repeat not marked isAutoRepeat still counts')
+    esc.feed({ type: 'keyUp', key: 'Escape' })
+    now = 3000; assert.equal(down(), 0, 'a new press starts again')
+    assert.equal(esc.feed({ type: 'keyDown', key: 'a' }), 0, 'other keys do not count')
+    esc.reset(); now = 4000; assert.equal(down(), 0)
+})

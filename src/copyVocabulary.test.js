@@ -109,6 +109,7 @@ const COPY_FILES = [
     'desktop/src/chrome/toolbar.js',
     'desktop/src/tabs.js',
     'desktop/src/diWindow.js',
+    'desktop/src/screens.js',
     'serverXR/src/routes/ogRoutes.js',
     'src/index.html',
     'src/Menu.jsx',

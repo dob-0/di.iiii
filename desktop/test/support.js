@@ -99,6 +99,10 @@ const windowPicture = (app, winId = 0) => app.evaluate(async ({ BaseWindow, nati
     // +0 ms showed the state of the tab opened before, +1000 ms the right one).
     // So each view is captured until two captures 500 ms apart are the same.
     const settled = async (view) => {
+        // a full repaint first: a view that just grew (the show hint band) may
+        // still hold the frame of its smaller size
+        view.webContents.invalidate()
+        await new Promise((r) => setTimeout(r, 100))
         let img = await view.webContents.capturePage()
         for (let i = 0; i < 10; i++) {
             await new Promise((r) => setTimeout(r, 500))
