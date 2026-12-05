@@ -21,7 +21,7 @@ const makeRes = () => ({
 
 const people = {
     ana: { id: 'ana', username: 'ana', spaces: ['s1'] },
-    sample-user-k: { id: 'sample-user-k', username: 'sample-user-k', spaces: ['s1', 's2'] },
+    'sample-user-k': { id: 'sample-user-k', username: 'sample-user-k', spaces: ['s1', 's2'] },
     eter: { id: 'eter', username: 'eter', spaces: ['s2'] },
     stranger: { id: 'stranger', username: 'sam', spaces: ['x'] },
     stranger2: { id: 'stranger2', username: 'sue', spaces: ['y'] },
