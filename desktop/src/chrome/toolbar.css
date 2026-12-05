@@ -87,6 +87,7 @@ svg{display:block;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.5;s
 /* a screen's row: the name never gives way; the size shrinks, then drops (toolbar.js dropNotes) */
 .mi.pick .t{flex:0 0 auto;max-width:100%}
 .mi.pick .k{flex:0 1 auto;min-width:0;overflow:hidden}
+.mi.pick .k.short{flex:0 0 auto}
 /* a list head (the tab title): wraps, never cut, in a narrow list (review r4) */
 .mh{padding:5px 12px;font:var(--di-text-3)/16px var(--di-mono);letter-spacing:.04em;color:var(--di-front-dim);white-space:normal;overflow-wrap:anywhere}
 

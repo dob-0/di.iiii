@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const electron = require('electron')
 const { app, BrowserWindow, Menu, session, shell, desktopCapturer, dialog, protocol, powerMonitor } = electron
 const { resolveTarget, resolveCdpPort, refuseCdp, resolvePlain, resolveShow, resolveFresh, isAllowedUrl } = require('./policy')
-const { createPermissionHandlers, createDisplayMediaHandler, attachNavigationGuards, createExternalGate } = require('./handlers')
+const { createPermissionHandlers, createDisplayMediaHandler, shareRoute, attachNavigationGuards, createExternalGate } = require('./handlers')
 const { buildMenuTemplate, mediaDialogDetail } = require('./menu')
 const { createMediaStore } = require('./mediaStore')
 const { SCHEME: OFFLINE_SCHEME, offlineUrl, serveOffline } = require('./offlineProtocol')
@@ -183,31 +183,29 @@ if (cdpRefusal) {
         }
         let keeper = null
 
-        // A show screen's page asks to share: the question is in a di window, else none.
+        // Screen share (review r5, lead r6): only a normal di window (or --plain) is
+        // asked, always with a question, even for one screen. A show screen's
+        // page, or a request whose window cannot be told, is refused with no
+        // question anywhere (handlers.js shareRoute).
         const routeShare = (request) => {
-            if (plain) return 'normal'
-            const from = ofRequest(request)
-            const host = questionWindow()
-            if (!from || !from.isShow()) {
-                if (!from) noteQuestion(`share from=unknown on=${tag(host)}`)
-                return 'normal'
-            }
-            noteQuestion(`share from=${tag(from)} on=${tag(host)}`)
-            return host ? 'ask' : 'refuse'
+            const from = plain ? null : ofRequest(request)
+            const way = shareRoute({ plain, from })
+            noteQuestion(`share from=${plain ? 'plain' : from ? tag(from) : 'unknown'} on=${way === 'ask' ? (plain ? 'plain' : tag(from)) : 'none'}`)
+            return way
         }
         const chooseSource = async (sources, request) => {
             const shown = sources.slice(0, 8)
             const from = plain ? null : ofRequest(request)
-            const host = plain ? null : questionWindow()
-            const parent = plain ? mainWindow : host && host.win
-            if (!parent || questionLog) return null
+            // the question is in the window that asked; any doubt is a no
+            const parent = plain ? mainWindow : shareRoute({ plain, from }) === 'ask' ? from.win : null
+            if (!parent || parent.isDestroyed() || questionLog) return null
             const { response } = await dialog.showMessageBox(parent, {
                 type: 'question',
                 title: 'di.iiii',
-                message: from && from.isShow() ? 'The show screen wants to share a screen or window' : 'Share a screen or window',
+                message: 'Share a screen or window',
                 buttons: [...shown.map((source) => source.name.slice(0, 60)), 'Cancel'],
                 cancelId: shown.length,
-                defaultId: 0
+                defaultId: shown.length
             })
             return response < shown.length ? shown[response] : null
         }
@@ -216,19 +214,28 @@ if (cdpRefusal) {
         // in one small file in this channel's profile; a tab's drawn menu (the
         // di window) or the File menu (--plain) forgets them.
         const mediaStore = createMediaStore({ file: path.join(app.getPath('userData'), 'media-permissions.json') })
+        // A show screen's page asks for camera or microphone: refused with no
+        // question and nothing kept, even while a di window is open (lead r6: a
+        // question box never covers the Light desk mid-show).
+        const refuseMedia = (contents, why) => {
+            if (plain) return false
+            const from = ofContents(contents)
+            if (!from || !from.isShow()) return false
+            if (why === 'request') noteQuestion(`media from=${tag(from)} on=none`)
+            return true
+        }
         const askMedia = async (origin, kinds, contents) => {
             const from = plain ? null : ofContents(contents)
-            const fromShow = Boolean(from && from.isShow())
             const host = plain ? null : questionWindow()
             const parent = plain ? mainWindow : host && host.win
             noteQuestion(`media from=${tag(from)} on=${tag(host)}`)
-            // no di window to ask in (only show screens): no question on the audience's screen; a no, not remembered
+            // no di window to ask in: a no, not remembered
             if (!parent || questionLog) return null
             const { response } = await dialog.showMessageBox(parent, {
                 type: 'question',
                 title: 'di.iiii',
-                message: `${fromShow ? 'The show screen: ' : ''}${origin} wants to use your ${kinds.join(' and ')}.`,
-                detail: mediaDialogDetail(process.platform === 'darwin', { drawn: !plain, fromShow }),
+                message: `${origin} wants to use your ${kinds.join(' and ')}.`,
+                detail: mediaDialogDetail(process.platform === 'darwin', { drawn: !plain }),
                 buttons: ['Allow', 'Do not allow'],
                 cancelId: 1,
                 defaultId: 1
@@ -427,7 +434,7 @@ if (cdpRefusal) {
                 const { status, type, body, headers } = serveApp(request.url, (name) => fs.readFileSync(path.join(__dirname, 'chrome', name)))
                 return new Response(body, { status, headers: { ...headers, 'content-type': type } })
             })
-            const permissions = createPermissionHandlers(target.allowed, { mediaStore, askMedia })
+            const permissions = createPermissionHandlers(target.allowed, { mediaStore, askMedia, refuse: refuseMedia })
             const ses = session.defaultSession
             ses.setPermissionRequestHandler(permissions.request)
             ses.setPermissionCheckHandler(permissions.check)

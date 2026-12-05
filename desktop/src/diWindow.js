@@ -205,6 +205,8 @@ const createDiWindow = ({
             question = null
             layout()
             send()
+            // Keep (or Esc): the show page has the keys again (review r5)
+            if (yes !== true) focusPage()
             resolve(yes === true)
         }
         layout()
@@ -352,7 +354,14 @@ const createDiWindow = ({
         }
         listen('did-navigate', (event, next) => update(next))
         listen('did-navigate-in-page', (event, next, isMainFrame) => { if (isMainFrame) update(next) })
-        listen('page-title-updated', (event, title) => { model.titled(id, title); send(); onChange() })
+        // The offline and crash pages (di-offline:) never name the tab: it keeps
+        // its last real title, and the session keeper saves that (review r5).
+        listen('page-title-updated', (event, title) => {
+            if (String(contents.getURL()).startsWith('di-offline:')) return
+            model.titled(id, title)
+            send()
+            onChange()
+        })
         // A copy's own page tag says whether its data is the real di's or scratch.
         const readMode = () => {
             if (contents.isDestroyed() || !model.isCopy(id)) return

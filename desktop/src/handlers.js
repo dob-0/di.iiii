@@ -14,7 +14,16 @@ const mediaKinds = (types) => {
     return kinds.length && kinds.every(Boolean) ? [...new Set(kinds)] : null
 }
 
-const createPermissionHandlers = (allowed, { mediaStore = null, askMedia = null } = {}) => {
+// `refuse(webContents, why)`: true = a show screen's page (or a page whose
+// window cannot be told) asked: camera and microphone are refused with no
+// question and no stored answer, even for an address already allowed
+// (lead's decision r6: a live show is never stopped by a question box).
+// `why` is 'request' or 'check'. A refuse that throws refuses.
+const refused = (refuse, webContents, why) => {
+    try { return Boolean(refuse(webContents, why)) } catch { return true }
+}
+
+const createPermissionHandlers = (allowed, { mediaStore = null, askMedia = null, refuse = () => false } = {}) => {
     // One line per origin: a request waits for the one before it, then asks only
     // for the kinds still unanswered, in ONE dialog that names all of them. So
     // camera + microphone is one dialog, and two calls at once are one dialog.
@@ -39,6 +48,7 @@ const createPermissionHandlers = (allowed, { mediaStore = null, askMedia = null 
             if (permission !== 'media') return callback(isPermissionGranted(permission, requesting, allowed))
             const origin = originOf(requesting)
             const kinds = mediaKinds(details && details.mediaTypes)
+            if (refused(refuse, webContents, 'request')) return callback(false)
             if (!mediaStore || !askMedia || !kinds || !isAllowedUrl(requesting, allowed)) return callback(false)
             // Whatever goes wrong, the request gets an answer.
             return answer(origin, kinds, webContents).then(callback, () => callback(false))
@@ -47,6 +57,7 @@ const createPermissionHandlers = (allowed, { mediaStore = null, askMedia = null 
             if (permission !== 'media') return isPermissionGranted(permission, requestingOrigin, allowed)
             const origin = originOf((details && details.securityOrigin) || requestingOrigin)
             if (!mediaStore || !origin || !allowed.has(origin)) return false
+            if (refused(refuse, webContents, 'check')) return false
             const type = details && details.mediaType
             const kinds = type === 'video' || type === 'audio' ? [MEDIA_KIND[type]] : ['camera', 'microphone']
             return kinds.every((kind) => mediaStore.get(origin, kind) === true)
@@ -55,22 +66,34 @@ const createPermissionHandlers = (allowed, { mediaStore = null, askMedia = null 
 }
 
 // Screen share. `getSources` is desktopCapturer.getSources; `choose` asks the
-// person when there is more than one source (null = cancelled).
-// `route(request)`: 'normal'; 'ask' = ask even for one source (a show screen
-// asked, the question is in a di window); 'refuse' = no question can be shown.
-const createDisplayMediaHandler = ({ allowed, getSources, choose, route = () => 'normal' }) => async (request, callback) => {
+// person (null = cancelled). It ALWAYS asks, even for one source: a screen is
+// never shared without a question (review r5).
+// `route(request)`: 'ask' = a normal window asked; anything else ('refuse':
+// a show screen asked, or the window that asked cannot be told) is refused
+// with no question. A route that throws refuses.
+const createDisplayMediaHandler = ({ allowed, getSources, choose, route = () => 'ask' }) => async (request, callback) => {
     if (!isAllowedUrl(request.securityOrigin, allowed)) return callback(null)
-    const way = route(request)
-    if (way === 'refuse') return callback(null)
+    let way
+    try { way = route(request) } catch { way = 'refuse' }
+    if (way !== 'ask') return callback(null)
     try {
         const sources = await getSources({ types: ['screen', 'window'] })
         if (!sources.length) return callback(null)
-        const picked = sources.length === 1 && way !== 'ask' ? sources[0] : await choose(sources, request)
+        const picked = await choose(sources, request)
         return callback(picked ? { video: picked } : null)
     } catch {
         // For example the person closed the PipeWire picker on Linux.
         return callback(null)
     }
+}
+
+// Where a screen-share request goes, from the di window that asked (`from`:
+// null when it cannot be told). Fails closed: only a known normal window (or
+// the --plain window) is asked; a show screen or an unknown window is refused.
+const shareRoute = ({ plain = false, from = null } = {}) => {
+    if (plain) return 'ask'
+    if (!from || typeof from.isShow !== 'function') return 'refuse'
+    try { return from.isShow() ? 'refuse' : 'ask' } catch { return 'refuse' }
 }
 
 // The system browser opens only for a person, not for a script: an open needs
@@ -144,4 +167,4 @@ const attachNavigationGuards = (webContents, { allowed, openExternal, now, log, 
     })
 }
 
-module.exports = { createExternalGate, createPermissionHandlers, createDisplayMediaHandler, attachNavigationGuards }
+module.exports = { createExternalGate, createPermissionHandlers, createDisplayMediaHandler, shareRoute, attachNavigationGuards }

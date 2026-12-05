@@ -85,7 +85,12 @@ const item = (row) => {
     if (row.lock) node.appendChild(icon('i-lock', 'lk'))
     if (row.mark) node.appendChild(text('cp', row.mark))
     node.appendChild(text('t', row.label))
-    if (row.note) node.appendChild(text('k', row.note))
+    if (row.note) {
+        const note = text('k', row.note)
+        // a short form kept where the whole note has no room (dropNotes)
+        if (row.short) { note.dataset.full = row.note; note.dataset.short = row.short }
+        node.appendChild(note)
+    }
     if (row.more) node.appendChild(icon('i-right'))
     node.title = row.hover || row.label
     node.addEventListener('click', (event) => {
@@ -159,10 +164,17 @@ const openSub = (from, rows, title = '') => {
 
 // A screen's name is what a person picks by: it never gives way. Its size
 // note shrinks first and drops where the row has no room for both (review r3).
+// This window's own screen keeps a short "here" instead (review r5).
 const dropNotes = (list) => {
     for (const note of list.querySelectorAll('.mi.pick .k')) {
         note.hidden = false
-        if (note.scrollWidth > note.clientWidth + 1) note.hidden = true
+        note.classList.remove('short')
+        if (note.dataset.full) note.textContent = note.dataset.full
+        if (note.scrollWidth <= note.clientWidth + 1) continue
+        if (note.dataset.short) {
+            note.textContent = note.dataset.short
+            note.classList.add('short')
+        } else note.hidden = true
     }
 }
 
@@ -190,6 +202,7 @@ const showTabMenu = (tab, x, y) => {
             label: s.name,
             pick: true,
             note: here ? `${s.size} · this screen` : s.size,
+            short: here ? 'here' : '',
             disabled: here && state.tabCount < 2,
             hover: here ? `${s.name}, ${s.size}: this window's screen. The tab goes to a new window on it.` : `${s.name}, ${s.size}`,
             act: () => { closeMenu(); bar.send('moveToScreen', { id: tab.id, screen: s.id }) }

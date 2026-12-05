@@ -326,10 +326,14 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                     // the name is never cut; the size gives way first (review r3: "e.." at 480x360)
                     const rowsFit = await bar.evaluate(() => [...document.querySelectorAll('#sub .mi')].map((r) => {
                         const t = r.querySelector('.t'); const k = r.querySelector('.k')
-                        return { name: t.textContent, nameWhole: t.scrollWidth <= t.clientWidth + 1, size: k && !k.hidden ? k.textContent : '', sizeWhole: !k || k.hidden || k.scrollWidth <= k.clientWidth + 1 }
+                        return { name: t.textContent, here: r.title.includes("this window's screen"), nameWhole: t.scrollWidth <= t.clientWidth + 1, size: k && !k.hidden ? k.textContent : '', sizeWhole: !k || k.hidden || k.scrollWidth <= k.clientWidth + 1 }
                     }))
                     tt.diagnostic(`NAMES ${name} ${w}x${h}@${scale}: ${JSON.stringify(rowsFit)}`)
                     for (const r of rowsFit) assert.deepEqual([r.name, r.nameWhole, r.sizeWhole], [r.name, true, true], `"${r.name}" whole, its size whole or dropped`)
+                    // this window's screen is always marked: "· this screen", or "here" where that has no room (review r5)
+                    const hereRows = rowsFit.filter((r) => r.here)
+                    assert.equal(hereRows.length, 1, 'one screen is this window\'s')
+                    assert.match(hereRows[0].size, /( · this screen|^here)$/, `"${hereRows[0].name}" says it is this screen`)
                     // the tab menu holds the one place of the forget item: short, whole at 480x360 (review r4); the long text on hover
                     assert.deepEqual(await bar.locator('#menu .mi .t').allTextContents(), ['Move to screen', 'Forget camera & mic answers'])
                     assert.equal(await bar.locator('#menu .mi').nth(1).getAttribute('title'), 'Forget camera and microphone answers: each address asks again next time')
@@ -558,6 +562,40 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
             again.proc.kill('SIGTERM')
             assert.ok(await S.waitFor(() => again.proc.exitCode !== null || again.proc.signalCode !== null, 12000))
 
+            // di-server is down at the restart: every load fails (a proxy port nobody listens on), the
+            // offline page shows, and the tabs keep their own titles and addresses in session.json (review r5).
+            const keptTabs = (json) => json.windows.map((win) => win.tabs.map((tab) => [tab.title, tab.url]))
+            const upTabs = keptTabs(JSON.parse(fs.readFileSync(file, 'utf8')))
+            const deadServer = require('node:net').createServer()
+            const deadPort = await S.listen(deadServer)
+            await new Promise((resolve) => deadServer.close(resolve))
+            const down = await S.launch(home, { DI_DESKTOP_TEST_SCREENS: screens }, [], { scale: 1.25, proxyPort: deadPort, dataDir })
+            runs.push(down)
+            assert.ok(await S.waitFor(async () => String((await views(down.app))?.pageUrl).startsWith('di-offline:'), 20000), 'the open tab shows the offline page')
+            // it comes back folded (as it was left): reveal the bar to reach the tabs
+            const revealDown = async () => {
+                await pointer(down.app, 'mouseMove', 300, 0)
+                return S.waitFor(async () => (await down.bar.locator('.tab').count()) === 3, 8000)
+            }
+            assert.ok(await revealDown(), 'three tabs drawn')
+            // open each tab, so each one fails its load, then give the keeper time to save
+            for (let i = 0; i < 3; i++) {
+                assert.ok(await revealDown(), `tab ${i + 1}: the bar revealed`)
+                await down.bar.locator('.tab').nth(i).dispatchEvent('mousedown', { button: 0 })
+                assert.ok(await S.waitFor(async () => String((await views(down.app))?.pageUrl).startsWith('di-offline:'), 20000), `tab ${i + 1}: the offline page`)
+                await S.sleep(800)
+            }
+            assert.ok(await revealDown(), 'the bar revealed to read the tabs')
+            const downTitles = await down.bar.locator('.tab .t').allTextContents()
+            tt.diagnostic(`server down: tabs ${JSON.stringify(downTitles)}`)
+            await S.sleep(1500)
+            down.proc.kill('SIGTERM')
+            assert.ok(await S.waitFor(() => down.proc.exitCode !== null || down.proc.signalCode !== null, 12000))
+            const downTabs = keptTabs(JSON.parse(fs.readFileSync(file, 'utf8')))
+            tt.diagnostic(`server down: session.json tabs ${JSON.stringify(downTabs)}`)
+            assert.deepEqual(downTabs, upTabs, 'the saved titles and addresses are unchanged')
+            assert.ok(!downTitles.includes('di.iiii'), 'no tab is renamed "di.iiii" by the offline page')
+
             // The screen it was on is gone: the window comes to the primary, fitted.
             const gone = JSON.parse(fs.readFileSync(file, 'utf8'))
             gone.windows[0].display = { id: 999, label: 'HDMI-A-7', bounds: { x: 5000, y: 0, width: 864, height: 1536 } }
@@ -692,7 +730,7 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
             const MIC = "navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => { s.getTracks().forEach((x) => x.stop()); return 'stream' }, (e) => e.name)"
             const SHARE = "navigator.mediaDevices.getDisplayMedia({ video: true }).then((s) => { s.getTracks().forEach((x) => x.stop()); return 'stream' }, (e) => e.name)"
             const from = (id) => (id === showId ? `show:${showId}` : `normal:${normalId}`)
-            // 1. a di window and a show window: every question is in the di window
+            // 1. a di window and a show window: questions only in the di window, for itself and the quit
             const got1 = [await inPage(di.app, CAM, true, normalId), await inPage(di.app, CAM, true, showId), await inPage(di.app, SHARE, true, showId)]
             await key(di.app, 'Q', ['control'], { winId: normalId })
             assert.ok(await S.waitFor(() => S.readLog(qlog).some((l) => l.startsWith('quit-')), 8000), 'Ctrl+Q in the di window asked')
@@ -700,7 +738,9 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
             // share: under the test display Chromium refuses getDisplayMedia before the app's handler (no line
             // is written, measured r5), so its routing is checked as "never on the show", not as a line
             const noShare = (lines) => lines.filter((l) => !l.startsWith('share '))
-            assert.deepEqual(noShare(S.readLog(qlog)), [`media from=${from(normalId)} on=normal:${normalId}`, `media from=${from(showId)} on=normal:${normalId}`, `quit-show from=${from(showId)} on=normal:${normalId}`], 'each question on the di window, none on the show')
+            // lead r6: the show page's camera is refused with no question, even with a di window open
+            assert.deepEqual(noShare(S.readLog(qlog)), [`media from=${from(normalId)} on=normal:${normalId}`, `media from=${from(showId)} on=none`, `quit-show from=${from(showId)} on=normal:${normalId}`], 'the di window asks for itself; the show page is refused; the quit is asked on the di window')
+            assert.ok(S.readLog(qlog).filter((l) => l.startsWith('share from=show') || l.startsWith('share from=unknown')).every((l) => l.endsWith(' on=none')), 'a share from the show (or an unknown window) is refused')
             assert.ok(!S.readLog(qlog).some((l) => / on=show:/.test(l)), 'nothing asked on the show')
             assert.ok(got1.every((r) => r !== 'stream'), 'answered no by the test double')
             assert.equal(di.proc.exitCode, null, 'kept open (answered keep)')
