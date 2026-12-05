@@ -116,6 +116,14 @@ describe('a list line allowed under one folder only (a people list lives in spac
     it('leaves a plain line a hit everywhere, also under that folder', () => {
         expect(at('spaces/network/people.json', 'Plain')).toBe(1)
     })
+    it('takes several folders, comma-separated, each ending in /', () => {
+        const two = parseDenylist('only-in:spaces/network/,public/suite/ Zzperson\n')
+        const at2 = (file) => scan([{ file, line: 1, text: 'by Zzperson' }], { denylist: two }).length
+        expect(at2('spaces/network/people.json')).toBe(0)
+        expect(at2('public/suite/index.html')).toBe(0)
+        expect(at2('public/other.html')).toBe(1)
+        expect(() => parseDenylist('only-in:spaces/network/,public Zzperson')).toThrow('private list line 1 is not a valid pattern')
+    })
     it('refuses an only-in line without a folder and a pattern, naming only its line number', () => {
         expect(() => parseDenylist('ok\nonly-in:secret')).toThrow('private list line 2 is not a valid pattern')
         try { parseDenylist('ok\nonly-in:secret') } catch (e) { expect(String(e.message)).not.toContain('secret') }

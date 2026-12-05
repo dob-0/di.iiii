@@ -9,6 +9,7 @@
  *      (`#` comments; a plain line is a whole-word, case-insensitive match; `re:<regex>` is a regex).
  *      A line `only-in:<folder>/ <pattern>` (pattern plain or `re:`) is no hit under that folder and a hit
  *      everywhere else: a people list may live only in its public home (spaces/network/).
+ *      Several folders: `only-in:<folder>/,<folder>/ <pattern>` (e.g. the network pages and the press kit).
  * No list set: it says so in one line and runs the generic rule only.
  *
  * A hit prints file:line and the rule's name, never the matched text or the pattern: the CI log of a
@@ -39,7 +40,8 @@ export const parseDenylist = (text) => String(text || '')
         if (l.startsWith('only-in:')) {
             const only = /^only-in:(\S+\/)\s+(\S.*)$/.exec(l)
             if (!only) throw bad()
-            allowUnder = only[1]
+            allowUnder = only[1].split(',')
+            if (allowUnder.some((d) => !d.endsWith('/') || d === '/')) throw bad()
             l = only[2].trim()
         }
         let re
@@ -84,7 +86,7 @@ export const scan = (lines, { denylist = [] } = {}) => {
     const hits = []
     for (const { file, line, text } of lines) {
         if (!TEST_FILE.test(file) && TAILNET_V4.test(text)) hits.push({ file, line, rule: 'tailnet-address' })
-        if (denylist.some((re) => !(re.allowUnder && file.startsWith(re.allowUnder)) && re.test(text))) hits.push({ file, line, rule: 'private-list' })
+        if (denylist.some((re) => !(re.allowUnder && re.allowUnder.some((d) => file.startsWith(d))) && re.test(text))) hits.push({ file, line, rule: 'private-list' })
     }
     return hits
 }
