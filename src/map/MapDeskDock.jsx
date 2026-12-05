@@ -3,7 +3,7 @@ import MapStage from './MapStage.jsx'
 import { useMeasuredStage } from './MapDeskParts.jsx'
 import { resolveMapSourceRef } from './MapSourceView.jsx'
 import {
-    EFFECT_GROUPS, effectCatalogue, effectDef, effectParams, hasCssForm, newEffect, visualTakesShaders
+    EFFECT_GROUPS, effectCatalogue, effectDef, effectParams, hasCssForm, newEffect, paramSpecs, visualTakesShaders
 } from './visualEffects.js'
 import { paramValue } from './visualParams.js'
 import {
@@ -721,8 +721,11 @@ function EffectCard({ effect, index, count, cssOnly, open, dropSide, dragging, o
         )
     }
     const params = effectParams(effect)
+    // An old saved look keeps its own controls (paramSpecs), so an edit never moves it.
+    const specs = paramSpecs(effect)
+    const label = specs === def.params ? def.label : (def.oldForm?.label || def.label)
     const skipped = cssOnly && !hasCssForm(effect.type)
-    const changed = def.params.some((spec) => params[spec.key] !== spec.default) || Object.keys(effect.lfo || {}).length > 0
+    const changed = specs.some((spec) => params[spec.key] !== spec.default) || Object.keys(effect.lfo || {}).length > 0
     const swinging = anyLfoMoving(effect.lfo)
     return (
         <li
@@ -733,34 +736,34 @@ function EffectCard({ effect, index, count, cssOnly, open, dropSide, dragging, o
             <div className="map-fx-card-head">
                 {grip}
                 <button type="button" className="map-fx-fold" onClick={onToggleOpen} aria-expanded={open}
-                    aria-label={open ? `Fold ${def.label}` : `Unfold ${def.label}`}>{open ? '▾' : '▸'}</button>
-                <button type="button" className="map-fx-card-name" onClick={onToggleOpen} title={open ? 'Fold' : 'Unfold'}>{def.label}</button>
+                    aria-label={open ? `Fold ${label}` : `Unfold ${label}`}>{open ? '▾' : '▸'}</button>
+                <button type="button" className="map-fx-card-name" onClick={onToggleOpen} title={open ? 'Fold' : 'Unfold'}>{label}</button>
                 {swinging ? <span className="map-fx-swinging" title="A setting here swings with the beat">~</span> : null}
                 {changed ? (
                     <button type="button" className="map-fx-icon map-fx-reset" title="Every setting of this effect back to how it comes"
                         onClick={() => {
                             const fresh = {}
-                            def.params.forEach((spec) => { fresh[spec.key] = spec.default })
+                            specs.forEach((spec) => { fresh[spec.key] = spec.default })
                             onChange({ ...effect, params: fresh, lfo: {} })
                         }}>↺</button>
                 ) : null}
-                <button type="button" className="map-fx-icon" onClick={() => onMove(-1)} disabled={index === 0} aria-label={`Move ${def.label} up`} title="Earlier in the chain">↑</button>
-                <button type="button" className="map-fx-icon" onClick={() => onMove(1)} disabled={index === count - 1} aria-label={`Move ${def.label} down`} title="Later in the chain">↓</button>
+                <button type="button" className="map-fx-icon" onClick={() => onMove(-1)} disabled={index === 0} aria-label={`Move ${label} up`} title="Earlier in the chain">↑</button>
+                <button type="button" className="map-fx-icon" onClick={() => onMove(1)} disabled={index === count - 1} aria-label={`Move ${label} down`} title="Later in the chain">↓</button>
                 <button type="button" role="switch" aria-checked={effect.on !== false}
                     className={`map-fx-bypass${effect.on === false ? '' : ' is-on'}`}
                     onClick={() => onChange({ ...effect, on: effect.on === false })}
-                    aria-label={`${def.label} on`} title="On / bypass">{effect.on === false ? 'Off' : 'On'}</button>
-                <button type="button" className="map-fx-icon" onClick={onRemove} aria-label={`Remove ${def.label}`} title="Remove">×</button>
+                    aria-label={`${label} on`} title="On / bypass">{effect.on === false ? 'Off' : 'On'}</button>
+                <button type="button" className="map-fx-icon" onClick={onRemove} aria-label={`Remove ${label}`} title="Remove">×</button>
             </div>
             {skipped ? <p className="map-fx-note">Not drawn on a web link or di project: only video, image, camera, test, colour and HTML visuals take it.</p> : null}
             {open ? (
                 <div className="map-fx-params">
-                    {def.params.map((spec) => (
+                    {specs.map((spec) => (
                         <ParamRow
                             key={spec.key}
                             spec={spec}
                             value={params[spec.key]}
-                            onChange={(value) => onChange({ ...effect, params: { ...effect.params, [spec.key]: value } })}
+                            onChange={(value) => onChange({ ...effect, params: { ...(effect.params || {}), [spec.key]: value } })}
                             lfo={effect.lfo?.[spec.key]}
                             onLfo={(next) => onChange({ ...effect, lfo: withLfo(effect.lfo, spec.key, next) })}
                         />

@@ -45,6 +45,31 @@ const hexRgb = (hex = '#ffffff') => {
     return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]
 }
 
+// A colour as ONE float (r·65536 + g·256 + b, exact below 2^24), for effects
+// that need more colours than u_a/u_b hold; the shader takes it apart with
+// rgbOf() (highp: every desktop GPU the desk runs on has it).
+const packRgb = (hex) => {
+    const [r, g, b] = hexRgb(hex).map((v) => Math.round(v * 255))
+    return (r * 65536) + (g * 256) + b
+}
+const RGB_OF = 'vec3 rgbOf(float n) { return vec3(floor(n / 65536.0), mod(floor(n / 256.0), 256.0), mod(n, 256.0)) / 255.0; }'
+// Brightness as the studio show's op-art scenes read it (Rec. 601), so these
+// effects match the looks picked there (2026-12-04).
+const LUM601 = 'float lum601(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }'
+// A 25-tap gaussian across (pass 0) or down (pass 1), radius u_a.y wall px.
+const SOFT_PASS = `vec4 softPass(vec2 uv, float radius) {
+    vec2 dir = u_pass < 0.5 ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+    vec2 step = dir * (radius / 12.0) / u_size;
+    vec4 sum = vec4(0.0);
+    float total = 0.0;
+    for (int i = -12; i <= 12; i++) {
+        float x = float(i) / 12.0;
+        float w = exp(-x * x * 2.5);
+        sum += texture2D(u_input, uv + (step * float(i))) * w;
+        total += w;
+    }
+    return sum / total;
+}`
 const num = (key, label, min, max, step, value, unit = '') => ({ key, label, kind: 'number', min, max, step, default: value, unit })
 // A setting that is itself a speed: its phase is rate × the wall clock, so an
 // LFO on it would throw the picture about. No LFO (paramLfo.js).
@@ -75,6 +100,78 @@ export const strobeColourAt = (p, beat) => {
     const index = ((Math.floor(round) % list.length) + list.length) % list.length
     const hex = list[index]
     return { hex, rgb: hexRgb(hex), on: frac(round) < p.duty }
+}
+
+// SHAPE (2026-12-04, the studio's big 2.4 : 1 screen): only a shape of the
+// picture shows, measured in the SCREEN, not the picture: the biggest box of
+// `area` (width ÷ height) in the middle of the picture, which is the part a
+// band-shaped screen takes (studio map-setup screenInput). Sizes are in
+// screen heights, Middle X in screen widths, Middle Y in screen heights (up).
+// The shape only ever moves (jumps, steps, walks); it never bends or blurs.
+const SHAPE_IDS = ['circle', 'box', 'diamond', 'triangle', 'arch', 'column', 'band', 'window', 'half']
+// Shape Mask (before 2026-12-04) had only these three, in this order.
+const OLD_SHAPE_IDS = ['circle', 'box', 'diamond']
+// A saved Shape Mask look: none of the keys Shape added, and one of its three shapes.
+const SHAPE_NEW_KEYS = ['area', 'count', 'move', 'every', 'turn', 'line']
+const isOldShapeMask = (raw = {}) => SHAPE_NEW_KEYS.every((key) => raw[key] === undefined)
+    && (raw.shape === undefined || OLD_SHAPE_IDS.includes(raw.shape))
+// Shape Mask's controls as they were before 2026-12-04 (dev 768bdef5c), for looks saved then.
+const OLD_SHAPE_MASK_PARAMS = [
+    choice('shape', 'Shape', [['circle', 'Circle'], ['box', 'Square'], ['diamond', 'Diamond']], 'circle'),
+    num('size', 'Size', 0, 2, 0.001, 0.6),
+    num('soft', 'Softness', 0, 0.5, 0.001, 0.01),
+    num('x', 'Middle X', -0.5, 0.5, 0.001, 0),
+    num('y', 'Middle Y', -0.5, 0.5, 0.001, 0),
+    choice('keep', 'Keep', [['inside', 'Inside'], ['outside', 'Outside']], 'inside')
+]
+// How long one shape is along the way it moves (band: down; the rest: across).
+const shapeAlong = (shape, size, area) => {
+    if (shape === 'column' || shape === 'band') return size * 0.5
+    if (shape === 'arch') return size * 0.6
+    if (shape === 'triangle') return size * 1.1547
+    if (shape === 'window') return size * area
+    return size
+}
+// Jump with several shapes: a different one each round (never the same twice
+// running), the same answer on the desk and on the wall for the same beat.
+const shapeJumpIndex = (round, count) => {
+    const start = round - (((round % 64) + 64) % 64)
+    let at = Math.floor(jsHash(start + 0.5) * count) % count
+    for (let r = start + 1; r <= round; r += 1) at = (at + 1 + Math.floor(jsHash(r + 0.5) * (count - 1))) % count
+    return at
+}
+// Where the shape is at this beat: its middle (screen heights, y up), which
+// one of several shows (-1 = all), and whether it wraps round the screen.
+export const shapeAt = (p, beat = 0) => {
+    const area = p.area
+    const down = p.shape === 'band'
+    const span = down ? 1 : area
+    const count = p.shape === 'half' ? 1 : Math.max(1, Math.min(8, Math.round(p.count)))
+    const rounds = beat / (Number(p.every) || 1)
+    const round = Math.floor(rounds)
+    let x = p.x * area
+    let y = p.y
+    let lit = -1
+    let wrap = false
+    const go = (by) => { if (down) y -= by; else x += by }
+    if (p.move !== 'still' && count > 1) {
+        if (p.move === 'step') lit = ((round % count) + count) % count
+        else if (p.move === 'jump') lit = shapeJumpIndex(round, count)
+        else { wrap = true; go(frac(rounds) * (span / count)) }
+    } else if (p.move !== 'still') {
+        // One shape: as many places across as it fits side by side (2 … 8).
+        const along = shapeAlong(p.shape, p.size, area)
+        const places = p.shape === 'half' ? 4 : Math.max(2, Math.min(8, Math.floor(span / Math.max(along, 0.001))))
+        const place = span / places
+        if (p.move === 'step') go(((((round % places) + places) % places) + 0.5) * place - (span / 2))
+        else if (p.move === 'walk') { wrap = true; go(((((rounds % places) + places) % places) + 0.5) * place - (span / 2)) }
+        else {
+            go((jsHash(round + 0.37) - 0.5) * Math.max(0, span - along))
+            const fixed = p.shape === 'column' || p.shape === 'band' || p.shape === 'half'
+            if (!fixed) y += (jsHash((round * 1.7) + 11.3) - 0.5) * Math.max(0, 1 - p.size)
+        }
+    }
+    return { x, y, lit, wrap, count }
 }
 
 // Each shader body defines `vec4 effect(vec2 uv)`. Available to it:
@@ -193,6 +290,35 @@ const EFFECTS = [
     vec4 c = texture2D(u_input, uv);
     vec3 q = floor(c.rgb * (u_a.x - 0.0001)) / (u_a.x - 1.0);
     return vec4(clamp(q, 0.0, 1.0), c.a);
+}`
+    },
+    {
+        // The studio show's "Palette · Film" (2026-12-04): the picture's
+        // brightness, a little smoothed, in four flat colours of her choosing
+        // (darkest → lightest). Shift moves the steps (an LFO on it makes the
+        // colours flow through the picture).
+        type: 'palette4',
+        label: '4-Colour Palette',
+        group: 'colour',
+        params: [
+            colour('c1', 'Darkest', '#07041a'),
+            colour('c2', 'Dark', '#1d0f6e'),
+            colour('c3', 'Light', '#6b2cff'),
+            colour('c4', 'Lightest', '#ff2fa8'),
+            num('smooth', 'Smooth', 0, 20, 0.5, 3, 'px'),
+            num('shift', 'Shift', -0.5, 0.5, 0.01, 0)
+        ],
+        passes: 2,
+        uniforms: (p) => ({ a: [Math.max(0, p.smooth), p.shift, 0, 0], b: [packRgb(p.c1), packRgb(p.c2), packRgb(p.c3), packRgb(p.c4)] }),
+        glsl: `${RGB_OF}
+${LUM601}
+${SOFT_PASS}
+vec4 effect(vec2 uv) {
+    vec4 c = softPass(uv, u_a.x);
+    if (u_pass < 0.5) return c;
+    float k = clamp(floor((lum601(c.rgb) * 4.0) + u_a.y), 0.0, 3.0);
+    vec3 col = k < 0.5 ? rgbOf(u_b.x) : k < 1.5 ? rgbOf(u_b.y) : k < 2.5 ? rgbOf(u_b.z) : rgbOf(u_b.w);
+    return vec4(col, c.a);
 }`
     },
 
@@ -1107,6 +1233,193 @@ vec4 effect(vec2 uv) {
 }`
     },
     {
+        // The studio show's "Zebra · Film contours" (2026-12-04): thick
+        // stripes running along the picture's own shapes, op art (Vasarely's
+        // Zebra). Smooth blurs the picture first, so the stripes follow the
+        // big shapes, not every pencil stroke and video speck. Move: still,
+        // a step on every beat (tk tk tk), or a steady flow.
+        type: 'contourStripes',
+        label: 'Contour Stripes',
+        group: 'stylize',
+        params: [
+            num('stripes', 'Stripes', 1, 24, 0.5, 6),
+            num('smooth', 'Smooth', 0, 40, 0.5, 12, 'px'),
+            num('shift', 'Shift', 0, 1, 0.01, 0),
+            choice('move', 'Move', [['still', 'Still'], ['beat', 'On the beat'], ['flow', 'Flow']], 'beat'),
+            rateNum('speed', 'Speed / beat', -2, 2, 0.05, 0.25),
+            colour('light', 'Light', '#ffffff'),
+            colour('dark', 'Dark', '#000000')
+        ],
+        passes: 3,
+        animated: (p) => p.move !== 'still' && p.speed !== 0,
+        uniforms: (p, t, beat = 0) => {
+            const moved = p.move === 'beat' ? Math.floor(beat) * p.speed : p.move === 'flow' ? beat * p.speed : 0
+            return { a: [p.stripes, Math.max(0, p.smooth), frac(p.shift + moved), 0], b: [packRgb(p.light), packRgb(p.dark), 0, 0] }
+        },
+        glsl: `${RGB_OF}
+${LUM601}
+${SOFT_PASS}
+vec4 effect(vec2 uv) {
+    if (u_pass < 1.5) return softPass(uv, u_a.y);
+    vec4 c = texture2D(u_input, uv);
+    vec2 d = 1.0 / u_size;
+    float v = (lum601(c.rgb) * u_a.x) + u_a.z;
+    // how much v changes over one pixel: the edge is drawn that wide, so it is clean, never stepped
+    float gx = (lum601(texture2D(u_input, uv + vec2(d.x, 0.0)).rgb) - lum601(texture2D(u_input, uv - vec2(d.x, 0.0)).rgb)) * 0.5;
+    float gy = (lum601(texture2D(u_input, uv + vec2(0.0, d.y)).rgb) - lum601(texture2D(u_input, uv - vec2(0.0, d.y)).rgb)) * 0.5;
+    float aa = max(length(vec2(gx, gy)) * u_a.x * 1.5, 0.0001);
+    float tri = abs(fract(v) - 0.5) * 2.0;
+    float on = smoothstep(0.5 - aa, 0.5 + aa, tri);
+    return vec4(mix(rgbOf(u_b.y), rgbOf(u_b.x), on), c.a);
+}`
+    },
+    {
+        // The Platina concert's "Depth scan" (VJ deck top.depthscan, 2026-11), brought to the desk for the
+        // studio (2026-12-04). A picture has no depth, so it is read out of the light: brightness smoothed
+        // over a wide disc with an edge-keeping weight (skin and cloth go smooth like clay, outlines stay
+        // sharp), the slope of that field lights the edge of every volume (the x-ray rim) and shades it like
+        // a relief, Bands reads it in steps, Haze is the milk in the air, and the scanner bar travels down
+        // the picture, trembles what is under it and leaves a glow behind. Same maths as the deck; left
+        // out: the camera frame, sensor blur and window grid (she turned those looks down at Platina) and
+        // the green palettes (the studio has no green). Flash is capped at 3 a second.
+        type: 'depthScan',
+        label: 'Depth Scan',
+        group: 'stylize',
+        params: [
+            num('depth', 'Depth', 0, 1, 0.01, 0.6),
+            num('bands', 'Bands', 0, 12, 1, 0),
+            num('scan', 'Scanner', 0, 1, 0.01, 0.6),
+            num('rim', 'X-ray edge', 0, 1, 0.01, 0.6),
+            num('haze', 'Haze', 0, 1, 0.01, 0.35),
+            num('relief', 'Relief', 0, 1, 0.01, 0.3),
+            rateNum('speed', 'Scan speed', 0, 4, 0.05, 0.5),
+            choice('sync', 'Scan', [['free', 'Free'], ['beat', 'With the beat']], 'free'),
+            num('grain', 'Grain', 0, 1, 0.01, 0.15),
+            choice('film', 'Film', [['positive', 'Positive'], ['negative', 'Negative']], 'positive'),
+            num('cut', 'Two-tone', 0, 1, 0.01, 0),
+            num('flash', 'Flash (Hz)', 0, 3, 0.5, 0),
+            choice('tone', 'Colour', [['grey', 'White-hot'], ['iron', 'Thermal'], ['chrome', 'Chrome'], ['ghost', 'Ghost'], ['studio', 'Studio']], 'grey')
+        ],
+        animated: (p) => p.scan > 0 || p.grain > 0 || p.flash > 0,
+        uniforms: (p, t, beat = 0) => {
+            // free: one sweep every 8 s at speed 0.5 (as at Platina); with the beat: speed 1 = one sweep a bar
+            const sweep = frac((p.sync === 'beat' ? beat : t) * p.speed * 0.25)
+            const flip = p.flash > 0.05 && frac(t * p.flash) >= 0.5 ? 1 : 0
+            const neg = Math.abs((p.film === 'negative' ? 1 : 0) - flip)
+            const tone = Math.max(0, ['grey', 'iron', 'chrome', 'ghost', 'studio'].indexOf(p.tone))
+            const bands = Math.max(0, Math.min(12, Math.round(p.bands)))
+            const seed = Math.floor(t * 24) % 97
+            const byte = (v) => Math.round(Math.max(0, Math.min(1, v)) * 255)
+            return {
+                a: [p.depth, p.scan, p.rim, p.relief],
+                b: [p.haze, sweep, tone + (neg * 8) + (bands * 16), byte(p.grain) + (byte(p.cut) * 256) + (seed * 65536)]
+            }
+        },
+        glsl: `${LUM601}
+float ds_hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+float ds_luma(vec2 p) { return lum601(texture2D(u_input, p).rgb); }
+vec3 ds_ramp(float v, vec3 c0, vec3 c1, vec3 c2, vec3 c3, vec3 c4, vec3 c5) {
+    float s = clamp(v, 0.0, 1.0) * 5.0;
+    vec3 c = mix(c0, c1, clamp(s, 0.0, 1.0));
+    c = mix(c, c2, clamp(s - 1.0, 0.0, 1.0));
+    c = mix(c, c3, clamp(s - 2.0, 0.0, 1.0));
+    c = mix(c, c4, clamp(s - 3.0, 0.0, 1.0));
+    return mix(c, c5, clamp(s - 4.0, 0.0, 1.0));
+}
+vec3 ds_tone(float v, float tone) {
+    if (tone < 0.5) return vec3(v);
+    // thermal (iron): black, deep blue, purple, red, orange, yellow, white
+    if (tone < 1.5) return ds_ramp(v, vec3(0.0), vec3(0.10, 0.0, 0.42), vec3(0.58, 0.04, 0.56), vec3(0.93, 0.24, 0.13), vec3(1.0, 0.72, 0.05), vec3(1.0, 1.0, 0.94));
+    // chrome: light and dark bands turning over each other like polished metal, a cold tint
+    if (tone < 2.5) {
+        float m = 0.5 + 0.5 * sin(v * 9.4 - 1.2);
+        float g = clamp(mix(v, m, 0.62) * 1.15 - 0.05, 0.0, 1.0);
+        return mix(vec3(0.02, 0.03, 0.05), vec3(0.93, 0.96, 1.0), g * g * (3.0 - 2.0 * g));
+    }
+    // ghost: a body of cold light on black
+    if (tone < 3.5) return ds_ramp(v, vec3(0.0), vec3(0.03, 0.07, 0.11), vec3(0.20, 0.40, 0.50), vec3(0.58, 0.84, 0.88), vec3(0.86, 1.0, 0.94), vec3(0.96, 1.0, 0.92));
+    // studio: ink, indigo, violet, pink, pale pink, white
+    return ds_ramp(v, vec3(0.027, 0.016, 0.102), vec3(0.114, 0.059, 0.431), vec3(0.42, 0.173, 1.0), vec3(1.0, 0.184, 0.659), vec3(1.0, 0.75, 0.88), vec3(1.0));
+}
+vec4 effect(vec2 uv) {
+    vec2 texel = 1.0 / u_size;
+    float pDepth = u_a.x;
+    float pScan = u_a.y;
+    float pRim = u_a.z;
+    float pRelief = u_a.w;
+    float pHaze = u_b.x;
+    float sweep = u_b.y;
+    float nb = floor((u_b.z + 0.5) / 16.0);
+    float r16 = u_b.z - (nb * 16.0);
+    float neg = floor((r16 + 0.5) / 8.0);
+    float tone = r16 - (neg * 8.0);
+    float seed = floor((u_b.w + 0.5) / 65536.0);
+    float r65 = u_b.w - (seed * 65536.0);
+    float cutB = floor((r65 + 0.5) / 256.0);
+    float pGrain = (r65 - (cutB * 256.0)) / 255.0;
+    float pCut = cutB / 255.0;
+
+    // the scanner bar (uv.y = 0 is the top of the picture here): where it is on its way down, and the
+    // tremble of the picture under it
+    float dy = uv.y - sweep;
+    dy -= floor(dy + 0.5);
+    float bar = exp(-dy * dy / 0.0012);
+    vec2 px = mod(floor(uv / texel), 256.0);
+    float jit = ds_hash(vec2(mod(floor(uv.y / (texel.y * 2.0)), 512.0), seed)) - 0.5;
+    vec2 p = uv + vec2(jit * 0.012 * bar * pScan, 0.0);
+
+    // the depth field: brightness over a wide disc (20 taps on a golden spiral, turned per pixel), each
+    // tap counting for more the closer it is to this pixel's own brightness; the same taps, unweighted,
+    // give the slope of the field
+    vec2 R = texel * (3.0 + pDepth * 26.0);
+    float turn = ds_hash(px + vec2(seed * step(0.001, pGrain), 5.0)) * 6.2832;
+    float c = ds_luma(p);
+    float sum = c;
+    float wsum = 1.0;
+    float plain = 0.0;
+    vec2 mom = vec2(0.0);
+    vec2 osum = vec2(0.0);
+    float rr = 0.0;
+    for (int i = 0; i < 20; i++) {
+        float fi = float(i);
+        float rad = sqrt((fi + 0.5) / 20.0);
+        float ang = fi * 2.399963 + turn;
+        vec2 o = vec2(cos(ang), sin(ang)) * rad;
+        float l = ds_luma(p + o * R);
+        float dl = l - c;
+        float wt = exp(-dl * dl / 0.02);
+        sum += l * wt;
+        wsum += wt;
+        plain += l;
+        mom += l * o;
+        osum += o;
+        rr += rad * rad;
+    }
+    float field = plain / 20.0;
+    vec2 g = (mom - field * osum) / rr;
+    float d = mix(c, sum / wsum, 0.6 + 0.4 * pDepth);
+    // near = light, far = dark: the lows fall away, the lit body stands out
+    d = pow(smoothstep(0.10, 0.80, d), 1.25);
+
+    // how the surface turns; steep = the edge of a volume (light from the upper left)
+    float rim = smoothstep(0.05, 0.45, length(g) * 2.0);
+    float shade = clamp(dot(g, vec2(-0.6, -0.8)) * 1.6, -0.35, 0.35);
+    float v = d + pRelief * shade * (0.3 + 0.7 * d);
+    if (nb >= 2.0) v = mix(v, floor(v * nb + 0.5) / nb, 0.9);
+    v = v * (1.0 - 0.25 * pRim) + rim * pRim * 0.55 * (0.25 + 0.75 * d);
+    v += pHaze * 0.45 * field * (1.0 - v);
+    v = mix(v, smoothstep(0.36, 0.44, v), pCut);
+    // the bar: a soft band, a hard line, and the glow on what it has just read (above it)
+    float line = exp(-dy * dy / 0.000012);
+    float trail = exp(-fract(sweep - uv.y) * 7.0);
+    v += pScan * (bar * (0.12 + 0.4 * rim + 0.2 * d) + line * 0.45 + trail * 0.08 * (0.4 + d));
+    v += (ds_hash(px + vec2(seed, 3.0)) - 0.5) * 0.08 * pGrain;
+    v = clamp(v, 0.0, 1.0);
+    v = mix(v, 1.0 - v, neg);
+    return vec4(ds_tone(v, tone), texture2D(u_input, uv).a);
+}`
+    },
+    {
         type: 'dither',
         label: 'Dither',
         group: 'stylize',
@@ -1170,27 +1483,120 @@ vec4 effect(vec2 uv) {
     // key
     {
         type: 'shapeMask',
-        label: 'Shape Mask',
+        label: 'Shape',
         group: 'key',
         params: [
-            choice('shape', 'Shape', [['circle', 'Circle'], ['box', 'Square'], ['diamond', 'Diamond']], 'circle'),
+            choice('shape', 'Shape', [['circle', 'Circle'], ['box', 'Square'], ['diamond', 'Diamond'], ['triangle', 'Triangle'],
+                ['arch', 'Arch'], ['column', 'Column'], ['band', 'Band'], ['window', 'Window'], ['half', 'Half']], 'circle'),
             num('size', 'Size', 0, 2, 0.001, 0.6),
-            num('soft', 'Softness', 0, 0.5, 0.001, 0.01),
+            num('count', 'How many', 1, 8, 1, 1),
+            choice('move', 'Move', [['still', 'Still'], ['jump', 'Jump'], ['step', 'Step'], ['walk', 'Walk']], 'still'),
+            choice('every', 'Every', [['1', 'Beat'], ['2', '2 beats'], ['4', 'Bar'], ['8', '2 bars']], '1'),
+            num('turn', 'Turn', 0, 360, 1, 0, '°'),
+            num('line', 'Outline', 0, 0.5, 0.001, 0),
             num('x', 'Middle X', -0.5, 0.5, 0.001, 0),
             num('y', 'Middle Y', -0.5, 0.5, 0.001, 0),
-            choice('keep', 'Keep', [['inside', 'Inside'], ['outside', 'Outside']], 'inside')
+            choice('keep', 'Keep', [['inside', 'Inside'], ['outside', 'Outside']], 'inside'),
+            num('soft', 'Softness', 0, 0.2, 0.001, 0),
+            num('area', 'Screen shape', 0.5, 4, 0.01, 2.4, ': 1')
         ],
-        uniforms: (p) => ({
-            a: [['circle', 'box', 'diamond'].indexOf(p.shape), p.size * 0.5, Math.max(0.0005, p.soft * 0.5), p.keep === 'outside' ? 1 : 0],
-            b: [p.x, p.y, 0, 0]
-        }),
-        // Only a shape of the picture shows; the rest is see-through.
-        glsl: `vec4 effect(vec2 uv) {
+        animated: (p) => p.move !== 'still' && !p.legacy,
+        // A look saved before Shape replaced Shape Mask stays an old Shape Mask:
+        // it plays, edits and swings (LFO) on its own old controls, never
+        // converted, so nothing about it moves. New looks get the new Shape.
+        oldForm: { is: isOldShapeMask, label: 'Shape Mask (old)', params: OLD_SHAPE_MASK_PARAMS },
+        // Packed: a.x = shape + 16·outside + 32·wrap (+ 64 for an old Shape Mask look),
+        // a.z = how many + 16·(lit + 1), b.w = outline in thousandths + 4·softness (soft < 0.25 stays the fraction).
+        uniforms: (p, t, beat = 0) => {
+            if (p.legacy) {
+                return {
+                    a: [Math.max(0, OLD_SHAPE_IDS.indexOf(p.shape)) + (p.keep === 'outside' ? 16 : 0) + 64, p.size * 0.5, Math.max(0.0005, p.soft * 0.5), 0],
+                    b: [p.x, p.y, 0, 0]
+                }
+            }
+            const at = shapeAt(p, beat)
+            const shape = Math.max(0, SHAPE_IDS.indexOf(p.shape))
+            return {
+                a: [shape + (p.keep === 'outside' ? 16 : 0) + (at.wrap ? 32 : 0), p.size, at.count + (16 * (at.lit + 1)), rad(p.turn)],
+                b: [at.x, at.y, p.area, Math.floor(p.line * 1000) + Math.min(0.999, p.soft * 4)]
+            }
+        },
+        // Signed distance to the shape (< 0 inside), in screen heights; one
+        // pixel of edge, so the shape stays hard on the wall.
+        glsl: `float boxSd(vec2 q, vec2 h) { vec2 d = abs(q) - h; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }
+float triSd(vec2 q, float r) {
+    const float k = 1.7320508;
+    q.x = abs(q.x) - r;
+    q.y = q.y + (r / k);
+    if (q.x + (k * q.y) > 0.0) q = vec2(q.x - (k * q.y), (-k * q.x) - q.y) / 2.0;
+    q.x -= clamp(q.x, -2.0 * r, 0.0);
+    return -length(q) * sign(q.y);
+}
+float shapeSd(float shape, vec2 q, float s, float area, float count, float turn) {
+    float reach = 0.5 / max(abs(cos(turn)), 0.05);
+    if (shape < 0.5) return length(q) - (s * 0.5);
+    if (shape < 1.5) return boxSd(q, vec2(s * 0.5));
+    if (shape < 2.5) return (abs(q.x) + abs(q.y) - (s * 0.5)) * 0.7071;
+    if (shape < 3.5) return triSd(q + vec2(0.0, s / 6.0), s / 1.7320508);
+    if (shape < 4.5) {
+        float w = s * 0.3;
+        float body = boxSd(q - vec2(0.0, -w * 0.5), vec2(w, (s * 0.5) - (w * 0.5)));
+        return min(body, length(q - vec2(0.0, (s * 0.5) - w)) - w);
+    }
+    if (shape < 5.5) return boxSd(q, vec2(s * 0.25, min(reach, 4.0)));
+    if (shape < 6.5) return boxSd(q, vec2(min(reach * area, 4.0), s * 0.25));
+    if (shape < 7.5) return boxSd(q, vec2((area / count) * s * 0.5, s * 0.5));
+    return q.x;
+}
+vec4 effect(vec2 uv) {
     vec4 c = texture2D(u_input, uv);
-    vec2 p = (uv - 0.5 - u_b.xy) * vec2(u_size.x / u_size.y, 1.0);
-    float d = u_a.x < 0.5 ? length(p) : (u_a.x < 1.5 ? max(abs(p.x), abs(p.y)) : (abs(p.x) + abs(p.y)) * 0.7071);
-    float inside = 1.0 - smoothstep(u_a.y - u_a.z, u_a.y + u_a.z, d);
-    float keep = u_a.w > 0.5 ? 1.0 - inside : inside;
+    if (u_a.x > 63.5) {
+        // An old Shape Mask look, drawn exactly as before.
+        float oldShape = mod(floor(u_a.x + 0.5), 16.0);
+        float oldOutside = mod(floor((u_a.x + 0.5) / 16.0), 2.0);
+        vec2 o = (uv - 0.5 - u_b.xy) * vec2(u_size.x / u_size.y, 1.0);
+        float od = oldShape < 0.5 ? length(o) : (oldShape < 1.5 ? max(abs(o.x), abs(o.y)) : (abs(o.x) + abs(o.y)) * 0.7071);
+        float oin = 1.0 - smoothstep(u_a.y - u_a.z, u_a.y + u_a.z, od);
+        return vec4(c.rgb, c.a * (oldOutside > 0.5 ? 1.0 - oin : oin));
+    }
+    float area = u_b.z;
+    float aspect = u_size.x / u_size.y;
+    float high = min(1.0, aspect / area);
+    vec2 p = vec2((uv.x - 0.5) * aspect, 0.5 - uv.y) / high;
+    float pixel = 1.0 / (u_size.y * high);
+    float shape = mod(floor(u_a.x + 0.5), 16.0);
+    float outside = mod(floor((u_a.x + 0.5) / 16.0), 2.0);
+    float wrap = floor((u_a.x + 0.5) / 32.0);
+    float count = mod(floor(u_a.z + 0.5), 16.0);
+    float lit = floor((u_a.z + 0.5) / 16.0) - 1.0;
+    float line = floor(u_b.w) / 1000.0;
+    float soft = fract(u_b.w) / 4.0;
+    bool down = shape > 5.5 && shape < 6.5;
+    float span = down ? 1.0 : area;
+    float cs = cos(u_a.w);
+    float sn = sin(u_a.w);
+    float d = 1e5;
+    for (int i = 0; i < 8; i++) {
+        float fi = float(i);
+        if (fi >= count) break;
+        if (lit > -0.5 && abs(fi - lit) > 0.5) continue;
+        vec2 at = u_b.xy;
+        if (count > 1.5) {
+            float slot = (((fi + 0.5) / count) - 0.5) * span;
+            at += down ? vec2(0.0, -slot) : vec2(slot, 0.0);
+        }
+        vec2 off = p - at;
+        if (wrap > 0.5) {
+            if (down) off.y = mod(off.y + (span * 0.5), span) - (span * 0.5);
+            else off.x = mod(off.x + (span * 0.5), span) - (span * 0.5);
+        }
+        vec2 q = vec2((cs * off.x) + (sn * off.y), (-sn * off.x) + (cs * off.y));
+        d = min(d, shapeSd(shape, q, u_a.y, area, count, u_a.w));
+    }
+    if (line > 0.0) d = abs(d) - (line * 0.5);
+    float edge = max(pixel, soft);
+    float inside = 1.0 - smoothstep(-edge * 0.5, edge * 0.5, d);
+    float keep = outside > 0.5 ? 1.0 - inside : inside;
     return vec4(c.rgb, c.a * keep);
 }`
     },
@@ -1282,8 +1688,18 @@ export const effectParams = (effect, beat) => {
     const def = effectDef(effect?.type)
     if (!def) return {}
     const out = {}
-    def.params.forEach((spec) => { out[spec.key] = readParam(spec, effect?.params?.[spec.key]) })
-    return beat === undefined ? out : valuesAt(def.params, out, effect?.lfo, beat)
+    const specs = paramSpecs(effect)
+    specs.forEach((spec) => { out[spec.key] = readParam(spec, effect?.params?.[spec.key]) })
+    if (specs !== def.params) out.legacy = true
+    return beat === undefined ? out : valuesAt(specs, out, effect?.lfo, beat)
+}
+
+// The controls a saved effect has: its old form's when it was saved before
+// the effect changed shape (an old Shape Mask look), else today's.
+export function paramSpecs(effect) {
+    const def = BY_TYPE.get(effect?.type)
+    if (!def) return []
+    return def.oldForm?.is(effect?.params || {}) ? def.oldForm.params : def.params
 }
 
 export const newEffect = (type) => {
