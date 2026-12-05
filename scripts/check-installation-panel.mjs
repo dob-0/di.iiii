@@ -1,0 +1,268 @@
+#!/usr/bin/env node
+// The installation on the canvas, in a real browser, against a SCRATCH stack
+// (di-dev up <tree> --api scratch). Made-up machines only.
+//
+// What it proves, in order (exit 1 at the first that fails):
+//   1. "Every machine in this space" puts every machine linked into the space
+//      on the canvas as a node with its things grouped by kind;
+//   2. a wire drawn from an out port to an in port that fits is stored in the
+//      project: it survives a reload;
+//   3. a machine that joins mid-test appears, marked "joined …", its things "new";
+//   4. a made-up kind registered by an add-on ("+ a new kind") appears on a
+//      machine and wires;
+//   5. a wire is cut, and stays cut after a reload.
+// With SHOTS=<dir> it also takes a picture per size and measures that nothing
+// is cut or past the edge.
+//
+//   BASE=http://127.0.0.1:5317 API=http://127.0.0.1:4316 node scripts/check-installation-panel.mjs
+import { chromium } from 'playwright'
+import fs from 'node:fs'
+import path from 'node:path'
+
+const BASE = process.env.BASE || 'http://127.0.0.1:5317'
+const API = process.env.API || 'http://127.0.0.1:4316'
+const SPACE = process.env.SPACE || 'main'
+const SHOTS = process.env.SHOTS || ''
+const EXEC = process.env.CHROMIUM || '/usr/bin/chromium'
+const SIZES = [
+    { name: 'main-desk', width: 1536, height: 864, scale: 1.25 },
+    { name: 'studio-laptop', width: 1280, height: 800, scale: 2 },
+    { name: 'phone', width: 390, height: 844, scale: 3 }
+]
+
+const fail = (message) => { console.error(`FAIL ${message}`); process.exitCode = 1; throw new Error(message) }
+const ok = (message) => console.log(`ok   ${message}`)
+const post = async (url, body) => {
+    const res = await fetch(`${API}/serverXR${url}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    if (!res.ok) fail(`${url} answered ${res.status}`)
+    return res.json()
+}
+
+// The other machines speak for themselves over the follower sync, as a second
+// di.iiii would; a peer not heard from for 30 s is forgotten, so they keep talking.
+const others = new Map()
+const say = () => Promise.all([...others.values()].map((m) => post(`/api/spaces/${SPACE}/machines/sync`, {
+    machine: { id: m.id, name: m.name },
+    peers: [{ peerId: `${m.id}-tab`, role: 'runner', devices: m.devices }]
+})))
+const RUN = Date.now().toString(36)
+const machineB = { id: `test-machine-b-${RUN}`, name: 'Machine B', devices: [
+    { kind: 'gpu', id: 'gpu0', label: 'GPU', detail: 'renders the visuals' },
+    { kind: 'screen', id: 'HDMI-A-1', label: 'TV', width: 1920, height: 1080 },
+    { kind: 'screen', id: 'HDMI-A-2', label: 'Projector' },
+    { kind: 'midi-in', id: 'desk-1', label: 'Light desk' },
+    { kind: 'ndi', id: 'other-app', label: 'Video from another app' }
+] }
+const machineC = { id: `test-machine-c-${RUN}`, name: 'Machine C', devices: [
+    { kind: 'camera', id: 'webcam-1', label: 'Webcam' },
+    { kind: 'screen', id: 'DP-1', label: 'Screen' },
+    { kind: 'speaker', id: 'phones', label: 'Headphones' }
+] }
+
+const card = (page, machineId) => page.locator(`[data-card-id="machine-${machineId}"]`)
+const wireCount = (page) => page.locator('[data-wire-status]').count()
+const until = async (what, fn, ms = 15000) => {
+    const end = Date.now() + ms
+    while (Date.now() < end) {
+        if (await fn()) return
+        await new Promise((r) => setTimeout(r, 200))
+    }
+    fail(what)
+}
+const dragWire = async (page, from, to) => {
+    const a = await from.boundingBox()
+    const b = await to.boundingBox()
+    if (!a || !b) fail('a port to wire is not on screen')
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
+    await page.mouse.down()
+    await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 6 })
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 })
+    await page.mouse.up()
+}
+const emptySpot = async (page) => {
+    const box = await page.locator('.raw-graph-surface, section[class*="raw-graph"]').first().boundingBox()
+    return { x: box.x + box.width - 40, y: box.y + box.height - 60 }
+}
+const rightClickCanvas = async (page) => {
+    const spot = await emptySpot(page)
+    await page.mouse.click(spot.x, spot.y, { button: 'right' })
+}
+const fit = async (page) => {
+    const button = page.getByRole('button', { name: 'Fit graph' })
+    if (await button.count()) await button.first().click()
+    await page.waitForTimeout(300)
+}
+
+// Nothing cut, elided or past its edge: every card, every thing's label, every
+// top bar cell, measured in the page.
+const measureFit = (page) => page.evaluate(() => {
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    const problems = []
+    const look = (selector, what, { inside = true } = {}) => {
+        for (const el of document.querySelectorAll(selector)) {
+            const r = el.getBoundingClientRect()
+            if (!r.width || !r.height) continue
+            // Wholly off the screen is a canvas that pans, not something cut.
+            if (r.right < 0 || r.bottom < 0 || r.left > vw || r.top > vh) continue
+            if (!el.classList.contains('raw-graph-node-card') && el.scrollWidth > el.clientWidth + 1) problems.push(`${what} elided: ${el.textContent.trim().slice(0, 40)}`)
+            if (inside && (r.left < -1 || r.top < -1 || r.right > vw + 1 || r.bottom > vh + 1)) {
+                problems.push(`${what} past the edge: ${el.textContent.trim().slice(0, 40)}`)
+            }
+        }
+    }
+    // A card's port dots sit over its edge on purpose: a card is measured
+    // against the screen; its text for elision.
+    look('.raw-graph-node-card.is-installation', 'card')
+    look('.raw-graph-node-card.is-installation .raw-graph-node-label, .raw-graph-node-card.is-installation .raw-graph-node-category', 'card head')
+    look('.raw-install-thing-detail', 'detail')
+    look('.raw-install-thing-label', 'thing')
+    look('.raw-install-heading', 'heading')
+    look('.raw-arrangement, .raw-installation-count', 'top bar cell')
+    look('.raw-ctx-menu, [role="menu"]', 'menu')
+    return problems
+})
+
+const run = async () => {
+    const project = await post(`/api/spaces/${SPACE}/projects`, { title: `Installation check ${Date.now()}` })
+    const projectId = project.project?.id || fail('no project made')
+    const url = `${BASE}/${SPACE}/raw/projects/${projectId}`
+    others.set(machineB.id, machineB)
+    await say()
+    const talk = setInterval(() => { say().catch(() => {}) }, 5000)
+    const browser = await chromium.launch({ executablePath: EXEC, headless: true })
+    try {
+        const context = await browser.newContext({ viewport: { width: 1536, height: 864 }, deviceScaleFactor: 1.25 })
+        const page = await context.newPage()
+        await page.goto(url, { waitUntil: 'domcontentloaded' })
+        await page.waitForSelector('.raw-zoom-fit', { timeout: 30000 })
+
+        // 1. Every machine in this space.
+        await rightClickCanvas(page)
+        await page.getByRole('menuitem', { name: /Every machine in this space/ }).click()
+        await until('Machine B never appeared as a node', async () => (await card(page, machineB.id).count()) === 1)
+        const self = page.locator('.raw-graph-node-card.is-machine-node').filter({ hasNot: page.locator(`[data-card-id="machine-${machineB.id}"]`) })
+        await until('this machine never appeared as a node', async () => (await page.locator('.raw-graph-node-card.is-machine-node').count()) >= 2)
+        const headings = await card(page, machineB.id).locator('.raw-install-heading').allTextContents()
+        if (headings.join(',') !== 'Shows,Makes,Controls') fail(`Machine B groups were ${headings.join(',')}`)
+        await until('Found on the network never appeared', async () => (await page.locator('[data-card-id="network-found"]').count()) === 1)
+        ok(`every machine is a node (${await page.locator('.raw-graph-node-card.is-machine-node').count()} machines), things grouped: ${headings.join(' · ')}; network node there`)
+        await fit(page)
+
+        // 2. A wire, stored: survives a reload.
+        const selfCard = self.first()
+        const camera = selfCard.locator('.raw-install-thing[data-thing-kind="camera"] .raw-graph-port-dot--out').first()
+        const tv = card(page, machineB.id).locator('.raw-install-thing[data-thing-kind="screen"] .raw-graph-port-dot--in').first()
+        await dragWire(page, camera, tv)
+        await until('the wire was not drawn', async () => (await wireCount(page)) === 1)
+        const state = await page.locator('[data-wire-status] title').first().textContent()
+        ok(`wire drawn camera → TV, its status says "${state}"`)
+        await page.waitForTimeout(1500)
+        await page.reload({ waitUntil: 'domcontentloaded' })
+        await page.waitForSelector('.raw-zoom-fit', { timeout: 30000 })
+        await until('the wire did not survive a reload (not stored in the space)', async () => (await wireCount(page)) === 1)
+        ok('the wire survived a reload')
+
+        // 3. Machine C joins mid-test.
+        others.set(machineC.id, machineC)
+        await say()
+        await until('Machine C never joined', async () => (await card(page, machineC.id).count()) === 1, 20000)
+        const eyebrow = await card(page, machineC.id).locator('.raw-graph-node-category').textContent()
+        if (!/joined/.test(eyebrow)) fail(`Machine C says "${eyebrow}", not joined`)
+        const fresh = await card(page, machineC.id).locator('.raw-install-thing.is-new').count()
+        if (fresh !== machineC.devices.length) fail(`Machine C has ${fresh} new things, not ${machineC.devices.length}`)
+        ok(`Machine C joined: "${eyebrow.trim()}", ${fresh} things marked new`)
+
+        // 4. A made-up kind, by an add-on: "+ a new kind" → a Kind node, filled in.
+        await rightClickCanvas(page)
+        await page.getByRole('menuitem', { name: /\+ a new kind/ }).click()
+        await until('no Kind node was added', async () => (await page.locator('.raw-graph-node-card').filter({ hasText: 'New kind' }).count()) === 1)
+        const field = (label) => page.locator('label.raw-property-field').filter({ has: page.locator('span', { hasText: new RegExp(`^${label}$`) }) }).locator('input').first()
+        await field('Name').fill('Glow wall')
+        await field('Group').fill('shows')
+        await field('Side').fill('in')
+        await field('Fits').fill('picture')
+        machineC.devices = [...machineC.devices, { kind: 'addon-glow-wall', id: 'wall-1', label: 'Glow wall' }]
+        await say()
+        const glow = card(page, machineC.id).locator('.raw-install-thing[data-thing-kind="addon-glow-wall"]')
+        await until('the made-up kind never appeared on Machine C', async () => (await glow.count()) === 1, 20000)
+        const close = page.getByRole('button', { name: 'Close settings' })
+        if (await close.count()) await close.first().click()
+        await fit(page)
+        await dragWire(page, camera, glow.locator('.raw-graph-port-dot--in'))
+        await until('the made-up kind did not take a wire', async () => (await wireCount(page)) === 2)
+        ok('a made-up kind ("Glow wall", registered by a Kind node) appeared on Machine C and took a wire')
+
+        // Pictures, before the cut (two wires to see), with the menu open.
+        if (SHOTS) {
+            fs.mkdirSync(SHOTS, { recursive: true })
+            for (const size of SIZES) {
+                const shotContext = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.scale })
+                const shot = await shotContext.newPage()
+                await shot.goto(url, { waitUntil: 'domcontentloaded' })
+                await shot.waitForSelector('.raw-zoom-fit', { timeout: 30000 })
+                await until(`${size.name}: wires missing`, async () => (await wireCount(shot)) === 2)
+                await fit(shot)
+                if (size.width < 720) {
+                    // A phone frames one machine (the one that joined) rather than all
+                    // of them at a size nobody can read.
+                    const one = shot.locator(`[data-card-id="machine-${machineC.id}"]`)
+                    await one.dispatchEvent('click')
+                    await one.focus()
+                    await shot.keyboard.press('f')
+                    await shot.waitForTimeout(400)
+                }
+                const problems = await measureFit(shot)
+                const file = path.join(SHOTS, `${size.name}.png`)
+                await shot.screenshot({ path: file })
+                console.log(`shot ${size.name} ${size.width}x${size.height}@${size.scale}: cut or past the edge: ${problems.length}${problems.length ? ` — ${problems.join('; ')}` : ''}`)
+                await rightClickCanvas(shot)
+                await shot.waitForTimeout(300)
+                const menuProblems = await measureFit(shot)
+                await shot.screenshot({ path: path.join(SHOTS, `${size.name}-menu.png`) })
+                console.log(`shot ${size.name}-menu: cut or past the edge: ${menuProblems.length}${menuProblems.length ? ` — ${menuProblems.join('; ')}` : ''}`)
+                await shotContext.close()
+            }
+        }
+
+        // 5. Cut the first wire; it stays cut after a reload.
+        await page.reload({ waitUntil: 'domcontentloaded' })
+        await page.waitForSelector('.raw-zoom-fit', { timeout: 30000 })
+        await until('two wires expected before the cut', async () => (await wireCount(page)) === 2)
+        await fit(page)
+        // A point on a wire that no card covers.
+        const mid = await page.evaluate(() => {
+            for (const el of document.querySelectorAll('[data-wire-line]')) {
+            const wireId = el.getAttribute('data-wire-line')
+            const m = el.getScreenCTM()
+            for (const t of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.15, 0.85]) {
+                const p = el.getPointAtLength(el.getTotalLength() * t)
+                const x = p.x * m.a + p.y * m.c + m.e
+                const y = p.x * m.b + p.y * m.d + m.f
+                if (document.elementFromPoint(x, y)?.getAttribute?.('data-wire-id') === wireId) return { x, y }
+            }
+            }
+            return null
+        })
+        if (!mid) fail('no part of the wire is free to click')
+        await page.mouse.click(mid.x, mid.y, { button: 'right' })
+        await page.getByRole('menuitem', { name: /Remove wire/ }).click()
+        await until('the wire was not cut', async () => (await wireCount(page)) === 1)
+        await page.waitForTimeout(1500)
+        await page.reload({ waitUntil: 'domcontentloaded' })
+        await page.waitForSelector('.raw-zoom-fit', { timeout: 30000 })
+        await until('the cut wire came back after a reload', async () => (await wireCount(page)) === 1)
+        ok('a wire was cut and stayed cut after a reload')
+        console.log('PASS installation panel')
+    } finally {
+        clearInterval(talk)
+        await browser.close()
+    }
+}
+
+run().catch((error) => {
+    if (!process.exitCode) {
+        console.error(`FAIL ${error.message}`)
+        process.exitCode = 1
+    }
+})

@@ -1,4 +1,10 @@
 import { nextRaiseOf } from '../utils/cardOrder.js'
+import { HEADER_HEIGHT as CARD_HEADER_HEIGHT, PORT_ROW_HEIGHT as CARD_ROW_HEIGHT } from '../utils/cardGeometry.js'
+import {
+    DEVICE_TYPE, KIND_TYPE, FIRST_ARRANGEMENT, arrangementName, deviceNodeValues, edgeInArrangement, installationCount,
+    installationSyncOps, installationWireStatus, isInstallationNode, listArrangements, nextArrangementId
+} from '../../project/installation/installation.js'
+import { THING_GROUPS, kindsInGroup, kindsVersion, listKinds, syncDocumentKinds } from '../../project/installation/kinds.js'
 import { Fragment, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import PropertyInspector from './PropertyInspector.jsx'
 import { useCueNodeFiring } from './useCueNodeFiring.js'
@@ -444,6 +450,22 @@ export default function RawEditor({
     // from it, and a fresh `[]` every render rebuilt both every render.
     const entities = useMemo(() => document.entities || [], [document.entities])
     const nodes = useMemo(() => document.nodes || [], [document.nodes])
+    // The installation (src/project/installation/): kinds added on this canvas
+    // are registered before anything is drawn, and the machines of the space
+    // are kept in line with what each one lists.
+    const kindsSeen = useMemo(() => { syncDocumentKinds(nodes); return kindsVersion() }, [nodes])
+    const hasInstallation = useMemo(() => nodes.some(isInstallationNode), [nodes])
+    const [installationWanted, setInstallationWanted] = useState(false)
+    const [arrangement, setArrangement] = useState(FIRST_ARRANGEMENT)
+    const [newArrangements, setNewArrangements] = useState([])
+    // "new" marks what was plugged in since this canvas was last looked at.
+    const [lookedAt] = useState(() => {
+        const key = `di.installation.looked.${projectId || 'local'}`
+        let before = 0
+        try { before = Number(window.localStorage.getItem(key)) || 0 } catch { before = 0 }
+        try { window.localStorage.setItem(key, String(Date.now())) } catch { /* private mode */ }
+        return before || Date.now()
+    })
     const selectedEntity = entities.find((entity) => entity.id === state.selectedEntityId) || null
     // A selection whose node is gone (deleted here or by someone else) is no
     // selection — the document used to clear this inside deleteNodes.
@@ -563,8 +585,11 @@ export default function RawEditor({
     // in the current scope's card set has no business rendering here.
     const graphCardEdges = useMemo(() => {
         const cardIds = new Set(graphCardNodes.map((node) => node.id))
-        return (document.edges || []).filter((edge) => cardIds.has(edge.fromNodeId) && cardIds.has(edge.toNodeId))
-    }, [document.edges, graphCardNodes])
+        const byId = new Map(graphCardNodes.map((node) => [node.id, node]))
+        return (document.edges || []).filter((edge) => cardIds.has(edge.fromNodeId) && cardIds.has(edge.toNodeId)
+            // An installation wire shows in its own arrangement only.
+            && edgeInArrangement(edge, byId, arrangement))
+    }, [document.edges, graphCardNodes, arrangement])
     // Every thing in the room, as a card below the nodes and a row in the
     // outliner — grouped things under their group (objectCards.js). Things
     // stand in the top room only, so they are drawn and counted there alone.
@@ -1060,8 +1085,33 @@ export default function RawEditor({
     // A picture operator's Runs on lists the machines this space can see right
     // now; the registry only knows "where the page is open".
     // Presence only on a desk that uses it: picture operators or a Desk panel.
-    const usesDesk = nodes.some((node) => isPictureType(node.typeId) || node.typeId === 'view.desk')
+    const usesDesk = installationWanted || hasInstallation || nodes.some((node) => isPictureType(node.typeId) || node.typeId === 'view.desk')
     const { machines: knownMachines } = useMachinePresence(usesDesk ? resolvedSpaceId : '')
+    // New cards go in columns from the left edge given, each under the last by
+    // its real height, three columns wide, with room for wires between them.
+    const placeInColumns = (left) => {
+        const bottoms = [40, 40, 40]
+        return (slot, { rows = 1, width = 300 } = {}) => {
+            const column = bottoms.indexOf(Math.min(...bottoms))
+            const at = { x: left + column * (width + 360), y: bottoms[column] }
+            bottoms[column] += CARD_HEADER_HEIGHT + rows * CARD_ROW_HEIGHT + 60
+            return at
+        }
+    }
+    useEffect(() => {
+        if (!knownMachines.length || (!hasInstallation && !installationWanted)) return
+        const rootNodes = nodes.filter((node) => !node.parentId)
+        const right = rootNodes.reduce((max, node) => Math.max(max, (node.graphX ?? 0) + 320), 40)
+        const ops = installationSyncOps({
+            nodes,
+            machines: knownMachines,
+            start: installationWanted && !hasInstallation,
+            createNode,
+            place: placeInColumns(hasInstallation ? right + 40 : 40)
+        })
+        if (installationWanted) setInstallationWanted(false)
+        if (ops.length) applySharedOps(ops)
+    }, [knownMachines, nodes, hasInstallation, installationWanted, applySharedOps, kindsSeen])
     const withMachines = (sections) => (isTopType(scopedSelectedNode?.typeId)
         ? sections.map((section) => ({
             ...section,
@@ -1871,10 +1921,54 @@ export default function RawEditor({
     // server's findIdlessCreateOp (serverXR/src/opValidation.js) rejected
     // the whole op batch with op_missing_id. Mint the id here, at the one
     // place a raw wire-drop payload becomes an edge op.
-    const handleCreateEdge = useCallback((payload) => applyLocalOps({
-        type: 'createEdge',
-        payload: { edge: createEdge(payload.fromNodeId, payload.fromPort, payload.toNodeId, payload.toPort) }
-    }), [applyLocalOps])
+    const handleCreateEdge = useCallback((payload) => {
+        const edge = createEdge(payload.fromNodeId, payload.fromPort, payload.toNodeId, payload.toPort)
+        const touches = [payload.fromNodeId, payload.toNodeId].some((id) => isInstallationNode(nodes.find((node) => node.id === id)))
+        return applyLocalOps({
+            type: 'createEdge',
+            payload: { edge: touches && arrangement ? { ...edge, arrangement } : edge }
+        })
+    }, [applyLocalOps, nodes, arrangement])
+    // Right-click on the canvas: every machine, a device by kind or by its
+    // address, and "+ a new kind" (one add-on: a Kind node to fill in).
+    const nodesById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes])
+    const wireStatusOf = useCallback((edge) => installationWireStatus(edge, nodesById), [nodesById])
+    const addInstallationNode = useCallback((typeId, values, label, point) => {
+        const node = createNode(typeId, {
+            values,
+            graphX: point.x,
+            graphY: point.y,
+            parentId: currentScopeId || null,
+            createdBy: currentAuthor(displayName)
+        })
+        if (!node) return
+        applyLocalOps([
+            { type: 'createNode', payload: { node: { ...node, label } } },
+            { type: 'setWorkspaceState', payload: { patch: { selectedNodeId: node.id } } }
+        ], { activityMessage: `Added ${label}.` })
+    }, [applyLocalOps, currentScopeId, displayName])
+    const installationMenuItems = useCallback((point) => {
+        void kindsSeen
+        const kindItems = (kinds, prefix) => kinds.map((kind) => ({
+            id: `${prefix}-${kind.id}`,
+            label: kind.label,
+            hint: kind.find || undefined,
+            run: () => addInstallationNode(DEVICE_TYPE, deviceNodeValues(kind.id), kind.label, point)
+        }))
+        const groups = THING_GROUPS
+            .map((group) => ({ group, kinds: kindsInGroup(group.id).filter((kind) => kind.side !== 'none') }))
+            .filter(({ kinds }) => kinds.length)
+        return [
+            { heading: 'add a node — right click anywhere' },
+            hasInstallation ? null : { id: 'every-machine', label: 'Every machine in this space', run: () => setInstallationWanted(true) },
+            ...groups.map(({ group, kinds }) => ({ id: `group-${group.id}`, label: group.label, items: kindItems(kinds, 'kind') })),
+            { id: 'by-address', label: 'By address', hint: 'a device di cannot find', items: kindItems(listKinds().filter((kind) => kind.side !== 'none'), 'address') },
+            { id: 'new-kind', label: '+ a new kind', hint: 'one add-on', run: () => addInstallationNode(KIND_TYPE, {}, 'New kind', point) },
+            { sep: true }
+        ].filter(Boolean)
+    }, [addInstallationNode, hasInstallation, kindsSeen])
+    const arrangementIds = useMemo(() => listArrangements(document.edges || [], newArrangements), [document.edges, newArrangements])
+    const installationTotals = useMemo(() => installationCount(nodes), [nodes])
     // Put an interior port on the container's face: place the doorway node and
     // its wire in ONE op batch, so a single undo takes both away and no
     // intermediate state exists where a door sits there wired to nothing.
@@ -3320,9 +3414,49 @@ export default function RawEditor({
             </button>
         </span>
     ) : null
+    // The installation's arrangements and its count: in whichever bar is up.
+    const arrangementCells = (
+        hasInstallation ? (
+        <div className="raw-arrangements" role="tablist" aria-label="Arrangements">
+            {arrangementIds.map((id, index) => (
+                <button
+                    key={id || 'first'}
+                    type="button"
+                    role="tab"
+                    aria-selected={arrangement === id}
+                    className={`raw-arrangement${arrangement === id ? ' is-on' : ''}`}
+                    onClick={() => setArrangement(id)}
+                >
+                    {arrangementName(id, index)}
+                </button>
+            ))}
+            <button
+                type="button"
+                className="raw-arrangement is-add"
+                aria-label="Add an arrangement"
+                onClick={() => {
+                    const id = nextArrangementId(arrangementIds)
+                    setNewArrangements((list) => [...list, id])
+                    setArrangement(id)
+                }}
+            >
+                <span aria-hidden="true">+</span><span className="raw-topbar-word"> arrangement</span>
+            </button>
+        </div>
+    ) : null
+    )
+    const installationCountCell = (
+        hasInstallation ? (
+        <span className="raw-cell raw-cell--wide-only raw-installation-count" data-installation-count="">
+            {`${installationTotals.machines} machine${installationTotals.machines === 1 ? '' : 's'} · ${installationTotals.things} thing${installationTotals.things === 1 ? '' : 's'}`}
+        </span>
+    ) : null
+    )
     const barTools = (
         <span className="raw-bar-tools">
             {sceneCell}
+            {arrangementCells}
+            {installationCountCell}
             {countCell}
             {chatCell}
             {helpCell}
@@ -3434,8 +3568,10 @@ export default function RawEditor({
                                 <span className="raw-topbar-location" aria-live="polite">{topbarLocationText}</span>
                             ) : null}
                             <div className="raw-topbar-windows">{sceneCell}</div>
+                            {arrangementCells}
                         </div>
                         <div className="raw-topbar-right">
+                            {installationCountCell}
                             {countCell}
                             {chatCell}
                             {helpCell}
@@ -3491,6 +3627,9 @@ export default function RawEditor({
                 <GraphWrap {...(insideKind === 'spatial' ? { className: 'raw-inside-split' } : {})}>
                 <GraphWrap {...(insideKind === 'spatial' ? { className: 'raw-inside-split-graph' } : {})}>
                 <RawGraphSurface
+                    extraCanvasMenuItems={installationMenuItems}
+                    wireStatusOf={wireStatusOf}
+                    lookedAt={lookedAt}
                     key={currentScopeId || 'root'}
                     chromeless={!chromeVisible}
                     topInset={graphTopInset}
