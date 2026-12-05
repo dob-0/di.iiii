@@ -1504,7 +1504,7 @@ vec4 effect(vec2 uv) {
         // A look saved before Shape replaced Shape Mask stays an old Shape Mask:
         // it plays, edits and swings (LFO) on its own old controls, never
         // converted, so nothing about it moves. New looks get the new Shape.
-        oldForm: { is: isOldShapeMask, params: OLD_SHAPE_MASK_PARAMS },
+        oldForm: { is: isOldShapeMask, label: 'Shape Mask (old)', params: OLD_SHAPE_MASK_PARAMS },
         // Packed: a.x = shape + 16·outside + 32·wrap (+ 64 for an old Shape Mask look),
         // a.z = how many + 16·(lit + 1), b.w = outline in thousandths + 4·softness (soft < 0.25 stays the fraction).
         uniforms: (p, t, beat = 0) => {

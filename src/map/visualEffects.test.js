@@ -88,6 +88,12 @@ describe('Shape: a look saved as Shape Mask (before 2026-12-04)', () => {
         expect(chainIsAnimated([old])).toBe(false)
     })
 
+    it('softness keeps the old limits: over 0.5 stops at 0.5, 0 draws the old hairline edge', () => {
+        expect(glPasses([{ ...old, params: { ...old.params, soft: 0.7 } }], 0, 0)[0].a[2]).toBe(0.25)
+        expect(glPasses([{ ...old, params: { ...old.params, soft: 0 } }], 0, 0)[0].a[2]).toBe(0.0005)
+        expect(glPasses([{ type: 'shapeMask', params: { shape: 'box', size: 1, keep: 'inside' } }], 0, 0)[0].a).toEqual([1 + 64, 0.5, 0.005, 0])
+    })
+
     it('a missing softness is the old default 0.01', () => {
         const [pass] = glPasses([{ type: 'shapeMask', params: { shape: 'circle', size: 0.6, x: 0, y: 0 } }], 0, 0)
         expect(pass.a).toEqual([64, 0.3, 0.005, 0])

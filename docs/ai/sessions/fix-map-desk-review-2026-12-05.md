@@ -25,4 +25,5 @@ Fresh review of the PR (owner: "yes fix it first then the merges") found two sho
 ## 2026-12-05 — second review round
 - An old Shape Mask look is no longer converted: it keeps its own old controls (shape circle/square/diamond, size, softness 0 … 0.5, middle, keep) for play, edit and LFO, so an edit never moves it (`paramSpecs`, `oldForm`). Converting was tried and dropped: the dock showed old values over new units, and the clip frame is not always the output shape.
 - stageBatch test: an 'entering' layer is never batched.
+- Third review: 0 blockers; added a dock test (old controls, reset stays old; fails with the old reset put back), softness limit tests, card name "Shape Mask (old)".
 - Still open: second reveal during a fade waits for the first timer (cost, no snap); legacy GLSL compile is checked by regex only; not seen on the projector.
