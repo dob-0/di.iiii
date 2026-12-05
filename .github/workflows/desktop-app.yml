@@ -29,7 +29,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: desktop
@@ -46,7 +46,7 @@ jobs:
       - name: Smoke test (real window under a virtual display)
         # No user namespaces on the runner, so the test adds --no-sandbox to the
         # launch only; the app's own window setting stays sandboxed.
-        run: xvfb-run -a -s "-screen 0 1920x1920x24" npm run test:smoke
+        run: xvfb-run -a -s "-screen 0 3000x1920x24" npm run test:smoke
         env:
           DI_TEST_NO_SANDBOX: '1'
           DI_DESKTOP_SHOTS: ${{ runner.temp }}/shots

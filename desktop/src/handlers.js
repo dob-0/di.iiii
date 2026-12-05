@@ -111,7 +111,9 @@ const createExternalGate = ({ openExternal, now = Date.now, log = (line) => proc
 // page's own CSP governs what it may embed.
 // Electron 45 passes one details event: details.url, details.isMainFrame
 // (WebContentsWillNavigateEventParams / WebContentsWillRedirectEventParams).
-const attachNavigationGuards = (webContents, { allowed, openExternal, now, log }) => {
+// `openTab(url)`, when given, takes a di address that a page opens as a plain
+// new tab (the toolbar window shows it as a tab); pop-outs stay windows.
+const attachNavigationGuards = (webContents, { allowed, openExternal, now, log, openTab = null }) => {
     const gate = createExternalGate({ openExternal, now, log })
     webContents.on('input-event', (event, input) => gate.noteInput(input))
     const guard = (details) => {
@@ -122,8 +124,17 @@ const attachNavigationGuards = (webContents, { allowed, openExternal, now, log }
     }
     webContents.on('will-navigate', guard)
     webContents.on('will-redirect', guard)
-    webContents.setWindowOpenHandler(({ url }) => {
-        if (isAllowedUrl(url, allowed)) return { action: 'allow' }
+    webContents.setWindowOpenHandler(({ url, disposition, frameName, features }) => {
+        if (isAllowedUrl(url, allowed)) {
+            // Only a plain new tab (a target=_blank link, or window.open with no
+            // name and no features) becomes a tab. Pop-outs and outputs (a name,
+            // size features, a popup) stay their own window, as before, so they
+            // can go to a projector or a second screen.
+            const asTab = openTab && (disposition === 'foreground-tab' || disposition === 'background-tab') && !frameName && !features
+            if (!asTab) return { action: 'allow' }
+            openTab(url)
+            return { action: 'deny' }
+        }
         if (canOpenExternal(url)) gate.open(url)
         return { action: 'deny' }
     })

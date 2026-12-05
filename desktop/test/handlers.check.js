@@ -299,15 +299,27 @@ test('offline page: served through the app scheme (not file://), only its two fi
     for (const name of ['offline.html', 'offline.js']) assert.ok(fs.existsSync(path.join(__dirname, '../src', name)), name)
 })
 
-test('media dialog: the detail names the real menu place on each system', () => {
+test('media dialog: the detail names a place the person can see (drawn tab menu in the di window, File in --plain)', () => {
     const { mediaDialogDetail, buildMenuTemplate } = require('../src/menu')
     for (const isMac of [true, false]) {
+        // the di window has no menu row (review r3): the drawn tab menu
+        assert.equal(mediaDialogDetail(isMac, { drawn: true }), 'Your answer is remembered for this address. To be asked again: right-click a tab, then Forget camera and microphone answers.', `drawn, isMac ${isMac}`)
+        assert.ok(!/File >|View >|Go >/.test(mediaDialogDetail(isMac, { drawn: true })))
         assert.equal(mediaDialogDetail(isMac), 'Your answer is remembered for this address. To be asked again: File > Forget camera and microphone answers.', `isMac ${isMac}`)
         const file = buildMenuTemplate({ isMac }).find((top) => top.label === 'File')
         assert.ok(file.submenu.some((item) => item.label === 'Forget camera and microphone answers'), `the item is in File, isMac ${isMac}`)
     }
     const src = fs.readFileSync(path.join(__dirname, '../src/main.js'), 'utf8')
-    assert.ok(src.includes('detail: mediaDialogDetail('), 'main.js uses it')
+    assert.ok(src.includes("detail: mediaDialogDetail(process.platform === 'darwin', { drawn: !plain })"), 'main.js uses it, drawn unless --plain')
+    // the drawn item exists: the toolbar's tab menu sends forgetMedia, the window clears the store
+    const bar = fs.readFileSync(path.join(__dirname, '../src/chrome/toolbar.js'), 'utf8')
+    assert.ok(bar.includes("label: 'Forget camera and microphone answers'") && bar.includes("bar.send('forgetMedia')"), 'toolbar.js: the drawn row')
+    assert.ok(fs.readFileSync(path.join(__dirname, '../src/diWindow.js'), 'utf8').includes("case 'forgetMedia': onForgetMedia()"), 'diWindow.js acts on it')
+    // no words anywhere a person reads point into the hidden menu row
+    for (const rel of ['../README.md', '../src/chrome/toolbar.js', '../src/chrome/toolbar.html', '../src/offline.html', '../src/offline.js']) {
+        const words = fs.readFileSync(path.join(__dirname, rel), 'utf8')
+        assert.ok(!/\b(File|View|Go|Edit|Window) > /.test(words), `${rel} names no hidden-menu path`)
+    }
 })
 
 test('offline page: brand tokens, display weight 700, no raw colours, no font fetch', () => {
