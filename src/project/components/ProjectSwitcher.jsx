@@ -12,7 +12,7 @@ const SPACE_PROJECT_ORDER = {
     // only the server slugifies to hyphens for on-disk paths. Keying this
     // hyphenated made the whole ordering silently inert.
     br_id_ge: ['landing', 'newww', 'br-id-ge-graph', 'br-id-ge-field',
-        'br-id-ge-hosq', 'br-id-ge-jam', 'br-id-ge-guide',
+        'br-id-ge-camp', 'br-id-ge-jam', 'br-id-ge-guide',
         'ops-board', 'v-oooooo', 'br-id-ge-lab']
 }
 

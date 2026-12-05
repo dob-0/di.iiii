@@ -25,7 +25,7 @@ const crypto = require('node:crypto')
 
 const PASS_TTL_S = 120
 // The official hub: diiii.xyz, registered once with Google and GitHub. Its key
-// pair was generated 2026-09-28 on aylmo (~/.config/di-hub/, backup in
+// pair was generated 2026-09-28 on main-desk (~/.config/di-hub/, backup in
 // ~/di-backups/di-hub/); rotating it means a new public key here and a release.
 const OFFICIAL_HUB_URL = 'https://diiii.xyz/serverXR'
 const OFFICIAL_HUB_PUBLIC_KEY = '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAdYfBmRgArKZsAQHzBF33klEjuLIXj/NwHc0zb/2CUT8=\n-----END PUBLIC KEY-----'

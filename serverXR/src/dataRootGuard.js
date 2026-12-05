@@ -2,7 +2,7 @@
 //
 // serverXR's default DATA_ROOT is `./data` next to the code. In a checkout that
 // is <checkout>/serverXR/data/di.db — a database nobody else sees. 24 checkouts
-// on aylmo each started that way (2026-10-02 measurement), and real work
+// on main-desk each started that way (2026-10-02 measurement), and real work
 // (WCC student projects, Cascade Club, mapfile) was saved only there.
 //
 // Decision: ~/work/di-atlas-hosting/decisions/2026-10-02-local-hosting.md, step H4.
@@ -21,7 +21,7 @@ const refusal = (reason) => [
   'Fix, one of:',
   '  - set an absolute DATA_ROOT (the installed di uses ~/.local/share/di.iiii/data; never write to it from a dev copy)',
   '  - DI_SCRATCH=1 for a throwaway database (wiped by you, never the real one)',
-  '  - on aylmo: `di-dev up <tree>` (di-atlas tools/di-dev)',
+  '  - on main-desk: `di-dev up <tree>` (di-atlas tools/di-dev)',
 ].join('\n')
 
 /**

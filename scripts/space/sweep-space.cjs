@@ -26,7 +26,7 @@ const getJson = async (url) => { const r = await fetch(url); return r.ok ? r.jso
   const projects = listed.filter((p) => p.visibility === 'public')
   const known = new Map()   // "space/project" -> exists and public
   const names = new Set([SPACE, spaceId])
-  // a project answers to its id and to its short name (/network/gevorg-grigoryan is network-gevorg-grigoryan)
+  // a project answers to its id and to its short name (/network/sample-person is network-sample-person)
   for (const p of listed) { known.set(p.id, p.visibility === 'public'); if (p.slug) known.set(p.slug, p.visibility === 'public') }
 
   // where a path lands: { ok, why }

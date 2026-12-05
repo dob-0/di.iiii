@@ -840,7 +840,7 @@ export default function RawEditor({
             // Depth 1 IS the root ([null]) — the old `> 0` guard was always
             // true, so Back at root navigated to stack index -1 and rendered
             // a false-empty canvas that read as total data loss on a phone
-            // (the document was intact all along; measured on the S24).
+            // (the document was intact all along; measured on the phone).
             if (scopeDepthRef.current > 1) {
                 navigateUpRef.current()
                 window.history.pushState({ rawScope: true }, '')

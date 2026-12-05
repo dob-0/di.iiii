@@ -230,7 +230,7 @@
     overflow-y: auto;
     /* The graph surface behind the palette claims touch-action: none; the
        list is its own scroller, so it must SAY pan-y or a fingertip can't
-       scroll the results while the phone keyboard is up (S24 audit). */
+       scroll the results while the phone keyboard is up (phone audit). */
     touch-action: pan-y;
 }
 
@@ -5183,7 +5183,7 @@
 }
 
 /* The view owns its gestures. R3F writes an inline touch-action: auto on
-   the canvas element itself (measured on the S24, 2026-08-20 — a class
+   the canvas element itself (measured on the phone, 2026-08-20 — a class
    rule loses to it, hence !important), while its wrapper div carries an
    inline none. Effective touch-action is the intersection down the
    ancestor chain, so browser pan/zoom is already blocked; this rule makes

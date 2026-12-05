@@ -12,8 +12,8 @@
  *       [--suffix oldhall-0929] [--id <the copy's own version id, ≤ 48 chars>] [--siblings <file>] [--dry-run]
  *   node scripts/rigbuild/copy-version.mjs … --undo --to moxir-hall-minimal-oldhall-0929   # delete the copy (only it)
  *   node scripts/rigbuild/copy-version.mjs --api https://dev.diiii.xyz/serverXR --token-file <dev token> \
- *       --from-api http://<ponyo>:4100/serverXR --from-token-file <a DUMMY token file, never the dev key> \
- *       --space moxir --from moxir-hall-known-full --to moxir-hall-known-full --label "PONYO 10-04"
+ *       --from-api http://<show-laptop>:4100/serverXR --from-token-file <a DUMMY token file, never the dev key> \
+ *       --space moxir --from moxir-hall-known-full --to moxir-hall-known-full --label "SHOW-LAPTOP 10-04"
  *       # from ANOTHER install: read there, written here
  *   node scripts/rigbuild/copy-version.mjs … --adopt --from moxir-hall-minimal --to moxir-hall-minimal-oldhall-0929 \
  *       --label "old hall 09-29" [--suffix oldhall-0929] [--siblings <file>] [--dry-run]   # give an existing copy its mark back
@@ -337,7 +337,7 @@ const main = async () => {
     const suffix = String(args.suffix || defaultSuffix(label)) || die('empty suffix')
     const siblings = readSiblings(args.siblings)
     const dry = Boolean(args['dry-run'])
-    // --from-api: the source lives on ANOTHER install (PONYO's room into dev's space, 2026-10-04).
+    // --from-api: the source lives on ANOTHER install (SHOW-LAPTOP's room into dev's space, 2026-10-04).
     // Only read there — meta, document, asset bytes; everything written goes to --api. It takes its
     // OWN token file, never --token-file's: that is the target's key, and it would travel to the
     // other install (over plain http on a tailnet) with every read. A local install with auth off

@@ -56,7 +56,7 @@ function PropertyField({ field, value, onChange, assetOptions = [], onPickAssetF
     }
     if (field.type === 'color') {
         // The port's real default, not white: an unset Colour on a blue cube
-        // showed a white swatch while the cube stood there blue (S24 audit).
+        // showed a white swatch while the cube stood there blue (phone audit).
         return <input type="color" value={value || field.default || '#ffffff'} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
     }
     if (field.type === 'checkbox') {

@@ -54,7 +54,7 @@ const TIER_TIMEOUT_MS = 3000
 const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F‪-‮⁦-⁩]/g
 const cleanText = (value, max) => String(value ?? '').replace(/\r\n?/g, '\n').replace(CONTROL, '').trim().slice(0, max)
 const isPlainObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
-// A machine is known by the first word of its name ("studio-mac.local" and "Studio-Mac.lan" are one machine); an IP address has no words to cut.
+// A machine is known by the first word of its name ("studio-laptop.local" and "Studio-laptop.lan" are one machine); an IP address has no words to cut.
 const IPV4_RE = /^\d{1,3}(\.\d{1,3}){3}$/
 const machineName = (host) => (IPV4_RE.test(host) ? host : host.split('.')[0])
 
@@ -109,7 +109,7 @@ function createReportStore({ now = () => Date.now() } = {}) {
 
   /**
    * Returns { ok: true } or { error, status }. `subject` is who sent it: a machine is keyed by its
-   * sender and name, so two people may each have an `aylmo`, and one subject holds at
+   * sender and name, so two people may each have an `main-desk`, and one subject holds at
    * most MAX_HOSTS_PER_SUBJECT hosts. `ledger` says the sender may bring ledger asks.
    */
   function put(body, { subject = null, ledger = false } = {}) {
@@ -518,7 +518,7 @@ function createHub({
       }
     }
     // nodes and lines in one fixed order (kind, then name): the page lays them out in list order, and the machine it was
-    // opened on must not come first (11-24: same 71 nodes on aylmo and studio-mac, drawn in different places)
+    // opened on must not come first (11-24: same 71 nodes on main-desk and studio-laptop, drawn in different places)
     const kindRank = (k) => { const i = MAP_KIND_ORDER.indexOf(k); return i === -1 ? MAP_KIND_ORDER.length : i }
     const sortedNodes = [...nodes.values()].sort((a, b) => kindRank(a.kind) - kindRank(b.kind) || a.id.localeCompare(b.id))
     const edgeKey = (e) => `${e.from}\n${e.to}\n${e.kind}`

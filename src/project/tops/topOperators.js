@@ -133,7 +133,7 @@ void main() {
     vec3 before = texture2D(history, uv).rgb;
     // Take away what changed EVERYWHERE — a webcam re-exposing, or the
     // projector's own light filling the room it films. Without it, every
-    // exposure step lit most of the wall at asuz.
+    // exposure step lit most of the wall at team-laptop.
     float s = p_compensate > 0.5 ? shift : 0.0;
     vec3 d = p_colour > 0.5 ? abs(now - before - vec3(s)) : vec3(abs(luma(now) - luma(before) - s));
     gl_FragColor = vec4(d, 1.0);
