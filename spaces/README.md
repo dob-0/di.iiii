@@ -29,6 +29,17 @@ A space is declared in the repo that is master for it.
 | `beyond-form` | `dob-0/beyond_form` | 1 |
 | `platform-recordar` | `dob-0/platform_recordar` | 1 |
 
+## Only public spaces live here
+
+This repo is public, so a folder here is published to anyone. Only a space whose
+door is public belongs in it: a declaration with `"isPublic": true`, or a folder
+named in `layers.test.mjs` with the reason it is public. A private space (a
+client's job, a camp, someone else's work) keeps its snapshot in the studio's
+private layer, never here; `layers.test.mjs` fails on any other folder. Inside a
+public space the same goes for words: no venue, production, partner, client or
+studio machine name in a tool, test or template (the layer guard,
+`scripts/check-layers.mjs`, reads every changed line).
+
 **Four of the six declared here — `algovrithm`, `azd`, `open`, `wcc` — have an
 empty `projects` list**, which the engine reads as a space-only declaration
 (v6): it reconciles the space and touches no content. Their pages belong to
