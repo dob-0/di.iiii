@@ -4,66 +4,141 @@
 // is decided in tabs.js; this file only wires it to Electron. Every tab's page
 // has the same webPreferences as the plain window (main.js), and the policy of
 // main.js (allow-list, permissions, navigation guard) applies to every
-// webContents the app creates.
+// webContents the app creates. The app may hold several of these windows (a
+// tab moved to another screen); main.js keeps the list, the quit guard
+// (quitGuard.js) and the remembered tabs (session.js).
+//
+// Modes of the toolbar (drawn in src/chrome/):
+// - shown: the 64 px bar, the page under it;
+// - folded (Ctrl+Shift+B): a 3 px line, the page under it;
+// - full screen (F11): no bar and no line; the page fills the screen;
+// - revealed: folded or full screen, the pointer at the top edge (or Ctrl+L)
+//   brings the bar back OVER the page (the page does not move) until the
+//   pointer leaves it;
+// - a drawn list open ("N more", a tab's menu): the toolbar's view covers the
+//   window, see-through outside the list, the page does not move;
+// - show mode (--show): full screen, no bar, no reveal, locked.
 
-const { createTabs, addressFromInput, keyAction } = require('./tabs')
+const { createTabs, addressFromInput, keyAction, showAllows } = require('./tabs')
 const { isAllowedUrl, canOpenExternal } = require('./policy')
 const { createCrashRetry, CRASH_DELAYS_MS } = require('./crashRetry')
+const { stepZoom, zoomLabel } = require('./zoom')
+const { QUIT_AGAIN_MS } = require('./quitGuard')
 
 const BAR_HEIGHT = 64
 const FOLDED_HEIGHT = 3
+// Full screen: the see-through strip at the top edge that the pointer touches.
+const EDGE_HEIGHT = 2
+// Show mode: the band of the short hint after a refused key.
+const HINT_HEIGHT = 48
+const HINT_MS = 3000
+// A held Esc (as in Chrome's "press and hold Esc") leaves full screen.
+const ESC_HOLD_MS = 1000
 const PAGE_PREFERENCES = Object.freeze({ contextIsolation: true, sandbox: true, nodeIntegration: false })
-// A second quit or close within this time quits even with the desk locked.
-const QUIT_AGAIN_MS = 2000
 // The world the app reads a copy's page tag in: not the page's own scripts' world.
 const READ_WORLD = 1001
 const READ_MODE = "(() => { const chip = document.querySelector('.tree-chip[data-mode]'); return chip ? String(chip.dataset.mode) : '' })()"
 
-const createDiWindow = ({ electron, target, toolbarUrl, preload, openExternalGate, showOffline, confirmQuit = null, crashDelays = CRASH_DELAYS_MS, isMac = process.platform === 'darwin', onClosed = () => {} }) => {
-    const { BaseWindow, WebContentsView, Menu, ipcMain, app } = electron
+const createDiWindow = ({
+    electron, target, toolbarUrl, preload, openExternalGate, showOffline, guard,
+    zoomStore = null, crashDelays = CRASH_DELAYS_MS, isMac = process.platform === 'darwin',
+    start = {}, screensOf = () => [], displayOf = () => null,
+    onMoveTab = () => {}, onChange = () => {}, onClosing = () => {}, onClosed = () => {}
+}) => {
+    const { BaseWindow, WebContentsView, ipcMain } = electron
     const model = createTabs({ mainOrigin: target.origin, homeUrl: target.url })
     const views = new Map()
+    const unwires = new Map()
+    // restored tabs load when first opened (the live desk holds ~255 MB)
+    const pending = new Map()
     let focusAddress = false
     // A page in HTML full screen (an output, the stage) fills the window: no toolbar.
     let fullScreenId = null
+    let appFull = false
+    let revealed = false
+    let overlay = false
+    let show = Boolean(start.show)
+    let hint = null
+    let hintTimer = null
+    let escDownAt = null
 
+    const bounds = start.bounds || { width: 1440, height: 900 }
     const win = new BaseWindow({
-        width: 1440,
-        height: 900,
+        ...bounds,
         minWidth: 480,
         minHeight: 360,
         title: 'di.iiii',
         backgroundColor: '#000000',
-        // Headless as drawn: no File Edit View row over the toolbar. The menu
-        // stays for its keys and shows for a moment with Alt (Linux, Windows).
-        autoHideMenuBar: true,
+        // Headless as drawn: never a File Edit View row, not even with Alt
+        // (owner, 2026-12-05: "soooo ugly never done like this things again").
+        // The menu stays for its keys, which the window takes first anyway.
+        autoHideMenuBar: false,
         show: false
     })
     if (typeof win.setMenuBarVisibility === 'function') win.setMenuBarVisibility(false)
+    // the size asked for, exactly (measured on X11: a new window came 3 px taller)
+    if (start.bounds && Number.isFinite(start.bounds.x)) win.setBounds(start.bounds)
+    if (start.maximized) win.maximize()
+    // what main.js holds of this window; filled in at the end
+    const api = { win }
 
     const toolbar = new WebContentsView({
         webPreferences: { ...PAGE_PREFERENCES, preload }
     })
-    toolbar.setBackgroundColor('#000000')
+    // see-through: outside the drawn bar and lists the page shows (reveal, lists)
+    toolbar.setBackgroundColor('#00000000')
     win.contentView.addChildView(toolbar)
+
+    const activeView = () => views.get(model.activeId())
+    const htmlFull = () => fullScreenId !== null && fullScreenId === model.activeId()
+    const collapsed = () => show || appFull || model.isFolded()
+    // The open tab's zoom: the site's, as kept (getZoomFactor lags a set by a moment: measured).
+    const zoomNow = () => {
+        const tab = model.get(model.activeId())
+        if (zoomStore && tab) return zoomStore.get(tab.url)
+        const view = activeView()
+        return view && !view.webContents.isDestroyed() ? view.webContents.getZoomFactor() : 1
+    }
 
     const send = () => {
         if (toolbar.webContents.isDestroyed()) return
-        toolbar.webContents.send('di-bar-state', { ...model.view(), focusAddress })
+        toolbar.webContents.send('di-bar-state', {
+            ...model.view(),
+            focusAddress,
+            mode: { folded: model.isFolded(), fullScreen: appFull, revealed: revealed && collapsed(), show, hint },
+            zoom: zoomLabel(zoomNow()),
+            tabCount: model.count(),
+            screens: screensOf(api)
+        })
         focusAddress = false
     }
 
+    const raiseToolbar = () => {
+        const kids = win.contentView.children
+        if (kids[kids.length - 1] !== toolbar) win.contentView.addChildView(toolbar)
+    }
+
     const layout = () => {
+        if (win.isDestroyed()) return
         const { width, height } = win.getContentBounds()
-        const full = fullScreenId !== null && fullScreenId === model.activeId()
-        const top = full ? 0 : model.isFolded() ? FOLDED_HEIGHT : BAR_HEIGHT
-        toolbar.setVisible(!full)
-        toolbar.setBounds({ x: 0, y: 0, width, height: Math.max(top, 1) })
+        const pageTop = htmlFull() || appFull || show ? 0 : model.isFolded() ? FOLDED_HEIGHT : BAR_HEIGHT
+        let barHeight
+        if (htmlFull()) barHeight = 0
+        // show mode: a see-through edge that does nothing, or the hint's band
+        else if (show) barHeight = hint ? HINT_HEIGHT : EDGE_HEIGHT
+        else if (overlay) barHeight = height
+        else if (collapsed() && revealed) barHeight = BAR_HEIGHT
+        else if (appFull) barHeight = EDGE_HEIGHT
+        else if (model.isFolded()) barHeight = FOLDED_HEIGHT
+        else barHeight = BAR_HEIGHT
+        toolbar.setVisible(barHeight > 0)
+        toolbar.setBounds({ x: 0, y: 0, width, height: Math.max(barHeight, 1) })
         for (const [id, view] of views) {
             const open = id === model.activeId()
             view.setVisible(open)
-            if (open) view.setBounds({ x: 0, y: top, width, height: Math.max(0, height - top) })
+            if (open) view.setBounds({ x: 0, y: pageTop, width, height: Math.max(0, height - pageTop) })
         }
+        raiseToolbar()
     }
 
     const historyOf = (contents) => ({
@@ -72,13 +147,68 @@ const createDiWindow = ({ electron, target, toolbarUrl, preload, openExternalGat
     })
 
     const focusPage = () => {
-        const view = views.get(model.activeId())
+        const view = activeView()
         if (view) view.webContents.focus()
     }
 
+    const loadPending = (id) => {
+        const view = views.get(id)
+        if (!view || !pending.has(id)) return
+        const url = pending.get(id)
+        pending.delete(id)
+        view.webContents.loadURL(url)
+    }
+
+    const setFull = (on) => {
+        if (win.isDestroyed()) return
+        appFull = Boolean(on)
+        revealed = false
+        overlay = false
+        if (win.isFullScreen() !== appFull && !htmlFull()) win.setFullScreen(appFull)
+        layout()
+        send()
+        onChange()
+    }
+
+    const setRevealed = (on) => {
+        const next = Boolean(on) && collapsed() && !show
+        if (next === revealed) return
+        revealed = next
+        layout()
+        send()
+    }
+
+    const flashHint = () => {
+        hint = 'Show mode · Ctrl+Shift+F11 leaves it'
+        clearTimeout(hintTimer)
+        hintTimer = setTimeout(() => { hint = null; layout(); send() }, HINT_MS)
+        layout()
+        send()
+    }
+
+    const applyZoom = (contents, url) => {
+        if (!zoomStore || contents.isDestroyed()) return
+        const factor = zoomStore.get(url)
+        if (Math.abs(contents.getZoomFactor() - factor) > 0.001) contents.setZoomFactor(factor)
+    }
+    const zoomBy = (direction) => {
+        const view = activeView()
+        const tab = model.get(model.activeId())
+        if (!view || !tab || view.webContents.isDestroyed()) return
+        const next = direction === 0 ? 1 : stepZoom(zoomNow(), direction)
+        view.webContents.setZoomFactor(next)
+        if (zoomStore) zoomStore.set(tab.url, next)
+        send()
+    }
+
     // An action from the toolbar, a key or the menu. The model says no for a
-    // locked live desk; then nothing happens and nothing takes focus.
+    // locked live desk, show mode for anything a stray key could do; then
+    // nothing happens and nothing takes focus.
     const run = (action, arg) => {
+        if (show && !showAllows(action)) {
+            if (action !== 'reveal' && action !== 'overlay') flashHint()
+            return
+        }
         const id = model.activeId()
         const view = views.get(id)
         const contents = view && view.webContents
@@ -89,61 +219,46 @@ const createDiWindow = ({ electron, target, toolbarUrl, preload, openExternalGat
         case 'forceReload': if (contents && model.allows('reload')) contents.reloadIgnoringCache(); break
         case 'newTab': openTab(target.url); break
         case 'closeTab': closeTab(typeof arg === 'number' ? arg : id); break
-        case 'activate': if (typeof arg === 'number' && model.activate(arg)) { layout(); send(); focusPage() } break
+        case 'activate':
+            if (typeof arg === 'number' && model.activate(arg)) { loadPending(arg); layout(); send(); focusPage(); onChange() }
+            break
         case 'unlock': if (model.unlock(id)) send(); break
         case 'unlockDesk': if (model.unlockAll()) send(); break
-        case 'toggleBar': model.setFolded(!model.isFolded()); layout(); send(); break
+        case 'toggleBar': model.setFolded(!model.isFolded()); revealed = false; layout(); send(); onChange(); break
         case 'focusAddress':
             // the live desk's address does not take focus while locked
             if (!model.allows('focusAddress')) break
-            if (model.isFolded()) { model.setFolded(false); layout() }
+            // folded or full screen: the bar comes in over the page while the address is edited
+            if (collapsed()) { revealed = true; layout() }
             focusAddress = true
             send()
             toolbar.webContents.focus()
             break
         case 'focusPage': focusPage(); break
-        case 'quit': quitByPerson(); break
+        case 'quit': guard.quitByPerson(); break
         case 'navigate': navigate(arg); break
-        case 'more': showMore(arg); break
+        case 'fullScreen': setFull(!appFull); break
+        case 'leaveFullScreen': if (appFull) setFull(false); break
+        // Esc from the toolbar when it had nothing of its own to close
+        case 'escape': if (appFull) setFull(false); break
+        case 'leaveShow':
+            if (!show) break
+            show = false
+            hint = null
+            clearTimeout(hintTimer)
+            setFull(false)
+            break
+        case 'zoomIn': zoomBy(1); break
+        case 'zoomOut': zoomBy(-1); break
+        case 'zoomReset': zoomBy(0); break
+        case 'reveal': setRevealed(arg === true); break
+        case 'overlay': overlay = arg === true; layout(); break
+        case 'moveToScreen':
+            if (arg && typeof arg.id === 'number' && views.has(arg.id) && Number.isFinite(arg.screen)) onMoveTab(api, arg.id, arg.screen)
+            break
         case 'ready': send(); break
         default: break
         }
-    }
-
-    // The locked live desk keeps the window open against one stray Ctrl+Q or
-    // click, never against the person or the system: the question's "Quit", a
-    // second try within 2 s, the menu's "Unlock the live desk", the "locked"
-    // button, or the system ending the session (letGo) all let it go.
-    let leaving = false
-    let refusedAt = -Infinity
-    let asking = false
-    const mayQuit = () => {
-        if (leaving || !model.anyLocked()) return true
-        const now = Date.now()
-        if (now - refusedAt <= QUIT_AGAIN_MS) { leaving = true; return true }
-        refusedAt = now
-        if (confirmQuit && !asking) {
-            asking = true
-            Promise.resolve(confirmQuit(win)).then((yes) => {
-                asking = false
-                if (yes) { leaving = true; app.quit() }
-            }, () => { asking = false })
-        }
-        return false
-    }
-    const letGo = () => { leaving = true }
-    // A quit the app asked for itself (Ctrl+Q, File > Quit) goes through mayQuit.
-    // Any other quit comes from outside the window: a kill signal (Electron turns
-    // SIGTERM, SIGINT and SIGHUP into a quit; process.on never sees them), a log
-    // out, the dock, the system. That one always passes.
-    let ownQuit = false
-    const quitByPerson = () => {
-        ownQuit = true
-        try { app.quit() } finally { ownQuit = false }
-    }
-    const beforeQuit = () => {
-        if (!ownQuit) { leaving = true; return true }
-        return mayQuit()
     }
 
     const navigate = (text) => {
@@ -153,6 +268,7 @@ const createDiWindow = ({ electron, target, toolbarUrl, preload, openExternalGat
         if (!url || !view) return
         if (isAllowedUrl(url, target.allowed)) {
             if (!model.allows('navigate', id)) return
+            pending.delete(id)
             view.webContents.loadURL(url)
             focusPage()
         } else if (canOpenExternal(url)) {
@@ -162,40 +278,59 @@ const createDiWindow = ({ electron, target, toolbarUrl, preload, openExternalGat
         }
     }
 
-    const showMore = (arg) => {
-        const ids = arg && Array.isArray(arg.ids) ? arg.ids.filter((id) => typeof id === 'number') : []
-        if (!ids.length) return
-        const tabs = model.view().tabs
-        const template = ids.map((id) => tabs.find((tab) => tab.id === id)).filter(Boolean).map((tab) => ({
-            label: `${tab.copy ? 'copy  ' : ''}${tab.title}`.slice(0, 80),
-            click: () => run('activate', tab.id)
-        }))
-        Menu.buildFromTemplate(template).popup({ window: win, x: Number(arg.x) || 0, y: Number(arg.y) || 0 })
+    // Esc in full screen. The di pages use Esc for their own things (98 files
+    // of src/: closing a dialog, a list, a selection, the perform windows,
+    // the Light desk), so a tap of Esc stays the page's. It leaves full
+    // screen when the person is at the bar (revealed), or when held 1 s, as in
+    // Chrome; never on the live desk (/light), never in the page's own full
+    // screen (Chromium's Esc ends that), never in show mode.
+    const escLeaves = (input) => {
+        if (!appFull || show || htmlFull() || model.isLive()) return false
+        if (revealed) return true
+        return Boolean(input.isAutoRepeat) && escDownAt !== null && Date.now() - escDownAt >= ESC_HOLD_MS
     }
-
-    const onKey = (event, input) => {
+    const onPageKey = (event, input) => {
+        if (input.key === 'Escape') {
+            if (input.type === 'keyUp') escDownAt = null
+            else if (!input.isAutoRepeat) escDownAt = Date.now()
+        }
         const action = keyAction(input, isMac)
         if (!action) return
+        if (action === 'escape') {
+            if (!escLeaves(input)) return
+            event.preventDefault()
+            escDownAt = null
+            setFull(false)
+            return
+        }
         // The key is the window's, never the page's; a refused key does nothing.
         event.preventDefault()
         run(action)
     }
+    // The toolbar's own Esc closes its list or its address edit first (toolbar.js).
+    const onBarKey = (event, input) => {
+        const action = keyAction(input, isMac)
+        if (!action || action === 'escape') return
+        event.preventDefault()
+        run(action)
+    }
 
-    const openTab = (url) => {
-        const view = new WebContentsView({ webPreferences: { ...PAGE_PREFERENCES } })
-        view.setBackgroundColor('#000000')
-        const id = model.open(url)
-        views.set(id, view)
-        win.contentView.addChildView(view)
+    // Everything a tab's page tells the window. Returned: the way to take it
+    // all off again, when the tab moves to another window.
+    const wire = (view, id) => {
         const contents = view.webContents
+        const on = []
+        const listen = (name, fn) => { contents.on(name, fn); on.push([name, fn]) }
         const update = (next) => {
             if (String(next).startsWith('di-offline:')) return
             model.navigated(id, next, historyOf(contents))
+            applyZoom(contents, next)
             send()
+            onChange()
         }
-        contents.on('did-navigate', (event, next) => update(next))
-        contents.on('did-navigate-in-page', (event, next, isMainFrame) => { if (isMainFrame) update(next) })
-        contents.on('page-title-updated', (event, title) => { model.titled(id, title); send() })
+        listen('did-navigate', (event, next) => update(next))
+        listen('did-navigate-in-page', (event, next, isMainFrame) => { if (isMainFrame) update(next) })
+        listen('page-title-updated', (event, title) => { model.titled(id, title); send(); onChange() })
         // A copy's own page tag says whether its data is the real di's or scratch.
         const readMode = () => {
             if (contents.isDestroyed() || !model.isCopy(id)) return
@@ -205,28 +340,35 @@ const createDiWindow = ({ electron, target, toolbarUrl, preload, openExternalGat
         const crash = createCrashRetry({ delays: crashDelays })
         let crashTimer = null
         let crashedOut = false
-        contents.on('did-finish-load', () => {
+        listen('did-finish-load', () => {
             if (String(contents.getURL()).startsWith('di-offline:')) return
             crash.loaded()
             readMode()
             // the tag is drawn by the page's script after the load
             setTimeout(readMode, 1500)
         })
-        contents.on('did-start-navigation', (details) => {
+        listen('did-start-navigation', (details) => {
             // A person's Try again (or a new address) after the offline page: a fresh count.
             if (crashedOut && details.isMainFrame && !String(details.url).startsWith('di-offline:')) { crashedOut = false; crash.reset() }
         })
-        contents.on('did-fail-load', (event, code, description, failed, isMainFrame) => {
+        listen('did-fail-load', (event, code, description, failed, isMainFrame) => {
             // -3 is a load that was cancelled by a newer one.
             if (isMainFrame && code !== -3) showOffline(contents, isAllowedUrl(failed, target.allowed) ? failed : target.url, code)
         })
-        contents.on('before-input-event', onKey)
-        contents.on('enter-html-full-screen', () => { fullScreenId = id; if (!win.isFullScreen()) win.setFullScreen(true); layout() })
-        contents.on('leave-html-full-screen', () => { if (fullScreenId === id) fullScreenId = null; if (win.isFullScreen()) win.setFullScreen(false); layout() })
+        listen('before-input-event', onPageKey)
+        // Ctrl+wheel (and a pinch) on a page that does not use it itself
+        listen('zoom-changed', (event, direction) => run(direction === 'in' ? 'zoomIn' : 'zoomOut'))
+        listen('enter-html-full-screen', () => { fullScreenId = id; revealed = false; overlay = false; if (!win.isFullScreen()) win.setFullScreen(true); layout() })
+        listen('leave-html-full-screen', () => {
+            if (fullScreenId === id) fullScreenId = null
+            // the window stays full screen when the person had it so (F11, show mode)
+            if (win.isFullScreen() && !appFull && !show) win.setFullScreen(false)
+            layout()
+        })
         // A crashed page comes back by itself, the locked desk too (it cannot be
         // reloaded by hand), at most 3 times with backoff (crashRetry.js); then
         // the offline page with "Try again". Never a reload loop of the live desk.
-        contents.on('render-process-gone', (event, details) => {
+        listen('render-process-gone', (event, details) => {
             if (details.reason === 'clean-exit' || contents.isDestroyed()) return
             if (fullScreenId === id) { fullScreenId = null; layout() }
             clearTimeout(crashTimer)
@@ -239,10 +381,68 @@ const createDiWindow = ({ electron, target, toolbarUrl, preload, openExternalGat
             }
             crashTimer = setTimeout(() => { if (!contents.isDestroyed()) contents.reload() }, next.reload)
         })
-        contents.once('destroyed', () => clearTimeout(crashTimer))
-        contents.loadURL(url)
+        const stop = () => clearTimeout(crashTimer)
+        contents.once('destroyed', stop)
+        return () => {
+            stop()
+            if (contents.isDestroyed()) return
+            contents.removeListener('destroyed', stop)
+            for (const [name, fn] of on) contents.removeListener(name, fn)
+        }
+    }
+
+    const addView = (view, id) => {
+        views.set(id, view)
+        win.contentView.addChildView(view)
+        unwires.set(id, wire(view, id))
+    }
+
+    const openTab = (url, { activate = true, title = '', load = true } = {}) => {
+        const view = new WebContentsView({ webPreferences: { ...PAGE_PREFERENCES } })
+        view.setBackgroundColor('#000000')
+        const id = model.open(url, { activate })
+        if (title) model.titled(id, title)
+        addView(view, id)
+        if (!load) pending.set(id, url)
+        else view.webContents.loadURL(url)
         layout()
         send()
+        onChange()
+        return id
+    }
+
+    // Move to screen: the tab leaves this window with its page (no reload)...
+    const release = (id) => {
+        const view = views.get(id)
+        if (!view) return null
+        const tab = model.get(id)
+        const url = pending.get(id) || null
+        pending.delete(id)
+        const unwire = unwires.get(id)
+        if (unwire) unwire()
+        unwires.delete(id)
+        views.delete(id)
+        if (fullScreenId === id) fullScreenId = null
+        model.remove(id)
+        win.contentView.removeChildView(view)
+        if (model.count() === 0) {
+            closeForGood()
+        } else {
+            layout()
+            send()
+            onChange()
+        }
+        return { view, tab, pendingUrl: url }
+    }
+    // ...and comes into this one, open.
+    const adopt = ({ view, tab, pendingUrl = null }) => {
+        const id = model.adopt(tab)
+        addView(view, id)
+        if (pendingUrl) view.webContents.loadURL(pendingUrl)
+        applyZoom(view.webContents, tab.url)
+        layout()
+        send()
+        onChange()
         return id
     }
 
@@ -251,6 +451,10 @@ const createDiWindow = ({ electron, target, toolbarUrl, preload, openExternalGat
         if (!view) return
         const next = model.close(id)
         if (next === false) return
+        const unwire = unwires.get(id)
+        if (unwire) unwire()
+        unwires.delete(id)
+        pending.delete(id)
         views.delete(id)
         win.contentView.removeChildView(view)
         view.webContents.close()
@@ -258,9 +462,11 @@ const createDiWindow = ({ electron, target, toolbarUrl, preload, openExternalGat
             win.close()
             return
         }
+        loadPending(next)
         layout()
         send()
         focusPage()
+        onChange()
     }
 
     const onBar = (event, message) => {
@@ -271,7 +477,9 @@ const createDiWindow = ({ electron, target, toolbarUrl, preload, openExternalGat
         run(message.action, message.arg)
     }
     ipcMain.on('di-bar', onBar)
-    toolbar.webContents.on('before-input-event', onKey)
+    toolbar.webContents.on('before-input-event', onBarKey)
+    // The toolbar never zooms: zoom keys act on the open tab (onBarKey).
+    toolbar.webContents.setVisualZoomLevelLimits(1, 1).catch(() => {})
     // The toolbar never leaves its own page and opens nothing.
     toolbar.webContents.on('will-navigate', (event) => event.preventDefault())
     toolbar.webContents.on('will-redirect', (event) => event.preventDefault())
@@ -284,27 +492,90 @@ const createDiWindow = ({ electron, target, toolbarUrl, preload, openExternalGat
     toolbar.webContents.on('did-finish-load', () => { toolbarRetries = 0; send() })
     toolbar.webContents.loadURL(toolbarUrl)
 
-    // A locked live desk keeps the window open against one stray click (mayQuit).
-    win.on('close', (event) => { if (!mayQuit()) event.preventDefault() })
+    // A locked live desk or a show screen keeps the window open against one
+    // stray click (quitGuard.js). A window emptied by a move closes for good.
+    let forGood = false
+    const closeForGood = () => { forGood = true; if (!win.isDestroyed()) win.close() }
+    const locked = () => show || model.anyLocked()
+    win.on('close', (event) => {
+        if (!forGood && !guard.mayClose(locked(), win, show ? 'show' : 'desk', closeForGood)) {
+            event.preventDefault()
+            return
+        }
+        onClosing(api)
+    })
     // Windows: the session ends (log off, restart): the desk lets go.
-    win.on('query-session-end', letGo)
-    win.on('session-end', letGo)
-    win.on('resize', layout)
+    win.on('query-session-end', () => guard.letGo())
+    win.on('session-end', () => guard.letGo())
+    win.on('resize', () => { layout(); onChange() })
+    win.on('move', () => onChange())
+    // The system or the window manager left full screen (not the page's own).
+    win.on('leave-full-screen', () => {
+        if (appFull && fullScreenId === null && !show) { appFull = false; revealed = false; layout(); send(); onChange() }
+    })
     win.on('closed', () => {
         ipcMain.removeListener('di-bar', onBar)
+        clearTimeout(hintTimer)
+        for (const unwire of unwires.values()) unwire()
         for (const view of views.values()) if (!view.webContents.isDestroyed()) view.webContents.close()
         if (!toolbar.webContents.isDestroyed()) toolbar.webContents.close()
         views.clear()
-        onClosed()
+        onClosed(api)
     })
 
-    openTab(target.url)
-    const show = () => { if (!win.isDestroyed() && !win.isVisible()) { layout(); win.show() } }
-    toolbar.webContents.once('did-finish-load', show)
+    if (start.folded) model.setFolded(true)
+    if (start.adopt) {
+        adopt(start.adopt)
+    } else {
+        const tabs = Array.isArray(start.tabs) && start.tabs.length ? start.tabs : [{ url: target.url }]
+        const active = Number.isInteger(start.active) && start.active >= 0 && start.active < tabs.length ? start.active : 0
+        tabs.forEach((tab, i) => openTab(tab.url, { activate: i === active, title: tab.title || '', load: i === active }))
+    }
+    let shown = false
+    const showNow = () => {
+        if (shown || win.isDestroyed()) return
+        shown = true
+        layout()
+        win.show()
+        if (start.fullScreen || show) setFull(true)
+    }
+    toolbar.webContents.once('did-finish-load', showNow)
     // the window appears even when the toolbar is slow or fails
-    setTimeout(show, 5000)
+    setTimeout(showNow, 5000)
 
-    return { win, toolbar: toolbar.webContents, run, openTab, model, beforeQuit, letGo, anyLocked: () => model.anyLocked(), focus: () => { if (win.isMinimized()) win.restore(); win.focus() } }
+    // What session.js keeps of this window.
+    const snapshot = () => {
+        const normal = typeof win.getNormalBounds === 'function' && (win.isFullScreen() || win.isMaximized()) ? win.getNormalBounds() : win.getBounds()
+        const display = displayOf(normal)
+        const ids = model.ids()
+        return {
+            bounds: normal,
+            display: display ? { id: display.id, label: display.label || '', bounds: display.bounds } : null,
+            maximized: win.isMaximized(),
+            fullScreen: appFull,
+            folded: model.isFolded(),
+            tabs: ids.map((id) => { const t = model.get(id); return { url: t.url, title: t.title } }),
+            active: Math.max(0, ids.indexOf(model.activeId()))
+        }
+    }
+
+    Object.assign(api, {
+        toolbar: toolbar.webContents,
+        run,
+        openTab,
+        release,
+        adopt,
+        model,
+        snapshot,
+        owns: (contents) => [...views.values()].some((v) => v.webContents === contents) || contents === toolbar.webContents,
+        isShow: () => show,
+        isFullScreen: () => appFull,
+        anyLocked: () => locked(),
+        resend: send,
+        closeForGood,
+        focus: () => { if (win.isMinimized()) win.restore(); win.focus() }
+    })
+    return api
 }
 
-module.exports = { createDiWindow, BAR_HEIGHT, FOLDED_HEIGHT, PAGE_PREFERENCES, QUIT_AGAIN_MS }
+module.exports = { createDiWindow, BAR_HEIGHT, FOLDED_HEIGHT, EDGE_HEIGHT, HINT_HEIGHT, ESC_HOLD_MS, PAGE_PREFERENCES, QUIT_AGAIN_MS }

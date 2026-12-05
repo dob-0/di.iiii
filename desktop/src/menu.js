@@ -7,6 +7,8 @@ const FORGET_MEDIA_LABEL = 'Forget camera and microphone answers'
 // the plain window's, as before.
 const SHOW_TOOLBAR_LABEL = 'Show the toolbar'
 const UNLOCK_LABEL = 'Unlock the live desk'
+const FULL_SCREEN_LABEL = 'Full screen'
+const LEAVE_SHOW_LABEL = 'Leave show mode'
 const buildMenuTemplate = ({ isMac, onForgetMedia, actions = null }) => {
     const act = (name) => () => actions && actions(name)
     return [
@@ -31,24 +33,32 @@ const buildMenuTemplate = ({ isMac, onForgetMedia, actions = null }) => {
         { role: 'editMenu' },
         {
             label: 'View',
-            submenu: [
-                ...(actions
-                    ? [
-                        { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: act('reload') },
-                        { label: 'Force reload', accelerator: 'CmdOrCtrl+Shift+R', click: act('forceReload') },
-                        { label: SHOW_TOOLBAR_LABEL, accelerator: 'CmdOrCtrl+Shift+B', click: act('toggleBar') },
-                        { label: 'Address', accelerator: 'CmdOrCtrl+L', click: act('focusAddress') },
-                        { type: 'separator' },
-                        { label: UNLOCK_LABEL, click: act('unlockDesk') }
-                    ]
-                    : [{ role: 'reload' }, { role: 'forceReload' }]),
-                { type: 'separator' },
-                { role: 'resetZoom' },
-                { role: 'zoomIn' },
-                { role: 'zoomOut' },
-                { type: 'separator' },
-                { role: 'togglefullscreen' }
-            ]
+            submenu: actions
+                ? [
+                    { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: act('reload') },
+                    { label: 'Force reload', accelerator: 'CmdOrCtrl+Shift+R', click: act('forceReload') },
+                    { label: SHOW_TOOLBAR_LABEL, accelerator: 'CmdOrCtrl+Shift+B', click: act('toggleBar') },
+                    { label: 'Address', accelerator: 'CmdOrCtrl+L', click: act('focusAddress') },
+                    { type: 'separator' },
+                    // zoom of the open tab, never of the toolbar; remembered per site
+                    { label: 'Actual size', accelerator: 'CmdOrCtrl+0', click: act('zoomReset') },
+                    { label: 'Zoom in', accelerator: 'CmdOrCtrl+=', click: act('zoomIn') },
+                    { label: 'Zoom out', accelerator: 'CmdOrCtrl+-', click: act('zoomOut') },
+                    { type: 'separator' },
+                    { label: FULL_SCREEN_LABEL, accelerator: isMac ? 'Ctrl+Cmd+F' : 'F11', click: act('fullScreen') },
+                    { label: LEAVE_SHOW_LABEL, accelerator: 'CmdOrCtrl+Shift+F11', click: act('leaveShow') },
+                    { label: UNLOCK_LABEL, click: act('unlockDesk') }
+                ]
+                : [
+                    { role: 'reload' },
+                    { role: 'forceReload' },
+                    { type: 'separator' },
+                    { role: 'resetZoom' },
+                    { role: 'zoomIn' },
+                    { role: 'zoomOut' },
+                    { type: 'separator' },
+                    { role: 'togglefullscreen' }
+                ]
         },
         {
             label: 'Go',
@@ -73,4 +83,4 @@ const mediaDialogDetail = (isMac) => {
     return `Your answer is remembered for this address. To be asked again: ${menu.label} > ${FORGET_MEDIA_LABEL}.`
 }
 
-module.exports = { buildMenuTemplate, mediaDialogDetail, FORGET_MEDIA_LABEL, SHOW_TOOLBAR_LABEL, UNLOCK_LABEL }
+module.exports = { buildMenuTemplate, mediaDialogDetail, FORGET_MEDIA_LABEL, SHOW_TOOLBAR_LABEL, UNLOCK_LABEL, FULL_SCREEN_LABEL, LEAVE_SHOW_LABEL }

@@ -4,7 +4,7 @@ const path = require('node:path')
 const fs = require('node:fs')
 const electron = require('electron')
 const { app, BrowserWindow, Menu, session, shell, desktopCapturer, dialog, protocol, powerMonitor } = electron
-const { resolveTarget, resolveCdpPort, refuseCdp, resolvePlain } = require('./policy')
+const { resolveTarget, resolveCdpPort, refuseCdp, resolvePlain, resolveShow, resolveFresh, isAllowedUrl } = require('./policy')
 const { createPermissionHandlers, createDisplayMediaHandler, attachNavigationGuards, createExternalGate } = require('./handlers')
 const { buildMenuTemplate, mediaDialogDetail } = require('./menu')
 const { createMediaStore } = require('./mediaStore')
@@ -12,6 +12,10 @@ const { SCHEME: OFFLINE_SCHEME, offlineUrl, serveOffline } = require('./offlineP
 const { SCHEME: APP_SCHEME, TOOLBAR_URL, serveApp } = require('./appProtocol')
 const { createDiWindow } = require('./diWindow')
 const { crashDelaysFrom } = require('./crashRetry')
+const { createQuitGuard } = require('./quitGuard')
+const { createZoomStore } = require('./zoom')
+const { readSession, createSessionKeeper } = require('./session')
+const { describeScreens, findScreen, placeWindow, centreOn } = require('./screens')
 
 const argv = process.argv.slice(app.isPackaged ? 1 : 2)
 const target = resolveTarget(argv, process.env)
@@ -19,6 +23,9 @@ const cdp = resolveCdpPort(process.env)
 // --plain (or DI_DESKTOP_PLAIN=1): the window as it was before the toolbar,
 // one page and no tabs. Default: the di window with the toolbar.
 const plain = resolvePlain(argv, process.env)
+// --show [--screen <name or number>]: show mode (policy.js); --fresh: not the tabs of last time.
+const showMode = resolveShow(argv, process.env)
+const fresh = resolveFresh(argv, process.env)
 
 const fail = (message) => {
     process.stderr.write(`di.iiii: ${message}\n`)
@@ -44,6 +51,8 @@ if (cdpRefusal) {
     fail(target.error)
 } else if (cdp && cdp.error) {
     fail(cdp.error)
+} else if (showMode.error) {
+    fail(showMode.error)
 } else {
     // One profile per channel: prod, dev, local and each custom address keep
     // their own sign-ins and storage.
@@ -67,9 +76,11 @@ if (cdpRefusal) {
         app.quit()
     } else {
         let mainWindow = null
-        let diWindow = null
+        // The di windows: the first one, and one more for each screen a tab was moved to.
+        const diWindows = []
+        const firstDi = () => diWindows[0] || null
         app.on('second-instance', () => {
-            if (diWindow) return diWindow.focus()
+            if (firstDi()) return firstDi().focus()
             if (!mainWindow) return
             if (mainWindow.isMinimized()) mainWindow.restore()
             mainWindow.focus()
@@ -78,44 +89,56 @@ if (cdpRefusal) {
         // Every webContents gets the guard: the plain window, each tab, the toolbar.
         // In the di window a di address opened as a new window becomes a tab.
         app.on('web-contents-created', (event, contents) => {
-            attachNavigationGuards(contents, { allowed: target.allowed, openExternal, openTab: plain ? null : (url) => diWindow && diWindow.openTab(url) })
+            const openTab = (url) => {
+                const owner = diWindows.find((w) => w.owns(contents)) || firstDi()
+                if (owner) owner.openTab(url)
+            }
+            attachNavigationGuards(contents, { allowed: target.allowed, openExternal, openTab: plain ? null : openTab })
         })
 
         const showOffline = (win, code) => {
             win.loadURL(offlineUrl(target.url, code))
         }
 
-        // A live desk that is locked keeps the app open against one stray Ctrl+Q;
-        // a second within 2 s, or "Quit" in the question, quits. A quit from
-        // outside (kill signal, log out, shut down) always passes (diWindow.js).
-        app.on('before-quit', (event) => {
-            if (diWindow && !diWindow.beforeQuit()) event.preventDefault()
-        })
-        const endNow = () => {
-            if (diWindow) diWindow.letGo()
-            app.quit()
-        }
-
-        // The question when a quit or close meets the locked desk. A test double:
-        // DI_DESKTOP_CONFIRM_ANSWER=keep|quit answers it (and DI_DESKTOP_CONFIRM_LOG
-        // records it) without a dialog.
-        const confirmQuit = async (win) => {
+        // A live desk that is locked, or a show screen, keeps the app open
+        // against one stray Ctrl+Q; a second within 2 s, or "Quit" in the
+        // question, quits. A quit from outside (kill signal, log out, shut
+        // down) always passes (quitGuard.js).
+        // The question when a quit or close meets the locked desk or a show
+        // screen. A test double: DI_DESKTOP_CONFIRM_ANSWER=keep|quit answers it
+        // (and DI_DESKTOP_CONFIRM_LOG records it) without a dialog.
+        const confirmQuit = async (win, reason) => {
             const canned = process.env.DI_DESKTOP_CONFIRM_ANSWER
             if (canned === 'keep' || canned === 'quit') {
-                if (process.env.DI_DESKTOP_CONFIRM_LOG) fs.appendFileSync(process.env.DI_DESKTOP_CONFIRM_LOG, `quit-locked ${canned}\n`)
+                if (process.env.DI_DESKTOP_CONFIRM_LOG) fs.appendFileSync(process.env.DI_DESKTOP_CONFIRM_LOG, `quit-${reason === 'show' ? 'show' : 'locked'} ${canned}\n`)
                 return canned === 'quit'
             }
             const { response } = await dialog.showMessageBox(win, {
                 type: 'question',
                 title: 'di.iiii',
-                message: 'The live desk is locked.',
-                detail: 'Quit anyway? The Light desk closes with di.iiii.',
+                message: reason === 'show' ? 'This is a show screen.' : 'The live desk is locked.',
+                detail: reason === 'show' ? 'Quit anyway? The show screen closes with di.iiii.' : 'Quit anyway? The Light desk closes with di.iiii.',
                 buttons: ['Keep it open', 'Quit'],
                 cancelId: 0,
                 defaultId: 0
             })
             return response === 1
         }
+        const guard = createQuitGuard({ app, confirmQuit })
+        const lockedWindow = () => diWindows.find((w) => w.anyLocked()) || null
+        app.on('before-quit', (event) => {
+            const held = lockedWindow()
+            if (!guard.beforeQuit(Boolean(held), held && held.win, held && held.isShow() ? 'show' : 'desk')) {
+                event.preventDefault()
+                return
+            }
+            if (keeper) keeper.final()
+        })
+        const endNow = () => {
+            guard.letGo()
+            app.quit()
+        }
+        let keeper = null
 
         const chooseSource = async (sources) => {
             const shown = sources.slice(0, 8)
@@ -144,6 +167,129 @@ if (cdpRefusal) {
                 defaultId: 1
             })
             return response === 0
+        }
+
+        // The screens, from Electron's screen API. A test double (an unpacked
+        // app only): DI_DESKTOP_TEST_SCREENS='[{"id":1,"label":"","bounds":{...}}]'
+        // stands for several screens on a test display that has one.
+        const testScreens = (() => {
+            if (app.isPackaged || !process.env.DI_DESKTOP_TEST_SCREENS) return null
+            try {
+                const list = JSON.parse(process.env.DI_DESKTOP_TEST_SCREENS)
+                return Array.isArray(list) && list.length ? list.map((d) => ({ scaleFactor: 1, rotation: 0, workArea: d.bounds, ...d })) : null
+            } catch { return null }
+        })()
+        const screens = {
+            all: () => testScreens || electron.screen.getAllDisplays(),
+            primary: () => (testScreens ? testScreens[0] : electron.screen.getPrimaryDisplay()),
+            matching: (bounds) => {
+                if (!testScreens) return electron.screen.getDisplayMatching(bounds)
+                const cx = bounds.x + bounds.width / 2
+                const cy = bounds.y + bounds.height / 2
+                return testScreens.find((d) => cx >= d.bounds.x && cx < d.bounds.x + d.bounds.width && cy >= d.bounds.y && cy < d.bounds.y + d.bounds.height) || testScreens[0]
+            }
+        }
+        const screenOfWindow = (w) => screens.matching(w.win.getBounds())
+        const screensOf = (w) => describeScreens(screens.all(), { primaryId: screens.primary().id, currentId: w && !w.win.isDestroyed() ? screenOfWindow(w).id : null })
+
+        const startDiWindows = () => {
+            // The toolbar's own key or Enter is a person's input: the system
+            // browser opens under the same gate as a link in a page.
+            const gate = createExternalGate({ openExternal })
+            const zoomStore = createZoomStore({ file: path.join(app.getPath('userData'), 'zoom.json') })
+            const sessionFile = path.join(app.getPath('userData'), 'session.json')
+            // Show mode neither reads nor writes the tabs of last time.
+            keeper = createSessionKeeper({ file: sessionFile, enabled: !showMode.show, snapshot: () => diWindows.filter((w) => !w.win.isDestroyed()).map((w) => w.snapshot()) })
+
+            const makeWindow = (start) => {
+                const w = createDiWindow({
+                    electron,
+                    target,
+                    toolbarUrl: TOOLBAR_URL,
+                    preload: path.join(__dirname, 'chrome', 'preload.js'),
+                    openExternalGate: gate,
+                    showOffline: (contents, url, code) => contents.loadURL(offlineUrl(url, code)),
+                    guard,
+                    zoomStore,
+                    crashDelays: crashDelaysFrom(process.env),
+                    start,
+                    screensOf,
+                    displayOf: (bounds) => screens.matching(bounds),
+                    onMoveTab: moveTab,
+                    onChange: () => keeper.changed(),
+                    // the last window closing: its tabs are what comes back next time
+                    onClosing: (closing) => { if (diWindows.filter((x) => x !== closing && !x.win.isDestroyed()).length === 0) keeper.final() },
+                    onClosed: (closed) => {
+                        const i = diWindows.indexOf(closed)
+                        if (i !== -1) diWindows.splice(i, 1)
+                        if (!keeper.isDone()) keeper.changed()
+                        mainWindow = firstDi() ? firstDi().win : null
+                    }
+                })
+                diWindows.push(w)
+                w.toolbar.on('input-event', (event, input) => gate.noteInput(input))
+                if (!mainWindow) mainWindow = w.win
+                return w
+            }
+
+            // Move to screen: the tab goes, with its page as it is (no second
+            // copy, no reload), to a di window on that screen: one already
+            // there, else a new one.
+            const moveTab = (from, id, screenId) => {
+                const display = screens.all().find((d) => d.id === screenId)
+                if (!display) return
+                const there = diWindows.find((w) => w !== from && !w.win.isDestroyed() && !w.isShow() && screenOfWindow(w).id === display.id)
+                if (!there && screenOfWindow(from).id === display.id && from.model.count() < 2) return
+                const moved = from.release(id)
+                if (!moved) return
+                if (there) {
+                    there.adopt(moved)
+                    there.focus()
+                    return
+                }
+                const size = from.win.isDestroyed() ? { width: 1440, height: 900 } : from.win.getNormalBounds()
+                makeWindow({ adopt: moved, bounds: centreOn(display, size) })
+            }
+
+            // Show mode: one window, full screen on the screen asked for (or
+            // the primary, said on stderr), locked; nothing of last time.
+            if (showMode.show) {
+                const all = screens.all()
+                let display = showMode.screen ? findScreen(all, showMode.screen) : screens.primary()
+                if (!display) {
+                    process.stderr.write(`di.iiii: no screen "${showMode.screen}"; screens: ${describeScreens(all).map((d, i) => `${i + 1} ${d.name} ${d.size}`).join(', ')}. Show mode opens on the primary until it is there.\n`)
+                    display = screens.primary()
+                    // the screen asked for comes on later (a projector switched on): the show goes there
+                    if (!testScreens) {
+                        electron.screen.on('display-added', () => {
+                            const found = findScreen(screens.all(), showMode.screen)
+                            const w = firstDi()
+                            if (!found || !w || !w.isShow()) return
+                            w.win.setFullScreen(false)
+                            w.win.setBounds(found.bounds)
+                            w.win.setFullScreen(true)
+                        })
+                    }
+                }
+                makeWindow({ show: true, bounds: { ...display.bounds } })
+                return
+            }
+
+            const saved = fresh ? { windows: [] } : readSession(sessionFile, target.allowed)
+            if (!saved.windows.length) {
+                makeWindow({ bounds: placeWindow({ bounds: { x: 0, y: 0, width: 1440, height: 900 } }, screens.all(), screens.primary()).bounds })
+            } else {
+                for (const w of saved.windows) {
+                    const placed = placeWindow(w, screens.all(), screens.primary())
+                    makeWindow({ tabs: w.tabs, active: w.active, bounds: placed.bounds, fullScreen: w.fullScreen, folded: w.folded, maximized: w.maximized })
+                }
+                // an address given on the command line (with a path) opens too, if it is not there yet
+                const asked = new URL(target.url)
+                const named = (argv.some((a) => a === '--url' || a.startsWith('--url=')) || Boolean(process.env.DI_DESKTOP_URL)) && asked.pathname !== '/'
+                if (named && isAllowedUrl(target.url, target.allowed) && !saved.windows.some((w) => w.tabs.some((t) => t.url === target.url))) firstDi().openTab(target.url)
+            }
+            // a screen came or went: the lists of screens in every toolbar
+            for (const name of ['display-added', 'display-removed', 'display-metrics-changed']) electron.screen.on(name, () => diWindows.forEach((w) => w.resend()))
         }
 
         protocol.registerSchemesAsPrivileged([
@@ -175,27 +321,17 @@ if (cdpRefusal) {
                 { useSystemPicker: true }
             )
 
-            const actions = plain ? null : (name) => diWindow && diWindow.run(name)
+            // the menu acts on the di window that has the keys (else the first)
+            const actions = plain ? null : (name) => {
+                // no trap: "Unlock the live desk" unlocks it in every window
+                if (name === 'unlockDesk') return diWindows.forEach((w) => w.run(name))
+                const focused = diWindows.find((w) => !w.win.isDestroyed() && w.win.isFocused()) || firstDi()
+                if (focused) focused.run(name)
+            }
             Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate({ isMac: process.platform === 'darwin', onForgetMedia: () => mediaStore.clear(), actions })))
 
             if (!plain) {
-                // The toolbar's own key or Enter is a person's input: the system
-                // browser opens under the same gate as a link in a page.
-                const gate = createExternalGate({ openExternal })
-                diWindow = createDiWindow({
-                    electron,
-                    target,
-                    toolbarUrl: TOOLBAR_URL,
-                    preload: path.join(__dirname, 'chrome', 'preload.js'),
-                    openExternalGate: gate,
-                    showOffline: (contents, url, code) => contents.loadURL(offlineUrl(url, code)),
-                    confirmQuit,
-                    crashDelays: crashDelaysFrom(process.env),
-                    onClosed: () => { diWindow = null }
-                })
-                mainWindow = diWindow.win
-                diWindow.toolbar.on('input-event', (event, input) => gate.noteInput(input))
-                diWindow.win.on('closed', () => { mainWindow = null })
+                startDiWindows()
                 return
             }
 
