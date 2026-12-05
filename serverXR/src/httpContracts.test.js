@@ -4063,7 +4063,7 @@ describe('space history: authors, restore points, notices', () => {
     }
 
     // ── the steward: the owner's word is final inside their space ───────────
-    const SAMPLE USER D = 'hist-sample-user-d'
+    const SAMPLE_USER_D = 'hist-sample-user-d'
     const armedGate = async (bot) => startServer({
         requireAuth: true,
         extraEnv: { APPROVAL_GATE_ENABLED: 'true', APPROVAL_BOT_URL: bot.url, APPROVAL_SHARED_SECRET: 'steward-gate-secret' }
@@ -4089,26 +4089,26 @@ describe('space history: authors, restore points, notices', () => {
     it('steward: trusting someone carries scope with it, and the list is the owner\'s business', async () => {
         const server = await startServer({ requireAuth: true })
         const { spaceId, owner, editor } = await setupSpace(server)
-        seedAccount(server, SAMPLE USER D) // exists, reaches nothing yet
-        expect(readRows(server, 'SELECT spaces FROM users WHERE id = ?', SAMPLE USER D)[0].spaces).toBe('[]')
+        seedAccount(server, SAMPLE_USER_D) // exists, reaches nothing yet
+        expect(readRows(server, 'SELECT spaces FROM users WHERE id = ?', SAMPLE_USER_D)[0].spaces).toBe('[]')
 
         // Only the owner (or an admin) manages the list — being in scope is not being the owner.
-        expect((await patchSpace(server, spaceId, { Cookie: editor }, { trustedUserIds: [SAMPLE USER D] })).status).toBe(403)
+        expect((await patchSpace(server, spaceId, { Cookie: editor }, { trustedUserIds: [SAMPLE_USER_D] })).status).toBe(403)
         // Shape and existence are checked; a guest cookie is not an account.
         expect((await patchSpace(server, spaceId, { Cookie: owner }, { trustedUserIds: 'sample-user-d' })).status).toBe(400)
         expect((await patchSpace(server, spaceId, { Cookie: owner }, { trustedUserIds: ['guest:someone'] })).status).toBe(400)
         expect((await patchSpace(server, spaceId, { Cookie: owner }, { trustedUserIds: ['nobody-here'] })).status).toBe(404)
 
-        const trusted = await patchSpace(server, spaceId, { Cookie: owner }, { trustedUserIds: [SAMPLE USER D, SAMPLE USER D] })
+        const trusted = await patchSpace(server, spaceId, { Cookie: owner }, { trustedUserIds: [SAMPLE_USER_D, SAMPLE_USER_D] })
         expect(trusted.status).toBe(200)
-        await expect(trusted.json()).resolves.toMatchObject({ space: { trustedUserIds: [SAMPLE USER D] } })
-        expect(JSON.parse(readRows(server, 'SELECT spaces FROM users WHERE id = ?', SAMPLE USER D)[0].spaces)).toContain(spaceId)
+        await expect(trusted.json()).resolves.toMatchObject({ space: { trustedUserIds: [SAMPLE_USER_D] } })
+        expect(JSON.parse(readRows(server, 'SELECT spaces FROM users WHERE id = ?', SAMPLE_USER_D)[0].spaces)).toContain(spaceId)
 
         // The owner and an admin see the list; a visitor who merely reaches the space does not.
         const asOwner = await (await fetch(`${server.baseUrl}/api/spaces/${spaceId}`, { headers: { Cookie: owner } })).json()
-        expect(asOwner.space.trustedUserIds).toEqual([SAMPLE USER D])
+        expect(asOwner.space.trustedUserIds).toEqual([SAMPLE_USER_D])
         const asAdmin = await (await fetch(`${server.baseUrl}/api/spaces/${spaceId}`, { headers: withAuth(server.apiToken) })).json()
-        expect(asAdmin.space.trustedUserIds).toEqual([SAMPLE USER D])
+        expect(asAdmin.space.trustedUserIds).toEqual([SAMPLE_USER_D])
         const asVisitor = await (await fetch(`${server.baseUrl}/api/spaces/${spaceId}`, { headers: { Cookie: editor } })).json()
         expect(asVisitor.space).not.toHaveProperty('trustedUserIds')
 
