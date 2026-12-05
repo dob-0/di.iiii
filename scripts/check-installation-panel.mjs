@@ -177,8 +177,12 @@ const measureFit = (page) => page.evaluate(() => {
     }
     // A card's port dots sit over its edge on purpose: a card is measured
     // against the screen; its text for elision.
-    look('.raw-graph-node-card.is-installation', 'card')
-    look('.raw-graph-node-card.is-installation .raw-graph-node-label, .raw-graph-node-card.is-installation .raw-graph-node-category', 'card head')
+    // A phone frames ONE card (the one tapped): it is whole; a neighbour may
+    // peek in at the edge by design (openingView.js), so only it is measured.
+    const phone = vw < 720 && document.querySelector('.raw-graph-node-card.is-selected, .raw-graph-node-card[aria-pressed="true"]')
+    const framed = phone ? '.raw-graph-node-card.is-installation:is(.is-selected, [aria-pressed="true"])' : '.raw-graph-node-card.is-installation'
+    look(framed, 'card')
+    look(`${framed} .raw-graph-node-label, ${framed} .raw-graph-node-category`, 'card head')
     look('.raw-install-thing-detail', 'detail')
     look('.raw-install-thing-label', 'thing')
     look('.raw-install-heading', 'heading')
@@ -231,7 +235,54 @@ const measureFit = (page) => page.evaluate(() => {
     cards.forEach((a, i) => cards.forEach((b, j) => { if (j > i && meet(shrink(a.r), shrink(b.r))) problems.push(`card on a card: ${a.id} / ${b.id}`) }))
     const intro = document.querySelector('.raw-installation-intro')?.getBoundingClientRect()
     if (intro && [...document.querySelectorAll('.raw-graph-node-card')].some((el) => meet(intro, el.getBoundingClientRect()))) problems.push('intro on a card')
-    window.__fitCounts = { wiresUnder, cards: cards.length, labels: labels.length, wires: wirePoints.length, newMarks: document.querySelectorAll('.raw-install-thing.is-new').length, intro: Boolean(intro) }
+    // The smallest text on the canvas, in CSS px as drawn (font size times the
+    // canvas zoom): every card and every wire label (review of #1430, S3).
+    let textPx = Infinity
+    let textWhat = ''
+    const seen = new Set()
+    for (const root of document.querySelectorAll('.raw-graph-node-card, [data-wire-label-for]')) {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const el = node.parentElement
+            if (!el || seen.has(el) || !node.textContent.trim()) continue
+            seen.add(el)
+            const r = el.getBoundingClientRect()
+            if (!r.width || !r.height || !onScreen(r)) continue
+            const style = getComputedStyle(el)
+            if (style.visibility === 'hidden' || Number(style.opacity) === 0) continue
+            const size = parseFloat(style.fontSize)
+            const scale = el instanceof SVGElement ? (el.getScreenCTM()?.a || 1) : (el.offsetWidth ? r.width / el.offsetWidth : 1)
+            const px = Math.round(size * scale * 10) / 10
+            if (px < textPx) { textPx = px; textWhat = node.textContent.trim().slice(0, 30) }
+        }
+    }
+    // The dev copy's SCRATCH badge never covers content (review of #1430, N9).
+    const badge = document.querySelector('.tree-chip:not(.tree-chip--inline)')?.getBoundingClientRect()
+    if (badge?.width) {
+        const content = document.querySelectorAll('.raw-graph-node-card, .raw-property-sheet input, .raw-property-sheet button, .raw-property-sheet label, .raw-property-sheet span, .raw-zoom-bar, [data-wire-label-for], .raw-cell, .sbar-where, .slight-text')
+        for (const el of content) {
+            const r = el.getBoundingClientRect()
+            // A card wholly under the phone's sheet is hidden by the sheet, not the badge.
+            if (el.classList.contains('raw-graph-node-card') && r.top >= vh) continue
+            const b = shrink(badge)
+            if (!r.width || !r.height || !meet(b, r)) continue
+            // Covered: at the middle of the overlap, the first thing under the
+            // badge is this content (not a bar painted over a card that peeks).
+            const x = (Math.max(b.left, r.left) + Math.min(b.right, r.right)) / 2
+            const y = (Math.max(b.top, r.top) + Math.min(b.bottom, r.bottom)) / 2
+            const below = document.elementsFromPoint(x, y).find((hit) => !hit.closest('.tree-chip'))
+            if (below && el.contains(below)) { problems.push(`SCRATCH badge on: ${String(el.textContent || el.className).trim().slice(0, 30)}`); break }
+        }
+    }
+    // A top bar cell that is hidden is a fit problem too (S5b): the machine
+    // count on any screen wider than a phone; the "+" says what it adds.
+    if (vw >= 720) {
+        const count = document.querySelector('[data-installation-count]')
+        if (count && !count.getClientRects().length) problems.push('top bar cell hidden: the machine count')
+    }
+    const add = document.querySelector('.raw-arrangement.is-add')
+    if (add && !(add.getAttribute('title') || '').trim() && (add.innerText || '').trim() === '+') problems.push('"+" has no label or tooltip')
+    window.__fitCounts = { textPx, textWhat, wiresUnder, cards: cards.length, labels: labels.length, wires: wirePoints.length, newMarks: document.querySelectorAll('.raw-install-thing.is-new').length, intro: Boolean(intro) }
     return problems
 })
 
@@ -288,17 +339,20 @@ const run = async () => {
         const lookedBeforeJoin = Date.now()
         others.set(machineC.id, machineC)
         await say()
-        // 45 s: the page before the reload stays listed for up to 30 s, and while
-        // its peer id sorts first no page writes (one writer, isInstallationWriter).
-        await until('Machine C never joined', async () => (await card(page, machineC.id).count()) === 1, 45000)
+        // 20 s: the page before the reload stays listed up to 30 s, but only
+        // live pages are elected (PEER_LIVE_MS, isInstallationWriter).
+        await until('Machine C never joined', async () => (await card(page, machineC.id).count()) === 1, 20000)
         const eyebrow = await card(page, machineC.id).locator('.raw-graph-node-category').textContent()
         if (!/joined/.test(eyebrow)) fail(`Machine C says "${eyebrow}", not joined`)
         const fresh = await card(page, machineC.id).locator('.raw-install-thing.is-new').count()
         if (fresh !== machineC.devices.length) fail(`Machine C has ${fresh} new things, not ${machineC.devices.length}`)
         ok(`Machine C joined: "${eyebrow.trim()}", ${fresh} things marked new`)
 
-        // 4. A made-up kind, by an add-on: "+ a new kind" → a Kind node, filled in.
-        await rightClickCanvas(page)
+        // 4. A made-up kind, by an add-on: "+ a new kind" → a Kind node, filled in,
+        // put where a person would: under the machine that just joined (not
+        // under Machine A, whose fold opens downward in step 6).
+        const joinedBox = await card(page, machineC.id).boundingBox()
+        await page.mouse.click(joinedBox.x + 20, joinedBox.y + joinedBox.height + 50, { button: 'right' })
         await page.getByRole('menuitem', { name: /\+ a new kind/ }).click()
         await until('no Kind node was added', async () => (await page.locator('.raw-graph-node-card').filter({ hasText: 'New kind' }).count()) === 1)
         const field = (label) => page.locator('label.raw-property-field').filter({ has: page.locator('span', { hasText: new RegExp(`^${label}$`) }) }).locator('input').first()
@@ -375,7 +429,7 @@ const run = async () => {
         const nodesNow = stored.document?.nodes || stored.snapshot?.nodes || stored.nodes || []
         const nodeB = nodesNow.find((node) => node.id === `machine-${machineB.id}`) || fail('Machine B is not in the stored project')
         const column = nodesNow.filter((node) => node.graphX === nodeB.graphX)
-        const bottom = Math.max(...column.map((node) => node.graphY + 60 + (node.values?.rowCount || 1) * 32))
+        const bottom = Math.max(...column.map((node) => node.graphY + 44 + (node.values?.rowCount || 1) * 22 + 8))
         const version = Number(stored.version ?? 0)
         await post(`/api/projects/${projectId}/ops`, { baseVersion: version, ops: [{ type: 'createNode', payload: { node: { id: 'demo-effects', typeId: 'top.level', label: 'Camera effects', graphX: nodeB.graphX, graphY: bottom + 60, values: {} } } }] })
         const effects = page.locator('[data-card-id="demo-effects"]')
@@ -389,6 +443,7 @@ const run = async () => {
         // Pictures, before the cut (two wires to see), with the menu open.
         if (SHOTS) {
             fs.mkdirSync(SHOTS, { recursive: true })
+            const shotFailures = []
             for (const size of SIZES) {
                 const shotContext = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.scale })
                 await demoSelf(shotContext)
@@ -415,7 +470,9 @@ const run = async () => {
                 const file = path.join(SHOTS, `${size.name}.png`)
                 await shot.screenshot({ path: file })
                 const counts = await shot.evaluate(() => window.__fitCounts)
-                console.log(`shot ${size.name} ${size.width}x${size.height}@${size.scale}: cut, overlapping or past the edge: ${problems.length}${problems.length ? ` — ${problems.join('; ')}` : ''} (measured: ${counts.cards} cards, ${counts.wiresUnder} wires under a card, ${counts.labels} wire labels vs ${counts.wires} wires, ${counts.newMarks} "new" marks, intro ${counts.intro ? 'shown' : 'hidden'})`)
+                console.log(`shot ${size.name} ${size.width}x${size.height}@${size.scale}: cut, overlapping or past the edge: ${problems.length}${problems.length ? ` — ${problems.join('; ')}` : ''} (measured: smallest text ${counts.textPx} px "${counts.textWhat}", ${counts.cards} cards, ${counts.wiresUnder} wires under a card, ${counts.labels} wire labels vs ${counts.wires} wires, ${counts.newMarks} "new" marks, intro ${counts.intro ? 'shown' : 'hidden'})`)
+                if (problems.length) shotFailures.push(`${size.name}: ${problems.length} fit problems`)
+                if (!(counts.textPx >= 12)) shotFailures.push(`${size.name}: smallest text ${counts.textPx} px < 12 ("${counts.textWhat}")`)
                 await rightClickCanvas(shot)
                 await shot.waitForTimeout(300)
                 if (!(await shot.locator('[role="menu"]').count())) fail(`${size.name}: the right-click menu did not open`)
@@ -423,9 +480,12 @@ const run = async () => {
                 const menuProblems = await measureFit(shot)
                 console.log(`menu ${size.name}: ${notes.length} hints (${notes.slice(0, 3).join(' | ')} …)`)
                 await shot.screenshot({ path: path.join(SHOTS, `${size.name}-menu.png`) })
+                if (menuProblems.length) shotFailures.push(`${size.name}-menu: ${menuProblems.length} fit problems`)
                 console.log(`shot ${size.name}-menu: cut, overlapping or past the edge: ${menuProblems.length}${menuProblems.length ? ` — ${menuProblems.join('; ')}` : ''}`)
                 await shotContext.close()
             }
+            if (shotFailures.length) fail(`pictures: ${shotFailures.join('; ')}`)
+            ok('pictures: nothing cut or covered, smallest text at least 12 px on each')
         }
 
         // 5. Cut the first wire; it stays cut after a reload.

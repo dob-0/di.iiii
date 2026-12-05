@@ -34,7 +34,7 @@ import { cardEmptyHint } from '../utils/cardEmptyHint.js'
 import { isTypingTarget, keyHint, matchesKeyId } from '../input/keymap.js'
 import ContextMenu from './ContextMenu.jsx'
 import { useLongPress } from '../utils/useLongPress.js'
-import { openingView } from '../utils/openingView.js'
+import { OPENING_PAD, openingView } from '../utils/openingView.js'
 import {
     arePortsCompatible,
     getNodeCardLines,
@@ -108,6 +108,13 @@ export const lodTierForZoom = (zoom, previous = null) => {
     if (zoom < bump(LOD_SUMMARY)) return 'header'
     if (zoom < bump(LOD_FULL)) return 'summary'
     return 'full'
+}
+
+// Where a dev copy's chip starts, in the container's own px (Infinity: none).
+const devChipTop = (rect) => {
+    const chip = globalThis.document?.querySelector?.('.tree-chip:not(.tree-chip--inline)')?.getBoundingClientRect?.()
+    if (!chip?.height || chip.bottom < rect.top + rect.height / 2 || chip.left > rect.right || chip.right < rect.left) return Infinity
+    return chip.top - rect.top
 }
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
@@ -544,8 +551,8 @@ export default function RawGraphSurface({
 
     // Widen a bounds box to include the world windows, so fit-all frames the
     // whole desk and not just the cards.
-    const withExtraBounds = (bounds) => {
-        const rects = (extraBounds || []).filter((r) => r && Number.isFinite(r.x) && Number.isFinite(r.y))
+    const withExtraBounds = (bounds, more = []) => {
+        const rects = [...(extraBounds || []), ...more].filter((r) => r && Number.isFinite(r.x) && Number.isFinite(r.y))
         if (!bounds || !rects.length) return bounds
         const minX = Math.min(bounds.minX, ...rects.map((r) => r.x))
         const minY = Math.min(bounds.minY, ...rects.map((r) => r.y))
@@ -581,7 +588,10 @@ export default function RawGraphSurface({
             freeLeft: dockLeft,
             freeRight: rect.width - dockRight,
             freeTop: dockTop,
-            freeBottom: rect.height - bottom,
+            // A dev copy's chip (TreeChip, fixed bottom right) is chrome too: the
+            // fit ends the cards above it, its 24 px pad taking most of the chip
+            // (review of #1430, N9: it covered a card).
+            freeBottom: Math.min(rect.height - bottom, devChipTop(rect) + OPENING_PAD - 4),
             usableWidth: Math.max(1, rect.width - dockLeft - dockRight - GRAPH_FIT_PADDING_PX * 2),
             usableHeight: Math.max(1, rect.height - dockTop - bottom - GRAPH_FIT_PADDING_PX * 2),
             centerX: dockLeft + (rect.width - dockLeft - dockRight) / 2,
@@ -650,7 +660,10 @@ export default function RawGraphSurface({
         if (!cardsInView.length) return
         const box = visibleBox()
         if (!box) return
-        const all = withExtraBounds(boundsOf(cardsInView))
+        // A wire's status label is part of what is shown: a label over a wire
+        // that goes round the top row sat in the intro band (round 3b of #1430).
+        const labelRects = (wires || []).filter((wire) => wire.label?.box).map(({ label: { box: b } }) => ({ x: b.x, y: b.y, width: b.w, height: b.h }))
+        const all = withExtraBounds(boundsOf(cardsInView), labelRects)
         const view = openingView({ bounds: all, box, everything, surfaceWidth: containerRef.current?.getBoundingClientRect?.().width, minZoom: GRAPH_MIN_ZOOM, maxZoom: GRAPH_MAX_ZOOM })
         applyViewport(view.panX, view.panY, view.zoom)
         lastFitViewportRef.current = { ...viewportRef.current }

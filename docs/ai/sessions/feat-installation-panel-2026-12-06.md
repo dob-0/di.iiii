@@ -6,15 +6,17 @@
   have and we will not build with new ones? so what we build that reusable and not limited". He approved the drawn design
   (sketch v4) before the build. His scope: the 360 camera and the TV come after this UI works, so no live wire is made here.
 - Subject: the raw project canvas (where the Desk node lives), not a new page.
-- `src/project/installation/kinds.js`: the kind registry. `registerKind({label, group, side, carries, find})` is the add-on
-  door; the 16 built-in kinds use the same door. The panel draws a thing only through its kind; nothing device-specific is
+- `src/project/installation/kinds.js`: the kind registry. `makeKind({label, group, side, carries, find})` makes a kind
+  from an add-on and `createKindBook(addOns)` holds the built-in kinds plus the add-ons a document's Kind nodes carry
+  (`documentKinds`); there is no global `registerKind`. The panel draws a thing only through its kind; nothing device-specific is
   hard-coded. A "+ a new kind" node on the canvas registers an add-on kind while it exists.
 - `src/project/installation/installation.js`: one node per machine linked into the space, its things grouped
   Sees / Hears / Plays / Shows / Makes / Controls / Lights / Senses, a port per thing (out right, in left). A "Found on the
   network" node for things with no di on them; a device node by kind or by address. "joined …" on a machine that joined,
   "new" on a thing plugged in since you looked; an unplugged thing keeps its port, its wires go grey.
 - Wires are the canvas's own project edges (fit checked per kind), so they are saved in the project, `di follow` carries
-  them and a reload puts them back. Each wire shows live / starting / failed + reason. Arrangements ("Arrangement 1",
+  them and a reload puts them back. Each wire shows the state a machine reports (live / starting / failed + reason); with
+  no runner yet every wire reads "saved · not running yet". Arrangements ("Arrangement 1",
   "+ arrangement") are a field on the edge.
 - serverXR hub keeps any well-formed kind slug (add-on kinds). `serverXR/src/machines/wires.js` (+ test, picture-wire.sh)
   brought in from the paused share-wires branch with made-up names; not started from the canvas.
@@ -35,3 +37,15 @@ Done: unknown kinds drawn under "Other"; a kind add-on's "How to find it" is a r
 installation menu only on an installation or empty canvas; per-document kinds; long cards fold; wires go round cards;
 demo things in pictures. OPEN: a machine probing an address; a runner for live wires; phone sheet "nothing" for a wired
 thing; the dev SCRATCH badge over the phone sheet; machine-made kinds can only be "out"/data (no side hint from the machine).
+
+## 2026-12-06, round 3b: readable on open, the smaller points
+- Readable: the machines' columns are 150 apart (were 300) and a machine that joins goes under the shortest column; text on
+  installation cards 13 px (titles 14), wire labels 14 px mono; a fit ends the cards above a dev copy's chip and counts the wire
+  labels. The browser check measures the smallest text on every picture (>= 12 px asserted).
+- One writer among LIVE pages only (`PEER_LIVE_MS` 12 s of server `seenAt`): a reloaded page no longer blocks writing; the
+  browser wait is back to 20 s.
+- Top bar: "this + 2" (machines) stays at 1280, the number the SHARED light counts; the "+" has its tooltip.
+- Phone: a wired row says where it comes from, no "nothing" above it; the dev chip sits short in the top row.
+- Level node ports: labels show at full tier (>= 85 %); why its dots are red is not checked yet (OPEN).
+- OPEN: at 1280x800 the fit is ~97 %, so a regular (non-installation) card's 12.16 px title reads 11.8 px; opening a long
+  card's fold can cover the card below it.

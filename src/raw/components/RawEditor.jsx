@@ -1,7 +1,7 @@
 import { nextRaiseOf } from '../utils/cardOrder.js'
 import { HEADER_HEIGHT as CARD_HEADER_HEIGHT, PORT_ROW_HEIGHT as CARD_ROW_HEIGHT } from '../utils/cardGeometry.js'
 import {
-    DEVICE_TYPE, INSTALLATION_INTRO, INTRO_INSET, KIND_CARD_WIDTH, KIND_TYPE, FIRST_ARRANGEMENT, arrangementName, deviceNodeValues, edgeInArrangement, installationCount,
+    DEVICE_TYPE, INSTALLATION_INTRO, INTRO_INSET, KIND_CARD_WIDTH, KIND_TYPE, FIRST_ARRANGEMENT, arrangementName, deviceNodeValues, edgeInArrangement, installationCount, installationCountText,
     installationSyncOps, installationWireStatus, isInstallationNode, listArrangements, nextArrangementId,
     foundByKind, foldThings, installationMarker, isInstallationWriter, showsInstallationMenu
 } from '../../project/installation/installation.js'
@@ -1134,14 +1134,37 @@ export default function RawEditor({
     // column keeps the x and width of its first card; a wider card never goes
     // into a narrower column (it would cover the next one): it opens a column
     // of its own to the right. So no two cards ever overlap.
-    const placeInColumns = (left) => {
+    // Readable on open (round 3b of #1430): the gap between columns is 150
+    // (it was 300; the whole installation then fitted only at 58-65 %, ~8 px
+    // text), and a machine that joins goes under the shortest column of what
+    // is already on the canvas (it opened a fourth column far right).
+    const COLUMN_GAP = 150
+    const placeInColumns = (left, existing = []) => {
         const columns = []
+        for (const node of existing) {
+            const x = node.graphX ?? 0
+            const width = Math.max(node.values?.cardSize?.w || 0, CARD_WIDTH)
+            const bottom = (node.graphY ?? 0) + cardHeight(node) + 60
+            const column = columns.find((c) => x < c.x + c.width && x + width > c.x)
+            if (column) {
+                const right = Math.max(column.x + column.width, x + width)
+                column.x = Math.min(column.x, x)
+                column.width = right - column.x
+                column.bottom = Math.max(column.bottom, bottom)
+            } else columns.push({ x, width, bottom })
+        }
+        columns.sort((a, b) => a.x - b.x)
+        // A card fits a column when it ends a gap before the next column starts.
+        const roomIn = (column, width) => {
+            const next = columns.find((c) => c.x > column.x)
+            return !next || column.x + width + COLUMN_GAP <= next.x
+        }
         return (slot, { rows = 1, width = 300 } = {}) => {
-            const fits = columns.filter((column) => column.width >= width)
+            const fits = columns.filter((column) => roomIn(column, width))
             let column = fits.length ? fits.reduce((a, b) => (b.bottom < a.bottom ? b : a)) : null
             if (!column || (columns.length < 3 && column.bottom > 40)) {
                 const last = columns[columns.length - 1]
-                column = { x: last ? last.x + last.width + 300 : left, width, bottom: 40 }
+                column = { x: last ? last.x + last.width + COLUMN_GAP : left, width, bottom: 40 }
                 columns.push(column)
             }
             const at = { x: column.x, y: column.bottom }
@@ -1157,7 +1180,6 @@ export default function RawEditor({
         // that only the elected page writes (a machine leaving included).
         if (!installationWanted && !isInstallationWriter(machineLink?.peers, machineLink?.peerId, writerMarker)) return
         const rootNodes = nodes.filter((node) => !node.parentId)
-        const right = rootNodes.reduce((max, node) => Math.max(max, (node.graphX ?? 0) + Math.max(node.values?.cardSize?.w || 0, 320)), 40)
         const ops = installationSyncOps({
             nodes,
             machines: knownMachines,
@@ -1165,7 +1187,7 @@ export default function RawEditor({
             kinds: kindBook,
             start: installationWanted && !hasInstallation,
             createNode,
-            place: placeInColumns(hasInstallation ? right + 300 : 40)
+            place: placeInColumns(40, rootNodes)
         })
         if (installationWanted) setInstallationWanted(false)
         if (ops.length) applySharedOps(ops)
@@ -2029,7 +2051,8 @@ export default function RawEditor({
         ].filter(Boolean)
     }, [addInstallationNode, hasInstallation, kindBook])
     const arrangementIds = useMemo(() => listArrangements(document.edges || [], newArrangements), [document.edges, newArrangements])
-    const installationTotals = useMemo(() => installationCount(nodes), [nodes])
+    const selfMachineId = knownMachines.find((machine) => machine.self)?.id || null
+    const installationTotals = useMemo(() => installationCount(nodes, selfMachineId), [nodes, selfMachineId])
     // Put an interior port on the container's face: place the doorway node and
     // its wire in ONE op batch, so a single undo takes both away and no
     // intermediate state exists where a door sits there wired to nothing.
@@ -3510,8 +3533,13 @@ export default function RawEditor({
     )
     const installationCountCell = (
         hasInstallation ? (
-        <span className="raw-cell raw-cell--wide-only raw-installation-count" data-installation-count="">
-            {`${installationTotals.machines} machine${installationTotals.machines === 1 ? '' : 's'}`}
+        <span
+            className="raw-cell raw-cell--wide-only raw-installation-count"
+            data-installation-count=""
+            title={installationTotals.self ? `This machine and ${installationTotals.others} linked to it (the SHARED light counts those ${installationTotals.others})` : undefined}
+        >
+            {installationCountText(installationTotals).replace(/ machines?$/, '')}
+            <span className="raw-installation-word">{installationCountText(installationTotals).match(/ machines?$/)?.[0] || ''}</span>
             <span className="raw-installation-things">{` · ${installationTotals.things} thing${installationTotals.things === 1 ? '' : 's'}`}</span>
         </span>
     ) : null

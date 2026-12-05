@@ -5,7 +5,8 @@ import { createKindBook, documentKinds, getKind, makeKind, parseFindRule } from 
 import {
     MACHINE_TYPE, NETWORK_NODE_ID, buildThingPorts, deviceNodeValues, edgeInArrangement, installationCount,
     installationEyebrow, installationSyncOps, installationWireStatus, isNewThing, listArrangements, machineNodeId,
-    machineWires, nextArrangementId, foundByKind, kindCardRows, isInstallationWriter, installationMarker, showsInstallationMenu, foldThings
+    machineWires, nextArrangementId, foundByKind, kindCardRows, isInstallationWriter, installationMarker, showsInstallationMenu, foldThings,
+    PEER_LIVE_MS, installationCountText
 } from './installation.js'
 
 // Made-up machines only (no real names): Machine A sees, Machine B shows.
@@ -145,7 +146,7 @@ describe('machine nodes', () => {
         nodes = applyOps(nodes, installationSyncOps({ nodes, machines: [machineA, machineC], createNode, now: 2000 }))
         expect(installationEyebrow(nodes.find((n) => n.id === machineNodeId('machine-b')))).toBe('machine · not linked now')
         // The count is of machines linked now (it agrees with the shared badge).
-        expect(installationCount(nodes)).toEqual({ machines: 2, things: 7 })
+        expect(installationCount(nodes)).toMatchObject({ machines: 2, things: 7 })
     })
 
     it('a device added by its address has its kind port and an Address input', () => {
@@ -323,5 +324,30 @@ describe('a thing of a kind no code knows can be wired (X2 of review 1430b)', ()
         expect(getNodeInputs(node).map((p) => [p.id, p.type])).toEqual([['address', 'string'], ['thing', 'data']])
         const unknownOut = buildThingPorts([{ kind: 'odd-box', id: 'b3', label: 'Demo box' }], []).portDefs[0]
         expect(arePortsCompatible(unknownOut.type, 'data')).toBe(true)
+    })
+})
+
+describe('round 3b of #1430', () => {
+    it('a page that stopped beating is out of the writer election (the reload gap)', () => {
+        const marker = installationMarker('p1')
+        const at = 1_000_000
+        // The page before the reload: smallest id, last heard 20 s ago. The new page beats now.
+        const peers = [
+            { peerId: 'tab-a-old', projects: [marker], seenAt: at - 20_000 },
+            { peerId: 'tab-b-new', projects: [marker], seenAt: at }
+        ]
+        expect(isInstallationWriter(peers, 'tab-b-new', marker)).toBe(true)
+        expect(isInstallationWriter(peers, 'tab-a-old', marker)).toBe(false)
+        // Within two beats it is still live and still writes: one writer, never two.
+        const fresh = [{ ...peers[0], seenAt: at - PEER_LIVE_MS + 1 }, peers[1]]
+        expect(isInstallationWriter(fresh, 'tab-a-old', marker)).toBe(true)
+        expect(isInstallationWriter(fresh, 'tab-b-new', marker)).toBe(false)
+    })
+    it('the machine count says this machine and the others, the number the SHARED badge counts', () => {
+        const nodes = ['a', 'b', 'c'].map((id) => ({ id: `machine-${id}`, typeId: 'machine.node', values: { online: true, portDefs: [] } }))
+        const totals = installationCount(nodes, 'a')
+        expect(totals).toMatchObject({ machines: 3, others: 2, self: true })
+        expect(installationCountText(totals)).toBe('this + 2 machines')
+        expect(installationCountText(installationCount(nodes, 'zzz'))).toBe('3 machines')
     })
 })

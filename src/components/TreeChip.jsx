@@ -22,7 +22,12 @@ export default function TreeChip({ env, inline = false }) {
             role="status"
             title={devTreeChipTitle(info)}
         >
-            {devTreeChipText(info)}
+            <span className="tree-chip-full">{devTreeChipText(info)}</span>
+            {/* A phone: the short form, in the free end of the top row, so it
+                never covers the canvas or the settings sheet (#1430, N9). */}
+            <span className="tree-chip-short" aria-hidden="true">
+                {devTreeChipText(info).replace(/^dev copy · /, '').replace(/ data, thrown away$/, '')}
+            </span>
         </div>
     )
 }

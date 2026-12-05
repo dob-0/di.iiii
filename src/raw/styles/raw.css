@@ -5981,6 +5981,16 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
+/* Installation cards read at 13 px (round 3b of #1430: at least 12 px on
+   screen at the opening view of a desk and a laptop, which fits at 93-100 %). */
+.raw-graph-node-card.is-installation,
+.raw-graph-node-card.is-installation .raw-install-heading,
+.raw-graph-node-card.is-installation .raw-install-thing,
+.raw-graph-node-card.is-installation .raw-install-thing-detail,
+.raw-graph-node-card.is-installation .raw-install-mark,
+.raw-graph-node-card.is-installation .raw-graph-node-category {
+    font-size: 13px;
+}
 .raw-install-thing {
     position: absolute;
     left: 0;
@@ -6033,7 +6043,9 @@
 }
 .raw-wire-status {
     font-family: var(--di-mono);
-    font-size: 11px;
+    /* Drawn in the canvas's own units: 14 px reads 12+ px down to an 86 %
+       fit (round 3b of #1430); wireLabel.js CHAR_WIDTH 8.5 is its advance. */
+    font-size: 14px;
     fill: var(--di-text-muted);
     pointer-events: none;
 }
@@ -6101,7 +6113,12 @@
 @media (max-width: 1400px) {
     /* ...and a lone "Arrangement 1" (nothing to switch to): measured at
        1280, the space name, the project name and the light were elided. */
+    /* The machine count stays (round 3b, S5b): "this + 2", tight; the
+       word and the full sentence are in its tooltip. */
     .raw-editor-shell .raw-installation-count {
+        padding: 4px 6px;
+    }
+    .raw-installation-word {
         display: none;
     }
     /* The arrangement's name stays (review of #1430, S5b): its chips go
@@ -6143,11 +6160,12 @@
 .raw-graph-node-card.is-installation .raw-graph-node-category {
     flex: 0 0 auto;
     max-width: 100%;
-    font-size: 11px;
-    line-height: 14px;
+    font-size: 13px;
+    line-height: 15px;
 }
 .raw-graph-node-card.is-installation .raw-graph-node-label {
     max-width: 100%;
+    font-size: 14px;
 }
 
 /* The installation's intro line, top left of the canvas (a fit keeps its band free). */

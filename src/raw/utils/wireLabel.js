@@ -9,7 +9,7 @@
 
 const LABEL_HEIGHT = 14
 // 11px mono (raw.css .raw-wire-status): about 6.7px a character, plus air.
-const CHAR_WIDTH = 6.7
+const CHAR_WIDTH = 8.5  // 14 px mono (raw.css .raw-wire-status)
 const PAD = 6
 const CLEAR = 3
 const SPOTS = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82]

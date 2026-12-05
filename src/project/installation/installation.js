@@ -389,10 +389,19 @@ export const installationWireStatus = (edge, nodesById) => {
  * clocks that disagree). Every page with the installation open says so in its
  * presence (`marker` in its projects); the one with the smallest peer id is the
  * writer. A page the server does not list yet is not the writer.
+ *
+ * Only LIVE pages are in the election: a page that was reloaded or closed stays
+ * listed by the server for up to 30 s (hub PEER_TTL_MS), and while its id sorted
+ * first nobody wrote (round 3b of #1430). A page beats every 5 s; one not heard
+ * for PEER_LIVE_MS (two beats and a margin) is out. Times are the server's own
+ * `seenAt` (one clock), measured against the freshest peer in the same answer.
  */
+export const PEER_LIVE_MS = 12_000
 export const installationMarker = (projectId) => `installation:${projectId || 'local'}`
 export const isInstallationWriter = (peers = [], selfPeerId, marker) => {
-    const open = (peers || []).filter((peer) => peer?.peerId && Array.isArray(peer.projects) && peer.projects.includes(marker))
+    const listed = (peers || []).filter((peer) => peer?.peerId && Array.isArray(peer.projects) && peer.projects.includes(marker))
+    const newest = Math.max(0, ...listed.map((peer) => (Number.isFinite(peer.seenAt) ? peer.seenAt : 0)))
+    const open = listed.filter((peer) => !Number.isFinite(peer.seenAt) || newest - peer.seenAt <= PEER_LIVE_MS)
     if (!selfPeerId || !open.some((peer) => peer.peerId === selfPeerId)) return false
     return open.map((peer) => peer.peerId).sort()[0] === selfPeerId
 }
@@ -424,14 +433,20 @@ export const edgeInArrangement = (edge, nodesById, active = FIRST_ARRANGEMENT) =
 }
 
 // "3 machines · 15 things" for the top bar.
-export const installationCount = (nodes = []) => {
-    // Machines linked now (the top bar's count and the shared badge agree).
+export const installationCount = (nodes = [], selfMachineId = null) => {
+    // Machines linked now. `others`: all but this one, the number the SHARED
+    // badge counts (the machines linked to this one), so the two agree (N6).
     const machines = nodes.filter((node) => node.typeId === MACHINE_TYPE && node.values?.online !== false)
+    const self = selfMachineId ? machines.some((node) => node.id === machineNodeId(selfMachineId)) : false
     const things = nodes
         .filter(isInstallationNode)
         .reduce((sum, node) => sum + (node.values?.portDefs || []).filter((port) => !port.gone && port.kind).length, 0)
-    return { machines: machines.length, things }
+    return { machines: machines.length, others: machines.length - (self ? 1 : 0), self, things }
 }
+// The top bar's words for it: "this + 2 machines" when this machine is one.
+export const installationCountText = ({ machines, others, self }) => (self
+    ? `this + ${others} machine${others === 1 ? '' : 's'}`
+    : `${machines} machine${machines === 1 ? '' : 's'}`)
 
 /**
  * Wires between two machines' things, in the shape each machine's serverXR runs

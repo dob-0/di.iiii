@@ -34,3 +34,23 @@
     max-width: 14rem;
     border-radius: 2px;
 }
+
+.tree-chip-short {
+    display: none;
+}
+/* A phone: the chip at the bottom covered the settings sheet's last rows
+   (review of #1430, N9). It moves to the free right end of the top row. */
+@media (max-width: 720px) {
+    .tree-chip:not(.tree-chip--inline) {
+        top: calc(4px + env(safe-area-inset-top, 0px));
+        bottom: auto;
+        right: calc(6px + env(safe-area-inset-right, 0px));
+        max-width: 45vw;
+    }
+    .tree-chip:not(.tree-chip--inline) .tree-chip-full {
+        display: none;
+    }
+    .tree-chip:not(.tree-chip--inline) .tree-chip-short {
+        display: inline;
+    }
+}
