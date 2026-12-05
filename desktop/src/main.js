@@ -3,7 +3,7 @@
 const path = require('node:path')
 const fs = require('node:fs')
 const electron = require('electron')
-const { app, BrowserWindow, Menu, session, shell, desktopCapturer, dialog, protocol } = electron
+const { app, BrowserWindow, Menu, session, shell, desktopCapturer, dialog, protocol, powerMonitor } = electron
 const { resolveTarget, resolveCdpPort, refuseCdp, resolvePlain } = require('./policy')
 const { createPermissionHandlers, createDisplayMediaHandler, attachNavigationGuards, createExternalGate } = require('./handlers')
 const { buildMenuTemplate, mediaDialogDetail } = require('./menu')
@@ -11,6 +11,7 @@ const { createMediaStore } = require('./mediaStore')
 const { SCHEME: OFFLINE_SCHEME, offlineUrl, serveOffline } = require('./offlineProtocol')
 const { SCHEME: APP_SCHEME, TOOLBAR_URL, serveApp } = require('./appProtocol')
 const { createDiWindow } = require('./diWindow')
+const { crashDelaysFrom } = require('./crashRetry')
 
 const argv = process.argv.slice(app.isPackaged ? 1 : 2)
 const target = resolveTarget(argv, process.env)
@@ -84,10 +85,37 @@ if (cdpRefusal) {
             win.loadURL(offlineUrl(target.url, code))
         }
 
-        // A live desk that is locked keeps the app open: quit does nothing.
+        // A live desk that is locked keeps the app open against one stray Ctrl+Q;
+        // a second within 2 s, or "Quit" in the question, quits. A quit from
+        // outside (kill signal, log out, shut down) always passes (diWindow.js).
         app.on('before-quit', (event) => {
-            if (diWindow && diWindow.anyLocked()) event.preventDefault()
+            if (diWindow && !diWindow.beforeQuit()) event.preventDefault()
         })
+        const endNow = () => {
+            if (diWindow) diWindow.letGo()
+            app.quit()
+        }
+
+        // The question when a quit or close meets the locked desk. A test double:
+        // DI_DESKTOP_CONFIRM_ANSWER=keep|quit answers it (and DI_DESKTOP_CONFIRM_LOG
+        // records it) without a dialog.
+        const confirmQuit = async (win) => {
+            const canned = process.env.DI_DESKTOP_CONFIRM_ANSWER
+            if (canned === 'keep' || canned === 'quit') {
+                if (process.env.DI_DESKTOP_CONFIRM_LOG) fs.appendFileSync(process.env.DI_DESKTOP_CONFIRM_LOG, `quit-locked ${canned}\n`)
+                return canned === 'quit'
+            }
+            const { response } = await dialog.showMessageBox(win, {
+                type: 'question',
+                title: 'di.iiii',
+                message: 'The live desk is locked.',
+                detail: 'Quit anyway? The Light desk closes with di.iiii.',
+                buttons: ['Keep it open', 'Quit'],
+                cancelId: 0,
+                defaultId: 0
+            })
+            return response === 1
+        }
 
         const chooseSource = async (sources) => {
             const shown = sources.slice(0, 8)
@@ -124,6 +152,8 @@ if (cdpRefusal) {
         ])
 
         app.whenReady().then(() => {
+            // Linux and macOS: the system is shutting down or logging out.
+            powerMonitor.on('shutdown', endNow)
             protocol.handle(OFFLINE_SCHEME, (request) => {
                 const { status, type, body } = serveOffline(request.url, (name) => fs.readFileSync(path.join(__dirname, name)))
                 return new Response(body, { status, headers: { 'content-type': type } })
@@ -159,6 +189,8 @@ if (cdpRefusal) {
                     preload: path.join(__dirname, 'chrome', 'preload.js'),
                     openExternalGate: gate,
                     showOffline: (contents, url, code) => contents.loadURL(offlineUrl(url, code)),
+                    confirmQuit,
+                    crashDelays: crashDelaysFrom(process.env),
                     onClosed: () => { diWindow = null }
                 })
                 mainWindow = diWindow.win

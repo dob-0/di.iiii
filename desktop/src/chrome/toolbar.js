@@ -124,13 +124,17 @@ const draw = () => {
     if (!editing) $('in').value = open ? open.url : ''
     const tag = $('tag')
     tag.hidden = !(open && open.tag) || (open && open.locked)
-    if (open && open.tag) tag.title = open.tag.hover
+    if (open && open.tag) {
+        tag.title = open.tag.hover
+        tag.querySelector('.rest').textContent = open.tag.rest
+    }
     $('lockb').hidden = !(open && open.locked)
     fit()
 }
 
 const startEdit = () => {
-    if (editing || !state || !state.open) return
+    // The locked live desk's address takes no focus: the desk keeps the keys.
+    if (editing || !state || !state.open || state.open.locked) return
     editing = true
     $('ad').classList.add('edit')
     $('u').hidden = true
@@ -150,7 +154,13 @@ const endEdit = () => {
     draw()
 }
 
-$('ad').addEventListener('mousedown', (event) => { if (!editing) { event.preventDefault(); startEdit() } })
+$('ad').addEventListener('mousedown', (event) => {
+    if (editing) return
+    event.preventDefault()
+    // A refused click takes no focus: the click moved the keys to the toolbar, so they go back to the desk.
+    if (state && state.open && state.open.locked) bar.send('focusPage')
+    else startEdit()
+})
 $('in').addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
         const value = $('in').value

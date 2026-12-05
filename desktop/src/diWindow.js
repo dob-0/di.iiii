@@ -8,12 +8,18 @@
 
 const { createTabs, addressFromInput, keyAction } = require('./tabs')
 const { isAllowedUrl, canOpenExternal } = require('./policy')
+const { createCrashRetry, CRASH_DELAYS_MS } = require('./crashRetry')
 
 const BAR_HEIGHT = 64
 const FOLDED_HEIGHT = 3
 const PAGE_PREFERENCES = Object.freeze({ contextIsolation: true, sandbox: true, nodeIntegration: false })
+// A second quit or close within this time quits even with the desk locked.
+const QUIT_AGAIN_MS = 2000
+// The world the app reads a copy's page tag in: not the page's own scripts' world.
+const READ_WORLD = 1001
+const READ_MODE = "(() => { const chip = document.querySelector('.tree-chip[data-mode]'); return chip ? String(chip.dataset.mode) : '' })()"
 
-const createDiWindow = ({ electron, target, toolbarUrl, preload, openExternalGate, showOffline, isMac = process.platform === 'darwin', onClosed = () => {} }) => {
+const createDiWindow = ({ electron, target, toolbarUrl, preload, openExternalGate, showOffline, confirmQuit = null, crashDelays = CRASH_DELAYS_MS, isMac = process.platform === 'darwin', onClosed = () => {} }) => {
     const { BaseWindow, WebContentsView, Menu, ipcMain, app } = electron
     const model = createTabs({ mainOrigin: target.origin, homeUrl: target.url })
     const views = new Map()
@@ -28,8 +34,12 @@ const createDiWindow = ({ electron, target, toolbarUrl, preload, openExternalGat
         minHeight: 360,
         title: 'di.iiii',
         backgroundColor: '#000000',
+        // Headless as drawn: no File Edit View row over the toolbar. The menu
+        // stays for its keys and shows for a moment with Alt (Linux, Windows).
+        autoHideMenuBar: true,
         show: false
     })
+    if (typeof win.setMenuBarVisibility === 'function') win.setMenuBarVisibility(false)
 
     const toolbar = new WebContentsView({
         webPreferences: { ...PAGE_PREFERENCES, preload }
@@ -81,6 +91,7 @@ const createDiWindow = ({ electron, target, toolbarUrl, preload, openExternalGat
         case 'closeTab': closeTab(typeof arg === 'number' ? arg : id); break
         case 'activate': if (typeof arg === 'number' && model.activate(arg)) { layout(); send(); focusPage() } break
         case 'unlock': if (model.unlock(id)) send(); break
+        case 'unlockDesk': if (model.unlockAll()) send(); break
         case 'toggleBar': model.setFolded(!model.isFolded()); layout(); send(); break
         case 'focusAddress':
             // the live desk's address does not take focus while locked
@@ -91,12 +102,48 @@ const createDiWindow = ({ electron, target, toolbarUrl, preload, openExternalGat
             toolbar.webContents.focus()
             break
         case 'focusPage': focusPage(); break
-        case 'quit': app.quit(); break
+        case 'quit': quitByPerson(); break
         case 'navigate': navigate(arg); break
         case 'more': showMore(arg); break
         case 'ready': send(); break
         default: break
         }
+    }
+
+    // The locked live desk keeps the window open against one stray Ctrl+Q or
+    // click, never against the person or the system: the question's "Quit", a
+    // second try within 2 s, the menu's "Unlock the live desk", the "locked"
+    // button, or the system ending the session (letGo) all let it go.
+    let leaving = false
+    let refusedAt = -Infinity
+    let asking = false
+    const mayQuit = () => {
+        if (leaving || !model.anyLocked()) return true
+        const now = Date.now()
+        if (now - refusedAt <= QUIT_AGAIN_MS) { leaving = true; return true }
+        refusedAt = now
+        if (confirmQuit && !asking) {
+            asking = true
+            Promise.resolve(confirmQuit(win)).then((yes) => {
+                asking = false
+                if (yes) { leaving = true; app.quit() }
+            }, () => { asking = false })
+        }
+        return false
+    }
+    const letGo = () => { leaving = true }
+    // A quit the app asked for itself (Ctrl+Q, File > Quit) goes through mayQuit.
+    // Any other quit comes from outside the window: a kill signal (Electron turns
+    // SIGTERM, SIGINT and SIGHUP into a quit; process.on never sees them), a log
+    // out, the dock, the system. That one always passes.
+    let ownQuit = false
+    const quitByPerson = () => {
+        ownQuit = true
+        try { app.quit() } finally { ownQuit = false }
+    }
+    const beforeQuit = () => {
+        if (!ownQuit) { leaving = true; return true }
+        return mayQuit()
     }
 
     const navigate = (text) => {
@@ -149,6 +196,26 @@ const createDiWindow = ({ electron, target, toolbarUrl, preload, openExternalGat
         contents.on('did-navigate', (event, next) => update(next))
         contents.on('did-navigate-in-page', (event, next, isMainFrame) => { if (isMainFrame) update(next) })
         contents.on('page-title-updated', (event, title) => { model.titled(id, title); send() })
+        // A copy's own page tag says whether its data is the real di's or scratch.
+        const readMode = () => {
+            if (contents.isDestroyed() || !model.isCopy(id)) return
+            contents.executeJavaScriptInIsolatedWorld(READ_WORLD, [{ code: READ_MODE }])
+                .then((mode) => { if (model.setCopyMode(id, mode)) send() }, () => {})
+        }
+        const crash = createCrashRetry({ delays: crashDelays })
+        let crashTimer = null
+        let crashedOut = false
+        contents.on('did-finish-load', () => {
+            if (String(contents.getURL()).startsWith('di-offline:')) return
+            crash.loaded()
+            readMode()
+            // the tag is drawn by the page's script after the load
+            setTimeout(readMode, 1500)
+        })
+        contents.on('did-start-navigation', (details) => {
+            // A person's Try again (or a new address) after the offline page: a fresh count.
+            if (crashedOut && details.isMainFrame && !String(details.url).startsWith('di-offline:')) { crashedOut = false; crash.reset() }
+        })
         contents.on('did-fail-load', (event, code, description, failed, isMainFrame) => {
             // -3 is a load that was cancelled by a newer one.
             if (isMainFrame && code !== -3) showOffline(contents, isAllowedUrl(failed, target.allowed) ? failed : target.url, code)
@@ -156,12 +223,23 @@ const createDiWindow = ({ electron, target, toolbarUrl, preload, openExternalGat
         contents.on('before-input-event', onKey)
         contents.on('enter-html-full-screen', () => { fullScreenId = id; if (!win.isFullScreen()) win.setFullScreen(true); layout() })
         contents.on('leave-html-full-screen', () => { if (fullScreenId === id) fullScreenId = null; if (win.isFullScreen()) win.setFullScreen(false); layout() })
-        // A crashed page comes back by itself, the locked desk too (it cannot be reloaded by hand).
+        // A crashed page comes back by itself, the locked desk too (it cannot be
+        // reloaded by hand), at most 3 times with backoff (crashRetry.js); then
+        // the offline page with "Try again". Never a reload loop of the live desk.
         contents.on('render-process-gone', (event, details) => {
             if (details.reason === 'clean-exit' || contents.isDestroyed()) return
             if (fullScreenId === id) { fullScreenId = null; layout() }
-            setTimeout(() => { if (!contents.isDestroyed()) contents.reload() }, 500)
+            clearTimeout(crashTimer)
+            const next = crash.crashed()
+            if (next.offline) {
+                crashedOut = true
+                const tab = model.get(id)
+                showOffline(contents, tab ? tab.url : target.url, 'crashed')
+                return
+            }
+            crashTimer = setTimeout(() => { if (!contents.isDestroyed()) contents.reload() }, next.reload)
         })
+        contents.once('destroyed', () => clearTimeout(crashTimer))
         contents.loadURL(url)
         layout()
         send()
@@ -206,8 +284,11 @@ const createDiWindow = ({ electron, target, toolbarUrl, preload, openExternalGat
     toolbar.webContents.on('did-finish-load', () => { toolbarRetries = 0; send() })
     toolbar.webContents.loadURL(toolbarUrl)
 
-    // A locked live desk keeps the window open: the window's close button does nothing.
-    win.on('close', (event) => { if (model.anyLocked()) event.preventDefault() })
+    // A locked live desk keeps the window open against one stray click (mayQuit).
+    win.on('close', (event) => { if (!mayQuit()) event.preventDefault() })
+    // Windows: the session ends (log off, restart): the desk lets go.
+    win.on('query-session-end', letGo)
+    win.on('session-end', letGo)
     win.on('resize', layout)
     win.on('closed', () => {
         ipcMain.removeListener('di-bar', onBar)
@@ -223,7 +304,7 @@ const createDiWindow = ({ electron, target, toolbarUrl, preload, openExternalGat
     // the window appears even when the toolbar is slow or fails
     setTimeout(show, 5000)
 
-    return { win, toolbar: toolbar.webContents, run, openTab, model, anyLocked: () => model.anyLocked(), focus: () => { if (win.isMinimized()) win.restore(); win.focus() } }
+    return { win, toolbar: toolbar.webContents, run, openTab, model, beforeQuit, letGo, anyLocked: () => model.anyLocked(), focus: () => { if (win.isMinimized()) win.restore(); win.focus() } }
 }
 
-module.exports = { createDiWindow, BAR_HEIGHT, FOLDED_HEIGHT, PAGE_PREFERENCES }
+module.exports = { createDiWindow, BAR_HEIGHT, FOLDED_HEIGHT, PAGE_PREFERENCES, QUIT_AGAIN_MS }

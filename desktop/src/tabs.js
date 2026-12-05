@@ -10,6 +10,10 @@ const DEV_ORIGIN = 'https://dev.diiii.xyz'
 const BRAND_TAIL = /\s+[—–-]\s+di\.iiii\s*$/
 const COPY_TAG = 'dev copy'
 const COPY_DATA = "your di's data"
+// A copy started in scratch mode (di-dev, VITE_DI_MODE=scratch) says so on its
+// page tag (src/utils/devTree.js); the toolbar's tag says the same words.
+const COPY_SCRATCH = 'SCRATCH data, thrown away'
+const copyData = (mode) => (mode === 'scratch' ? COPY_SCRATCH : COPY_DATA)
 
 // A dev copy: <tree>.diiii.localhost next to a local di, or the dev tier
 // (dev.diiii.xyz) next to a di that is not the dev tier. Returns its name, or null.
@@ -106,7 +110,7 @@ const createTabs = ({ mainOrigin, homeUrl }) => {
 
     const api = {
         open: (url = homeUrl, { activate = true } = {}) => {
-            const tab = { id: nextId++, url, title: '', unlocked: false, canBack: false, canForward: false }
+            const tab = { id: nextId++, url, title: '', unlocked: false, canBack: false, canForward: false, mode: '' }
             tabs.push(tab)
             if (activate || activeId === null) activeId = tab.id
             return tab.id
@@ -121,6 +125,7 @@ const createTabs = ({ mainOrigin, homeUrl }) => {
             const tab = find(id)
             if (!tab) return
             if (!isLiveDesk(url, mainOrigin)) tab.unlocked = false
+            if (parseWebUrl(url)?.origin !== parseWebUrl(tab.url)?.origin) tab.mode = ''
             tab.url = url
             tab.canBack = canBack
             tab.canForward = canForward
@@ -134,6 +139,25 @@ const createTabs = ({ mainOrigin, homeUrl }) => {
             if (!tab || !flags(tab).locked) return false
             tab.unlocked = true
             return true
+        },
+        // The menu's "Unlock the live desk": every locked tab, open or not.
+        unlockAll: () => {
+            let n = 0
+            for (const tab of tabs) if (flags(tab).locked) { tab.unlocked = true; n += 1 }
+            return n
+        },
+        // What a copy's own page tag says about its data: 'scratch' or 'frontend'.
+        // Returns true when it changed what the toolbar shows.
+        setCopyMode: (id, mode) => {
+            const tab = find(id)
+            const next = mode === 'scratch' || mode === 'frontend' ? mode : ''
+            if (!tab || !flags(tab).copy || tab.mode === next) return false
+            tab.mode = next
+            return true
+        },
+        isCopy: (id) => {
+            const tab = find(id)
+            return Boolean(tab && flags(tab).copy)
         },
         isLocked: (id) => {
             const tab = find(id)
@@ -175,7 +199,7 @@ const createTabs = ({ mainOrigin, homeUrl }) => {
                 const f = flags(tab)
                 const page = tab.title || tabTitle('', tab.url)
                 if (f.locked) return `${page} · your di, the live desk · locked`
-                if (f.copy) return `${page} · ${COPY_TAG} · ${f.copy} · ${COPY_DATA}`
+                if (f.copy) return `${page} · ${COPY_TAG} · ${f.copy} · ${copyData(tab.mode)}`
                 return `${page} · your di`
             }
             return {
@@ -190,7 +214,7 @@ const createTabs = ({ mainOrigin, homeUrl }) => {
                         url: open.url,
                         address: addressParts(open.url, mainOrigin),
                         copy: openFlags.copy,
-                        tag: openFlags.copy ? { short: COPY_TAG, rest: ` · ${COPY_DATA}`, hover: `${COPY_TAG} · ${openFlags.copy} · ${COPY_DATA}` } : null,
+                        tag: openFlags.copy ? { short: COPY_TAG, rest: ` · ${copyData(open.mode)}`, hover: `${COPY_TAG} · ${openFlags.copy} · ${copyData(open.mode)}` } : null,
                         locked: openFlags.locked,
                         canBack: open.canBack && !openFlags.locked,
                         canForward: open.canForward && !openFlags.locked,
@@ -203,4 +227,4 @@ const createTabs = ({ mainOrigin, homeUrl }) => {
     return api
 }
 
-module.exports = { createTabs, copyName, isLiveDesk, tabTitle, addressParts, addressFromInput, keyAction, LOCKED_REFUSES, COPY_TAG, COPY_DATA }
+module.exports = { createTabs, copyName, isLiveDesk, tabTitle, addressParts, addressFromInput, keyAction, LOCKED_REFUSES, COPY_TAG, COPY_DATA, COPY_SCRATCH }

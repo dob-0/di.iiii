@@ -6,6 +6,7 @@ const FORGET_MEDIA_LABEL = 'Forget camera and microphone answers'
 // items act on the open tab and go through its lock. Without it the menu is
 // the plain window's, as before.
 const SHOW_TOOLBAR_LABEL = 'Show the toolbar'
+const UNLOCK_LABEL = 'Unlock the live desk'
 const buildMenuTemplate = ({ isMac, onForgetMedia, actions = null }) => {
     const act = (name) => () => actions && actions(name)
     return [
@@ -36,7 +37,9 @@ const buildMenuTemplate = ({ isMac, onForgetMedia, actions = null }) => {
                         { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: act('reload') },
                         { label: 'Force reload', accelerator: 'CmdOrCtrl+Shift+R', click: act('forceReload') },
                         { label: SHOW_TOOLBAR_LABEL, accelerator: 'CmdOrCtrl+Shift+B', click: act('toggleBar') },
-                        { label: 'Address', accelerator: 'CmdOrCtrl+L', click: act('focusAddress') }
+                        { label: 'Address', accelerator: 'CmdOrCtrl+L', click: act('focusAddress') },
+                        { type: 'separator' },
+                        { label: UNLOCK_LABEL, click: act('unlockDesk') }
                     ]
                     : [{ role: 'reload' }, { role: 'forceReload' }]),
                 { type: 'separator' },
@@ -70,4 +73,4 @@ const mediaDialogDetail = (isMac) => {
     return `Your answer is remembered for this address. To be asked again: ${menu.label} > ${FORGET_MEDIA_LABEL}.`
 }
 
-module.exports = { buildMenuTemplate, mediaDialogDetail, FORGET_MEDIA_LABEL, SHOW_TOOLBAR_LABEL }
+module.exports = { buildMenuTemplate, mediaDialogDetail, FORGET_MEDIA_LABEL, SHOW_TOOLBAR_LABEL, UNLOCK_LABEL }
