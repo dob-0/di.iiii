@@ -134,7 +134,7 @@ const describeLightShow = (show) => {
 const countSceneObjects = (scene) => Array.isArray(scene?.objects) ? scene.objects.length : 0
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
-// Space-level asset URLs carry the space id; a file exported from `wcc-emilya`
+// Space-level asset URLs carry the space id; a file exported from `wcc-sample-user-b`
 // proposed for `wcc` must point at `wcc`'s assets. Same rule as the script's
 // remapSpaceUrls.
 const remapSpaceUrls = (value, fromId, toId) => {

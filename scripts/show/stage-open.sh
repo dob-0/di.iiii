@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # stage-open.sh: open the stage page and the Perform tool in ONE browser, and place both windows (Hyprland 0.57).
 #
-#   scripts/show/stage-open.sh --space platina --project platina-screen --stage-ws 2 --tool-ws 1 \
+#   scripts/show/stage-open.sh --space venue-b --project venue-b-screen --stage-ws 2 --tool-ws 1 \
 #       --base http://diiii.localhost [--preset show:no-laser] [--dry-run]
 #
 # What it does, in order (this is what was done by hand before):
@@ -24,7 +24,7 @@ set -euo pipefail
 
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/browser-app.sh"
 
-space=platina; project=platina-screen; stage_ws=2; tool_ws=1; base=http://diiii.localhost; preset=
+space=venue-b; project=venue-b-screen; stage_ws=2; tool_ws=1; base=http://diiii.localhost; preset=
 tool_x=80; tool_y=60; tool_w=1036; tool_h=837
 port=9224; profile="${HOME}/.local/state/di/out-profile"; dry=0
 
@@ -32,8 +32,8 @@ usage() {
   cat <<'USAGE'
 usage: stage-open.sh [--space S] [--project P] [--stage-ws N] [--tool-ws N] [--base URL]
                      [--preset ID] [--tool-geometry X,Y,W,H] [--dry-run] [--help]
-  --space          space id                     (default platina)
-  --project        project slug                 (default platina-screen)
+  --space          space id                     (default venue-b)
+  --project        project slug                 (default venue-b-screen)
   --stage-ws       workspace for the stage page (default 2); the window is fullscreened there
   --tool-ws        workspace for Perform        (default 1); floated, resized, moved
   --base           base URL of di.iiii          (default http://diiii.localhost)

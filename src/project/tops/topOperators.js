@@ -238,7 +238,7 @@ void main() {
 }`
     },
 
-    // --- the Platina look wave (2026-11-10): the screen effects the artist's
+    // --- the Venue B look wave (2026-11-10): the screen effects the artist's
     // reference clips need that Level / Tint / Blur / Edge / Feedback / Reframe
     // cannot make. Recipes: PROGRESS.md (the feat-deck-ref-effects entry).
     // The picture pipeline carries no alpha (8-bit RGB, opaque canvas), so

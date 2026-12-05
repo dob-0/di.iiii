@@ -3,7 +3,7 @@
 // serverXR's default DATA_ROOT is `./data` next to the code. In a checkout that
 // is <checkout>/serverXR/data/di.db — a database nobody else sees. 24 checkouts
 // on main-desk each started that way (2026-10-02 measurement), and real work
-// (WCC student projects, Cascade Club, mapfile) was saved only there.
+// (WCC student projects, Venue C, mapfile) was saved only there.
 //
 // Decision: ~/work/di-atlas-hosting/decisions/2026-10-02-local-hosting.md, step H4.
 // Fires only when ALL hold: DATA_ROOT unset or relative, the code runs from a git
