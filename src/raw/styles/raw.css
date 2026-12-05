@@ -5671,6 +5671,8 @@
 .raw-ctx-item.is-disabled { opacity: 0.4; cursor: default; }
 .raw-ctx-item.is-disabled:hover { background: transparent; color: rgba(255, 255, 255, 0.92); }
 .raw-ctx-kb { margin-left: auto; font-family: var(--di-mono); font-size: var(--di-text-2); color: var(--di-text-muted); white-space: nowrap; }
+.raw-ctx-note { margin-left: auto; font-size: var(--di-text-2); color: var(--di-text-muted); white-space: nowrap; }
+.raw-ctx-note + .raw-ctx-kb { margin-left: var(--di-space-2); }
 .raw-ctx-sub { position: fixed; max-height: none; overflow: visible; z-index: 1301; }
 @media (hover: none) { .raw-ctx-item { min-height: 44px; } }
 
@@ -5948,4 +5950,189 @@
     border-radius: 0;
     overflow: hidden;
     background: var(--di-surface);
+}
+
+/* The installation on the canvas (src/project/installation/): a machine is a
+   card with a row per thing under its group's heading, each thing with its port
+   (in on the left, out on the right). Green edge for a machine, pink for one
+   that just joined; a thing plugged in since you looked says "new"; an
+   unplugged one stays, greyed, with its wires. */
+.raw-graph-node-card.is-machine-node {
+    border-color: rgba(var(--di-live-rgb), 0.38);
+}
+.raw-graph-node-card.is-installation.is-joined {
+    border-color: var(--card-family, var(--di-cyan-border));
+}
+.raw-graph-node-card.is-installation .raw-graph-node-category {
+    color: var(--card-family, var(--di-text-muted));
+    flex: 1 1 auto;
+    order: -1;
+    letter-spacing: 0.04em;
+}
+.raw-install-heading {
+    position: absolute;
+    left: var(--di-space-3);
+    right: var(--di-space-3);
+    height: 22px;
+    line-height: 26px;
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.raw-install-thing {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--di-space-2);
+    padding: 0 var(--di-space-3);
+    box-sizing: border-box;
+    font-size: var(--di-text-3);
+    color: var(--di-text);
+}
+.raw-install-thing-label {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.raw-install-thing-detail {
+    flex: 0 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+}
+.raw-install-mark {
+    margin-left: 6px;
+    font-style: normal;
+    font-family: var(--di-mono);
+    font-size: var(--di-text-1, 11px);
+    color: var(--card-family, var(--di-text-muted));
+}
+.raw-install-thing.is-gone {
+    color: var(--di-text-muted);
+}
+.raw-install-mark.is-gone {
+    color: var(--di-text-muted);
+}
+.raw-install-thing .raw-graph-port-dot {
+    background: rgba(var(--di-live-rgb), 0.2);
+    border-color: rgba(var(--di-live-rgb), 0.7);
+}
+.raw-install-thing.is-gone .raw-graph-port-dot {
+    background: var(--di-surface);
+    border-color: var(--di-text-muted);
+}
+.raw-wire-status {
+    font-family: var(--di-mono);
+    font-size: 11px;
+    fill: var(--di-text-muted);
+    pointer-events: none;
+}
+.raw-wire-status.is-live {
+    fill: rgba(var(--di-live-rgb), 0.9);
+}
+.raw-wire-status.is-failed {
+    fill: var(--di-danger);
+}
+.raw-arrangements {
+    display: flex;
+    gap: var(--di-space-1);
+    min-width: 0;
+    flex: 0 1 auto;
+}
+.raw-arrangement {
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+    background: transparent;
+    border: 1px solid var(--di-cyan-border);
+    border-radius: 0;
+    padding: 4px 10px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.raw-arrangement.is-on {
+    color: var(--di-text);
+    border-color: rgba(var(--di-live-rgb), 0.55);
+}
+.raw-installation-count {
+    border: 1px solid var(--di-cyan-border);
+    padding: 4px 10px;
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+    white-space: nowrap;
+}
+/* The bar is shared with the place names and the sync light: on a desk
+   narrower than 1700px the chips give room back (measured: at 1536 the space
+   name and the light were elided by 167px) — "+" alone, the machine count
+   without the things; under 1400px the count goes (the canvas shows them). */
+@media (max-width: 1700px) {
+    .raw-arrangement.is-add .raw-topbar-word,
+    .raw-installation-things {
+        display: none;
+    }
+}
+@media (max-width: 1400px) {
+    /* ...and a lone "Arrangement 1" (nothing to switch to): measured at
+       1280, the space name, the project name and the light were elided. */
+    .raw-editor-shell .raw-installation-count,
+    .raw-arrangements.is-only .raw-arrangement.is-on {
+        display: none;
+    }
+}
+@media (max-width: 720px) {
+    .raw-arrangement:not(.is-on):not(.is-add) {
+        display: none;
+    }
+    .raw-arrangement.is-add .raw-topbar-word {
+        display: none;
+    }
+    .raw-installation-count {
+        display: none;
+    }
+}
+
+/* The installation card's head: the pink kind line above the name, as the
+   Desk's design has it (no family square). */
+.raw-graph-node-card.is-installation .raw-graph-node-header {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1px;
+}
+.raw-graph-node-card.is-installation .raw-graph-node-icon {
+    display: none;
+}
+.raw-graph-node-card.is-installation .raw-graph-node-category {
+    flex: 0 0 auto;
+    max-width: 100%;
+    font-size: 11px;
+    line-height: 14px;
+}
+.raw-graph-node-card.is-installation .raw-graph-node-label {
+    max-width: 100%;
+}
+
+/* The installation's intro line, top left of the canvas (a fit keeps its band free). */
+.raw-installation-intro {
+    position: absolute;
+    top: 8px;
+    left: 24px;
+    max-width: 560px;
+    margin: 0;
+    font-family: var(--di-sans);
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--di-text-muted);
+    pointer-events: none;
 }

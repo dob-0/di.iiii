@@ -2433,7 +2433,10 @@ export const normalizeProjectEdge = (edge = {}) => {
         fromNodeId,
         fromPort,
         toNodeId,
-        toPort
+        toPort,
+        // Which arrangement of an installation the wire belongs to
+        // (src/project/installation/installation.js); absent = the first.
+        ...(ensureString(source.arrangement, '') ? { arrangement: ensureString(source.arrangement, '').slice(0, 60) } : {})
     }
 }
 

@@ -29,6 +29,11 @@ export const PORT_TYPES = {
     any:      { label: 'Any',      color: '#888888' },
 }
 
+// Port types that fit each other beyond the same type: a carrier an add-on kind
+// registers (src/project/installation/kinds.js) says what it fits, e.g. a
+// machine's camera (picture) into a node's picture input (texture).
+export const PORT_FITS = {}
+
 // --- Categories ---
 // ONLY the colors are live. The palette groups by NODE_FAMILIES (the plain-word
 // names a person reads: "bring in", "make", "the scene"), not by these — and no
@@ -199,6 +204,12 @@ export const FAMILY_BY_TYPE = {
     'view.director': 'watch',
     'stream.monitor': 'watch',
     'view.desk': 'watch',
+    // The installation on the canvas (src/project/installation/): machines,
+    // what the network has, a device by its address, a kind add-on.
+    'machine.node': 'watch',
+    'network.found': 'watch',
+    'machine.device': 'watch',
+    'machine.kind': 'watch',
     // send out — leave the browser: MIDI/OSC out, streams, recordings
     // Publish sits with the things that leave the browser: what this panel
     // changes is what a stranger receives, not what the graph makes.
@@ -1177,6 +1188,83 @@ export const NODE_TYPES = {
         outputs: [],
         defaultValues: {},
         render: 'panel-2d',
+    },
+
+    // The installation (src/project/installation/installation.js). A machine
+    // linked into the space: one row per thing it has, grouped by kind, each
+    // with its port. The ports are the node's own values.portDefs, written from
+    // what the machine lists, so a thing that is unplugged keeps its port (and
+    // its wires) until it returns.
+    // One machine linked into the space.
+    'machine.node': {
+        id: 'machine.node',
+        label: 'Machine',
+        category: 'device',
+        runtime: 'any',
+        singleton: false,
+        dynamicPorts: true,
+        paletteHidden: true,
+        keywords: ['machine', 'computer', 'installation', 'devices'],
+        inputs: [],
+        outputs: [],
+        defaultValues: {},
+        // A card on the canvas only: nothing in the scene or a panel.
+        render: 'hidden',
+    },
+    // Things on the network with no di.iiii on them (light nodes, streams).
+    'network.found': {
+        id: 'network.found',
+        label: 'Network finds',
+        category: 'device',
+        runtime: 'any',
+        singleton: false,
+        dynamicPorts: true,
+        paletteHidden: true,
+        keywords: ['network', 'found', 'installation'],
+        inputs: [],
+        outputs: [],
+        defaultValues: {},
+        // A card on the canvas only: nothing in the scene or a panel.
+        render: 'hidden',
+    },
+    // A device di.iiii cannot find by itself: its kind and its address.
+    'machine.device': {
+        id: 'machine.device',
+        label: 'Device',
+        category: 'device',
+        runtime: 'any',
+        singleton: false,
+        dynamicPorts: true,
+        paletteHidden: true,
+        keywords: ['device', 'address', 'installation'],
+        inputs: [],
+        outputs: [],
+        defaultValues: { address: '' },
+        // A card on the canvas only: nothing in the scene or a panel.
+        render: 'hidden',
+    },
+    // A kind add-on: name, group, side, what it fits, how it is found (kinds.js).
+    'machine.kind': {
+        id: 'machine.kind',
+        label: 'Kind',
+        category: 'device',
+        runtime: 'any',
+        singleton: false,
+        paletteHidden: true,
+        keywords: ['kind', 'add-on', 'installation'],
+        // Typed in its settings: what the kind is called, where it sits on a
+        // machine's card, which side its port is on, what it fits, how it is found.
+        inputs: [
+            { id: 'name', type: 'string', label: 'Name', default: '' },
+            { id: 'group', type: 'string', label: 'Group', default: 'shows' },
+            { id: 'side', type: 'string', label: 'Side', default: 'in' },
+            { id: 'fits', type: 'string', label: 'Fits', default: 'picture' },
+            { id: 'find', type: 'string', label: 'How to find it', default: 'by address' },
+        ],
+        outputs: [],
+        defaultValues: {},
+        // A card on the canvas only: nothing in the scene or a panel.
+        render: 'hidden',
     },
 
     'stream.monitor': {
@@ -3641,6 +3729,7 @@ export const getPortType = (typeId) => PORT_TYPES[typeId] || PORT_TYPES.any
 export const arePortsCompatible = (fromType, toType) => {
     if (fromType === 'any' || toType === 'any') return true
     if (fromType === toType) return true
+    if (PORT_FITS[fromType]?.includes(toType)) return true
     const colorVec = (fromType === 'color' && toType === 'vec3') || (fromType === 'vec3' && toType === 'color')
     // One number fills all three (evaluateNodeInput converts at the link, as
     // Blender does): a Number into a Cube's Size makes it uniformly that big.
@@ -3837,7 +3926,7 @@ export const getNodeInputs = (node, scopeNodes = null) => {
     // node.null's dynamic ports come first and RETURN — so a null node cannot
     // grow doors. Stated out loud rather than silently true: every node in
     // production today is a node.null.
-    if (type.isNull) return (node.values?.portDefs || []).filter(p => p.dir === 'in')
+    if (type.isNull || type.dynamicPorts) return (node.values?.portDefs || []).filter(p => p.dir === 'in')
     // An operator family's port LABELS and DEFAULTS follow the operation the
     // node is set to; the ids never do, so a wire lands in the same place
     // whatever the menu says. Each operation's array is built once at module
@@ -3854,7 +3943,7 @@ export const getNodeInputs = (node, scopeNodes = null) => {
 export const getNodeOutputs = (node, scopeNodes = null) => {
     const type = getNodeType(node?.typeId)
     if (!type) return []
-    if (type.isNull) return (node.values?.portDefs || []).filter(p => p.dir === 'out')
+    if (type.isNull || type.dynamicPorts) return (node.values?.portDefs || []).filter(p => p.dir === 'out')
     const declared = type.outputs || []
     const promoted = doorwaysInside(node, scopeNodes, DOORWAY_OUT_TYPE_ID)
     return promoted ? [...declared, ...promoted] : declared

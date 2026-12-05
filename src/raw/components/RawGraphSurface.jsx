@@ -1,4 +1,6 @@
 import { paintOrder } from '../utils/cardOrder.js'
+import { installationEyebrow, installationTitle, isInstallationCardNode, isJoinedRecently, isNewThing, kindCardRows } from '../../project/installation/installation.js'
+import { buildWirePath, placeWireLabel, sampleWire } from '../utils/wireLabel.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import useDeleteConfirm from '../../hooks/useDeleteConfirm.jsx'
 import { createTapTracker } from '../utils/useDoubleTap.js'
@@ -177,9 +179,11 @@ const inputPortCenter = (node, portId, scopeNodes = null) => {
     const inputs = getNodeInputs(node, scopeNodes)
     const idx = inputs.findIndex((p) => p.id === portId)
     if (idx < 0) return { x: node.graphX, y: node.graphY + HEADER_HEIGHT }
+    // An installation card places each port on its own row (under headings).
+    const row = Number.isFinite(inputs[idx].row) ? inputs[idx].row : idx
     return {
         x: node.graphX,
-        y: node.graphY + HEADER_HEIGHT + idx * PORT_ROW_HEIGHT + PORT_ROW_HEIGHT / 2
+        y: node.graphY + HEADER_HEIGHT + row * PORT_ROW_HEIGHT + PORT_ROW_HEIGHT / 2
     }
 }
 
@@ -187,16 +191,13 @@ const outputPortCenter = (node, portId, scopeNodes = null) => {
     const outputs = getNodeOutputs(node, scopeNodes)
     const idx = outputs.findIndex((p) => p.id === portId)
     if (idx < 0) return { x: node.graphX + cardWidth(node), y: node.graphY + HEADER_HEIGHT }
+    const row = Number.isFinite(outputs[idx].row) ? outputs[idx].row : idx
     return {
         x: node.graphX + cardWidth(node),
-        y: node.graphY + HEADER_HEIGHT + idx * PORT_ROW_HEIGHT + PORT_ROW_HEIGHT / 2
+        y: node.graphY + HEADER_HEIGHT + row * PORT_ROW_HEIGHT + PORT_ROW_HEIGHT / 2
     }
 }
 
-const buildWirePath = (from, to) => {
-    const dx = Math.max(30, Math.abs(to.x - from.x) * 0.4)
-    return `M ${from.x} ${from.y} C ${from.x + dx} ${from.y}, ${to.x - dx} ${to.y}, ${to.x} ${to.y}`
-}
 
 const EMPTY_PREVIEW_EDGES = []
 const EMPTY_PREVIEW_NODES = []
@@ -262,6 +263,12 @@ export default function RawGraphSurface({
     onLeaveScope = null,
     onRenameNode = null,
     onShowKeys = null,
+    // The installation (src/project/installation/): more right-click items for
+    // the canvas, a wire's status, and when this canvas was last looked at.
+    extraCanvasMenuItems = null,
+    wireStatusOf = null,
+    lookedAt = 0,
+    intro = null,
     // Middle-click a card: what it reads and gives (the reading sheet).
     onShowReading = null,
     // Right-click a card: Duplicate (RawEditor's handleDuplicateNode).
@@ -1530,10 +1537,29 @@ export default function RawGraphSurface({
             const to = inputPortCenter(toNode, edge.toPort, portScopeNodes)
             const fromPort = getNodeOutputs(fromNode, portScopeNodes).find((p) => p.id === edge.fromPort)
             const color = fromPort ? getPortType(fromPort.type).color : '#999'
-            out.push({ id: edge.id, from, to, color })
+            const status = wireStatusOf ? wireStatusOf(edge) : null
+            out.push({ id: edge.id, from, to, color, status })
+        }
+        // A status label sits beside its wire, never across it, a card, another
+        // wire or another label (src/raw/utils/wireLabel.js).
+        if (out.some((wire) => wire.status)) {
+            const boxes = []
+            for (const node of nodeById.values()) {
+                if (!Number.isFinite(node.graphX) || !Number.isFinite(node.graphY)) continue
+                boxes.push({ x: node.graphX - 4, y: node.graphY - 4, w: cardWidth(node) + 8, h: cardHeight(node, portScopeNodes) + 8 })
+            }
+            const samples = out.map((wire) => sampleWire(wire.from, wire.to))
+            out.forEach((wire, index) => {
+                if (!wire.status) return
+                const { state, reason } = wire.status
+                const texts = reason ? [`${state} · ${reason}`, state] : [state]
+                const otherWires = samples.filter((_, other) => other !== index)
+                wire.label = placeWireLabel({ from: wire.from, to: wire.to, texts, boxes, otherWires })
+                boxes.push(wire.label.box)
+            })
         }
         return out
-    }, [edges, nodeById, portScopeNodes])
+    }, [edges, nodeById, portScopeNodes, wireStatusOf])
 
     const pendingFromPos = pendingWire ? outputPortCenter(nodeById.get(pendingWire.fromNodeId) || {}, pendingWire.fromPort, portScopeNodes) : null
 
@@ -1613,6 +1639,7 @@ export default function RawGraphSurface({
     const doubleTap = useMemo(() => createTapTracker(), [])
 
     const canvasMenuItems = (clientX, clientY) => [
+        ...(extraCanvasMenuItems ? extraCanvasMenuItems(clientPointToGraphPoint(clientX, clientY)) : []),
         onDoubleClick ? { id: 'add', label: 'Add a node here', kb: keyHint('add'), run: () => onDoubleClick({ clientX, clientY }) } : null,
         { sep: true },
         { id: 'fitAll', label: 'Fit everything', kb: keyHint('fitAll'), run: () => fitGraph({ everything: true }) },
@@ -1841,6 +1868,7 @@ export default function RawGraphSurface({
                     {wireNotice.text}
                 </div>
             ) : null}
+            {intro ? <p className="raw-installation-intro" data-installation-intro="">{intro}</p> : null}
             <div className={`raw-graph-zoom-controls${chromeless ? ' is-chromeless' : ''}`}>
                 <button type="button" className="raw-zoom-cell raw-zoom-step" aria-label="Zoom out" onClick={() => updateZoom(zoom - GRAPH_ZOOM_STEP)}>−</button>
                 <button type="button" className="raw-zoom-cell raw-graph-zoom-value" aria-label="Reset zoom to 100%" title="Reset to 100%" onClick={() => updateZoom(1)}>{Math.round(zoom * 100)}%</button>
@@ -1910,10 +1938,27 @@ export default function RawGraphSurface({
                                             setArmedWire({ id: wire.id, x: e.clientX, y: e.clientY })
                                         }}
                                     />
+                                    {wire.status && wire.label ? (
+                                        <text
+                                            className={`raw-wire-status is-${wire.status.state}${wire.status.gone ? ' is-gone' : ''}`}
+                                            data-wire-status={wire.status.state}
+                                            data-wire-label-for={wire.id}
+                                            x={wire.label.x}
+                                            y={wire.label.y}
+                                            textAnchor="middle"
+                                            dominantBaseline="central"
+                                        >
+                                            {/* The reason only where there is room for it beside the wire. */}
+                                            {wire.label.text}
+                                            <title>{`${wire.status.state}${wire.status.reason ? ` · ${wire.status.reason}` : ''}`}</title>
+                                        </text>
+                                    ) : null}
                                     <path
                                         d={path}
-                                        stroke={isHovered ? '#ff5555' : wire.color}
+                                        data-wire-line={wire.id}
+                                        stroke={isHovered ? '#ff5555' : wire.status?.gone ? '#55555c' : wire.color}
                                         strokeWidth={isHovered ? 4 : 2}
+                                        strokeDasharray={wire.status && wire.status.state !== 'live' && !wire.status.gone ? '6 5' : undefined}
                                         fill="none"
                                         opacity={0.85}
                                         style={{ pointerEvents: 'none' }}
@@ -1964,10 +2009,11 @@ export default function RawGraphSurface({
                         const typeDef = getNodeType(node.typeId)
                         const showPorts = tier === 'full' || tier === 'summary'
                         const showPortLabels = tier === 'full'
+                        const isInstallationCard = isInstallationCardNode(node)
                         return (
                             <div
                                 key={node.id}
-                                className={`raw-graph-node-card is-lod-${tier}${isSelected ? ' is-selected' : ''}${draggingNodeId === node.id ? ' is-held' : ''}`}
+                                className={`raw-graph-node-card is-lod-${tier}${isSelected ? ' is-selected' : ''}${draggingNodeId === node.id ? ' is-held' : ''}${isInstallationCard ? ` is-installation is-${node.typeId.replace('.', '-')}` : ''}${isJoinedRecently(node) ? ' is-joined' : ''}`}
                                 data-card-id={node.id}
                                 style={{
                                     position: 'absolute',
@@ -2068,7 +2114,7 @@ export default function RawGraphSurface({
                                             // Under the summary tier the title is all that is left, so it
                                             // is counter-scaled to stay 11px on screen.
                                             style={tier === 'header' ? { fontSize: `${Math.min(LEGIBLE_SCREEN_PX / zoom, 28)}px` } : undefined}
-                                        >{getNodeCardTitle(node)}</span>
+                                        >{installationTitle(node) || getNodeCardTitle(node)}</span>
                                     ) : null}
                                     {onOpenInStudio && node.typeId === 'geom.geo' && tier !== 'block' ? (
                                         // The header's own small glyph button (the ● toggle's
@@ -2085,7 +2131,7 @@ export default function RawGraphSurface({
                                             ↗
                                         </button>
                                     ) : null}
-                                    {tier === 'full' ? (
+                                    {tier === 'full' || (isInstallationCard && tier === 'summary') ? (
                                         // The family, not the category: a studio card used to
                                         // say "universe" here — the raw code taxonomy leaking
                                         // onto the canvas. One vocabulary with the palette.
@@ -2093,7 +2139,7 @@ export default function RawGraphSurface({
                                             className="raw-graph-node-category"
                                             style={{ color: getNodeFamily(node.typeId)?.color || undefined }}
                                         >
-                                            {getNodeFamily(node.typeId)?.label || typeDef?.category || ''}
+                                            {installationEyebrow(node) || getNodeFamily(node.typeId)?.label || typeDef?.category || ''}
                                         </span>
                                     ) : null}
                                     {/* One way in: double-click, Enter, or Open in the
@@ -2203,13 +2249,55 @@ export default function RawGraphSurface({
                                                     key={`tick-${side}-${port.id}`}
                                                     className={`raw-graph-port-tick raw-graph-port-tick--${side}`}
                                                     style={{
-                                                        top: idx * PORT_ROW_HEIGHT + PORT_ROW_HEIGHT / 2 - 1,
+                                                        top: (Number.isFinite(port.row) ? port.row : idx) * PORT_ROW_HEIGHT + PORT_ROW_HEIGHT / 2 - 1,
                                                         background: getPortType(port.type).color
                                                     }}
                                                 />
                                             ))
                                     ) : null}
-                                    {showPorts ? inputs.map((port, idx) => (
+                                    {showPorts && isInstallationCard ? (
+                                        <>
+                                            {(node.values?.headings || []).map((heading) => (
+                                                <div key={`h-${heading.row}`} className="raw-install-heading" style={{ top: heading.row * PORT_ROW_HEIGHT }}>
+                                                    {heading.label}
+                                                </div>
+                                            ))}
+                                            {(kindCardRows(node) || node.values?.portDefs || []).map((port) => {
+                                                const fresh = isNewThing(port, lookedAt)
+                                                const compat = pendingWire && port.dir === 'in'
+                                                    ? (arePortsCompatible(pendingWire.fromPortType, port.type) ? ' is-compatible' : ' is-incompatible')
+                                                    : ''
+                                                return (
+                                                    <div
+                                                        key={`thing-${port.id}`}
+                                                        className={`raw-install-thing${port.gone ? ' is-gone' : ''}${fresh ? ' is-new' : ''}`}
+                                                        data-thing-id={port.id}
+                                                        data-thing-kind={port.kind}
+                                                        style={{ top: port.row * PORT_ROW_HEIGHT }}
+                                                    >
+                                                        <span className="raw-install-thing-label">
+                                                            {port.label}
+                                                            {fresh ? <em className="raw-install-mark">new</em> : null}
+                                                            {port.gone ? <em className="raw-install-mark is-gone">unplugged</em> : null}
+                                                        </span>
+                                                        {port.detail && showPorts ? <small className="raw-install-thing-detail">{port.detail}</small> : null}
+                                                        {port.dir === 'in' || port.dir === 'out' ? (
+                                                            <span
+                                                                className={`raw-graph-port-dot raw-graph-port-dot--${port.dir}${compat}`}
+                                                                data-node-id={node.id}
+                                                                data-port-id={port.id}
+                                                                aria-hidden="true"
+                                                                onPointerDown={port.dir === 'out' ? (event) => handleOutputPointerDown(event, node, port) : undefined}
+                                                                style={port.dir === 'out' ? { right: -PORT_DOT_RADIUS } : { left: -PORT_DOT_RADIUS }}
+                                                                title={`${port.label} (${port.type})`}
+                                                            />
+                                                        ) : null}
+                                                    </div>
+                                                )
+                                            })}
+                                        </>
+                                    ) : null}
+                                    {showPorts && !isInstallationCard ? inputs.map((port, idx) => (
                                         <div
                                             key={`in-${port.id}`}
                                             className="raw-graph-port-row raw-graph-port-row--in"
@@ -2244,7 +2332,7 @@ export default function RawGraphSurface({
                                             ) : null}
                                         </div>
                                     )) : null}
-                                    {showPorts ? outputs.map((port, idx) => (
+                                    {showPorts && !isInstallationCard ? outputs.map((port, idx) => (
                                         <div
                                             key={`out-${port.id}`}
                                             className="raw-graph-port-row raw-graph-port-row--out"

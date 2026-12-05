@@ -33,6 +33,9 @@ export const hasCardPicture = (typeId) => isPictureType(typeId) || hasCardPrevie
 // which then start right under the header (the Gear list's card opened with a
 // blank 22px row above its rows).
 export const cardPortRows = (node, scopeNodes = null) => {
+    // A card that places its own rows (an installation card: headings and
+    // things, src/project/installation/installation.js) says how many it has.
+    if (Number.isFinite(node?.values?.rowCount) && Array.isArray(node?.values?.portDefs)) return Math.max(1, node.values.rowCount)
     const ports = Math.max(getNodeInputs(node, scopeNodes).length, getNodeOutputs(node, scopeNodes).length)
     if (ports > 0) return ports
     return getNodeCardLines(node) ? 0 : 1

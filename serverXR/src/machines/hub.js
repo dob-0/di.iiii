@@ -42,6 +42,7 @@ const cleanText = (value, max) => (typeof value === 'string' && value.trim() ? v
 // other machines on the desk, so it is capped and plain — a label and an id,
 // never whatever a browser happened to put in the object.
 // The last five are read by the machine's own serverXR (things.js), never by a page.
+const KIND_ID = /^[a-z][a-z0-9-]{0,47}$/
 const DEVICE_KINDS = new Set(['camera', 'mic', 'speaker', 'screen', 'midi-in', 'midi-out', 'ndi', 'usb', 'gpu', 'keyboard', 'mouse', 'clipboard'])
 
 // THE CAP IS PER KIND, not for the list as a whole (changed 2026-09-20, when
@@ -78,7 +79,9 @@ const cleanDevices = (list) => {
     const perKind = new Map()
     const out = []
     for (const device of Array.isArray(list) ? list : []) {
-        if (!device || !DEVICE_KINDS.has(device.kind)) continue
+        // A kind is an add-on (src/project/installation/kinds.js): the hub keeps
+        // any well-formed kind, the panel draws the ones it has registered.
+        if (!device || !(DEVICE_KINDS.has(device.kind) || KIND_ID.test(device.kind))) continue
         const kept = perKind.get(device.kind) || 0
         if (kept >= MAX_DEVICES) continue
         perKind.set(device.kind, kept + 1)
