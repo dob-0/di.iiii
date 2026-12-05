@@ -6040,6 +6040,22 @@
 .raw-wire-status.is-live {
     fill: rgba(var(--di-live-rgb), 0.9);
 }
+.raw-install-thing.is-fold {
+    cursor: pointer;
+}
+.raw-install-fold {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    text-align: left;
+    color: var(--di-text-muted);
+    text-decoration: underline dotted;
+    cursor: pointer;
+}
+.raw-install-fold:focus-visible {
+    outline: 1px solid rgba(var(--di-live-rgb), 0.7);
+}
 .raw-wire-status.is-failed {
     fill: var(--di-danger);
 }
@@ -6085,8 +6101,19 @@
 @media (max-width: 1400px) {
     /* ...and a lone "Arrangement 1" (nothing to switch to): measured at
        1280, the space name, the project name and the light were elided. */
-    .raw-editor-shell .raw-installation-count,
-    .raw-arrangements.is-only .raw-arrangement.is-on {
+    .raw-editor-shell .raw-installation-count {
+        display: none;
+    }
+    /* The arrangement's name stays (review of #1430, S5b): its chips go
+       tighter, and on an installation canvas the node count gives its room
+       (the canvas shows the machines). */
+    .raw-arrangements {
+        gap: 2px;
+    }
+    .raw-arrangement {
+        padding: 4px 6px;
+    }
+    .raw-editor-shell:has(.raw-arrangements) .raw-topbar-node-count {
         display: none;
     }
 }

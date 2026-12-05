@@ -2,10 +2,10 @@
 # picture-wire — the two halves of a picture wire (SPEC_machine_share.md, step 2). Each half runs as a systemd user unit
 # that wires.js writes on its own machine; nothing here is started by hand.
 #   picture-wire.sh send DEVICE HOST PORT [WxH] [FPS]   camera / capture card -> H.264 -> SRT caller to HOST:PORT
-#   picture-wire.sh show PORT OUTPUT                     SRT listener -> decode -> full screen on the screen OUTPUT (e.g. DP-3)
+#   picture-wire.sh show PORT OUTPUT                     SRT listener -> decode -> full screen on the screen OUTPUT (e.g. HDMI-A-1)
 #   picture-wire.sh probe PORT SECONDS                   SRT listener -> decode -> nothing; prints frames and frames per second
-# The settings are the ones di-atlas tools/di-cam360.sh measured on 2026-12-04 (capture card on machine-a -> machine-b over the
-# tailnet on 2.4 GHz Wi-Fi): 8 Mbit/s H.264, SRT buffer 120 ms, 1128-byte packets (tailnet MTU 1280), card read at 30 fps.
+# The settings are the ones measured on 2026-12-04 (capture card on machine-a -> machine-b over a private
+# network on 2.4 GHz Wi-Fi): 8 Mbit/s H.264, SRT buffer 120 ms, 1128-byte packets (link MTU 1280), card read at 30 fps.
 set -euo pipefail
 LATENCY_MS=${DI_WIRE_LATENCY_MS:-120}
 BITRATE=${DI_WIRE_BITRATE:-8M}

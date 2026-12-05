@@ -9,7 +9,7 @@
  *
  * First kind: the picture wire — camera → H.264 → SRT → full screen on a named
  * output (picture-wire.sh). Its numbers were measured 2026-12-04, capture card
- * on machine-a → machine-b over the tailnet: 30 fps, about 257 ms from the card's
+ * on machine-a → machine-b over a private network: 30 fps, about 257 ms from the card's
  * own frame time to a decoded frame on machine-b, 0 frames lost.
  */
 
@@ -63,8 +63,8 @@ const wireId = (from, to) => crypto.createHash('sha1')
 
 const portFor = (id) => PORT_BASE + (parseInt(id.slice(0, 6), 16) % PORT_COUNT)
 
-// things.js names a screen `card1-DP-3` only when two graphics cards share an
-// output name; the compositor knows it as `DP-3`.
+// things.js names a screen `card1-HDMI-A-1` only when two graphics cards share an
+// output name; the compositor knows it as `HDMI-A-1`.
 const outputName = (id) => String(id).replace(/^card\d+-/, '')
 
 /** The halves of these wires that run on machine `me`. */

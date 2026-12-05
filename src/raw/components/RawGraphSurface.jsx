@@ -1,6 +1,6 @@
 import { paintOrder } from '../utils/cardOrder.js'
 import { installationEyebrow, installationTitle, isInstallationCardNode, isJoinedRecently, isNewThing, kindCardRows } from '../../project/installation/installation.js'
-import { buildWirePath, placeWireLabel, sampleWire } from '../utils/wireLabel.js'
+import { buildWirePath, placeWireLabel, routeWire, sampleWire } from '../utils/wireLabel.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import useDeleteConfirm from '../../hooks/useDeleteConfirm.jsx'
 import { createTapTracker } from '../utils/useDoubleTap.js'
@@ -269,6 +269,10 @@ export default function RawGraphSurface({
     wireStatusOf = null,
     lookedAt = 0,
     intro = null,
+    // How many things each kind add-on's rule found (its card says so).
+    kindFound = null,
+    // A long installation card's "N more" row: open or fold it.
+    onFoldClick = null,
     // Middle-click a card: what it reads and gives (the reading sheet).
     onShowReading = null,
     // Right-click a card: Duplicate (RawEditor's handleDuplicateNode).
@@ -1538,23 +1542,33 @@ export default function RawGraphSurface({
             const fromPort = getNodeOutputs(fromNode, portScopeNodes).find((p) => p.id === edge.fromPort)
             const color = fromPort ? getPortType(fromPort.type).color : '#999'
             const status = wireStatusOf ? wireStatusOf(edge) : null
-            out.push({ id: edge.id, from, to, color, status })
+            out.push({ id: edge.id, fromNodeId: edge.fromNodeId, toNodeId: edge.toNodeId, from, to, color, status })
         }
         // A status label sits beside its wire, never across it, a card, another
         // wire or another label (src/raw/utils/wireLabel.js).
         if (out.some((wire) => wire.status)) {
             const boxes = []
+            const cardBoxes = []
             for (const node of nodeById.values()) {
                 if (!Number.isFinite(node.graphX) || !Number.isFinite(node.graphY)) continue
-                boxes.push({ x: node.graphX - 4, y: node.graphY - 4, w: cardWidth(node) + 8, h: cardHeight(node, portScopeNodes) + 8 })
+                const box = { x: node.graphX - 4, y: node.graphY - 4, w: cardWidth(node) + 8, h: cardHeight(node, portScopeNodes) + 8 }
+                boxes.push(box)
+                cardBoxes.push({ id: node.id, box })
             }
-            const samples = out.map((wire) => sampleWire(wire.from, wire.to))
+            // An installation wire goes round a card it would pass under (routeWire).
+            for (const wire of out) {
+                if (!wire.status) continue
+                const others = cardBoxes.filter(({ id }) => id !== wire.fromNodeId && id !== wire.toNodeId).map(({ box }) => box)
+                const route = routeWire(wire.from, wire.to, others)
+                if (route.routed) Object.assign(wire, { d: route.d, points: route.points })
+            }
+            const samples = out.map((wire) => wire.points || sampleWire(wire.from, wire.to))
             out.forEach((wire, index) => {
                 if (!wire.status) return
                 const { state, reason } = wire.status
                 const texts = reason ? [`${state} · ${reason}`, state] : [state]
                 const otherWires = samples.filter((_, other) => other !== index)
-                wire.label = placeWireLabel({ from: wire.from, to: wire.to, texts, boxes, otherWires })
+                wire.label = placeWireLabel({ from: wire.from, to: wire.to, texts, boxes, otherWires, points: wire.points || null })
                 boxes.push(wire.label.box)
             })
         }
@@ -1916,7 +1930,7 @@ export default function RawGraphSurface({
                     >
                         {wires.map((wire) => {
                             const isHovered = hoveredWireId === wire.id || armedWire?.id === wire.id
-                            const path = buildWirePath(wire.from, wire.to)
+                            const path = wire.d || buildWirePath(wire.from, wire.to)
                             return (
                                 <g key={wire.id}>
                                     {/* Invisible fat stroke carries the hit test. The visible
@@ -1956,6 +1970,8 @@ export default function RawGraphSurface({
                                     <path
                                         d={path}
                                         data-wire-line={wire.id}
+                                        data-wire-from={wire.fromNodeId}
+                                        data-wire-to={wire.toNodeId}
                                         stroke={isHovered ? '#ff5555' : wire.status?.gone ? '#55555c' : wire.color}
                                         strokeWidth={isHovered ? 4 : 2}
                                         strokeDasharray={wire.status && wire.status.state !== 'live' && !wire.status.gone ? '6 5' : undefined}
@@ -2262,7 +2278,7 @@ export default function RawGraphSurface({
                                                     {heading.label}
                                                 </div>
                                             ))}
-                                            {(kindCardRows(node) || node.values?.portDefs || []).map((port) => {
+                                            {(kindCardRows(node, kindFound) || node.values?.portDefs || []).map((port) => {
                                                 const fresh = isNewThing(port, lookedAt)
                                                 const compat = pendingWire && port.dir === 'in'
                                                     ? (arePortsCompatible(pendingWire.fromPortType, port.type) ? ' is-compatible' : ' is-incompatible')
@@ -2270,16 +2286,29 @@ export default function RawGraphSurface({
                                                 return (
                                                     <div
                                                         key={`thing-${port.id}`}
-                                                        className={`raw-install-thing${port.gone ? ' is-gone' : ''}${fresh ? ' is-new' : ''}`}
+                                                        className={`raw-install-thing${port.gone ? ' is-gone' : ''}${fresh ? ' is-new' : ''}${port.fold ? ' is-fold' : ''}`}
+
                                                         data-thing-id={port.id}
                                                         data-thing-kind={port.kind}
                                                         style={{ top: port.row * PORT_ROW_HEIGHT }}
                                                     >
+                                                        {port.fold ? (
+                                                            <button
+                                                                type="button"
+                                                                className="raw-install-thing-label raw-install-fold"
+                                                                data-fold-row=""
+                                                                onPointerDown={(event) => event.stopPropagation()}
+                                                                onClick={(event) => { event.stopPropagation(); onFoldClick?.(node.id) }}
+                                                            >
+                                                                {port.label}
+                                                            </button>
+                                                        ) : (
                                                         <span className="raw-install-thing-label">
                                                             {port.label}
                                                             {fresh ? <em className="raw-install-mark">new</em> : null}
                                                             {port.gone ? <em className="raw-install-mark is-gone">unplugged</em> : null}
                                                         </span>
+                                                        )}
                                                         {port.detail && showPorts ? <small className="raw-install-thing-detail">{port.detail}</small> : null}
                                                         {port.dir === 'in' || port.dir === 'out' ? (
                                                             <span

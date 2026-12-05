@@ -1259,7 +1259,7 @@ export const NODE_TYPES = {
             { id: 'group', type: 'string', label: 'Group', default: 'shows' },
             { id: 'side', type: 'string', label: 'Side', default: 'in' },
             { id: 'fits', type: 'string', label: 'Fits', default: 'picture' },
-            { id: 'find', type: 'string', label: 'How to find it', default: 'by address' },
+            { id: 'find', type: 'string', label: 'How to find it', default: '' },
         ],
         outputs: [],
         defaultValues: {},

@@ -2,9 +2,10 @@ import { nextRaiseOf } from '../utils/cardOrder.js'
 import { HEADER_HEIGHT as CARD_HEADER_HEIGHT, PORT_ROW_HEIGHT as CARD_ROW_HEIGHT } from '../utils/cardGeometry.js'
 import {
     DEVICE_TYPE, INSTALLATION_INTRO, INTRO_INSET, KIND_CARD_WIDTH, KIND_TYPE, FIRST_ARRANGEMENT, arrangementName, deviceNodeValues, edgeInArrangement, installationCount,
-    installationSyncOps, installationWireStatus, isInstallationNode, listArrangements, nextArrangementId
+    installationSyncOps, installationWireStatus, isInstallationNode, listArrangements, nextArrangementId,
+    foundByKind, foldThings, installationMarker, isInstallationWriter, showsInstallationMenu
 } from '../../project/installation/installation.js'
-import { THING_GROUPS, groupExamples, kindsInGroup, kindsVersion, listKinds, syncDocumentKinds } from '../../project/installation/kinds.js'
+import { THING_GROUPS, createKindBook, documentKinds } from '../../project/installation/kinds.js'
 import { Fragment, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import PropertyInspector from './PropertyInspector.jsx'
 import { useCueNodeFiring } from './useCueNodeFiring.js'
@@ -450,18 +451,19 @@ export default function RawEditor({
     // from it, and a fresh `[]` every render rebuilt both every render.
     const entities = useMemo(() => document.entities || [], [document.entities])
     const nodes = useMemo(() => document.nodes || [], [document.nodes])
-    // The installation (src/project/installation/): kinds added on this canvas
-    // are registered before anything is drawn, and the machines of the space
-    // are kept in line with what each one lists.
-    const kindsSeen = useMemo(() => { syncDocumentKinds(nodes); return kindsVersion() }, [nodes])
+    // The installation (src/project/installation/): this document's kinds (the
+    // built-in ones and its own add-ons, read, never registered globally), and
+    // the machines of the space kept in line with what each one lists.
+    const kindBook = useMemo(() => createKindBook(documentKinds(nodes)), [nodes])
+    const kindFound = useMemo(() => foundByKind(nodes), [nodes])
     const hasInstallation = useMemo(() => nodes.some(isInstallationNode), [nodes])
     const [installationWanted, setInstallationWanted] = useState(false)
     const [arrangement, setArrangement] = useState(FIRST_ARRANGEMENT)
     const [newArrangements, setNewArrangements] = useState([])
     // "new" marks what was plugged in since this canvas was last looked at.
-    // Read when the canvas opens; "now" is written after, in an effect: an
-    // initializer that wrote it read its own write when run twice (StrictMode),
-    // and nothing was ever new.
+    // Read when the canvas opens; written when it is LEFT (closed, hidden or
+    // another project opened), so what arrived while it was in view is not
+    // "new" on the next visit.
     const lookedKey = `di.installation.looked.${projectId || 'local'}`
     const [lookedAt] = useState(() => {
         let before
@@ -469,7 +471,15 @@ export default function RawEditor({
         return before || Date.now()
     })
     useEffect(() => {
-        try { window.localStorage.setItem(lookedKey, String(Date.now())) } catch { /* private mode */ }
+        const leave = () => { try { window.localStorage.setItem(lookedKey, String(Date.now())) } catch { /* private mode */ } }
+        const onHide = () => { if (window.document.visibilityState === 'hidden') leave() }
+        window.addEventListener('pagehide', leave)
+        window.document.addEventListener('visibilitychange', onHide)
+        return () => {
+            window.removeEventListener('pagehide', leave)
+            window.document.removeEventListener('visibilitychange', onHide)
+            leave()
+        }
     }, [lookedKey])
     const selectedEntity = entities.find((entity) => entity.id === state.selectedEntityId) || null
     // A selection whose node is gone (deleted here or by someone else) is no
@@ -582,10 +592,27 @@ export default function RawEditor({
         return counts
     }, [authoredNodes])
 
-    const graphCardNodes = useMemo(
-        () => nodes.filter((node) => (node.parentId || null) === currentScopeId),
-        [nodes, currentScopeId]
-    )
+    // A machine with a long list folds to its wired and new things and "N more"
+    // (drawing only: the document keeps every row); a click on that row opens it.
+    const [openCards, setOpenCards] = useState(() => new Set())
+    const toggleCardFold = useCallback((nodeId) => setOpenCards((open) => {
+        const next = new Set(open)
+        if (next.has(nodeId)) next.delete(nodeId)
+        else next.add(nodeId)
+        return next
+    }), [])
+    const graphCardNodes = useMemo(() => {
+        const wired = new Map()
+        for (const edge of document.edges || []) {
+            for (const [nodeId, portId] of [[edge.fromNodeId, edge.fromPort], [edge.toNodeId, edge.toPort]]) {
+                if (!wired.has(nodeId)) wired.set(nodeId, new Set())
+                wired.get(nodeId).add(portId)
+            }
+        }
+        return nodes
+            .filter((node) => (node.parentId || null) === currentScopeId)
+            .map((node) => foldThings(node, wired.get(node.id), { open: openCards.has(node.id), lookedAt }))
+    }, [nodes, currentScopeId, document.edges, openCards, lookedAt])
     // Edges are scoped along with nodes — an edge whose endpoints aren't both
     // in the current scope's card set has no business rendering here.
     const graphCardEdges = useMemo(() => {
@@ -1091,7 +1118,16 @@ export default function RawEditor({
     // now; the registry only knows "where the page is open".
     // Presence only on a desk that uses it: picture operators or a Desk panel.
     const usesDesk = installationWanted || hasInstallation || nodes.some((node) => isPictureType(node.typeId) || node.typeId === 'view.desk')
-    const { machines: knownMachines } = useMachinePresence(usesDesk ? resolvedSpaceId : '')
+    const { machines: knownMachines, link: machineLink } = useMachinePresence(usesDesk ? resolvedSpaceId : '')
+    // ONE page writes the machines into the shared document (S2 of the review
+    // of #1430): every page with the installation open says so in its presence,
+    // the smallest peer id writes (isInstallationWriter).
+    const installationOpen = hasInstallation || installationWanted
+    const writerMarker = installationMarker(projectId)
+    useEffect(() => {
+        if (!installationOpen || !machineLink?.runProject) return undefined
+        return machineLink.runProject(writerMarker)
+    }, [installationOpen, machineLink, writerMarker])
     // New cards go in columns from the left edge given, each under the last by
     // its real height, three columns wide, with room for wires between them.
     // Up to three columns, a wide gap between them (room for the wires). A
@@ -1114,19 +1150,26 @@ export default function RawEditor({
         }
     }
     useEffect(() => {
-        if (!knownMachines.length || (!hasInstallation && !installationWanted)) return
+        if (!hasInstallation && !installationWanted) return
+        // "Every machine" waits for the first answer of the presence it just started.
+        if (installationWanted && !knownMachines.length) return
+        // The person who asked for "Every machine" makes the first nodes; after
+        // that only the elected page writes (a machine leaving included).
+        if (!installationWanted && !isInstallationWriter(machineLink?.peers, machineLink?.peerId, writerMarker)) return
         const rootNodes = nodes.filter((node) => !node.parentId)
         const right = rootNodes.reduce((max, node) => Math.max(max, (node.graphX ?? 0) + Math.max(node.values?.cardSize?.w || 0, 320)), 40)
         const ops = installationSyncOps({
             nodes,
             machines: knownMachines,
+            edges: document.edges || [],
+            kinds: kindBook,
             start: installationWanted && !hasInstallation,
             createNode,
             place: placeInColumns(hasInstallation ? right + 300 : 40)
         })
         if (installationWanted) setInstallationWanted(false)
         if (ops.length) applySharedOps(ops)
-    }, [knownMachines, nodes, hasInstallation, installationWanted, applySharedOps, kindsSeen])
+    }, [knownMachines, nodes, document.edges, hasInstallation, installationWanted, applySharedOps, kindBook, machineLink, writerMarker])
     const withMachines = (sections) => (isTopType(scopedSelectedNode?.typeId)
         ? sections.map((section) => ({
             ...section,
@@ -1962,27 +2005,29 @@ export default function RawEditor({
             { type: 'setWorkspaceState', payload: { patch: { selectedNodeId: node.id } } }
         ], { activityMessage: `Added ${label}.` })
     }, [applyLocalOps, currentScopeId, displayName])
+    // Only on a canvas that holds the installation or is still empty: a show's
+    // canvas keeps its own menu (S4 of the review of #1430).
+    const installationMenuOn = useMemo(() => showsInstallationMenu(nodes), [nodes])
     const installationMenuItems = useCallback((point) => {
-        void kindsSeen
         const kindItems = (kinds, prefix) => kinds.map((kind) => ({
             id: `${prefix}-${kind.id}`,
             label: kind.label,
             hint: kind.find || undefined,
-            run: () => addInstallationNode(DEVICE_TYPE, deviceNodeValues(kind.id), kind.label, point)
+            run: () => addInstallationNode(DEVICE_TYPE, deviceNodeValues(kind.id, '', kindBook), kind.label, point)
         }))
         const groups = THING_GROUPS
-            .map((group) => ({ group, kinds: kindsInGroup(group.id).filter((kind) => kind.side !== 'none') }))
+            .map((group) => ({ group, kinds: kindBook.inGroup(group.id).filter((kind) => kind.side !== 'none') }))
             .filter(({ kinds }) => kinds.length)
         return [
-            { heading: 'add a node — right click anywhere' },
+            { heading: 'installation' },
             hasInstallation ? null : { id: 'every-machine', label: 'Every machine in this space', run: () => setInstallationWanted(true) },
             // Each group says what it holds, from its kinds' examples (an add-on's too).
-            ...groups.map(({ group, kinds }) => ({ id: `group-${group.id}`, label: group.label, note: groupExamples(group.id), items: kindItems(kinds, 'kind') })),
-            { id: 'by-address', label: 'By address', note: 'a device di can’t find', hint: 'a device di cannot find', items: kindItems(listKinds().filter((kind) => kind.side !== 'none'), 'address') },
-            { id: 'new-kind', label: '+ a new kind', note: 'one add-on', hint: 'one add-on: its name, how to find it, what it fits', run: () => addInstallationNode(KIND_TYPE, { cardSize: { w: KIND_CARD_WIDTH, h: 1 } }, 'New kind', point) },
+            ...groups.map(({ group, kinds }) => ({ id: `group-${group.id}`, label: group.label, note: kindBook.examples(group.id), items: kindItems(kinds, 'kind') })),
+            { id: 'by-address', label: 'By address', note: 'saved · not looked for yet', hint: 'a device di cannot find: its address is saved with the space; no machine looks for it yet', items: kindItems(kindBook.list().filter((kind) => kind.side !== 'none'), 'address') },
+            { id: 'new-kind', label: '+ a new kind', note: 'one add-on', hint: 'one add-on: its name, what it fits, and a rule a machine\'s list is checked against (e.g. usb 1209:*)', run: () => addInstallationNode(KIND_TYPE, { cardSize: { w: KIND_CARD_WIDTH, h: 1 } }, 'New kind', point) },
             { sep: true }
         ].filter(Boolean)
-    }, [addInstallationNode, hasInstallation, kindsSeen])
+    }, [addInstallationNode, hasInstallation, kindBook])
     const arrangementIds = useMemo(() => listArrangements(document.edges || [], newArrangements), [document.edges, newArrangements])
     const installationTotals = useMemo(() => installationCount(nodes), [nodes])
     // Put an interior port on the container's face: place the doorway node and
@@ -3646,7 +3691,9 @@ export default function RawEditor({
                 <GraphWrap {...(insideKind === 'spatial' ? { className: 'raw-inside-split' } : {})}>
                 <GraphWrap {...(insideKind === 'spatial' ? { className: 'raw-inside-split-graph' } : {})}>
                 <RawGraphSurface
-                    extraCanvasMenuItems={installationMenuItems}
+                    extraCanvasMenuItems={installationMenuOn ? installationMenuItems : null}
+                    kindFound={kindFound}
+                    onFoldClick={toggleCardFold}
                     wireStatusOf={wireStatusOf}
                     lookedAt={lookedAt}
                     key={currentScopeId || 'root'}

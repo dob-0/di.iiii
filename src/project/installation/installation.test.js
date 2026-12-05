@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { arePortsCompatible, createNode, getNodeInputs, getNodeOutputs } from '../nodeRegistry.js'
 import { normalizeProjectEdge } from '../../shared/projectSchema.js'
-import { forgetKind, getKind, kindsInGroup, registerKind, syncDocumentKinds } from './kinds.js'
+import { createKindBook, documentKinds, getKind, makeKind, parseFindRule } from './kinds.js'
 import {
     MACHINE_TYPE, NETWORK_NODE_ID, buildThingPorts, deviceNodeValues, edgeInArrangement, installationCount,
     installationEyebrow, installationSyncOps, installationWireStatus, isNewThing, listArrangements, machineNodeId,
-    machineWires, nextArrangementId
+    machineWires, nextArrangementId, foundByKind, kindCardRows, isInstallationWriter, installationMarker, showsInstallationMenu, foldThings
 } from './installation.js'
 
 // Made-up machines only (no real names): Machine A sees, Machine B shows.
@@ -37,34 +37,66 @@ describe('installation kinds', () => {
         expect(getKind('camera')).toMatchObject({ group: 'sees', side: 'out', carries: 'picture' })
         expect(getKind('screen')).toMatchObject({ group: 'shows', side: 'in', carries: 'picture' })
         expect(getKind('made-up-unknown')).toBeNull()
-        expect(registerKind({ label: '', group: 'sees', side: 'out' })).toBeNull()
-        expect(registerKind({ label: 'X', group: 'nowhere', side: 'out' })).toBeNull()
+        expect(makeKind({ label: '', group: 'sees', side: 'out' })).toBeNull()
+        expect(makeKind({ label: 'X', group: 'nowhere', side: 'out' })).toBeNull()
     })
 
-    it('a made-up kind registered by an add-on appears in its group, gets a port and wires', () => {
-        registerKind({ id: 'glow-wall', label: 'Glow wall', group: 'shows', side: 'in', carries: 'picture', find: 'by address', source: 'test' })
-        expect(kindsInGroup('shows').map((k) => k.id)).toContain('glow-wall')
-        const rows = buildThingPorts([{ kind: 'glow-wall', id: 'wall-1', label: 'Glow wall' }])
-        const port = rows.portDefs.find((p) => p.kind === 'glow-wall')
+    it('a kind nobody registered is drawn under "Other", with its own name and a port (never dropped)', () => {
+        const rows = buildThingPorts([{ kind: 'dmx-dongle', id: 'dongle-1', label: 'Demo DMX dongle' }], [], { now: 5 })
+        expect(rows.headings.map((h) => h.label)).toEqual(['Other'])
+        expect(rows.portDefs).toHaveLength(1)
+        expect(rows.portDefs[0]).toMatchObject({ label: 'Demo DMX dongle', kind: 'dmx-dongle', group: 'other', dir: 'out', type: 'data' })
+        // ...and it reaches the machine's node through the same sync.
+        const ops = installationSyncOps({ nodes: [], machines: [{ id: 'm-x', name: 'Machine X', devices: [{ kind: 'tablet', id: 't1', label: 'Demo tablet' }] }], start: true, createNode: (typeId, init) => ({ ...init, typeId }) })
+        expect(ops[0].payload.node.values.portDefs.map((p) => p.label)).toEqual(['Demo tablet'])
+    })
+
+    it('a made-up kind added by an add-on appears in its group, gets a port and wires; never "any"', () => {
+        const kinds = createKindBook(documentKinds([{ id: 'k0', typeId: 'machine.kind', values: { name: 'Glow wall', group: 'shows', side: 'in', fits: 'picture' } }]))
+        expect(kinds.inGroup('shows').map((k) => k.id)).toContain('addon-glow-wall')
+        const rows = buildThingPorts([{ kind: 'addon-glow-wall', id: 'wall-1', label: 'Glow wall' }], [], { kinds })
+        const port = rows.portDefs.find((p) => p.kind === 'addon-glow-wall')
         expect(port).toMatchObject({ dir: 'in', type: 'picture', group: 'shows' })
         // Machine A's camera (picture, out) fits it; a sound out does not.
         expect(arePortsCompatible(getKind('camera').carries, port.type)).toBe(true)
         expect(arePortsCompatible(getKind('mic').carries, port.type)).toBe(false)
-        // A brand-new carrier fits only itself.
-        registerKind({ id: 'scent-out', label: 'Scent', group: 'senses', side: 'out', carries: 'scent' })
-        expect(arePortsCompatible('scent', 'scent')).toBe(true)
+        // A brand-new carrier fits only itself; "any" is never a carrier.
+        expect(makeKind({ label: 'Scent', group: 'senses', side: 'out', carries: 'scent' }).carries).toBe('scent')
         expect(arePortsCompatible('scent', 'picture')).toBe(false)
-        forgetKind('glow-wall')
-        forgetKind('scent-out')
-        expect(getKind('glow-wall')).toBeNull()
+        expect(makeKind({ label: 'All', group: 'senses', side: 'out', carries: 'any' }).carries).toBe('data')
     })
 
-    it('a Kind node on the canvas is an add-on: registered while it is there, forgotten when it goes', () => {
+    it('each document has its own add-ons; reading them changes nothing global', () => {
         const node = { id: 'k1', typeId: 'machine.kind', values: { name: 'Fog ring', group: 'lights', side: 'in', fits: 'light', find: 'by address' } }
-        expect(syncDocumentKinds([node])).toEqual(['addon-fog-ring'])
-        expect(getKind('addon-fog-ring')).toMatchObject({ group: 'lights', side: 'in', carries: 'light', source: 'k1' })
-        expect(syncDocumentKinds([])).toEqual([])
+        const one = createKindBook(documentKinds([node]))
+        const two = createKindBook(documentKinds([]))
+        expect(one.get('addon-fog-ring')).toMatchObject({ group: 'lights', side: 'in', carries: 'light', source: 'k1' })
+        expect(two.get('addon-fog-ring')).toBeNull()
         expect(getKind('addon-fog-ring')).toBeNull()
+    })
+
+    it('"How to find it" is a rule a machine’s list is checked against: a matching thing is drawn as the add-on', () => {
+        expect(parseFindRule('by address')).toBeNull()
+        expect(parseFindRule('')).toBeNull()
+        const rule = parseFindRule('usb 1209:*')
+        expect(rule).toMatchObject({ kind: 'usb', pattern: '1209:*' })
+        expect(rule.test({ kind: 'usb', id: '1209:0001', label: 'Demo LED board' })).toBe(true)
+        expect(rule.test({ kind: 'usb', id: '1234:0001', label: 'Demo key' })).toBe(false)
+        expect(rule.test({ kind: 'camera', id: '1209:0001' })).toBe(false)
+        const kindNode = { id: 'k2', typeId: 'machine.kind', values: { name: 'Glow wall', group: 'shows', side: 'in', fits: 'picture', find: 'usb 1209:*' } }
+        const kinds = createKindBook(documentKinds([kindNode]))
+        const machine = { id: 'm-c', name: 'Machine C', devices: [{ kind: 'usb', id: '1209:0001', label: 'Demo LED board' }, { kind: 'usb', id: '1234:0001', label: 'Demo key' }] }
+        const ops = installationSyncOps({ nodes: [], machines: [machine], kinds, start: true, createNode: (typeId, init) => ({ ...init, typeId }) })
+        const ports = ops[0].payload.node.values.portDefs
+        expect(ports.map((p) => [p.label, p.kind, p.dir, p.type])).toEqual([
+            ['Demo LED board', 'addon-glow-wall', 'in', 'picture'],
+            ['Demo key', 'usb', 'out', 'data']
+        ])
+        // The kind card says what its rule found, or plainly that nothing looks.
+        const card = (find, nodes) => kindCardRows({ ...kindNode, values: { ...kindNode.values, find } }, foundByKind(nodes)).find((row) => row.id === 'find').detail
+        expect(card('usb 1209:*', [{ values: { portDefs: ports } }])).toBe('usb 1209:* · 1 found')
+        expect(card('usb 9999:*', [])).toBe('usb 9999:* · none found yet')
+        expect(card('by address', [])).toBe('by address · no machine looks for it yet')
     })
 })
 
@@ -112,14 +144,15 @@ describe('machine nodes', () => {
         // Machine B leaves: its node stays, not linked.
         nodes = applyOps(nodes, installationSyncOps({ nodes, machines: [machineA, machineC], createNode, now: 2000 }))
         expect(installationEyebrow(nodes.find((n) => n.id === machineNodeId('machine-b')))).toBe('machine · not linked now')
-        expect(installationCount(nodes)).toEqual({ machines: 3, things: 7 })
+        // The count is of machines linked now (it agrees with the shared badge).
+        expect(installationCount(nodes)).toEqual({ machines: 2, things: 7 })
     })
 
     it('a device added by its address has its kind port and an Address input', () => {
         const values = deviceNodeValues('light-node', '10.0.0.9')
         const node = { id: 'd1', typeId: 'machine.device', label: 'Light node', values }
         expect(getNodeInputs(node).map((p) => p.id)).toEqual(['address', 'thing'])
-        expect(installationEyebrow(node)).toBe('by address · 10.0.0.9')
+        expect(installationEyebrow(node)).toBe('by address · 10.0.0.9 · not looked for yet')
     })
 })
 
@@ -150,7 +183,8 @@ describe('wires', () => {
     })
 
     it('says its status: starting, live as the machine reports, failed with the reason', () => {
-        expect(installationWireStatus(edge, byId)).toMatchObject({ state: 'starting', reason: 'waiting for Machine A' })
+        // Nothing runs it yet: it says so, never "starting" forever.
+        expect(installationWireStatus(edge, byId)).toMatchObject({ state: 'saved', reason: 'not running yet' })
         const live = new Map(byId)
         live.set(b.id, { ...b, values: { ...b.values, wires: { e1: { state: 'live', reason: '30 fps' } } } })
         expect(installationWireStatus(edge, live)).toMatchObject({ state: 'live', reason: '30 fps' })
@@ -166,5 +200,53 @@ describe('wires', () => {
             from: { machine: 'machine-a', kind: 'camera', id: '/dev/v4l/by-id/cam-one' },
             to: { machine: 'machine-b', kind: 'screen', id: 'HDMI-A-1' }
         }])
+    })
+})
+
+describe('one writer, its own canvas, honest rows', () => {
+    it('only the page with the smallest peer id among those with the installation open writes', () => {
+        const marker = installationMarker('p1')
+        const peers = [
+            { peerId: 'tab-b', projects: [marker] },
+            { peerId: 'tab-a', projects: [marker] },
+            { peerId: 'tab-0', projects: ['another-project'] },
+            { peerId: 'machine-c-tab', projects: null }
+        ]
+        expect(isInstallationWriter(peers, 'tab-a', marker)).toBe(true)
+        expect(isInstallationWriter(peers, 'tab-b', marker)).toBe(false)
+        // Not listed by the server yet: not the writer (it may not know the others).
+        expect(isInstallationWriter(peers, 'tab-new', marker)).toBe(false)
+        expect(isInstallationWriter([], 'tab-a', marker)).toBe(false)
+    })
+
+    it('the right-click entries are on an installation canvas or an empty one, never a show desk', () => {
+        expect(showsInstallationMenu([])).toBe(true)
+        expect(showsInstallationMenu([{ typeId: 'machine.node' }, { typeId: 'top.level' }])).toBe(true)
+        expect(showsInstallationMenu([{ typeId: 'machine.kind' }])).toBe(true)
+        expect(showsInstallationMenu([{ typeId: 'top.level' }, { typeId: 'view.desk' }])).toBe(false)
+    })
+
+    it('a thing plugged back in is new again; a gone thing with no wire leaves the card', () => {
+        const first = buildThingPorts([{ kind: 'camera', id: 'cam', label: 'Webcam' }, { kind: 'mic', id: 'mic', label: 'Mic' }], [], { now: 10 })
+        const unplugged = buildThingPorts([], first.portDefs, { now: 20, wired: new Set(['camera:cam']) })
+        expect(unplugged.portDefs.map((p) => [p.id, p.gone])).toEqual([['camera:cam', true]])
+        const back = buildThingPorts([{ kind: 'camera', id: 'cam', label: 'Webcam' }], unplugged.portDefs, { now: 30 })
+        expect(back.portDefs[0]).toMatchObject({ gone: false, addedAt: 30 })
+    })
+})
+
+describe('a long card folds', () => {
+    it('shows 6 (wired ones always) and "N more"; open shows all and "show fewer"', () => {
+        const devices = Array.from({ length: 18 }, (_, i) => ({ kind: 'usb', id: `demo-${i}`, label: `Demo thing ${i}` }))
+        const node = { id: 'machine-a', typeId: MACHINE_TYPE, values: buildThingPorts(devices, [], { now: 1 }) }
+        const folded = foldThings(node, new Set(['usb:demo-17']), { lookedAt: 5 })
+        const labels = folded.values.portDefs.map((p) => p.label)
+        expect(labels).toHaveLength(7)
+        expect(labels).toContain('Demo thing 17')
+        expect(labels[labels.length - 1]).toBe('12 more')
+        const open = foldThings(node, new Set(), { open: true, lookedAt: 5 })
+        expect(open.values.portDefs).toHaveLength(19)
+        expect(open.values.portDefs[18].label).toBe('show fewer')
+        expect(foldThings({ ...node, values: buildThingPorts(devices.slice(0, 8), [], { now: 1 }) }, new Set(), { lookedAt: 5 })).toEqual({ ...node, values: buildThingPorts(devices.slice(0, 8), [], { now: 1 }) })
     })
 })

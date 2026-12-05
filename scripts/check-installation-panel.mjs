@@ -9,8 +9,15 @@
 //      project: it survives a reload;
 //   3. a machine that joins mid-test appears, marked "joined …", its things "new";
 //   4. a made-up kind registered by an add-on ("+ a new kind") appears on a
-//      machine and wires;
-//   5. a wire is cut, and stays cut after a reload.
+//      machine and wires: its "How to find it" rule ("usb 1209:*") is checked
+//      against what the machine lists (a plain USB device, as any machine
+//      lists it), so the thing turns into the add-on only once the rule is there;
+//   5. a kind the panel has never seen is drawn under "Other" (never dropped);
+//   6. a long card folds ("N more") and opens on a click;
+//   7. a machine's camera is wired into a di visual node (a Level operator);
+//   8. a wire is cut, and stays cut after a reload.
+// The page's own machine is shown with MADE-UP demo things (the answer to its
+// hello is rewritten in the test browser), so no real hardware reaches a picture.
 // With SHOTS=<dir> it also takes a picture per size and measures that nothing
 // is cut or past the edge.
 //
@@ -50,17 +57,49 @@ const say = () => Promise.all([...others.values()].map((m) => post(`/api/spaces/
 })))
 const machineB = { id: `test-machine-b-${RUN}`, name: 'Machine B', devices: [
     { kind: 'gpu', id: 'gpu0', label: 'GPU', detail: 'renders the visuals' },
-    { kind: 'screen', id: 'HDMI-A-1', label: 'TV', width: 1920, height: 1080 },
-    { kind: 'screen', id: 'HDMI-A-2', label: 'Projector' },
+    { kind: 'screen', id: 'out-1', label: 'TV', width: 1920, height: 1080 },
+    { kind: 'screen', id: 'out-2', label: 'Projector' },
     { kind: 'midi-in', id: 'desk-1', label: 'Light desk' },
-    { kind: 'ndi', id: 'other-app', label: 'Video from another app' }
+    { kind: 'ndi', id: 'other-app', label: 'Video from another app' },
+    // A kind no panel code knows: it must still be drawn (under "Other").
+    { kind: 'dmx-dongle', id: 'dmx-1', label: 'Demo DMX dongle' }
 ] }
 const machineC = { id: `test-machine-c-${RUN}`, name: 'Machine C', devices: [
     { kind: 'camera', id: 'webcam-1', label: 'Webcam' },
-    { kind: 'screen', id: 'DP-1', label: 'Screen' },
-    { kind: 'speaker', id: 'phones', label: 'Headphones' }
+    { kind: 'screen', id: 'out-1', label: 'Screen' },
+    { kind: 'speaker', id: 'phones', label: 'Headphones' },
+    // A USB board, listed as every machine lists USB (vendor:product). 1209 is
+    // the open pid.codes vendor id: a demo id, no real product.
+    { kind: 'usb', id: '1209:0001', label: 'Demo LED board' }
 ] }
+// The page's own machine, as the pictures show it: made-up things only.
+const DEMO_SELF = [
+    { kind: 'camera', id: 'demo-cam', label: 'Demo camera' },
+    { kind: 'mic', id: 'demo-mic', label: 'Demo mic' },
+    { kind: 'speaker', id: 'demo-speakers', label: 'Demo speakers' },
+    { kind: 'screen', id: 'demo-screen', label: 'Built-in screen', width: 1920, height: 1200 },
+    { kind: 'gpu', id: 'demo-gpu', label: 'Demo graphics' },
+    { kind: 'midi-in', id: 'demo-pads', label: 'Demo pads' },
+    { kind: 'keyboard', id: 'demo-keys', label: 'Demo keys' },
+    { kind: 'mouse', id: 'demo-pointer', label: 'Demo pointer' },
+    { kind: 'usb', id: '1234:5678', label: 'Demo USB key' },
+    { kind: 'clipboard', id: 'clipboard', label: 'Clipboard' }
+]
+const demoSelf = async (context) => context.route(/\/serverXR\/api\/spaces\/[^/]+\/machines(\/hello)?(\?.*)?$/, async (route) => {
+    const response = await route.fetch()
+    let body = await response.json().catch(() => null)
+    const self = body?.machine?.id
+    if (self) {
+        body = { ...body, machine: { ...body.machine, name: 'Machine A' }, peers: (body.peers || []).map((peer) => (peer.machineId === self ? { ...peer, machineName: 'Machine A', devices: DEMO_SELF } : peer)) }
+    }
+    await route.fulfill({ response, json: body })
+})
 
+const get = async (url) => {
+    const res = await fetch(`${API}/serverXR${url}`)
+    if (!res.ok) fail(`${url} answered ${res.status}`)
+    return res.json()
+}
 const card = (page, machineId) => page.locator(`[data-card-id="machine-${machineId}"]`)
 const wireCount = (page) => page.locator('[data-wire-status]').count()
 const until = async (what, fn, ms = 15000) => {
@@ -169,9 +208,28 @@ const measureFit = (page) => page.evaluate(() => {
         if (blocks.some((b) => meet(r, b))) problems.push(`wire label on a card: ${text}`)
         if (labels.some((other, j) => j !== i && meet(r, other.r))) problems.push(`wire label on a label: ${text}`)
     })
+    // A wire never runs under a card that is not one of its two ends, and no
+    // two cards overlap (review of #1430, S5c: the old check tested labels only).
+    const cards = [...document.querySelectorAll('.raw-graph-node-card')].map((el) => ({
+        id: el.getAttribute('data-card-id') || el.closest('[data-card-id]')?.getAttribute('data-card-id') || el.querySelector('[data-card-id]')?.getAttribute('data-card-id') || '',
+        r: el.getBoundingClientRect()
+    })).filter(({ r }) => r.width && r.height && onScreen(r))
+    let wiresUnder = 0
+    document.querySelectorAll('[data-wire-line]').forEach((path, index) => {
+        const ends = [path.getAttribute('data-wire-from'), path.getAttribute('data-wire-to')]
+        for (const { id, r } of cards) {
+            if (ends.includes(id)) continue
+            const inner = { left: r.left + 3, top: r.top + 3, right: r.right - 3, bottom: r.bottom - 3 }
+            if (wirePoints[index].some((p) => p.x > inner.left && p.x < inner.right && p.y > inner.top && p.y < inner.bottom)) {
+                problems.push(`wire under a card: ${ends.join(' → ')} under ${id}`)
+                wiresUnder += 1
+            }
+        }
+    })
+    cards.forEach((a, i) => cards.forEach((b, j) => { if (j > i && meet(shrink(a.r), shrink(b.r))) problems.push(`card on a card: ${a.id} / ${b.id}`) }))
     const intro = document.querySelector('.raw-installation-intro')?.getBoundingClientRect()
     if (intro && [...document.querySelectorAll('.raw-graph-node-card')].some((el) => meet(intro, el.getBoundingClientRect()))) problems.push('intro on a card')
-    window.__fitCounts = { labels: labels.length, wires: wirePoints.length, newMarks: document.querySelectorAll('.raw-install-thing.is-new').length, intro: Boolean(intro) }
+    window.__fitCounts = { wiresUnder, cards: cards.length, labels: labels.length, wires: wirePoints.length, newMarks: document.querySelectorAll('.raw-install-thing.is-new').length, intro: Boolean(intro) }
     return problems
 })
 
@@ -186,7 +244,10 @@ const run = async () => {
     const browser = await chromium.launch({ executablePath: EXEC, headless: true })
     try {
         const context = await browser.newContext({ viewport: { width: 1536, height: 864 }, deviceScaleFactor: 1.25 })
+        await demoSelf(context)
         const page = await context.newPage()
+        page.on('pageerror', (error) => console.log(`page error: ${String(error.message).slice(0, 300)}`))
+        page.on('console', (message) => { if (message.type() === 'error') console.log(`console error: ${message.text().slice(0, 300)}`) })
         await page.goto(url, { waitUntil: 'domcontentloaded' })
         await page.waitForSelector('.raw-zoom-fit', { timeout: 30000 })
 
@@ -196,8 +257,12 @@ const run = async () => {
         await until('Machine B never appeared as a node', async () => (await card(page, machineB.id).count()) === 1)
         const self = page.locator('.raw-graph-node-card.is-machine-node').filter({ hasNot: page.locator(`[data-card-id="machine-${machineB.id}"]`) })
         await until('this machine never appeared as a node', async () => (await page.locator('.raw-graph-node-card.is-machine-node').count()) >= 2)
+        await until('Machine B lists its unknown kind', async () => (await card(page, machineB.id).locator('.raw-install-heading').count()) === 4)
         const headings = await card(page, machineB.id).locator('.raw-install-heading').allTextContents()
-        if (headings.join(',') !== 'Shows,Makes,Controls') fail(`Machine B groups were ${headings.join(',')}`)
+        if (headings.join(',') !== 'Shows,Makes,Controls,Other') fail(`Machine B groups were ${headings.join(',')}`)
+        const unknown = card(page, machineB.id).locator('.raw-install-thing[data-thing-kind="dmx-dongle"]')
+        if ((await unknown.count()) !== 1 || (await unknown.locator('.raw-graph-port-dot--out').count()) !== 1) fail('a kind the panel never saw was not drawn with its port')
+        ok(`a kind the panel never saw ("dmx-dongle") is drawn under Other: "${(await unknown.locator('.raw-install-thing-label').textContent()).trim()}" with an out port`)
         await until('Found on the network never appeared', async () => (await page.locator('[data-card-id="network-found"]').count()) === 1)
         ok(`every machine is a node (${await page.locator('.raw-graph-node-card.is-machine-node').count()} machines), things grouped: ${headings.join(' · ')}; network node there`)
         await fit(page)
@@ -237,10 +302,18 @@ const run = async () => {
         await field('Group').fill('shows')
         await field('Side').fill('in')
         await field('Fits').fill('picture')
-        machineC.devices = [...machineC.devices, { kind: 'addon-glow-wall', id: 'wall-1', label: 'Glow wall' }]
-        await say()
+        // No rule yet: Machine C's board is what Machine C lists it as, a USB device.
+        await field('How to find it').fill('')
+        const board = card(page, machineC.id).locator('.raw-install-thing[data-thing-id="usb:1209:0001"]')
+        await until('Machine C\'s USB board is not drawn as a USB device before the rule', async () => (await board.count()) === 1, 20000)
         const glow = card(page, machineC.id).locator('.raw-install-thing[data-thing-kind="addon-glow-wall"]')
-        await until('the made-up kind never appeared on Machine C', async () => (await glow.count()) === 1, 20000)
+        if (await glow.count()) fail('the add-on matched a thing with no rule')
+        // The rule, stored in the space with the Kind node: what Machine C lists is checked against it.
+        await field('How to find it').fill('usb 1209:*')
+        await until('the rule "usb 1209:*" did not turn Machine C\'s board into the made-up kind', async () => (await glow.count()) === 1, 20000)
+        const found = (await page.locator('.raw-graph-node-card.is-machine-kind .raw-install-thing[data-thing-id="find"] .raw-install-thing-detail').textContent()).trim()
+        if (!/1 found/.test(found)) fail(`the Kind card's rule row says "${found}"`)
+        ok(`the add-on's rule is used: Machine C's "Demo LED board" (usb 1209:0001) is drawn as Glow wall; the Kind card says "${found}"`)
         const close = page.getByRole('button', { name: 'Close settings' })
         if (await close.count()) await close.first().click()
         await fit(page)
@@ -252,16 +325,46 @@ const run = async () => {
         if (kindTitle !== 'Glow wall' || kindRows.join(',') !== 'Name,Group,Side,Fits,How to find it') fail(`the Kind card reads "${kindTitle}" / ${kindRows.join(',')}`)
         ok(`a made-up kind ("Glow wall", registered by a Kind node titled "${kindTitle}", rows ${kindRows.join(' · ')}) appeared on Machine C and took a wire`)
 
+        // 6. A long card folds: Machine A (10 demo things) shows its wired ones and "N more".
+        const foldRow = selfCard.locator('[data-fold-row]')
+        if (!(await foldRow.count())) fail('Machine A\'s long list did not fold')
+        const foldText = (await foldRow.textContent()).trim()
+        const foldedRows = await selfCard.locator('.raw-install-thing').count()
+        await foldRow.click()
+        await until('"N more" did not open the card', async () => (await selfCard.locator('.raw-install-thing').count()) > foldedRows)
+        const openRows = await selfCard.locator('.raw-install-thing').count()
+        await selfCard.locator('[data-fold-row]').click()
+        await until('"show fewer" did not fold the card', async () => (await selfCard.locator('.raw-install-thing').count()) === foldedRows)
+        ok(`Machine A folds: ${foldedRows} rows with "${foldText}", ${openRows} open, folded again`)
+
+        // 7. A machine's camera into a di visual node: a Level operator ("Camera effects"),
+        // set in the column under Machine B (its geometry from the stored project).
+        const stored = await get(`/api/projects/${projectId}/document`)
+        const nodesNow = stored.document?.nodes || stored.snapshot?.nodes || stored.nodes || []
+        const nodeB = nodesNow.find((node) => node.id === `machine-${machineB.id}`) || fail('Machine B is not in the stored project')
+        const column = nodesNow.filter((node) => node.graphX === nodeB.graphX)
+        const bottom = Math.max(...column.map((node) => node.graphY + 60 + (node.values?.rowCount || 1) * 32))
+        const version = Number(stored.version ?? 0)
+        await post(`/api/projects/${projectId}/ops`, { baseVersion: version, ops: [{ type: 'createNode', payload: { node: { id: 'demo-effects', typeId: 'top.level', label: 'Camera effects', graphX: nodeB.graphX, graphY: bottom + 60, values: {} } } }] })
+        const effects = page.locator('[data-card-id="demo-effects"]')
+        await until('the di visual node never appeared', async () => (await effects.count()) === 1, 20000)
+        await fit(page)
+        const effectsIn = effects.locator('.raw-graph-port-dot--in[data-port-id="a"]')
+        await dragWire(page, camera, (await effectsIn.count()) ? effectsIn : effects.locator('.raw-graph-port-dot--in').first())
+        await until('the machine\'s camera did not wire into the di visual node', async () => (await wireCount(page)) === 3)
+        ok('Machine A\'s camera is wired into a di visual node (Level, "Camera effects")')
+
         // Pictures, before the cut (two wires to see), with the menu open.
         if (SHOTS) {
             fs.mkdirSync(SHOTS, { recursive: true })
             for (const size of SIZES) {
                 const shotContext = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.scale })
+                await demoSelf(shotContext)
                 await shotContext.addInitScript(([key, at]) => { try { window.localStorage.setItem(key, String(at)) } catch { /* none */ } }, [`di.installation.looked.${projectId}`, lookedBeforeJoin])
                 const shot = await shotContext.newPage()
                 await shot.goto(url, { waitUntil: 'domcontentloaded' })
                 await shot.waitForSelector('.raw-zoom-fit', { timeout: 30000 })
-                await until(`${size.name}: wires missing`, async () => (await wireCount(shot)) === 2)
+                await until(`${size.name}: wires missing`, async () => (await wireCount(shot)) === 3)
                 await fit(shot)
                 if (size.width < 720) {
                     // A phone frames one machine (the one that joined) rather than all
@@ -280,7 +383,7 @@ const run = async () => {
                 const file = path.join(SHOTS, `${size.name}.png`)
                 await shot.screenshot({ path: file })
                 const counts = await shot.evaluate(() => window.__fitCounts)
-                console.log(`shot ${size.name} ${size.width}x${size.height}@${size.scale}: cut, overlapping or past the edge: ${problems.length}${problems.length ? ` — ${problems.join('; ')}` : ''} (measured: ${counts.labels} wire labels vs ${counts.wires} wires, ${counts.newMarks} "new" marks, intro ${counts.intro ? 'shown' : 'hidden'})`)
+                console.log(`shot ${size.name} ${size.width}x${size.height}@${size.scale}: cut, overlapping or past the edge: ${problems.length}${problems.length ? ` — ${problems.join('; ')}` : ''} (measured: ${counts.cards} cards, ${counts.wiresUnder} wires under a card, ${counts.labels} wire labels vs ${counts.wires} wires, ${counts.newMarks} "new" marks, intro ${counts.intro ? 'shown' : 'hidden'})`)
                 await rightClickCanvas(shot)
                 await shot.waitForTimeout(300)
                 if (!(await shot.locator('[role="menu"]').count())) fail(`${size.name}: the right-click menu did not open`)
@@ -296,7 +399,7 @@ const run = async () => {
         // 5. Cut the first wire; it stays cut after a reload.
         await page.reload({ waitUntil: 'domcontentloaded' })
         await page.waitForSelector('.raw-zoom-fit', { timeout: 30000 })
-        await until('two wires expected before the cut', async () => (await wireCount(page)) === 2)
+        await until('three wires expected before the cut', async () => (await wireCount(page)) === 3)
         await fit(page)
         // A point on a wire that no card covers.
         const mid = await page.evaluate(() => {
@@ -315,11 +418,11 @@ const run = async () => {
         if (!mid) fail('no part of the wire is free to click')
         await page.mouse.click(mid.x, mid.y, { button: 'right' })
         await page.getByRole('menuitem', { name: /Remove wire/ }).click()
-        await until('the wire was not cut', async () => (await wireCount(page)) === 1)
+        await until('the wire was not cut', async () => (await wireCount(page)) === 2)
         await page.waitForTimeout(1500)
         await page.reload({ waitUntil: 'domcontentloaded' })
         await page.waitForSelector('.raw-zoom-fit', { timeout: 30000 })
-        await until('the cut wire came back after a reload', async () => (await wireCount(page)) === 1)
+        await until('the cut wire came back after a reload', async () => (await wireCount(page)) === 2)
         ok('a wire was cut and stayed cut after a reload')
         console.log('PASS installation panel')
     } finally {

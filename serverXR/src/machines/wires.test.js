@@ -7,9 +7,9 @@ import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const { cleanWires, halvesFor, unitText, applyWires, wireStatus, portFor } = require('./wires.js')
 
-// The first example: the capture card on machine-a, full screen on machine-b.s TV (DP-3).
+// The first example: the capture card on machine-a, full screen on machine-b's TV (HDMI-A-1).
 const card = { machine: 'machine-a-id', kind: 'camera', id: '/dev/v4l/by-id/usb-Example_Video-video-index0', label: 'Capture card', host: 'machine-a' }
-const tv = { machine: 'machine-b-id', kind: 'screen', id: 'DP-3', label: 'TV', host: 'machine-b' }
+const tv = { machine: 'machine-b-id', kind: 'screen', id: 'HDMI-A-1', label: 'TV', host: 'machine-b' }
 
 describe('wires between machines', () => {
     it('keeps a picture wire with the same id on every machine, and refuses what it cannot run', () => {
@@ -21,7 +21,7 @@ describe('wires between machines', () => {
         expect(cleanWires([
             { from: { ...card, id: '/etc/passwd' }, to: tv },
             { from: { ...card, id: '/dev/../etc/x' }, to: tv },
-            { from: card, to: { ...tv, id: 'DP-3; rm -rf ~' } },
+            { from: card, to: { ...tv, id: 'HDMI-A-1; rm -rf ~' } },
             { from: tv, to: card },
             { from: card, to: tv }, { from: card, to: tv }
         ])).toHaveLength(1)
@@ -33,9 +33,9 @@ describe('wires between machines', () => {
         expect(send.unit).toMatch(/^di-wire-[0-9a-f]{10}-send\.service$/)
         expect(send.argv).toEqual(['/s/picture-wire.sh', 'send', card.id, 'machine-b', String(portFor(wires[0].id))])
         const [show] = halvesFor(wires, 'machine-b-id', '/s/picture-wire.sh')
-        expect(show.argv).toEqual(['/s/picture-wire.sh', 'show', String(portFor(wires[0].id)), 'DP-3'])
+        expect(show.argv).toEqual(['/s/picture-wire.sh', 'show', String(portFor(wires[0].id)), 'HDMI-A-1'])
         expect(halvesFor(wires, 'someone-else', '/s')).toEqual([])
-        expect(halvesFor(cleanWires([{ from: card, to: { ...tv, id: 'card1-DP-3' } }]), 'machine-b-id', '/s')[0].argv[3]).toBe('DP-3')
+        expect(halvesFor(cleanWires([{ from: card, to: { ...tv, id: 'card1-HDMI-A-1' } }]), 'machine-b-id', '/s')[0].argv[3]).toBe('HDMI-A-1')
     })
 
     it('writes a unit that restarts by itself, starts at login and quotes what systemd would expand', () => {

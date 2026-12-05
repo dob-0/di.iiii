@@ -40,6 +40,49 @@ export const sampleWire = (from, to, count = 96) => {
     return points
 }
 
+// A wire that would pass under a card that is not its own end goes round it:
+// out of its port, up (or down) to a lane clear of every card between its two
+// ends, along the lane, and down into its port. Only the wires that need it.
+const LANE_GAP = 24
+const cubicPoints = (a, b, count = 48) => {
+    const dx = wireDx(a, b)
+    const out = []
+    for (let i = 0; i <= count; i += 1) {
+        const t = i / count
+        const u = 1 - t
+        out.push({
+            x: u * u * u * a.x + 3 * u * u * t * (a.x + dx) + 3 * u * t * t * (b.x - dx) + t * t * t * b.x,
+            y: u * u * u * a.y + 3 * u * u * t * a.y + 3 * u * t * t * b.y + t * t * t * b.y
+        })
+    }
+    return out
+}
+/**
+ * @param {{x,y}} from  @param {{x,y}} to
+ * @param {Array<{x,y,w,h}>} boxes  cards, the wire's own two left out
+ * @returns {{ d: string, points: Array<{x,y}>, routed: boolean }}
+ */
+export const routeWire = (from, to, boxes = []) => {
+    const straight = { d: buildWirePath(from, to), points: sampleWire(from, to), routed: false }
+    if (to.x - from.x < 120) return straight
+    const hit = straight.points.some((p) => boxes.some((box) => holds(box, p)))
+    if (!hit) return straight
+    const between = boxes.filter((box) => box.x < to.x - 20 && box.x + box.w > from.x + 20)
+    const left = Math.min(...between.map((box) => box.x)) - LANE_GAP
+    const right = Math.max(...between.map((box) => box.x + box.w)) + LANE_GAP
+    const above = Math.min(...between.map((box) => box.y)) - LANE_GAP
+    const below = Math.max(...between.map((box) => box.y + box.h)) + LANE_GAP
+    const middle = (from.y + to.y) / 2
+    const lane = Math.abs(middle - above) <= Math.abs(below - middle) ? above : below
+    const w1 = { x: Math.max(from.x + 40, left), y: lane }
+    const w2 = { x: Math.min(to.x - 40, right), y: lane }
+    if (w2.x <= w1.x) return straight
+    const d = `M ${from.x} ${from.y} C ${from.x + wireDx(from, w1)} ${from.y}, ${w1.x - wireDx(from, w1)} ${lane}, ${w1.x} ${lane} L ${w2.x} ${lane} C ${w2.x + wireDx(w2, to)} ${lane}, ${to.x - wireDx(w2, to)} ${to.y}, ${to.x} ${to.y}`
+    const run = []
+    for (let x = w1.x; x <= w2.x; x += 8) run.push({ x, y: lane })
+    return { d, points: [...cubicPoints(from, w1), ...run, ...cubicPoints(w2, to)], routed: true }
+}
+
 const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
 const holds = (box, p) => p.x > box.x && p.x < box.x + box.w && p.y > box.y && p.y < box.y + box.h
 
@@ -51,14 +94,16 @@ export const labelWidth = (text) => Math.ceil(String(text).length * CHAR_WIDTH) 
  * @returns {{ x: number, y: number, text: string, box: {x,y,w,h}, free: boolean }}
  *   x, y = the box's centre (text-anchor middle, dominant-baseline central)
  */
-export const placeWireLabel = ({ from, to, texts, boxes = [], otherWires = [] }) => {
-    const own = sampleWire(from, to)
+export const placeWireLabel = ({ from, to, texts, boxes = [], otherWires = [], points = null }) => {
+    // A routed wire hands its own points; the label walks along them.
+    const own = points || sampleWire(from, to)
+    const pointAt = (t) => (points ? points[Math.min(points.length - 1, Math.round(t * (points.length - 1)))] : wirePointAt(from, to, t))
     const clear = (box) => !boxes.some((other) => overlaps(box, other))
         && !own.some((p) => holds(box, p))
         && !otherWires.some((points) => points.some((p) => holds(box, p)))
     const at = (t, text, side) => {
         const w = labelWidth(text)
-        const centre = wirePointAt(from, to, t)
+        const centre = pointAt(t)
         const left = centre.x - w / 2
         const under = own.filter((p) => p.x >= left - 1 && p.x <= left + w + 1)
         const ys = under.length ? under.map((p) => p.y) : [centre.y]

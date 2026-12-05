@@ -5,11 +5,17 @@ import { PORT_TYPES, PORT_FITS } from '../nodeRegistry.js'
 // A kind is a small add-on: its name, the group it sits in on a machine's card
 // (sees, hears, plays, shows, makes, controls, lights, senses), which side its
 // port is on (out = it shares, in = it receives, none = it is there but carries
-// nothing over a wire), what it carries, and how it is found. The panel draws a
-// thing only through its kind; a device of a kind nobody registered is not
-// drawn. A new kind of device is one registerKind call — the built-in kinds
-// below use the same door as a kind somebody adds on the canvas
-// ("+ a new kind", the machine.kind node) — docs/architecture/SPEC_machine_share.md.
+// nothing over a wire), what it carries, and how it is found. A device of a kind
+// nobody registered is still drawn: under "Other", with its own name and a data
+// port (unknownKind) — a new kind of device never waits for panel code.
+//
+// Two sources of kinds, never mixed by side effect:
+// - the built-in kinds below (what a machine's di.iiii lists today), fixed at load;
+// - a document's own add-ons: each `machine.kind` node ("+ a new kind").
+//   documentKinds(nodes) reads them, createKindBook(addOns) gives one lookup per
+//   document, so two editors open at once never see each other's add-ons and
+//   nothing global changes while a canvas renders.
+// docs/architecture/SPEC_machine_share.md.
 
 export const THING_GROUPS = [
     { id: 'sees', label: 'Sees' },
@@ -19,52 +25,55 @@ export const THING_GROUPS = [
     { id: 'makes', label: 'Makes' },
     { id: 'controls', label: 'Controls' },
     { id: 'lights', label: 'Lights' },
-    { id: 'senses', label: 'Senses' }
+    { id: 'senses', label: 'Senses' },
+    // A kind the panel has never seen (no add-on, not built in) sits here.
+    { id: 'other', label: 'Other' }
 ]
 const GROUP_IDS = new Set(THING_GROUPS.map((group) => group.id))
 const SIDES = new Set(['out', 'in', 'none'])
 const SLUG = /^[a-z][a-z0-9-]{0,47}$/
 
 // What travels on a wire. Each carrier is a port type, so the canvas's own
-// wiring rules (arePortsCompatible) decide what fits.
+// wiring rules (arePortsCompatible) decide what fits. Registered once, at load.
+// One colour for every carrier (the design's node green). Port types carry a
+// hex colour (the SVG wire's stroke), not a CSS token.
+const CARRIER_COLOR = '#4cc274'
 const CARRIERS = {
-    picture: { label: 'Picture', color: '#4cc274', fits: ['texture'] },
-    sound: { label: 'Sound', color: '#4cc274' },
-    midi: { label: 'MIDI', color: '#4cc274' },
-    input: { label: 'Keys and pointer', color: '#4cc274' },
-    data: { label: 'Data', color: '#4cc274' },
-    light: { label: 'Light', color: '#4cc274' },
-    motion: { label: 'Motion', color: '#4cc274' }
+    picture: { label: 'Picture', fits: ['texture'] },
+    sound: { label: 'Sound' },
+    midi: { label: 'MIDI' },
+    input: { label: 'Keys and pointer' },
+    data: { label: 'Data' },
+    light: { label: 'Light' },
+    motion: { label: 'Motion' }
 }
-
-export const slugOf = (text) => String(text || '').toLowerCase().trim()
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)
-
-const registerCarrier = (id, { label, color, fits = [] } = {}) => {
-    if (!PORT_TYPES[id]) PORT_TYPES[id] = { label: label || id, color: color || '#4cc274' }
+for (const [id, { label, fits = [] }] of Object.entries(CARRIERS)) {
+    if (!PORT_TYPES[id]) PORT_TYPES[id] = { label, color: CARRIER_COLOR }
     for (const other of fits) {
         PORT_FITS[id] = [...new Set([...(PORT_FITS[id] || []), other])]
         PORT_FITS[other] = [...new Set([...(PORT_FITS[other] || []), id])]
     }
 }
-for (const [id, carrier] of Object.entries(CARRIERS)) registerCarrier(id, carrier)
+// An add-on may name a carrier of its own ("scent"): it fits only itself
+// (arePortsCompatible: same type). Never "any": that would wire to every port.
+const NEVER_CARRIED = new Set(['any'])
 
-const kinds = new Map()
-let version = 0
+export const slugOf = (text) => String(text || '').toLowerCase().trim()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)
 
 /**
- * Register a kind of thing (an add-on). Returns the stored kind, or null when
- * the add-on is incomplete (no name, an unknown group or side).
+ * A complete kind from an add-on, or null when it is incomplete (no name, an
+ * unknown group or side). Pure: it stores nothing.
  * @param {{ id?: string, label: string, group: string, side: 'out'|'in'|'none',
  *   carries?: string, find?: string, network?: boolean, examples?: string, source?: string }} addOn
  */
-export const registerKind = (addOn = {}) => {
+export const makeKind = (addOn = {}) => {
     const label = String(addOn.label || '').trim().slice(0, 40)
     const id = addOn.id ? String(addOn.id) : slugOf(label)
     if (!label || !SLUG.test(id) || !GROUP_IDS.has(addOn.group) || !SIDES.has(addOn.side)) return null
-    const carries = addOn.side === 'none' ? null : (slugOf(addOn.carries) || 'data')
-    if (carries) registerCarrier(carries, CARRIERS[carries] || { label: addOn.carries })
-    const kind = {
+    const wanted = slugOf(addOn.carries)
+    const carries = addOn.side === 'none' ? null : (wanted && !NEVER_CARRIED.has(wanted) ? wanted : 'data')
+    return {
         id,
         label,
         group: addOn.group,
@@ -75,31 +84,38 @@ export const registerKind = (addOn = {}) => {
         examples: String(addOn.examples || label.toLowerCase()).slice(0, 40),
         source: addOn.source || 'built-in'
     }
-    const before = kinds.get(id)
-    if (!before || JSON.stringify(before) !== JSON.stringify(kind)) {
-        kinds.set(id, kind)
-        version += 1
-    }
-    return kind
 }
 
-export const forgetKind = (id) => {
-    if (kinds.delete(id)) version += 1
+/**
+ * "How to find it" as a rule a machine's list can be checked against:
+ * "<kind it lists as> <pattern>" ("usb 1209:*") or a lone pattern with a * or
+ * a : in it ("*glow*"). The pattern is matched, case ignored, against the
+ * thing's id and its name; * is any run of characters. Anything else ("by
+ * address", nothing) is no rule: no machine looks for it.
+ * @returns {{ kind: string|null, pattern: string, test: (device) => boolean } | null}
+ */
+export const parseFindRule = (text) => {
+    const words = String(text || '').trim().split(/\s+/).filter(Boolean)
+    if (!words.length) return null
+    let kind = null
+    let pattern = null
+    // "<kind> <pattern>": the kind one a machine lists, or a pattern that says
+    // it is one (a * or a :) — so plain words ("by address") are no rule.
+    if (words.length === 2 && SLUG.test(words[0]) && (BUILT_IN_BY_ID.has(words[0]) || /[*:]/.test(words[1]))) [kind, pattern] = words
+    else if (words.length === 1 && /[*:]/.test(words[0])) [pattern] = words
+    if (!pattern) return null
+    const source = pattern.toLowerCase().split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')
+    const re = new RegExp(`^${source}$`)
+    return {
+        kind,
+        pattern,
+        test: (device) => Boolean(device) && (!kind || device.kind === kind)
+            && [device.id, device.label].some((value) => value != null && re.test(String(value).toLowerCase()))
+    }
 }
-export const getKind = (id) => kinds.get(id) || null
-export const listKinds = () => [...kinds.values()]
-export const kindsInGroup = (group) => listKinds().filter((kind) => kind.group === group)
-export const kindsVersion = () => version
-// A group's examples for the right-click menu ("camera · NDI · stream"), from
-// the kinds registered in it: an add-on's kind shows up here too.
-export const groupExamples = (group, max = 3) => [...new Set(kindsInGroup(group)
-    .filter((kind) => kind.side !== 'none')
-    .flatMap((kind) => kind.examples.split(' · ')))].slice(0, max).join(' · ')
-export const groupLabel = (id) => THING_GROUPS.find((group) => group.id === id)?.label || id
 
 // The kinds a machine's own di.iiii lists today (serverXR/src/machines/things.js)
-// and the network things its scans find. Registered through the same door as an
-// add-on; nothing below is read by the panel except through getKind.
+// and the network things its scans find.
 const BUILT_IN = [
     { id: 'camera', label: 'Camera', group: 'sees', side: 'out', carries: 'picture', examples: 'camera', find: 'the machine lists it (video devices)' },
     { id: 'screen', label: 'Screen', group: 'shows', side: 'in', carries: 'picture', examples: 'screen · TV · projector', find: 'the machine lists its outputs' },
@@ -117,22 +133,30 @@ const BUILT_IN = [
     { id: 'laser', label: 'Laser', group: 'lights', side: 'in', carries: 'light', examples: 'laser', find: 'by address' },
     { id: 'motion', label: 'Motion sensor', group: 'senses', side: 'out', carries: 'motion', examples: 'motion', find: 'by address' },
     { id: 'stream', label: 'Stream', group: 'sees', side: 'out', carries: 'picture', examples: 'stream', find: 'by address' }
-]
-for (const kind of BUILT_IN) registerKind(kind)
+].map(makeKind)
+const BUILT_IN_BY_ID = new Map(BUILT_IN.map((kind) => [kind.id, kind]))
+
+/**
+ * A kind for a device whose kind nobody registered: "Other", its own name, a
+ * data port out (what it carries is unknown, so it fits only data).
+ */
+export const unknownKind = (id) => {
+    const clean = SLUG.test(String(id || '')) ? String(id) : 'thing'
+    const words = clean.replace(/-/g, ' ')
+    return { id: clean, label: words.charAt(0).toUpperCase() + words.slice(1), group: 'other', side: 'out', carries: 'data', find: 'the machine lists it', network: false, examples: words, source: 'machine', unknown: true }
+}
 
 // Kinds somebody added on the canvas: each `machine.kind` node is one add-on.
-// Called with the project's nodes on every change; an add-on whose node is gone
-// is forgotten again. Returns the ids registered from the document.
-const fromDocument = new Set()
+// Pure: reads the nodes, stores nothing.
 export const ADDON_PREFIX = 'addon-'
-export const syncDocumentKinds = (nodes = []) => {
-    const now = new Set()
+export const documentKinds = (nodes = []) => {
+    const out = []
     for (const node of nodes) {
         if (node?.typeId !== 'machine.kind') continue
         const values = node.values || {}
         const label = String(values.name || '').trim()
         if (!label) continue
-        const kind = registerKind({
+        const kind = makeKind({
             id: `${ADDON_PREFIX}${slugOf(label)}`,
             label,
             group: slugOf(values.group) || 'sees',
@@ -141,10 +165,43 @@ export const syncDocumentKinds = (nodes = []) => {
             find: values.find,
             source: node.id
         })
-        if (kind) now.add(kind.id)
+        if (kind && !out.some((other) => other.id === kind.id)) out.push({ ...kind, rule: parseFindRule(kind.find) })
     }
-    for (const id of fromDocument) if (!now.has(id)) forgetKind(id)
-    fromDocument.clear()
-    for (const id of now) fromDocument.add(id)
-    return [...now]
+    return out
 }
+
+/**
+ * One document's kinds: the built-in ones plus its own add-ons.
+ * resolve(device) is the kind a listed device is drawn as: an add-on whose
+ * "How to find it" rule matches it first (a USB board that is really a glow
+ * wall), then its own kind, then "Other".
+ */
+export const createKindBook = (addOns = []) => {
+    const byId = new Map(BUILT_IN_BY_ID)
+    for (const kind of addOns) if (kind && !BUILT_IN_BY_ID.has(kind.id)) byId.set(kind.id, kind)
+    const withRules = addOns.filter((kind) => kind?.rule)
+    const get = (id) => byId.get(id) || null
+    const list = () => [...byId.values()]
+    const inGroup = (group) => list().filter((kind) => kind.group === group)
+    return {
+        get,
+        list,
+        inGroup,
+        addOns: () => [...addOns],
+        resolve: (device) => {
+            const own = byId.get(device?.kind)
+            const rule = withRules.find((kind) => kind.rule.test(device))
+            // A matched add-on keeps where its thing was found (a network find stays one).
+            if (rule) return { ...rule, network: Boolean(own?.network) }
+            return own || unknownKind(device?.kind)
+        },
+        // A group's examples for the right-click menu ("camera · NDI · stream"),
+        // from the kinds in it: an add-on's kind shows up here too.
+        examples: (group, max = 3) => [...new Set(inGroup(group)
+            .filter((kind) => kind.side !== 'none')
+            .flatMap((kind) => kind.examples.split(' · ')))].slice(0, max).join(' · ')
+    }
+}
+export const BUILT_IN_KINDS = createKindBook()
+export const getKind = (id) => BUILT_IN_KINDS.get(id)
+export const groupLabel = (id) => THING_GROUPS.find((group) => group.id === id)?.label || id

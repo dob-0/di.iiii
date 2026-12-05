@@ -1,4 +1,4 @@
-import { getKind, THING_GROUPS, groupLabel } from './kinds.js'
+import { ADDON_PREFIX, BUILT_IN_KINDS, THING_GROUPS, groupLabel, parseFindRule, slugOf } from './kinds.js'
 
 // The installation on the canvas: every machine linked into the space is a
 // node with everything it has, grouped by kind, each thing with a port (out on
@@ -36,12 +36,32 @@ const KIND_ROWS = [
     ['find', 'How to find it']
 ]
 export const KIND_CARD_WIDTH = 260
-export const kindCardRows = (node) => {
+// How many things on the canvas a kind add-on's rule found, by its id.
+export const foundByKind = (nodes = []) => {
+    const count = new Map()
+    for (const node of nodes) {
+        for (const port of node?.values?.portDefs || []) {
+            if (port.kind && !port.gone) count.set(port.kind, (count.get(port.kind) || 0) + 1)
+        }
+    }
+    return count
+}
+// "How to find it", as the card says it: a rule a machine's list is checked
+// against and what it found, or plainly that nothing looks for it.
+export const findRowText = (find, found = 0) => {
+    const rule = parseFindRule(find)
+    if (!rule) return `${String(find || '').trim() || 'not set'} · no machine looks for it yet`
+    return `${rule.kind ? `${rule.kind} ` : ''}${rule.pattern} · ${found ? `${found} found` : 'none found yet'}`
+}
+export const kindCardRows = (node, found = null) => {
     if (node?.typeId !== KIND_TYPE) return null
     const values = node.values || {}
+    const addOnId = `${ADDON_PREFIX}${slugOf(values.name)}`
     return KIND_ROWS.map(([id, label], row) => {
         const value = String(values[id] ?? '').trim()
-        const shown = id === 'group' && value ? groupLabel(value) : value
+        const shown = id === 'group' && value ? groupLabel(value)
+            : id === 'find' ? findRowText(value, found?.get?.(addOnId) || 0)
+                : value
         return { id, dir: 'none', type: 'string', label, kind: null, group: null, detail: shown || '—', addedAt: 0, gone: false, row }
     })
 }
@@ -69,7 +89,7 @@ const thingDetail = (device) => [
 export const layoutRows = (ports) => {
     const order = new Map(THING_GROUPS.map((group, index) => [group.id, index]))
     // A port with no group (a device's Address) comes first; an unknown group last.
-    const rank = (port) => (port.group ? (order.get(port.group) ?? 99) : -1)
+    const rank = (port) => (port.fold ? 1000 : port.group ? (order.get(port.group) ?? 99) : -1)
     const sorted = ports
         .map((port, index) => ({ port, index }))
         .sort((a, b) => (rank(a.port) - rank(b.port)) || (a.index - b.index))
@@ -98,13 +118,15 @@ export const layoutRows = (ports) => {
  * before and is gone now keeps its port, marked gone, so its wires stay (greyed)
  * until it returns.
  */
-export const buildThingPorts = (devices = [], previous = [], { now = Date.now(), network = false } = {}) => {
+export const buildThingPorts = (devices = [], previous = [], { now = Date.now(), network = false, kinds = BUILT_IN_KINDS, wired = null } = {}) => {
     const before = new Map((previous || []).map((port) => [port.id, port]))
     const seen = new Set()
     const ports = []
     for (const device of devices || []) {
-        const kind = getKind(device?.kind)
-        if (!kind || kind.network !== network) continue
+        if (!device) continue
+        // Every listed thing is drawn: a kind nobody registered sits under "Other".
+        const kind = kinds.resolve(device)
+        if (kind.network !== network) continue
         const id = thingPortId(kind.id, device.id ?? device.label ?? '')
         if (seen.has(id)) continue
         seen.add(id)
@@ -117,14 +139,43 @@ export const buildThingPorts = (devices = [], previous = [], { now = Date.now(),
             kind: kind.id,
             group: kind.group,
             detail: thingDetail(device),
-            addedAt: old && !old.gone ? old.addedAt : (old?.addedAt ?? now),
+            // Plugged back in after it was gone: new again.
+            addedAt: old && !old.gone ? old.addedAt : now,
             gone: false
         })
     }
+    // A thing that is gone keeps its port while a wire holds it (greyed until it
+    // returns); with no wire it goes, so cards do not grow without end.
     for (const old of previous || []) {
-        if (!seen.has(old.id)) ports.push({ ...old, gone: true })
+        if (!seen.has(old.id) && (!wired || wired.has(old.id))) ports.push({ ...old, gone: true })
     }
     return layoutRows(ports)
+}
+
+/**
+ * A long card folds: its wired and new things, then the first others up to
+ * `max`, and one "N more" row that opens it ("show fewer" folds it again).
+ * Drawing only: the document keeps every row.
+ */
+export const FOLD_AFTER = 6
+export const FOLD_ROW_ID = 'fold'
+export const foldThings = (node, wiredIds = new Set(), { open = false, max = FOLD_AFTER, lookedAt = 0 } = {}) => {
+    if (node?.typeId !== MACHINE_TYPE) return node
+    const things = node.values?.portDefs || []
+    if (things.length <= max + 2) return node
+    const fold = (label, shown) => {
+        const row = { id: FOLD_ROW_ID, dir: 'none', type: 'string', label, kind: null, group: null, detail: '', addedAt: 0, gone: false, fold: true }
+        return { ...node, values: { ...node.values, ...layoutRows([...shown, row]) } }
+    }
+    if (open) return fold('show fewer', things)
+    const keep = new Set(things.filter((port) => wiredIds.has(port.id) || isNewThing(port, lookedAt)).map((port) => port.id))
+    for (const port of things) {
+        if (keep.size >= max) break
+        keep.add(port.id)
+    }
+    const shown = things.filter((port) => keep.has(port.id))
+    if (shown.length === things.length) return node
+    return fold(`${things.length - shown.length} more`, shown)
 }
 
 const sameRows = (a, b) => JSON.stringify(a?.portDefs || []) === JSON.stringify(b?.portDefs || [])
@@ -137,8 +188,13 @@ const sameRows = (a, b) => JSON.stringify(a?.portDefs || []) === JSON.stringify(
  * itself.
  * @returns {Array<object>} project ops (createNode / updateNode)
  */
-export const installationSyncOps = ({ nodes = [], machines = [], now = Date.now(), place = null, createNode, start = false }) => {
+export const installationSyncOps = ({ nodes = [], machines = [], edges = null, kinds = BUILT_IN_KINDS, now = Date.now(), place = null, createNode, start = false }) => {
     const byId = new Map(nodes.map((node) => [node.id, node]))
+    // The ports each node has a wire on (null = not known: keep every gone port).
+    const wiredOf = (nodeId) => (edges ? new Set(edges.flatMap((edge) => [
+        edge.fromNodeId === nodeId ? edge.fromPort : null,
+        edge.toNodeId === nodeId ? edge.toPort : null
+    ]).filter(Boolean)) : null)
     const hasInstallation = nodes.some((node) => node.typeId === MACHINE_TYPE)
     if (!hasInstallation && !start) return []
     const ops = []
@@ -150,7 +206,7 @@ export const installationSyncOps = ({ nodes = [], machines = [], now = Date.now(
         const id = machineNodeId(machine.id)
         linked.add(id)
         const existing = byId.get(id)
-        const rows = buildThingPorts(machine.devices, existing?.values?.portDefs, { now: existing || !start ? now : 0 })
+        const rows = buildThingPorts(machine.devices, existing?.values?.portDefs, { now: existing || !start ? now : 0, kinds, wired: wiredOf(id) })
         if (!existing) {
             const width = cardWidthFor(rows.portDefs)
             const at = nextPlace(rows, width)
@@ -190,11 +246,11 @@ export const installationSyncOps = ({ nodes = [], machines = [], now = Date.now(
     // Things on the network with no di on them (NDI streams, light nodes): one node.
     const found = []
     for (const machine of machines) {
-        for (const device of machine?.devices || []) if (getKind(device?.kind)?.network) found.push(device)
+        for (const device of machine?.devices || []) if (device && kinds.resolve(device).network) found.push(device)
     }
     const network = byId.get(NETWORK_NODE_ID)
     if (found.length || network) {
-        const rows = buildThingPorts(found, network?.values?.portDefs, { now: network || !start ? now : 0, network: true })
+        const rows = buildThingPorts(found, network?.values?.portDefs, { now: network || !start ? now : 0, network: true, kinds, wired: wiredOf(NETWORK_NODE_ID) })
         if (!network) {
             const at = nextPlace(rows, 260)
             const node = createNode(NETWORK_TYPE, {
@@ -213,8 +269,8 @@ export const installationSyncOps = ({ nodes = [], machines = [], now = Date.now(
 }
 
 // A device node added by hand (by kind, or by its address): one port, its kind's.
-export const deviceNodeValues = (kindId, address = '') => {
-    const kind = getKind(kindId)
+export const deviceNodeValues = (kindId, address = '', kinds = BUILT_IN_KINDS) => {
+    const kind = kinds.get(kindId)
     if (!kind) return null
     const port = { id: 'thing', dir: kind.side, type: kind.carries || 'any', label: kind.label, kind: kind.id, group: kind.group, detail: '', addedAt: 0, gone: false }
     // Its address is typed (or wired) into its one input that is not a thing.
@@ -233,7 +289,8 @@ export const installationEyebrow = (node, now = Date.now()) => {
     if (node?.typeId === NETWORK_TYPE) return 'network · no di on it'
     if (node?.typeId === DEVICE_TYPE) {
         const address = String(node.values?.address || '').trim()
-        return address ? `by address · ${address}` : 'by address · type its address'
+        // Saved with the space; no machine looks for an address yet (said, not hidden).
+        return address ? `by address · ${address} · not looked for yet` : 'by address · type its address'
     }
     if (node?.typeId === KIND_TYPE) return String(node.values?.name || '').trim() ? 'kind add-on' : 'kind add-on · type its name'
     if (node?.typeId !== MACHINE_TYPE) return null
@@ -275,9 +332,27 @@ export const installationWireStatus = (edge, nodesById) => {
     if (reported?.state === 'live' || reported?.state === 'failed' || reported?.state === 'starting') {
         return { state: reported.state, reason: String(reported.reason || ''), gone: false }
     }
-    const runner = [from, to].find((node) => node?.typeId === MACHINE_TYPE)
-    return { state: 'starting', reason: runner ? `waiting for ${runner.label}` : 'waiting', gone: false }
+    // Nothing runs a wire until a machine reports it: say what is true.
+    return { state: 'saved', reason: 'not running yet', gone: false }
 }
+
+/**
+ * Who writes the machines into the shared document: ONE page, so pages on
+ * several machines never race (online flags flipping, a node made twice,
+ * clocks that disagree). Every page with the installation open says so in its
+ * presence (`marker` in its projects); the one with the smallest peer id is the
+ * writer. A page the server does not list yet is not the writer.
+ */
+export const installationMarker = (projectId) => `installation:${projectId || 'local'}`
+export const isInstallationWriter = (peers = [], selfPeerId, marker) => {
+    const open = (peers || []).filter((peer) => peer?.peerId && Array.isArray(peer.projects) && peer.projects.includes(marker))
+    if (!selfPeerId || !open.some((peer) => peer.peerId === selfPeerId)) return false
+    return open.map((peer) => peer.peerId).sort()[0] === selfPeerId
+}
+
+// The installation's right-click entries belong on a canvas that holds the
+// installation, or an empty one where it can start; never on a show's canvas.
+export const showsInstallationMenu = (nodes = []) => nodes.some(isInstallationNode) || nodes.every(isInstallationCardNode)
 
 // Arrangements: one canvas, several ways of wiring it. A wire that touches the
 // installation belongs to one arrangement (edge.arrangement; '' is the first);
@@ -303,7 +378,8 @@ export const edgeInArrangement = (edge, nodesById, active = FIRST_ARRANGEMENT) =
 
 // "3 machines · 15 things" for the top bar.
 export const installationCount = (nodes = []) => {
-    const machines = nodes.filter((node) => node.typeId === MACHINE_TYPE)
+    // Machines linked now (the top bar's count and the shared badge agree).
+    const machines = nodes.filter((node) => node.typeId === MACHINE_TYPE && node.values?.online !== false)
     const things = nodes
         .filter(isInstallationNode)
         .reduce((sum, node) => sum + (node.values?.portDefs || []).filter((port) => !port.gone && port.kind).length, 0)
