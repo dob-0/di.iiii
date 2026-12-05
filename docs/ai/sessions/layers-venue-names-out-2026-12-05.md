@@ -14,3 +14,10 @@
 - Functional values kept: the systemd unit di installs has the same name as before; it is now written as its unit file (`DEFAULT_UNIT_FILE = 'di-server.service'`, `DEFAULT_UNIT` derived by dropping `.service`), and the docs name `di-server.service`. The VS Code launch config reads `${env:USERPROFILE}` instead of one person's home path. Two tailnet addresses (a help example, an env example) became a LAN example and `<bot-host>`.
 - Checked: the whole-repo layer guard (empty-tree base) with the private list: 0 private-list lines outside `spaces/`; the camp, event and board names: 0 text files outside `spaces/` (one JPEG under `public/wcc` matches by chance inside its compressed bytes; not changed).
 - Not done: `spaces/` (waits for the owner), people names other than the owner, the old git history.
+
+## 2026-12-06 — fixes from the fresh review
+
+- Show venues: the real profiles now come from the private layer: `profile.mjs` searches `~/work/di-atlas-live/venues/data/show-profiles/` (the private repo checkout claude-sync and checkout-follow keep on its main branch on every machine of ours; `DI_PRIVATE_VENUES_DIR` names another place) after `~/.di/data/show/venues` and before the seed. They resolve only once the private repo has them on its main branch, so the private side merges first.
+- Defaults lint: `lintDefaults.mjs` takes its terms from every folder `profile.mjs` searches, so it forbids the real names wherever the private layer is checked out; in CI the layer guard holds them.
+- No made-up default space: `stage-open.sh` needs `--space` and `--project`, `sweep-space.cjs` needs `SPACE`; both refuse with one line and exit 2.
+- The switcher order in `ProjectSwitcher.jsx` keeps the live project id; it is renamed only together with the data (the live-id job, open).
