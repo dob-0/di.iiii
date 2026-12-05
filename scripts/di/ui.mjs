@@ -922,7 +922,7 @@ export const ui = {
         `${CMD} up, down, status, logs and update drive the unit from then on — nothing else changes.`,
         'linux with systemd only; on other machines di starts the server itself, as before.',
         '',
-        `  --name NAME     the unit's name (default ${'di-server'}), e.g. a second install on one machine`,
+        `  --name NAME     the unit's name (default: the unit file ${'di-server.service'}), e.g. a second install on one machine`,
         '',
         style.dim(`  ${CMD} service status   the unit, its main pid, how often it was restarted`),
         style.dim(`  ${CMD} service remove   undo exactly what install did — the server keeps running, unsupervised`)
