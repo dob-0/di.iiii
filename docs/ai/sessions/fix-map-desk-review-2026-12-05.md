@@ -21,3 +21,9 @@ Fresh review of the PR (owner: "yes fix it first then the merges") found two sho
   eslint 0 errors; the Shape shader compiles (glslangValidator, GLSL ES 1.00).
 - Still open: a surface's own opacity 0 → 1 change also pops under the one-canvas painter (not changed); Shape params are set
   twice a frame in stage mode (harmless). Not seen on the studio projector.
+
+## 2026-12-05 — second review round
+- First edit of an old Shape Mask look now keeps the picture: area = the output's width/height (dock passes it; 16/9 when unknown), y flipped, diamond size × √2, softness capped at 0.2 (the only lossy part). Test samples both shaders' maths on a 65×65 grid at 16:9 and 4:3: gap under 1e-4.
+- An LFO on an old look's Softness swings over the old 0 … 0.5 slider (`savedParams`).
+- stageBatch test: an 'entering' layer is never batched.
+- Still open: second reveal during a fade waits for the first timer (cost, no snap); the dock shows an old look's softness on the new 0 … 0.2 slider until its first edit; legacy GLSL compile is checked by regex only; not seen on the projector.

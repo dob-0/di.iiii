@@ -48,6 +48,8 @@ describe('stage batch: which stages may paint as one picture', () => {
     })
     it('a leaving layer (fading out) is not', () => {
         expect(batchable([member(0), member(1, 'leaving')])).toBe(false)
+        // A clip fading in keeps its own canvas, so its CSS fade is seen (MapCrossfade 'entering').
+        expect(batchable([member(0), member(1, 'entering')])).toBe(false)
     })
 })
 

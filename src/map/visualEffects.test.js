@@ -93,10 +93,62 @@ describe('Shape: a look saved as Shape Mask (before 2026-12-04)', () => {
         expect(pass.a).toEqual([64, 0.3, 0.005, 0])
     })
 
-    it('the first edit moves it to the new Shape; a new or newer look is never read as old', () => {
-        expect(editableParams(old).area).toBe(2.4)
-        const [moved] = glPasses([{ ...old, params: { ...editableParams(old), size: 0.4 } }], 0, 0)
-        expect(moved.a[0]).toBeLessThan(64)
+    // Both shaders' maths in JS, still shape, no turn: how much of the pixel at uv is kept.
+    const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - (2 * t)) }
+    const oldKeep = (pass, uv, aspect) => {
+        const shape = (pass.a[0] - 64) % 16
+        const outside = Math.floor((pass.a[0] - 64) / 16) % 2
+        const o = [(uv[0] - 0.5 - pass.b[0]) * aspect, uv[1] - 0.5 - pass.b[1]]
+        const od = shape === 0 ? Math.hypot(o[0], o[1]) : (shape === 1 ? Math.max(Math.abs(o[0]), Math.abs(o[1])) : (Math.abs(o[0]) + Math.abs(o[1])) * 0.7071)
+        const inside = 1 - smooth(pass.a[1] - pass.a[2], pass.a[1] + pass.a[2], od)
+        return outside ? 1 - inside : inside
+    }
+    const newKeep = (pass, uv, aspect, height = 1080) => {
+        const shape = pass.a[0] % 16
+        const outside = Math.floor(pass.a[0] / 16) % 2
+        const high = Math.min(1, aspect / pass.b[2])
+        const q = [(((uv[0] - 0.5) * aspect) / high) - pass.b[0], ((0.5 - uv[1]) / high) - pass.b[1]]
+        const s = pass.a[1]
+        const d = shape === 0 ? Math.hypot(q[0], q[1]) - (s * 0.5)
+            : (shape === 1 ? Math.max(Math.abs(q[0]), Math.abs(q[1])) - (s * 0.5) : (Math.abs(q[0]) + Math.abs(q[1]) - (s * 0.5)) * 0.7071)
+        const edge = Math.max(1 / (height * high), (pass.b[3] % 1) / 4)
+        const inside = 1 - smooth(-edge * 0.5, edge * 0.5, d)
+        return outside ? 1 - inside : inside
+    }
+    const worstGap = (look, aspect) => {
+        const [was] = glPasses([look], 0, 0)
+        const [now] = glPasses([{ ...look, params: editableParams(look, { aspect }) }], 0, 0)
+        expect(was.a[0]).toBeGreaterThan(63)
+        expect(now.a[0]).toBeLessThan(64)
+        let worst = 0
+        for (let i = 0; i <= 64; i += 1) for (let j = 0; j <= 64; j += 1) {
+            worst = Math.max(worst, Math.abs(oldKeep(was, [i / 64, j / 64], aspect) - newKeep(now, [i / 64, j / 64], aspect)))
+        }
+        return worst
+    }
+
+    it('the first edit moves it to the new Shape and the picture stays the same (softness up to 0.2)', () => {
+        for (const shape of ['circle', 'box', 'diamond']) {
+            for (const keep of ['inside', 'outside']) {
+                const look = { type: 'shapeMask', params: { shape, size: 0.5, soft: 0.15, x: 0.1, y: 0.2, keep } }
+                // 0.7071 in both shaders vs the exact √2 here: under 1e-4, far below one 8-bit step (1/255).
+                expect(worstGap(look, 16 / 9)).toBeLessThan(1e-4)
+                expect(worstGap(look, 4 / 3)).toBeLessThan(1e-4)
+            }
+        }
+        // Over 0.2 the new slider stops; only the edge's width changes.
+        expect(editableParams(old, { aspect: 16 / 9 }).soft).toBe(0.2)
+        expect(editableParams(old).area).toBeCloseTo(16 / 9)
+    })
+
+    it('an LFO on an old look swings over the old Softness slider (0 … 0.5)', () => {
+        const look = { ...old, params: { ...old.params, soft: 0.25 }, lfo: { soft: { on: true, depth: 1, beats: 4, wave: 'tri' } } }
+        const seen = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].map((beat) => effectParams(look, beat).soft)
+        expect(Math.max(...seen)).toBeCloseTo(0.5)
+        expect(Math.min(...seen)).toBeCloseTo(0)
+    })
+
+    it('a new or newer look is never read as old', () => {
         expect(editableParams(newEffect('shapeMask'))).toEqual(newEffect('shapeMask').params)
         expect(glPasses([newEffect('shapeMask')], 0, 0)[0].a[0]).toBeLessThan(64)
         expect(glPasses([{ type: 'shapeMask', params: { shape: 'window', count: 3 } }], 0, 0)[0].a[0]).toBeLessThan(64)

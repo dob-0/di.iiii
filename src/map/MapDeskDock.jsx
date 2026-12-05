@@ -687,7 +687,7 @@ const halfOf = (event) => {
     return event.clientY < rect.top + (rect.height / 2) ? 'before' : 'after'
 }
 
-function EffectCard({ effect, index, count, cssOnly, open, dropSide, dragging, onToggleOpen, onChange, onMove, onRemove, onGrab, onRelease, dropHandlers }) {
+function EffectCard({ effect, index, count, cssOnly, aspect, open, dropSide, dragging, onToggleOpen, onChange, onMove, onRemove, onGrab, onRelease, dropHandlers }) {
     const cardRef = useRef(null)
     const def = effectDef(effect.type)
     const dropClass = dropSide ? ` is-drop-${dropSide}` : ''
@@ -760,7 +760,7 @@ function EffectCard({ effect, index, count, cssOnly, open, dropSide, dragging, o
                             key={spec.key}
                             spec={spec}
                             value={params[spec.key]}
-                            onChange={(value) => onChange({ ...effect, params: { ...editableParams(effect), [spec.key]: value } })}
+                            onChange={(value) => onChange({ ...effect, params: { ...editableParams(effect, { aspect }), [spec.key]: value } })}
                             lfo={effect.lfo?.[spec.key]}
                             onLfo={(next) => onChange({ ...effect, lfo: withLfo(effect.lfo, spec.key, next) })}
                         />
@@ -775,7 +775,7 @@ function EffectCard({ effect, index, count, cssOnly, open, dropSide, dragging, o
 // lands where it is dropped — between two cards, or at the end — and a card
 // dragged by its grip moves to where it is let go, the blue line showing
 // where (Resolume's effect chain).
-function EffectStack({ effects, cssOnly, emptyText, onChange }) {
+function EffectStack({ effects, cssOnly, aspect, emptyText, onChange }) {
     const [closed, setClosed] = useState(() => new Set())
     const [dragIndex, setDragIndex] = useState(null)
     const [dropAt, setDropAt] = useState(null)
@@ -829,6 +829,7 @@ function EffectStack({ effects, cssOnly, emptyText, onChange }) {
                             index={index}
                             count={list.length}
                             cssOnly={cssOnly}
+                            aspect={aspect}
                             open={!closed.has(effect.id)}
                             dragging={dragIndex === index}
                             dropSide={dropAt?.index === index ? dropAt.side : null}
@@ -927,7 +928,7 @@ function ClipSettings({ visual, onChange, onLfo }) {
 // source, its effects as cards, and the list of effects to add on the right.
 
 export function MapEffectsPanel({
-    tab, onTab, visual, playing, compEffects, sourceEditor, browser,
+    tab, onTab, visual, playing, compEffects, sourceEditor, browser, aspect,
     onVisualChange, onCompEffects, onAddEffect, onPlay, onTempo
 }) {
     const cssOnly = visual ? !visualTakesShaders(visual) : false
@@ -1006,6 +1007,7 @@ export function MapEffectsPanel({
                             <EffectStack
                                 effects={visual.effects}
                                 cssOnly={cssOnly}
+                                aspect={aspect}
                                 emptyText={`No effects on “${clipName(visual)}” yet. Drag one here from the list, or press + next to it.`}
                                 onChange={(effects) => onVisualChange(visual.id, { effects })}
                             />
@@ -1014,6 +1016,7 @@ export function MapEffectsPanel({
                         <EffectStack
                             effects={compEffects}
                             cssOnly={false}
+                            aspect={aspect}
                             emptyText="No effects on the whole wall. They apply after each clip’s own; a screen that plays one clip alone skips them."
                             onChange={onCompEffects}
                         />
