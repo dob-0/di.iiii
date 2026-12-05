@@ -85,7 +85,7 @@ const closeApp = async (app) => {
 // The toolbar's view is see-through outside its drawn bar (a bar revealed over
 // the page, a drawn list), so each view is laid over the ones under it by its
 // alpha, as the window's compositor does. `winId`: which window (default: the first).
-const windowPicture = (app, winId = 0) => app.evaluate(async ({ BaseWindow, nativeImage, screen }, id) => {
+const windowPicture = (app, winId = 0, quick = false) => app.evaluate(async ({ BaseWindow, nativeImage, screen }, [id, once]) => {
     const win = (id && BaseWindow.fromId(id)) || BaseWindow.getAllWindows()[0]
     const sf = screen.getPrimaryDisplay().scaleFactor
     const content = win.getContentBounds()
@@ -104,6 +104,8 @@ const windowPicture = (app, winId = 0) => app.evaluate(async ({ BaseWindow, nati
         view.webContents.invalidate()
         await new Promise((r) => setTimeout(r, 100))
         let img = await view.webContents.capturePage()
+        // quick: one frame, for a state that lasts a few seconds (the show hint)
+        if (once) return img
         for (let i = 0; i < 10; i++) {
             await new Promise((r) => setTimeout(r, 500))
             const next = await view.webContents.capturePage()
@@ -112,10 +114,13 @@ const windowPicture = (app, winId = 0) => app.evaluate(async ({ BaseWindow, nati
         }
         return img
     }
+    // the topmost first (the toolbar: its show hint lasts 3 s), laid bottom to top after
+    const imgs = new Map()
+    for (const view of [...views].reverse()) imgs.set(view, await settled(view))
     for (const view of views) {
         const d = view.getBounds()
         const b = { x: Math.round(d.x * sf), y: Math.round(d.y * sf), width: Math.round(d.width * sf), height: Math.round(d.height * sf) }
-        const img = await settled(view)
+        const img = imgs.get(view)
         const size = img.getSize(sf)
         if (!size.width || !size.height || !b.width || !b.height) continue
         // the capture's own pixels at this scale; resized only when they are off by rounding
@@ -139,7 +144,7 @@ const windowPicture = (app, winId = 0) => app.evaluate(async ({ BaseWindow, nati
         }
     }
     return nativeImage.createFromBitmap(out, { width, height }).toPNG().toString('base64')
-}, winId)
+}, [winId, quick])
 
 // At a fractional scale the X window lands a pixel or two off the asked size
 // (measured at 1.6667: asked 1536x832, got 1538x834); one more step corrects it.
@@ -248,10 +253,10 @@ const atSizes = async (run, scene, tt, { scale, whole = false }) => {
 
 // PNG width and height from its header.
 const pngSize = (buf) => [buf.readUInt32BE(16), buf.readUInt32BE(20)]
-const writeShot = async (app, file, expect = null, winId = 0) => {
+const writeShot = async (app, file, expect = null, winId = 0, quick = false) => {
     if (!SHOTS) return
     fs.mkdirSync(SHOTS, { recursive: true })
-    const buf = Buffer.from(await windowPicture(app, winId), 'base64')
+    const buf = Buffer.from(await windowPicture(app, winId, quick), 'base64')
     if (expect) {
         const [w, h, scale] = expect
         const [pw, ph] = pngSize(buf)

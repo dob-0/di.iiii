@@ -44,6 +44,7 @@ const closeMenu = () => {
     menuOpen = false
     menu.hidden = true
     sub.hidden = true
+    for (const list of [menu, sub]) { list.style.minWidth = ''; list.style.maxWidth = '' }
     $('scrim').hidden = true
     menu.replaceChildren()
     sub.replaceChildren()
@@ -99,6 +100,7 @@ const head = (words) => {
     const node = document.createElement('div')
     node.className = 'mh'
     node.textContent = words
+    node.title = words
     return node
 }
 
@@ -118,11 +120,14 @@ const openMenu = async (rows, x, y, title = '') => {
 }
 
 const closeSub = () => {
+    for (const list of [menu, sub]) { list.style.minWidth = ''; list.style.maxWidth = '' }
     sub.hidden = true
     sub.replaceChildren()
     menu.querySelectorAll('.mi.open').forEach((n) => n.classList.remove('open'))
 }
-// A list beside its row: right of the list, else left of it, else under the row.
+// A list beside its row: right of the list, else left of it; where neither
+// side has room (a narrow window) the list moves left so both fit side by
+// side; only where even that does not fit, under the row.
 const openSub = (from, rows, title = '') => {
     closeSub()
     from.classList.add('open')
@@ -134,7 +139,19 @@ const openSub = (from, rows, title = '') => {
     let x = m.right
     let y = r.top - 5
     if (x + w > innerWidth - 4) x = m.left - w
-    if (x < 4) { x = m.left + 16; y = r.bottom }
+    if (x < 4) {
+        // half the window each: the lists drop their 220 px minimum
+        const half = `${Math.floor((innerWidth - 8) / 2)}px`
+        for (const list of [menu, sub]) { list.style.minWidth = '0'; list.style.maxWidth = half }
+    }
+    const mw = menu.getBoundingClientRect().width
+    const sw = sub.getBoundingClientRect().width
+    if (x < 4 && mw + sw <= innerWidth - 8) {
+        const left = Math.max(4, innerWidth - 4 - sw - mw)
+        menu.style.left = `${Math.round(left)}px`
+        x = left + mw
+        y = from.getBoundingClientRect().top - 5
+    } else if (x < 4) { x = m.left + 16; y = r.bottom }
     place(sub, x, y)
 }
 

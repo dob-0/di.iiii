@@ -132,7 +132,7 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
         assert.ok(await onTitle(bar, title), `open "${title}"`)
     }
     const fit = (bar, label, tt) => S.checkFit({ bar }, label, tt)
-    const shot = (app, feature, size, scale, winId = 0) => S.writeShot(app, shotName(feature, size, scale), [size[1], size[2], scale], winId)
+    const shot = (app, feature, size, scale, winId = 0, quick = false) => S.writeShot(app, shotName(feature, size, scale), [size[1], size[2], scale], winId, quick)
     try {
         for (const run of RUNS) {
             const { scale } = run
@@ -397,7 +397,10 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                     // the hint lasts 3 s from the last refused key: one more, then the picture at once
                     await key(app, 'R', ['control'])
                     await S.sleep(200)
-                    await shot(app, 'show-hint', size, scale)
+                    const t0 = Date.now()
+                    await shot(app, 'show-hint', size, scale, 0, true)
+                    tt.diagnostic(`show-hint picture took ${Date.now() - t0} ms`)
+                    assert.equal(await bar.isVisible('#hint'), true, 'the hint was there through the picture')
                     assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 2, 5000), 'the hint goes after 3 s')
                     // Quit and close ask (answered "keep" here); the window stays.
                     await key(app, 'Q', ['control'])
@@ -418,7 +421,7 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                     runs.push(sh)
                     assert.ok(await S.waitFor(async () => (await views(sh.app)).full, 10000))
                     assert.deepEqual([(await views(sh.app)).bounds.x, (await views(sh.app)).bounds.y], [0, 0], 'on the primary')
-                    assert.ok(await S.waitFor(() => /no screen "HDMI-A-9"; screens: 1 eDP-1 1536×864, 2 DP-5 1536×864, 3 HDMI-A-1 864×1536/.test(sh.stderr.join(''))), 'said on stderr')
+                    assert.ok(await S.waitFor(() => /no screen "HDMI-A-9"; screens: 1 eDP-1 1536×864, 2 DP-5 1536×864, 3 HDMI-A-1 864×1536/.test(sh.stderr.join('')), 15000), `said on stderr; it said: ${sh.stderr.join('').slice(-800)}`)
                     sh.proc.kill('SIGTERM')
                     assert.ok(await S.waitFor(() => sh.proc.exitCode !== null || sh.proc.signalCode !== null, 12000), 'SIGTERM quit show mode')
                     assert.deepEqual(S.readLog(sh.confirmLog), [], 'no question')
