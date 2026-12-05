@@ -21,7 +21,10 @@ import path from 'node:path'
 
 const BASE = process.env.BASE || 'http://127.0.0.1:5317'
 const API = process.env.API || 'http://127.0.0.1:4316'
-const SPACE = process.env.SPACE || 'main'
+// A fresh space per run: machines from an earlier run would stay in the space
+// as "not answering" and its light would cover the canvas.
+const RUN = Date.now().toString(36)
+const SPACE = process.env.SPACE || `install-check-${RUN}`
 const SHOTS = process.env.SHOTS || ''
 const EXEC = process.env.CHROMIUM || '/usr/bin/chromium'
 const SIZES = [
@@ -45,7 +48,6 @@ const say = () => Promise.all([...others.values()].map((m) => post(`/api/spaces/
     machine: { id: m.id, name: m.name },
     peers: [{ peerId: `${m.id}-tab`, role: 'runner', devices: m.devices }]
 })))
-const RUN = Date.now().toString(36)
 const machineB = { id: `test-machine-b-${RUN}`, name: 'Machine B', devices: [
     { kind: 'gpu', id: 'gpu0', label: 'GPU', detail: 'renders the visuals' },
     { kind: 'screen', id: 'HDMI-A-1', label: 'TV', width: 1920, height: 1080 },
@@ -97,7 +99,9 @@ const fit = async (page) => {
 // top bar cell, measured in the page.
 const measureFit = (page) => page.evaluate(() => {
     const vw = window.innerWidth
-    const vh = window.innerHeight
+    // A phone's settings sheet covers the lower part: the canvas ends where it starts.
+    const sheet = document.querySelector('.raw-property-sheet')?.getBoundingClientRect()
+    const vh = sheet?.height ? sheet.top : window.innerHeight
     const problems = []
     const look = (selector, what, { inside = true } = {}) => {
         for (const el of document.querySelectorAll(selector)) {
@@ -119,12 +123,15 @@ const measureFit = (page) => page.evaluate(() => {
     look('.raw-install-thing-label', 'thing')
     look('.raw-install-heading', 'heading')
     look('.raw-arrangement, .raw-installation-count', 'top bar cell')
+    // The bar's own words: the place names and the sync light, not elided.
+    look('.sbar-where, .slight-text', 'top bar word')
     look('.raw-ctx-menu, [role="menu"]', 'menu')
     return problems
 })
 
 const run = async () => {
-    const project = await post(`/api/spaces/${SPACE}/projects`, { title: `Installation check ${Date.now()}` })
+    if (!process.env.SPACE) await post('/api/spaces', { slug: SPACE, label: 'Check' })
+    const project = await post(`/api/spaces/${SPACE}/projects`, { title: 'Installation' })
     const projectId = project.project?.id || fail('no project made')
     const url = `${BASE}/${SPACE}/raw/projects/${projectId}`
     others.set(machineB.id, machineB)
@@ -206,11 +213,15 @@ const run = async () => {
                 if (size.width < 720) {
                     // A phone frames one machine (the one that joined) rather than all
                     // of them at a size nobody can read.
-                    const one = shot.locator(`[data-card-id="machine-${machineC.id}"]`)
-                    await one.dispatchEvent('click')
-                    await one.focus()
-                    await shot.keyboard.press('f')
+                    // A tap on a machine opens its sheet (its ports and wires) in the
+                    // lower half; the canvas above frames that machine.
+                    await shot.locator(`[data-card-id="machine-${machineC.id}"] .raw-graph-node-header`).first().dispatchEvent('click')
+                    await shot.waitForSelector('.raw-property-sheet', { timeout: 5000 })
                     await shot.waitForTimeout(400)
+                    // The canvas takes the key (the tap left focus on the card header).
+                    await shot.locator('.raw-graph-surface, section[class*="raw-graph"]').first().focus()
+                    await shot.keyboard.press('f')
+                    await shot.waitForTimeout(600)
                 }
                 const problems = await measureFit(shot)
                 const file = path.join(SHOTS, `${size.name}.png`)

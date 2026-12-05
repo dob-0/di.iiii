@@ -1089,25 +1089,35 @@ export default function RawEditor({
     const { machines: knownMachines } = useMachinePresence(usesDesk ? resolvedSpaceId : '')
     // New cards go in columns from the left edge given, each under the last by
     // its real height, three columns wide, with room for wires between them.
+    // Up to three columns, a wide gap between them (room for the wires). A
+    // column keeps the x and width of its first card; a wider card never goes
+    // into a narrower column (it would cover the next one): it opens a column
+    // of its own to the right. So no two cards ever overlap.
     const placeInColumns = (left) => {
-        const bottoms = [40, 40, 40]
+        const columns = []
         return (slot, { rows = 1, width = 300 } = {}) => {
-            const column = bottoms.indexOf(Math.min(...bottoms))
-            const at = { x: left + column * (width + 360), y: bottoms[column] }
-            bottoms[column] += CARD_HEADER_HEIGHT + rows * CARD_ROW_HEIGHT + 60
+            const fits = columns.filter((column) => column.width >= width)
+            let column = fits.length ? fits.reduce((a, b) => (b.bottom < a.bottom ? b : a)) : null
+            if (!column || (columns.length < 3 && column.bottom > 40)) {
+                const last = columns[columns.length - 1]
+                column = { x: last ? last.x + last.width + 300 : left, width, bottom: 40 }
+                columns.push(column)
+            }
+            const at = { x: column.x, y: column.bottom }
+            column.bottom += CARD_HEADER_HEIGHT + rows * CARD_ROW_HEIGHT + 60
             return at
         }
     }
     useEffect(() => {
         if (!knownMachines.length || (!hasInstallation && !installationWanted)) return
         const rootNodes = nodes.filter((node) => !node.parentId)
-        const right = rootNodes.reduce((max, node) => Math.max(max, (node.graphX ?? 0) + 320), 40)
+        const right = rootNodes.reduce((max, node) => Math.max(max, (node.graphX ?? 0) + Math.max(node.values?.cardSize?.w || 0, 320)), 40)
         const ops = installationSyncOps({
             nodes,
             machines: knownMachines,
             start: installationWanted && !hasInstallation,
             createNode,
-            place: placeInColumns(hasInstallation ? right + 40 : 40)
+            place: placeInColumns(hasInstallation ? right + 300 : 40)
         })
         if (installationWanted) setInstallationWanted(false)
         if (ops.length) applySharedOps(ops)
@@ -3417,7 +3427,7 @@ export default function RawEditor({
     // The installation's arrangements and its count: in whichever bar is up.
     const arrangementCells = (
         hasInstallation ? (
-        <div className="raw-arrangements" role="tablist" aria-label="Arrangements">
+        <div className={`raw-arrangements${arrangementIds.length === 1 ? ' is-only' : ''}`} role="tablist" aria-label="Arrangements">
             {arrangementIds.map((id, index) => (
                 <button
                     key={id || 'first'}
@@ -3434,6 +3444,7 @@ export default function RawEditor({
                 type="button"
                 className="raw-arrangement is-add"
                 aria-label="Add an arrangement"
+                title="+ arrangement"
                 onClick={() => {
                     const id = nextArrangementId(arrangementIds)
                     setNewArrangements((list) => [...list, id])
@@ -3448,7 +3459,8 @@ export default function RawEditor({
     const installationCountCell = (
         hasInstallation ? (
         <span className="raw-cell raw-cell--wide-only raw-installation-count" data-installation-count="">
-            {`${installationTotals.machines} machine${installationTotals.machines === 1 ? '' : 's'} · ${installationTotals.things} thing${installationTotals.things === 1 ? '' : 's'}`}
+            {`${installationTotals.machines} machine${installationTotals.machines === 1 ? '' : 's'}`}
+            <span className="raw-installation-things">{` · ${installationTotals.things} thing${installationTotals.things === 1 ? '' : 's'}`}</span>
         </span>
     ) : null
     )

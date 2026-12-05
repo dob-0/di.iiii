@@ -6070,6 +6070,24 @@
     color: var(--di-text-muted);
     white-space: nowrap;
 }
+/* The bar is shared with the place names and the sync light: on a desk
+   narrower than 1700px the chips give room back (measured: at 1536 the space
+   name and the light were elided by 167px) — "+" alone, the machine count
+   without the things; under 1400px the count goes (the canvas shows them). */
+@media (max-width: 1700px) {
+    .raw-arrangement.is-add .raw-topbar-word,
+    .raw-installation-things {
+        display: none;
+    }
+}
+@media (max-width: 1400px) {
+    /* ...and a lone "Arrangement 1" (nothing to switch to): measured at
+       1280, the space name, the project name and the light were elided. */
+    .raw-editor-shell .raw-installation-count,
+    .raw-arrangements.is-only .raw-arrangement.is-on {
+        display: none;
+    }
+}
 @media (max-width: 720px) {
     .raw-arrangement:not(.is-on):not(.is-add) {
         display: none;
