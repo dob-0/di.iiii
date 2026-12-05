@@ -290,7 +290,7 @@ export const ui = {
     followBothDirections: () => '--take-host and --take-mine answer opposite questions — say one of them.',
     followBothStarts: () => '--from-now and --replay are opposite starts — say one of them.',
 
-    badAddress: (value) => `${value} is not an address — --at wants an IPv4 or IPv6 literal, like --at 100.87.4.12`,
+    badAddress: (value) => `${value} is not an address — --at wants an IPv4 or IPv6 literal, like --at 192.168.1.20`,
 
     following: (spaceId, remote, running, at = null, name = null) => [
         `following ${style.cyan(spaceId)} on ${remote.replace(/\/serverXR$/, '')}.`,
