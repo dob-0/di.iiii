@@ -26,6 +26,8 @@ const plain = resolvePlain(argv, process.env)
 // --show [--screen <name or number>]: show mode (policy.js); --fresh: not the tabs of last time.
 const showMode = resolveShow(argv, process.env)
 const fresh = resolveFresh(argv, process.env)
+// an address given on the command line (or DI_DESKTOP_URL), not the default one
+const urlNamed = argv.some((a) => a === '--url' || a.startsWith('--url=')) || Boolean(process.env.DI_DESKTOP_URL)
 
 const fail = (message) => {
     process.stderr.write(`di.iiii: ${message}\n`)
@@ -71,15 +73,24 @@ if (cdpRefusal) {
         app.commandLine.appendSwitch('remote-debugging-address', '127.0.0.1')
     }
 
-    const lock = app.requestSingleInstanceLock()
+    // One app per profile. A second start hands its wish to the one that runs
+    // (review r3, 2026-12-06): --show opens the show window there, whether a
+    // normal window is open or not; a normal start while only a show window
+    // runs opens a normal di window beside it; else the open window comes forward.
+    const lock = app.requestSingleInstanceLock({ show: Boolean(showMode.show), screen: String(showMode.screen || ''), url: target.url, fresh, named: urlNamed })
     if (!lock) {
         app.quit()
     } else {
         let mainWindow = null
-        // The di windows: the first one, and one more for each screen a tab was moved to.
+        // The di windows: the first one, and one more for each screen a tab was
+        // moved to, and the show windows.
         const diWindows = []
-        const firstDi = () => diWindows[0] || null
-        app.on('second-instance', () => {
+        // the first normal di window (a show window only when there is no other)
+        const firstDi = () => diWindows.find((w) => !w.isShow()) || diWindows[0] || null
+        // set once the di windows are up: the wish of a second start (see the lock)
+        let openFromAnother = null
+        app.on('second-instance', (event, otherArgv, workingDirectory, wish) => {
+            if (openFromAnother && openFromAnother(wish && typeof wish === 'object' ? wish : {})) return
             if (firstDi()) return firstDi().focus()
             if (!mainWindow) return
             if (mainWindow.isMinimized()) mainWindow.restore()
@@ -154,14 +165,15 @@ if (cdpRefusal) {
         }
 
         // Camera and microphone: asked once per address and kind, answers kept
-        // in one small file in this channel's profile; the File menu forgets them.
+        // in one small file in this channel's profile; a tab's drawn menu (the
+        // di window) or the File menu (--plain) forgets them.
         const mediaStore = createMediaStore({ file: path.join(app.getPath('userData'), 'media-permissions.json') })
         const askMedia = async (origin, kinds) => {
             const { response } = await dialog.showMessageBox(mainWindow, {
                 type: 'question',
                 title: 'di.iiii',
                 message: `${origin} wants to use your ${kinds.join(' and ')}.`,
-                detail: mediaDialogDetail(process.platform === 'darwin'),
+                detail: mediaDialogDetail(process.platform === 'darwin', { drawn: !plain }),
                 buttons: ['Allow', 'Do not allow'],
                 cancelId: 1,
                 defaultId: 1
@@ -198,8 +210,10 @@ if (cdpRefusal) {
             const gate = createExternalGate({ openExternal })
             const zoomStore = createZoomStore({ file: path.join(app.getPath('userData'), 'zoom.json') })
             const sessionFile = path.join(app.getPath('userData'), 'session.json')
-            // Show mode neither reads nor writes the tabs of last time.
-            keeper = createSessionKeeper({ file: sessionFile, enabled: !showMode.show, snapshot: () => diWindows.filter((w) => !w.win.isDestroyed()).map((w) => w.snapshot()) })
+            // Show mode neither reads nor writes the tabs of last time: the
+            // keeper is on once a normal di window is open, and keeps those only.
+            let normalSeen = false
+            keeper = createSessionKeeper({ file: sessionFile, enabled: () => normalSeen, snapshot: () => diWindows.filter((w) => !w.win.isDestroyed() && !w.isShow()).map((w) => w.snapshot()) })
 
         // The other Esc rule (escRule.js), for the test of both settings: an
         // unpacked app only, DI_DESKTOP_TEST_ESC_TAP=1. The shipped rule is the constant.
@@ -221,8 +235,14 @@ if (cdpRefusal) {
                     displayOf: (bounds) => screens.matching(bounds),
                     onMoveTab: moveTab,
                     onChange: () => keeper.changed(),
-                    // the last window closing: its tabs are what comes back next time
-                    onClosing: (closing) => { if (diWindows.filter((x) => x !== closing && !x.win.isDestroyed()).length === 0) keeper.final() },
+                    onForgetMedia: () => mediaStore.clear(),
+                    // the last window closing: its tabs are what comes back next
+                    // time; the last normal one beside a show window: kept now
+                    onClosing: (closing) => {
+                        const others = diWindows.filter((x) => x !== closing && !x.win.isDestroyed())
+                        if (others.length === 0) keeper.final()
+                        else if (!closing.isShow() && others.every((x) => x.isShow())) keeper.save()
+                    },
                     onClosed: (closed) => {
                         const i = diWindows.indexOf(closed)
                         if (i !== -1) diWindows.splice(i, 1)
@@ -255,42 +275,77 @@ if (cdpRefusal) {
                 makeWindow({ adopt: moved, bounds: centreOn(display, size) })
             }
 
-            // Show mode: one window, full screen on the screen asked for (or
-            // the primary, said on stderr), locked; nothing of last time.
-            if (showMode.show) {
+            // An address from another start: a di address of this profile, else the home.
+            const safeUrl = (url) => (typeof url === 'string' && url && isAllowedUrl(url, target.allowed) ? url : target.url)
+
+            // Show mode: full screen on the screen asked for (or the primary,
+            // said on stderr), locked, nothing of last time; one per screen.
+            const showWants = new Map()
+            const openShow = (spec, url) => {
                 const all = screens.all()
-                let display = showMode.screen ? findScreen(all, showMode.screen) : screens.primary()
-                if (!display) {
-                    process.stderr.write(`di.iiii: no screen "${showMode.screen}"; screens: ${describeScreens(all).map((d, i) => `${i + 1} ${d.name} ${d.size}`).join(', ')}. Show mode opens on the primary until it is there.\n`)
+                let display = spec ? findScreen(all, spec) : screens.primary()
+                const missing = !display
+                if (missing) {
+                    process.stderr.write(`di.iiii: no screen "${spec}"; screens: ${describeScreens(all).map((d, i) => `${i + 1} ${d.name}${d.label && d.label !== d.name ? ` (${d.label})` : ''} ${d.size}`).join('; ')}. Show mode opens on the primary until it is there.\n`)
                     display = screens.primary()
-                    // the screen asked for comes on later (a projector switched on): the show goes there
-                    if (!testScreens) {
-                        electron.screen.on('display-added', () => {
-                            const found = findScreen(screens.all(), showMode.screen)
-                            const w = firstDi()
-                            if (!found || !w || !w.isShow()) return
-                            w.win.setFullScreen(false)
-                            w.win.setBounds(found.bounds)
-                            w.win.setFullScreen(true)
-                        })
-                    }
                 }
-                makeWindow({ show: true, bounds: { ...display.bounds } })
-                return
+                const there = diWindows.find((w) => !w.win.isDestroyed() && w.isShow() && screenOfWindow(w).id === display.id)
+                if (there) {
+                    there.focus()
+                    return there
+                }
+                const w = makeWindow({ show: true, bounds: { ...display.bounds }, tabs: [{ url: safeUrl(url) }] })
+                if (missing) showWants.set(w, spec)
+                return w
+            }
+            // the screen asked for comes on later (a projector switched on): the show goes there
+            if (!testScreens) {
+                electron.screen.on('display-added', () => {
+                    for (const [w, spec] of showWants) {
+                        if (w.win.isDestroyed() || !w.isShow()) { showWants.delete(w); continue }
+                        const found = findScreen(screens.all(), spec)
+                        if (!found) continue
+                        showWants.delete(w)
+                        w.win.setFullScreen(false)
+                        w.win.setBounds(found.bounds)
+                        w.win.setFullScreen(true)
+                    }
+                })
             }
 
-            const saved = fresh ? { windows: [] } : readSession(sessionFile, target.allowed)
-            if (!saved.windows.length) {
-                makeWindow({ bounds: placeWindow({ bounds: { x: 0, y: 0, width: 1440, height: 900 } }, screens.all(), screens.primary()).bounds })
-            } else {
+            // A normal start: the windows of last time (unless --fresh), else one window.
+            const openNormal = ({ clean, url, named }) => {
+                normalSeen = true
+                const home = safeUrl(url)
+                const saved = clean ? { windows: [] } : readSession(sessionFile, target.allowed)
+                if (!saved.windows.length) {
+                    makeWindow({ bounds: placeWindow({ bounds: { x: 0, y: 0, width: 1440, height: 900 } }, screens.all(), screens.primary()).bounds, tabs: [{ url: home }] })
+                    return
+                }
                 for (const w of saved.windows) {
                     const placed = placeWindow(w, screens.all(), screens.primary())
                     makeWindow({ tabs: w.tabs, active: w.active, bounds: placed.bounds, fullScreen: w.fullScreen, folded: w.folded, maximized: w.maximized })
                 }
                 // an address given on the command line (with a path) opens too, if it is not there yet
-                const asked = new URL(target.url)
-                const named = (argv.some((a) => a === '--url' || a.startsWith('--url=')) || Boolean(process.env.DI_DESKTOP_URL)) && asked.pathname !== '/'
-                if (named && isAllowedUrl(target.url, target.allowed) && !saved.windows.some((w) => w.tabs.some((t) => t.url === target.url))) firstDi().openTab(target.url)
+                if (named && new URL(home).pathname !== '/' && !saved.windows.some((w) => w.tabs.some((t) => t.url === home))) firstDi().openTab(home)
+            }
+
+            if (showMode.show) openShow(showMode.screen, target.url)
+            else openNormal({ clean: fresh, url: target.url, named: urlNamed })
+
+            // Another start of the same profile (see the lock above).
+            openFromAnother = (wish) => {
+                if (wish.show) {
+                    openShow(String(wish.screen || ''), wish.url)
+                    return true
+                }
+                const normal = diWindows.find((w) => !w.win.isDestroyed() && !w.isShow())
+                if (normal) {
+                    normal.focus()
+                    return true
+                }
+                openNormal({ clean: wish.fresh === true, url: wish.url, named: wish.named === true })
+                return true
             }
             // a screen came or went: the lists of screens in every toolbar
             for (const name of ['display-added', 'display-removed', 'display-metrics-changed']) electron.screen.on(name, () => diWindows.forEach((w) => w.resend()))

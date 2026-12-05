@@ -133,9 +133,14 @@ const windowPicture = (app, winId = 0, quick = false) => app.evaluate(async ({ B
     }
     // the topmost first (the toolbar: its show hint lasts 3 s), laid bottom to top after
     const imgs = new Map()
-    for (const view of [...views].reverse()) imgs.set(view, await settled(view))
+    // each view where it was when it was captured (the show hint moves away when it ends)
+    const placed = new Map()
+    for (const view of [...views].reverse()) {
+        placed.set(view, view.getBounds())
+        imgs.set(view, await settled(view))
+    }
     for (const view of views) {
-        const d = view.getBounds()
+        const d = placed.get(view)
         const b = { x: Math.round(d.x * sf), y: Math.round(d.y * sf), width: Math.round(d.width * sf), height: Math.round(d.height * sf) }
         const img = imgs.get(view)
         const size = img.getSize(sf)

@@ -10,25 +10,43 @@ const MIN_HEIGHT = 360
 // Left to right, then top to bottom: "Screen 1" is the leftmost.
 const ordered = (displays) => [...(displays || [])].sort((a, b) => (a.bounds.x - b.bounds.x) || (a.bounds.y - b.bounds.y))
 
-// A readable name for each screen: its own label when the system gives one
-// (Windows, macOS: the monitor's name; Linux often gives none), else
-// "Screen N". The size is the screen in the page's pixels, as a person reads it.
-const describeScreens = (displays, { primaryId = null, currentId = null } = {}) => ordered(displays).map((d, i) => ({
-    id: d.id,
-    name: String(d.label || '').trim() || `Screen ${i + 1}`,
-    size: `${d.bounds.width}×${d.bounds.height}`,
-    primary: d.id === primaryId,
-    current: d.id === currentId
-}))
+// A name a person reads for each screen (2026-12-06, review r3: connector
+// codes such as eDP-1, DP-5 or HDMI-A-1 are not words). The built-in display
+// is "Laptop" (Electron's `internal`, or a built-in connector: eDP, LVDS,
+// DSI); another screen keeps the system's own label when that is a real name
+// (Windows, macOS: the monitor's name), else "Screen N", counted left to
+// right. A screen turned on its side says so. The size is the screen in the
+// page's pixels, as a person reads it; `label` is the system's own word.
+const BUILT_IN = /^(eDP|LVDS|DSI)(-|$)/i
+const CONNECTOR = /^(eDP|LVDS|DSI|DP|HDMI|DVI|VGA|USB-?C|Virtual|XWAYLAND|None)([-_][A-Z]?)?[-_]?\d*([-_]\d+)*$/i
+const isBuiltIn = (d) => d.internal === true || BUILT_IN.test(String(d.label || '').trim())
+const ownName = (d) => {
+    const label = String(d.label || '').trim()
+    return label && !CONNECTOR.test(label) ? label : ''
+}
+const describeScreens = (displays, { primaryId = null, currentId = null } = {}) => ordered(displays).map((d, i) => {
+    const base = isBuiltIn(d) ? 'Laptop' : ownName(d) || `Screen ${i + 1}`
+    const turned = d.rotation === 90 || d.rotation === 270
+    return {
+        id: d.id,
+        name: turned ? `${base}, turned` : base,
+        label: String(d.label || '').trim(),
+        size: `${d.bounds.width}×${d.bounds.height}`,
+        primary: d.id === primaryId,
+        current: d.id === currentId
+    }
+})
 
-// --screen <name or number>: a screen's label or "Screen N" (any case), or its
+// --screen <name or number>: a screen's name or the system's label (any case), or its
 // number N counted from 1, left to right. Returns the display or null.
 const findScreen = (displays, wanted) => {
     const raw = String(wanted === undefined || wanted === null ? '' : wanted).trim()
     if (!raw) return null
     const list = ordered(displays)
     const names = describeScreens(list)
-    const byName = names.findIndex((s) => s.name.toLowerCase() === raw.toLowerCase())
+    // its name ("Laptop", "Screen 2", with or without ", turned") or the system's own label (eDP-1)
+    const want = raw.toLowerCase()
+    const byName = names.findIndex((s) => [s.name, s.name.replace(/, turned$/, ''), s.label].some((n) => n && n.toLowerCase() === want))
     if (byName !== -1) return list[byName]
     if (/^\d+$/.test(raw)) {
         const n = Number(raw)

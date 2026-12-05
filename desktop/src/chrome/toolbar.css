@@ -84,7 +84,10 @@ svg{display:block;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.5;s
 .mi .k{flex:0 0 auto;margin-left:auto;padding-left:16px;font:var(--di-text-3)/1.4 var(--di-mono);letter-spacing:.04em;color:var(--di-front-dim)}
 .mi svg{width:12px;height:12px}
 .mi .lk{width:14px;height:14px}
+/* a screen's row: the name never gives way; the size shrinks, then drops (toolbar.js dropNotes) */
+.mi.pick .t{flex:0 0 auto;max-width:100%}
+.mi.pick .k{flex:0 1 auto;min-width:0;overflow:hidden}
 .mh{height:24px;line-height:24px;padding:0 12px;overflow:hidden;text-overflow:ellipsis;font:var(--di-text-3)/24px var(--di-mono);letter-spacing:.04em;color:var(--di-front-dim);white-space:nowrap}
 
-/* show mode: one short line after a refused key, then nothing */
-.hint{position:fixed;top:8px;left:50%;transform:translateX(-50%);height:32px;display:flex;align-items:center;padding:0 12px;background:var(--di-surface-2);border:1px solid var(--di-front-dim);font:var(--di-text-4)/1.4 var(--di-mono);letter-spacing:.04em;color:var(--di-text);white-space:nowrap}
+/* show mode: one short line after a refused key, small, in the bottom right corner of its own small view, then nothing */
+.hint{position:fixed;right:0;bottom:0;max-width:100%;height:28px;display:flex;align-items:center;padding:0 10px;background:var(--di-surface-2);border:1px solid var(--di-front-rule);font:var(--di-text-3)/1.4 var(--di-mono);letter-spacing:.04em;color:var(--di-front-sub);white-space:nowrap}

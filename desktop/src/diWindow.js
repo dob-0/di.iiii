@@ -30,9 +30,13 @@ const BAR_HEIGHT = 64
 const FOLDED_HEIGHT = 3
 // Full screen: the see-through strip at the top edge that the pointer touches.
 const EDGE_HEIGHT = 2
-// Show mode: the band of the short hint after a refused key.
-const HINT_HEIGHT = 48
-const HINT_MS = 3000
+// Show mode: the short hint after a refused key. It is on the audience's
+// screen, so it is small, in the bottom right corner, never over the middle of
+// the page, and gone after 2.5 s (review r3, 2026-12-06).
+const HINT_HEIGHT = 28
+const HINT_WIDTH = 300
+const HINT_MARGIN = 12
+const HINT_MS = 2500
 const PAGE_PREFERENCES = Object.freeze({ contextIsolation: true, sandbox: true, nodeIntegration: false })
 // The world the app reads a copy's page tag in: not the page's own scripts' world.
 const READ_WORLD = 1001
@@ -42,7 +46,7 @@ const createDiWindow = ({
     electron, target, toolbarUrl, preload, openExternalGate, showOffline, guard,
     zoomStore = null, crashDelays = CRASH_DELAYS_MS, isMac = process.platform === 'darwin',
     start = {}, escTapLeaves = ESC_TAP_LEAVES_FULL_SCREEN, screensOf = () => [], displayOf = () => null,
-    onMoveTab = () => {}, onChange = () => {}, onClosing = () => {}, onClosed = () => {}
+    onMoveTab = () => {}, onChange = () => {}, onClosing = () => {}, onClosed = () => {}, onForgetMedia = () => {}
 }) => {
     const { BaseWindow, WebContentsView, ipcMain } = electron
     const model = createTabs({ mainOrigin: target.origin, homeUrl: target.url })
@@ -131,7 +135,9 @@ const createDiWindow = ({
         else if (model.isFolded()) barHeight = FOLDED_HEIGHT
         else barHeight = BAR_HEIGHT
         toolbar.setVisible(barHeight > 0)
-        toolbar.setBounds({ x: 0, y: 0, width, height: Math.max(barHeight, 1) })
+        // the show hint: its own small box in the bottom right corner
+        if (show && hint) toolbar.setBounds({ x: Math.max(0, width - HINT_WIDTH - HINT_MARGIN), y: Math.max(0, height - HINT_HEIGHT - HINT_MARGIN), width: Math.min(HINT_WIDTH, width), height: HINT_HEIGHT })
+        else toolbar.setBounds({ x: 0, y: 0, width, height: Math.max(barHeight, 1) })
         for (const [id, view] of views) {
             const open = id === model.activeId()
             view.setVisible(open)
@@ -178,7 +184,7 @@ const createDiWindow = ({
     }
 
     const flashHint = () => {
-        hint = 'Show mode · Ctrl+Shift+F11 leaves it'
+        hint = `${isMac ? 'Cmd' : 'Ctrl'}+Shift+F11 leaves show mode`
         clearTimeout(hintTimer)
         hintTimer = setTimeout(() => { hint = null; layout(); send() }, HINT_MS)
         layout()
@@ -255,6 +261,8 @@ const createDiWindow = ({
         case 'moveToScreen':
             if (arg && typeof arg.id === 'number' && views.has(arg.id) && Number.isFinite(arg.screen)) onMoveTab(api, arg.id, arg.screen)
             break
+        // a tab's drawn menu: forget the camera and microphone answers (the menu row is hidden)
+        case 'forgetMedia': onForgetMedia(); break
         case 'ready': send(); break
         default: break
         }
@@ -564,4 +572,4 @@ const createDiWindow = ({
     return api
 }
 
-module.exports = { createDiWindow, BAR_HEIGHT, FOLDED_HEIGHT, EDGE_HEIGHT, HINT_HEIGHT, ESC_HOLD_MS, PAGE_PREFERENCES, QUIT_AGAIN_MS }
+module.exports = { createDiWindow, BAR_HEIGHT, FOLDED_HEIGHT, EDGE_HEIGHT, HINT_HEIGHT, HINT_WIDTH, HINT_MARGIN, HINT_MS, ESC_HOLD_MS, PAGE_PREFERENCES, QUIT_AGAIN_MS }

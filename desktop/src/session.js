@@ -72,10 +72,12 @@ const writeSession = (file, session) => {
 const createSessionKeeper = ({ file, snapshot, delayMs = 1000, enabled = true }) => {
     let timer = null
     let done = false
+    // `enabled` may be a function: on once a normal di window is open (show mode alone keeps nothing)
+    const on = () => (typeof enabled === 'function' ? Boolean(enabled()) : Boolean(enabled))
     const save = () => {
         clearTimeout(timer)
         timer = null
-        if (!enabled || done) return false
+        if (!on() || done) return false
         const windows = snapshot()
         if (!windows.length) return false
         writeSession(file, { windows })
@@ -83,7 +85,7 @@ const createSessionKeeper = ({ file, snapshot, delayMs = 1000, enabled = true })
     }
     return {
         changed: () => {
-            if (!enabled || done || timer) return
+            if (!on() || done || timer) return
             timer = setTimeout(save, delayMs)
         },
         save,

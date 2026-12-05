@@ -69,8 +69,27 @@ test('--show, --screen, DI_DESKTOP_SHOW, --fresh: what they give and what they r
 
 test('screens: readable names, left to right; --screen by name or number; unknown is null', () => {
     const named = describeScreens(SCREENS, { primaryId: 11, currentId: 22 })
-    assert.deepEqual(named.map((s) => [s.name, s.size, s.primary, s.current]), [['Screen 1', '1536×864', true, false], ['DP-5', '1536×864', false, true], ['Screen 3', '864×1536', false, false]])
+    // a connector code (DP-5) is not a name: "Screen N"
+    assert.deepEqual(named.map((s) => [s.name, s.size, s.primary, s.current]), [['Screen 1', '1536×864', true, false], ['Screen 2', '1536×864', false, true], ['Screen 3', '864×1536', false, false]])
+    // review r3 (2026-12-06): plain names. Built-in = "Laptop" (internal, or an
+    // eDP/LVDS/DSI connector); a monitor's own name stays; a turned screen says so.
+    const owner = [
+        { id: 1, label: 'eDP-1', bounds: { x: 0, y: 0, width: 1536, height: 864 } },
+        { id: 2, label: 'DP-5', bounds: { x: 1536, y: 0, width: 1536, height: 864 } },
+        { id: 3, label: 'HDMI-A-1', rotation: 90, bounds: { x: 3072, y: 0, width: 864, height: 1536 } },
+        { id: 4, label: 'DELL U2720Q', rotation: 0, bounds: { x: 3936, y: 0, width: 2560, height: 1440 } },
+        { id: 5, label: '', internal: true, bounds: { x: -1280, y: 0, width: 1280, height: 800 } },
+        { id: 6, label: 'Virtual-1', rotation: 270, bounds: { x: 6496, y: 0, width: 800, height: 1280 } }
+    ]
+    assert.deepEqual(describeScreens(owner).map((s) => s.name), ['Laptop', 'Laptop', 'Screen 3', 'Screen 4, turned', 'DELL U2720Q', 'Screen 6, turned'])
+    assert.equal(describeScreens(owner)[1].label, 'eDP-1', 'the system label is kept for --screen')
+    // --screen takes the plain name (with or without ", turned") or the system label
+    assert.equal(findScreen(owner, 'hdmi-a-1').id, 3)
+    assert.equal(findScreen(owner, 'Screen 4').id, 3)
+    assert.equal(findScreen(owner, 'screen 4, turned').id, 3)
+    assert.equal(findScreen(owner, 'Dell U2720Q').id, 4)
     assert.equal(findScreen(SCREENS, 'dp-5').id, 22)
+    assert.equal(findScreen(SCREENS, 'Screen 2').id, 22)
     assert.equal(findScreen(SCREENS, 'Screen 3').id, 33)
     assert.equal(findScreen(SCREENS, '1').id, 11)
     assert.equal(findScreen(SCREENS, '3').id, 33)
@@ -285,4 +304,17 @@ test('Esc rule: a held Esc counts without isAutoRepeat; a keyUp ends it', () => 
     now = 3000; assert.equal(down(), 0, 'a new press starts again')
     assert.equal(esc.feed({ type: 'keyDown', key: 'a' }), 0, 'other keys do not count')
     esc.reset(); now = 4000; assert.equal(down(), 0)
+})
+
+test('session keeper: enabled may be a function (show mode alone keeps nothing; a normal window beside it does)', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'di-keeper-'))
+    const file = path.join(dir, 'session.json')
+    let normal = false
+    const keeper = createSessionKeeper({ file, enabled: () => normal, snapshot: () => [{ bounds: { x: 0, y: 0, width: 800, height: 600 }, tabs: [{ url: 'http://diiii.localhost/' }], active: 0 }] })
+    assert.equal(keeper.save(), false, 'only a show window: nothing written')
+    assert.equal(fs.existsSync(file), false)
+    normal = true
+    assert.equal(keeper.save(), true, 'a normal window: written')
+    assert.equal(fs.existsSync(file), true)
+    fs.rmSync(dir, { recursive: true, force: true })
 })

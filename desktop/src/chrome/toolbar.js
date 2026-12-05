@@ -80,6 +80,7 @@ const item = (row) => {
     const node = document.createElement('button')
     node.className = 'mi'
     node.setAttribute('role', 'menuitem')
+    if (row.pick) node.classList.add('pick')
     if (row.disabled) node.setAttribute('aria-disabled', 'true')
     if (row.lock) node.appendChild(icon('i-lock', 'lk'))
     if (row.mark) node.appendChild(text('cp', row.mark))
@@ -153,6 +154,16 @@ const openSub = (from, rows, title = '') => {
         y = from.getBoundingClientRect().top - 5
     } else if (x < 4) { x = m.left + 16; y = r.bottom }
     place(sub, x, y)
+    dropNotes(sub)
+}
+
+// A screen's name is what a person picks by: it never gives way. Its size
+// note shrinks first and drops where the row has no room for both (review r3).
+const dropNotes = (list) => {
+    for (const note of list.querySelectorAll('.mi.pick .k')) {
+        note.hidden = false
+        if (note.scrollWidth > note.clientWidth + 1) note.hidden = true
+    }
 }
 
 const showMore = () => {
@@ -169,7 +180,7 @@ const showMore = () => {
     if (rows.length) openMenu(rows, r.left, r.bottom)
 }
 
-// A tab's own menu: Move to screen ▸ <the screens>.
+// A tab's own menu: Move to screen ▸ <the screens>; Forget camera and microphone answers.
 const showTabMenu = (tab, x, y) => {
     const screens = (state && state.screens) || []
     const rows = screens.map((s) => {
@@ -177,6 +188,7 @@ const showTabMenu = (tab, x, y) => {
         const here = s.current
         return {
             label: s.name,
+            pick: true,
             note: here ? `${s.size} · this screen` : s.size,
             disabled: here && state.tabCount < 2,
             hover: here ? `${s.name}, ${s.size}: this window's screen. The tab goes to a new window on it.` : `${s.name}, ${s.size}`,
@@ -188,6 +200,11 @@ const showTabMenu = (tab, x, y) => {
         more: true,
         hover: 'Move this tab, as it is, to a di window on another screen',
         act: (node) => openSub(node, rows)
+    }, {
+        // the only place of this item in the di window: there is no menu row
+        label: 'Forget camera and microphone answers',
+        hover: 'Forget camera and microphone answers: each address asks again next time',
+        act: () => { closeMenu(); bar.send('forgetMedia') }
     }], x, y, tab.title)
 }
 

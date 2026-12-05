@@ -29,7 +29,8 @@ const EDP = ['eDP-1', 1536, 864]
 const DP5 = ['DP-5', 1536, 864]
 const HDMI = ['HDMI-A-1', 864, 1536]
 const MIN = ['minimum', 480, 360]
-const screenList = (list) => JSON.stringify(list.map(([label, x, y, width, height], i) => ({ id: 101 + i, label, bounds: { x, y, width, height } })))
+// HDMI-A-1 is turned (rotation 90), as the owner's is.
+const screenList = (list) => JSON.stringify(list.map(([label, x, y, width, height], i) => ({ id: 101 + i, label, rotation: label === 'HDMI-A-1' ? 90 : 0, bounds: { x, y, width, height } })))
 // The test display is 3000x1920 pixels: 1800x1152 at 1.6667, 2400x1536 at 1.25.
 // At 1.25 DP-5 and HDMI-A-1 both lie on it, so a tab can really move there.
 const RUNS = [
@@ -96,6 +97,19 @@ const barAlpha = (app) => app.evaluate(async ({ BaseWindow }) => {
     for (let i = 3; i < bmp.length; i += 4) if (bmp[i] !== 0) opaque += 1
     return { pixels: bmp.length / 4, opaque }
 })
+
+// The toolbar painted its final state: the slide-in done (no running animation),
+// the bar's transform final, two frames drawn (review r3: a reveal picture was
+// once the folded one).
+const painted = (bar, sel = '#bar') => S.waitFor(() => bar.evaluate(async (s) => {
+    const el = document.querySelector(s)
+    if (!el || el.hidden) return false
+    if (document.getAnimations().some((a) => a.playState === 'running' || a.playState === 'pending')) return false
+    const t = getComputedStyle(el).transform
+    if (t !== 'none' && t !== 'matrix(1, 0, 0, 1, 0, 0)') return false
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    return true
+}, sel), 4000)
 
 const menuClick = (app, label) => app.evaluate(({ Menu }, l) => Menu.getApplicationMenu().items.find((i) => i.label === 'View').submenu.items.find((i) => i.label === l).click(), label)
 
@@ -181,6 +195,8 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                     assert.deepEqual(over.page, folded.page, 'the page did not move (no reflow)')
                     assert.equal(over.barOnTop, true, 'the bar lies over the page')
                     await fit(bar, `r3 revealed ${name} ${w}x${h}@${scale}`, tt)
+                    assert.ok(await painted(bar), 'the revealed bar is painted, slide-in done')
+                    assert.ok(await bar.evaluate(() => document.getElementById('bar').classList.contains('over')), 'the bar is drawn over the page')
                     await shot(app, 'revealed', size, scale)
                     await pointer(app, 'mouseLeave', Math.round(w / 2), 200)
                     assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 3, 4000), 'the pointer left: back to the line')
@@ -305,7 +321,16 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                     assert.ok(await S.waitFor(() => bar.isVisible('#sub')), 'the screens list is drawn beside it')
                     const names = await bar.locator('#sub .mi .t').allTextContents()
                     tt.diagnostic(`Move to screen: ${JSON.stringify(names)}`)
-                    assert.deepEqual([...names].sort(), ['DP-5', 'HDMI-A-1', 'eDP-1'])
+                    assert.deepEqual([...names].sort(), ['Laptop', 'Screen 2', 'Screen 3, turned'])
+                    // the name is never cut; the size gives way first (review r3: "e.." at 480x360)
+                    const rowsFit = await bar.evaluate(() => [...document.querySelectorAll('#sub .mi')].map((r) => {
+                        const t = r.querySelector('.t'); const k = r.querySelector('.k')
+                        return { name: t.textContent, nameWhole: t.scrollWidth <= t.clientWidth + 1, size: k && !k.hidden ? k.textContent : '', sizeWhole: !k || k.hidden || k.scrollWidth <= k.clientWidth + 1 }
+                    }))
+                    tt.diagnostic(`NAMES ${name} ${w}x${h}@${scale}: ${JSON.stringify(rowsFit)}`)
+                    for (const r of rowsFit) assert.deepEqual([r.name, r.nameWhole, r.sizeWhole], [r.name, true, true], `"${r.name}" whole, its size whole or dropped`)
+                    // the tab menu holds the one place of "Forget camera and microphone answers"
+                    assert.deepEqual(await bar.locator('#menu .mi .t').allTextContents(), ['Move to screen', 'Forget camera and microphone answers'])
                     const covered = await views(app)
                     assert.deepEqual([covered.bar.height, covered.page], [h, before.page], 'the list lies over the window; the page did not move')
                     await fit(bar, `r3 tabmenu ${name} ${w}x${h}@${scale}`, tt)
@@ -338,7 +363,7 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                     await bar.locator('.tab.on').click({ button: 'right' })
                     await bar.locator('#menu .mi').first().click()
                     assert.ok(await S.waitFor(() => bar.isVisible('#sub')))
-                    await bar.locator('#sub .mi', { has: bar.locator('.t', { hasText: /^HDMI-A-1$/ }) }).click()
+                    await bar.locator('#sub .mi', { has: bar.locator('.t', { hasText: /^Screen 3, turned$/ }) }).click()
                     assert.ok(await S.waitFor(async () => (await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().length)) === 2), 'a di window on HDMI-A-1')
                     const second = await app.evaluate(({ BaseWindow }, firstId) => BaseWindow.getAllWindows().find((w) => w.id !== firstId).id, page.id)
                     const there = await S.waitFor(async () => { const v = await views(app, second); return v && v.pageId === page.pageId ? v : null })
@@ -354,7 +379,7 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                     // and back: into the window already on DP-5; the emptied window closes
                     await bar2.locator('.tab.on').click({ button: 'right' })
                     await bar2.locator('#menu .mi').first().click()
-                    await bar2.locator('#sub .mi', { has: bar2.locator('.t', { hasText: /^DP-5$/ }) }).click()
+                    await bar2.locator('#sub .mi', { has: bar2.locator('.t', { hasText: /^Screen 2$/ }) }).click()
                     assert.ok(await S.waitFor(async () => (await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().length)) === 1), 'back in one window')
                     assert.ok(await onTitle(bar, 'Spaces'))
                     assert.equal(await inPage(app, 'window.__mark'), 'kept', 'still the same page')
@@ -390,22 +415,39 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                     assert.equal(await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].contentView.children.length), 2, 'still one page (and the toolbar\'s view): no tab opened')
                     assert.equal(await bar.isVisible('#bar'), false, 'no bar')
                     assert.equal(await bar.isVisible('#hint'), true, 'the hint after a refused key')
-                    assert.equal((await bar.textContent('#hint')).trim(), 'Show mode · Ctrl+Shift+F11 leaves it')
-                    assert.equal(after.bar.height, 48, 'only the hint band, over the page')
+                    assert.equal((await bar.textContent('#hint')).trim(), 'Ctrl+Shift+F11 leaves show mode')
+                    // small, in the bottom right corner, never over the middle of the page (review r3)
+                    tt.diagnostic(`show hint box: ${JSON.stringify(after.bar)} in ${w}x${h}`)
+                    assert.deepEqual([after.bar.width, after.bar.height], [300, 28], 'a small box')
+                    assert.ok(after.bar.x >= w / 2 && after.bar.y >= h / 2 && after.bar.x + after.bar.width <= w && after.bar.y + after.bar.height <= h, 'in the bottom right corner, inside the screen')
                     assert.equal(after.page.y, 0)
                     await fit(bar, `r3 show-hint ${name} ${w}x${h}@${scale}`, tt)
                     await bar.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
                     const hintAlpha = await barAlpha(app)
                     tt.diagnostic(`show hint band: ${hintAlpha.pixels} pixels, ${hintAlpha.opaque} drawn`)
                     assert.ok(hintAlpha.opaque > 0, 'the hint is painted in the toolbar view')
-                    // the hint lasts 3 s from the last refused key: one more, then the picture at once
+                    // the hint lasts 2.5 s from the last refused key: one more, then the picture at once
                     await key(app, 'R', ['control'])
-                    await S.sleep(200)
+                    assert.ok(await painted(bar, '#hint'), 'the hint is painted')
+                    // ...and the compositor has a frame of it at its corner place (a capture of the toolbar view is not empty)
+                    assert.ok(await S.waitFor(async () => (await barAlpha(app)).opaque > 0, 3000), 'a frame of the hint is there')
                     const t0 = Date.now()
                     await shot(app, 'show-hint', size, scale, 0, true)
                     tt.diagnostic(`show-hint picture took ${Date.now() - t0} ms`)
-                    assert.equal(await bar.isVisible('#hint'), true, 'the hint was there through the picture')
-                    assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 2, 5000), 'the hint goes after 3 s')
+                    if (S.SHOTS) {
+                        // the picture holds the hint in its corner and nothing in the middle (the page is black there)
+                        const lit = await app.evaluate(({ nativeImage }, [file, sf, box]) => {
+                            const img = nativeImage.createFromPath(file)
+                            const { width } = img.getSize()
+                            const bmp = img.toBitmap()
+                            const count = (x0, y0, x1, y1) => { let n = 0; for (let y = Math.round(y0 * sf); y < Math.round(y1 * sf); y++) for (let x = Math.round(x0 * sf); x < Math.round(x1 * sf); x++) { const i = (y * width + x) * 4; if (bmp[i] + bmp[i + 1] + bmp[i + 2] > 60) n++ } return n }
+                            return { corner: count(box.x, box.y, box.x + box.width, box.y + box.height), middle: count(box.w / 2 - 100, box.h / 2 - 40, box.w / 2 + 100, box.h / 2 + 40) }
+                        }, [path.join(S.SHOTS, shotName('show-hint', size, scale)), scale, { ...after.bar, w, h }])
+                        tt.diagnostic(`show-hint picture: ${lit.corner} lit pixels in the corner box, ${lit.middle} in the middle`)
+                        assert.ok(lit.corner > 200, 'the hint is in the picture, in its corner')
+                        assert.equal(lit.middle, 0, 'nothing over the middle of the page')
+                    }
+                    assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 2, 5000), 'the hint goes after 2.5 s')
                     // Quit and close ask (answered "keep" here); the window stays.
                     await key(app, 'Q', ['control'])
                     await S.sleep(2300)
@@ -426,7 +468,7 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                     // its first byte. SIGTERM quits at once, no question.
                     const direct = S.spawnApp(home, { DI_DESKTOP_TEST_SCREENS: run.screens }, ['--show', '--screen', 'HDMI-A-9'], { scale, proxyPort: port })
                     runs.push(direct)
-                    assert.ok(await S.waitFor(() => /no screen "HDMI-A-9"; screens: 1 eDP-1 1536×864, 2 DP-5 1536×864, 3 HDMI-A-1 864×1536/.test(direct.stderr.join('')), 30000), `said on stderr; it said: ${direct.stderr.join('').slice(-800)}`)
+                    assert.ok(await S.waitFor(() => /no screen "HDMI-A-9"; screens: 1 Laptop \(eDP-1\) 1536×864; 2 Screen 2 \(DP-5\) 1536×864; 3 Screen 3, turned \(HDMI-A-1\) 864×1536/.test(direct.stderr.join('')), 30000), `said on stderr; it said: ${direct.stderr.join('').slice(-800)}`)
                     await S.sleep(1500)
                     direct.proc.kill('SIGTERM')
                     assert.ok(await S.waitFor(() => direct.proc.exitCode !== null || direct.proc.signalCode !== null, 12000), 'SIGTERM quit show mode')
@@ -543,6 +585,65 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
             assert.equal((await views(app)).full, true, 'the live desk keeps its Esc with this setting too')
             assert.equal(await inPage(app, 'window.__esc'), desk + 1, 'the desk got its Esc')
             await S.closeApp(app)
+        })
+
+        // review r3 (2026-12-06): show mode while di is open, and the other way round
+        await t.test('show mode with di already open, and di with a show already open: the second start goes to the first app', async (tt) => {
+            const screens = screenList([['DP-5', 0, 0, 1536, 864], ['HDMI-A-1', 1536, 0, 864, 1536]])
+            const all = (app) => app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().map((w) => ({ id: w.id, full: w.isFullScreen(), x: w.getBounds().x, y: w.getBounds().y })))
+            const second = async (dataDir, args) => {
+                const other = S.spawnApp(home, { DI_DESKTOP_TEST_SCREENS: screens }, args, { scale: 1.25, proxyPort: port, dataDir })
+                runs.push(other)
+                assert.ok(await S.waitFor(() => other.proc.exitCode !== null || other.proc.signalCode !== null, 30000), 'the second start hands over and ends')
+                tt.diagnostic(`second start ${JSON.stringify(args)}: exit ${other.proc.exitCode}`)
+                assert.equal(other.proc.exitCode, 0)
+            }
+            // a show screen asks before a quit: SIGTERM quits at once, no question
+            const stop = async (r) => {
+                r.proc.kill('SIGTERM')
+                assert.ok(await S.waitFor(() => r.proc.exitCode !== null || r.proc.signalCode !== null, 12000), 'SIGTERM quit it')
+            }
+            // 1. di open (normal window), then --show --screen "Screen 2" (the turned one): a show window opens there
+            const dataA = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'di-desktop-order-a-'))
+            const di = await S.launch(home, { DI_DESKTOP_TEST_SCREENS: screens }, [], { scale: 1.25, proxyPort: port, dataDir: dataA })
+            runs.push(di)
+            const normal = (await all(di.app))[0]
+            assert.equal(normal.full, false)
+            await second(dataA, ['--show', '--screen', 'Screen 2'])
+            assert.ok(await S.waitFor(async () => (await all(di.app)).length === 2, 15000), 'a show window beside the di window')
+            const show = (await all(di.app)).find((w) => w.id !== normal.id)
+            assert.ok(await S.waitFor(async () => (await views(di.app, show.id)) && (await views(di.app, show.id)).full, 10000), 'the show window is full screen')
+            const sv = await views(di.app, show.id)
+            tt.diagnostic(`order 1: di window ${JSON.stringify(normal)}, show window ${JSON.stringify(sv.bounds)} bar ${sv.bar.height}`)
+            assert.deepEqual([sv.bounds.x, sv.bounds.y, sv.bar.height], [1536, 0, 2], 'on Screen 2, no bar')
+            const nv = await views(di.app, normal.id)
+            assert.deepEqual([nv.full, nv.bar.height], [false, 64], 'the di window as it was: not full screen, its bar')
+            // the same again: no second show on that screen
+            await second(dataA, ['--show', '--screen', 'HDMI-A-1'])
+            await S.sleep(800)
+            assert.equal((await all(di.app)).length, 2, 'one show per screen')
+            await stop(di)
+            // 2. a show running first, then a plain start: a normal di window opens beside it
+            const dataB = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'di-desktop-order-b-'))
+            const sh = await S.launch(home, { DI_DESKTOP_TEST_SCREENS: screens }, ['--show', '--screen', 'Screen 2'], { scale: 1.25, proxyPort: port, dataDir: dataB })
+            runs.push(sh)
+            assert.ok(await S.waitFor(async () => (await views(sh.app)).full, 10000), 'the show is full screen')
+            const showFirst = (await all(sh.app))[0]
+            await second(dataB, [])
+            assert.ok(await S.waitFor(async () => (await all(sh.app)).length === 2, 15000), 'a normal di window beside the show')
+            const plainWin = (await all(sh.app)).find((w) => w.id !== showFirst.id)
+            assert.ok(await S.waitFor(async () => { const v = await views(sh.app, plainWin.id); return v && v.bar.height === 64 }, 10000), 'the new window has its bar')
+            const pv = await views(sh.app, plainWin.id)
+            const still = await views(sh.app, showFirst.id)
+            tt.diagnostic(`order 2: show ${JSON.stringify(still.bounds)} full ${still.full}; di window ${JSON.stringify(pv.bounds)} full ${pv.full} bar ${pv.bar.height}`)
+            assert.deepEqual([pv.full, still.full, still.bar.height], [false, true, 2], 'a normal window; the show stays full screen, no bar')
+            // the new window is not locked as a show: it opens a tab
+            const pages = () => sh.app.evaluate(({ webContents }) => webContents.getAllWebContents().filter((c) => !c.getURL().startsWith('di-app:')).length)
+            const pagesBefore = await pages()
+            await key(sh.app, 'T', ['control'], { winId: plainWin.id })
+            assert.ok(await S.waitFor(async () => (await pages()) === pagesBefore + 1), 'Ctrl+T opened a tab in the di window')
+            await stop(sh)
+            for (const d of [dataA, dataB]) fs.rmSync(d, { recursive: true, force: true })
         })
 
         await t.test('r3 pictures: every picture is its own', { skip: !S.SHOTS }, () => {

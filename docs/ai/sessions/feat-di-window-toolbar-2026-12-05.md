@@ -18,3 +18,18 @@
   di's home), the list behind "N more" (a plain system menu for now), the mark of a page an agent opened, the
   question before a second copy of a heavy page, the macOS window buttons; the "SCRATCH data" tag (the app cannot
   tell a scratch copy from its address, so every copy says "your di's data").
+
+## Round 4 fix (2026-12-06, after REVIEW-r3)
+- Show mode while di is open, and the other way round: one app per profile; a second start hands its wish
+  (`requestSingleInstanceLock` additionalData) to the app that runs. `--show` opens a show window there (one per
+  screen); a plain start while only a show window runs opens a normal di window beside it. The session keeper
+  keeps normal windows only, and is on only once a normal window was open. Smoke case: both orders.
+- Screen names a person reads (`screens.js`): built-in = "Laptop", a monitor's own name, else "Screen N";
+  ", turned" for a rotated screen. `--screen` still takes the system label (eDP-1). The name never gives way:
+  the size note shrinks and drops (`dropNotes`), asserted at 480x360.
+- No words point into the hidden menu row: "Forget camera and microphone answers" is a row of the tab's drawn
+  menu; the dialog says "right-click a tab, then ..." (File > ... only for `--plain`); README names keys only.
+- Show hint: 300x28 box in the bottom right corner, 2.5 s, "Ctrl+Shift+F11 leaves show mode".
+- Reveal picture waits for a painted frame (no running animation, transform final, two frames); the picture
+  helper places each view where it was when captured.
+- Esc rule unchanged (`ESC_TAP_LEAVES_FULL_SCREEN = false`): waits for the owner.

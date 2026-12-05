@@ -76,11 +76,15 @@ const buildMenuTemplate = ({ isMac, onForgetMedia, actions = null }) => {
     ]
 }
 
-// The dialog's second line names the real place of the item: the top menu and
-// the item's label, read from the template of that system (File on macOS too).
-const mediaDialogDetail = (isMac) => {
+// The dialog's second line names a place the person can see. The di window has
+// no menu row (review r3, 2026-12-06): there the item is in a tab's drawn menu
+// (right-click a tab). The plain window (--plain) keeps its menu row: there it
+// is the top menu and the item, read from the template of that system.
+const FORGET_MEDIA_DRAWN = `right-click a tab, then ${FORGET_MEDIA_LABEL}`
+const mediaDialogDetail = (isMac, { drawn = false } = {}) => {
+    if (drawn) return `Your answer is remembered for this address. To be asked again: ${FORGET_MEDIA_DRAWN}.`
     const menu = buildMenuTemplate({ isMac }).find((top) => top.submenu && top.submenu.some((item) => item.label === FORGET_MEDIA_LABEL))
     return `Your answer is remembered for this address. To be asked again: ${menu.label} > ${FORGET_MEDIA_LABEL}.`
 }
 
-module.exports = { buildMenuTemplate, mediaDialogDetail, FORGET_MEDIA_LABEL, SHOW_TOOLBAR_LABEL, UNLOCK_LABEL, FULL_SCREEN_LABEL, LEAVE_SHOW_LABEL }
+module.exports = { buildMenuTemplate, mediaDialogDetail, FORGET_MEDIA_LABEL, FORGET_MEDIA_DRAWN, SHOW_TOOLBAR_LABEL, UNLOCK_LABEL, FULL_SCREEN_LABEL, LEAVE_SHOW_LABEL }
