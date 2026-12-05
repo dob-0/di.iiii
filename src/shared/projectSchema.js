@@ -1724,7 +1724,7 @@ export const normalizePerformState = (perform = {}) => {
 // could never name an input on the machine that actually shows it. See MapStreamSource.
 //
 // 'ndi' is the same idea one chain shorter: the ref is an NDI® source NAME
-// ("AYLMO (td_out_windows)", or any fragment of it), received by the serverXR on whichever
+// ("MAIN-DESK (td_out_windows)", or any fragment of it), received by the serverXR on whichever
 // machine draws the surface. An address is never stored, because the SENDER chooses which of
 // its interfaces to advertise. See MapNdiSource and docs/architecture/NDI.md.
 //

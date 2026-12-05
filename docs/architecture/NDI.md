@@ -75,7 +75,7 @@ browser <--MJPEG--> serverXR (parent)  <--IPC: JPEG buffers-->  forked child
 ## The surface — a source kind named `ndi`
 
 A projection surface's source is `{ kind, ref }`, and for `ndi` the **ref is the source's
-NAME** — `AYLMO (td_out_windows)`, or any fragment of it. Matching is exact
+NAME** — `MAIN-DESK (td_out_windows)`, or any fragment of it. Matching is exact
 case-insensitive first, then "contains", so `td_out` is enough.
 
 **Why a name and not an address.** The mapping is made on the desk and resolved on the
@@ -313,7 +313,7 @@ then stays on — continuous is the point. A hosted tier never builds the lane (
   macOS, `C:\ProgramData\NDI\` on Windows, or the folder named by `NDI_CONFIG_DIR`),
   which the runtime loads itself. Documented, not wrapped.
 
-### Measured on aylmo — 2026-09-24
+### Measured on main-desk — 2026-09-24
 
 i7-11800H, Arch, libndi 6.3.2.0 (`~/.di/ndi/lib`), a dev serverXR on :4390 with
 `DI_NDI_SCAN=1`. Sender: `devSender.js` at 320×180@5 on the same machine. Harness:
@@ -386,7 +386,7 @@ Then, in a project, an `image` surface whose ref is:
 /ndi/in.mjpg?name=di test
 ```
 
-— or `?name=td_out` for `AYLMO (td_out_windows)`: any fragment of the name resolves, on
+— or `?name=td_out` for `MAIN-DESK (td_out_windows)`: any fragment of the name resolves, on
 the machine that draws. Add `&w=1280` to cap the size the server encodes.
 
 `devSender.js` is also the sender to use when testing anything downstream of this lane
@@ -484,7 +484,7 @@ macOS and Linux library lookup (written from the headers, never run). A live NDI
 **in a browser `<img>`** — the wire is proven, the page is not; nothing has confirmed
 that `load` fires per part or what frame rate the element holds.
 
-**aylmo has no NDI runtime**, so nothing native can be sent or received there yet. The
+**main-desk has no NDI runtime**, so nothing native can be sent or received there yet. The
 only NDI binary on that machine is the Windows `Processing.NDI.Lib.x64.dll` that ships
 inside TouchDesigner's Wine prefix, which a native Linux process cannot load. `avahi` is
 installed and running, so the mDNS half is already in place; what is missing is
@@ -494,8 +494,8 @@ binary from `downloads.ndi.tv`. Installing it is the owner's call: it carries Vi
 own EULA, which is exactly why di.iiii never ships it.
 
 **NDI across two machines is still not proven.** On 2026-09-20 di.iiii on `win`
-discovered both of aylmo's TouchDesigner senders across the network (with
-`DI_NDI_EXTRA_IPS=192.168.15.53`, which changed the advertised address from aylmo's
+discovered both of main-desk's TouchDesigner senders across the network (with
+`DI_NDI_EXTRA_IPS=192.168.15.53`, which changed the advertised address from main-desk's
 unroutable `10.0.0.122` cable interface to its wifi one), TCP to 5960/5961/5962 succeeded
 on both the LAN and the tailnet address, the Windows firewall had node.exe allowed on
 both profiles, and `/ndi/api/still` answered 504 every time for both sources with
@@ -526,7 +526,7 @@ already tried first — so **no step needs admin rights on any platform**. The
 licence position is unchanged: the bytes come from Vizrt, and the command is
 only doing the clicking.
 
-Measured on the rig, 2026-09-22 (aylmo, Arch, x86_64):
+Measured on the rig, 2026-09-22 (main-desk, Arch, x86_64):
 
 | step | result |
 |---|---|

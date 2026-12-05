@@ -9,11 +9,11 @@ Code: `src/shared/productionVersions.js` (the data, pure), `scripts/production/`
 
 ## The problem, measured
 
-Measured on aylmo, read-only, on the night of 2026-10-04 (the main session's inventory). The map of every copy is
+Measured on main-desk, read-only, on the night of 2026-10-04 (the main session's inventory). The map of every copy is
 in `~/Downloads/moxir-version-control/map.html`.
 
 - MOXIR (space `moxir`, show 17 Oct) has **17 versions**, each one a project. Two more arrived on dev that night,
-  `moxir-hall-known-full` and `-known-ground`, copied from PONYO. dev's `moxir` space holds 22 projects. Three of
+  `moxir-hall-known-full` and `-known-ground`, copied from SHOW-LAPTOP. dev's `moxir` space holds 22 projects. Three of
   them are not versions: `moxir-sources`, `moxir-brief` and `moxir-truss`.
 - Each version carries its own list of the others in `components.rigVariant.siblings` on its show entity. The
   lists were copied when each version was made and never updated. **16 versions show 6 different version rows.**
@@ -25,7 +25,7 @@ in `~/Downloads/moxir-version-control/map.html`.
 - **Nothing says which version is for the show.** Nothing says which ones are kept copies, which ones are retired,
   or what each one was made from, by whom, or with which commit.
 - Copies were moved between machines by hand, so the same name can hold different work. `moxir-hall` is
-  different on aylmo, on dev and on PONYO. Nothing compares them.
+  different on main-desk, on dev and on SHOW-LAPTOP. Nothing compares them.
 
 ## The established method
 
@@ -65,7 +65,7 @@ not an error. Freezing a version for the show (a snapshot with `copy-version.mjs
 **Why one entity per version (inside A).** An op touches one entity. If two installs each add a different
 version, both arrive. Only two edits to the *same* version at the *same* moment fall to the host's copy. That is
 the follow's documented cost (SPEC_follow.md guarantee 2). The rule "at most one for the show" is enforced by
-every writer. A merge can still produce two: aylmo and dev could each choose a different one in the same second.
+every writer. A merge can still produce two: main-desk and dev could each choose a different one in the same second.
 If that happens, every reader treats it as "none chosen". The list reports it as a problem, and `versions-audit`
 exits 1.
 
@@ -158,7 +158,7 @@ own mark and row and from the code's versions file (`derive.mjs`):
 
 - **`archived`** where the project's row says archived;
 - **`kept-copy`** where its mark is a copy of another project (the six `*-oldhall-0929`);
-- **`candidate`** otherwise, including the two from PONYO, whose mark is a copy of itself because
+- **`candidate`** otherwise, including the two from SHOW-LAPTOP, whose mark is a copy of itself because
   `copy-version --from-api` writes `from == to`;
 - **no `for-the-show`**.
 
@@ -193,7 +193,7 @@ printed). Order in the list: for-the-show, candidate, kept-copy, concept, archiv
 ## Limits
 
 - **Measured in tests only.** Every claim here holds against an in-memory install that runs the server's own
-  schema (`fakeInstall.testlib.mjs`). None has been run against dev, aylmo or PONYO.
+  schema (`fakeInstall.testlib.mjs`). None has been run against dev, main-desk or SHOW-LAPTOP.
 - **Fingerprint stability across real installs is not yet measured.** The normalisation is tier-sync's, which
   was measured on its first run: of 155 differences reported, 138 were only the two timestamps. A project
   whose title differs between installs, or other per-install fields not yet known, would read as "differs".

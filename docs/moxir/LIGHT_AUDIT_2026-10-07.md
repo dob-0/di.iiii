@@ -1,7 +1,7 @@
 # MOXIR — recap of the place work, and the light audit (2026-10-07, evening)
 
 Owner's ask, 10-07: "for now the place thing is ok — recap what we did; open the moxir space so I can see every material in one place; do the deep audit; then the light part."
-Status of this file: **read-only audit, nothing written to dev or to the installed di.** Numbers are from files on aylmo read today; anything carried from the 10-05 audit and not re-run is marked *(10-05)*.
+Status of this file: **read-only audit, nothing written to dev or to the installed di.** Numbers are from files on main-desk read today; anything carried from the 10-05 audit and not re-run is marked *(10-05)*.
 
 ## 1. What the place work did today (10-07, from the commits)
 
@@ -13,7 +13,7 @@ Status of this file: **read-only audit, nothing written to dev or to the install
 | 18:01–21:09 | The stage on his line (z 24.5 on video 954): DJ on one 0.4 m step, PA ±5.4 m, crane z 21, cut as today, 1.0 m house-left | **MOXIR beta v0.9** (his choice b) | PR #823 |
 | 20:52 | Archive of the other copies (his run) | only the beta and the versions list are live on scratch | `archive-versions.mjs` |
 
-**Where each state lives (the honest picture):** dev and the installed di still hold **v0.5** (Known · full, hall of 10-02). v0.6–v0.9 exist **only in the aylmo scratch stack** (`moxir-flip`, data under `~/.cache/di-dev/moxir-flip/data`). PRs #772, #816, #822, #823 are all **OPEN**, none merged. #772 is Emilya's safety fixes.
+**Where each state lives (the honest picture):** dev and the installed di still hold **v0.5** (Known · full, hall of 10-02). v0.6–v0.9 exist **only in the main-desk scratch stack** (`moxir-flip`, data under `~/.cache/di-dev/moxir-flip/data`). PRs #772, #816, #822, #823 are all **OPEN**, none merged. #772 is Sample User B's safety fixes.
 
 ## 2. Every material, one list
 
@@ -48,7 +48,7 @@ Status of this file: **read-only audit, nothing written to dev or to the install
 |---|---|---|---|
 | UP-PL5403 54×3 W PAR | **50** (16 columns, 8 vista, 7 cut curtain, 6 cut X, 4 bridge, 4 neighbour, 3 press cut, 2 press sides) | 50 (Poligraf) | yes |
 | UP-B380F 380 W beam | **18** (10 columns, 7 backstage, 1 lighthouse) | 18 | yes |
-| LaserCube Ultra MK2 | **6** (cut) | 6 from hosq, price for 6 not quoted | yes, price open |
+| LaserCube Ultra MK2 | **6** (cut) | 6 from camp, price for 6 not quoted | yes, price open |
 | UP-YZ31P smoke | **4** | 4 | yes |
 | Hazers (EXT-HAZER) | **4** | **6** in the source list; the house list has **no hazer** (low-fog SW3000B and mist 236 exist) | **no — gap** |
 
@@ -58,14 +58,14 @@ Power: 50 × 162 W + 18 × 500 W = **17.1 kW** at datasheet maximum; circuit C6 
 
 - The beta moved the truss: lights on it moved with it; floor lights stayed (stage-line note). **The lights were not redesigned** — that is this step.
 - **Backdrop rule bug** (stage-line note): in the stage copies `lookFrame` finds the blower/canopy/duct group (face z 22) as the backdrop, not the press, so the press PARs aim at z 22. Pin the backdrop to the press.
-- **0.2 m:** the PONYO copy hangs the cut 0.2 m higher than git derives (clamps 8.0 m inside a 7.95 m girder). The live Known · full probably carries it. Check before the show.
+- **0.2 m:** the SHOW-LAPTOP copy hangs the cut 0.2 m higher than git derives (clamps 8.0 m inside a 7.95 m girder). The live Known · full probably carries it. Check before the show.
 - **Look problems** (his screenshot 21:13, ledger N296): white column beams read as solid white pillars from floor to ceiling, streaks on the floor, columns lit one-sided, pale ceiling slab. Research note and fix branch are **owed — not started** (no commit in `di.iiii-moxirlook` today).
 
 ### 3.3 Findings still open from 10-05 (not re-run today) — light and control
 
 | # | Finding | Status today |
 |---|---|---|
-| B1 | The desk on aylmo does not hold Known · full | **Confirmed again today:** `~/.di/data/lighting/show.json` has 54 fixtures — 14 B380F, 12 250BSW, 8 HK1915, 12 studio, 4 YH600F, 4 YZ31P — and **0 PL5403**; looks are "Roof cathedral, Fan out, Crossfire, All to centre, Curtain" |
+| B1 | The desk on main-desk does not hold Known · full | **Confirmed again today:** `~/.di/data/lighting/show.json` has 54 fixtures — 14 B380F, 12 250BSW, 8 HK1915, 12 studio, 4 YH600F, 4 YZ31P — and **0 PL5403**; looks are "Roof cathedral, Fan out, Crossfire, All to centre, Curtain" |
 | B2 | Desk universes full of other versions' lamps (14 on U2, 40 on U1) | open |
 | B3 | Show clock not running (`mappingState.showEpoch` unset) | open *(10-05)* |
 | B4 | Nothing on dev drives the six LaserCubes; driver branch parked; Class 4 sign-off a named person | open |

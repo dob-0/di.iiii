@@ -1,8 +1,8 @@
 # scripts/show/board — the show board (global view)
 
 One page for a show night: the picture (`board.md`) plus one live lane file per chat (`lanes/<chat>.md`), rendered to
-`global-view.html` in the di.iiii frame, refreshing itself every 20 s. Born 2026-11-07 for the hosq x ReA opening at Cinema House
-(owner: "make the global view of rea … the other agents to works there … check them, help and manage them").
+`global-view.html` in the di.iiii frame, refreshing itself every 20 s. Born 2026-11-07 for a group's opening night at a hall
+(owner: "make the global view … the other agents to works there … check them, help and manage them").
 
 - `board.py --watch` re-renders on change and every 30 s; run it as a user service: `systemd-run --user --unit show-board python3 scripts/show/board/board.py --watch`; stop: `systemctl --user stop show-board`.
 - Show it: `di-show ~/di-health/rea/global-view.html` (one di browser over the agent's chat).
@@ -23,4 +23,4 @@ and the show's pull requests with their checks.
   with lines `NOW:` / `NEXT:` / `NEEDS OWNER:` / `RISK:`, and an optional `facts.md` (`## card title`, then `- line`).
 - Page: `ledger_page.html` (light and dark, phone width). Test: `python3 -m unittest scripts/show/board/test_ledger_board.py`.
 - First show: a concert on 2026-11-14, written by its lead chat as `build.py` in the show folder; this script draws the same
-  page from the same sources (compared on aylmo 2026-11-12: 2 differing lines, the footer naming its source).
+  page from the same sources (compared on main-desk 2026-11-12: 2 differing lines, the footer naming its source).

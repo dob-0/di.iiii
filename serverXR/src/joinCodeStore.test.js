@@ -127,11 +127,11 @@ describe('redeeming a code', () => {
     it('hands over a real sync key for that one space, once', async () => {
         await makeSpace('moxir')
         const issued = issueJoinCode({ spaceId: 'moxir', ownerUserId: 'owner-1', now: T0 })
-        const got = redeemJoinCode(issued.words, { now: T0 + 5000, machineName: 'ponyo' })
+        const got = redeemJoinCode(issued.words, { now: T0 + 5000, machineName: 'show-laptop' })
         expect(got.spaceId).toBe('moxir')
         expect(got.token.startsWith('dii_sync_')).toBe(true)
         // It is the existing key: the server's own resolver accepts it, scoped to the space.
-        expect(resolveSyncKey(got.token)).toMatchObject({ spaceId: 'moxir', keyId: got.keyId, label: 'follow · ponyo' })
+        expect(resolveSyncKey(got.token)).toMatchObject({ spaceId: 'moxir', keyId: got.keyId, label: 'follow · show-laptop' })
         // It is recorded on the code, so a used code points at the key it became.
         expect(getDb().prepare('SELECT key_id, used_at FROM space_join_codes').get()).toMatchObject({ key_id: got.keyId, used_at: T0 + 5000 })
     })

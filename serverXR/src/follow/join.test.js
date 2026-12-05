@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 const require = createRequire(import.meta.url)
 const { candidateBases, findHost, inspectJoin, joinSpace } = require('./join.js')
 
-const ME = { id: 'machine-me', name: 'aylmo' }
-const HOST = { id: 'machine-host', name: 'ponyo' }
+const ME = { id: 'machine-me', name: 'main-desk' }
+const HOST = { id: 'machine-host', name: 'show-laptop' }
 
 // A host that answers what the join asks it, and records every call.
 const fakeHost = ({ peek = null, redeem = null, reachable = ['http://192.168.1.9:3000/serverXR'], opsOk = true } = {}) => {
@@ -74,7 +74,7 @@ describe('inspecting a code before spending it', () => {
         const host = fakeHost()
         const { deps } = baseDeps()
         const seen = await inspectJoin({ address: '192.168.1.9:3000', code: 'a b c d', send: host.send, ...deps })
-        expect(seen).toMatchObject({ ok: true, spaceId: 'moxir', label: 'MOXIR', projects: 16, hostName: 'ponyo', localExists: false })
+        expect(seen).toMatchObject({ ok: true, spaceId: 'moxir', label: 'MOXIR', projects: 16, hostName: 'show-laptop', localExists: false })
         expect(host.calls.some((call) => call.url.endsWith('/redeem'))).toBe(false)
     })
 
@@ -103,9 +103,9 @@ describe('joining', () => {
         const host = fakeHost()
         const { deps, written, made } = baseDeps()
         const result = await joinSpace({ address: '192.168.1.9:3000', code: 'amber desk nine river', send: host.send, ...deps })
-        expect(result).toMatchObject({ ok: true, spaceId: 'moxir', hostName: 'ponyo' })
+        expect(result).toMatchObject({ ok: true, spaceId: 'moxir', hostName: 'show-laptop' })
         expect(made).toEqual([{ spaceId: 'moxir', label: 'MOXIR' }])
-        expect(written).toEqual([{ dir: '/data', spaceId: 'moxir', entry: { remote: 'http://192.168.1.9:3000/serverXR', token: 'dii_sync_abc.def', label: 'ponyo', start: 'replay' } }])
+        expect(written).toEqual([{ dir: '/data', spaceId: 'moxir', entry: { remote: 'http://192.168.1.9:3000/serverXR', token: 'dii_sync_abc.def', label: 'show-laptop', start: 'replay' } }])
         const redeem = host.calls.find((call) => call.url.endsWith('/redeem'))
         expect(redeem.body).toEqual({ code: 'amber desk nine river', machine: { id: ME.id, name: ME.name } })
     })

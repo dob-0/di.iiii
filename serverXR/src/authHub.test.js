@@ -65,7 +65,7 @@ describe('authHub return addresses', () => {
         expect(ok('https://local.thedi.studio/serverXR/api/auth/hub/callback')).toBe(true)
         expect(ok('http://localhost:4362/serverXR/api/auth/hub/callback')).toBe(true)
         expect(ok('http://feel.dii.localhost:8088/serverXR/api/auth/hub/callback')).toBe(true)
-        expect(ok('https://aylmo.tail1234.ts.net/serverXR/api/auth/hub/callback')).toBe(true)
+        expect(ok('https://main-desk.tail1234.ts.net/serverXR/api/auth/hub/callback')).toBe(true)
         expect(ok('https://dev.diiii.xyz/serverXR/api/auth/hub/callback')).toBe(true)
     })
     it('refuses anything else', () => {

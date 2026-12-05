@@ -39,11 +39,11 @@ describe('the local Monitor\'s account feed', () => {
     const seen = []
     const feed = createAccountFeed({ home: homeWith(login), fetchImpl: async (url, opts) => {
       seen.push([url, opts.headers.Authorization])
-      return { ok: true, status: 200, json: async () => ({ reports: [{ host: 'r-di', panels: {} }] }) }
+      return { ok: true, status: 200, json: async () => ({ reports: [{ host: 'test-pi', panels: {} }] }) }
     } })
     const out = await feed.mine()
     expect(out).toMatchObject({ state: 'ok', name: 'Ada' })
-    expect(out.reports.map((r) => r.host)).toEqual(['r-di'])
+    expect(out.reports.map((r) => r.host)).toEqual(['test-pi'])
     expect(JSON.stringify(out)).not.toContain('secret-token-1')
     expect(seen).toEqual([['https://dev.diiii.xyz/serverXR/api/monitor/mine', 'Bearer secret-token-1']])
   })
@@ -97,31 +97,31 @@ describe('the hub snapshot with an account', () => {
   const hub = () => createHub({ store: { getMonitor: async () => ({ panels: {} }) }, reports: createReportStore() })
   it('adds the account\'s machines marked via dev, and never replaces a held machine', async () => {
     const h = hub()
-    h.reports.put({ host: 'aylmo', panels: {} }, { subject: 'local' })
-    const snap = await h.getSnapshot({ account: { state: 'ok', name: 'Ada', reports: [{ host: 'aylmo', panels: {} }, { host: 'r-di', panels: {} }] } })
-    expect(snap.reports.map((r) => [r.host, r.via || null])).toEqual([['aylmo', null], ['r-di', 'dev']])
+    h.reports.put({ host: 'main-desk', panels: {} }, { subject: 'local' })
+    const snap = await h.getSnapshot({ account: { state: 'ok', name: 'Ada', reports: [{ host: 'main-desk', panels: {} }, { host: 'test-pi', panels: {} }] } })
+    expect(snap.reports.map((r) => [r.host, r.via || null])).toEqual([['main-desk', null], ['test-pi', 'dev']])
     expect(snap.account).toEqual({ state: 'ok', name: 'Ada', machines: 1 })
   })
 
   it('another machine\'s chats reach the local chats block, and leave the reports rows', async () => {
     const h = hub()
     const src = { v: 2, generatedAt: Date.now() / 1000, chats: [{ sessionId: 's1', title: 'Light desk', group: 'ask', status: 'idle', idleMinutes: 3, asks: ['!! Say done.'] }] }
-    const snap = await h.getSnapshot({ account: { state: 'ok', name: 'Ada', reports: [{ host: 'r-di', panels: { chats: { ok: true, source: src } } }] } })
-    expect(snap.chats.rows.map((r) => [r.host, r.title])).toEqual([['r-di', 'Light desk']])
-    expect(snap.reports.find((r) => r.host === 'r-di').panels.chats).toBeUndefined()
+    const snap = await h.getSnapshot({ account: { state: 'ok', name: 'Ada', reports: [{ host: 'test-pi', panels: { chats: { ok: true, source: src } } }] } })
+    expect(snap.chats.rows.map((r) => [r.host, r.title])).toEqual([['test-pi', 'Light desk']])
+    expect(snap.reports.find((r) => r.host === 'test-pi').panels.chats).toBeUndefined()
   })
 
   it('the dev feed for /mine keeps chats; the public list does not', () => {
     const store = createReportStore()
-    store.put({ host: 'r-di', panels: { chats: { ok: true, source: { v: 2, generatedAt: Date.now() / 1000, chats: [{ sessionId: 's', title: 't', group: 'ask', status: 'idle', idleMinutes: 1 }] } } } }, { subject: 'u1' })
+    store.put({ host: 'test-pi', panels: { chats: { ok: true, source: { v: 2, generatedAt: Date.now() / 1000, chats: [{ sessionId: 's', title: 't', group: 'ask', status: 'idle', idleMinutes: 1 }] } } } }, { subject: 'u1' })
     expect(store.list({ subjects: ['u1'] })[0].panels.chats).toBeUndefined()
     expect(store.list({ subjects: ['u1'], chats: true })[0].panels.chats.source.chats).toHaveLength(1)
   })
 
   it('this machine is never listed twice, and a stranger\'s machine stays out of the dev tiers, asks and chats', async () => {
-    const h = createHub({ store: { getMonitor: async () => ({ panels: {}, host: 'aylmo.local' }) }, reports: createReportStore() })
-    const snap = await h.getSnapshot({ account: { state: 'ok', reports: [{ host: 'aylmo', panels: {} }, { host: 'r-di', panels: {} }] } })
-    expect(snap.reports.map((r) => r.host)).toEqual(['r-di'])
+    const h = createHub({ store: { getMonitor: async () => ({ panels: {}, host: 'main-desk.local' }) }, reports: createReportStore() })
+    const snap = await h.getSnapshot({ account: { state: 'ok', reports: [{ host: 'main-desk', panels: {} }, { host: 'test-pi', panels: {} }] } })
+    expect(snap.reports.map((r) => r.host)).toEqual(['test-pi'])
     const chat = { v: 2, generatedAt: Date.now() / 1000, chats: [{ sessionId: 's', title: 'Secret', group: 'ask', status: 'idle', idleMinutes: 1 }] }
     h.reports.put({ host: 'stranger-pc', panels: { chats: { ok: true, source: chat } } }, { subject: 'u9' })
     const dev = await h.getSnapshot({ subjects: ['owner-1'] })
@@ -151,7 +151,7 @@ describe('the hub snapshot with an account', () => {
 })
 
 describe('the shared picture feed', () => {
-  const shared = { generatedAt: 't', machines: [{ host: 'aylmo', reportedAt: 'x', stale: false }], tiers: [], shows: [], tasks: [], pullRequests: { ok: true, from: 'aylmo', open: 57, drafts: 28, rows: [{ number: 1, title: 'a' }] }, spaces: { ok: true, rows: [{ slug: 's' }] }, asks: { ok: true, rows: [] }, evil: 'dropped' }
+  const shared = { generatedAt: 't', machines: [{ host: 'main-desk', reportedAt: 'x', stale: false }], tiers: [], shows: [], tasks: [], pullRequests: { ok: true, from: 'main-desk', open: 57, drafts: 28, rows: [{ number: 1, title: 'a' }] }, spaces: { ok: true, rows: [{ slug: 's' }] }, asks: { ok: true, rows: [] }, evil: 'dropped' }
   const okRes = { ok: true, status: 200, json: async () => ({ ok: true, shared }) }
 
   it('signed out: no request; signed in: token goes to dev /shared only, never returned, unknown keys dropped', async () => {
@@ -164,7 +164,7 @@ describe('the shared picture feed', () => {
     const out = await feed.shared()
     expect(out.state).toBe('ok')
     expect(out.data.pullRequests).toMatchObject({ open: 57, drafts: 28 })
-    expect(out.data.machines[0].host).toBe('aylmo')
+    expect(out.data.machines[0].host).toBe('main-desk')
     expect(out.data.evil).toBeUndefined()
     expect(JSON.stringify(out)).not.toContain('secret-token-1')
     expect(seen).toEqual([['https://dev.diiii.xyz/serverXR/api/monitor/shared', 'Bearer secret-token-1']])

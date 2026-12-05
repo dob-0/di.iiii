@@ -1120,7 +1120,7 @@ docs landed; GPU before/after OWED (package 93–98 °C during the job, the heat
 
 ## 2026-10-14 — Laser ops: Arm / Disarm, Find cubes, same-machine rule (ledger N644)
 
-Goal: Emilya's Windows laptop drives two LaserCube Ultra Mk2 from its own installed di at the 20:00 jam, with no terminal
+Goal: Sample User B's Windows laptop drives two LaserCube Ultra Mk2 from its own installed di at the 20:00 jam, with no terminal
 and no hand-edited JSON.
 
 - **Laser Out** (`src/raw/components/LaserOutPanelWindow.jsx`): a red Disarm button always at the top, one click, no
@@ -2969,7 +2969,7 @@ Branch `test/standard-move-touch-2026-10-13`, from `fix/standard-move-review-202
 
 ## 2026-10-07 — `di login`: a person signs in once per machine, from the terminal
 
-- The owner's ask (2026-10-07): a person who works in the Claude CLI (Taron) and pushes into a space on dev.diiii.xyz should sign in once,
+- The owner's ask (2026-10-07): a person who works in the Claude CLI (Sample User D) and pushes into a space on dev.diiii.xyz should sign in once,
   not go through the browser for every space.
 - The method is written first in `docs/architecture/CLI_LOGIN.md`: the OAuth device login (RFC 8628) delivering the per-person key of
   `docs/architecture/SPEC_agent_door.md` §6. The wire format in that file is the contract the three parts are built against.
@@ -2982,7 +2982,7 @@ Branch `test/standard-move-touch-2026-10-13`, from `fix/standard-move-review-202
 - Measured: a scratch end-to-end run of the three lanes (36 of 37 checks; the one failure was the test script reusing an id) — report `~/di-health/cli-login-e2e-2026-10-08.md`; on this branch 11 test files, 592 tests pass (vitest, 03:36).
 - Changed after that run, the owner's word 10-08: `--to https://host/some/path` (or with a query/fragment) is now refused with a message instead of being cut to the host; test written first and seen failing (the old code made a real request).
 - Owner's decisions 10-08: a terminal key may create spaces (kept, matches the spec); the rate limits stay (10 codes / 10 min and 10 answers / min per address).
-- NOT validated: the real GitHub sign-in round trip back to `/device`, the owner's screen, a phone width, Windows file modes, Taron's machine. Nothing was run against dev.diiii.xyz.
+- NOT validated: the real GitHub sign-in round trip back to `/device`, the owner's screen, a phone width, Windows file modes, Sample User D's machine. Nothing was run against dev.diiii.xyz.
 
 ## 2026-10-07 — the browser page that approves a terminal's code
 
@@ -3504,7 +3504,7 @@ distance, or stop infinityDolly pulling the pivot to the 0.35 m clamp; then re-m
 
 ## 2026-10-09 — the LaserCube drive finished on top of #776: cube info, the signal-loss stop, the still-beam guard
 
-On top of Emilya's #776 (`feat/moxir-laser-raw-2026-10-05`, her fork; merged with origin/dev 85d5ae49 here, her branch untouched). The owner's decision 10-09: MOXIR's six LaserCube Ultra MK2 (techno night, 17 Oct 2026) are driven from the Nodes editor.
+On top of Sample User B's #776 (`feat/moxir-laser-raw-2026-10-05`, her fork; merged with origin/dev 85d5ae49 here, her branch untouched). The owner's decision 10-09: MOXIR's six LaserCube Ultra MK2 (techno night, 17 Oct 2026) are driven from the Nodes editor.
 
 Sources: the nannou-org/lasercube `SPECIFICATION.md` (MIT, read 2026-10-09) — **reverse-engineered from Wicked Lasers' Python sample, not the maker's document**; the physics and safety numbers in `~/work/agent-reports-2026-10-09/devices/lasers-exact.md` (the report). No real laser was fired; every wire test used a UDP socket standing in for a cube.
 
@@ -4237,7 +4237,7 @@ He then said *"there are more columns than you count"* and *"analyse more photos
 The owner's order for MOXIR (17 Oct): "first fix the space, then the stage, the crane place and the truss, then the
 lights". This branch is step 1, the hall model only. The rig is not touched.
 
-Built on `feat/moxir-truss-flip-2026-10-07` (cc8b8896, Emilya's #772 crane merge) with
+Built on `feat/moxir-truss-flip-2026-10-07` (cc8b8896, Sample User B's #772 crane merge) with
 `feat/moxir-aerial-2026-10-07` and `feat/moxir-photo-analysis-2026-10-07` merged in.
 
 ## What changed
@@ -4577,7 +4577,7 @@ mean from the perspective of the audience". Then: "let's take the one and work o
   undo file written before any write, read-back, exit 2 on a difference. Dry run 10-07 ~04:0x: the same
   20 projects on dev and local (keep Known · full + versions list, brief, documents, sources). The write
   to dev was refused to the agent by auto mode → the owner runs it.
-- Still open: generate the flipped rig file and fold the flip into Known · full (the one version), Emilya's
+- Still open: generate the flipped rig file and fold the flip into Known · full (the one version), Sample User B's
   safety fixes (#772, conflicts with dev), the laser layout (owner picks after the site visit on 10-08),
   the build-to-project step (`docs/moxir/TOOLS_MAP_2026-10-05.md` §4.3), the desk (#766).
 - Known · full now hangs the flipped cut (its candidate names the overlay; the separate `known-full-flipped`
@@ -4590,7 +4590,7 @@ mean from the perspective of the audience". Then: "let's take the one and work o
 
 ## 2026-10-07 (later) — #772 merged into the flip, re-derived on the measured crane
 
-- Merged Emilya's PR #772 (`emilyanikoghosyan/di.iiii` fix/moxir-audit-safety-2026-10-05, 13d2f926) as a
+- Merged Sample User B's PR #772 (`emilyanikoghosyan/di.iiii` fix/moxir-audit-safety-2026-10-05, 13d2f926) as a
   merge, her authorship kept (d4c57434). Conflicts: known-fixes (both kept), `bridle-limit.test.js` (her
   empty list: the flipped trim is re-derived from the same 7.95 m girder, so the 144° pick is gone),
   known-full.json (regenerated).
@@ -4744,7 +4744,7 @@ Owed item 6b (OPEN_THREADS 10-06): "list view Manage; archive a space". Built on
 - Doc: `docs/architecture/TELEGRAM_ACT_TOKEN.md`.
 - Not done here (owed to later di.bo steps): di.bo does not call the route yet; it is HTTP only (sockets do not accept
   it); there is no route to revoke a token early (the store has `revokeActToken`, and signing out revokes it).
-- **Tiers** (the owner, 2026-10-07: "keep the refusals"; "make me root, Emilya admin, and make the right privileges"):
+- **Tiers** (the owner, 2026-10-07: "keep the refusals"; "make me root, Sample User B admin, and make the right privileges"):
   - `actTokenTier.js`: di.iiii reads the tier on every request from the token's Telegram id, using server env
     `ACT_TOKEN_ROOT_TELEGRAM_IDS` and `ACT_TOKEN_ADMIN_TELEGRAM_IDS`. Anyone unlisted is a member, the default.
   - A tier only lowers reach. A member's admin account acts as an editor of its own spaces.
@@ -5004,7 +5004,7 @@ Branch `fix/raw-778-rework-2026-10-07`, from `cloud/raw-bar-tokens-2026-10-05` (
 
 - Merge: Help is #778's one sheet, shown inside #777's right region (no modal). Inside a node the bar holds `← Back` and the crumb; the strip under it keeps the meta line only, and the whole strip only where there is no bar (zen). Summary tier and in-card edit both kept. Bar cells say scene / object.
 - First load (finding seen 10-05: To do + Contacts windows stacked over the canvas): List/Text have no windows since #777, so nothing covers the canvas; guarded by `RawRegionAndInside.test.jsx` "first load", red with List/Text windows allowed, green now. Tool windows (Monitor, Webcam…) a project remembers as open still open on load — 21 tests encode that as the project's arrangement; left as a question for the owner, not changed.
-- Opening view is fit-to-width (§3.7 says so; #778 fitted width and height, which opened MOCT at 66 % in the summary tier at 1920x1080). Seen: 100 %, full tier, first card 24 px under the bar. Fit (H) is still the overview.
+- Opening view is fit-to-width (§3.7 says so; #778 fitted width and height, which opened the club-night project at 66 % in the summary tier at 1920x1080). Seen: 100 %, full tier, first card 24 px under the bar. Fit (H) is still the overview.
 - The right region started at y 0 under the bar (z 1350 over z 60) and covered the bar's Chat, ?, ⋯ and account; it now starts below the bar.
 - Inside a node: the bar's place line continues `› To do` then `← Back Esc` (SurfaceBar `trail` slot); the strip keeps the meta line. On a phone the trail does not fit, so Back and the name stand in the strip.
 - Phone bar (390x844 measured, scrollWidth 529 in 390): bar is cell+1 px on a finger; only `?` and `⋯` on the right, Scene / outliner count / Chat / Perform / account are rows of ⋯.
@@ -5024,13 +5024,13 @@ Not done: only the new chrome sheet is on the token scale — the rest of `raw.c
 
 ## 2026-10-07 — cards are laid out from their real heights, not an assumed one
 
-- A production's project (di-atlas production-new) put its cards in rows at a fixed y; the product alone knows a card's height (cardGeometry.js: header, ports, wrapped lines, or the size a person gave it). On the MOCT project the Pricing card is 580 tall and covered Across the night (owner, ledger N146/N164).
+- A production's project (di-atlas production-new) put its cards in rows at a fixed y; the product alone knows a card's height (cardGeometry.js: header, ports, wrapped lines, or the size a person gave it). On the club-night project the Pricing card is 580 tall and covered Across the night (owner, ledger N146/N164).
 - New `src/raw/utils/cardRows.js` (`separateCards`, `coveredPairs`): moves a card down only when it covers one above, from real boxes; columns and order kept; a clean layout is unchanged. `scripts/separate-cards.mjs` runs it on a document and prints the moves (writes nothing).
-- Test: `src/raw/utils/cardRows.test.js`. The editor does not move stored cards by itself; only tools call this. Still owed: apply the new positions to the hayfilm MOCT project on dev (the owner's cards there were already moved by hand).
+- Test: `src/raw/utils/cardRows.test.js`. The editor does not move stored cards by itself; only tools call this. Still owed: apply the new positions to the club-night project on dev (the owner's cards there were already moved by hand).
 
 ## 2026-10-07 — Raw: the wordmark and the zoom strip sit behind the cards
 
-Branch `fix/raw-chrome-behind-cards-2026-10-07`, stacked on `cloud/raw-bar-tokens-2026-10-05` (PR #778, which moved the zoom strip into `rawChrome.css`). Owner row N164: on a Raw project in the `hayfilm` space the di mark and the zoom box drew over the cards.
+Branch `fix/raw-chrome-behind-cards-2026-10-07`, stacked on `cloud/raw-bar-tokens-2026-10-05` (PR #778, which moved the zoom strip into `rawChrome.css`). Owner row N164: on a Raw project in the `sample-venue` space the di mark and the zoom box drew over the cards.
 
 - **Cause.** `.raw-surface-wordmark` was `position: fixed; z-index: 1200`, `.raw-graph-zoom-controls` was `z-index: 2`, and `.raw-graph-stage` (the cards) had no z-index, so both painted over any card under them.
 - **Fix.** `.raw-graph-stage` z 1; the wordmark and the zoom strip z 0 (above the canvas ground, below the cards). CSS only.
@@ -5173,7 +5173,7 @@ name. Guard `show-clock.test.js` (4). Seen: `--check` against dev with that same
 
 ## 2026-10-08 — batch land, fixes: fourteen waiting fix PRs in one branch, one CI run
 
-- The owner said "go all" for the waiting PRs that are not MOXIR work. This branch holds the fixes; the features follow in `land/batch-features-2026-10-08`, cut from this one. Merged here, each with `git merge --no-ff`: #827 (follow: the abort listener is removed when a request ends), #820 (the bug-sweep batch: #804 #809 #813 #817), #821 (a proposal refuses a file whose bytes are not its sha256 name), #718 (show-clock sends each server its own key), #794 (Raw lays cards out from their real heights), #803 (spaces list: a still per card, live frame only under the pointer), #802 (five small Studio UI bugs), #815 (Studio renders on demand), #807 (no immutable 404s, a no-WebGL message, private space names do not leak), #726 (a camera on another machine reaches the page that asks), #732 (serverXR refuses a database inside the checkout), #737 (unsaved edits survive a dead server and say so), #728 (one writer per data folder), #748 (Emilya: the Studio zoom dollies through instead of stopping).
+- The owner said "go all" for the waiting PRs that are not MOXIR work. This branch holds the fixes; the features follow in `land/batch-features-2026-10-08`, cut from this one. Merged here, each with `git merge --no-ff`: #827 (follow: the abort listener is removed when a request ends), #820 (the bug-sweep batch: #804 #809 #813 #817), #821 (a proposal refuses a file whose bytes are not its sha256 name), #718 (show-clock sends each server its own key), #794 (Raw lays cards out from their real heights), #803 (spaces list: a still per card, live frame only under the pointer), #802 (five small Studio UI bugs), #815 (Studio renders on demand), #807 (no immutable 404s, a no-WebGL message, private space names do not leak), #726 (a camera on another machine reaches the page that asks), #732 (serverXR refuses a database inside the checkout), #737 (unsaved edits survive a dead server and say so), #728 (one writer per data folder), #748 (Sample User B: the Studio zoom dollies through instead of stopping).
 - Conflicts: only `docs/ai/known-fixes.md`, where each PR appended its row at the same place. Every row was kept, in merge order. Nothing else conflicted. Each PR's own session note stays in place; the fold into `CURRENT.md` happens on `dev` when this lands.
 - Left out: #741 (its no-WebGL panel is a second version of the one #807 brings with `GuardedCanvas`; which one stays is a decision, and its remaining part — the WebGL retry for the algoVrithm work and the WCC landing's ProcessField — is owed as a rebase onto #807).
 - #732, #737 were drafts when merged here; the owner's "go all" covers them, but they are named in the PR so they can be pulled before the merge.
@@ -5207,7 +5207,7 @@ Merged nine dependabot PRs into one branch: #687 nodemailer 10.0.14, #688 koffi 
 
 ## 2026-10-07 — a space on its own domain (yokozo.xyz shows taronx), set up by the server
 
-- The owner asked for yokozo.xyz to show Taron's space `taronx` live, controlled from Taron's account, and for the work
+- The owner asked for yokozo.xyz to show Sample User D's space `taronx` live, controlled from Sample User D's account, and for the work
   to be done "on the server side, so we don't repeat the work". He turned a redirect down. This is item 3c (custom
   domains) of `SPEC_space_urls_and_portability.md`; the design is `docs/architecture/SPEC_space_own_domain.md`.
 - serverXR:
@@ -5340,7 +5340,7 @@ Red first: with `projectMove.js` removed the new tests fail (module not found, s
 
 ## Limits, owed
 - **Follow does not carry a move.** A follow carries op logs; a move is not an op, and a move/delete out of a followed
-  space is not carried. After moving on dev, each install that follows either space (main-desk, Emilya's, Kiara's) must run
+  space is not carried. After moving on dev, each install that follows either space (main-desk, Sample User B's, Sample User K's) must run
   the same `di move`, or the follow shows a project in the old space on one side. Owed: a carried move (a `moved` line
   in the follow stream, read from `project_moves`).
 - Not tried against the owner's real dev data (told not to): the contract test ran on a throwaway server.
@@ -5536,7 +5536,7 @@ Owner, with a screenshot of a Raw project: the settings panel "comes from the ri
 
 ## 2026-10-04 — follow carries projects that were made empty
 
-Seen on main-desk following dev.diiii.xyz (space `hayfilm`): six follower-only projects at documentVersion 0 never reached the host.
+Seen on main-desk following dev.diiii.xyz (space `sample-venue`): six follower-only projects at documentVersion 0 never reached the host.
 
 **Cause.** `refreshStreams` (follow/follower.js) made a project only when the host had it and the follower did not. The other direction relied on ops arriving, but a project that does not exist on the host answers 404 on its ops stream and is skipped, and an empty project has no ops. The follower also titled a made project with its id, not its title. Separately, creating a project woke no one, so a host-made empty project waited out the 20 s park.
 
@@ -5548,7 +5548,7 @@ Seen on main-desk following dev.diiii.xyz (space `hayfilm`): six follower-only p
 
 **Review fix.** Making projects in both directions would have resurrected a project deleted on one side (deletes are not carried, and the create route restores a trashed id). `refreshStreams` reads each side's trash and skips trashed ids, warning once per id. Tests: 2 more integration cases (trashed on host, trashed on follower), red on 639d8684 (2 failed), now follow 75/75, server-contracts 193/193, eslint clean.
 
-**Sync-key check.** Reported: `GET /api/trash?space=hayfilm` with a hayfilm sync key answers 403 on dev.diiii.xyz. On a real auth-on server here the same call answers 200 for the key's own space, 403 for another, and the unscoped list excludes other spaces (new contract test); the empty-project integration tests now use that key on an auth-on host. The 403 on dev is not reproduced and not explained: owed, needs the body of the answer and dev's build (dev.diiii.xyz not touched from here). When the trash cannot be read the follower makes nothing there and says so once.
+**Sync-key check.** Reported: `GET /api/trash?space=sample-venue` with a sample-venue sync key answers 403 on dev.diiii.xyz. On a real auth-on server here the same call answers 200 for the key's own space, 403 for another, and the unscoped list excludes other spaces (new contract test); the empty-project integration tests now use that key on an auth-on host. The 403 on dev is not reproduced and not explained: owed, needs the body of the answer and dev's build (dev.diiii.xyz not touched from here). When the trash cannot be read the follower makes nothing there and says so once.
 
 ## 2026-10-04 — fix/follow-cli-safety-2026-10-04: di follow refuses unsafe merges, keeps a corrupt follows.json, writes keys 0600
 
@@ -5628,7 +5628,7 @@ Decisions and limits:
   124.
 - **Reproduced** (two real servers, `followIntegration.test.js`): a whole-work op with no opId in each log (what an
   older log holds) pinned the cursor and the message never cleared. Whole-work ops that do carry an opId did NOT
-  pin it on the base branch (that case passed before the fix and is kept as a guard) — so hayfilm, whose ops have
+  pin it on the base branch (that case passed before the fix and is kept as a guard) — so sample-venue, whose ops have
   ids, cleared by itself. This is the best-supported cause, not proven on the wcc data itself (that data was not
   opened, by rule).
 - **Fix.** `followPlan.accountedThrough` passes whole-work ops; `follower.js` compares the copies when it sees one
@@ -5642,7 +5642,7 @@ Decisions and limits:
 
 ## 2026-10-04 — a followed space carries the edit made right after another at once, not after 20 s
 
-- **What was wrong.** It was measured on main-desk following dev.diiii.xyz, in the `hayfilm` space. After a quiet
+- **What was wrong.** It was measured on main-desk following dev.diiii.xyz, in the `sample-venue` space. After a quiet
   spell an edit crossed in about 0.5 s. But an edit made right after another had crossed waited out the whole
   20-second park, in both directions: main-desk→dev 652 / 21389 / 21482 ms, dev→main-desk 20789 / 20676 / 20697 ms.
   `di follows` said "following" with no error.
@@ -5669,7 +5669,7 @@ Decisions and limits:
      same as before, never worse.
 - **Measured.** The new test runs the follow inside the following server, started from its `follows.json` the way
   `di follow` sets it up, and reaches the host through a proxy that delays every chunk 80 ms each way. The edits
-  alternate, each made as soon as the last one landed. There are two projects, as in hayfilm.
+  alternate, each made as soon as the last one landed. There are two projects, as in sample-venue.
   - On origin/dev code: follower→host 21091 / 20740 / 20743 ms and host→follower 20782 / 20777 / 20786 ms. That
     reproduces both real failures.
   - With the fix: 745–1090 ms every time (two runs).
@@ -5715,7 +5715,7 @@ Decisions and limits:
 - Guard: `scripts/rigbuild/noSupplierPrices.test.js` fails if a price field or an AMD amount returns
   (seen failing on the old files).
 - Still undone: the dev document `moxir-hall-known-full` holds the same rates in `rig-show` →
-  `rentalList` (`items[].rate`, `catalogue[].rate`); that is a data edit for the owner and Emilya. Git
+  `rentalList` (`items[].rate`, `catalogue[].rate`); that is a data edit for the owner and Sample User B. Git
   history and older PR branches still hold the numbers; purging them would need a force-push, the owner's call.
 
 ## fix/raw-drag-clamp-2026-10-05: the drag clamp measures the card's top-left; edge auto-pan
@@ -5842,7 +5842,7 @@ loosens its projects; it does not delete work.
 - File overlap checked first: only `docs/ai/known-fixes.md` (#770 + #774) — merged cleanly by git.
 - Not in this batch: #772 (MOXIR safety; its CI has a failure), the Raw cloud branches (unreviewed).
 - Limit: the supplier prices leave the tree, not the git history; the dev document
-  `moxir-hall-known-full` still holds them until it is edited (Emilya's project).
+  `moxir-hall-known-full` still holds them until it is edited (Sample User B's project).
 
 # land/concept-picture-channels-2026-10-05
 
@@ -5858,7 +5858,7 @@ loosens its projects; it does not delete work.
 
 ## What landed and how
 
-- PR #745 (Emilya's fork, head f4c18cf4, Emily's yes): Lite is the default for every viewer, the work machine included; Full by the button or ?quality=full; every lamp's footprint drawn in Lite; the floor keeps its finish.
+- PR #745 (Sample User B's fork, head f4c18cf4, Emily's yes): Lite is the default for every viewer, the work machine included; Full by the button or ?quality=full; every lamp's footprint drawn in Lite; the floor keeps its finish.
 - Owner, 2026-10-04: "these are all high quality — make also a light version, and Lite is the default".
 - #745 was 31 commits behind dev; one conflict, docs/ai/known-fixes.md, kept both sides. src/project/viewport + src/wiki after the merge: 33 files, 303 tests passed (main-desk).
 - Her measurements (Known · full, 74 lamps, frame cap off): RTX 5060 Lite 343 / Full 110 fps; AMD 860M Lite 207 / Full 49 fps. Lite reads darker than Full (her screenshots).
@@ -6248,7 +6248,7 @@ One branch for everything MOXIR built on show-laptop since #704–#712 landed (E
 
 ## 2026-10-03 — rows wrap instead of vanishing; a short graph is centred on a phone
 
-- Owner on the NOPA To do card: "text in a row is invisible, it goes out of the window". Rows now wrap up to 6 lines, counted with the browser's text metrics before drawing (`textWrap.js`), so the card reserves exactly the lines it draws. Measured on NOPA: 0 of 51 lines clipped at 1440×900 (DPR 1 and 2) and 390×844 (DPR 3); before, 24 of 51 were cut.
+- Owner on a production's To do card: "text in a row is invisible, it goes out of the window". Rows now wrap up to 6 lines, counted with the browser's text metrics before drawing (`textWrap.js`), so the card reserves exactly the lines it draws. Measured on that project: 0 of 51 lines clipped at 1440×900 (DPR 1 and 2) and 390×844 (DPR 3); before, 24 of 51 were cut.
 - Phone: the canvas opened with a blank band on top. The fit's clamp now centres any axis whose content fits the free band beside docked windows; the F7 docked-List test still holds.
 - The work was started by a session cut off by the main-desk reboot; finished and checked in session dob-96.
 - Window resize: the canvas kept the fit of the size it opened at (a new window opened at 800×600, then tiled: 49 % instead of 82 %). An untouched view now re-fits when the surface changes size; a view the person has zoomed or panned is left alone (measured in a real browser: 49 % → 80 %, then 97 % kept).
@@ -6353,8 +6353,8 @@ One branch for everything MOXIR built on show-laptop since #704–#712 landed (E
 
 ## 2026-10-02 — Nodes keeps its cards on screen; selecting a card no longer writes to the project
 
-Fixes from the NOPA bug hunt (di-atlas-nopa `audits/2026-10-02-raw-nodes-nopa-bugs.md`), measured
-before/after with Playwright on a scratch copy of the NOPA project (8 cards), 0 page errors.
+Fixes from the Nodes bug hunt (a private audit note, 2026-10-02), measured
+before/after with Playwright on a scratch copy of the audited project (8 cards), 0 page errors.
 
 - **F4 selection is per viewer** (`utils/localSelection.js`, `RawEditor.jsx`): the selection half of
   every op batch is held in editor state and only the rest reaches `useProjectDocumentSync`. A card
@@ -6558,7 +6558,7 @@ Branch cut from `fix/review-a-findings-2026-09-30` (f00e404a, the `.14` preview 
   (`GL.nvidia-615-71-09`) matches the driver, so the card is reachable; on 09-28 the PRIME env gave the Flatpak no
   WebGL at all. Owed: a tested route (separate profile, check `UNMASKED_RENDERER`), main-desk-only.
 
-## Handover — MOXIR work for the show-laptop laptop (Emilya's)
+## Handover — MOXIR work for the show-laptop laptop (Sample User B's)
 
 Owner, 2026-10-01: "we moved to emily laptop so move from moxir give them work". main-desk steps back from MOXIR.
 Everything below is on GitHub (`dob-0/di.iiii`, public). The MOXIR **data** (the local install's space, 16 projects)
@@ -6595,7 +6595,7 @@ or from `fix/review-a-findings-2026-09-30` before. Return route (show-laptop): b
 Not for show-laptop: A2-3 (needs the maker's effect-distance figure), the crane + truss fix (the owner has not said what is wrong), the owner's look at `.14` and the work-light level,
 measuring the other 7 versions (main-desk's own check, on main-desk), the browser-on-3080 fix (main-desk).
 
-Emilya's own, if she agrees: give `dob-0` read access to `viz.di.formal` and `viz.di.scenes`; the real DMX charts
+Sample User B's own, if she agrees: give `dob-0` read access to `viz.di.formal` and `viz.di.scenes`; the real DMX charts
 she has for the studio fixtures (the rental house's UP-* charts are still missing everywhere).
 
 ## Handover part 2 — the owner looks at MOXIR on show-laptop (2026-10-01)
@@ -7044,7 +7044,7 @@ carry their own `net.createServer` free-port probe + spawn, so the same race app
 ## 2026-09-29 — two waiting notes folded into PROGRESS: the Windows docs check (#651) and the previous fold
 
 - The land job's push to dev is still refused by branch protection (see the 09-22 known issue), so
-  notes pile up on dev; Emilya's agent saw `docs:ai:check` fail on dev with two waiting notes.
+  notes pile up on dev; Sample User B's agent saw `docs:ai:check` fail on dev with two waiting notes.
 - Folded with `foldNotesIntoProgress` (scripts/session-land-lib.mjs) on a branch, as the 09-29
   fold after #652 did; CURRENT.md untouched. `npm run land` itself refuses off dev, and a commit on
   dev is now refused by the git hooks (#612/#639) — a branch + PR is the only route.
@@ -8457,7 +8457,7 @@ own install before anything lands. It was made from `origin/dev` (37ca97b2) with
 
 ## 2026-09-29 — the docs check passes on a Windows checkout
 
-- Emilya's agent found every push from show-laptop refused once #612 put the push checks in a git hook:
+- Sample User B's agent found every push from show-laptop refused once #612 put the push checks in a git hook:
   `docs:ai:check` read the CRLF checkout (core.autocrlf=true) raw — every bridge "out of sync", every
   SKILL.md "missing YAML frontmatter".
 - `toLf()` (sync-agent-docs.mjs): check-agent-docs reads every file through it and compares the
@@ -8521,7 +8521,7 @@ own install before anything lands. It was made from `origin/dev` (37ca97b2) with
 
 ## 2026-09-29 — a daily watch for work that lives only on one machine
 
-- `npm run unsaved` only helps when someone runs it; Emilya's laptop showed work can sit 25 days
+- `npm run unsaved` only helps when someone runs it; Sample User B's laptop showed work can sit 25 days
   unseen. New `scripts/unsaved-watch/install.sh` (Linux, systemd user timer) and `install.ps1`
   (Windows, Task Scheduler, daily 18:00 + at logon, runs on battery, catches up after being off).
   Each copies `unsaved.mjs` + `unsaved-lib.mjs` into a per-user app dir (so the watch never depends
@@ -8535,7 +8535,7 @@ own install before anything lands. It was made from `origin/dev` (37ca97b2) with
   reader (quoted, renamed, deleted paths) and the flags.
 - Seen on main-desk: installed over ~/work, run by `systemctl --user start di-unsaved` — 23 repos in 2.7 s,
   16 hold work older than 24 h only here (log written, unit Result=success, timer next 18:00).
-- NOT yet run on Windows: install.ps1 is untested until it runs on show-laptop — owed, via Emilya's agent.
+- NOT yet run on Windows: install.ps1 is untested until it runs on show-laptop — owed, via Sample User B's agent.
 
 ## 2026-09-29 — dev deploys build again: the client image copies the hook installer before npm ci
 
@@ -8571,7 +8571,7 @@ own install before anything lands. It was made from `origin/dev` (37ca97b2) with
 
 ## 2026-09-29 — batch: the sign-in hub, AI restyle, and the green dependency bumps
 
-- One batch branch carries #636 (the sign-in hub), #631 (Emilya's AI restyle on camera
+- One batch branch carries #636 (the sign-in hub), #631 (Sample User B's AI restyle on camera
   surfaces), #603 (sACN universe 1 — its change had already reached dev), and the
   dependabot bumps #557 #561 (docker actions) and #482 #556 #558 #560 (server: morgan,
   dotenv, nodemailer, multer). The four server bumps were applied as one lock-file change,
@@ -8583,7 +8583,7 @@ own install before anything lands. It was made from `origin/dev` (37ca97b2) with
   and show-clock tests — both kept) and `LIGHTING_DESK.md` (dev's cue-runner section kept).
 - Local: `vitest run` 6922 passed, 7 skipped, 0 failed; `npm run build` green.
 - #433 closed: its note was folded on dev long ago (f669a15f).
-- Left alone on purpose: drafts #587 #599 #625 #626 #627 (Emilya's and the MOXIR hall), and
+- Left alone on purpose: drafts #587 #599 #625 #626 #627 (Sample User B's and the MOXIR hall), and
   the two major bumps eslint 10 (#559) and vitest 5 (#483), which fail CI and go separately.
 
 ## 2026-09-28 — all 15 waiting notes folded; CURRENT.md cut to 46 lines so dev deploys again
@@ -8618,7 +8618,7 @@ own install before anything lands. It was made from `origin/dev` (37ca97b2) with
 
 ## 2026-09-28 — one flow for every hand: git hooks and an "only on this machine" check
 
-- Why: a collaborator's laptop (Emilya's, `show-laptop`) held 22 commits and ~60 changed files on no remote,
+- Why: a collaborator's laptop (Sample User B's, `show-laptop`) held 22 commits and ~60 changed files on no remote,
   the oldest 25 days old, and work in progress sat uncommitted on `dev`. Nothing flagged it — start-check
   answers "am I behind?", not "is my work anywhere but here?". Rules written only for Claude also don't
   reach someone typing git by hand or using another assistant.
@@ -9713,7 +9713,7 @@ two bar tests. The mock now carries them. Gate on the batch: build ok; vitest 63
 - **Fixed, owner-seen 09-24:** BPM 300.0 (double-click taps averaged in), dark non-playing slots
   (stills now), blend names cut, the deck window over its own wired cards. Rows in known-fixes.
 - **Seen:** desktop 1440x900 DPR2 and phone 390x844 DPR3, every preset; walk: /lab/perform/<new>
-  ?preset=vj → add deck → upload two clips → play → save as mine → reload → "friday at MOCT" kept;
+  ?preset=vj → add deck → upload two clips → play → save as mine → reload → "friday at the club" kept;
   Projection → Perform → Desk. Phone found two faults the unit tests had not: windows under the
   120 px floor overlapped (all seven presets now guarded by a test), and the Projection panes had
   no stylesheet unless the Projection desk had been opened first.
@@ -9887,7 +9887,7 @@ two bar tests. The mock now carries them. Gate on the batch: build ok; vitest 63
 - Merged together, one CI round: #562 proxy client address, #564 rig visible behind a front door,
   #565 restore-entities, #566 trash scoped to the caller's spaces, #567 the agent door (MCP catalogue),
   #568 Perform phase 1, #569 click an object to open its link, #570 full 512-slot DMX frames
-  (Emilya's fork, fetched over https), #571 /api/follows behind a proxy, #515 FUNDING.yml.
+  (Sample User B's fork, fetched over https), #571 /api/follows behind a proxy, #515 FUNDING.yml.
 - Only conflicts: appended rows in `docs/ai/known-fixes.md`, resolved as a union (every row kept).
 - #528 (space-send) was already in dev through feat/bundle-proposal; its PR only needs closing.
 
@@ -9995,7 +9995,7 @@ Phase 2 of "Two lines, one safe way in", the bundle door only.
   `feat/notices-undo-v2`). Compose now passes `CONTENT_CHANGE_NOTICES_ENABLED` (never passed
   before — setting it in a tier's `.env` did nothing), `APPROVAL_CALLBACK_URL`,
   `CONTENT_PROPOSAL_TTL_MS` (`DEV_*` on the dev tier).
-- **CLI:** `node scripts/space-bundle.mjs propose <file> --tier dev [--dry-run] [--from Emilya]
+- **CLI:** `node scripts/space-bundle.mjs propose <file> --tier dev [--dry-run] [--from Sample User B]
   [--direct] [--overwrite-newer]` (`scripts/space-proposal.mjs`; always a proposal unless
   `--direct`, since the tier tokens are admin).
 - Tests: `serverXR/src/proposalContracts.test.js` (real servers, a real exported bundle, fake bot,
@@ -10014,7 +10014,7 @@ Phase 2 of "Two lines, one safe way in", the bundle door only.
 
 ## A per-space trusted list, and the gate learns "apply now" — the steward's bypass itself waits for the owner's hand
 
-Owner's decisions of 2026-09-16 and 09-21: a space belongs to a person (Emilya — WCC;
+Owner's decisions of 2026-09-16 and 09-21: a space belongs to a person (Sample User B — WCC;
 an artist — their own space), and that person should never wait for the owner of the
 platform to change what is theirs.
 
@@ -10122,7 +10122,7 @@ Chromium against dev: three fetches of the same legacy asset, 9.63 MB → 3.21 M
 
 **The data half (not in this branch — it is room data).** The front room held two
 entities named `model`, at (-6,0,0) and (-2,0,3), each carrying its own copy of
-`Yeva skulpture (heart).stl` — the two assets are byte-identical (same md5, two uuid
+`Sample User E skulpture (heart).stl` — the two assets are byte-identical (same md5, two uuid
 ids from before content addressing), and neither is inside the arrival camera's view.
 The owner said remove both. Applied as `deleteEntity` ops on local (v166 → 168) and on
 staging (v238 → 240), the room looked at on both afterwards: wordmark, line and all
@@ -12242,7 +12242,7 @@ artist's path into projection, and two new lanes.
 
 ## 2026-09-17 — the server image ships the bundle tool, so save-to-file and open-a-file work on hosted tiers
 
-Found while moving Emilya's WCC export between installs.
+Found while moving Sample User B's WCC export between installs.
 
 - `GET /api/spaces/:id/bundle` and `POST /api/spaces/bundle` spawn `scripts/space-bundle.mjs`.
   `serverXR/Dockerfile` copied only `serverXR/src`, `serverXR/public` and `shared/`, so
@@ -12261,7 +12261,7 @@ Found while moving Emilya's WCC export between installs.
 - Not changed: the import route still never passes `--force`, so a `.diiii` for a space
   that already exists on the tier is refused with 409. Replacing a live space in place
   stays a CLI job (or the proposals route from `feat/space-proposals`, PR #486).
-- Emilya's newest WCC export (her fork's release `wcc-space-2026-09-17`) is on PROD since
+- Sample User B's newest WCC export (her fork's release `wcc-space-2026-09-17`) is on PROD since
   2026-09-17, put there by hand: the fixed tool copied into the running container, then
   `import --force --force-stale`. It was meant for dev first and landed on prod because a
   plain `docker compose` inside `/opt/di.iiii-dev` addresses project `dii` (prod) unless
@@ -12271,7 +12271,7 @@ Found while moving Emilya's WCC export between installs.
 
 ## 2026-09-18 — a forced space replace no longer deletes what the file does not carry
 
-Found while putting Emilya's WCC export on all three tiers.
+Found while putting Sample User B's WCC export on all three tiers.
 
 - `space-bundle.mjs import --force` used `INSERT OR REPLACE INTO spaces`; the REPLACE's delete
   cascaded to every project of the space, the space dir was removed whole, and label/owner
@@ -12415,7 +12415,7 @@ Section A (start-check, CONTRIBUTING, write-script checks) is a separate branch.
   Restore + confirm, built from the existing `ssh-project-linker` / `ssh-linker-*` classes.
   Wiki entry `space-history`.
 - **Live check** on a copy of the local tier (own ports 4610/5610): two accounts edited
-  `wcc`, History showed both, Restore removed Emilya's objects and kept the owner's.
+  `wcc`, History showed both, Restore removed Sample User B's objects and kept the owner's.
 
 ### Notice contract for the bot task (B4, di-bo side still to build)
 
@@ -12435,7 +12435,7 @@ X-DII-Signature: sha256=<hex HMAC-SHA256(secret, `${timestamp}.${rawBody}`)>   /
   "space":  { "id", "label", "slug"|null, "ownerUserId"|null },
   "actor":  { "subject", "type", "label" },
   "burst":  { "startedAt": ms, "endedAt": ms },
-  "summary": { "text": "Emilya · WCC (scene, Page) · +3 images, 1 object removed, title changed",
+  "summary": { "text": "Sample User B · WCC (scene, Page) · +3 images, 1 object removed, title changed",
                "counts": { added, removed, changed, addedKinds:{kind:n}, assetsAdded, assetsRemoved,
                            titleChanges, sceneReplaced, projectsReplaced, settings, ops },
                "scene": bool, "projects": [{ "id", "title" }] },
@@ -14867,7 +14867,7 @@ make button and by def make it muted."*
 He was on `/spaces`. Every card there is a live room in an iframe, and an
 `audio` entity autoplays at volume 0.8 the moment its document resolves — so a
 page that looks like a list of pictures was playing a room's soundtrack at him,
-with no control anywhere. Cascade Club is the room that was singing; it is the
+with no control anywhere. Venue C is the room that was singing; it is the
 only one of the 22 spaces on the local tier that holds a sound at all.
 
 The same fault made a room he actually opened unstoppable. `AudioObject` had no
@@ -14912,7 +14912,7 @@ to the work before the space router is ever reached, so the card could only ever
 land on the piece.
 
 The `wcc` SPACE is real — eleven projects, `main` plus ten artists — and it
-answers at `/wcc/main`, `/wcc/mery-petrosyan` and so on. `src/works/works.js`
+answers at `/wcc/main`, `/wcc/sample-user-b2` and so on. `src/works/works.js`
 states this two-meanings problem in its own header; nothing had acted on it.
 
 **What it cost, per tier.** On the owner's offline install `DI_PROFILE=local`
@@ -15210,7 +15210,7 @@ The `wcc-vendor` build chunk → `gsap-vendor`: it holds gsap and nothing else.
 **Two things that were simply wrong.** Three docs expanded the acronym as
 "World Creative Commons"; the exhibition is **WCC: Women Creating Change**,
 which is what every user-facing string in the product has always said.
-`vite.config.js` called `public/wcc` "the Alla Virabyan exhibition" — she is
+`vite.config.js` called `public/wcc` "the Sample User E3 exhibition" — she is
 one of the eleven artists, not the exhibition.
 
 **And the document that caused the most drift.** `docs/WCC_MERGE_PLAN.md`
@@ -15803,7 +15803,7 @@ app itself loads nothing from anywhere else; the faults were around it.
   realpath with `dereference` now; test in `updateSafety.test.js`.
 
 Still reaching out, by design or by data: `the-light-put-back`'s page loads three.js and
-Google Fonts from CDNs (a work, re-cut owed); `hosq`'s page loads Google Fonts; `/wcc` is
+Google Fonts from CDNs (a work, re-cut owed); a camp space's page loads Google Fonts; `/wcc` is
 left out of a local build on purpose.
 
 Owner's words of the day, verbatim: `docs/ai/owner-notes/2026-09-06.md`.
@@ -16140,7 +16140,7 @@ Nothing in either PR was rejected for quality. #254 is a placement question and
   the OG-card route already resolved slug-or-id — but every other `:spaceId`
   route (spaceRoutes, projectRoutes, syncRoutes, inscriptionRoutes, plus the
   inline sync-key/invite/github-link routes in `index.js`) read
-  `req.params.spaceId` as if it were always the real id. `GET /cascade-club`
+  `req.params.spaceId` as if it were always the real id. `GET /venue-c`
   (id `cascade`) 404d before the client got a chance to render the space.
 - Fix: one `router.param('spaceId', ...)` in `index.js`, registered once on
   the shared top-level router, resolves the segment to the real id for every
@@ -16583,8 +16583,8 @@ file is the record for the next `land`.
   developer`, not the deck's older "the owner / head of di.iiii, development".
 - `people.json` entries take an optional `resume` (`focus[]`, `timeline[{year, items}]`,
   `cvUrl`), rendered by a new `resumeHTML()` in `lib/room-content.mjs` as focus chips
-  plus a year-by-year `<details>` accordion; five team rooms have one (the owner, emilya,
-  syuzi, yeva, taron), condensed from each person's master CV in the studio Drive.
+  plus a year-by-year `<details>` accordion; five team rooms have one (the owner, sample-user-b,
+  sample-user-c, sample-user-e, sample-user-d), condensed from each person's master CV in the studio Drive.
 - `<details>` rather than any scripted accordion because `network-pages.test.js` fails
   any room page containing `<script>`, and every new font-size had to clear the same
   file's 12px floor.
@@ -17328,7 +17328,7 @@ manifest). Local's copy is consistent; staging's is not; the audit refuses it co
 
 ### Not part of this branch, done live on prod the same session
 
-`library` and `funding` invite links minted for Emilya (label `Emilya`, link expires
+`library` and `funding` invite links minted for Sample User B (label `Sample User B`, link expires
 2026-09-09; the access it grants is permanent). Verified in a clean browser: refused with no
 link, full page with it, still open on a later visit with `?invite=` gone. The previous pair,
 labelled "the owner", had expired on 08-26 having never been opened. Details in auto-memory
@@ -17470,11 +17470,11 @@ flying rules. Measured rather than eyeballed — the computed `::after` opacity 
 - The og card for `main` no longer reads "di.iiii — a space on di.iiii." — the platform's
   own space carries the front-door line (`ogRoutes.js`, test added).
 - `spaces/network/` is in git (it was untracked in the shared checkout). The roster's team
-  names match `/suite` (the owner, Syuzi Ginosyan). Eight people have a room:
-  the five-person team + Mery Petrosyan, Greta the owner, Shahane Harutyunyan (everyone
+  names match `/suite` (the owner, Sample User C). Eight people have a room:
+  the five-person team + Sample User B2, Greta the owner, Sample User D2 (everyone
   with a work already standing on prod). Rooms are generated from `people.json` by
-  `spaces/network/build.mjs`; ids are `network-<slug>` (ids are global; `yeva-abgaryan`
-  and `mery-petrosyan` are wcc's), addresses are `/network/<slug>`. Live on staging AND
+  `spaces/network/build.mjs`; ids are `network-<slug>` (ids are global; `sample-user-e`
+  and `sample-user-b2` are wcc's), addresses are `/network/<slug>`. Live on staging AND
   prod, walked as a visitor (roster → room → work → back; phone too).
 - Still undone: staging's `main` keeps two stale drafts the repo does not declare —
   `privacy` (July text, says studio_network, unreachable at `/main/privacy` because the
@@ -17625,7 +17625,7 @@ two-line loop would have been a standing outage.
 
 ## 2026-09-02 — The Light Put Back arrives as a space, and space:code-push turns out to be broken three ways
 
-A new work — 14 laser photographs from MOCT × MECHATRONICA (Davit Nersisyan) run
+A new work — 14 laser photographs from a club night (a photographer) run
 through a photo → threshold → vector → depth-cloud → scan → ILDA pipeline — lands on
 staging as the space `the-light-put-back`, not as repo code. `src/works/works.js`
 says a third work never joins the platform tree, and this obeys that.
@@ -17955,7 +17955,7 @@ is tracked with the portal-label bug rather than fixed here.
 Built the `map` lane: `/{space}/map/{projectId}` (the desk) and
 `/{space}/map/{projectId}/out` (the signal). A map is a project whose entities
 are other projects — a list of surfaces, each one four corners, a polygon mask
-and a source. Written for the hosq Dilijan showcase, where five children's
+and a source. Written for a day-camp showcase, where five children's
 worlds have to land on five coloured rectangles of paper taped to a container
 wall, from one projector.
 
@@ -18032,7 +18032,7 @@ was traced out of its photograph into a real mapping.
 
 **The Dilijan wall is traced.** `scripts/` has no part in this — the tracing was
 done against the photograph in the camp's own material and the result lives at
-`~/Documents/hosq-camp/dilijan-wall-mapping.json`: five surfaces named for the
+`~/Documents/sample-camp/dilijan-wall-mapping.json`: five surfaces named for the
 five kids, corners from each paper's extreme points, and a MASK per surface from
 the simplified convex hull of its blob, which is what carries the cut corners the
 papers actually have (9–13 points each). Verified by underlaying the photograph
@@ -19881,9 +19881,9 @@ The owner's shape, in his words: *"it great when you can go in studio with just 
 where you go and it run"*. And, on raw: *"raw and studio is for building so we can add layer
 layer"* — so the project is the address and the tool is a view of it.
 
-    /wcc/mery-petrosyan          the project, published        (already worked)
-    /wcc/mery-petrosyan/studio   the same project, in Studio    NEW
-    /wcc/mery-petrosyan/raw      the same project, node editor  NEW
+    /wcc/sample-user-b2          the project, published        (already worked)
+    /wcc/sample-user-b2/studio   the same project, in Studio    NEW
+    /wcc/sample-user-b2/raw      the same project, node editor  NEW
     /wcc/p/<id>/studio           the same, on the permanent form  NEW
 
 **A doorway, not an address.** The slug resolves, then the router `replace:`s the bar with
@@ -19908,7 +19908,7 @@ server-side reserved-word guard on project creation that would have turned impor
 restores into hard 400s.
 
 Verified in a browser against production data: all eight cases land correctly, and
-`/wcc/mery-petrosyan/studio` reaches the editor's **auth gate** — "Sign in to open the editor
+`/wcc/sample-user-b2/studio` reaches the editor's **auth gate** — "Sign in to open the editor
 for wcc" — not the viewer. The doorway respects the permission model rather than routing past
 it. Full suite: 269 client files pass, +10 new tests, failure set identical to baseline (12
 serverXR files that cannot import `express` in this worktree).
@@ -23110,7 +23110,7 @@ and the move into the Agent category.
 
 ## 2026-08-08 — Claude chat as a Raw node: the key store gets its consumer
 
-- The vision this serves, in the owner's words: "syuzi or emili … run the one line
+- The vision this serves, in the owner's words: "sample-user-c or emili … run the one line
   install and connect their claude to work." One-liner install (di CLI) → connect key
   (account menu, PR #105) → place an `agent` node in Raw → chat with Claude in the
   workspace. This branch builds the last two links.
@@ -23378,7 +23378,7 @@ worse than a missing one: an agent reads it and redoes finished work.
 - **"8 prod spaces still ownerless"** — they are all owned. Queried prod with
   `PROD_API_TOKEN`: `main`, `open`, `azd`, `algovrithm`, `br-id-ge`,
   `platform-recordar` → `33d8ad04-…` (the owner, GitHub account); `wcc`, `beyond-form`
-  → `f2d566f6-…` (Emilya). Matches what the user chose. The second half of that
+  → `f2d566f6-…` (Sample User B). Matches what the user chose. The second half of that
   line still stands: releasing ownership does **not** revoke the scope grant it
   created, which is deliberate — losing a space shouldn't lock you out of it.
 - **"Mesh gate INERT in prod"** — armed and verified on both tiers by a parallel
@@ -23413,8 +23413,8 @@ PR and remote branch in flight.
 
 ## Owed to people, not to code
 
-Emilya has been approached (she owns a fork, so the thread had a reason to exist).
-**Syuzanna, Taron and Yeva have not been told** their date of birth, personal
+Sample User B has been approached (she owns a fork, so the thread had a reason to exist).
+**Syuzanna, Sample User D and Sample User E have not been told** their date of birth, personal
 mobile, personal email and photograph were publicly downloadable for about seven
 weeks. They own no repo, so no cleanup task will ever surface them — they have to
 be raised deliberately or they get skipped.
@@ -23716,7 +23716,7 @@ untested behind that for a round. Check `mergeable` before reading green as gree
 
 - `docs/deck/di.ii XR studio_network .pdf` was tracked here, on `main` and `dev`, and
   downloadable from `raw.githubusercontent.com` (verified, HTTP 200). Its pages 85–89
-  are CV pages for **five named people** — the owner, Emilya, Syuzanna, Taron, Yeva —
+  are CV pages for **five named people** — the owner, Sample User B, Syuzanna, Sample User D, Sample User E —
   each carrying a **date of birth, a personal mobile number, a personal email address
   and a photograph**. Found while reading the deck to identify a di.iiii admin account
   nobody had written down.
@@ -24679,7 +24679,7 @@ stuck, work next" — unstick the queue, then take the deferred strategic items.
 - **PR #30 — `open-pr` red-X fixed**: the fork-side auto-PR template also ran
   upstream where `UPSTREAM_PR_TOKEN` doesn't exist. Job-level repo guard (mirrored in
   `docs/templates/fork-auto-pr.yml`); verified skipped on its own push. Known-fixes row.
-- Triaged PR #24 (fork `work/session`): zero code — playwright logs + `public/taron/`
+- Triaged PR #24 (fork `work/session`): zero code — playwright logs + `public/sample-user-d/`
   assets; left alone as someone's live WIP. Restored stray `spaces/wcc/scene.json`
   working-tree deletion.
 
@@ -24908,7 +24908,7 @@ preview WIP found in the tree, per the owner's ask ("preview of spaces which has
 
 - Ran a full audit of `dev` (lint, build, full vitest suite, server-contracts, schema-sync, three-vendor, docs:ai:check — all pass) plus a live manual walkthrough (Studio, WCC, asset upload, SpaceSyncPanel, live staging dry-run sync). Full findings in `docs/ai/audit-2026-06-22.md`. `scripts/e2e-smoke.mjs`'s 16 failures were root-caused to the script itself (stale `default-scene-test` fixture ID, stale Studio tab selectors, Beta's by-design empty-canvas-until-Node-0 behavior) — not app bugs; script still needs updating, not done this session.
 - **Real bug found + fixed:** landing page sections below the hero (`What is di.iiii?`, `How to use di.iiii`, `Made for everyone`, etc.) rendered with only their eyebrow label visible — body text/cards were invisible because `GridFloorBackground`'s `position: fixed; z-index: 0` canvas spans the whole scrollable page and paints over non-positioned static section content. Fixed by giving `.lp-section` `position: relative; z-index: 1; background: var(--di-black)`, matching the pattern already used on `.lp-hero-inner`. See `docs/ai/known-fixes.md`.
-- **Copy fix:** landing page credit lines referenced "Hayfilm Studio," which doesn't appear anywhere in the project's own identity deck (`docs/deck/di.ii XR studio_network.pdf` — real identity is "di.i — XR studio_network", site `thedi.studio`). Changed `src/landing/LandingPage.jsx`'s Ready-section line to "Armenia · Web XR · thedi.studio" and the footer note to "Open source · Web XR · thedi.studio".
+- **Copy fix:** landing page credit lines referenced a venue's studio name, which doesn't appear anywhere in the project's own identity deck (`docs/deck/di.ii XR studio_network.pdf` — real identity is "di.i — XR studio_network", site `thedi.studio`). Changed `src/landing/LandingPage.jsx`'s Ready-section line to "Armenia · Web XR · thedi.studio" and the footer note to "Open source · Web XR · thedi.studio".
 - OAuth round-trip remains unverified in this dev environment (still an open item from prior sessions — user completed a real login but the session check method used couldn't confirm it from this side).
 - Set up a personal (outside-repo) dev-browser launcher at `~/bin/di-dev-browser` — isolated flatpak Chromium profile for testing, `--wipe` flag to reset. Not part of the repo.
 

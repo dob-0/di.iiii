@@ -35,8 +35,8 @@ is in the "mess found" column. Numbers are project counts: local / dev / live.
 | algovrithm | 0 | 0 | 0 | same | empty on all three by design (the room is code in `src/algoVrithm/`) | keep as is |
 | atlas (private) | 2 | 2 | 1 | same | live lacks `links` (1.2 MB page) | keep as is; live is owner decides |
 | azd | 1 | 1 | 1 | both changed | local page differs by 74 characters; dev and live agree with each other; local is not permanent | pull dev→local after a look |
-| beyond-form | 1 | 1 | 1 | same | on live, owned by Emilya's account | keep as is |
-| br-id-ge | 74 | 74 | 4 | both changed | `landing`, `newww`, `br-id-ge-field`: three different versions, dev newest (v99/v148/v86, 09-16); `n2-hub` newer on local (v4 09-10 vs v1 09-01); 70 projects not on live; 5 same-title entries (`n2-hayfilm` to `-5`, `n2-algovrithm`/`-2`, `n2-calling-back-nature`/`-2`, `n2-objects-and-meanings`/`-2`); `newww` points at 3 videos from a project that exists nowhere (`br-id-ge-teaser-2026-v1`) | pull the 3 pages dev→local; push `n2-hub` local→dev after review |
+| beyond-form | 1 | 1 | 1 | same | on live, owned by Sample User B's account | keep as is |
+| br-id-ge | 74 | 74 | 4 | both changed | `landing`, `newww`, `br-id-ge-field`: three different versions, dev newest (v99/v148/v86, 09-16); `n2-hub` newer on local (v4 09-10 vs v1 09-01); 70 projects not on live; 5 same-title entries (`n2-sample-venue` to `-5`, `n2-algovrithm`/`-2`, `n2-calling-back-nature`/`-2`, `n2-objects-and-meanings`/`-2`); `newww` points at 3 videos from a project that exists nowhere (`br-id-ge-teaser-2026-v1`) | pull the 3 pages dev→local; push `n2-hub` local→dev after review |
 | cascade | 1 | 1 | 1 | same | pictures re-addressed only; **not permanent on all 3 copies** (live has about 24 days left); local marks the published `club` as *archived* | keep; owner decides (set permanent) |
 | decisions (private) | 1 | 1 | 1 | same | — | keep as is |
 | di-i-the-studio (private) | 0 | — | — | one tier only | empty shell, created 09-10 | delete candidate |
@@ -44,10 +44,10 @@ is in the "mess found" column. Numbers are project counts: local / dev / live.
 | di-laser (private) | 1 | 1 | — | both changed | dev v1 is 1,291 characters longer than local v12, both 09-15; local has no published project, dev publishes `di-laser` | owner decides |
 | dilijan | 23 | 23 | 19 | same | live is missing `camp`, `console`, `desk`, `elevation`; 12 pages differ on live (`tsaghkanots` is 20.6k on live vs 7.3k on dev) | keep as is; live is owner decides |
 | drum-rhythms | — | 2 | — | one tier only | dev only, public, not permanent (09-11) | pull dev→local |
-| emily | 4 | — | — | one tier only | Emilya's WCC landing v1/v2/v3 plus a demo room, rebuilt here 09-10 01:00–01:09; 3 of 4 archived | owner decides (see Emilya's footprint) |
+| emily | 4 | — | — | one tier only | Sample User B's WCC landing v1/v2/v3 plus a demo room, rebuilt here 09-10 01:00–01:09; 3 of 4 archived | owner decides (see Sample User B's footprint) |
 | festival-test (private) | 1 | 1 | — | same | test space (`lights-test`, 6 entities) | archive candidate |
 | funding (private) | 2 | 2 | 1 | same | same content, but local publishes `funding-board-v2` while dev and live publish `funding-board` (local marked it archived) | owner decides which board is the front |
-| hosq (private) | 4 | 4 | — | same | local not permanent | keep as is |
+| camp (private) | 4 | 4 | — | same | local not permanent | keep as is |
 | kids | 1 | — | — | one tier only | one project, "360 Cinema (Emily, 1 Aug)"; **all 8 of its videos return 404** | owner decides |
 | lab (private) | 3 | — | — | one tier only | 3 VJ sketches 09-14; 1 more in the trash | archive candidate |
 | library (private) | 1 | 2 | 1 | newer on dev | `di-library` on dev is v13 09-10 (868k); local equals live (452k); `di-multimedia` is on dev only; **on live, all 51 PDFs in the library return 404** | pull dev→local |
@@ -62,8 +62,8 @@ is in the "mess found" column. Numbers are project counts: local / dev / live.
 | the-light-put-back | 1 | 1 | 1 | both changed | dev and live agree; local v15 differs (same page length); **not permanent on all 3** (live has about 24 days left) | owner decides (set permanent; look at local's v15) |
 | the-model-arena (private) | 1 | 1 | — | same | — | keep as is |
 | the-system (private) | 1 | — | — | one tier only | one page, 09-10 | owner decides |
-| wcc | 15 | 11 | 11 | local ahead | local has 4 extra *archived* copies; `main` and `jeny-gevorgyan`: local and dev are the same, **live is newer (08-21), Emilya's white variant**. Local's `main-prod-white-variant` has the same 20 entities as live `main` | owner decides |
-| what-we-have (private) | 5 | 5 | — | both changed | `map` newer on local (v53, 6 nodes vs 0); `r-di-led-panel` newer on dev (09-16, 1.57 MB vs 1.04 MB); `loose-files` differs; `names` on local only; `suite-sketch` in local's trash, live on dev | owner decides |
+| wcc | 15 | 11 | 11 | local ahead | local has 4 extra *archived* copies; `main` and `sample-user-c3`: local and dev are the same, **live is newer (08-21), Sample User B's white variant**. Local's `main-prod-white-variant` has the same 20 entities as live `main` | owner decides |
+| what-we-have (private) | 5 | 5 | — | both changed | `map` newer on local (v53, 6 nodes vs 0); `test-pi-led-panel` newer on dev (09-16, 1.57 MB vs 1.04 MB); `loose-files` differs; `names` on local only; `suite-sketch` in local's trash, live on dev | owner decides |
 
 Hidden from every list: guest and account sandboxes. There is 1 on local
 (`sandbox-d5e851f9d8284645`, 07-18), 6 on dev and 3 on live. The API gives only
@@ -94,8 +94,8 @@ Nothing below has been done. Each item is a choice, and the evidence is attached
    cleanup to live is a production write.
 3. **Which WCC `main` is the real one?** live `wcc/main` is v1982 (08-21), authored on
    live, and matches local's archived `wcc/main-prod-white-variant` entity for entity.
-   dev and local `wcc/main` are v1937 (08-06). `wcc/jeny-gevorgyan` is the same story
-   (live v187, 08-21). You said "take and keep" for Emilya's WCC work. Nobody has
+   dev and local `wcc/main` are v1937 (08-06). `wcc/sample-user-c3` is the same story
+   (live v187, 08-21). You said "take and keep" for Sample User B's WCC work. Nobody has
    decided which version that means.
 4. **Open Space.** `open-jam` is three different versions:
    - local: v1606, 26 entities
@@ -162,19 +162,19 @@ Local → dev, only after you've looked (these would be dev writes):
 
 **Don't use `tier-sync --changed` yet.** The baseline needs rebuilding first.
 
-## Emilya's footprint
+## Sample User B's footprint
 
 | where | what | local | dev | live |
 |---|---|---|---|---|
-| account | `emilyanikoghosyan`, admin, scope `wcc`, `beyond-form` | `emilya`, editor, scope `main` | none of 3 users | yes |
+| account | `emilyanikoghosyan`, admin, scope `wcc`, `beyond-form` | `sample-user-b`, editor, scope `main` | none of 3 users | yes |
 | `wcc` space | owner on live (`ownerUserId f2d566f6…`) | owner null | owner null | owner = her |
 | `wcc/main` | the white variant | v1937 (08-06) | v1937 | **v1982 08-21, hers, differs** |
-| `wcc/jeny-gevorgyan` | artist room | = dev | v170 | **v187 08-21, differs** |
+| `wcc/sample-user-c3` | artist room | = dev | v170 | **v187 08-21, differs** |
 | `beyond-form/open-call` | owner on live | same | same | same |
 | `emily` space | WCC landing v1/v2/v3 plus a demo room (09-10) | 4 projects | — | — |
 | `kids/360-cinema-…-emily-1-aug-2026` | 71 entities, 8 videos, all 8 return 404 | yes | — | — |
 | `wcc/emily-v2-arc-of-panels` (archived), `wcc/emily-v1-framed-entry` (in local's trash) | lost drafts | yes | — | — |
-| `network/network-emilya-nikoghosyan` | her CV room | v25 | v15 | v5, identical on all 3 |
+| `network/network-sample-user-b` | her CV room | v25 | v15 | v5, identical on all 3 |
 
 `algovrithm` (her space from the fork) is an empty space on all three copies. That is
 correct, because the room is code. The two `br-id-ge/n2-algovrithm*` entries are

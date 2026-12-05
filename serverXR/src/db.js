@@ -69,7 +69,7 @@ const SCHEMA = `
 
   -- Ops that claimed a version their project never reached: rows in
   -- project_ops above projects.document_version. Two servers on one data
-  -- folder (2026-10-02, aylmo) left a project at document_version 809 with ops
+  -- folder (2026-10-02, main-desk) left a project at document_version 809 with ops
   -- 805-819, and every later write at 810 failed the UNIQUE index with a 500,
   -- forever. projectStore.js quarantineOrphanOps moves such rows here, with
   -- the reason and the version the project actually stood at, instead of

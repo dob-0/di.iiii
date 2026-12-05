@@ -63,7 +63,7 @@ describe('the kit catalogue — which tools', () => {
 
     it('never counts our progress or names a tier, branch or machine in a sentence a person reads', () => {
         for (const tool of KIT_TOOLS) {
-            expect(tool.line).not.toMatch(/\d+ of \d+|coming soon|not yet|dev tier|dev\.diiii|aylmo|branch/i)
+            expect(tool.line).not.toMatch(/\d+ of \d+|coming soon|not yet|dev tier|dev\.diiii|main-desk|branch/i)
         }
     })
 })

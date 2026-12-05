@@ -27,13 +27,13 @@ const NOBROWSER = /no browser/
 describe('light_page_check: host refusal and usage', () => {
   it('rule (a): diiii.localhost and any *.diiii.localhost that is not a -test copy are refused', () => {
     const h = fakeHome('4999')
-    for (const u of ['http://diiii.localhost/light/#touch', 'https://DIIII.localhost/light/', 'http://diiii.localhost:9/light/', 'http://dev.diiii.localhost/light/', 'http://reika.diiii.localhost:4123/light/', 'http://a.b-test.diiii.localhost/light/']) {
+    for (const u of ['http://diiii.localhost/light/#touch', 'https://DIIII.localhost/light/', 'http://diiii.localhost:9/light/', 'http://dev.diiii.localhost/light/', 'http://sample-night.diiii.localhost:4123/light/', 'http://a.b-test.diiii.localhost/light/']) {
       const r = hostCheck(u, h)
       expect(r.ok, u).toBe(false)
       expect(r.reason, u).toMatch(/live desk or not a <name>-test\.diiii\.localhost/)
     }
-    expect(hostCheck('http://reika-test.diiii.localhost/light/', h).ok).toBe(true)
-    expect(hostCheck('http://reika-test.diiii.localhost:4123/light/', h).ok).toBe(true)
+    expect(hostCheck('http://sample-night-test.diiii.localhost/light/', h).ok).toBe(true)
+    expect(hostCheck('http://sample-night-test.diiii.localhost:4123/light/', h).ok).toBe(true)
   })
   it('rule (b): a loopback host with no explicit port, or port 80 or 443, is refused', () => {
     const h = fakeHome('4999')

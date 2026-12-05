@@ -448,10 +448,10 @@ describe('the chase', () => {
     })
 })
 
-// 2026-10-09, aylmo: dev.diiii.xyz moved house and Cloudflare answered every
+// 2026-10-09, main-desk: dev.diiii.xyz moved house and Cloudflare answered every
 // request for it with 530, for hours. The chase went on asking about every file
 // of every project, again and again: 1,400 "could not be carried" lines and
-// 5,100 GETs on this install's own file routes a minute, di-server at 94 % CPU,
+// 5,100 GETs on this install's own file routes a minute, di-server.service at 94 % CPU,
 // and not one of those asks could have succeeded. An outage is one fact about
 // the other machine, not one per file: said once, waited out as one, asked
 // about once per wait, and ended the moment the other side answers again.
@@ -487,7 +487,7 @@ describe('when the other di.iiii stops answering', () => {
         return world
     }
 
-    // No backoffMs, retryFailedAfterMs or reconcileEveryMs: the numbers that ran on aylmo.
+    // No backoffMs, retryFailedAfterMs or reconcileEveryMs: the numbers that ran on main-desk.
     const start = async (world, lines) => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
         tmpDir = await mkdtemp(path.join(os.tmpdir(), 'dii-chase-down-'))
@@ -594,7 +594,7 @@ describe('when the other di.iiii stops answering', () => {
     })
 })
 
-// A file NEITHER machine holds (DSC-2, aylmo 2026-10-26): two checkpoint projects
+// A file NEITHER machine holds (DSC-2, main-desk 2026-10-26): two checkpoint projects
 // named 28 files no disk had, and every round of tries that ran out said a line in
 // the log again (56 lines per 10 min). It is still asked about on the same clock;
 // only what is said changes: one line when it starts, one when it ends.

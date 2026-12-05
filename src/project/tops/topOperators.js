@@ -133,7 +133,7 @@ void main() {
     vec3 before = texture2D(history, uv).rgb;
     // Take away what changed EVERYWHERE — a webcam re-exposing, or the
     // projector's own light filling the room it films. Without it, every
-    // exposure step lit most of the wall at asuz.
+    // exposure step lit most of the wall at team-laptop.
     float s = p_compensate > 0.5 ? shift : 0.0;
     vec3 d = p_colour > 0.5 ? abs(now - before - vec3(s)) : vec3(abs(luma(now) - luma(before) - s));
     gl_FragColor = vec4(d, 1.0);
@@ -238,7 +238,7 @@ void main() {
 }`
     },
 
-    // --- the Platina look wave (2026-11-10): the screen effects the artist's
+    // --- the Venue B look wave (2026-11-10): the screen effects the artist's
     // reference clips need that Level / Tint / Blur / Edge / Feedback / Reframe
     // cannot make. Recipes: PROGRESS.md (the feat-deck-ref-effects entry).
     // The picture pipeline carries no alpha (8-bit RGB, opaque canvas), so

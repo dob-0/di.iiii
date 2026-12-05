@@ -91,7 +91,7 @@ Objects meant to feel interactive should be placed 1.5–3 m from the user's ini
 
 **Zone design (gallery/exhibition pattern):**
 - Zone radius 10 m (ZONE_LABEL_DIST = 10): correct for intimate solo exhibition. A 10 m radius means you can see artwork from the zone edge without walking to center. 16 m was too large — felt like an empty warehouse, not a gallery room.
-- Zone detection distance (same as radius): entering within 10 m triggers the "you are in Alla Virabyan's space" label — this is the right trigger distance for contextual UI.
+- Zone detection distance (same as radius): entering within 10 m triggers the "you are in Sample User E3's space" label — this is the right trigger distance for contextual UI.
 
 ### Locomotion Architecture — di.iiii Specific
 

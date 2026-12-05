@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { splitSelectionOps } from './localSelection.js'
 
-// Selection is the viewer's own, not the project's (NOPA audit F4, 2026-10-02):
+// Selection is the viewer's own, not the project's (Nodes audit F4, 2026-10-02):
 // a plain click on a card used to POST setWorkspaceState {selectedNodeId} to
 // the shared op log and bump documentVersion for every viewer.
 describe('splitSelectionOps', () => {

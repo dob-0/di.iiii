@@ -244,15 +244,15 @@ describe('expandDeck', () => {
         let deck = setClip(createDeck(), 0, 3, assetClip('dusk', { speed: 2, mode: '1', in: 0.1, out: 0.9 }))
         deck = setOpacity(setBlend(trigger(deck, 0, 3), 0, 2), 0, 0.5)
         deck = setMaster(deck, 0.8)
-        const out = expandDeck(deckNode(deck, { machine: 'asuz' }))
+        const out = expandDeck(deckNode(deck, { machine: 'team-laptop' }))
         const byId = Object.fromEntries(out.nodes.map((node) => [node.id, node]))
         expect(byId[clipNodeId('deck', 0)]).toEqual({
             id: 'deck::L0::clip',
             type: 'top.clip',
-            values: { machine: 'asuz', asset: 'dusk', speed: 2, mode: '1', in: 0.1, out: 0.9, trigger: 1, playing: true }
+            values: { machine: 'team-laptop', asset: 'dusk', speed: 2, mode: '1', in: 0.1, out: 0.9, trigger: 1, playing: true }
         })
-        expect(byId['deck::L0::blend']).toEqual({ id: 'deck::L0::blend', type: 'top.blend', values: { machine: 'asuz', mode: '2', mix: 0.5 } })
-        expect(byId['deck::master'].values).toMatchObject({ opacity: 0.8, machine: 'asuz' })
+        expect(byId['deck::L0::blend']).toEqual({ id: 'deck::L0::blend', type: 'top.blend', values: { machine: 'team-laptop', mode: '2', mix: 0.5 } })
+        expect(byId['deck::master'].values).toMatchObject({ opacity: 0.8, machine: 'team-laptop' })
         expect(out.wires).toEqual([
             { from: 'deck::L0::clip', to: 'deck::L0::blend', port: 'b' },
             { from: 'deck::L0::blend', to: 'deck::master', port: 'a' }

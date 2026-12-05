@@ -28,4 +28,4 @@ with one camera opened once per page. Plus one command that launches the stage a
 2. Picture Out or VJ Deck: choose **VJ Deck — <name>**.
 3. Open the stage page (or run the launch below); Perform changes show on the wall within a fraction of a second.
 4. An empty deck is black, not an error.
-5. Launch: `scripts/show/stage-open.sh --space platina --project platina-screen --stage-ws 2 --tool-ws 1 --base <url>` (`--dry-run` first, `--help`).
+5. Launch: `scripts/show/stage-open.sh --space venue-b --project venue-b-screen --stage-ws 2 --tool-ws 1 --base <url>` (`--dry-run` first, `--help`).

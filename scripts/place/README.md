@@ -171,8 +171,8 @@ switch on: step 1 (`frames.mjs`) looks inside each file and cuts every sphere in
 
 ```bash
 # export from Insta360 Studio first: Export, MP4 / JPG, "Panoramic" (not Reframe), highest resolution
-node scripts/place/place.mjs --from /mnt/data/footage/hayfilm-walk --name hayfilm --scale-edge 24   # phone + 360 mixed
-node scripts/place/place.mjs --from-space hayfilm --name hayfilm --scale-edge 24                    # a space's own footage
+node scripts/place/place.mjs --from /mnt/data/footage/sample-venue-walk --name sample-venue --scale-edge 24   # phone + 360 mixed
+node scripts/place/place.mjs --from-space sample-venue --name sample-venue --scale-edge 24                    # a space's own footage
 node scripts/place/frames.mjs --from <folder> --work <work> --views 8 --pano-fov 90 --mask-sector 180:50   # step 1 alone
 ```
 
@@ -345,7 +345,7 @@ node scripts/rigbuild/swap-hall.mjs --api <local api> --project moxir-hall-minim
 # a room already built: swap-hall.mjs on it too, then realism.mjs (the night copy is made from the model) and work-light.mjs
 ```
 
-On PONYO `moxir-hall-minimal` (archived) holds the corrected model since 2026-10-02, so `--hall-from moxir-hall-minimal` gives the corrected hall. `moxir-hall` and Gevorg's other projects still hold the old one.
+On SHOW-LAPTOP `moxir-hall-minimal` (archived) holds the corrected model since 2026-10-02, so `--hall-from moxir-hall-minimal` gives the corrected hall. `moxir-hall` and Alex's other projects still hold the old one.
 
 ### The zones the owner marked (2026-09-28)
 
@@ -403,9 +403,9 @@ MOXIR (37 photos):
 | what | found |
 | --- | --- |
 | iPhone 14 Pro Max, 000–015, 2026-08-24 16:39–17:03 (+04:00) | GPS on all 16; 24 mm-eq (fx 2688 px on 4032) and 77 mm-eq (fx 8624 px); no compass heading, no horizontal-error tag |
-| Galaxy S24, 017–025, 036–038, 2026-09-17 18:03–18:05 | no GPS; 13 mm-eq ultra-wide, 1:1 crop → fx 1498 px on 2992 (EXIF f 2.2 mm / 1.4 µm pixels gives 1571; 5 % apart) |
-| 027–035 (1280 × 720) | EXIF stripped — Telegram "photo" compression. Photo 032's fitted f (555 px) is 15 % longer than an S24 ultra-wide 16:9 frame would have (481 px); unproven which camera took it |
-| videos 016 (.MOV, 1280 × 720, re-encoded 2026-09-01) and 026 (S24, 2026-09-17 14:03Z) | no location atom, no ©xyz |
+| phone, 017–025, 036–038, 2026-09-17 18:03–18:05 | no GPS; 13 mm-eq ultra-wide, 1:1 crop → fx 1498 px on 2992 (EXIF f 2.2 mm / 1.4 µm pixels gives 1571; 5 % apart) |
+| 027–035 (1280 × 720) | EXIF stripped — Telegram "photo" compression. Photo 032's fitted f (555 px) is 15 % longer than a phone ultra-wide 16:9 frame would have (481 px); unproven which camera took it |
+| videos 016 (.MOV, 1280 × 720, re-encoded 2026-09-01) and 026 (phone, 2026-09-17 14:03Z) | no location atom, no ©xyz |
 | GPS spread (15 fixes; 013 dropped: quantised to 4 decimals, 220 m off) | hall x −9.8…30.7, z 0.1…74.2: the crane shots land 13–25 m NW of where the crane stands, some outside the building; altitude 1662.8–1667.1 m and INVERTED (crane shots lowest) — useless indoors under a steel roof |
 | VGGT ↔ GPS registration | scale 0.92 of the assumed 30.8 m/unit, axis bearing 154.5° (leave-one-out 148.5–163.1°) vs the satellite's 144°, rms 15.9 m: consistent with the satellite within the GPS's indoor error, and no better than it |
 | **sun check (photo 004, 17:00:23, az 257.9°, el 30.5°)** | light falls toward hall −x (NE): 1.55 m across and 0.69 m toward the far end per metre of drop. Through the SW-span lantern's SW glazing (x 30, sill 13.55–14.05 m) the lit band's SW edge lands at x 8.2–8.9; measured on the floor in 004 (EXIF f, horizon from the runway girders, the centred far gate): x 7.8–8.3. Flipped (+x = NE) it would lie at x ≈ −8. **Orientation confirmed; axis 144° good to about ±6°** (0.16 m of edge per degree, ±1 m measured) |
@@ -648,7 +648,7 @@ a **budget** of 8 lamps also lights the room; the rest are `beam.only`
 (`components.beam.only`, see `src/objectComponents/spotBeam.js`,
 `beamCastsLight`). Shadows are off by default. The budget lives in the rig file.
 
-**On a server older than `beam.only`** (the installed 0.4.16 on aylmo drops the
+**On a server older than `beam.only`** (the installed 0.4.16 on main-desk drops the
 field) `rig.mjs --beams auto` finds out with a probe lamp and **bakes** the
 beam-only lamps into one mesh (`beams-glb.mjs`: all cones, one draw call, the
 lamp's colour and the fade in vertex colours, unlit). That is a named
@@ -681,7 +681,7 @@ Earlier, headless on SwiftShader (software): hall alone 7.6 fps, 90 real lights
 to compile ("texture image units count exceeds MAX_TEXTURE_IMAGE_UNITS(32)").
 Hence `SHADOW_SAFE_REAL_LIGHTS = 12` in `rig-lib.mjs`, and a read-back after
 every write that switches shadows off past it. **Do not run the hall on
-SwiftShader again**: those runs drove aylmo's CPU to 100 °C. `rig-look.mjs`
+SwiftShader again**: those runs drove main-desk's CPU to 100 °C. `rig-look.mjs`
 now refuses without `--gpu`, opens one browser per view and waits for the CPU
 package to be under 88 °C before each.
 
@@ -698,7 +698,7 @@ package to be under 88 °C before each.
   lives unpacked at `~/tools/meshroom/current` (or wherever `PLACE_MESHROOM`
   points); it carries its own CUDA libraries and needs only the NVIDIA driver.
   Nothing is uploaded and nothing is rented — the offline route for a venue
-  with power and no internet. On aylmo's 8 GB card the depth-map step is the
+  with power and no internet. On main-desk's 8 GB card the depth-map step is the
   tight one, so the frames are shrunk to `--max-width` exactly as for Colab;
   a hall at that size took the L4 25 minutes, expect longer here. The log is
   `<work>/meshroom.log`, the project `<work>/project.mg` (opens in the

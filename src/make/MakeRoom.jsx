@@ -48,7 +48,7 @@ const boundsSignature = (bounds) => (
 // middle of it is a text object reading `TEAM 3` — the project id, set in
 // letters a metre high, at the moment somebody made five rooms in a row before
 // there were five children to put in them. The projects have been named since:
-// `ԳՈՌ · Gor`. The label has not.
+// `ԱՆՈՒՆ · Name`. The label has not.
 //
 // So the label is drawn with the name the project actually has, in the copy
 // handed to the viewport and nowhere else. The rule is deliberately narrow — it

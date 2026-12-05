@@ -3,7 +3,7 @@
 // app.js builds its MIDI targets and its APC40 preset from these, midiCues.test.js holds them.
 //
 // Why: a show runs from the cue list (looks + cues), and the MIDI page could only reach the
-// old 16 scene pads. The Reika night (Hayfilm, 2026-11-27) plays from an APC40 mkII next to the
+// old 16 scene pads. A club night (2026-11-27) played from an APC40 mkII next to the
 // desk: the 5 x 8 grid plays the desk's LOOKS, 40 a page (lookAt below); the cue transport is one
 // button each, and the cue:<i> pads stay learnable targets.
 //

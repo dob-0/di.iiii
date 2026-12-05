@@ -49,7 +49,7 @@ Request and response are both a Hello. The response adds `agreed`.
   "rig": 1,
   "kind": "hello",
   "release": "0.5.0",
-  "machine": { "id": "5b0c…", "name": "asuz" },
+  "machine": { "id": "5b0c…", "name": "team-laptop" },
   "part": "stage",
   "room": null,
   "http": { "port": 4000, "base": "/serverXR" },
@@ -75,7 +75,7 @@ chars. Everything else has a default: `release` "unknown", `part` "studio",
   "rig": 1,
   "kind": "card",
   "release": "0.5.0",
-  "machine": { "id": "…", "name": "asuz" },
+  "machine": { "id": "…", "name": "team-laptop" },
   "part": "stage",
   "partReason": "2 cores, 3.7 GB, a screen connected",
   "mode": "jam",
@@ -108,7 +108,7 @@ exists; `caller` is `null`.
 
 ```json
 { "rig": 1, "kind": "cue", "id": "<uuid>", "name": "ping", "args": {},
-  "from": { "id": "…", "name": "aylmo" }, "sentAt": 1789560000000 }
+  "from": { "id": "…", "name": "main-desk" }, "sentAt": 1789560000000 }
 ```
 
 Response: `{ "rig": 1, "accepted": true, "result": … }` or
@@ -261,7 +261,7 @@ registerRigEvents(app, sinks)   // GET /api/rig/events : SSE of blackout / reloa
 - Commit your own paths only (`git add <paths>`, never `-A`). **Do not push.**
   Don't touch `CURRENT.md`, `PROGRESS.md`, or `docs/ai/sessions/`; the lead
   lands it.
-- No Playwright and no headless GPU browsers (a GPU crash hard-reset aylmo on
+- No Playwright and no headless GPU browsers (a GPU crash hard-reset main-desk on
   2026-09-14).
 - Report: files, test output, and anything in this contract that was wrong.
 
@@ -298,10 +298,10 @@ registerRigEvents(app, sinks)   // GET /api/rig/events : SSE of blackout / reloa
 9. **Grid tools**: `conformance.mjs --room R` speaks from that room; a `card`
    fixture is only parsed, never posted.
 
-Verified on real machines 2026-09-16: aylmo (release 0.4.0 checkout) and asuz
+Verified on real machines 2026-09-16: main-desk (release 0.4.0 checkout) and team-laptop
 (`0.5.0-rig.1`) in room `rigtest` with a key found each other by discovery,
 both ways. Conformance passed 17/17 against each. `compat-grid --refs HEAD,HEAD`
-went green. An unsigned cue got 403. A signed blackout from aylmo turned asuz's
+went green. An unsigned cue got 403. A signed blackout from main-desk turned team-laptop's
 projector output from a white test page (mean 253) to black (0) and back.
 
 ### 2026-09-24: visibility, the private beacon (additive only; nothing frozen changed)
@@ -325,7 +325,7 @@ and nothing said so.
    every 5 s. It carries **no top-level `id`**, deliberately: a 0.4.x reader
    never looked at `t` and would have filed any packet with an `id` as a
    member and dialled it; without one it counts it malformed (§4 rule 6).
-   Verified 2026-09-24 against aylmo and win on 0.4.16-connect.4: neither
+   Verified 2026-09-24 against main-desk and win on 0.4.16-connect.4: neither
    listed the beaconing copy. Unsigned (it asks nothing of the receiver, and a
    private copy need not hold the room key); heard across rooms.
 4. **`t` is read.** A packet whose `t` is neither absent, `here` nor `private`

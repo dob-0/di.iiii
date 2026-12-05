@@ -2,7 +2,7 @@
 //
 // Displays as data, tested where they are decided.
 //
-// The Linux fixture is REAL: `xrandr --query` captured on aylmo on
+// The Linux fixture is REAL: `xrandr --query` captured on main-desk on
 // 2026-09-20 (one 2560×1440 panel, eight disconnected outputs). The Windows
 // and macOS samples are plausible captures of the exact commands
 // `probeCommands` returns — written from the tools' documented output shapes,
@@ -21,7 +21,7 @@ import {
 } from './stageDisplays.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const XRANDR_AYLMO = fs.readFileSync(path.join(HERE, 'fixtures', 'xrandr-aylmo-2026-09-20.txt'), 'utf8')
+const XRANDR_AYLMO = fs.readFileSync(path.join(HERE, 'fixtures', 'xrandr-main-desk-2026-09-20.txt'), 'utf8')
 
 const XRANDR_TWO = [
     'Screen 0: minimum 320 x 200, current 3840 x 1440, maximum 16384 x 16384',
@@ -271,7 +271,7 @@ describe('did the window land where it was sent', () => {
 })
 
 describe('the units Chromium places windows in', () => {
-    // Measured on aylmo, 2026-09-21: a 2560×1440 panel at Xft.dpi 144
+    // Measured on main-desk, 2026-09-21: a 2560×1440 panel at Xft.dpi 144
     // (×1.5) — Chromium reported the fullscreen kiosk as 1707×960 at 0,0,
     // and a window launched with --window-size=800,600 came back 800×600.
     const panel = { x: 0, y: 0, width: 2560, height: 1440 }

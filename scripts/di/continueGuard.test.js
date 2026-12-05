@@ -14,16 +14,16 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 
 describe('stemOf / sameStem', () => {
     it('strips -3d, -test, -vN, -N, -copy and dates from the end', () => {
-        expect(stemOf('cinema-house-3d')).toBe('cinema-house')
+        expect(stemOf('sample-hall-3d')).toBe('sample-hall')
         expect(stemOf('Hall Test 2026-11-01')).toBe('hall')
         expect(stemOf('moxir-v2')).toBe('moxir')
         expect(stemOf('newcomer-2')).toBe('newcomer')
         expect(stemOf('show-copy-3d')).toBe('show')
     })
     it('matches one place under its decorations, and not unrelated names', () => {
-        expect(sameStem('cinema-house', 'cinema-house-3d')).toBe(true)
-        expect(sameStem('Cinema House', 'cinema-house-v2')).toBe(true)
-        expect(sameStem('moxir', 'dilijan')).toBe(false)
+        expect(sameStem('sample-hall', 'sample-hall-3d')).toBe(true)
+        expect(sameStem('Sample Hall', 'sample-hall-v2')).toBe(true)
+        expect(sameStem('moxir', 'camp')).toBe(false)
         expect(sameStem('v2', 'v3')).toBe(false)
     })
     it('allows one typo only in long stems', () => {
@@ -44,11 +44,11 @@ describe('createSpace (di new)', () => {
     const reply = (status, json) => async () => ({ status, ok: status < 400, json: async () => json })
     it('turns space_exists_similar into the continue line and never creates', async () => {
         const out = await createSpace({
-            base: 'http://x', label: 'cinema-house-3d',
-            fetchImpl: reply(409, { error: 'space_exists_similar', existing: 'cinema-house', label: 'Cinema House' })
+            base: 'http://x', label: 'sample-hall-3d',
+            fetchImpl: reply(409, { error: 'space_exists_similar', existing: 'sample-hall', label: 'Sample Hall' })
         })
         expect(out.status).toBe('continue')
-        expect(out.message).toBe('continue: cinema-house (Cinema House) — use it; to add this work as a project: di move PROJECT --to <space>')
+        expect(out.message).toBe('continue: sample-hall (Sample Hall) — use it; to add this work as a project: di move PROJECT --to <space>')
         expect(EXIT_CONTINUE).toBe(2)
     })
     it('sends newAnyway only with a written reason', async () => {
@@ -83,7 +83,7 @@ describe('the packed layout (<version>/cli beside <version>/shared)', () => {
     }
     const load = (root) => spawnSync(process.execPath, ['--input-type=module', '-e',
         `import(${JSON.stringify(pathToFileURL(path.join(root, 'cli', 'continueGuard.mjs')).href)})`
-        + '.then((m) => console.log(JSON.stringify([m.sameStem("cinema-house", "cinema-house-3d"), m.sameStem("moxir", "dilijan")])))'],
+        + '.then((m) => console.log(JSON.stringify([m.sameStem("sample-hall", "sample-hall-3d"), m.sameStem("moxir", "camp")])))'],
     { encoding: 'utf8' })
 
     it('finds shared/continueStem.cjs one level up, and applies the same rule', () => {

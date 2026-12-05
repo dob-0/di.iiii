@@ -12,7 +12,7 @@ import MapSourceView, { resolveMapSourceRef } from './MapSourceView.jsx'
 import { applyProjectOps, defaultMappingSurface, normalizeMappingSurface } from '../shared/projectSchema.js'
 
 const surfaceOf = (source, patch = {}) => normalizeMappingSurface({
-    id: 's1', name: 'ԳՈՌ', resolution: [640, 360], source, ...patch
+    id: 's1', name: 'ԱՆՈՒՆ', resolution: [640, 360], source, ...patch
 })
 
 beforeEach(() => {
@@ -24,9 +24,9 @@ beforeEach(() => {
 
 describe('what a surface draws', () => {
     it('draws a test pattern for a test source', () => {
-        const { container } = render(<MapSourceView surface={surfaceOf({ kind: 'test', ref: 'rings' })} label="ԳՈՌ" />)
+        const { container } = render(<MapSourceView surface={surfaceOf({ kind: 'test', ref: 'rings' })} label="ԱՆՈՒՆ" />)
         expect(container.querySelector('.map-source-svg')).toBeTruthy()
-        expect(screen.getByText('ԳՈՌ')).toBeTruthy()
+        expect(screen.getByText('ԱՆՈՒՆ')).toBeTruthy()
     })
 
     it('draws a flat fill for a colour source', () => {
@@ -39,7 +39,7 @@ describe('what a surface draws', () => {
         // and quietly rendered a test pattern instead, making the camera
         // branch unreachable. An empty ref for a camera means "whichever
         // camera this machine has".
-        const { container } = render(<MapSourceView surface={surfaceOf({ kind: 'camera', ref: '' })} label="ԳՈՌ" />)
+        const { container } = render(<MapSourceView surface={surfaceOf({ kind: 'camera', ref: '' })} label="ԱՆՈՒՆ" />)
         expect(container.querySelector('.map-source-svg')).toBeNull()
     })
 
@@ -48,9 +48,9 @@ describe('what a surface draws', () => {
         // mistake, so a refused camera has to speak. It shows a <video> first
         // and only learns there is no device when getUserMedia rejects, so
         // this waits rather than asserting on the first frame.
-        render(<MapSourceView surface={surfaceOf({ kind: 'camera', ref: '' })} label="ԳՈՌ" />)
+        render(<MapSourceView surface={surfaceOf({ kind: 'camera', ref: '' })} label="ԱՆՈՒՆ" />)
         expect(await screen.findByText('camera unavailable')).toBeTruthy()
-        expect(screen.getByText('ԳՈՌ')).toBeTruthy()
+        expect(screen.getByText('ԱՆՈՒՆ')).toBeTruthy()
     })
 
     it('falls back to a pattern for a URL kind with no address yet', () => {
@@ -63,22 +63,22 @@ describe('what a surface draws', () => {
         // against — the opposite of what should be on a wall while someone
         // is mid-way through choosing a file. Regression: this used to fall
         // into the same `!ref` branch as the empty test pattern.
-        const { container } = render(<MapSourceView surface={surfaceOf({ kind: 'video', ref: '' })} label="ԳՈՌ" />)
+        const { container } = render(<MapSourceView surface={surfaceOf({ kind: 'video', ref: '' })} label="ԱՆՈՒՆ" />)
         expect(container.querySelector('.map-source-svg')).toBeNull()
         expect(container.querySelector('.map-source-placeholder')).toBeTruthy()
-        expect(screen.getByText('ԳՈՌ')).toBeTruthy()
+        expect(screen.getByText('ԱՆՈՒՆ')).toBeTruthy()
         expect(screen.getByText('no file yet')).toBeTruthy()
     })
 
     it('shows the dim placeholder, not the bright test pattern, for an image with no file chosen yet', () => {
-        const { container } = render(<MapSourceView surface={surfaceOf({ kind: 'image', ref: '' })} label="ԳՈՌ" />)
+        const { container } = render(<MapSourceView surface={surfaceOf({ kind: 'image', ref: '' })} label="ԱՆՈՒՆ" />)
         expect(container.querySelector('.map-source-svg')).toBeNull()
         expect(container.querySelector('.map-source-placeholder')).toBeTruthy()
         expect(screen.getByText('no file yet')).toBeTruthy()
     })
 
     it('holds a page surface as a card until it is asked to run', () => {
-        render(<MapSourceView surface={surfaceOf({ kind: 'url', ref: 'https://example.test' })} live={false} label="ԳՈՌ" />)
+        render(<MapSourceView surface={surfaceOf({ kind: 'url', ref: 'https://example.test' })} live={false} label="ԱՆՈՒՆ" />)
         expect(screen.getByText('https://example.test')).toBeTruthy()
     })
 
@@ -92,7 +92,7 @@ describe('what a surface draws', () => {
     })
 
     it('holds an html visual as a placeholder when it is not live', () => {
-        const { container } = render(<MapSourceView surface={surfaceOf({ kind: 'html', ref: '/api/projects/p1/assets/page1' })} live={false} label="ԳՈՌ" />)
+        const { container } = render(<MapSourceView surface={surfaceOf({ kind: 'html', ref: '/api/projects/p1/assets/page1' })} live={false} label="ԱՆՈՒՆ" />)
         expect(container.querySelector('iframe')).toBeNull()
         expect(container.querySelector('.map-source-placeholder')).toBeTruthy()
     })
@@ -100,7 +100,7 @@ describe('what a surface draws', () => {
     it('says so on the surface when motion glow has no WebGL to run on', async () => {
         // A black rectangle again would read as a mapping mistake. jsdom has no
         // WebGL, which is exactly the machine this sentence is for.
-        render(<MapSourceView surface={surfaceOf({ kind: 'camera', ref: '' }, { effect: { kind: 'motion' } })} label="ԳՈՌ" />)
+        render(<MapSourceView surface={surfaceOf({ kind: 'camera', ref: '' }, { effect: { kind: 'motion' } })} label="ԱՆՈՒՆ" />)
         expect(await screen.findByText('no WebGL on this machine')).toBeTruthy()
     })
 
@@ -236,11 +236,11 @@ describe('a brought-in file that fails to load retries itself', () => {
     })
 
     it('renders no placeholder and no new text while a video is failing', () => {
-        const { container } = render(<MapSourceView surface={surfaceOf({ kind: 'video', ref: '/api/projects/p1/assets/a1' })} label="ԳՈՌ" />)
+        const { container } = render(<MapSourceView surface={surfaceOf({ kind: 'video', ref: '/api/projects/p1/assets/a1' })} label="ԱՆՈՒՆ" />)
         act(() => { fireEvent.error(container.querySelector('video')) })
         act(() => { vi.advanceTimersByTime(2000) })
         expect(container.querySelector('.map-source-placeholder')).toBeNull()
-        expect(screen.queryByText('ԳՈՌ')).toBeNull()
+        expect(screen.queryByText('ԱՆՈՒՆ')).toBeNull()
     })
 
     it('remounts an image 2 seconds after it fails to load, the same as a video', () => {
@@ -296,31 +296,31 @@ describe('what a brand-new surface draws', () => {
     it('shows the dim card, not the bright grid, the way the desk creates it', () => {
         const surface = createdSurface({
             id: 'srf-1',
-            name: 'ԳՈՌ',
+            name: 'ԱՆՈՒՆ',
             resolution: [640, 360],
             source: { ...defaultMappingSurface.source }
         })
         const { container } = render(<MapSourceView surface={surface} label={surface.name} />)
         expect(container.querySelector('.map-source-svg')).toBeTruthy()
         expect(whiteInk(container)).toEqual([])
-        expect(screen.getByText('ԳՈՌ')).toBeTruthy()
+        expect(screen.getByText('ԱՆՈՒՆ')).toBeTruthy()
     })
 
     it('shows the dim card for a surface created with no source at all', () => {
         // Anything that POSTs `createMappingSurface` without naming a source
         // — the HTTP op route, an import, an older desk — normalizes to an
         // empty `ref`, and that must mean the card too, not the grid.
-        const surface = createdSurface({ id: 'srf-2', name: 'ԳՈՌ', resolution: [640, 360] })
+        const surface = createdSurface({ id: 'srf-2', name: 'ԱՆՈՒՆ', resolution: [640, 360] })
         expect(surface.source).toEqual({ kind: 'test', ref: '' })
         const { container } = render(<MapSourceView surface={surface} label={surface.name} />)
         expect(whiteInk(container)).toEqual([])
     })
 
     it('names itself, so two fresh surfaces can be told apart on the wall', () => {
-        const one = render(<MapSourceView surface={surfaceOf({ kind: 'test', ref: 'card' })} label="ԳՈՌ 1" />)
-        const two = render(<MapSourceView surface={surfaceOf({ kind: 'test', ref: 'card' })} label="ԳՈՌ 2" />)
-        expect(one.container.querySelector('text').textContent).toBe('ԳՈՌ 1')
-        expect(two.container.querySelector('text').textContent).toBe('ԳՈՌ 2')
+        const one = render(<MapSourceView surface={surfaceOf({ kind: 'test', ref: 'card' })} label="ԱՆՈՒՆ 1" />)
+        const two = render(<MapSourceView surface={surfaceOf({ kind: 'test', ref: 'card' })} label="ԱՆՈՒՆ 2" />)
+        expect(one.container.querySelector('text').textContent).toBe('ԱՆՈՒՆ 1')
+        expect(two.container.querySelector('text').textContent).toBe('ԱՆՈՒՆ 2')
     })
 
     it('still draws the bright grid once somebody chooses it on purpose', () => {
@@ -329,7 +329,7 @@ describe('what a brand-new surface draws', () => {
         // mapper exists for. It stays exactly as it was, one choice away.
         const surface = createdSurface({
             id: 'srf-3',
-            name: 'ԳՈՌ',
+            name: 'ԱՆՈՒՆ',
             resolution: [640, 360],
             source: { kind: 'test', ref: 'grid' }
         })

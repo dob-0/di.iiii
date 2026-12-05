@@ -1,6 +1,6 @@
 # the-light-put-back
 
-**The Light Put Back** — 14 laser photographs from MOCT × MECHATRONICA
+**The Light Put Back** — 14 laser photographs from a club night
 (photographs: Davit Nersisyan) taken apart into the algorithm that made them:
 photograph → tophat threshold → recovered vector path → depth point cloud →
 scanner traversal → pixel grid → ILDA frame.

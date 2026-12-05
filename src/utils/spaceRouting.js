@@ -272,9 +272,9 @@ export const buildVanityProjectPath = (spaceSlugOrId, projectSlugOrId) => {
 
 // The tool doorway: append one word to a project's link and it opens in that tool.
 //
-//   /wcc/alla-virabyan          the project, published
-//   /wcc/alla-virabyan/studio   the same project, open in Studio
-//   /wcc/alla-virabyan/raw      the same project, open in the node editor
+//   /wcc/sample-user-e3          the project, published
+//   /wcc/sample-user-e3/studio   the same project, open in Studio
+//   /wcc/sample-user-e3/raw      the same project, open in the node editor
 //
 // An ALIAS, never a canonical address. RootApp resolves the slug and then rewrites
 // the bar to the lane's own path, so no new permanent URL is minted and nothing new

@@ -198,7 +198,7 @@ describe('RawGraphSurface', () => {
     })
 
     it('reserves the lower band on a coarse pointer — new cards must not land under the incoming inspector', () => {
-        // 3/3 creations on the S24 audit landed occluded: the docked
+        // 3/3 creations on the phone audit landed occluded: the docked
         // inspector mounts the moment the new card selects, over exactly
         // where a thumb double-taps.
         const originalMatchMedia = window.matchMedia

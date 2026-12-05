@@ -25,7 +25,7 @@ const CACHE_TTL_MS = 5000
 const PR_LIST_LIMIT = 300
 const PANEL_TIMEOUT_MS = 4000
 const PANEL_CAP_MS = 9000
-// the spaces a machine reports for the map: a safety limit (aylmo holds 36)
+// the spaces a machine reports for the map: a safety limit (main-desk holds 36)
 const SPACES_MAX = 200
 const FEED_MAX_LINES = 60
 const LINE_MAX_CHARS = 200
@@ -485,7 +485,7 @@ function createMonitorStore({
   }
 
   // this machine's own spaces (slug + public/private), read from its own server: the Monitor of the owner's OTHER machines
-  // shows them on the map, so every machine draws the same map (11-24: studio-mac drew 6 spaces, aylmo 36)
+  // shows them on the map, so every machine draws the same map (11-24: studio-laptop drew 6 spaces, main-desk 36)
   async function spaces(selfBase) {
     if (!fetchImpl || !selfBase) throw new Error('no local address to read from')
     const res = await fetchImpl(`${selfBase}/api/spaces`, { signal: AbortSignal.timeout(3000) })

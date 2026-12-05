@@ -116,8 +116,8 @@ describe('launcher argv, Chromium mode = today (byte-identical snapshots from or
         expect(r.out.split('\n').slice(0, 4).join('\n')).toBe([
             '# dry run: nothing is executed',
             '+ mkdir -p /home/x/.local/state/di/out-profile',
-            '+ flatpak run org.chromium.Chromium --user-data-dir=/home/x/.local/state/di/out-profile --remote-debugging-port=9224 --no-first-run --hide-crash-restore-bubble --app=http://diiii.localhost/platina/map/platina-screen/out &',
-            '+ flatpak run org.chromium.Chromium --user-data-dir=/home/x/.local/state/di/out-profile --remote-debugging-port=9224 --no-first-run --hide-crash-restore-bubble --new-window --app=http://diiii.localhost/platina/perform/platina-screen &',
+            '+ flatpak run org.chromium.Chromium --user-data-dir=/home/x/.local/state/di/out-profile --remote-debugging-port=9224 --no-first-run --hide-crash-restore-bubble --app=http://diiii.localhost/venue-b/map/venue-b-screen/out &',
+            '+ flatpak run org.chromium.Chromium --user-data-dir=/home/x/.local/state/di/out-profile --remote-debugging-port=9224 --no-first-run --hide-crash-restore-bubble --new-window --app=http://diiii.localhost/venue-b/perform/venue-b-screen &',
         ].join('\n'))
     })
 })

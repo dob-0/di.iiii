@@ -55,7 +55,7 @@ export const parseMonitorArgs = (args) => {
 /** The open rows of `ledger-open` output as the contract's asks; a machine without a ledger reports none. */
 export const parseLedgerOpen = (text) => {
     const lines = String(text || '').split('\n')
-    // the snapshot copy a machine without the ledger prints is aylmo's, not this machine's: aylmo reports it itself
+    // the snapshot copy a machine without the ledger prints is main-desk's, not this machine's: main-desk reports it itself
     if (lines.slice(0, 3).some((l) => /has no ledger/i.test(l))) return []
     const rows = []
     for (const line of lines) {
@@ -178,7 +178,7 @@ export const timerUnits = ({ node, cli, every = EVERY_SECONDS, envPath = '' }) =
 /**
  * The cli.mjs a timer should run. An installed di keeps one folder per version (paths.mjs); `di update` keeps the new version and the
  * one before it (`pruneVersions`) and removes the rest, so a unit that names a version folder runs through one update and stops at the
- * second (aylmo, 2026-11-19: updates at 21:55 and 23:30; every run after the second failed with "Cannot find module
+ * second (main-desk, 2026-11-19: updates at 21:55 and 23:30; every run after the second failed with "Cannot find module
  * .../versions/<old>/cli/cli.mjs"). `current` is the link the `di` shim itself follows: use it when it leads to THIS copy. A source
  * tree has no such link, and a link that leads to another copy is not swapped in: the running file stays (and `installTimer` says so).
  */

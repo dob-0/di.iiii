@@ -253,7 +253,7 @@ Per ray: the axis + 60 rays over the 0.8 deg fan (0.3 deg controller zone + 0.5 
 
 **Audience entrance (owner 10-08 night):** *"not the big door from the video; it's the one before and close to the dance floor, not the backstage part"*. Best candidate, **SUSPECTED**: the side gate with the mesh door through a side span — today's way in (`20261008_164131.mp4` t = 36 s → t = 58 s → the nave). Not placed: which long wall and which z need one photo of it from inside the nave with two columns in frame. The press end (z < 8) and the SE far gate stay the artists' side.
 
-**Crew (owner 10-08 night):** the owner — laser content (LaserOS scanner cues, not on the E-stop); **Emilya** — lights (the desk, the cues); **Dima** — tech + laser operator, **E-stop 1** at FOH; **Kira** (volunteer) — the spotter with **E-stop 2** at x -7.0, z -4.5; **Eter** (volunteer) — smoke runs (refills, the burst timer), the barrier line with security, the artists' route kept clear.
+**Crew (owner 10-08 night):** the owner — laser content (LaserOS scanner cues, not on the E-stop); **Sample User B** — lights (the desk, the cues); **Dima** — tech + laser operator, **E-stop 1** at FOH; **Kira** (volunteer) — the spotter with **E-stop 2** at x -7.0, z -4.5; **Eter** (volunteer) — smoke runs (refills, the burst timer), the barrier line with security, the artists' route kept clear.
 
 **The organiser's (MOXIR), not di's:** tickets; the event safety lead and the crowd-safety plan (the barrier's final line, capacity, exits, stewards); the sound (Poligraf); the power board, the electrician and the supply point; the crane operator, its inspection paper and lock-out; the laser permit's issuer and number. di does the visuals: lights, lasers, the room.
 
@@ -411,7 +411,7 @@ Inventory = the rental order (50 UP-PL5403 PAR, 18 UP-B380F beam, 12 UP-250BSW, 
 ### 5.2 Rigging
 - The cut on the crane: 3 picks ≤ 146 kg each, bridles ≤ 120°, safety steels on separate points, picks shackled to the chords (a sloped truss slides in basket slings), tie-offs with ≥ 0.5 m clearance to fixed things and 1.0 m to anything that moves (the cab). **Owed:** the crane's rating plate (SWL), inspection record, the venue's written consent, lock-out of the crane and trolley before anyone rigs (ISO 12480-1; the post-Soviet crane rules PB 10-382-00 ask a partial inspection every 12 months, a full one every 3 years — Armenian text not found, verify with the venue), a rigger's sign-off (DGUV V17/18, EN 17206, ANSI E1.2/E1.4-1).
 - Ground support: the goal post for lasers 1–3 (20 kg on a 12 m span rated 290–450 kg), the 6.5 m tower for cube 6 and the plan-B post: **towers, base plates, outriggers, ballast and a stability check are owed** (ANSI E1.21, the tower maker's table).
-- The cut hangs 0.2 m higher in the PONYO copy than git derives (8.0 m clamps on a 7.95 m girder) — check before the show. At a measured 7.70 m the low end drops to 2.99 m, under the 0.5 m hands margin.
+- The cut hangs 0.2 m higher in the SHOW-LAPTOP copy than git derives (8.0 m clamps on a 7.95 m girder) — check before the show. At a measured 7.70 m the low end drops to 2.99 m, under the 0.5 m hands margin.
 
 ### 5.3 Crowd and effects
 - Barrier at **z 8.2, x −11.6…2.0** (v1.1 / v2, §4.0: 1 m in front of the R box, a 2.55 m pit from the DJ step's front; v1.0's barrier and 1.3 m pit, §4, are the record only); **capacity, exit widths, emergency lights, extinguishers, stewards and first aid are not in any file** — the promoter's safety lead owes them (Green Guide / Purple Guide method: 2 persons/m², 82 persons/min per metre of exit).
@@ -429,7 +429,7 @@ Inventory = the rental order (50 UP-PL5403 PAR, 18 UP-B380F beam, 12 UP-250BSW, 
 |---|---|---|---|---|
 | 1 | **The near crane:** see it move; photograph the rating plate, inspection plate, controls, rail stops; can it be parked at z 21, de-energised and locked? Who operates it? | venue + owner (visit) | **today 10-08** | the truss, the laser stop, the stage; else plan B (§4.2) decided 10-09 |
 | 2 | **Which door the public enters — REOPENED 10-08 night (owner):** *"not the big door from the video; the one close to the dance floor"* → SUSPECTED the side gate with the mesh door (§4.0); one photo from inside the nave to place it | owner | 10-09 | the floor's entry side, the exits |
-| 3 | **The 3 tapes that move everything:** the near crane's bridge underside; the gap between its girders; the press's front face from the joint. Then: cab side + bottom, pipe-rack-3 top at z 18–24, the conveyor's x edge, runway handrail heights, the lowest pendant lamp/cable/hook along the nave | owner + Emilya (DISTO + tape) | today | v1.1 |
+| 3 | **The 3 tapes that move everything:** the near crane's bridge underside; the gap between its girders; the press's front face from the joint. Then: cab side + bottom, pipe-rack-3 top at z 18–24, the conveyor's x edge, runway handrail heights, the lowest pendant lamp/cable/hook along the nave | owner + Sample User B (DISTO + tape) | today | v1.1 |
 | 4 | **Power:** a live 380 V board we may use (where, which breaker, earth) or a generator and where it parks; the electrician's name | venue | today | distro plan, ≤ 30 kW |
 | 5 | **The cubes:** label photo (6 W or 10 W), all 6 present, the permit's issuer + copy, the named LSO/operator | owner | 10-09 | laser go/no-go |
 | 6 | **PA:** a photo of a cabinet's label; the sound engineer; its own supply | owner / sound | today | §4.5 |
@@ -475,7 +475,7 @@ Crew (reviewer's minimum): PM, LD/operator, LSO/laser operator, 2 riggers (1 lea
 | **The 3D scene — MOXIR v1.0** | `http://moxir-flip.diiii.localhost/moxir/v1-0` (scratch stack `moxir-flip`; the hall rebuilt with the far crane at z −41). It plays the night by itself (13 cues, looped, by the wall clock); any look by hand from `http://moxir-flip.diiii.localhost/moxir/cards/moxir-v1-0` (GO). Beta v0.9 stays at `/moxir/beta-v0-9`. Not in dev yet (owner's OK + backup first) |
 | dev (the team's hub) | `https://dev.diiii.xyz/moxir` — still **v0.5 Known · full** until the PRs land |
 | The site survey for the phone | `https://dev.diiii.xyz/atlas/p/moxir-survey-2026-10-08` (sign in) · newest local copy with 28 shots: `~/Downloads/moxir/stage/occlusion/moxir-survey.html` |
-| PRs | #816 MOXIR one version + measured crane + archive tool (ready, base dev) · #822 the space fixed (draft, on #816) · #823 the stage line + lasers + epic (draft, on #822) · #772 Emilya's safety fixes (folded into #816) |
+| PRs | #816 MOXIR one version + measured crane + archive tool (ready, base dev) · #822 the space fixed (draft, on #816) · #823 the stage line + lasers + epic (draft, on #822) · #772 Sample User B's safety fixes (folded into #816) |
 | Rig files (git, `scripts/place/rigs/`) | `moxir-stage-line-2026-10-07.json` (stage, PA, crane, truss — with the owner's decisions) · `moxir-crane-cut-stage-line-2026-10-07.json` (the cut) · `moxir-lasers-v2-2026-10-08.json` (the 6 cubes' places) · `moxir-epic-placement-2026-10-08.json` (the 7 groups + options) · **`moxir-epic-2026-10-08.json` (v1.0: every unit, looks, cues, patch, network, power; loaded by scripts/rigbuild/epic-build.mjs)** · `moxir-hall-2026-10-08-v8-show-back21-far41.hall.json` (v1.0's hall: far crane at z −41) · `moxir-hall-dims-2026-10-07.json` + `moxir-hall-2026-10-07-v8-show-back21.hall.json` (the hall) · `moxir-hall-measured-2026-10-08.json` (today's template) · `moxir-hall-show-cleared-2026-10-17.json` (cabin and white bags out) · `scripts/place/fixtures/fixtures.json` (every unit's data) |
 | Pictures that count | `~/Downloads/moxir/stage/epic/placement-plan.png` (the whole building from above, one colour per group) · `placement-view.png` (from the dance floor) · `placement-section.png` (heights) · `placement-opt-*.png` (one sketch per group) · `epic-look-*.png` (the 7 looks, v1.0 draft) · `~/Downloads/moxir/stage/occlusion/lasers-v2-{plan,view,section}.png` · `~/Downloads/moxir/stage/back-{plan,side}.png` (the cut behind the DJ) · `your-stage-plan-954.png` + `your-lasers-my-reading.png` (his marks, read) · `~/Downloads/moxir/aerial/6-model-vs-measured-2020.png` |
 | Reports folded into this file | `~/Downloads/moxir/stage/epic/REPORT.md` (placement) · `REVIEW-fable.md` (the independent review, 5 blockers + 10 majors) · `~/Downloads/moxir/stage/occlusion/STATE.md` (lasers v2) · `docs/moxir/LIGHT_AUDIT_2026-10-07.md` (inventory + control findings B1–B8) · `docs/moxir/VERSIONS.md` (the version scheme, now in §11) |
@@ -499,7 +499,7 @@ gh pr view 823 -R dob-0/di.iiii --web                         # the PR with the 
 |---|---|---|---|
 | Laser brightness | 907 cd/m² (STATE.md, lasers-v2.html: 10 W, one beam) vs 227 (epic REPORT: 6 W, 2 beams, 0.45 duty) | **v1.1 (10-09): 6 W, ONE beam, duty 1 — §4.0a; 227 and 907 are both superseded; 10 W/1 beam stays for safety** | owner: "calculate it as 6 W"; a 2-point scan halves each beam's time; safety keeps the scan-failure case (IEC TR 60825-3) |
 | NOHD | 703 / 724 / 544 / 608 m | **608 (7.5 W, the real cubes, N449)**; 724 (10 W), 544 (6 W) superseded | 703 used the nominal 10 W; the diodes sum to 10.6 W. All exceed the hall — separation is the control |
-| Crane girder underside | 8.15 m (the 09-29 rig, the PONYO copy) vs 7.95 (photo 007, #772/#816) | **7.95, range 7.69–8.24** | measured on a photo, not guessed; near crane ASSUMED same → tape today |
+| Crane girder underside | 8.15 m (the 09-29 rig, the SHOW-LAPTOP copy) vs 7.95 (photo 007, #772/#816) | **7.95, range 7.69–8.24** | measured on a photo, not guessed; near crane ASSUMED same → tape today |
 | The cut flipped or not | flipped (#816's first text, the 10-07 morning) vs not flipped (his pink line 05:40, "today's version is better") | **not flipped** | his own drawing from the audience; the flip was a misread of a text menu |
 | Crane park | z 4.8 (photos, v0.5) · z 24 over the DJ (v0.8) · z 21 behind the DJ (v0.9) | **z 21** (v1.0 re-checks by numbers; plan B kept) | owner "but behind the DJ"; nobody has seen the crane move → item 1 |
 | DJ step | 1.2 m riser (base rig) · 0.2 ("one step") · 0.4 ("two decks low") | **0.4 m** | the sightline table; his pick |
@@ -515,7 +515,7 @@ gh pr view 823 -R dob-0/di.iiii --web                         # the PR with the 
 | Cube count / power | 3 seen in his photo vs 6; 10 W vs 6 W | **6 (owner)**; power unknown | label photo owed |
 | Blinders | "behind, aimed up" (placement check: 0 eyes) vs the reviewer (on the cut facing the crowd, capped) | **v1.0 decides** | the 0-eyes rule is a laser rule leaking into lighting; the owner accepted the placement before the review existed |
 | v1.0's definition | VERSIONS.md ("v0.9 + the tape + lights") vs N328 ("v1.0 = beta + the epic lights, tape ASSUMED; v1.1 after the tape") | **N328** | newer, the owner's "yes v1.1" |
-| Where the work lives | memory 10-01 "all MOXIR work on PONYO" vs 10-04 "split" vs today | **aylmo scratch + dev; PONYO's Known rooms are history** | the ledger since 10-04 |
+| Where the work lives | memory 10-01 "all MOXIR work on SHOW-LAPTOP" vs 10-04 "split" vs today | **main-desk scratch + dev; SHOW-LAPTOP's Known rooms are history** | the ledger since 10-04 |
 
 ---
 
@@ -537,7 +537,7 @@ gh pr view 823 -R dob-0/di.iiii --web                         # the PR with the 
 | `docs/moxir/LIGHT_AUDIT_2026-10-07.md`, `PHOTO_ANALYSIS_2026-10-07.md`, `AERIAL_2026-10-07.md`, `MODEL_VS_REAL_2026-10-07.md` (branch feat/moxir-site-survey), `docs/ai/audits/moxir-2026-10-05/`, `docs/moxir/TOOLS_MAP_2026-10-05.md` | **sources**, still valid as evidence; their conclusions are carried here |
 | Rig families `moxir-2026-10-17-{minimal,middle,full,*-ground,*-halo,*-xflat,*-cut-movers}.json`, the 20 archived projects on dev/local, `~/archive/moxir-2026-10-17/` | the versions before Known · full; archived + private 10-07 (undo in `~/di-backups/moxir-one-version-2026-10-07/`) |
 | `~/Downloads/moxir-crane-rig/*.html`, `~/Downloads/moxir-versions/`, `~/Downloads/moxir-hall/`, `~/Downloads/moxir-show/` | the September sketches and shots |
-| Memory `project_dii_moxir_place.md` lines about "all work on PONYO" (10-01) and the flip "decided" (10-07 morning) | each is marked superseded in the file itself |
+| Memory `project_dii_moxir_place.md` lines about "all work on SHOW-LAPTOP" (10-01) and the flip "decided" (10-07 morning) | each is marked superseded in the file itself |
 
 ---
 
