@@ -328,7 +328,7 @@ describe('which project this one screen shows', () => {
 
     it('builds the out url the way src/map/mapRouting.js does', () => {
         expect(outUrl({ base: 'https://local.thedi.studio', spaceId: 'camp', projectId: 'wall' }))
-            .toBe('https://local.thedi.studio/dilijan/map/wall/out')
+            .toBe('https://local.thedi.studio/camp/map/wall/out')
         expect(outUrl({ base: 'https://h/', spaceId: 'a b', projectId: 'c/d' })).toBe('https://h/a%20b/map/c%2Fd/out')
     })
 })

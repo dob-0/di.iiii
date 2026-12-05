@@ -20,14 +20,14 @@ const makeRes = () => ({
 
 const SPACES = [
     { id: 'main', label: 'The studio', kind: 'normal' },
-    { id: 'camp', label: 'Dilijan', kind: 'normal' },
+    { id: 'camp', label: 'Camp', kind: 'normal' },
     { id: 'elsewhere', label: 'Elsewhere', kind: 'normal' },
     { id: 'sandbox-abc', label: 'A scratch pad', kind: 'sandbox' }
 ]
 
 const LINES = {
     main: [{ text: 'the door code is 4417', userName: 'Alex', timestamp: 3000 }],
-    dilijan: [{ text: 'x'.repeat(400), userName: 'Sample User B', timestamp: 9000 }],
+    camp: [{ text: 'x'.repeat(400), userName: 'Sample User B', timestamp: 9000 }],
     'main#staff': [{ text: 'do not put the code in the open room', userName: 'Alex', timestamp: 5000 }]
 }
 

@@ -238,7 +238,7 @@ describe('MonitorSection', () => {
         getMonitor.mockResolvedValue(snapshot())
         render(<MonitorSection />)
         await waitFor(() => screen.getByText('Build the monitor'))
-        fireEvent.change(screen.getByLabelText('Filter every panel'), { target: { value: 'venue-b' } })
+        fireEvent.change(screen.getByLabelText('Filter every panel'), { target: { value: 'venue' } })
         expect(screen.queryByText('Build the monitor')).toBeNull()
         fireEvent.click(screen.getByText('Venue B lights'))
         expect(screen.getByText('Account')).toBeTruthy()

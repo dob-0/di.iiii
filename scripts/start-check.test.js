@@ -243,7 +243,7 @@ describe('checkSpaces', () => {
       document: {
         projectMeta: { updatedAt: assetId.length },
         entities: [{ id: 'photo', assetRef: assetId }],
-        assets: [{ id: assetId, name: 'dilijan.jpg', mimeType: 'image/jpeg' }]
+        assets: [{ id: assetId, name: 'camp.jpg', mimeType: 'image/jpeg' }]
       }
     })
     listSpaces.mockResolvedValue(['camp'])

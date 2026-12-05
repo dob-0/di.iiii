@@ -22,8 +22,8 @@ const COMBINE = path.join(here, 'combine-pages.mjs')
 const H1 = 'a'.repeat(64) // the yard's asset
 const H2 = 'b'.repeat(64) // the wall's asset
 const back = (to) => `<a href="${to}" target="_top" onclick="event.preventDefault();window.open('${to}','_top')">back</a>`
-const yardHtml = `<html><body>${back('/dilijan/worlds')}<script>fetch("https://di-studio.xyz/serverXR/api/projects/the-yard/assets/${H1}")</script></body></html>`
-const wallHtml = `<html><body>${back('/dilijan/worlds')}<script>fetch("https://staging.di-studio.xyz/serverXR/api/projects/elevation/assets/${H2}")</script></body></html>`
+const yardHtml = `<html><body>${back('/camp/worlds')}<script>fetch("https://di-studio.xyz/serverXR/api/projects/the-yard/assets/${H1}")</script></body></html>`
+const wallHtml = `<html><body>${back('/camp/worlds')}<script>fetch("https://staging.di-studio.xyz/serverXR/api/projects/elevation/assets/${H2}")</script></body></html>`
 const airHtml = '<html><body>air canvas</body></html>'
 const docOf = (html) => ({ version: 1, projectMeta: { spaceId: 'camp' }, nodes: [{ id: 'keep-me' }], presentationState: { mode: 'code', entryView: 'code', codeHtml: html } })
 
@@ -96,15 +96,15 @@ describe('relinkHtml', () => {
   it('repoints an href, a window.open and the same link inside a JSON-embedded page', () => {
     const embedded = JSON.stringify([yardHtml])
     for (const html of [yardHtml, embedded]) {
-      const r = relinkHtml(html, '/dilijan/worlds', '/dilijan#works')
+      const r = relinkHtml(html, '/camp/worlds', '/camp#works')
       expect(r.count).toBe(2)
-      expect(r.html).not.toContain('/dilijan/worlds')
-      expect(r.html.match(/\/dilijan#works/g)).toHaveLength(2)
+      expect(r.html).not.toContain('/camp/worlds')
+      expect(r.html.match(/\/camp#works/g)).toHaveLength(2)
     }
   })
   it('leaves a longer path and text alone', () => {
-    const html = '<a href="/dilijan/worlds/extra">x</a> see /dilijan/worlds in the text'
-    expect(relinkHtml(html, '/dilijan/worlds', '/dilijan').count).toBe(0)
+    const html = '<a href="/camp/worlds/extra">x</a> see /camp/worlds in the text'
+    expect(relinkHtml(html, '/camp/worlds', '/camp').count).toBe(0)
   })
   it('refuses a target that could break out of the attribute', () => {
     expect(() => relinkHtml('<a href="/a">', '/a', '/b" onclick="x')).toThrow()
@@ -135,7 +135,7 @@ describe('relinkPortals (a scene\'s doors, N1248)', () => {
   const door = (id, r) => ({ id, type: 'portal', components: { reference: { mode: 'portal', label: id, ...r } } })
   it('repoints a door to a hidden project, with the part of the page, and leaves the rest alone', () => {
     const ents = [door('a', { spaceId: 'camp', projectId: 'worlds' }), door('b', { spaceId: 'camp', projectId: 'the-yard' }), { id: 'c', type: 'box', components: {} }, door('d', { projectId: 'worlds', mode: 'embed' })]
-    const r = relinkPortals(ents, '/dilijan/worlds', '/dilijan#works', 'camp')
+    const r = relinkPortals(ents, '/camp/worlds', '/camp#works', 'camp')
     expect(r.count).toBe(1)
     expect(r.entities[0].components.reference).toMatchObject({ spaceId: 'camp', projectId: '', anchor: 'works', label: 'a' })
     expect(r.entities[1]).toBe(ents[1]); expect(r.entities[3]).toBe(ents[3])
@@ -229,7 +229,7 @@ describe('combine-pages.mjs against a fake serverXR', () => {
     })
   })
   afterEach(() => { api.server.close(); fs.rmSync(tmp, { recursive: true, force: true }) })
-  const argv = (extra = []) => ['--api', api.url, '--into', 'the-yard', '--tab', 'AirCanvas=aircanvas', '--tab', 'Yard=the-yard', '--tab', 'Wall=elevation', '--relink', '/dilijan/worlds=/dilijan#works', ...extra]
+  const argv = (extra = []) => ['--api', api.url, '--into', 'the-yard', '--tab', 'AirCanvas=aircanvas', '--tab', 'Yard=the-yard', '--tab', 'Wall=elevation', '--relink', '/camp/worlds=/camp#works', ...extra]
 
   it('says who it is on every request (a refused program would exit non-zero here)', async () => {
     const r = await run(argv())
@@ -256,7 +256,7 @@ describe('combine-pages.mjs against a fake serverXR', () => {
     expect(doc.nodes).toEqual([{ id: 'keep-me' }])
     const pages = pagesIn(combined)
     expect(pages).toHaveLength(3)
-    expect(pages.join('')).not.toContain('/dilijan/worlds') // href and window.open, both
+    expect(pages.join('')).not.toContain('/camp/worlds') // href and window.open, both
     expect(pages.join('')).not.toContain('staging.di-studio.xyz')
     expect(pages[2]).toContain(`/serverXR/api/projects/the-yard/assets/${H2}`)
     expect(api.assets[`the-yard/${H2}`]).toBeDefined() // the wall's data now lives in the combined project
@@ -351,14 +351,14 @@ describe('combine-pages.mjs against a fake serverXR', () => {
   })
 
   it('a tab can be a page kept in the repo: read relative to the spec, its assets checked on the target, its links repointed', async () => {
-    const one = `<html><body>${back('/dilijan/worlds')}<script>fetch("/serverXR/api/projects/the-yard/assets/${H1}")</script>one view</body></html>`
+    const one = `<html><body>${back('/camp/worlds')}<script>fetch("/serverXR/api/projects/the-yard/assets/${H1}")</script>one view</body></html>`
     fs.mkdirSync(path.join(tmp, 'aren'))
     fs.writeFileSync(path.join(tmp, 'aren', 'one.html'), one)
     const spec = path.join(tmp, 'spec.json')
-    fs.writeFileSync(spec, JSON.stringify({ into: 'the-yard', tabs: [{ label: 'AirCanvas', id: 'aircanvas' }, { label: 'Yard · Wall', file: 'aren/one.html' }], relink: { '/dilijan/worlds': '/dilijan#works' } }))
+    fs.writeFileSync(spec, JSON.stringify({ into: 'the-yard', tabs: [{ label: 'AirCanvas', id: 'aircanvas' }, { label: 'Yard · Wall', file: 'aren/one.html' }], relink: { '/camp/worlds': '/camp#works' } }))
     const r = await run(['--api', api.url, '--spec', spec, '--apply', '--backup', path.join(tmp, 'b.json')])
     expect(r.code).toBe(0)
-    expect(pagesIn(api.docs['the-yard'].presentationState.codeHtml)).toEqual([airHtml, relinkHtml(one, '/dilijan/worlds', '/dilijan#works').html])
+    expect(pagesIn(api.docs['the-yard'].presentationState.codeHtml)).toEqual([airHtml, relinkHtml(one, '/camp/worlds', '/camp#works').html])
     expect(api.log.some((l) => l.url === `/api/projects/the-yard/assets/${H1}/meta`)).toBe(true)
   })
 
@@ -376,10 +376,10 @@ describe('combine-pages.mjs against a fake serverXR', () => {
     api.assets[`the-yard/${H1}`] = Buffer.from('PHOTO-BYTES') // a photo: the server stores its copy under a new id
     const H3 = 'c'.repeat(64)
     fs.writeFileSync(path.join(tmp, 'one.html'), '<html>one</html>')
-    const args = ['--api', api.url, '--into', 'the-yard', '--tab', 'AirCanvas=aircanvas', '--tab', `One=file:${path.join(tmp, 'one.html')}`, '--relink', '/dilijan/worlds=/dilijan#works', '--keep-as', 'yard-original']
+    const args = ['--api', api.url, '--into', 'the-yard', '--tab', 'AirCanvas=aircanvas', '--tab', `One=file:${path.join(tmp, 'one.html')}`, '--relink', '/camp/worlds=/camp#works', '--keep-as', 'yard-original']
     const dry = await run(args)
     expect(dry.code).toBe(0)
-    expect(dry.stdout).toMatch(/would keep the-yard's own page as project yard-original in dilijan \(private\)/)
+    expect(dry.stdout).toMatch(/would keep the-yard's own page as project yard-original in camp \(private\)/)
     expect(api.docs['yard-original']).toBeUndefined()
     const backup = path.join(tmp, 'b.json')
     expect((await run([...args, '--apply', '--backup', backup])).code).toBe(0)
@@ -387,7 +387,7 @@ describe('combine-pages.mjs against a fake serverXR', () => {
     expect(kept.codeHtml).toContain(`/serverXR/api/projects/yard-original/assets/${H3}`) // the id the server gave
     expect(kept.codeHtml).not.toContain(H1)
     expect(kept.codeHtml).not.toContain('di-studio.xyz')
-    expect(kept.codeHtml).not.toContain('/dilijan/worlds')
+    expect(kept.codeHtml).not.toContain('/camp/worlds')
     expect(kept.entryView).toBe('code')
     expect(api.assets[`yard-original/${H3}`]).toBeDefined()
     expect(api.created).toEqual([{ space: 'camp', slug: 'yard-original', visibility: 'private' }])

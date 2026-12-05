@@ -223,7 +223,7 @@ describe('PublicProjectViewer', () => {
         expect(screen.queryByText(/^viewer-scene:/)).toBeNull()
     })
 
-    // One name per space (owner, 2026-09-14). /dilijan announced itself as
+    // One name per space (owner, 2026-09-14). /camp announced itself as
     // "Welcome", /network as "who makes di.iiii", /br-id-ge as "the landing —
     // the door": the door project's title, in the heading a screen reader and a
     // crawler read and in the page frame's accessible name, while the tab, the
@@ -930,7 +930,7 @@ describe('PublicProjectViewer', () => {
             getProjectDocumentMock.mockResolvedValue(graphDocument)
             listProjectOpsMock.mockResolvedValue({ ops: [], latestVersion: 1 })
 
-            render(<PublicProjectViewer spaceId="camp" projectId="live-project" spaceLabel="Dilijan" />)
+            render(<PublicProjectViewer spaceId="camp" projectId="live-project" spaceLabel="Camp" />)
 
             expect(await screen.findByText('viewer-graph')).toBeInTheDocument()
             expect(screen.queryByText(/^viewer-scene:/)).toBeNull()
@@ -950,7 +950,7 @@ describe('PublicProjectViewer', () => {
             getProjectDocumentMock.mockResolvedValue(graphDocument)
             listProjectOpsMock.mockResolvedValue({ ops: [], latestVersion: 1 })
 
-            render(<PublicProjectViewer spaceId="camp" projectId="live-project" spaceLabel="Dilijan" />)
+            render(<PublicProjectViewer spaceId="camp" projectId="live-project" spaceLabel="Camp" />)
 
             // the visitor IS looking at work — that is what makes the swap a loss
             expect(await screen.findByText('viewer-graph')).toBeInTheDocument()
@@ -976,7 +976,7 @@ describe('PublicProjectViewer', () => {
             })
             listProjectOpsMock.mockResolvedValue({ ops: [], latestVersion: 1 })
 
-            render(<PublicProjectViewer spaceId="camp" projectId="live-project" spaceLabel="Dilijan" />)
+            render(<PublicProjectViewer spaceId="camp" projectId="live-project" spaceLabel="Camp" />)
 
             // orbit still shows the renderer that can hold both lanes
             expect(await screen.findByText('viewer-graph')).toBeInTheDocument()
@@ -1002,7 +1002,7 @@ describe('PublicProjectViewer', () => {
             })
             listProjectOpsMock.mockResolvedValue({ ops: [], latestVersion: 1 })
 
-            render(<PublicProjectViewer spaceId="camp" projectId="live-project" spaceLabel="Dilijan" />)
+            render(<PublicProjectViewer spaceId="camp" projectId="live-project" spaceLabel="Camp" />)
 
             expect(await screen.findByText('viewer-graph')).toBeInTheDocument()
             expect(screen.queryByRole('button', { name: /Walk \/ Fly/i })).toBeNull()

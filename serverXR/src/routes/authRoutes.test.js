@@ -248,13 +248,13 @@ describe('POST /api/auth/telegram/whoami', () => {
     it('answers with the person\u2019s own scope, and no credential', async () => {
         const handler = handlerFor({
             findUser: () => ({ id: 'u1', display_name: 'Alex', role: 'editor', spaces: ['camp', 'main'], isUnrestricted: false }),
-            listSpaces: async () => [{ id: 'camp', label: 'Dilijan' }, { id: 'main', label: 'The front room' }, { id: 'secret', label: 'Not theirs' }]
+            listSpaces: async () => [{ id: 'camp', label: 'Camp' }, { id: 'main', label: 'The front room' }, { id: 'secret', label: 'Not theirs' }]
         })
         const res = await call(handler, { body: { telegramId: '207260649' } })
         expect(res.body.bound).toBe(true)
         expect(res.body.label).toBe('Alex')
         expect(res.body.spaces.map((s) => s.id)).toEqual(['camp', 'main'])
-        expect(res.body.spaces[0].label).toBe('Dilijan')
+        expect(res.body.spaces[0].label).toBe('Camp')
         // The whole point: nothing here can be used to act as this person.
         expect(JSON.stringify(res.body)).not.toMatch(/token|secret|session/i)
     })

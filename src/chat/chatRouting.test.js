@@ -11,14 +11,14 @@ describe('chat routing', () => {
 
     it('reads /chat/{space} as that space’s room', () => {
         expect(getChatLocationState({ pathname: '/chat/main' })).toEqual({ isChat: true, isHome: false, spaceId: 'main' })
-        expect(getChatLocationState({ pathname: '/chat/dilijan' })).toEqual({ isChat: true, isHome: false, spaceId: 'camp' })
+        expect(getChatLocationState({ pathname: '/chat/camp' })).toEqual({ isChat: true, isHome: false, spaceId: 'camp' })
     })
 
     // The address the room had before the list existed. Links to it are out
     // there — in the wiki's history, in somebody's messages — and a link that
     // used to open a room must not start opening nothing.
     it('still reads the old /{space}/chat as the same room', () => {
-        expect(getChatLocationState({ pathname: '/dilijan/chat' })).toEqual({ isChat: true, isHome: false, spaceId: 'camp' })
+        expect(getChatLocationState({ pathname: '/camp/chat' })).toEqual({ isChat: true, isHome: false, spaceId: 'camp' })
     })
 
     it('claims neither a deeper path nor a project called chat-something', () => {
@@ -34,7 +34,7 @@ describe('chat routing', () => {
         expect(buildChatHomePath()).toBe('/chat')
         expect(buildChatPath()).toBe('/chat/main')
         expect(buildChatPath('main')).toBe('/chat/main')
-        expect(buildChatPath('camp')).toBe('/chat/dilijan')
+        expect(buildChatPath('camp')).toBe('/chat/camp')
         expect(buildChatPath('camp').startsWith(buildChatHomePath())).toBe(true)
     })
 

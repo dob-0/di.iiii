@@ -6,7 +6,7 @@ import {
 
 const space = (id, over = {}) => ({ id, label: id, isPublic: false, publishedProjectId: null, ...over })
 
-const open1 = space('camp', { label: 'Dilijan', isPublic: true, publishedProjectId: 'welcome', lastTouchedAt: 300 })
+const open1 = space('camp', { label: 'Camp', isPublic: true, publishedProjectId: 'welcome', lastTouchedAt: 300 })
 const open2 = space('azd', { label: 'azd', isPublic: true, publishedProjectId: 'azd', lastTouchedAt: 100 })
 // A public space nothing is published into, and no work owns its segment —
 // the one case that genuinely needs a door. Deliberately not named

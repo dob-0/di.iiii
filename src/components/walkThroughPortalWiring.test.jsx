@@ -60,7 +60,7 @@ describe('clicking a portal still enters it', () => {
 
     beforeEach(() => {
         navigate.mockReset()
-        window.history.replaceState(null, '', '/dilijan')
+        window.history.replaceState(null, '', '/camp')
         // <mesh>/<torusGeometry> are three.js host elements, unknown to the DOM
         // renderer. They render, they carry the handler, and they complain.
         warn = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -74,13 +74,13 @@ describe('clicking a portal still enters it', () => {
     it('routes to the project the reference names', () => {
         const { container } = render(<PortalObject entity={gateway({ spaceId: 'camp', projectId: 'room-3' })} />)
         container.querySelector('mesh').click()
-        expect(navigate).toHaveBeenCalledWith('/dilijan/room-3')
+        expect(navigate).toHaveBeenCalledWith('/camp/room-3')
     })
 
     it('routes to the space when no project is named', () => {
         const { container } = render(<PortalObject entity={gateway({ spaceId: 'camp', projectId: '' })} />)
         container.querySelector('mesh').click()
-        expect(navigate).toHaveBeenCalledWith('/dilijan')
+        expect(navigate).toHaveBeenCalledWith('/camp')
     })
 
     it('does nothing when the portal names nowhere', () => {
@@ -92,7 +92,7 @@ describe('clicking a portal still enters it', () => {
     // The editor's own selection handling owns the click there, so a portal
     // stays selectable and movable instead of teleporting its author away.
     it('is inert inside the Studio editor', () => {
-        window.history.replaceState(null, '', '/studio/dilijan')
+        window.history.replaceState(null, '', '/studio/camp')
         const { container } = render(<PortalObject entity={gateway({ spaceId: 'camp', projectId: 'room-3' })} />)
         container.querySelector('mesh').click()
         expect(navigate).not.toHaveBeenCalled()

@@ -70,12 +70,12 @@ describe('SurfaceBar', () => {
     })
 
     it('keeps the space you are standing in — Studio and Nodes mean THIS space', () => {
-        render(<SurfaceBar space="camp" spaceLabel="Dilijan" here="studio" />)
-        expect(hrefFor('Studio')).toBe('/dilijan/studio')
-        expect(hrefFor('Nodes')).toBe('/dilijan/raw/projects')
+        render(<SurfaceBar space="camp" spaceLabel="Camp" here="studio" />)
+        expect(hrefFor('Studio')).toBe('/camp/studio')
+        expect(hrefFor('Nodes')).toBe('/camp/raw/projects')
         const where = document.querySelector('.sbar-where')
-        expect(where.textContent).toBe('Dilijan')
-        expect(where.getAttribute('href')).toBe('/dilijan')
+        expect(where.textContent).toBe('Camp')
+        expect(where.getAttribute('href')).toBe('/camp')
     })
 
     it('falls back to the space id when a space was never named', () => {

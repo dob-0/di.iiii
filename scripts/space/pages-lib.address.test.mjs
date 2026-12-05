@@ -4,8 +4,8 @@ import { moveAddressHtml, moveAddressPortals } from './pages-lib.mjs'
 
 describe('moveAddressHtml', () => {
   it('moves every link into the space, in plain, escaped and srcdoc quotes, and nothing else', () => {
-    const h = '<a href="/dilijan/welcome"><a href=\'/dilijan#works\'><a href="/dilijan"><a href=\\"/dilijan/the-yard\\">'
-      + ' srcdoc="&quot;/dilijan/orange-room&quot;" <a href="/dilijanx/a"><a href="/open/dilijan"><a href="https://x.y/dilijan/z">'
+    const h = '<a href="/camp/welcome"><a href=\'/camp#works\'><a href="/camp"><a href=\\"/camp/the-yard\\">'
+      + ' srcdoc="&quot;/camp/orange-room&quot;" <a href="/campx/a"><a href="/open/camp"><a href="https://x.y/camp/z">'
     const r = moveAddressHtml(h, 'camp', 'sample-camp')
     expect(r.count).toBe(5)
     expect(r.html).toContain('"/sample-camp/welcome"')
@@ -13,16 +13,16 @@ describe('moveAddressHtml', () => {
     expect(r.html).toContain('"/sample-camp"')
     expect(r.html).toContain('\\"/sample-camp/the-yard\\"')
     expect(r.html).toContain('&quot;/sample-camp/orange-room&quot;')
-    expect(r.html).toContain('"/dilijanx/a"')
-    expect(r.html).toContain('"/open/dilijan"')
-    expect(r.html).toContain('"https://x.y/dilijan/z"')
+    expect(r.html).toContain('"/campx/a"')
+    expect(r.html).toContain('"/open/camp"')
+    expect(r.html).toContain('"https://x.y/camp/z"')
   })
   it('a second run changes nothing', () => {
-    const once = moveAddressHtml('<a href="/dilijan/welcome">', 'camp', 'sample-camp').html
+    const once = moveAddressHtml('<a href="/camp/welcome">', 'camp', 'sample-camp').html
     expect(moveAddressHtml(once, 'camp', 'sample-camp').count).toBe(0)
   })
   it('refuses an address the platform would refuse', () => {
-    expect(() => moveAddressHtml('', 'camp', 'dilijan_camp')).toThrow()
+    expect(() => moveAddressHtml('', 'camp', 'camp_camp')).toThrow()
   })
 })
 
