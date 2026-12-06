@@ -13,7 +13,7 @@ Measured on main-desk, read-only, on the night of 2026-10-04 (the main session's
 in `~/Downloads/moxir-version-control/map.html`.
 
 - MOXIR (space `moxir`, show 17 Oct) has **17 versions**, each one a project. Two more arrived on dev that night,
-  `sample-show-hall-known-full` and `-known-ground`, copied from SHOW-LAPTOP. dev's `sample-show` space holds 22 projects. Three of
+  the show's Known · full and Known · ground hall projects, copied from SHOW-LAPTOP. dev's show space holds 22 projects. Three of
   them are not versions: `moxir-sources`, `moxir-brief` and `moxir-truss`.
 - Each version carries its own list of the others in `components.rigVariant.siblings` on its show entity. The
   lists were copied when each version was made and never updated. **16 versions show 6 different version rows.**

@@ -7,7 +7,7 @@ owner looked at; anything rejected keeps its number and is marked so. Sources: t
 
 | Version | What it is | Where it lives | Made from |
 |---|---|---|---|
-| v0.5 | **Known · full**, the version live on dev today: the hall as of 10-02, the crane over the DJ at the press end (z 4.8), the cut LOW house left / HIGH house right (the 09-29 cut) | dev + local: `sample-show-hall-known-full` | 09-29 rig, SHOW-LAPTOP 10-04 |
+| v0.5 | **Known · full**, the version live on dev today: the hall as of 10-02, the crane over the DJ at the press end (z 4.8), the cut LOW house left / HIGH house right (the 09-29 cut) | dev + local: the show's Known · full hall project | 09-29 rig, SHOW-LAPTOP 10-04 |
 | v0.6 | **The space fixed**: hall v5 — lanterns ±6.0…±46.9, end walls in (108.2 m long), crane girder 7.95 m (assumed for the near crane) | scratch `moxir-known-full-flip` (archived) | PR #822 |
 | v0.7 | **The metal around the bags**: hall v6 → v8 — blower moved 3 m, two ducts, elbow + hopper, roller conveyor (owner's mark); show hall without the prefab cabin (v8-show) | hall GLBs in /mnt/data/footage/place-moxir-hall-v6…v8-show-2026-10-07 | PR #822: 804cf20d, 6ba77270, bea825f8 |
 | v0.8 | **The stage on his line**: stage line z 24.5 (his marks on video 954), DJ centred on a 0.4 m step, PA ±5.4 m, crane z 24 with the cut over the DJ | scratch `moxir-known-full-stage24` (archived) | PR #823: 15e5804a |

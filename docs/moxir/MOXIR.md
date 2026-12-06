@@ -515,7 +515,7 @@ gh pr view 823 -R dob-0/di.iiii --web                         # the PR with the 
 | Cube count / power | 3 seen in his photo vs 6; 10 W vs 6 W | **6 (owner)**; power unknown | label photo owed |
 | Blinders | "behind, aimed up" (placement check: 0 eyes) vs the reviewer (on the cut facing the crowd, capped) | **v1.0 decides** | the 0-eyes rule is a laser rule leaking into lighting; the owner accepted the placement before the review existed |
 | v1.0's definition | VERSIONS.md ("v0.9 + the tape + lights") vs N328 ("v1.0 = beta + the epic lights, tape ASSUMED; v1.1 after the tape") | **N328** | newer, the owner's "yes v1.1" |
-| Where the work lives | memory 10-01 "all Sample Show work on SHOW-LAPTOP" vs 10-04 "split" vs today | **main-desk scratch + dev; SHOW-LAPTOP's Known rooms are history** | the ledger since 10-04 |
+| Where the work lives | memory 10-01, paraphrased: all the show's work on SHOW-LAPTOP vs 10-04 "split" vs today | **main-desk scratch + dev; SHOW-LAPTOP's Known rooms are history** | the ledger since 10-04 |
 
 ---
 

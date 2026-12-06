@@ -8,14 +8,14 @@
  * row of version buttons.
  *
  *   node scripts/rigbuild/copy-version.mjs --api https://local.thedi.studio/serverXR --token-file ~/.di/di.env \
- *       --space sample-show --from sample-show-hall-minimal --to sample-show-hall-minimal-oldhall-0929 --label "old hall 09-29" \
+ *       --space <show space> --from <hall project> --to <hall project>-oldhall-0929 --label "old hall 09-29" \
  *       [--suffix oldhall-0929] [--id <the copy's own version id, ≤ 48 chars>] [--siblings <file>] [--dry-run]
- *   node scripts/rigbuild/copy-version.mjs … --undo --to sample-show-hall-minimal-oldhall-0929   # delete the copy (only it)
+ *   node scripts/rigbuild/copy-version.mjs … --undo --to <hall project>-oldhall-0929   # delete the copy (only it)
  *   node scripts/rigbuild/copy-version.mjs --api https://dev.diiii.xyz/serverXR --token-file <dev token> \
  *       --from-api http://<show-laptop>:4100/serverXR --from-token-file <a DUMMY token file, never the dev key> \
- *       --space sample-show --from sample-show-hall-known-full --to sample-show-hall-known-full --label "SHOW-LAPTOP 10-04"
+ *       --space <show space> --from <hall project> --to <hall project> --label "SHOW-LAPTOP 10-04"
  *       # from ANOTHER install: read there, written here
- *   node scripts/rigbuild/copy-version.mjs … --adopt --from sample-show-hall-minimal --to sample-show-hall-minimal-oldhall-0929 \
+ *   node scripts/rigbuild/copy-version.mjs … --adopt --from <hall project> --to <hall project>-oldhall-0929 \
  *       --label "old hall 09-29" [--suffix oldhall-0929] [--siblings <file>] [--dry-run]   # give an existing copy its mark back
  *
  * What a copy is: a NEW project in the same space (its own id — ids are global, the server

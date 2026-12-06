@@ -3504,7 +3504,7 @@ distance, or stop infinityDolly pulling the pivot to the 0.35 m clamp; then re-m
 
 ## 2026-10-09 — the LaserCube drive finished on top of #776: cube info, the signal-loss stop, the still-beam guard
 
-On top of Sample User B's #776 (`feat/sample-show-laser-raw-2026-10-05`, her fork; merged with origin/dev 85d5ae49 here, her branch untouched). The owner's decision 10-09: Sample Show's six LaserCube Ultra MK2 (techno night, 17 Oct 2026) are driven from the Nodes editor.
+On top of Sample User B's #776 (her fork's laser branch of 10-05; merged with origin/dev 85d5ae49 here, her branch untouched). The owner's decision 10-09: Sample Show's six LaserCube Ultra MK2 (techno night, 17 Oct 2026) are driven from the Nodes editor.
 
 Sources: the nannou-org/lasercube `SPECIFICATION.md` (MIT, read 2026-10-09) — **reverse-engineered from Wicked Lasers' Python sample, not the maker's document**; the physics and safety numbers in `~/work/agent-reports-2026-10-09/devices/lasers-exact.md` (the report). No real laser was fired; every wire test used a UDP socket standing in for a cube.
 
@@ -4237,7 +4237,7 @@ He then said *"there are more columns than you count"* and *"analyse more photos
 The owner's order for MOXIR (17 Oct): "first fix the space, then the stage, the crane place and the truss, then the
 lights". This branch is step 1, the hall model only. The rig is not touched.
 
-Built on `feat/sample-show-truss-flip-2026-10-07` (cc8b8896, Sample User B's #772 crane merge) with
+Built on the show's truss-flip branch of 10-07 (cc8b8896, Sample User B's #772 crane merge) with
 `feat/moxir-aerial-2026-10-07` and `feat/moxir-photo-analysis-2026-10-07` merged in.
 
 ## What changed
@@ -4590,7 +4590,7 @@ mean from the perspective of the audience". Then: "let's take the one and work o
 
 ## 2026-10-07 (later) — #772 merged into the flip, re-derived on the measured crane
 
-- Merged Sample User B's PR #772 (her fork, `fix/sample-show-audit-safety-2026-10-05`, 13d2f926) as a
+- Merged Sample User B's PR #772 (her fork's audit-safety branch of 10-05, 13d2f926) as a
   merge, her authorship kept (d4c57434). Conflicts: known-fixes (both kept), `bridle-limit.test.js` (her
   empty list: the flipped trim is re-derived from the same 7.95 m girder, so the 144° pick is gone),
   known-full.json (regenerated).
@@ -5842,7 +5842,7 @@ loosens its projects; it does not delete work.
 - File overlap checked first: only `docs/ai/known-fixes.md` (#770 + #774) — merged cleanly by git.
 - Not in this batch: #772 (MOXIR safety; its CI has a failure), the Raw cloud branches (unreviewed).
 - Limit: the supplier prices leave the tree, not the git history; the dev document
-  `sample-show-hall-known-full` still holds them until it is edited (Sample User B's project).
+  the show's Known · full hall project still holds them until it is edited (Sample User B's project).
 
 # land/concept-picture-channels-2026-10-05
 
@@ -5858,7 +5858,7 @@ loosens its projects; it does not delete work.
 
 ## What landed and how
 
-- PR #745 (Sample User B's fork, head f4c18cf4, Emily's yes): Lite is the default for every viewer, the work machine included; Full by the button or ?quality=full; every lamp's footprint drawn in Lite; the floor keeps its finish.
+- PR #745 (Sample User B's fork, head f4c18cf4, a partner's yes): Lite is the default for every viewer, the work machine included; Full by the button or ?quality=full; every lamp's footprint drawn in Lite; the floor keeps its finish.
 - Owner, 2026-10-04: "these are all high quality — make also a light version, and Lite is the default".
 - #745 was 31 commits behind dev; one conflict, docs/ai/known-fixes.md, kept both sides. src/project/viewport + src/wiki after the merge: 33 files, 303 tests passed (main-desk).
 - Her measurements (Known · full, 74 lamps, frame cap off): RTX 5060 Lite 343 / Full 110 fps; AMD 860M Lite 207 / Full 49 fps. Lite reads darker than Full (her screenshots).
