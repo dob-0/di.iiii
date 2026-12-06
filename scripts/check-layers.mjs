@@ -6,7 +6,8 @@
  *   1. a tailnet IPv4 address (the 100.64/10 range) in a non-test file (generic, public rule);
  *   2. any pattern from a private list, kept OUTSIDE this repo: the file named by env
  *      DI_LAYER_DENYLIST, or the text of env LAYER_DENYLIST (a CI secret), one pattern per line
- *      (`#` comments; a plain line is a whole-word, case-insensitive match; `re:<regex>` is a regex).
+ *      (`#` comments; a plain line is a whole-word, case-insensitive match where `_` counts as a word edge,
+ *      so `x_name_y` is a hit; `re:<regex>` is a regex, its edges its own).
  *      A line `only-in:<folder>/ <pattern>` (pattern plain or `re:`) is no hit under that folder and a hit
  *      everywhere else: a people list may live only in its public home (spaces/network/).
  *      Several folders: `only-in:<folder>/,<folder>/ <pattern>` (e.g. the network pages and the press kit).
@@ -45,7 +46,7 @@ export const parseDenylist = (text) => String(text || '')
             l = only[2].trim()
         }
         let re
-        if (!l.startsWith('re:')) re = new RegExp(`(?<![A-Za-z0-9_])${l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9_])`, 'i')
+        if (!l.startsWith('re:')) re = new RegExp(`(?<![A-Za-z0-9])${l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`, 'i')
         else { try { re = new RegExp(l.slice(3), 'i') } catch { throw bad() } }
         if (allowUnder) re.allowUnder = allowUnder
         return re

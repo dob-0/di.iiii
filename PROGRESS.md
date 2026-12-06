@@ -17471,7 +17471,7 @@ flying rules. Measured rather than eyeballed — the computed `::after` opacity 
   own space carries the front-door line (`ogRoutes.js`, test added).
 - `spaces/network/` is in git (it was untracked in the shared checkout). The roster's team
   names match `/suite` (the owner, Sample User C). Eight people have a room:
-  the five-person team + Sample User B2, Greta the owner, Sample User D2 (everyone
+  the five-person team + Sample User B2, the owner, Sample User D2 (everyone
   with a work already standing on prod). Rooms are generated from `people.json` by
   `spaces/network/build.mjs`; ids are `network-<slug>` (ids are global; `sample-user-e`
   and `sample-user-b2` are wcc's), addresses are `/network/<slug>`. Live on staging AND

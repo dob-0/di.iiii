@@ -21,7 +21,7 @@ import {
 } from './stageDisplays.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const XRANDR_AYLMO = fs.readFileSync(path.join(HERE, 'fixtures', 'xrandr-main-desk-2026-09-20.txt'), 'utf8')
+const XRANDR_MAIN_DESK = fs.readFileSync(path.join(HERE, 'fixtures', 'xrandr-main-desk-2026-09-20.txt'), 'utf8')
 
 const XRANDR_TWO = [
     'Screen 0: minimum 320 x 200, current 3840 x 1440, maximum 16384 x 16384',
@@ -65,7 +65,7 @@ describe('the commands each OS is asked', () => {
 
 describe('xrandr, read', () => {
     it('reads the real capture from this machine: one panel, primary, at 0,0', () => {
-        expect(parseXrandr(XRANDR_AYLMO)).toEqual([
+        expect(parseXrandr(XRANDR_MAIN_DESK)).toEqual([
             { id: 'eDP-1', label: 'eDP-1', x: 0, y: 0, width: 2560, height: 1440, primary: true }
         ])
     })
@@ -164,7 +164,7 @@ describe('a machine that cannot say', () => {
 
     it('runs the commands it was handed and nothing else', () => {
         const ran = []
-        const probe = probeDisplays({ platform: 'linux', env: { DISPLAY: ':0' }, run: (command) => { ran.push(command); return XRANDR_AYLMO } })
+        const probe = probeDisplays({ platform: 'linux', env: { DISPLAY: ':0' }, run: (command) => { ran.push(command); return XRANDR_MAIN_DESK } })
         expect(ran).toEqual([{ key: 'xrandr', command: 'xrandr', args: ['--query'] }])
         expect(probe.displays[0].label).toBe('eDP-1')
     })
@@ -226,7 +226,7 @@ describe('one kiosk per assigned display', () => {
 
     it('says, dimly and exactly, when the named display is not on this machine — and does not crash', () => {
         const plan = planDisplays({
-            machineId: me, displays: parseXrandr(XRANDR_AYLMO),
+            machineId: me, displays: parseXrandr(XRANDR_MAIN_DESK),
             projects: [{ id: 'projector', mapSurfaces: 1, show: { machine: me, screen: { label: 'Optoma', index: 3, size: [1280, 800] } } }]
         })
         expect(plan.windows).toEqual([])
@@ -264,7 +264,7 @@ describe('did the window land where it was sent', () => {
 
     it('names the displays that came and went between two probes', () => {
         const before = parseXrandr(XRANDR_TWO)
-        const after = parseXrandr(XRANDR_AYLMO)
+        const after = parseXrandr(XRANDR_MAIN_DESK)
         expect(displayDiff(before, after).gone.map((display) => display.id)).toEqual(['HDMI-1-0'])
         expect(displayDiff(after, before).appeared.map((display) => display.id)).toEqual(['HDMI-1-0'])
     })

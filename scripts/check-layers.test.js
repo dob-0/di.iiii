@@ -35,6 +35,15 @@ describe('layer guard: pure parts', () => {
         expect(hit('zz-42')).toBe(1)
         expect(hit('nothing')).toBe(0)
     })
+    it('private list: "_" is a word edge, so a name joined by "_" is a hit (review #4)', () => {
+        const list = parseDenylist('SecretName\n')
+        const hit = (text) => scan([{ file: 'a.md', line: 1, text }], { denylist: list }).length
+        expect(hit('memory/project_secretname_notes.md')).toBe(1)
+        expect(hit('const SECRETNAME_DISPLAYS = 2')).toBe(1)
+        expect(hit('secretname_')).toBe(1)
+        expect(hit('secretname2')).toBe(0)
+        expect(hit('xsecretname_y')).toBe(0)
+    })
 })
 
 describe('layer guard: a temp git repo', () => {

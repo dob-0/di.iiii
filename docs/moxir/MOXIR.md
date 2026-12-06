@@ -537,7 +537,7 @@ gh pr view 823 -R dob-0/di.iiii --web                         # the PR with the 
 | `docs/moxir/LIGHT_AUDIT_2026-10-07.md`, `PHOTO_ANALYSIS_2026-10-07.md`, `AERIAL_2026-10-07.md`, `MODEL_VS_REAL_2026-10-07.md` (branch feat/moxir-site-survey), `docs/ai/audits/moxir-2026-10-05/`, `docs/moxir/TOOLS_MAP_2026-10-05.md` | **sources**, still valid as evidence; their conclusions are carried here |
 | Rig families `moxir-2026-10-17-{minimal,middle,full,*-ground,*-halo,*-xflat,*-cut-movers}.json`, the 20 archived projects on dev/local, `~/archive/moxir-2026-10-17/` | the versions before Known · full; archived + private 10-07 (undo in `~/di-backups/moxir-one-version-2026-10-07/`) |
 | `~/Downloads/moxir-crane-rig/*.html`, `~/Downloads/moxir-versions/`, `~/Downloads/moxir-hall/`, `~/Downloads/moxir-show/` | the September sketches and shots |
-| Memory `project_dii_moxir_place.md` lines about "all work on SHOW-LAPTOP" (10-01) and the flip "decided" (10-07 morning) | each is marked superseded in the file itself |
+| Memory `project_dii_<show>_place.md` lines about "all work on SHOW-LAPTOP" (10-01) and the flip "decided" (10-07 morning) | each is marked superseded in the file itself |
 
 ---
 
