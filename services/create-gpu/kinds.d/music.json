@@ -1,0 +1,67 @@
+{
+  "key": "music",
+  "label": "Music",
+  "model": {
+    "id": "ACE-Music/Ace-Step1.5",
+    "revision": "19671f406d603126926c1b7e2adc169acbcade22",
+    "licence": "mit",
+    "use": "public and commercial use allowed",
+    "card_url": "https://huggingface.co/ACE-Music/Ace-Step1.5",
+    "checked": "2026-12-07",
+    "runtime": "ComfyUI Comfy-Org/ComfyUI@237920dcce5b5c100e91789f9058c486ceeb60cc (the image kinds/picture.py builds)",
+    "workflow": "Comfy-Org/workflow_templates@be42bbea934d80421cbb5b3c3959850af54f46bd templates/audio_ace_step_1_5_split.json",
+    "files_card_url": "https://huggingface.co/Comfy-Org/ACE-Step-1.5",
+    "files_licence": "apache-2.0 (repack card; source model mit)",
+    "files_note": "ComfyUI's own repack of the source repo; the DiT file is byte-identical to ACE-Music/Ace-Step1.5 acestep-v15-turbo/model.safetensors (same sha256); the text encoders are the same tensors with a 'model.' key prefix; the VAE is converted to ComfyUI's key layout.",
+    "files": [
+      {
+        "repo": "Comfy-Org/ACE-Step-1.5",
+        "revision": "371bb1680f8c88d8c1083f6ffb6330d3d55bff76",
+        "path": "split_files/diffusion_models/acestep_v1.5_turbo.safetensors",
+        "sha256": "3f6e0797fad420a39bd33979eb6e840e30989e34a3794e843d23b60ec6e422d7",
+        "folder": "diffusion_models",
+        "gb": 4.79
+      },
+      {
+        "repo": "Comfy-Org/ACE-Step-1.5",
+        "revision": "371bb1680f8c88d8c1083f6ffb6330d3d55bff76",
+        "path": "split_files/text_encoders/qwen_0.6b_ace15.safetensors",
+        "sha256": "fd4590c82153b8ddb67e15a2e7aaa8afa8b83a858c8a9b82a4831063156aa7a7",
+        "folder": "text_encoders",
+        "gb": 1.19
+      },
+      {
+        "repo": "Comfy-Org/ACE-Step-1.5",
+        "revision": "371bb1680f8c88d8c1083f6ffb6330d3d55bff76",
+        "path": "split_files/text_encoders/qwen_1.7b_ace15.safetensors",
+        "sha256": "ed63e9247d1f55f3ace04fa11e95b085fc82d459c82c5626f0b2e37b91ebd710",
+        "folder": "text_encoders",
+        "gb": 3.71
+      },
+      {
+        "repo": "Comfy-Org/ACE-Step-1.5",
+        "revision": "371bb1680f8c88d8c1083f6ffb6330d3d55bff76",
+        "path": "split_files/vae/ace_1.5_vae.safetensors",
+        "sha256": "6de92e3a862acd287e08b024ac90f0783a8635451b728721a33ff03565bcb2bb",
+        "folder": "vae",
+        "gb": 0.34
+      }
+    ],
+    "use_source": "public and commercial (MIT; card metadata \"license: mit\"; card: \"You can strictly use the generated music for commercial purposes.\")"
+  },
+  "gpu": "L4",
+  "input": "none",
+  "output": "audio/mpeg",
+  "prompt": "required",
+  "options": {
+    "seconds": {
+      "min": 10,
+      "max": 120,
+      "default": 30
+    }
+  },
+  "endpoint": "di-create-music",
+  "timeout_s": 300,
+  "order": 9,
+  "group": "Sound"
+}
