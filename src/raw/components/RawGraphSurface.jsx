@@ -721,6 +721,21 @@ export default function RawGraphSurface({
         lastBoxRef.current = box
     }
 
+    // A wire's status words the canvas edge (or the bar over it, or the sheet)
+    // would cut are not drawn until the view shows them whole, as a map drops a
+    // label it cannot place (round 7b of #1430, part 3: a phone framed on one
+    // machine cut "saved · not running yet" at its right edge). The wire stays.
+    const labelInView = (box) => {
+        const rect = containerRef.current?.getBoundingClientRect?.()
+        if (!box || !rect?.width || !rect?.height) return true
+        const vp = viewportRef.current
+        const left = box.x * vp.zoom + vp.panX
+        const top = box.y * vp.zoom + vp.panY
+        const foot = rect.height - Math.max(0, bottomInset || 0)
+        const viewH = globalThis.innerHeight || rect.bottom
+        return left >= 0 && left + box.w * vp.zoom <= rect.width && top >= floatBarBottom(rect) && top + box.h * vp.zoom <= Math.min(foot, viewH - rect.top)
+    }
+
     // The open of a scope: this screen's own kept view if it has one (it is
     // never re-fitted under the person: no last fit to match), else Fit.
     const [openedFrom, setOpenedFrom] = useState('')
@@ -1704,7 +1719,8 @@ export default function RawGraphSurface({
             for (const wire of out) {
                 if (!wire.status) continue
                 const others = cardBoxes.filter(({ id }) => id !== wire.fromNodeId && id !== wire.toNodeId).map(({ box }) => box)
-                const route = routeWire(wire.from, wire.to, others)
+                const own = cardBoxes.filter(({ id }) => id === wire.fromNodeId || id === wire.toNodeId).map(({ box }) => box)
+                const route = routeWire(wire.from, wire.to, others, own)
                 if (route.routed) Object.assign(wire, { d: route.d, points: route.points, lane: route.lane })
             }
             // Wires side by side on one lane with the same words say them once
@@ -2117,7 +2133,7 @@ export default function RawGraphSurface({
                                             setArmedWire({ id: wire.id, x: e.clientX, y: e.clientY })
                                         }}
                                     />
-                                    {wire.status && wire.label ? (
+                                    {wire.status && wire.label && labelInView(wire.label.box) ? (
                                         <text
                                             className={`raw-wire-status is-${wire.status.state}${wire.status.gone ? ' is-gone' : ''}`}
                                             data-wire-status={wire.status.state}

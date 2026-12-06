@@ -99,11 +99,17 @@ const gutterRoute = (from, to, boxes, straight) => {
     return { d, points, routed: true }
 }
 
-export const routeWire = (from, to, boxes = []) => {
+// `own`: the wire's two end cards. A wire to a card left of (or under) its
+// source curled back through its own cards (a phone's Machine A -> Machine B,
+// round 7b of #1430, part 3): it goes round them by the gutters as well; only
+// the few px at each port are its own to cross.
+const NEAR_PORT = 24
+export const routeWire = (from, to, boxes = [], own = []) => {
     const straight = { d: buildWirePath(from, to), points: sampleWire(from, to), routed: false }
     if (to.x - from.x < 120) {
-        const hits = straight.points.some((p) => boxes.some((box) => holds(box, p)))
-        return hits ? gutterRoute(from, to, boxes, straight) : straight
+        const nearPort = (p) => Math.hypot(p.x - from.x, p.y - from.y) < NEAR_PORT || Math.hypot(p.x - to.x, p.y - to.y) < NEAR_PORT
+        const hits = straight.points.some((p) => boxes.some((box) => holds(box, p)) || (!nearPort(p) && own.some((box) => holds(box, p))))
+        return hits ? gutterRoute(from, to, [...boxes, ...own], straight) : straight
     }
     const hit = straight.points.some((p) => boxes.some((box) => holds(box, p)))
     if (!hit) return straight
