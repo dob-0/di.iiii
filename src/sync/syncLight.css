@@ -241,3 +241,11 @@
     text-transform: var(--di-label-case);
     font-weight: 500;
 }
+
+/* A laptop-wide bar says the short words (the button's title keeps them all),
+   so the space and project names are not cut (round 6 of #1430). */
+.slight-text--short { display: none; }
+@media (min-width: 721px) and (max-width: 1440px) {
+    .slight-text--long { display: none; }
+    .slight-text--short { display: inline; }
+}

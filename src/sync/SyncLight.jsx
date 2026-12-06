@@ -95,7 +95,8 @@ export default function SyncLight({ space, onShown = () => {} }) {
                 onClick={() => { setOpen((was) => !was); setView('panel'); setConfirmStop(false) }}
             >
                 <span className="slight-lamp" aria-hidden="true" />
-                <span className="slight-text">{light.text}</span>
+                <span className={`slight-text${light.short ? ' slight-text--long' : ''}`}>{light.text}</span>
+                {light.short ? <span className="slight-text slight-text--short" aria-hidden="true">{light.short}</span> : null}
             </button>
             {open && rect && typeof document !== 'undefined' && createPortal(
                 <div

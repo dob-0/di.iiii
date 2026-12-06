@@ -130,7 +130,10 @@ const floatBarBottom = (rect) => {
 // An installation canvas opens no smaller than the zoom where its body text
 // (a thing's row) reads 12 px (openingView.js readableFloor; review #3, S3).
 const installationFloor = (container) => {
-    const rows = container?.querySelectorAll?.('.raw-graph-node-card.is-installation :is(.raw-install-thing-label, .raw-install-thing-detail, .raw-install-heading, .raw-graph-node-label, .raw-graph-node-category)')
+    if (!container?.querySelector?.('.raw-graph-node-card.is-installation')) return 0
+    // Every card on an installation's canvas, a visual's port words too (round 6
+    // of #1430: the visual's "out" read 11.9 px at the laptop's open).
+    const rows = container.querySelectorAll('.raw-graph-node-card :is(.raw-install-thing-label, .raw-install-thing-detail, .raw-install-heading, .raw-graph-node-label, .raw-graph-node-category, .raw-graph-port-label, .raw-graph-port-state)')
     if (!rows?.length) return 0
     let px = Infinity
     for (const row of rows) px = Math.min(px, parseFloat(globalThis.getComputedStyle(row).fontSize) || Infinity)
@@ -2077,12 +2080,15 @@ export default function RawGraphSurface({
                                         >
                                             {/* The reason only where there is room for it beside the wire. */}
                                             {wire.label.text}
-                                            <title>{`${wire.status.state}${wire.status.reason ? ` · ${wire.status.reason}` : ''}${wire.bundle ? ` · ${wire.bundle.count} wires side by side` : ''}`}</title>
+                                            <title>{`${wire.status.state}${wire.status.reason ? ` · ${wire.status.reason}` : ''}${wire.bundle ? ` · ${wire.bundle.count} wires` : ''}`}</title>
                                         </text>
                                     ) : null}
                                     <path
                                         d={path}
                                         data-wire-line={wire.id}
+                                        // Every wire's own status, also one whose words its bundle says (round 6 of #1430).
+                                        data-wire-state={wire.status?.state}
+                                        data-wire-says={wire.status ? `${wire.status.state}${wire.status.reason ? ` · ${wire.status.reason}` : ''}` : undefined}
                                         data-wire-from={wire.fromNodeId}
                                         data-wire-to={wire.toNodeId}
                                         stroke={isHovered ? '#ff5555' : wire.status?.gone ? '#55555c' : wire.color}

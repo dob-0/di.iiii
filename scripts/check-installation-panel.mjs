@@ -116,7 +116,9 @@ const get = async (url) => {
     return res.json()
 }
 const card = (page, machineId) => page.locator(`[data-card-id="machine-${machineId}"]`)
-const wireCount = (page) => page.locator('[data-wire-status]').count()
+// Wires with a status, counted by their lines: wires side by side share one
+// label (round 6 of #1430), so labels are not wires.
+const wireCount = (page) => page.locator('path[data-wire-state]').count()
 const until = async (what, fn, ms = 15000) => {
     const end = Date.now() + ms
     while (Date.now() < end) {
@@ -184,7 +186,9 @@ const measureFit = (page) => page.evaluate(() => {
             if (r.right < 0 || r.bottom < 0 || r.left > vw || r.top > vh) continue
             if (!el.classList.contains('raw-graph-node-card') && el.scrollWidth > el.clientWidth + 1) problems.push(`${what} elided: ${el.textContent.trim().slice(0, 40)}`)
             if (inside && (r.left < -1 || r.top < -1 || r.right > vw + 1 || r.bottom > vh + 1)) {
-                problems.push(`${what} past the edge: ${el.textContent.trim().slice(0, 40)}`)
+                // Past the foot only = the rest of the canvas is a pan down away.
+                const foot = r.bottom > vh + 1 && r.left >= -1 && r.top >= -1 && r.right <= vw + 1
+                problems.push(`${what} past the ${foot ? 'bottom edge' : 'edge'}: ${el.textContent.trim().slice(0, 40)}`)
             }
         }
     }
@@ -286,7 +290,10 @@ const measureFit = (page) => page.evaluate(() => {
             const style = getComputedStyle(el)
             if (style.visibility === 'hidden' || Number(style.opacity) === 0) continue
             const size = parseFloat(style.fontSize)
-            const scale = el instanceof SVGElement ? (el.getScreenCTM()?.a || 1) : (el.offsetWidth ? r.width / el.offsetWidth : 1)
+            // The zoom read off the whole card: a short word's offsetWidth is rounded
+            // to a whole px ("out" read 11.9 at a 12.09 px open, round 6 of #1430).
+            const box = el.closest('.raw-graph-node-card') || el
+            const scale = el instanceof SVGElement ? (el.getScreenCTM()?.a || 1) : (box.offsetWidth ? box.getBoundingClientRect().width / box.offsetWidth : 1)
             const px = Math.round(size * scale * 10) / 10
             if (px < textPx) { textPx = px; textWhat = node.textContent.trim().slice(0, 30) }
         }
@@ -405,6 +412,12 @@ const measureFit = (page) => page.evaluate(() => {
     const addText = (add?.innerText || '').replace(/\s+/g, ' ').trim()
     if (add && vw >= 1400 && addText !== '+ arrangement') problems.push(`"+" reads "${addText}", not "+ arrangement" (there is room at ${vw})`)
     if (add && !(add.getAttribute('title') || '').trim() && (add.innerText || '').trim() === '+') problems.push('"+" has no label or tooltip')
+    // Wires side by side say their words once: no two labels with the same
+    // words stacked over each other (round 6 of #1430).
+    const sameWords = [...document.querySelectorAll('[data-wire-label-for]')].map((el) => ({ text: el.textContent.trim(), r: el.getBoundingClientRect() })).filter(({ r }) => r.width && onScreen(r))
+    sameWords.forEach((a, i) => sameWords.forEach((b, j) => {
+        if (j > i && a.text === b.text && Math.abs(a.r.top - b.r.top) < 3 * a.r.height && a.r.left < b.r.right && b.r.left < a.r.right) problems.push(`stacked wire labels: ${a.text.slice(0, 40)}`)
+    }))
     window.__fitCounts = { shortened, countText, addText, textPx, textWhat, wiresUnder, cards: cards.length, labels: labels.length, wires: wirePoints.length, newMarks: document.querySelectorAll('.raw-install-thing.is-new').length, intro: Boolean(intro),
         // Every card's name, eyebrow and "new" count, sorted: two runs must print the same line (S6).
         cardLine: [...document.querySelectorAll('.raw-graph-node-card.is-installation, .raw-graph-node-card.is-visual')].map((el) => `${(el.querySelector('.raw-graph-node-label')?.textContent || '').trim()} [${(el.querySelector('.raw-graph-node-category')?.textContent || '').trim()}] new ${el.querySelectorAll('.raw-install-thing.is-new').length}${[...el.querySelectorAll('.raw-install-thing.is-new .raw-install-thing-label')].map((t) => ' ' + t.textContent.trim()).join(',')}`).sort().join(' | ') }
@@ -532,7 +545,7 @@ const run = async () => {
         const edgesNow = afterRename.document?.edges || afterRename.snapshot?.edges || afterRename.edges || []
         const onBoard = edgesNow.filter((edge) => edge.toNodeId === `machine-${machineC.id}` && edge.toPort === 'usb:1209:0001')
         if (onBoard.length !== 1) fail(`after the rename ${onBoard.length} stored wires end on the board (usb:1209:0001), not 1`)
-        const titles = await page.locator('[data-wire-status] title').allTextContents()
+        const titles = await page.locator('path[data-wire-state]').evaluateAll((paths) => paths.map((p) => p.getAttribute('data-wire-says')))
         if ((await wireCount(page)) !== 2 || titles.some((t) => /no such thing|unplugged/.test(t))) fail(`after the rename the wires say: ${titles.join(' | ')}`)
         ok(`Kind renamed "Glow wall" → "Light wall": the board keeps port usb:1209:0001, its stored wire is still there (${await wireCount(page)} wires, none "no such thing")`)
 
@@ -579,12 +592,16 @@ const run = async () => {
         const nodeC = nodesNow.find((node) => node.id === `machine-${machineC.id}`) || nodeB
         const bottomOf = (x) => Math.max(...nodesNow.filter((node) => !node.parentId && node.graphX === x).map((node) => node.graphY + 44 + (node.values?.rowCount || 1) * 22 + 8))
         const version = Number(stored.version ?? 0)
+        const kindId = await page.locator('.raw-graph-node-card.is-machine-kind').first().getAttribute('data-card-id')
+        const kindUnderC = nodesNow.find((node) => node.id === kindId && Math.abs(node.graphX - nodeC.graphX) < 300)
         // The visual as the approved sketch draws it (S4 of #1430): eyebrow "visual", ports
         // "picture in", "reacts to sound", "out", and a live picture. A machine's camera has
         // no runner yet, so the moving picture here is di's own Clouds generator ("Demo
         // picture") wired into "picture in"; Machine A's mic goes into "reacts to sound".
         await post(`/api/projects/${projectId}/ops`, { baseVersion: version, ops: [
-            { type: 'createNode', payload: { node: { id: 'demo-effects', typeId: 'top.level', label: 'Camera effects', graphX: nodeC.graphX, graphY: bottomOf(nodeC.graphX) + 60, values: {} } } },
+            // Left of the Kind card a person put under Machine C (round 6 of #1430: the
+            // machines keep the places they were drawn at, so C's column holds it).
+            { type: 'createNode', payload: { node: { id: 'demo-effects', typeId: 'top.level', label: 'Camera effects', graphX: kindUnderC ? Math.min(nodeC.graphX, kindUnderC.graphX - 260) : nodeC.graphX, graphY: bottomOf(nodeC.graphX) + 60, values: {} } } },
             // Left of the visual, under Machine B (a second picture card under the visual
             // pulled the fit to 81 % / 74 % and the text under 12 px, round 4b).
             { type: 'createNode', payload: { node: { id: 'demo-picture', typeId: 'top.noise', label: 'Demo picture', graphX: nodeB.graphX, graphY: bottomOf(nodeB.graphX) + 82, values: {} } } }
@@ -665,7 +682,18 @@ const run = async () => {
                 // take longer, so it is held up for the picture and the measure (S2).
                 await shot.addStyleTag({ content: '.mode-mark[data-collapsed="true"] .mode-mark-chip { opacity: 1 !important; }' })
                 await until(`${size.name}: wires missing`, async () => (await wireCount(shot)) === 3)
-                await fit(shot)
+                // Desk and laptop are pictured as they OPEN (round 6 of #1430): the
+                // open never goes under 12 px text; what does not fit is a pan down
+                // away. Fit (H) is the overview a person asks for, measured below.
+                if (size.width < 720) await fit(shot)
+                else await shot.waitForTimeout(800)
+                const openZoom = await shot.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.raw-graph-stage')).getPropertyValue('--raw-zoom')))
+                // A card cut by the canvas edge is allowed only when the open had to
+                // stop at the readable floor (zoom under 100 %): the rest is a pan away.
+                // Any overlap, cover or elision still fails.
+                const footCut = /^(card|thing|heading|detail) past the (bottom )?edge/
+                const footAllowed = size.width >= 720 && openZoom < 1
+                const splitFoot = (all) => ({ problems: all.filter((p) => !(footAllowed && footCut.test(p))), foot: all.filter((p) => footAllowed && footCut.test(p)) })
                 if (size.width < 720) {
                     // A phone frames one machine (the one that joined) rather than all
                     // of them at a size nobody can read.
@@ -679,11 +707,12 @@ const run = async () => {
                     await shot.keyboard.press('f')
                     await shot.waitForTimeout(600)
                 }
-                const problems = await measureFit(shot)
+                const { problems, foot } = splitFoot(await measureFit(shot))
                 const file = path.join(SHOTS, `${size.name}.png`)
                 await shot.screenshot({ path: file })
                 const counts = await shot.evaluate(() => window.__fitCounts)
                 console.log(`shot ${size.name} ${size.width}x${size.height}@${size.scale}: cut, overlapping or past the edge: ${problems.length}${problems.length ? ` — ${problems.join('; ')}` : ''} (measured: smallest text ${counts.textPx} px "${counts.textWhat}", count "${counts.countText}", add "${counts.addText}", ${counts.shortened.length} shortened wire labels${counts.shortened.length ? ` ${counts.shortened.join(', ')}` : ''}, ${counts.cards} cards, ${counts.wiresUnder} wires under a card, ${counts.labels} wire labels vs ${counts.wires} wires, ${counts.newMarks} "new" marks, intro ${counts.intro ? 'shown' : 'hidden'})`)
+                console.log(`open ${size.name}: zoom ${Math.round(openZoom * 100)} %; cut by the canvas edge (allowed only under 100 %, the rest a pan away): ${foot.length}${foot.length ? ` — ${foot.join('; ')}` : ''}`)
                 console.log(`cards ${size.name}: ${counts.cardLine}`)
                 console.log(`cut by the sheet ${size.name}: ${(await shot.evaluate(() => window.__cutBySheet || [])).length} (${(await shot.evaluate(() => [...new Set(window.__cutBySheet || [])])).join(', ')})`)
                 if (problems.length) shotFailures.push(`${size.name}: ${problems.length} fit problems`)
@@ -692,7 +721,7 @@ const run = async () => {
                 await shot.waitForTimeout(300)
                 if (!(await shot.locator('[role="menu"]').count())) fail(`${size.name}: the right-click menu did not open`)
                 const notes = await shot.locator('[role="menu"] .raw-ctx-note').allTextContents()
-                const menuProblems = await measureFit(shot)
+                const menuProblems = splitFoot(await measureFit(shot)).problems
                 console.log(`menu ${size.name}: ${notes.length} hints (${notes.slice(0, 3).join(' | ')} …)`)
                 await shot.screenshot({ path: path.join(SHOTS, `${size.name}-menu.png`) })
                 if (menuProblems.length) shotFailures.push(`${size.name}-menu: ${menuProblems.length} fit problems`)
@@ -766,7 +795,7 @@ const run = async () => {
                 // Only on this open a card cut by the canvas edge is allowed: the
                 // rest of the six is a pan away. Anything else (overlap, cover,
                 // see-through bar, badge) fails the run (round 5 of #1430).
-                const edgeCut = /^(card|thing|heading) past the edge/
+                const edgeCut = /^(card|thing|heading) past the (bottom )?edge/
                 const sixProblems = sixAll.filter((problem) => !edgeCut.test(problem))
                 const sixEdge = sixAll.filter((problem) => edgeCut.test(problem))
                 const zoomAlpha = await six.evaluate(() => window.__zoomBarAlpha)
