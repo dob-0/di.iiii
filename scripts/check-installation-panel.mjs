@@ -316,7 +316,7 @@ const measureFit = (page) => page.evaluate(() => {
             if (!r.width || !r.height) continue
             // Wholly off the screen is a canvas that pans, not something cut.
             if (r.right < 0 || r.bottom < 0 || r.left > vw || r.top > foot) continue
-            if (!el.classList.contains('raw-graph-node-card') && el.scrollWidth > el.clientWidth + 1) problems.push(`${what} elided: ${el.textContent.trim().slice(0, 40)}`)
+            if (!el.classList.contains('raw-graph-node-card') && el.scrollWidth > el.clientWidth + 1) problems.push(`${what} elided: ${el.textContent.trim().slice(0, 40)} (scrollWidth ${el.scrollWidth} / clientWidth ${el.clientWidth})`)
             if (inside && (r.left < -1 || r.top < -1 || r.right > vw + 1 || r.bottom > foot + 1)) {
                 // Past the foot only = the rest of the canvas is a pan down away.
                 const bottomOnly = r.bottom > foot + 1 && r.left >= -1 && r.top >= -1 && r.right <= vw + 1
@@ -1160,6 +1160,49 @@ const run = async () => {
             await report({})
             if (startFailures.length) fail(`starting: ${startFailures.join('; ')}`)
             ok('a starting wire: notice tone, a moving dash on the desk, still with motion reduced on the phone, pictured')
+        }
+
+        // 8b. The bar while a machine is not answering (round 7g of #1430). Machine D
+        // stopped talking on purpose after the reopen (others.delete above): no
+        // more syncs from it, so past FOLLOWER_STALE_MS the light reads "MACHINE D
+        // NOT ANSWERING · N S", the state that cut the place names in 7b2, 7f run3,
+        // run5 and run6. Held, then measured ONCE per size (no re-read that could
+        // hide a real elision): every place name and the light whole, the light's
+        // title keeping the full words. Pictured: bar-not-answering-<size>.
+        {
+            const barFailures = []
+            await until('Machine D never read as not answering on the server', async () => {
+                const st = await get(`/api/spaces/${SPACE}/sync`)
+                const d = (st.followers || []).find((one) => one.machineId === machineD.id)
+                return d && Date.now() - d.seenAt > 21000
+            }, 40000)
+            for (const size of SIZES) {
+                const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.scale })
+                await demoSelf(ctx)
+                const pg = await ctx.newPage()
+                await pg.goto(url, { waitUntil: 'domcontentloaded' })
+                await pg.waitForSelector('.raw-zoom-fit', { timeout: 30000 })
+                await until(`${size.name}: the light never said not answering`, async () => (await pg.locator('.slight[data-sync-state="silent"]').count()) === 1, 30000)
+                await pg.evaluate(() => document.fonts.ready.then(() => true))
+                await pg.waitForTimeout(800)
+                const bar = await pg.evaluate(() => {
+                    const chip = document.querySelector('.slight')
+                    const words = [...document.querySelectorAll('.sbar-home, .sbar-where, .slight-text')].filter((el) => el.getBoundingClientRect().width > 0)
+                        .map((el) => ({ text: el.textContent.trim(), sw: el.scrollWidth, cw: el.clientWidth, light: el.classList.contains('slight-text') }))
+                    return { words, title: chip?.getAttribute('title') || '', compact: Boolean(chip?.classList.contains('slight--compact')), barW: Math.round(document.querySelector('.sbar')?.getBoundingClientRect().width || 0) }
+                })
+                await pg.screenshot({ path: path.join(SHOTS || '.', `bar-not-answering-${size.name}.png`) })
+                const cut = bar.words.filter((w) => w.sw > w.cw + 1)
+                const shown = bar.words.filter((w) => w.light).map((w) => w.text).join(' ')
+                const places = bar.words.filter((w) => !w.light).map((w) => w.text).join(' · ')
+                console.log(`bar not answering ${size.name}: bar ${bar.barW} px; light "${shown}"${bar.compact ? ' (short form)' : ' (full words)'}, title "${bar.title}"; places "${places}"; elided ${cut.length}`)
+                cut.forEach((w) => console.log(`  elided, bar not answering ${size.name}: "${w.text}" scrollWidth ${w.sw} / clientWidth ${w.cw}`))
+                if (cut.length) barFailures.push(`${size.name}: ${cut.length} bar words elided (${cut.map((w) => w.text).join(', ')})`)
+                if (!/NOT ANSWERING/.test(shown) || !/^MACHINE D NOT ANSWERING · /.test(bar.title)) barFailures.push(`${size.name}: the light says "${shown}", title "${bar.title}"`)
+                await ctx.close()
+            }
+            if (barFailures.length) fail(`bar not answering: ${barFailures.join('; ')}`)
+            ok('the bar while a machine is not answering: place names and light whole on every size, the full words in the light\'s title')
         }
 
         // 9. Six machines open readable (review #3 of #1430, S3): the opening
