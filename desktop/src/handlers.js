@@ -3,6 +3,7 @@
 // arguments, so the tests can pass fakes.
 
 const { isAllowedUrl, isPermissionGranted, canOpenExternal, originOf } = require('./policy')
+const { keyAction } = require('./tabs')
 
 // 'media' is camera and microphone (screen share has its own handler below).
 // It is asked once per origin and per kind with a native dialog that names the
@@ -161,10 +162,33 @@ const mediaRefusedFor = (from, { plain = false } = {}) => {
     return !from || from.isShow() === true
 }
 
+// window.open's features, read as the HTML standard tokenizes them: name[=value]
+// pairs split on commas and spaces. noopener and noreferrer only cut the opener
+// and the referrer; a page that opens a file with them (di's own pages do:
+// SelectableObject.jsx, ViewPanel.jsx, StudioEditor.jsx) gets a new tab, as in
+// every browser. Any other feature (a size, a place, popup) makes a pop-out.
+const TAB_FEATURES = new Set(['noopener', 'noreferrer'])
+const featureNames = (features) => String(features || '').toLowerCase().split(/[\s,]+/).map((token) => token.split('=')[0]).filter(Boolean)
+// A plain new tab: a target=_blank link, or window.open with no name and at most noopener/noreferrer.
+const opensAsTab = ({ disposition, frameName, features } = {}) =>
+    (disposition === 'foreground-tab' || disposition === 'background-tab') && !frameName && featureNames(features).every((name) => TAB_FEATURES.has(name))
+
+// A pop-out has no toolbar and, on a desktop with no title bars, no close of
+// its own: Ctrl+W (Cmd+W, Ctrl+F4) closes it, as a browser closes a popup. The
+// key is kept from the menu, so it never closes a tab of a di window behind it.
+const closeKeyFor = (child, isMac = process.platform === 'darwin') => (event, input) => {
+    if (keyAction(input, isMac) !== 'closeTab') return
+    event.preventDefault()
+    if (!child.isDestroyed()) child.close()
+}
+
 const attachNavigationGuards = (webContents, { allowed, openExternal, now, log, openTab = null }) => {
     const gate = createExternalGate({ openExternal, now, log })
-    // a pop-out (a name or size features, below) is its own window: no menu row there either
-    webContents.on('did-create-window', (child) => hideMenuRow(child))
+    // a pop-out (a name or size features, below) is its own window: no menu row there either; Ctrl+W closes it
+    webContents.on('did-create-window', (child) => {
+        hideMenuRow(child)
+        if (child && child.webContents && typeof child.webContents.on === 'function') child.webContents.on('before-input-event', closeKeyFor(child))
+    })
     webContents.on('input-event', (event, input) => gate.noteInput(input))
     const guard = (details) => {
         if (!details.isMainFrame) return
@@ -176,12 +200,10 @@ const attachNavigationGuards = (webContents, { allowed, openExternal, now, log, 
     webContents.on('will-redirect', guard)
     webContents.setWindowOpenHandler(({ url, disposition, frameName, features }) => {
         if (isAllowedUrl(url, allowed)) {
-            // Only a plain new tab (a target=_blank link, or window.open with no
-            // name and no features) becomes a tab. Pop-outs and outputs (a name,
-            // size features, a popup) stay their own window, as before, so they
-            // can go to a projector or a second screen.
-            const asTab = openTab && (disposition === 'foreground-tab' || disposition === 'background-tab') && !frameName && !features
-            if (!asTab) return { action: 'allow' }
+            // Only a plain new tab (opensAsTab) becomes a tab. Pop-outs and
+            // outputs (a name, size features, a popup) stay their own window, as
+            // before, so they can go to a projector or a second screen.
+            if (!openTab || !opensAsTab({ disposition, frameName, features })) return { action: 'allow' }
             openTab(url)
             return { action: 'deny' }
         }
@@ -190,4 +212,4 @@ const attachNavigationGuards = (webContents, { allowed, openExternal, now, log, 
     })
 }
 
-module.exports = { createExternalGate, createPermissionHandlers, createDisplayMediaHandler, shareRoute, attachNavigationGuards, hideMenuRow, mediaRefusedFor }
+module.exports = { opensAsTab, closeKeyFor, createExternalGate, createPermissionHandlers, createDisplayMediaHandler, shareRoute, attachNavigationGuards, hideMenuRow, mediaRefusedFor }

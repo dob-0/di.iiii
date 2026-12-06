@@ -51,6 +51,17 @@ test('app on a fixture page and on an unreachable address', async (t) => {
         if (req.url.startsWith('/light')) return titled('Light')
         if (req.url.startsWith('/spaces')) return titled('Spaces — di.iiii')
         if (req.url.startsWith('/t/')) return titled(decodeURIComponent(req.url.slice(3)).replace(/[<>&]/g, ''))
+        // a file as a di page serves it (the assets API: plain text), and a page that opens files each way
+        if (req.url.startsWith('/serverXR/api/spaces/')) { res.setHeader('content-type', 'text/plain'); return res.end(`# a note\n\n${req.url}\n`) }
+        if (req.url.startsWith('/research/p/all-files')) {
+            const asset = (n) => `/serverXR/api/spaces/s1/assets/${n}`
+            return res.end(`<!doctype html><meta charset="utf-8"><title>Every file — Research — di.iiii</title><style>body{background:#000;color:#c9ccd2;font:16px system-ui;padding:32px}</style>
+<h1>Every file</h1>
+<button id="noopener" onclick="window.open('${asset('a1')}', '_blank', 'noopener,noreferrer')">open (noopener)</button>
+<button id="blank" onclick="window.open('${asset('a2')}', '_blank')">open (_blank)</button>
+<a id="link" target="_blank" rel="noopener noreferrer" href="${asset('a3')}">open (link)</a>
+<button id="sized" onclick="window.open('${asset('a4')}', '_blank', 'noopener,width=480,height=360')">pop out (sized)</button>`)
+        }
         if (req.headers.host && req.headers.host.includes('diiii.localhost')) return titled('di.iiii — public spaces on the open web')
         res.end(`<!doctype html><meta charset="utf-8"><title>fixture page</title>
 <style>body{background:#000;color:#fff;font:18px system-ui;padding:32px}a{color:#4df9ff}iframe{width:60%;height:120px;border:1px solid #4df9ff}</style>
@@ -325,6 +336,77 @@ test('app on a fixture page and on an unreachable address', async (t) => {
             assert.ok(await waitFor(async () => (await bar.locator('.tab .lk').count()) === 0), 'View > Unlock the live desk unlocked it')
             await activate('Light')
             assert.equal(await bar.isVisible('#lockb'), false)
+        })
+
+        await t.test('a --url window: a file opened from a page each way is a tab that closes by ×, Ctrl+W and middle click; a sized pop-out closes by Ctrl+W', async (tt) => {
+            const files = 'http://diiii.localhost/research/p/all-files'
+            const run = await launch(files, {}, ['--url', files], { proxyPort: port })
+            runs.push(run)
+            const { app, bar } = run
+            const tabCount = () => bar.locator('.tab').count()
+            const windows = () => app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().filter((w) => !w.isDestroyed()).length)
+            assert.ok(await waitFor(async () => (await tabCount()) === 1 && (await bar.locator('.tab.on .t').textContent()) === 'Every file — Research'), 'the --url window opens on the files page')
+            await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: 862, height: 750 }))
+            const page = await pageOf(app, (u) => u === files)
+            // every tab that is not the locked desk shows its close: drawn, inside the bar, not the colour of its tab
+            const closes = () => bar.evaluate(() => {
+                const strip = document.getElementById('tabs').getBoundingClientRect()
+                return [...document.querySelectorAll('.tab')].filter((n) => !n.hidden).map((n) => {
+                    const x = n.querySelector('.x')
+                    if (!x) return { title: n.querySelector('.t').textContent, x: false, locked: Boolean(n.querySelector('.lk')) }
+                    const r = x.getBoundingClientRect()
+                    const ink = getComputedStyle(x).color
+                    const ground = getComputedStyle(n).backgroundColor
+                    return { title: n.querySelector('.t').textContent, x: r.width >= 12 && r.height >= 12 && r.left >= strip.left && r.right <= strip.right && ink !== ground && getComputedStyle(x).visibility === 'visible', on: n.classList.contains('on') }
+                })
+            })
+            const opened = async (how, url) => {
+                assert.ok(await waitFor(async () => (await tabCount()) === 2), `${how}: a second tab`)
+                assert.ok(await waitFor(async () => (await bar.locator('.tab.on .t').textContent()) === 'diiii.localhost'), `${how}: the file's tab is open`)
+                assert.equal(await windows(), 1, `${how}: still one window`)
+                const drawn = await closes()
+                tt.diagnostic(`${how}: tabs ${JSON.stringify(drawn)}`)
+                assert.ok(drawn.every((d) => d.x || d.locked), `${how}: every tab that is not the locked desk shows its ×`)
+                assert.ok(await waitFor(() => app.windows().some((w) => w.url().endsWith(url))), `${how}: the file loaded in the tab`)
+            }
+            const closedBack = async (how) => {
+                assert.ok(await waitFor(async () => (await tabCount()) === 1), `${how} closed the file's tab`)
+                assert.equal(await bar.locator('.tab.on .t').textContent(), 'Every file — Research', `${how}: back on the files page`)
+            }
+            // window.open(url, '_blank', 'noopener,noreferrer'), as di's own pages open a file: closed by ×
+            await page.click('#noopener')
+            await opened('noopener', '/assets/a1')
+            await bar.locator('.tab.on .x').click()
+            await closedBack('×')
+            // the same, closed by Ctrl+W from the file's page
+            await page.click('#noopener')
+            await opened('noopener again', '/assets/a1')
+            await keyTo(app, 'http://diiii.localhost/serverXR/api/spaces/s1/assets/a1', 'W', ['control'])
+            await closedBack('Ctrl+W')
+            // window.open(url, '_blank'): closed by a middle click on the tab
+            await page.click('#blank')
+            await opened('_blank', '/assets/a2')
+            await bar.locator('.tab.on').click({ button: 'middle' })
+            await closedBack('middle click')
+            // a target=_blank rel=noopener link: closed by ×
+            await page.click('#link')
+            await opened('link', '/assets/a3')
+            await bar.locator('.tab.on .x').click()
+            await closedBack('× (link)')
+            // a sized window.open stays a pop-out window; Ctrl+W there closes it and no di tab
+            await page.click('#sized')
+            assert.ok(await waitFor(async () => (await windows()) === 2), 'a sized open is its own window')
+            assert.equal(await tabCount(), 1, 'and not a tab')
+            assert.ok(await waitFor(() => app.windows().some((w) => w.url().endsWith('/assets/a4'))), 'the pop-out loaded')
+            await app.evaluate(({ BrowserWindow }) => {
+                const pop = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('/assets/a4'))
+                pop.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'W', modifiers: ['control'] })
+                pop.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'W', modifiers: ['control'] })
+            })
+            assert.ok(await waitFor(async () => (await windows()) === 1), 'Ctrl+W closed the pop-out')
+            assert.equal(await tabCount(), 1, 'the files page tab is still there')
+            assert.equal(await bar.locator('.tab.on .t').textContent(), 'Every file — Research')
+            await closeApp(app)
         })
 
         // No trap on the locked desk: each way out, in a fresh app that opens on the desk.

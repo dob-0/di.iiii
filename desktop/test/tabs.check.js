@@ -257,6 +257,63 @@ test('window.open in the di window: a plain new tab becomes a tab; pop-outs and 
     assert.equal(opened.length, 1)
 })
 
+test('window.open with only noopener/noreferrer is a tab (how di pages open a file); size, popup or a name is a window', () => {
+    const h = require('../src/handlers')
+    let handler
+    const opened = []
+    const contents = { on: () => {}, setWindowOpenHandler: (f) => { handler = f } }
+    const { allowed } = p.resolveTarget(['--url', 'http://diiii.localhost/research/p/all-files'], {})
+    h.attachNavigationGuards(contents, { allowed, openExternal: () => {}, openTab: (u) => opened.push(u) })
+    const file = 'http://diiii.localhost/serverXR/api/spaces/s1/assets/abc123'
+    // window.open(url, '_blank', 'noopener,noreferrer'): src/SelectableObject.jsx, ViewPanel.jsx, StudioEditor.jsx
+    for (const features of ['noopener,noreferrer', 'noopener', 'noreferrer', ' noopener , noreferrer ', 'NOOPENER', 'noopener=yes']) {
+        assert.deepEqual(handler({ url: file, disposition: 'foreground-tab', frameName: '', features }), { action: 'deny' }, `"${features}" opens a tab`)
+    }
+    assert.deepEqual(handler({ url: file, disposition: 'background-tab', frameName: '', features: 'noopener' }), { action: 'deny' }, 'a background tab too')
+    assert.equal(opened.length, 7)
+    assert.ok(opened.every((u) => u === file))
+    // pop-outs and outputs stay windows
+    for (const [disposition, frameName, features, why] of [
+        ['new-window', '', 'noopener,width=800,height=600', 'a size'],
+        ['foreground-tab', '', 'noopener,left=0', 'a place'],
+        ['new-window', '', 'popup=yes', 'popup=yes'],
+        ['new-window', '', 'popup', 'popup'],
+        ['foreground-tab', 'di-output-1', 'noopener', 'a frame name'],
+        ['new-window', '', 'noopener', 'a new-window disposition']
+    ]) assert.deepEqual(handler({ url: file, disposition, frameName, features }), { action: 'allow' }, `${why}: a window`)
+    assert.equal(opened.length, 7, 'no tab for a pop-out')
+    assert.equal(h.opensAsTab({ disposition: 'foreground-tab', frameName: '', features: '' }), true)
+    assert.equal(h.opensAsTab({ disposition: 'foreground-tab', frameName: '', features: 'noopener,noreferrer' }), true)
+    assert.equal(h.opensAsTab({ disposition: 'foreground-tab', frameName: '', features: 'width=400' }), false)
+    assert.equal(h.opensAsTab(), false)
+})
+
+test('pop-out window: Ctrl+W (Ctrl+F4, Cmd+W) closes it and is kept from the menu; other keys pass', () => {
+    const h = require('../src/handlers')
+    const on = {}
+    const contents = { on: (name, f) => { on[name] = f }, setWindowOpenHandler: () => {} }
+    const { allowed } = p.resolveTarget([], {})
+    h.attachNavigationGuards(contents, { allowed, openExternal: () => {}, openTab: () => {} })
+    const keys = {}
+    const closed = []
+    const child = { isDestroyed: () => false, close: () => closed.push(1), setMenuBarVisibility: () => {}, webContents: { on: (name, f) => { keys[name] = f } } }
+    on['did-create-window'](child, {})
+    assert.equal(typeof keys['before-input-event'], 'function', 'the pop-out listens for its close key')
+    const press = (input) => { const e = { prevented: false, preventDefault() { this.prevented = true } }; keys['before-input-event'](e, { type: 'keyDown', ...input }); return e.prevented }
+    assert.equal(press({ key: 'r', control: true }), false, 'Ctrl+R is the page\'s')
+    assert.deepEqual(closed, [])
+    assert.equal(press({ key: 'w', control: true }), true, 'Ctrl+W is kept from the menu (no di tab behind it closes)')
+    assert.deepEqual(closed, [1], 'Ctrl+W closed the pop-out')
+    assert.equal(press({ key: 'F4', control: true }), true)
+    assert.deepEqual(closed, [1, 1])
+    const mac = []
+    const macKey = h.closeKeyFor({ isDestroyed: () => false, close: () => mac.push(1) }, true)
+    macKey({ preventDefault: () => {} }, { type: 'keyDown', key: 'w', meta: true })
+    assert.deepEqual(mac, [1], 'Cmd+W on macOS')
+    const gone = h.closeKeyFor({ isDestroyed: () => true, close: () => assert.fail('closed a destroyed window') }, false)
+    gone({ preventDefault: () => {} }, { type: 'keyDown', key: 'w', control: true })
+})
+
 test('pop-out window: no File Edit View row, not even with Alt; every window the page opens', () => {
     const h = require('../src/handlers')
     const on = {}

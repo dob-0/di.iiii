@@ -456,8 +456,12 @@ if (cdpRefusal) {
             const actions = plain ? null : (name) => {
                 // no trap: "Unlock the live desk" unlocks it in every window
                 if (name === 'unlockDesk') return diWindows.forEach((w) => w.run(name))
-                const focused = diWindows.find((w) => !w.win.isDestroyed() && w.win.isFocused()) || firstDi()
-                if (focused) focused.run(name)
+                const focused = diWindows.find((w) => !w.win.isDestroyed() && w.win.isFocused())
+                // a pop-out has the keys: its Ctrl+W is its own (handlers.js), never a tab of a di window behind it
+                const other = electron.BaseWindow.getFocusedWindow()
+                if (!focused && other && !diWindows.some((w) => w.win === other)) return
+                const into = focused || firstDi()
+                if (into) into.run(name)
             }
             Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate({ isMac: process.platform === 'darwin', onForgetMedia: () => mediaStore.clear(), actions })))
 
