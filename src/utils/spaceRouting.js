@@ -26,6 +26,10 @@ export const SPACE_CONTENTS_SEGMENT = 'projects'
 // camera, the walk, the stills, and the wall they land on.
 export const APP_PAGE_SCAN = 'scan'
 export const SCAN_SEGMENT = 'scan'
+// `/{space}/files` — every file of a space, browsed and edited by kind
+// (src/files/FilesSurface.jsx); `?file=<name>` opens one in its editor.
+export const APP_PAGE_FILES = 'files'
+export const FILES_SEGMENT = 'files'
 export const APP_PAGE_PRIVACY = 'privacy'
 export const APP_PAGE_TERMS = 'terms'
 // The workshop — /tools (src/tools/ToolsRoom.jsx). The one address that leads to
@@ -105,6 +109,12 @@ export const RESERVED_APP_SEGMENTS = [
     // /serverXR/api/projects/scan both answer 404 on prod (diiii.xyz), on the
     // dev tier and on the local install — nothing holds the word anywhere.
     SCAN_SEGMENT,
+    // `/{space}/files` — every file of a space, by kind, with its editor
+    // (src/files/FilesSurface.jsx). Reserved for the same reason 'scan' is.
+    // Checked before reserving, 2026-12-06: /serverXR/api/spaces/files and
+    // /serverXR/api/projects/files answer 404 on diiii.xyz, dev.diiii.xyz and
+    // the local install; no local space has a project with the slug "files".
+    FILES_SEGMENT,
     // `/{space}/perform/{projectId}` — the Perform line (src/perform/). Reserved
     // for the same reason 'make' and 'scan' are. Checked before reserving,
     // 2026-09-24: /serverXR/api/spaces/perform and /serverXR/api/projects/perform
@@ -220,7 +230,7 @@ export const getPlatformRedirect = (locationLike = null) => {
     const first = segments[0].toLowerCase()
     // The space's own list of projects is a visitor's page: served here.
     if (first === SPACE_CONTENTS_SEGMENT) return null
-    if (isPreferencesPageSegment(first) || first === SCAN_SEGMENT) return spacePath(segments)
+    if (isPreferencesPageSegment(first) || first === SCAN_SEGMENT || first === FILES_SEGMENT) return spacePath(segments)
     if (isReservedAppSegment(first)) return `${origin}/${segments.join('/')}${search}`
     if (segments.length >= 2 && isProjectToolSegment(segments[segments.length - 1])) return spacePath(segments)
     return null
@@ -336,11 +346,21 @@ export const isDevicePageSegment = (value = '') => (value || '').trim().toLowerC
 export const isAiPageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_AI
 export const isSpaceContentsSegment = (value = '') => (value || '').trim().toLowerCase() === SPACE_CONTENTS_SEGMENT
 export const isScanSegment = (value = '') => (value || '').trim().toLowerCase() === SCAN_SEGMENT
+export const isFilesSegment = (value = '') => (value || '').trim().toLowerCase() === FILES_SEGMENT
 
 export const buildSpaceContentsPath = (spaceId) => {
     const prefix = getAppBasePrefix()
     if (!spaceId) return prefix ? `${prefix}/` : '/'
     return hostRelative(`${prefix}/${spaceId}/${SPACE_CONTENTS_SEGMENT}`.replace(/\/{2,}/g, '/'))
+}
+
+// `/{space}/files` and `/{space}/files?file=<name>` — the space's files, and one
+// of them open in its editor.
+export const buildFilesPath = (spaceId, { file } = {}) => {
+    const prefix = getAppBasePrefix()
+    if (!spaceId) return prefix ? `${prefix}/` : '/'
+    const path = `${prefix}/${spaceId}/${FILES_SEGMENT}`.replace(/\/{2,}/g, '/')
+    return file ? `${path}?file=${encodeURIComponent(file)}` : path
 }
 
 // `/{space}/scan` — one shape and no default space. A scan is always of ONE
@@ -484,6 +504,13 @@ export const getAppLocationState = (locationLike = null) => {
             if (segments.length === 2 && !isReservedAppSegment(segment) && isScanSegment(segments[1])) {
                 return {
                     page: APP_PAGE_SCAN,
+                    spaceId: segment
+                }
+            }
+            // `/{space}/files` — the same exact two-segment claim as scan.
+            if (segments.length === 2 && !isReservedAppSegment(segment) && isFilesSegment(segments[1])) {
+                return {
+                    page: APP_PAGE_FILES,
                     spaceId: segment
                 }
             }

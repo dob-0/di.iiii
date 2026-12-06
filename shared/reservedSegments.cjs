@@ -42,6 +42,9 @@ const APP_SEGMENTS = [
     // `/{space}/scan` — the phone collecting a place. Checked on all three
     // tiers before reserving (2026-09-22): nothing answers to the word.
     'scan',
+    // `/{space}/files` — the space's files by kind, with editors. Checked on all
+    // three tiers before reserving (2026-12-06): nothing answers to the word.
+    'files',
     // `/{space}/perform/{project}` — the Perform line. Checked on all three
     // tiers before reserving (2026-09-24): nothing answers to the word.
     'perform',

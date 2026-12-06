@@ -273,6 +273,16 @@ describe('SurfaceBar', () => {
 // full project's seven names needed twice the phone. jsdom has no layout, so
 // the rendered cases are given widths: 110px of room, every name and More
 // 30px, and no gap (jsdom reads no stylesheet).
+describe('SurfaceBar — Files', () => {
+    it('offers Files only when the surface says the viewer works in the space', () => {
+        const keys = (opts) => surfaceDestinations(opts).map((d) => d.key)
+        expect(keys({ space: 'demo' })).not.toContain('files')
+        expect(keys({ files: true })).not.toContain('files')
+        const files = surfaceDestinations({ space: 'demo', files: true }).find((d) => d.key === 'files')
+        expect(files).toMatchObject({ label: 'Files', href: '/demo/files' })
+    })
+})
+
 describe('SurfaceBar on a narrow window', () => {
     it('shows every name when all of them fit, and no More', () => {
         expect(fitDestinations({ widths: [30, 30, 30], gap: 10, more: 30, avail: 110 })).toBe(3)
