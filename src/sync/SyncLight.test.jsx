@@ -162,7 +162,7 @@ describe('the sync light in the bar', () => {
 // widths are set here as a full bar would have them. A place name is cut while
 // the light shows its full words, and whole once it shows the short form.
 describe('the light gives way before the place names', () => {
-    const hosted = (followers) => ({ spaceId: 'moxir', now: NOW, follows: null, followers, code: null })
+    const hosted = (followers) => ({ spaceId: 'demo-space', now: NOW, follows: null, followers, code: null })
     const silentD = () => hosted([{ machineId: 'd', name: 'Machine D', seenAt: NOW - 21_000 }, { machineId: 'b', name: 'Machine B', seenAt: NOW }])
     const widths = (full) => {
         const sw = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth')
@@ -179,7 +179,7 @@ describe('the light gives way before the place names', () => {
         }
     }
     const bar = () => render(
-        <nav className="sbar"><a className="sbar-where" href="/x">Install Check</a><a className="sbar-where" href="/y">Installation</a><SyncLight space="moxir" /></nav>
+        <nav className="sbar"><a className="sbar-where" href="/x">Install Check</a><a className="sbar-where" href="/y">Installation</a><SyncLight space="demo-space" /></nav>
     )
 
     it('says 1 NOT ANSWERING · 21 S when the full words would cut a place name; the full words stay its title and name', () => {
