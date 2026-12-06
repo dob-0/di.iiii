@@ -44,7 +44,7 @@ is in the "mess found" column. Numbers are project counts: local / dev / live.
 | di-laser (private) | 1 | 1 | — | both changed | dev v1 is 1,291 characters longer than local v12, both 09-15; local has no published project, dev publishes `di-laser` | owner decides |
 | dilijan | 23 | 23 | 19 | same | live is missing `camp`, `console`, `desk`, `elevation`; 12 pages differ on live (`tsaghkanots` is 20.6k on live vs 7.3k on dev) | keep as is; live is owner decides |
 | drum-rhythms | — | 2 | — | one tier only | dev only, public, not permanent (09-11) | pull dev→local |
-| emily | 4 | — | — | one tier only | Sample User B's WCC landing v1/v2/v3 plus a demo room, rebuilt here 09-10 01:00–01:09; 3 of 4 archived | owner decides (see Sample User B's footprint) |
+| her space | 4 | — | — | one tier only | Sample User B's WCC landing v1/v2/v3 plus a demo room, rebuilt here 09-10 01:00–01:09; 3 of 4 archived | owner decides (see Sample User B's footprint) |
 | festival-test (private) | 1 | 1 | — | same | test space (`lights-test`, 6 entities) | archive candidate |
 | funding (private) | 2 | 2 | 1 | same | same content, but local publishes `funding-board-v2` while dev and live publish `funding-board` (local marked it archived) | owner decides which board is the front |
 | camp (private) | 4 | 4 | — | same | local not permanent | keep as is |
@@ -166,7 +166,7 @@ Local → dev, only after you've looked (these would be dev writes):
 
 | where | what | local | dev | live |
 |---|---|---|---|---|
-| account | `emilyanikoghosyan`, admin, scope `wcc`, `beyond-form` | `sample-user-b`, editor, scope `main` | none of 3 users | yes |
+| account | her account, admin, scope `wcc`, `beyond-form` | `sample-user-b`, editor, scope `main` | none of 3 users | yes |
 | `wcc` space | owner on live (`ownerUserId f2d566f6…`) | owner null | owner null | owner = her |
 | `wcc/main` | the white variant | v1937 (08-06) | v1937 | **v1982 08-21, hers, differs** |
 | `wcc/sample-user-c3` | artist room | = dev | v170 | **v187 08-21, differs** |

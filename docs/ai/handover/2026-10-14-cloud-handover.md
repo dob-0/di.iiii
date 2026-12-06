@@ -19,5 +19,5 @@ Never arm or send to real cubes from the cloud.
 ## di.bo root cause (found 15:3x)
 Door bot keeps only messages with a file (`keepsThis` needs `fileOf`); owner texts get the hourly "relay is not on this door" reply and are dropped; edits, stickers, forward origin lost too. Branch `fix/keep-every-message` in di-bo pushed EMPTY. Full design: 2026-10-14-dibo-missed-messages.md. Deploying before 2026-10-21 10:57Z recovers the 10-14 texts.
 
-## Sample User B (show-laptop) — her session "DI mapping software local setup" (emily-5a)
+## Sample User B (show-laptop) — her session "DI mapping software local setup" (lane-5a)
 show-laptop di 0.4.16-connect.4 at http://localhost:4001 (not diiii.localhost); she maps in main/jjjjjjjjjjjjj, 3200x1440 one surface. She decides whether to follow di-laser for "Jam 5 screens".
