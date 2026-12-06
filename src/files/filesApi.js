@@ -41,7 +41,12 @@ export async function readFileText(spaceId, assetId, { limit = 0, signal } = {})
     const headers = limit ? { Range: `bytes=0-${limit - 1}` } : {}
     const response = await apiFetch(`/api/spaces/${resolveServerSpaceId(spaceId)}/assets/${assetId}`, { headers, json: false, signal })
     const text = await response.text()
-    const cut = response.status === 206 || (limit > 0 && text.length >= limit)
+    // A 206 comes back for any ranged read, the whole file included: it is cut only
+    // when Content-Range says the file goes on past the bytes sent ("bytes 0-457/458" is all of it).
+    const range = /bytes\s+(\d+)-(\d+)\/(\d+)/.exec(response.headers?.get?.('content-range') || '')
+    const cut = range
+        ? Number(range[2]) + 1 < Number(range[3])
+        : response.status === 206 || (limit > 0 && text.length > limit)
     return { text: limit && text.length > limit ? text.slice(0, limit) : text, cut }
 }
 

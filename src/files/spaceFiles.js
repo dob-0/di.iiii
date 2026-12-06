@@ -96,11 +96,11 @@ export const formatSize = (bytes) => {
 }
 
 // "6 Dec 2026, 14:03" in the person's own language and time zone.
+// One fixed form, local time, sortable and never wrapped: 2026-12-06 21:34.
 export const formatWhen = (ms) => {
     if (!ms) return ''
-    try {
-        return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(ms))
-    } catch {
-        return new Date(ms).toISOString()
-    }
+    const d = new Date(ms)
+    if (Number.isNaN(d.getTime())) return ''
+    const two = (n) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`
 }

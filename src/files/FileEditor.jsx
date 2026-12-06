@@ -8,13 +8,7 @@ import { TableEditor } from './editors/TableEditor.jsx'
 
 const EDITORS = { report: ReportEditor, table: TableEditor, data: DataEditor, text: TextEditor }
 
-const timeOf = (ms) => {
-    try {
-        return new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(new Date(ms))
-    } catch {
-        return ''
-    }
-}
+const timeOf = (ms) => formatWhen(ms).split(' ')[1] || ''
 
 // One file open in the editor its kind has. The frame is the same for every
 // kind: back to the list, the name, Undo / Redo, History, Save. A save is a new
@@ -165,6 +159,7 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
         }
     }
 
+    const openIndex = versions.findIndex((v) => v.assetId === base)
     const statusLine = dirty ? { text: 'Unsaved', tone: 'live' } : status
 
     return (
@@ -213,8 +208,10 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
                         </div>
                         <div className="fe-scroll">
                             {versions.map((version, i) => (
-                                <div key={`${version.assetId}-${i}`} className="fe-version" aria-current={version.assetId === base}>
-                                    <span className={`fe-eyebrow${version.assetId === base ? ' fe-eyebrow--live' : ''}`}>{version.assetId === base ? 'Open now' : i === 0 ? 'Newest' : `Version ${versions.length - i}`}</span>
+                                // one entry is the open one (the newest with these bytes); an older entry
+                                // with the same bytes says so and has nothing to restore
+                                <div key={`${version.assetId}-${i}`} className="fe-version" aria-current={i === openIndex}>
+                                    <span className={`fe-eyebrow${i === openIndex ? ' fe-eyebrow--live' : ''}`}>{i === openIndex ? 'Open now' : version.assetId === base ? `Version ${versions.length - i} · same as open` : i === 0 ? 'Newest' : `Version ${versions.length - i}`}</span>
                                     <span className="fe-fact">{formatWhen(version.savedAt)} · {formatSize(version.size)}</span>
                                     {version.by ? <span className="fe-note">{version.by}</span> : null}
                                     <div className="fe-actions">

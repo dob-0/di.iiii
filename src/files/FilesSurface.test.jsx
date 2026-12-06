@@ -62,7 +62,19 @@ describe('FilesSurface — browse', () => {
         expect(within(list).getAllByRole('row')).toHaveLength(1 + 6)
         expect(screen.getByRole('button', { name: /Reports\s*1/ })).toBeTruthy()
         expect(screen.getByRole('button', { name: /3D\s*1/ })).toBeTruthy()
-        expect(screen.getByRole('button', { name: /Video\s*0/ }).disabled).toBe(true)
+        expect(screen.queryByRole('button', { name: /^Video/ })).toBeNull()
+    })
+
+    it('never shows an empty kind: a search counts and lists only kinds it finds', () => {
+        renderAt()
+        fireEvent.change(screen.getByLabelText('Find by name'), { target: { value: 'notes' } })
+        const kinds = within(screen.getByRole('navigation', { name: 'Kinds' })).getAllByRole('button').map((b) => b.textContent)
+        expect(kinds).toEqual(['All1', 'Reports1'])
+        fireEvent.change(screen.getByLabelText('Find by name'), { target: { value: 'zzz' } })
+        expect(screen.queryByTestId('file-list')).toBeNull()
+        expect(screen.getByText('No file matches.')).toBeTruthy()
+        expect(within(screen.getByRole('navigation', { name: 'Kinds' })).queryAllByRole('button')).toHaveLength(0)
+        expect(screen.getByText('No kind holds “zzz”.')).toBeTruthy()
     })
 
     it('filters by kind and by words in the name', () => {

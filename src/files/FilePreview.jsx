@@ -4,6 +4,7 @@ import { formatSize, formatWhen } from './spaceFiles.js'
 import { fileUrl, readFileBlob, readPreviewText } from './filesApi.js'
 import { renderReport } from './reportRender.js'
 import { delimiterFor, parseTable } from './tableText.js'
+import MediaPlayer from './MediaPlayer.jsx'
 
 const TEXT_KINDS = new Set(['reports', 'tables', 'pages', 'data', 'text'])
 const TABLE_PREVIEW_ROWS = 60
@@ -80,12 +81,9 @@ function PreviewBody({ spaceId, file }) {
     case 'pictures':
         return <img className="fe-media" src={fileUrl(spaceId, file.assetId, { width: 1200 })} alt={file.name} />
     case 'sound':
-        // a space's own recording: it brings no caption track, and none can be made up here
-        // eslint-disable-next-line jsx-a11y/media-has-caption
-        return <audio className="fe-media fe-media--audio" src={url} controls preload="metadata" />
+        return <MediaPlayer kind="sound" src={url} name={file.name} />
     case 'video':
-        // eslint-disable-next-line jsx-a11y/media-has-caption
-        return <video className="fe-media" src={url} controls preload="metadata" />
+        return <MediaPlayer kind="video" src={url} name={file.name} />
     case 'pdf':
         return <img className="fe-media" src={state.src} alt={`${file.name}, first page`} />
     case '3d':

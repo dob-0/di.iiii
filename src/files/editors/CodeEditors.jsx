@@ -39,6 +39,12 @@ export const DataEditor = forwardRef(function DataEditor({ name, initialText, on
     useCodeHandle(ref, boxRef, checkJson)
     return (
         <div className="fe-pane">
+            {/* the check sits above the text, where the eye starts (and clear of the bottom-corner mode chip) */}
+            <div className="fe-pane-head fe-check" role="status" data-testid="json-check">
+                {problem
+                    ? <span className="fe-status fe-status--danger">Not valid JSON · {problem}</span>
+                    : <span className="fe-status">Valid JSON</span>}
+            </div>
             <CodeMirrorBox
                 ref={boxRef}
                 value={initialText}
@@ -46,11 +52,6 @@ export const DataEditor = forwardRef(function DataEditor({ name, initialText, on
                 label={`Data of ${name}`}
                 onCommit={(text) => { setProblem(checkJson(text)); onChange?.(text) }}
             />
-            <div className="fe-check" role="status" data-testid="json-check">
-                {problem
-                    ? <span className="fe-status fe-status--danger">Not valid JSON · {problem}</span>
-                    : <span className="fe-status">Valid JSON</span>}
-            </div>
         </div>
     )
 })
@@ -71,7 +72,7 @@ export const ReportEditor = forwardRef(function ReportEditor({ name, initialText
             <div className="fe-split" data-tab={tab}>
                 <div className="fe-pane fe-pane--write">
                     <div className="fe-pane-head"><span className="fe-eyebrow">Written</span></div>
-                    <CodeMirrorBox ref={boxRef} value={initialText} fileName={name} label={`Text of ${name}`} onCommit={(next) => { setText(next); onChange?.(next) }} />
+                    <CodeMirrorBox ref={boxRef} value={initialText} fileName={name} label={`Text of ${name}`} wrap onCommit={(next) => { setText(next); onChange?.(next) }} />
                 </div>
                 <div className="fe-pane fe-pane--read">
                     <div className="fe-pane-head"><span className="fe-eyebrow">As a page</span></div>

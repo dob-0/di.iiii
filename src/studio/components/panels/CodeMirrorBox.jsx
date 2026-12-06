@@ -37,7 +37,7 @@ function languageFor(name = '') {
 // CodeMirror 6 (MIT) as the code window's editor: line numbers, colours, find (Ctrl/Cmd-F),
 // Tab indents, Esc then Tab leaves it (WCAG 2.1.1). The handle it gives FilesPanel looks like
 // a textarea (value, selectionStart/End, setSelectionRange, focus) so "insert at the cursor" is unchanged.
-export default forwardRef(function CodeMirrorBox({ value, onCommit, fileName, label }, ref) {
+export default forwardRef(function CodeMirrorBox({ value, onCommit, fileName, label, wrap = false }, ref) {
     const hostRef = useRef(null)
     const viewRef = useRef(null)
     const { flush, change } = useCodeCommit(value, onCommit, (next) => {
@@ -66,6 +66,8 @@ export default forwardRef(function CodeMirrorBox({ value, onCommit, fileName, la
                     history(), indentOnInput(), bracketMatching(), highlightSelectionMatches(),
                     darkSurface, syntaxHighlighting(houseHighlight),
                     languageFor(fileName),
+                    // prose (a report) wraps at the pane's edge; code keeps its lines
+                    wrap ? EditorView.lineWrapping : [],
                     keymap.of([
                         { key: 'Escape', run: temporarilySetTabFocusMode },
                         indentWithTab,

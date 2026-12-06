@@ -43,7 +43,12 @@ export default function FilesSurface({ spaceId, initialFiles = null }) {
 
     useEffect(() => { if (!initialFiles) reload() }, [reload, initialFiles])
 
-    const counts = useMemo(() => countByKind(state.files), [state.files])
+    // Kinds count what the search finds, and a kind with nothing in it is not listed:
+    // a filter or a search never shows an empty kind (owner 2026-12-06, "check it
+    // again and fix it all" — a kind filter had opened empty tables).
+    const matching = useMemo(() => filterFiles(state.files, { query }), [state.files, query])
+    const counts = useMemo(() => countByKind(matching), [matching])
+    const kindsShown = useMemo(() => FILE_KINDS.filter((k) => counts[k.key] || k.key === kind), [counts, kind])
     const shown = useMemo(() => filterFiles(state.files, { kind, query, sort }), [state.files, kind, query, sort])
     const selectedFile = useMemo(() => state.files.find((f) => f.name === selected) || null, [state.files, selected])
     const openFile = useMemo(() => (openName ? state.files.find((f) => f.name === openName) || null : null), [state.files, openName])
@@ -82,21 +87,27 @@ export default function FilesSurface({ spaceId, initialFiles = null }) {
                 <nav className="fe-col fe-col--kinds" aria-label="Kinds">
                     <div className="fe-scroll fe-kinds">
                         <div className="fe-eyebrow">Kinds</div>
-                        <button type="button" className="fe-kind" aria-pressed={kind === 'all'} onClick={() => setKind('all')}>
-                            <span>All</span><span className="fe-fact">{state.files.length}</span>
-                        </button>
-                        {FILE_KINDS.map((k) => (
-                            <button key={k.key} type="button" className="fe-kind" aria-pressed={kind === k.key} disabled={!counts[k.key]} onClick={() => setKind(k.key)}>
-                                <span>{k.label}</span><span className="fe-fact">{counts[k.key] || 0}</span>
-                            </button>
-                        ))}
+                        {matching.length ? (
+                            <>
+                                <button type="button" className="fe-kind" aria-pressed={kind === 'all'} onClick={() => setKind('all')}>
+                                    <span>All</span><span className="fe-fact">{matching.length}</span>
+                                </button>
+                                {kindsShown.map((k) => (
+                                    <button key={k.key} type="button" className="fe-kind" aria-pressed={kind === k.key} onClick={() => setKind(k.key)}>
+                                        <span>{k.label}</span><span className="fe-fact">{counts[k.key] || 0}</span>
+                                    </button>
+                                ))}
+                            </>
+                        ) : (
+                            <p className="fe-note">No kind holds “{query.trim()}”.</p>
+                        )}
                     </div>
                 </nav>
                 <section className="fe-col fe-col--list" aria-label="Files">
                     <div className="fe-tools">
                         <select className="fe-select fe-kind-select" aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)}>
-                            <option value="all">All · {state.files.length}</option>
-                            {FILE_KINDS.filter((k) => counts[k.key]).map((k) => <option key={k.key} value={k.key}>{k.label} · {counts[k.key]}</option>)}
+                            <option value="all">All · {matching.length}</option>
+                            {kindsShown.map((k) => <option key={k.key} value={k.key}>{k.label} · {counts[k.key] || 0}</option>)}
                         </select>
                         <input className="fe-input" type="search" placeholder="Find by name" aria-label="Find by name" value={query} onChange={(e) => setQuery(e.target.value)} />
                         <select className="fe-select" aria-label="Order" value={sort} onChange={(e) => setSort(e.target.value)}>
@@ -131,7 +142,7 @@ export default function FilesSurface({ spaceId, initialFiles = null }) {
                                             <td><span className="fe-name">{file.name}</span></td>
                                             <td className="fe-fact fe-c-kind">{kindByKey(file.kind).one}</td>
                                             <td className="fe-fact fe-c-size fe-num">{formatSize(file.size)}</td>
-                                            <td className="fe-fact fe-c-when">{formatWhen(file.savedAt)}</td>
+                                            <td className="fe-fact fe-c-when">{formatWhen(file.savedAt).split(' ').map((part, i) => <span key={i} className={i ? 'fe-when-time' : undefined}>{i ? ' ' : ''}{part}</span>)}</td>
                                         </tr>
                                     ))}
                                 </tbody>
