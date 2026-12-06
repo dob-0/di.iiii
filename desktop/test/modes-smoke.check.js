@@ -81,6 +81,20 @@ const pointer = (app, type, x, y, winId = 0) => app.evaluate(({ BaseWindow }, [t
     bar.webContents.sendInputEvent({ type: t, x: px, y: py })
 }, [type, x, y, winId])
 
+// The bar revealed by the pointer at the top edge, as a person does it: the
+// pointer leaves first (the toolbar asks at most once per 300 ms, and only
+// when the pointer comes in), then comes to the top edge; again if the
+// toolbar had not yet heard of full screen. True once the bar is 64 px.
+const revealBar = async (app, x, winId = 0) => {
+    for (let i = 0; i < 4; i++) {
+        await pointer(app, 'mouseLeave', x, 200, winId)
+        await S.sleep(350)
+        await pointer(app, 'mouseMove', x, 0, winId)
+        if (await S.waitFor(async () => (await views(app, winId)).bar.height === 64, 1500)) return true
+    }
+    return false
+}
+
 // JavaScript in the open page (as a person's gesture when asked).
 const inPage = (app, code, gesture = false, winId = 0) => app.evaluate(({ BaseWindow }, [c, g, id]) => {
     const w = (id && BaseWindow.fromId(id)) || BaseWindow.getAllWindows()[0]
@@ -249,8 +263,7 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                             // Esc pressed in the toolbar (nothing of its own open): a normal page leaves.
                             await key(app, 'F11')
                             assert.ok(await S.waitFor(async () => (await views(app)).full))
-                            await pointer(app, 'mouseMove', Math.round(w / 2), 0)
-                            assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 64), 'revealed')
+                            assert.ok(await revealBar(app, Math.round(w / 2)), 'revealed')
                             await key(app, 'Escape', [], { to: 'bar' })
                             assert.ok(await S.waitFor(async () => !(await views(app)).full), 'Esc in the toolbar: a normal page leaves full screen')
                             // The live desk keeps its Esc: tap, revealed or held, it stays full screen.
@@ -258,8 +271,7 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                             await menuClick(app, 'Full screen')
                             assert.ok(await S.waitFor(async () => (await views(app)).full), 'View > Full screen')
                             const deskEsc = await inPage(app, 'window.__esc')
-                            await pointer(app, 'mouseMove', 300, 0)
-                            assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 64))
+                            assert.ok(await revealBar(app, 300), 'the desk in full screen: revealed')
                             await key(app, 'Escape')
                             await key(app, 'Escape', [], { type: 'down' })
                             await S.sleep(1150)
@@ -269,8 +281,7 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                             assert.equal((await views(app)).full, true, 'the live desk: Esc stays the desk\'s')
                             assert.equal(await inPage(app, 'window.__esc'), deskEsc + 3, 'the desk got every Esc')
                             // Esc pressed in the toolbar on /light in full screen: stays (review 2026-12-06)
-                            await pointer(app, 'mouseMove', 300, 0)
-                            assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 64))
+                            assert.ok(await revealBar(app, 300), 'revealed again')
                             await key(app, 'Escape', [], { to: 'bar' })
                             await S.sleep(500)
                             assert.equal((await views(app)).full, true, 'the live desk: Esc in the toolbar does not leave full screen')
@@ -647,10 +658,7 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                 await key(app, 'F11')
                 assert.ok(await S.waitFor(async () => { const v = await views(app); return v.full && v.bar.height === 2 }), 'F11: full screen, bar away')
             }
-            const reveal = async () => {
-                await pointer(app, 'mouseMove', 768, 0)
-                assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 64), 'revealed')
-            }
+            const reveal = async () => assert.ok(await revealBar(app, 768), 'revealed')
             await fullAway()
             const before = await inPage(app, 'window.__esc')
             await key(app, 'Escape')
