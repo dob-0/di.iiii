@@ -7,6 +7,7 @@ import { buildRawProjectPath, buildRawProjectsPath } from '../raw/utils/rawRouti
 import { buildMapPath } from '../map/mapRouting.js'
 import { useAllTools } from '../studio/utils/jamMode.js'
 import SyncLight from '../sync/SyncLight.jsx'
+import TreeChip from './TreeChip.jsx'
 import { spaceWordFor } from '../utils/oneNamePerSpace.js'
 import { readLastProjectOf, rememberProject } from './lastProject.js'
 
@@ -314,6 +315,8 @@ export default function SurfaceBar({
                 </>
             )}
             {trail}
+            {/* A phone: the dev copy's chip is a cell of this row (treeChip.css). */}
+            <TreeChip inline bar />
             <div className="sbar-links" ref={linksRef} style={floor ? { minWidth: floor } : undefined}>
                 {visible.map(d => linkFor(d))}
                 {overflow.length > 0 && (

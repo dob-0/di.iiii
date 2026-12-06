@@ -126,7 +126,9 @@ const hostLight = (followers, now) => {
         return { tone: 'warn', state: 'silent', text: `${plural(silent.length, 'MACHINE', 'MACHINES')} NOT ANSWERING` }
     }
     const who = followers.length === 1 ? displayName(followers[0].name) : plural(followers.length, 'MACHINE', 'MACHINES')
-    return { tone: 'ok', state: 'shared', text: `SHARED · ${who} · LIVE` }
+    // SHARED WITH: the machines linked to this one (followers), never this one;
+    // the installation's count is every machine on the canvas (round 5 of #1430).
+    return { tone: 'ok', state: 'shared', text: `SHARED WITH ${who} · LIVE` }
 }
 
 /** Clashes (host's version kept) that happened on the viewer's calendar day of `now`. */

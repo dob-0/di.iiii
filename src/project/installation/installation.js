@@ -247,7 +247,7 @@ const sameRows = (a, b) => JSON.stringify(a?.portDefs || []) === JSON.stringify(
  * itself.
  * @returns {Array<object>} project ops (createNode / updateNode)
  */
-export const installationSyncOps = ({ nodes = [], machines = [], edges = null, kinds = BUILT_IN_KINDS, now = Date.now(), place = null, createNode, start = false }) => {
+export const installationSyncOps = ({ nodes = [], machines = [], edges = null, kinds = BUILT_IN_KINDS, now = Date.now(), place = null, createNode, start = false, relocateNetwork = false }) => {
     const byId = new Map(nodes.map((node) => [node.id, node]))
     // The ports each node has a wire on (null = not known: keep every gone port).
     const wiredOf = (nodeId) => (edges ? new Set(edges.flatMap((edge) => [
@@ -270,7 +270,10 @@ export const installationSyncOps = ({ nodes = [], machines = [], edges = null, k
     }
     const linked = new Set()
     let slot = 0
-    const nextPlace = (rows, width) => (place ? place(slot++, { rows: rows.rowCount, width }) : { x: 40, y: 40 + 360 * slot++ })
+    // `probe`: the card as it will be drawn, so the place knows its height.
+    const nextPlace = (rows, width, typeId = MACHINE_TYPE) => (place
+        ? place(slot++, { rows: rows.rowCount, width, probe: { typeId, values: { cardSize: { w: width, h: 1 }, ...rows } } })
+        : { x: 40, y: 40 + 360 * slot++ })
     for (const machine of machines) {
         if (!machine?.id) continue
         const id = machineNodeId(machine.id)
@@ -291,6 +294,8 @@ export const installationSyncOps = ({ nodes = [], machines = [], edges = null, k
                     machineId: machine.id,
                     online: true,
                     joinedAt: start ? 0 : now,
+                    // Placed by di: it flows with the screen until a person moves it.
+                    autoPlaced: true,
                     cardSize: { w: width, h: 1 },
                     ...rows
                 }
@@ -331,17 +336,26 @@ export const installationSyncOps = ({ nodes = [], machines = [], edges = null, k
         const rows = buildThingPorts(found, network?.values?.portDefs, { now: network || !start ? now : 0, network: true, kinds, wired: wiredOf(NETWORK_NODE_ID), renamed })
         moveWires(NETWORK_NODE_ID, renamed)
         if (!network) {
-            const at = nextPlace(rows, 260)
+            const at = nextPlace(rows, 260, NETWORK_TYPE)
             const node = createNode(NETWORK_TYPE, {
                 id: NETWORK_NODE_ID,
                 label: 'Found on the network',
                 graphX: at.x,
                 graphY: at.y,
-                values: { cardSize: { w: 260, h: 1 }, ...rows }
+                values: { autoPlaced: true, cardSize: { w: 260, h: 1 }, ...rows }
             })
             if (node) ops.push({ type: 'createNode', payload: { node: { ...node, id: NETWORK_NODE_ID } } })
-        } else if (!sameRows(network.values, rows)) {
-            ops.push({ type: 'updateNode', payload: { nodeId: NETWORK_NODE_ID, patch: { values: rows } } })
+        } else {
+            // Machines first in reading order: a machine that joins takes the
+            // network node's slot and the node di placed moves to the next one
+            // (round 5 of #1430). One a person moved stays.
+            const patch = {}
+            if (relocateNetwork && network.values?.autoPlaced) {
+                const at = nextPlace(rows, network.values?.cardSize?.w || 260, NETWORK_TYPE)
+                if (at.x !== network.graphX || at.y !== network.graphY) Object.assign(patch, { graphX: at.x, graphY: at.y })
+            }
+            if (!sameRows(network.values, rows)) patch.values = rows
+            if (Object.keys(patch).length) ops.push({ type: 'updateNode', payload: { nodeId: NETWORK_NODE_ID, patch } })
         }
     }
     // Ports first, then the wires that follow them.
@@ -479,7 +493,7 @@ export const installationCount = (nodes = [], selfMachineId = null) => {
 // The top bar's words for it: "this + 2 machines" when this machine is one.
 // One wording at every width (review #3 of #1430, N6): every machine on the
 // canvas, this one included; the tooltip says how many are linked (the SHARED
-// light's number).
+// WITH light's number: the machines linked to this one, round 5 of #1430).
 export const installationCountText = ({ machines }) => `${machines} machine${machines === 1 ? '' : 's'}`
 
 /**

@@ -3,7 +3,7 @@ import { HEADER_HEIGHT as CARD_HEADER_HEIGHT, PORT_ROW_HEIGHT as CARD_ROW_HEIGHT
 import {
     DEVICE_TYPE, INSTALLATION_INTRO, INTRO_INSET, KIND_CARD_WIDTH, KIND_TYPE, FIRST_ARRANGEMENT, arrangementName, deviceNodeValues, edgeInArrangement, installationCount, installationCountText,
     installationSyncOps, installationWireStatus, isInstallationNode, listArrangements, nextArrangementId,
-    foundByKind, foldThings, installationMarker, isInstallationWriter, showsInstallationMenu
+    foundByKind, foldThings, installationMarker, isInstallationWriter, showsInstallationMenu, machineNodeId, NETWORK_NODE_ID
 } from '../../project/installation/installation.js'
 import { THING_GROUPS, createKindBook, documentKinds } from '../../project/installation/kinds.js'
 import { Fragment, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -125,6 +125,7 @@ import { CARD_WIDTH, cardHeight, getCardBox } from '../utils/cardGeometry.js'
 import { settleCardStacks } from '../utils/cardStacks.js'
 import { placeNewCard } from '../utils/cardPlacement.js'
 import { pushBelowOpenFolds } from '../utils/foldPush.js'
+import { FLOW_MIN_GAP, FLOW_ROW_GAP, flowColumns, flowInstallation } from '../utils/installationFlow.js'
 import { isPaletteSummons, readChosenZen, resolveZenPreference, writeZenPreference, liftAutoZen, isAutoZen } from '../utils/zenMode.js'
 import {
     clearLocalWorkspaceDocument,
@@ -611,7 +612,14 @@ export default function RawEditor({
             }
         }
         const inScope = nodes.filter((node) => (node.parentId || null) === currentScopeId)
-        const drawn = inScope.map((node) => foldThings(node, wired.get(node.id), { open: openCards.has(node.id), lookedAt }))
+        const folded = inScope.map((node) => foldThings(node, wired.get(node.id), { open: openCards.has(node.id), lookedAt }))
+        // The machines di laid out fill this screen's width in reading order
+        // (round 5 of #1430), drawn only; the stored layout stays.
+        const drawn = flowInstallation(folded, {
+            width: viewportWidth,
+            heightOf: (card) => cardHeight(card, nodes),
+            widthOf: (card) => getCardBox(card).width
+        })
         // An opened fold pushes the cards under it down, drawn only (round 3c of #1430).
         if (!openCards.size) return drawn
         const stored = new Map(inScope.map((node) => [node.id, node]))
@@ -622,7 +630,7 @@ export default function RawEditor({
                 ? cardHeight(foldThings(stored.get(card.id), wired.get(card.id), { open: false, lookedAt }), nodes)
                 : undefined
         }))
-    }, [nodes, currentScopeId, document.edges, openCards, lookedAt])
+    }, [nodes, currentScopeId, document.edges, openCards, lookedAt, viewportWidth])
     // Edges are scoped along with nodes — an edge whose endpoints aren't both
     // in the current scope's card set has no business rendering here.
     const graphCardEdges = useMemo(() => {
@@ -1138,48 +1146,40 @@ export default function RawEditor({
         if (!installationOpen || !machineLink?.runProject) return undefined
         return machineLink.runProject(writerMarker)
     }, [installationOpen, machineLink, writerMarker])
-    // New cards go in columns from the left edge given, each under the last by
-    // its real height, three columns wide, with room for wires between them.
-    // Up to three columns, a wide gap between them (room for the wires). A
-    // column keeps the x and width of its first card; a wider card never goes
-    // into a narrower column (it would cover the next one): it opens a column
-    // of its own to the right. So no two cards ever overlap.
-    // Readable on open (round 3b of #1430): the gap between columns is 150
-    // (it was 300; the whole installation then fitted only at 58-65 %, ~8 px
-    // text), and a machine that joins goes under the shortest column of what
-    // is already on the canvas (it opened a fourth column far right).
-    const COLUMN_GAP = 150
+    // New cards fill a grid in reading order (round 5 of #1430): as many
+    // columns as this screen's width holds (installationFlow.js), each row
+    // under the tallest card of the row before as drawn (a folded machine is
+    // short), the first free slot taken. The old rule put a card under the
+    // shortest column and measured a folded card at its full height: six
+    // machines left a hole under the first and the sixth far below it. A card
+    // a person placed is never covered: its slot is skipped.
     const placeInColumns = (left, existing = []) => {
-        const columns = []
-        for (const node of existing) {
-            const x = node.graphX ?? 0
-            const width = Math.max(node.values?.cardSize?.w || 0, CARD_WIDTH)
-            const bottom = (node.graphY ?? 0) + cardHeight(node) + 60
-            const column = columns.find((c) => x < c.x + c.width && x + width > c.x)
-            if (column) {
-                const right = Math.max(column.x + column.width, x + width)
-                column.x = Math.min(column.x, x)
-                column.width = right - column.x
-                column.bottom = Math.max(column.bottom, bottom)
-            } else columns.push({ x, width, bottom })
-        }
-        columns.sort((a, b) => a.x - b.x)
-        // A card fits a column when it ends a gap before the next column starts.
-        const roomIn = (column, width) => {
-            const next = columns.find((c) => c.x > column.x)
-            return !next || column.x + width + COLUMN_GAP <= next.x
-        }
-        return (slot, { rows = 1, width = 300 } = {}) => {
-            const fits = columns.filter((column) => roomIn(column, width))
-            let column = fits.length ? fits.reduce((a, b) => (b.bottom < a.bottom ? b : a)) : null
-            if (!column || (columns.length < 3 && column.bottom > 40)) {
-                const last = columns[columns.length - 1]
-                column = { x: last ? last.x + last.width + COLUMN_GAP : left, width, bottom: 40 }
-                columns.push(column)
+        const MARGIN = 20
+        const boxes = existing.map((node) => ({
+            x: node.graphX ?? 0,
+            y: node.graphY ?? 0,
+            w: Math.max(node.values?.cardSize?.w || 0, CARD_WIDTH),
+            h: cardHeight(foldThings(node))
+        }))
+        const meets = (a) => boxes.some((b) => a.x < b.x + b.w + MARGIN && b.x < a.x + a.w + MARGIN && a.y < b.y + b.h + MARGIN && b.y < a.y + a.h + MARGIN)
+        return (slot, { width = 300, probe = null } = {}) => {
+            const w = Math.max(width, CARD_WIDTH)
+            const h = probe ? cardHeight(foldThings(probe)) : CARD_HEADER_HEIGHT + CARD_ROW_HEIGHT
+            const { count } = flowColumns(viewportWidth, w, { left })
+            let top = 40
+            for (let guard = 0; guard < 400; guard += 1) {
+                for (let column = 0; column < count; column += 1) {
+                    const at = { x: left + column * (w + FLOW_MIN_GAP), y: top, w, h }
+                    if (!meets(at)) {
+                        boxes.push(at)
+                        return { x: at.x, y: at.y }
+                    }
+                }
+                // The next row: under the tallest card that reaches into this one.
+                const reach = boxes.filter((b) => b.y <= top + h && b.y + b.h + FLOW_ROW_GAP > top).map((b) => b.y + b.h + FLOW_ROW_GAP)
+                top = reach.length ? Math.max(...reach) : top + h + FLOW_ROW_GAP
             }
-            const at = { x: column.x, y: column.bottom }
-            column.bottom += CARD_HEADER_HEIGHT + rows * CARD_ROW_HEIGHT + 60
-            return at
+            return { x: left, y: top }
         }
     }
     useEffect(() => {
@@ -1193,6 +1193,10 @@ export default function RawEditor({
         // that only the elected page writes (a machine leaving included).
         if (!installationWanted && !isInstallationWriter(machineLink?.peers, machineLink?.peerId, writerMarker)) return
         const rootNodes = nodes.filter((node) => !node.parentId)
+        // A machine joining goes before the network node di placed (machines
+        // first in reading order); that node is placed again after it.
+        const joining = knownMachines.some((machine) => machine?.id && !nodes.some((node) => node.id === machineNodeId(machine.id)))
+        const placeAmong = rootNodes.filter((node) => !(joining && node.id === NETWORK_NODE_ID && node.values?.autoPlaced))
         const ops = installationSyncOps({
             nodes,
             machines: knownMachines,
@@ -1200,7 +1204,8 @@ export default function RawEditor({
             kinds: kindBook,
             start: installationWanted && !hasInstallation,
             createNode,
-            place: placeInColumns(40, rootNodes)
+            place: placeInColumns(40, placeAmong),
+            relocateNetwork: joining
         })
         if (installationWanted) setInstallationWanted(false)
         if (ops.length) applySharedOps(ops)
@@ -2142,9 +2147,11 @@ export default function RawEditor({
     }, [projectId, resolvedSpaceId])
     // One op per drag: the new place AND the raise (graphZ one above the
     // highest in the project), so a moved card stays on top after a reload.
+    // A machine card di placed that a person moves is theirs from then on: it
+    // leaves the flow (installationFlow.js) and stays where it is put.
     const handleMoveNode = useCallback((nodeId, nextX, nextY) => applyLocalOps({
         type: 'updateNode',
-        payload: { nodeId, patch: { graphX: nextX, graphY: nextY, graphZ: nextRaiseOf(nodes, nodeId) } }
+        payload: { nodeId, patch: { graphX: nextX, graphY: nextY, graphZ: nextRaiseOf(nodes, nodeId), ...(nodes.find((node) => node.id === nodeId)?.values?.autoPlaced ? { values: { autoPlaced: false } } : {}) } }
     }), [applyLocalOps, nodes])
 
     // The card's own size (values.cardSize, graph units) — one op per resize,
@@ -3549,7 +3556,7 @@ export default function RawEditor({
         <span
             className="raw-cell raw-cell--wide-only raw-installation-count"
             data-installation-count=""
-            title={installationTotals.self ? `${installationCountText(installationTotals)} on this canvas: this one and ${installationTotals.others} linked to it (the SHARED light counts the ${installationTotals.others} linked)` : undefined}
+            title={installationTotals.self ? `${installationCountText(installationTotals)} on this canvas: this one and ${installationTotals.others} linked to it (the SHARED WITH light counts the ${installationTotals.others} linked)` : undefined}
         >
             {installationCountText(installationTotals)}
             <span className="raw-installation-things">{` · ${installationTotals.things} thing${installationTotals.things === 1 ? '' : 's'}`}</span>

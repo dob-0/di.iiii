@@ -199,7 +199,9 @@
     display: flex;
     align-items: center;
     gap: 0;
-    background: var(--di-scrim-strong);
+    /* Solid, never see-through: a card under it (on purpose, B2) must not read
+       through it (round 5 of #1430: "Projector" read through the bar). */
+    background: var(--di-surface-2);
 }
 
 .raw-graph-zoom-controls button.raw-zoom-cell {

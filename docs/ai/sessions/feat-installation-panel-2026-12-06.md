@@ -70,3 +70,16 @@ no smaller than 12 px text; a short wire label ends in "…"; "3 machines" at ev
 - Phone: a card name cut by the sheet now FAILS the check; the view moves so no name straddles the sheet edge.
 - chromeBehindCards.test.js: the zoom strip is above the cards (round 4a, review B2/S2).
 - NOT run on this commit: full src/raw units, serverXR machines units, npm run lint, npm run build, layer guard.
+
+## 2026-12-06, round 5 (pictures of round 4c)
+- Zoom bar solid (`--di-surface-2`); the check allows a card under it only when its background alpha is 1.
+- New machines fill a grid in reading order (RawEditor placeInColumns: first free slot, rows under the tallest
+  folded card, columns by the writer's width); a machine that joins goes before the network node di placed.
+- Drawn only: when every card on the canvas was placed by di (`values.autoPlaced`), they flow over the viewer's
+  width in reading order (src/raw/utils/installationFlow.js, 4 tests): desk 3 columns to the right edge, phone one
+  column. A card a person moves leaves the flow; any card a person placed keeps the stored layout for all.
+- Phone: the dev chip is a cell of the bar's first row (TreeChip `bar`), never over the space name.
+- Six-machine run fails on any problem but a cut by the canvas edge (allowed on that open only), checks reading
+  order, one phone column, and no empty band over 80 px on the right.
+- Counts: "N machines" = machine nodes online on the canvas, this one included; the light = machines following
+  this one (sync followers). Both right; the light now reads "SHARED WITH N MACHINES · LIVE".

@@ -297,6 +297,16 @@ const measureFit = (page) => page.evaluate(() => {
         const r = el.getBoundingClientRect()
         if (r.width && onScreen(r) && el.scrollHeight > el.clientHeight + 1) problems.push(`name cut at its foot: ${el.textContent.trim().slice(0, 30)}`)
     }
+    // On a phone the dev chip is a cell of the bar's first row: inside the
+    // screen, over no other cell of the bar (round 5 of #1430).
+    const barChip = document.querySelector('.tree-chip--bar')?.getBoundingClientRect()
+    if (barChip?.width) {
+        if (barChip.right > vw + 0.5 || barChip.left < -0.5) problems.push(`dev chip past the screen edge: ${Math.round(barChip.left)}-${Math.round(barChip.right)} of ${vw}`)
+        for (const el of document.querySelectorAll('.sbar-home, .sbar-where, .sbar-link, .slight-text')) {
+            const r = el.getBoundingClientRect()
+            if (r.width && meet(shrink(barChip), r)) { problems.push(`dev chip on: ${el.textContent.trim().slice(0, 30)}`); break }
+        }
+    }
     // The dev copy's SCRATCH badge never covers content (review of #1430, N9).
     const badge = document.querySelector('.tree-chip:not(.tree-chip--inline)')?.getBoundingClientRect()
     if (badge?.width) {
@@ -360,7 +370,15 @@ const measureFit = (page) => page.evaluate(() => {
     if (zoomRect?.width) {
         const hit = sample(zoomRect, zoomBar)
         if (hit) problems.push(`a card covers the zoom bar: ${cardName(hit)}`)
-        for (const { el, r } of framedRects) if (meet(shrink(r), zoomRect)) problems.push(`card under the zoom bar: ${cardName(el)}`)
+        // A card under the bar is allowed only when the bar is solid (round 5
+        // of #1430: "Projector" read through it): its background alpha is 1.
+        const alpha = (() => {
+            const m = getComputedStyle(zoomBar).backgroundColor.match(/rgba?\(([^)]+)\)/)
+            const parts = m ? m[1].split(/[ ,/]+/).filter(Boolean) : []
+            return parts.length === 4 ? Number(parts[3]) : parts.length === 3 ? 1 : 0
+        })()
+        window.__zoomBarAlpha = alpha
+        for (const { el, r } of framedRects) if (meet(shrink(r), zoomRect) && alpha < 1) problems.push(`card under a see-through zoom bar (alpha ${alpha}): ${cardName(el)}`)
         const chip = document.querySelector('.mode-mark-chip')?.getBoundingClientRect()
         if (chip?.width && meet(chip, zoomRect)) problems.push('the mode chip covers the zoom bar')
     }
@@ -554,18 +572,22 @@ const run = async () => {
         const stored = await get(`/api/projects/${projectId}/document`)
         const nodesNow = stored.document?.nodes || stored.snapshot?.nodes || stored.nodes || []
         const nodeB = nodesNow.find((node) => node.id === `machine-${machineB.id}`) || fail('Machine B is not in the stored project')
-        const column = nodesNow.filter((node) => node.graphX === nodeB.graphX)
-        const bottom = Math.max(...column.map((node) => node.graphY + 44 + (node.values?.rowCount || 1) * 22 + 8))
+        // Each new card goes under the lowest card of its own column (round 5 of
+        // #1430: machines fill the grid in reading order; the network node di
+        // placed moves after a machine that joins, under Machine A; the visual
+        // goes under Machine C, its picture under Machine B).
+        const nodeC = nodesNow.find((node) => node.id === `machine-${machineC.id}`) || nodeB
+        const bottomOf = (x) => Math.max(...nodesNow.filter((node) => !node.parentId && node.graphX === x).map((node) => node.graphY + 44 + (node.values?.rowCount || 1) * 22 + 8))
         const version = Number(stored.version ?? 0)
         // The visual as the approved sketch draws it (S4 of #1430): eyebrow "visual", ports
         // "picture in", "reacts to sound", "out", and a live picture. A machine's camera has
         // no runner yet, so the moving picture here is di's own Clouds generator ("Demo
         // picture") wired into "picture in"; Machine A's mic goes into "reacts to sound".
         await post(`/api/projects/${projectId}/ops`, { baseVersion: version, ops: [
-            { type: 'createNode', payload: { node: { id: 'demo-effects', typeId: 'top.level', label: 'Camera effects', graphX: nodeB.graphX, graphY: bottom + 60, values: {} } } },
-            // Left of the visual, under Machine A (a second picture card under the visual
+            { type: 'createNode', payload: { node: { id: 'demo-effects', typeId: 'top.level', label: 'Camera effects', graphX: nodeC.graphX, graphY: bottomOf(nodeC.graphX) + 60, values: {} } } },
+            // Left of the visual, under Machine B (a second picture card under the visual
             // pulled the fit to 81 % / 74 % and the text under 12 px, round 4b).
-            { type: 'createNode', payload: { node: { id: 'demo-picture', typeId: 'top.noise', label: 'Demo picture', graphX: nodeA.graphX, graphY: bottom + 82, values: {} } } }
+            { type: 'createNode', payload: { node: { id: 'demo-picture', typeId: 'top.noise', label: 'Demo picture', graphX: nodeB.graphX, graphY: bottomOf(nodeB.graphX) + 82, values: {} } } }
         ] })
         const effects = page.locator('[data-card-id="demo-effects"]')
         await until('the di visual node never appeared', async () => (await effects.count()) === 1, 20000)
@@ -612,6 +634,8 @@ const run = async () => {
         console.log(`visual look: eyebrow ${look.above ? 'above' : 'NOT above'} the name, dots ${look.dots.join(' | ')}, cut port words ${look.cut.length} (${look.cut.join(', ')})`)
         if (!look.above) fail('the visual\'s eyebrow is not above its name')
         if (look.dots.some((c) => c !== 'rgb(80, 250, 123)')) fail(`the visual's ports are not the live green (${look.dots.join(', ')})`)
+        // The "not yet" fix pictured close up (round 5 of #1430, owed from 4c).
+        if (SHOTS) await effects.screenshot({ path: path.join(SHOTS, 'visual-not-yet.png') })
         if (look.cut.length) fail(`the visual's port words are cut: ${look.cut.join(', ')}`)
         if (soundState !== 'not yet') fail(`the visual's "reacts to sound" does not say it is not running (reads "${soundState}")`)
         if (visualEyebrow !== 'visual') fail(`the visual's eyebrow reads "${visualEyebrow}", not "visual"`)
@@ -738,7 +762,18 @@ const run = async () => {
                 }
                 await until(`${size.name}: six machines not on the canvas`, async () => (await six.locator('.raw-graph-node-card.is-machine-node').count()) >= 1, 20000)
                 await six.waitForTimeout(1200)
-                const sixProblems = await measureFit(six)
+                const sixAll = await measureFit(six)
+                // Only on this open a card cut by the canvas edge is allowed: the
+                // rest of the six is a pan away. Anything else (overlap, cover,
+                // see-through bar, badge) fails the run (round 5 of #1430).
+                const edgeCut = /^(card|thing|heading) past the edge/
+                const sixProblems = sixAll.filter((problem) => !edgeCut.test(problem))
+                const sixEdge = sixAll.filter((problem) => edgeCut.test(problem))
+                const zoomAlpha = await six.evaluate(() => window.__zoomBarAlpha)
+                const sixOrder = await six.evaluate(() => [...document.querySelectorAll('.raw-graph-node-card.is-machine-node')].map((el) => {
+                    const r = el.getBoundingClientRect()
+                    return { name: el.querySelector('.raw-graph-node-label')?.textContent.trim(), x: Math.round(r.left), y: Math.round(r.top), right: Math.round(r.right) }
+                }))
                 const sixCounts = await six.evaluate(() => window.__fitCounts)
                 const zoomText = await six.evaluate(() => {
                     const stage = document.querySelector('.raw-graph-stage')
@@ -746,12 +781,25 @@ const run = async () => {
                     return Number.isFinite(z) ? `${Math.round(z * 100)} %` : '?'
                 })
                 if (SHOTS) await six.screenshot({ path: path.join(SHOTS, `six-machines-${size.name}.png`) })
-                console.log(`six ${size.name} ${size.width}x${size.height}: opens at ${zoomText}, smallest text ${sixCounts.textPx} px ("${sixCounts.textWhat}"), ${sixCounts.cards} cards in view, fit problems ${sixProblems.length}${sixProblems.length ? ` — ${sixProblems.join('; ')}` : ''}`)
+                // Reading order, no hole: the cards sorted by row then column
+                // are Machine A, 2 … 6; a phone is one column; a wider screen's
+                // last column ends within 80 px of its right edge (no empty band).
+                const rows = [...sixOrder].sort((a, b) => a.y - b.y || a.x - b.x)
+                const named = rows.map((card) => card.name).join(', ')
+                const wantOrder = ['Machine A', 'Machine 2', 'Machine 3', 'Machine 4', 'Machine 5', 'Machine 6'].join(', ')
+                if (named !== wantOrder) sixFailures.push(`${size.name}: reading order ${named}`)
+                const lefts = new Set(sixOrder.map((card) => card.x))
+                const rightEnd = Math.max(...sixOrder.map((card) => card.right))
+                if (size.width < 700 && lefts.size !== 1) sixFailures.push(`${size.name}: not one column (${lefts.size} lefts)`)
+                if (size.width >= 700 && size.width - rightEnd > 80) sixFailures.push(`${size.name}: empty band of ${size.width - rightEnd} px on the right`)
+                const bandText = size.width >= 700 ? `last column ends ${size.width - rightEnd} px from the right edge` : `one column at x ${[...lefts].join('/')}`
+                console.log(`six ${size.name} ${size.width}x${size.height}: opens at ${zoomText}, smallest text ${sixCounts.textPx} px ("${sixCounts.textWhat}"), ${sixCounts.cards} cards in view, order ${named}; ${bandText}; zoom bar alpha ${zoomAlpha}; fit problems ${sixProblems.length}${sixProblems.length ? ` — ${sixProblems.join('; ')}` : ''}; cut by the canvas edge (allowed on this open only, the rest a pan away): ${sixEdge.length}${sixEdge.length ? ` — ${sixEdge.join('; ')}` : ''}`)
                 if (!(sixCounts.textPx >= 12)) sixFailures.push(`${size.name}: ${sixCounts.textPx} px at ${zoomText}`)
+                if (sixProblems.length) sixFailures.push(`${size.name}: ${sixProblems.length} fit problems`)
                 await sixContext.close()
             }
-            if (sixFailures.length) fail(`six machines open under 12 px: ${sixFailures.join('; ')}`)
-            ok('six machines open with every text at least 12 px on desk, laptop and phone; the rest is a pan away')
+            if (sixFailures.length) fail(`six machines: ${sixFailures.join('; ')}`)
+            ok('six machines open in reading order, filling the width (one column on a phone), every text at least 12 px, nothing covered; only the canvas edge cuts, the rest a pan away')
         } finally {
             clearInterval(sixTalk)
         }
