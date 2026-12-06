@@ -100,3 +100,23 @@ describe('a wire label is whole when there is room for it on two lines', () => {
         expect(placeWireLabel({ from, to, texts: [whole, 'saved …'], boxes, otherWires }).text).toBe('saved …')
     })
 })
+
+describe("a label inside a view that shows only part of its wire (review #5 of #1430, S1e)", () => {
+    const meetsWire = (box, from, to) => sampleWire(from, to).some((p) => inside(box, p))
+    it("a wire running down past the view: the label stands on its shown part, wholly inside, clear of the wire", () => {
+        const from = { x: 300, y: 100 }
+        const to = { x: 320, y: 2400 }
+        const view = { x: 0, y: 0, w: 420, h: 700 }
+        const label = placeWireLabel({ from, to, texts: ["saved · not running yet", "saved …"], view })
+        expect(label).not.toBe(null)
+        expect(label.box.x).toBeGreaterThanOrEqual(view.x)
+        expect(label.box.y).toBeGreaterThanOrEqual(view.y)
+        expect(label.box.x + label.box.w).toBeLessThanOrEqual(view.x + view.w)
+        expect(label.box.y + label.box.h).toBeLessThanOrEqual(view.y + view.h)
+        expect(meetsWire(label.box, from, to)).toBe(false)
+    })
+    it("no room on the shown part: null, and the canvas holds it back", () => {
+        const view = { x: 0, y: 0, w: 30, h: 30 }
+        expect(placeWireLabel({ from: { x: 0, y: 0 }, to: { x: 2000, y: 2000 }, texts: ["saved · not running yet"], view })).toBe(null)
+    })
+})

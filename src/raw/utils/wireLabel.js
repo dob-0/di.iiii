@@ -13,6 +13,9 @@ const CHAR_WIDTH = 8.5  // 14 px mono (raw.css .raw-wire-status)
 const PAD = 6
 const CLEAR = 3
 const SPOTS = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82]
+// In a view that shows only part of a wire the label walks the whole wire,
+// from its middle out, and may stand beside it (a wire that runs down).
+const VIEW_SPOTS = [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65, 0.3, 0.7, 0.25, 0.75, 0.2, 0.8, 0.15, 0.85, 0.1, 0.9, 0.06, 0.94]
 
 const wireDx = (from, to) => Math.max(30, Math.abs(to.x - from.x) * 0.4)
 
@@ -186,7 +189,11 @@ export const twoLines = (text) => {
  * @returns {{ x: number, y: number, text: string, box: {x,y,w,h}, free: boolean }}
  *   x, y = the box's centre (text-anchor middle, dominant-baseline central)
  */
-export const placeWireLabel = ({ from, to, texts, boxes = [], otherWires = [], points = null }) => {
+// `view` (graph units `{x, y, w, h}`): the part of the canvas a screen shows.
+// Given, the label is placed wholly inside it on the wire's shown part, else
+// null (review #5 of #1430, S1e: a phone framed on one machine hid both
+// "saved · not running yet", the only words for those wires' state).
+export const placeWireLabel = ({ from, to, texts, boxes = [], otherWires = [], points = null, view = null }) => {
     // A routed wire hands its own points; the label walks along them.
     const own = points || sampleWire(from, to)
     const pointAt = (t) => (points ? points[Math.min(points.length - 1, Math.round(t * (points.length - 1)))] : wirePointAt(from, to, t))
@@ -197,20 +204,23 @@ export const placeWireLabel = ({ from, to, texts, boxes = [], otherWires = [], p
         const w = labelWidth(text)
         const h = labelHeight(text)
         const centre = pointAt(t)
+        if (side === 'left' || side === 'right') return { x: side === 'right' ? centre.x + CLEAR : centre.x - CLEAR - w, y: centre.y - h / 2, w, h }
         const left = centre.x - w / 2
         const under = own.filter((p) => p.x >= left - 1 && p.x <= left + w + 1)
         const ys = under.length ? under.map((p) => p.y) : [centre.y]
         const y = side === 'above' ? Math.min(...ys) - CLEAR - h : Math.max(...ys) + CLEAR
         return { x: left, y, w, h }
     }
+    const inside = (box) => !view || (box.x >= view.x && box.y >= view.y && box.x + box.w <= view.x + view.w && box.y + box.h <= view.y + view.h)
     for (const text of texts) {
-        for (const t of SPOTS) {
-            for (const side of ['above', 'below']) {
+        for (const t of view ? VIEW_SPOTS : SPOTS) {
+            for (const side of view ? ['above', 'below', 'right', 'left'] : ['above', 'below']) {
                 const box = at(t, text, side)
-                if (clear(box)) return { x: box.x + box.w / 2, y: box.y + box.h / 2, text, lines: labelLines(text), box, free: true }
+                if (inside(box) && clear(box)) return { x: box.x + box.w / 2, y: box.y + box.h / 2, text, lines: labelLines(text), box, free: true }
             }
         }
     }
+    if (view) return null
     const text = texts[texts.length - 1]
     const box = at(0.5, text, 'above')
     return { x: box.x + box.w / 2, y: box.y + box.h / 2, text, lines: labelLines(text), box, free: false }

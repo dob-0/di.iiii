@@ -726,15 +726,30 @@ export default function RawGraphSurface({
     // would cut are not drawn until the view shows them whole, as a map drops a
     // label it cannot place (round 7b of #1430, part 3: a phone framed on one
     // machine cut "saved · not running yet" at its right edge). The wire stays.
-    const labelInView = (box) => {
+    // The part of the canvas this screen shows, in graph units (null: unknown).
+    const shownRect = () => {
         const rect = containerRef.current?.getBoundingClientRect?.()
-        if (!box || !rect?.width || !rect?.height) return true
+        if (!rect?.width || !rect?.height) return null
         const vp = viewportRef.current
-        const left = box.x * vp.zoom + vp.panX
-        const top = box.y * vp.zoom + vp.panY
-        const foot = rect.height - Math.max(0, bottomInset || 0)
-        const viewH = globalThis.innerHeight || rect.bottom
-        return left >= 0 && left + box.w * vp.zoom <= rect.width && top >= floatBarBottom(rect) && top + box.h * vp.zoom <= Math.min(foot, viewH - rect.top)
+        const foot = Math.min(rect.height - Math.max(0, bottomInset || 0), (globalThis.innerHeight || rect.bottom) - rect.top)
+        const top = floatBarBottom(rect)
+        return { x: -vp.panX / vp.zoom, y: (top - vp.panY) / vp.zoom, w: rect.width / vp.zoom, h: Math.max(0, foot - top) / vp.zoom }
+    }
+    const labelInView = (box) => {
+        const view = shownRect()
+        if (!box || !view) return true
+        return box.x >= view.x - 0.5 && box.y >= view.y - 0.5 && box.x + box.w <= view.x + view.w + 0.5 && box.y + box.h <= view.y + view.h + 0.5
+    }
+    // A label its spot does not show whole is placed again on the wire's shown
+    // part, clear of cards and every other label; only where the wire shows no
+    // room for it is it held back (review #5 of #1430, S1e).
+    const labelShown = (wire, all) => {
+        if (!wire.status || !wire.label) return null
+        if (labelInView(wire.label.box)) return wire.label
+        const view = shownRect()
+        if (!view || !wire.labelInput) return null
+        const others = all.filter((other) => other !== wire && other.label?.box).map((other) => other.label.box)
+        return placeWireLabel({ from: wire.from, to: wire.to, ...wire.labelInput, boxes: [...wire.labelInput.boxes, ...others], points: wire.points || null, view })
     }
 
     // The open of a scope: this screen's own kept view if it has one (it is
@@ -1753,6 +1768,8 @@ export default function RawGraphSurface({
                 const whole = reason ? `${state} · ${reason}${many}` : `${state}${many}`
                 const texts = [whole, twoLines(whole), ...(reason ? [`${state}${many} …`, `${state} …`] : [state])].filter(Boolean)
                 const otherWires = samples.filter((_, other) => other !== index)
+                // What it was placed against, kept for a re-place inside a view (labelShown).
+                wire.labelInput = { texts, boxes: [...boxes], otherWires }
                 wire.label = placeWireLabel({ from: wire.from, to: wire.to, texts, boxes, otherWires, points: wire.points || null })
                 boxes.push(wire.label.box)
             })
@@ -2120,6 +2137,7 @@ export default function RawGraphSurface({
                     >
                         {wires.map((wire) => {
                             const isHovered = hoveredWireId === wire.id || armedWire?.id === wire.id
+                            const label = labelShown(wire, wires)
                             const path = wire.d || buildWirePath(wire.from, wire.to)
                             return (
                                 <g key={wire.id}>
@@ -2142,22 +2160,22 @@ export default function RawGraphSurface({
                                             setArmedWire({ id: wire.id, x: e.clientX, y: e.clientY })
                                         }}
                                     />
-                                    {wire.status && wire.label && labelInView(wire.label.box) ? (
+                                    {label ? (
                                         <text
                                             className={`raw-wire-status is-${wire.status.state}${wire.status.gone ? ' is-gone' : ''}`}
                                             data-wire-status={wire.status.state}
                                             data-wire-label-for={wire.id}
-                                            x={wire.label.x}
-                                            y={wire.label.y}
+                                            x={label.x}
+                                            y={label.y}
                                             textAnchor="middle"
                                             dominantBaseline="central"
                                         >
                                             {/* The reason only where there is room for it beside the wire; two lines where one has none. */}
-                                            {wire.label.lines?.length > 1
-                                                ? wire.label.lines.map((line, i) => (
-                                                    <tspan key={i} x={wire.label.x} dy={i === 0 ? -((wire.label.lines.length - 1) * LINE_STEP) / 2 : LINE_STEP}>{line}</tspan>
+                                            {label.lines?.length > 1
+                                                ? label.lines.map((line, i) => (
+                                                    <tspan key={i} x={label.x} dy={i === 0 ? -((label.lines.length - 1) * LINE_STEP) / 2 : LINE_STEP}>{line}</tspan>
                                                 ))
-                                                : wire.label.text}
+                                                : label.text}
                                             <title>{`${wire.status.state}${wire.status.reason ? ` · ${wire.status.reason}` : ''}${wire.bundle ? ` · ${wire.bundle.count} wires` : ''}`}</title>
                                         </text>
                                     ) : null}
@@ -2168,7 +2186,7 @@ export default function RawGraphSurface({
                                         data-wire-state={wire.status?.state}
                                         // Its status words are held back (labelInView): the check names
                                         // it, and fails when the words are its state's only sign (review #5 of #1430, S1e).
-                                        data-wire-label-hidden={wire.status && wire.label && !labelInView(wire.label.box) ? 'true' : undefined}
+                                        data-wire-label-hidden={wire.status && wire.label && !label ? 'true' : undefined}
                                         data-wire-says={wire.status ? `${wire.status.state}${wire.status.reason ? ` · ${wire.status.reason}` : ''}` : undefined}
                                         data-wire-from={wire.fromNodeId}
                                         data-wire-to={wire.toNodeId}
