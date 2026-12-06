@@ -637,7 +637,7 @@ ${following.logs()}`).toBe(200)
     })
 })
 
-// Measured on real machines on 2026-10-04 (aylmo following dev.diiii.xyz): after
+// Measured on real machines on 2026-10-04 (main-desk following dev.diiii.xyz): after
 // a quiet spell an edit crossed in half a second, but an edit made RIGHT AFTER
 // one had been carried waited out the whole twenty-second park, in either
 // direction. A tick reads every project, then parks on the scene's log; an edit
@@ -721,7 +721,7 @@ describe('a followed space answers at once, edit after edit', () => {
         })
         expect(made.status).toBe(201)
         // A second project, read after the first in every tick (streams are
-        // in id order) — a space like hayfilm holds several, and each one read
+        // in id order) — a busy production space holds several, and each one read
         // after the edited project is one more round trip of gap.
         const another = await fetch(`${hosting.baseUrl}/api/spaces/${FOLLOWED}/projects`, {
             method: 'POST', headers: authHeaders, body: JSON.stringify({ slug: `${PIECE}-later`, title: `${PIECE}-later` })
@@ -772,7 +772,7 @@ describe('a followed space answers at once, edit after edit', () => {
 })
 
 // A work whose log holds a whole-work op — a restore, or a pull made with
-// `di sync` — and holds it on BOTH sides, with the same result. Seen on aylmo
+// `di sync` — and holds it on BOTH sides, with the same result. Seen on main-desk
 // following dev.diiii.xyz (2026-10-04): every project of the space `wcc` had
 // one, the copies were equal, and the follow said "one side replaced a whole
 // scene" for good. Its cursor stood before the op, because an older log can hold
@@ -895,7 +895,7 @@ describe.each([
 })
 
 // "A project made on either appears on both" — including one with nothing in
-// it yet. Seen 2026-10-04 (aylmo following dev.diiii.xyz): six projects made
+// it yet. Seen 2026-10-04 (main-desk following dev.diiii.xyz): six projects made
 // on the follower and never edited (documentVersion 0, no ops) never reached
 // the host, because a project is only ever made on the other side from its
 // ops, and an empty one has none.
@@ -1667,7 +1667,7 @@ describe('a follow never empties this copy, and keeps a project moved to a space
     })
 })
 
-// 2026-10-09, aylmo: the other di.iiii sat behind a Cloudflare tunnel that was
+// 2026-10-09, main-desk: the other di.iiii sat behind a Cloudflare tunnel that was
 // down, and every request was answered 530 for hours; the files went on being
 // asked about one by one, thousands of times a minute. Here a small server
 // stands where the tunnel's edge would, on the host's own port, and answers 530

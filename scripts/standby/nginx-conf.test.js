@@ -4,7 +4,7 @@
 // host's. 2026-10-29: it rewrote listen, root and server:4000 but not the alias of
 // /sitemap-built.xml, so on the Mac that address answered 404 (open() "/usr/share/nginx/html/
 // sitemap.xml" failed, the dev nginx error log). These run the script as release.sh does, with a
-// stand-in nginx binary that accepts `-t`; the real `nginx -t` runs in the rehearsal on r-di.
+// stand-in nginx binary that accepts `-t`; the real `nginx -t` runs in the rehearsal on test-pi.
 
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'

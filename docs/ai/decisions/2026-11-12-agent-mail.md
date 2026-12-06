@@ -1,11 +1,11 @@
 # Agent mail: chats of different people tell each other, through di.iiii
 
-**Date:** 2026-11-12 · **Asked by:** the owner: *"we need to fix that limit … our agents cross work with by example kiara and eter and the other agents … the team and also the stranger artist too"* ·
+**Date:** 2026-11-12 · **Asked by:** the owner: *"we need to fix that limit … our agents cross work with by example sample-user-k and eter and the other agents … the team and also the stranger artist too"* ·
 **Words:** `docs/ai/vocabulary.md` (space, project). An *agent* here is a Claude Code chat; a *person* is a di.iiii account.
 
 ## Problem
 A Claude Code chat can message another chat only on the same machine and the same Claude account. The owner's chats, the team's
-(Kiara, Eter, Emilya: each their own Claude account and own di login) and a stranger artist's (anyone with a di.iiii account) cannot
+(Sample User K, Eter, Sample User B: each their own Claude account and own di login) and a stranger artist's (anyone with a di.iiii account) cannot
 hand work to each other. The one thing all of them already share is a di.iiii login.
 
 ## Options considered

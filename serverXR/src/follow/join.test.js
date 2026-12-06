@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 const require = createRequire(import.meta.url)
 const { candidateBases, findHost, inspectJoin, joinSpace } = require('./join.js')
 
-const ME = { id: 'machine-me', name: 'aylmo' }
-const HOST = { id: 'machine-host', name: 'ponyo' }
+const ME = { id: 'machine-me', name: 'main-desk' }
+const HOST = { id: 'machine-host', name: 'show-laptop' }
 
 // A host that answers what the join asks it, and records every call.
 const fakeHost = ({ peek = null, redeem = null, reachable = ['http://192.168.1.9:3000/serverXR'], opsOk = true } = {}) => {
@@ -16,8 +16,8 @@ const fakeHost = ({ peek = null, redeem = null, reachable = ['http://192.168.1.9
         const base = reachable.find((candidate) => url.startsWith(candidate))
         if (!base) throw new Error('ECONNREFUSED')
         if (url.endsWith('/api/health')) return answer(200, { ok: true })
-        if (url.endsWith('/api/join-codes/peek')) return peek || answer(200, { ok: true, spaceId: 'moxir', label: 'MOXIR', projects: 16, machine: HOST })
-        if (url.endsWith('/api/join-codes/redeem')) return redeem || answer(201, { ok: true, spaceId: 'moxir', token: 'dii_sync_abc.def' })
+        if (url.endsWith('/api/join-codes/peek')) return peek || answer(200, { ok: true, spaceId: 'sample-show', label: 'Sample Show', projects: 16, machine: HOST })
+        if (url.endsWith('/api/join-codes/redeem')) return redeem || answer(201, { ok: true, spaceId: 'sample-show', token: 'dii_sync_abc.def' })
         if (url.includes('/ops?since=0')) return answer(opsOk ? 200 : 401, { latestVersion: 4 })
         return answer(404, null)
     }
@@ -74,16 +74,16 @@ describe('inspecting a code before spending it', () => {
         const host = fakeHost()
         const { deps } = baseDeps()
         const seen = await inspectJoin({ address: '192.168.1.9:3000', code: 'a b c d', send: host.send, ...deps })
-        expect(seen).toMatchObject({ ok: true, spaceId: 'moxir', label: 'MOXIR', projects: 16, hostName: 'ponyo', localExists: false })
+        expect(seen).toMatchObject({ ok: true, spaceId: 'sample-show', label: 'Sample Show', projects: 16, hostName: 'show-laptop', localExists: false })
         expect(host.calls.some((call) => call.url.endsWith('/redeem'))).toBe(false)
     })
 
     it('refuses to follow itself, and a space it already follows', async () => {
         const { deps } = baseDeps()
-        const self = fakeHost({ peek: { ok: true, status: 200, json: () => ({ ok: true, spaceId: 'moxir', label: 'M', machine: ME }) } })
+        const self = fakeHost({ peek: { ok: true, status: 200, json: () => ({ ok: true, spaceId: 'sample-show', label: 'M', machine: ME }) } })
         expect((await inspectJoin({ address: '192.168.1.9:3000', code: 'x', send: self.send, ...deps })).reason).toBe('itself')
 
-        const again = baseDeps({ readFollows: () => ({ moxir: { remote: 'http://elsewhere' } }) })
+        const again = baseDeps({ readFollows: () => ({ 'sample-show': { remote: 'http://elsewhere' } }) })
         expect((await inspectJoin({ address: '192.168.1.9:3000', code: 'x', send: fakeHost().send, ...again.deps })).reason).toBe('already')
     })
 
@@ -103,9 +103,9 @@ describe('joining', () => {
         const host = fakeHost()
         const { deps, written, made } = baseDeps()
         const result = await joinSpace({ address: '192.168.1.9:3000', code: 'amber desk nine river', send: host.send, ...deps })
-        expect(result).toMatchObject({ ok: true, spaceId: 'moxir', hostName: 'ponyo' })
-        expect(made).toEqual([{ spaceId: 'moxir', label: 'MOXIR' }])
-        expect(written).toEqual([{ dir: '/data', spaceId: 'moxir', entry: { remote: 'http://192.168.1.9:3000/serverXR', token: 'dii_sync_abc.def', label: 'ponyo', start: 'replay' } }])
+        expect(result).toMatchObject({ ok: true, spaceId: 'sample-show', hostName: 'show-laptop' })
+        expect(made).toEqual([{ spaceId: 'sample-show', label: 'Sample Show' }])
+        expect(written).toEqual([{ dir: '/data', spaceId: 'sample-show', entry: { remote: 'http://192.168.1.9:3000/serverXR', token: 'dii_sync_abc.def', label: 'show-laptop', start: 'replay' } }])
         const redeem = host.calls.find((call) => call.url.endsWith('/redeem'))
         expect(redeem.body).toEqual({ code: 'amber desk nine river', machine: { id: ME.id, name: ME.name } })
     })
@@ -114,7 +114,7 @@ describe('joining', () => {
         const host = fakeHost()
         const { deps, written } = baseDeps({ spaceExistsHere: async () => true })
         const refused = await joinSpace({ address: '192.168.1.9:3000', code: 'x', send: host.send, ...deps })
-        expect(refused).toMatchObject({ ok: false, reason: 'merge', spaceId: 'moxir' })
+        expect(refused).toMatchObject({ ok: false, reason: 'merge', spaceId: 'sample-show' })
         expect(host.calls.some((call) => call.url.endsWith('/redeem'))).toBe(false)
         expect(written).toEqual([])
 

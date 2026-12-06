@@ -4,7 +4,7 @@
 Source: the OSM API 0.6 `way/<id>/full` (ODbL 1.0, "(c) OpenStreetMap contributors"). Used when Overpass is unreachable.
 Local metres: east/north of an origin (the address node by default) on the local tangent plane (equirectangular about the
 origin; at < 200 m the error against UTM is under 1 cm). Edges: length (m) and bearing (deg from north), in ring order.
-  python3 scripts/place/osm_footprint.py --way 457239427 [--origin-node 13296475769 | --origin LAT LON] --out FILE.json
+  python3 scripts/place/osm_footprint.py --way 100000001 [--origin-node 10000000002 | --origin LAT LON] --out FILE.json
 """
 import argparse, datetime, json, math, urllib.request, xml.etree.ElementTree as ET
 UA = {'User-Agent': 'di.iiii-osm-footprint/1.0 (+https://diiii.xyz)'}

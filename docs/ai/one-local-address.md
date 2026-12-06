@@ -251,7 +251,7 @@ Privileged or tier-writing steps are the owner's. Agents never run them.
    ```
    di status                                         # expect: first line http://diiii.localhost/, then phones and headsets: https://local.thedi.studio
    ```
-4. **Every other Linux install** (Emilya, Kiara, team-laptop). This is privileged, once per machine,
+4. **Every other Linux install** (Sample User B, Sample User K, team-laptop). This is privileged, once per machine,
    and must be redone after the pinned node is replaced:
    ```
    getcap "$(jq -r .service.node ~/.di/state.json)"                                  # already granted?
@@ -354,7 +354,7 @@ di follows                                        # moxir followed from dev?
   version. The latter changes Known · full **in place, by ops** at its current `documentVersion`,
   and needs a document-diff-to-ops tool that does not exist yet; it is owed.
 - (b) The slug is `beta-v0-9`, while he typed `beta_v0.9`. Confirm which link he wants printed.
-- (c) Emilya's and Kiara's installs must follow `moxir` from dev. Check with `di follows` on each.
+- (c) Sample User B's and Sample User K's installs must follow the show's space from dev. Check with `di follows` on each.
 
 ## 9. Owed — the list
 

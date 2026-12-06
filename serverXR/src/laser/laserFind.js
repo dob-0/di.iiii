@@ -8,7 +8,7 @@
 // read: no output, no points (lasercubeProtocol.js, the protocol spec it cites).
 //
 // Where: a UNICAST sweep, one question to every host address .1–.254 of each local IPv4 /24 this
-// machine holds in private space, RFC 1918 (os.networkInterfaces; localNetworks says what is skipped). Broadcast got no answer from the Ultra Mk2 cubes on aylmo's
+// machine holds in private space, RFC 1918 (os.networkInterfaces; localNetworks says what is skipped). Broadcast got no answer from the Ultra Mk2 cubes on main-desk's
 // cable network (owner's brief, 2026-10-14), so it is not used. A /24 is swept even when the
 // interface's own mask is wider: 254 one-byte packets is the bound that keeps the sweep short and
 // polite on a venue network. Pure Node dgram — no shell, no arp, no ping — so it runs the same on
@@ -94,7 +94,7 @@ const outAddressProblem = (ip) => {
 /**
  * Every local IPv4 /24 this machine holds in PRIVATE space (RFC 1918: 10/8, 172.16/12, 192.168/16).
  * Everything else is left out and listed in `skipped` (review round 2, 2026-10-14): the Tailscale/
- * CGNAT range 100.64/10 (on aylmo that was 254 packets to tailnet peers), link-local 169.254/16,
+ * CGNAT range 100.64/10 (on main-desk that was 254 packets to tailnet peers), link-local 169.254/16,
  * loopback and public addresses (a VPS or a venue uplink: 254 packets to strangers). Pure given the
  * interface table. @returns {{ name: string, address: string, prefix: string }[]} with a `skipped`
  * property: { name, address, kind }[]

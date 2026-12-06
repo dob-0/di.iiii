@@ -44,8 +44,8 @@ export const WORDS = {
 
 // WHOSE ROOM THIS IS.
 //
-// The camp's projects are titled with the child's own name — `ՄԱՐԳԱՐԻՏԱ ·
-// Margarita`, `ԺԱՆԱ · Zhana`. Same separator this file uses everywhere else, so
+// The camp's projects are titled with the child's own name — `ԱՆՈՒՆ Ա ·
+// Name A`, `ԱՆՈՒՆ Բ · Name B`. Same separator this file uses everywhere else, so
 // a title splits into the same two lines every other word on this surface has.
 // A title with no separator is shown whole on the Armenian line rather than
 // guessed at: a room belonging to somebody called `Team 3` should say `Team 3`

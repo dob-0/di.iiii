@@ -1,5 +1,5 @@
 /**
- * The name beacon: "ponyo-k7q2 is at this address, port 443", said on the wifi.
+ * The name beacon: "show-laptop-k7q2 is at this address, port 443", said on the wifi.
  *
  * One small UDP broadcast, unsigned. It is a HINT, never trust: the follower
  * still reaches the address under the label's own name and checks the

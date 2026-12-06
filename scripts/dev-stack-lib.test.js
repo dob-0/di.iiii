@@ -94,9 +94,9 @@ describe('formatSpaceDriftWarning', () => {
     })
 
     it('names each space, its tier, and the command that fixes it', () => {
-        const lines = formatSpaceDriftWarning(new Map([['dilijan', 'dev'], ['azd', 'prod']])).join('\n')
+        const lines = formatSpaceDriftWarning(new Map([['camp', 'dev'], ['azd', 'prod']])).join('\n')
         expect(lines).toContain('2 space(s) live but not on this box')
-        expect(lines).toContain('dilijan (dev)')
+        expect(lines).toContain('camp (dev)')
         expect(lines).toContain('azd (prod)')
         expect(lines).toContain('npm run local:mirror')
         // The distinction that cost a session: absent data reads as a broken
@@ -110,17 +110,17 @@ describe('collectMissingSpaces', () => {
     // Each case below is a way that silence could come back.
 
     it('names a dev-tier-only space', () => {
-        // `dilijan` was built on staging and never promoted. A production-only
+        // `camp` was built on staging and never promoted. A production-only
         // comparison calls the box complete while it lacks the one space the
         // camp runs on — the miss reads as "the tool worked".
         const missing = collectMissingSpaces(
             ['main', 'wcc'],
             [
                 { tier: 'prod', ids: ['main', 'wcc'] },
-                { tier: 'dev', ids: ['main', 'wcc', 'dilijan'] },
+                { tier: 'dev', ids: ['main', 'wcc', 'camp'] },
             ]
         )
-        expect([...missing]).toEqual([['dilijan', 'dev']])
+        expect([...missing]).toEqual([['camp', 'dev']])
     })
 
     it('attributes a space both tiers hold to production', () => {
@@ -142,18 +142,18 @@ describe('collectMissingSpaces', () => {
             ['main'],
             [
                 { tier: 'prod', ids: null },
-                { tier: 'dev', ids: ['main', 'dilijan'] },
+                { tier: 'dev', ids: ['main', 'camp'] },
             ]
         )
-        expect([...missing]).toEqual([['dilijan', 'dev']])
+        expect([...missing]).toEqual([['camp', 'dev']])
     })
 
     it('says nothing when the box is current', () => {
         const missing = collectMissingSpaces(
-            ['main', 'wcc', 'dilijan'],
+            ['main', 'wcc', 'camp'],
             [
                 { tier: 'prod', ids: ['main', 'wcc'] },
-                { tier: 'dev', ids: ['dilijan'] },
+                { tier: 'dev', ids: ['camp'] },
             ]
         )
         expect(missing.size).toBe(0)

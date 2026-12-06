@@ -8,7 +8,7 @@ allowed-tools: Bash(git branch:*), Bash(git status:*), Bash(git log:*), Bash(di-
 - Branch: !`git branch --show-current`
 - Working tree: !`git status --short | head -15`
 - Last commits: !`git log --oneline -5`
-- Local stacks (aylmo, di-dev): !`di-dev ls 2>&1 | head -20`
+- Local stacks (main-desk, di-dev): !`di-dev ls 2>&1 | head -20`
 - Own installed di: !`curl -s -o /dev/null -m 5 -w "%{http_code}" http://diiii.localhost/`
 - Dev tier: !`curl -s -o /dev/null -m 8 -w "%{http_code}" https://dev.diiii.xyz/`
 

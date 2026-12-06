@@ -1,6 +1,6 @@
 // Motion glow: what moves lights up, what stays still goes black.
 //
-// Three textures on the GPU, because asuz's 2012 laptop has nothing to spare on
+// Three textures on the GPU, because team-laptop's 2012 laptop has nothing to spare on
 // the CPU: the camera frame NOW, the frame BEFORE it, and the glow so far. Each
 // frame the glow fades by `trail`, then takes the brighter of itself and the
 // new difference — so a still room fades to black and a moving body leaves a
@@ -32,7 +32,7 @@ void main() {
     vec2 cam = vec2(uv.x, 1.0 - uv.y);
     // Take away what changed EVERYWHERE — the webcam re-exposing, or the
     // projector's own light filling the room it is filming. Measured on the
-    // wall at asuz: without this, every exposure step lit 62% of the picture
+    // wall at team-laptop: without this, every exposure step lit 62% of the picture
     // for half a second, and the projector's flash then fed the next one.
     float difference = abs(luma(texture2D(current, cam).rgb) - luma(texture2D(previous, cam).rgb) - exposureShift);
     float moved = clamp((difference - threshold) * gain, 0.0, 1.0);

@@ -23,7 +23,7 @@ describe('the crew table of the MOXIR v2 patch', () => {
             'U1 · 501 · UP-YZ31P smoke machine · 1 ch (ASSUMED)',
             'U2 · 001 · UP-PL5403 wash, the cut · 8 ch',
             'U2 · 101 · UP-PL5403 wash, the planes · 8 ch',
-            'LAN · — · 6 × LaserCube Ultra MK2 7.5 W (the owner\'s, from hosq) · not DMX'
+            'LAN · — · 6 × LaserCube Ultra MK2 7.5 W (the owner\'s, from camp) · not DMX'
         ])
         expect(md).toMatch(/\*\*U1\*\* 353 of 512 channels used, 159 free \(21 devices\)/)
         expect(md).toMatch(/\*\*U2\*\* 400 of 512 channels used, 112 free \(50 devices\)/)

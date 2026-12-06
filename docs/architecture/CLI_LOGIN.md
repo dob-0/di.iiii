@@ -1,6 +1,6 @@
 # Signing in from the terminal: `di login`
 
-**Decision.** The owner, 2026-10-07: "we need cli login in di.iiii — Taron works in the Claude CLI and wants to push
+**Decision.** The owner, 2026-10-07: "we need cli login in di.iiii — Sample User D works in the Claude CLI and wants to push
 something to a space, needs to log in, and every time has to go with the browser — so let's make that."
 
 **Before.** A person on a terminal had no way to be *themselves* on a hosted di.iiii. To push into one space they went to the
@@ -28,7 +28,7 @@ as them, in their own spaces, with no browser trip. The login is listed in the b
 ## The flow
 
 1. `di login` asks `POST /api/auth/device/start` (no login needed, rate limited) with a machine label such as
-   `taron-laptop (di 0.4.17)`. The answer: `deviceCode` (kept by the terminal, never shown), `userCode` (`BDFG-HJKL`, shown),
+   `sample-user-d-laptop (di 0.4.17)`. The answer: `deviceCode` (kept by the terminal, never shown), `userCode` (`BDFG-HJKL`, shown),
    `expiresIn` 600 s, `interval` 5 s, `verificationPath` `/device`.
 2. The terminal prints "open `https://dev.diiii.xyz/device` and type `BDFG-HJKL`" (and opens the browser when the machine has a
    display; `--no-open` to skip). It polls `POST /api/auth/device/token` every `interval` seconds.
@@ -130,7 +130,7 @@ guards: serverXR/src/cliLoginStore.test.js, serverXR/src/cliTokenGate.test.js, s
 ## Connecting a machine — `di connect` (2026-11-22)
 
 **Why.** Keys were one per space (`di invite` on the host, a four-word join code). A person with six spaces on dev had a machine that
-followed one. Measured on studio-mac 2026-11-22: local Main had 0 projects, dev's Main had 6, only one space followed.
+followed one. Measured on studio-laptop 2026-11-22: local Main had 0 projects, dev's Main had 6, only one space followed.
 
 **Method.** The same device grant (RFC 8628) with a `scope`: `POST /api/auth/device/start` takes `{ scope: 'connect' }` (default `login`).
 No second flow: the same codes, limits, ten minutes, `/device` page.
@@ -177,7 +177,7 @@ last a year; there is no per-key expiry choice yet.
 
 ## Not validated, and owed
 
-- **Not seen on Taron's machine, or on any machine but this one.** Windows file permissions for the credentials file are
+- **Not seen on Sample User D's machine, or on any machine but this one.** Windows file permissions for the credentials file are
   not tested. Marked unvalidated until a person has used it for real.
 - Terminals are not ended by a password reset or "sign out everywhere" (that bump does not reach `cli_tokens`).
 - `di follow` still asks for a sync key by itself; `di connect` (above) is the one-login way to get them.

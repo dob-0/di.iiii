@@ -121,7 +121,7 @@ Haven, ambientCG, Kenney and Freesound that write the licence row (the research 
 
 ## Limits, stated
 
-- Studio does not run on Linux officially; on aylmo it depends on Vinegar, which is still being tested. The
+- Studio does not run on Linux officially; on main-desk it depends on Vinegar, which is still being tested. The
   greybox walk, the playtests and the publish need Studio on Windows or macOS.
 - The Lune tests cover the pure logic only. The template's services and HUD have not run inside Roblox.
 - The Creator Store's terms are unread, so no store asset goes in until they are (game-look).

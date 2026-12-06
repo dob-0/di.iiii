@@ -56,7 +56,7 @@ function PropertyField({ field, value, onChange, assetOptions = [], onPickAssetF
     }
     if (field.type === 'color') {
         // The port's real default, not white: an unset Colour on a blue cube
-        // showed a white swatch while the cube stood there blue (S24 audit).
+        // showed a white swatch while the cube stood there blue (phone audit).
         return <input type="color" value={value || field.default || '#ffffff'} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
     }
     if (field.type === 'checkbox') {
@@ -281,7 +281,7 @@ export default function PropertyInspector({
     // The selection sheet passes this: something IS selected, it just has no
     // fields. `.raw-empty-state` is the canvas's centred, absolutely placed
     // hint — inside the sheet it left no in-flow content and the sheet
-    // collapsed to a 2px teal stripe under the toolbar (NOPA audit F11).
+    // collapsed to a 2px teal stripe under the toolbar (Nodes audit F11).
     showHeaderWhenEmpty = false,
     // Opens the selected node's inside view. The same thing double-click and
     // Enter do (audit 2026-10-05 B2); on a phone it is the way in.

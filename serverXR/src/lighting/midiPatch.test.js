@@ -92,7 +92,7 @@ describe('colour effect controls', () => {
   })
 })
 
-// the Reika rig as the test copy has it: 9 + 9 movers on universes 5 and 4, 15 bars on 2 and 3
+// the Sample Night rig as the test copy has it: 9 + 9 movers on universes 5 and 4, 15 bars on 2 and 3
 const rig = () => [
   ...Array.from({ length: 9 }, (_, i) => ({ id: 'L' + i, universe: 5, address: 1 + i * 40, profile: 'MovingBar43', on: true, values: { dimmer: 200 } })),
   ...Array.from({ length: 9 }, (_, i) => ({ id: 'R' + i, universe: 4, address: 1 + i * 40, profile: 'MovingBar43', on: true, values: { dimmer: 100 } })),

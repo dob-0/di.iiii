@@ -6,8 +6,8 @@ import { spaceTabTitle, spaceWordFor } from './oneNamePerSpace.js'
 
 describe('spaceWordFor', () => {
     it('is the space\'s name', () => {
-        expect(spaceWordFor('Dilijan As A Screen', 'dilijan-camp')).toBe('Dilijan As A Screen')
-        expect(spaceWordFor('  Dilijan As A Screen ', 'dilijan-camp')).toBe('Dilijan As A Screen')
+        expect(spaceWordFor('Sample Camp As A Screen', 'sample-camp')).toBe('Sample Camp As A Screen')
+        expect(spaceWordFor('  Sample Camp As A Screen ', 'sample-camp')).toBe('Sample Camp As A Screen')
     })
 
     it('is the address when the space has no name', () => {
@@ -24,19 +24,19 @@ describe('spaceWordFor', () => {
 
 describe('spaceTabTitle', () => {
     it('is the space\'s name, then di.iiii', () => {
-        expect(spaceTabTitle({ spaceId: 'dilijan', label: 'Dilijan As A Screen', address: 'dilijan-camp' }))
-            .toBe('Dilijan As A Screen — di.iiii')
+        expect(spaceTabTitle({ spaceId: 'camp', label: 'Sample Camp As A Screen', address: 'sample-camp' }))
+            .toBe('Sample Camp As A Screen — di.iiii')
     })
 
     it('is the same whichever address was typed', () => {
-        const title = 'Dilijan As A Screen — di.iiii'
-        expect(spaceTabTitle({ spaceId: 'dilijan', label: 'Dilijan As A Screen', address: 'dilijan-camp' })).toBe(title)
-        expect(spaceTabTitle({ spaceId: 'dilijan-camp', label: 'Dilijan As A Screen', address: 'dilijan-camp' })).toBe(title)
+        const title = 'Sample Camp As A Screen — di.iiii'
+        expect(spaceTabTitle({ spaceId: 'camp', label: 'Sample Camp As A Screen', address: 'sample-camp' })).toBe(title)
+        expect(spaceTabTitle({ spaceId: 'sample-camp', label: 'Sample Camp As A Screen', address: 'sample-camp' })).toBe(title)
     })
 
     it('puts the project first when the address named it', () => {
-        expect(spaceTabTitle({ spaceId: 'wcc', label: 'WCC Exhibition', projectTitle: 'Mery Petrosyan' }))
-            .toBe('Mery Petrosyan — WCC Exhibition — di.iiii')
+        expect(spaceTabTitle({ spaceId: 'wcc', label: 'WCC Exhibition', projectTitle: 'Sample User B2' }))
+            .toBe('Sample User B2 — WCC Exhibition — di.iiii')
     })
 
     it('leaves the tab to index.html for the platform\'s own space, by its id, however it was reached', () => {
