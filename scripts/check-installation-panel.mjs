@@ -639,7 +639,14 @@ const run = async () => {
         const mic = selfCard.locator('.raw-install-thing[data-thing-kind="mic"] .raw-graph-port-dot--out').first()
         await dragWire(page, mic, effectsSound)
         await until('the machine\'s mic did not wire into the visual\'s "reacts to sound"', async () => (await wireCount(page)) === 3)
-        await dragWire(page, page.locator('[data-card-id="demo-picture"] .raw-graph-port-dot--out').first(), effectsIn)
+        // Where both ports stand before the drag, named in the log (round 7b of
+        // #1430, part 2: run3 failed this wire once, with no picture of why).
+        const pictureOut = page.locator('[data-card-id="demo-picture"] .raw-graph-port-dot--out').first()
+        const at = async (el) => JSON.stringify(await el.boundingBox().then((b) => b && [b.x, b.y, b.width, b.height].map(Math.round)))
+        console.log(`wire demo picture → "picture in": out at ${await at(pictureOut)}, in at ${await at(effectsIn)}; drawn ${JSON.stringify((await drawnCards(page)).map((c) => [c.id.slice(0, 14), c.x, c.y, c.w, c.h]))}`)
+        if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, 'before-picture-wire.png') }) }
+        await dragWire(page, pictureOut, effectsIn)
+        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'after-picture-wire.png') })
         await until('the demo picture did not wire into the visual\'s "picture in"', async () => {
             const doc = await get(`/api/projects/${projectId}/document`)
             return (doc.document?.edges || doc.snapshot?.edges || doc.edges || []).filter((edge) => edge.toNodeId === 'demo-effects').length === 2
@@ -706,6 +713,9 @@ const run = async () => {
                 // take longer, so it is held up for the picture and the measure (S2).
                 await shot.addStyleTag({ content: '.mode-mark[data-collapsed="true"] .mode-mark-chip { opacity: 1 !important; }' })
                 await until(`${size.name}: wires missing`, async () => (await wireCount(shot)) === 3)
+                // The fonts in first: a top bar word measured in the fallback font read
+                // as elided in 5 earlier runs (round 7b of #1430, part 2, run2).
+                await shot.evaluate(() => document.fonts.ready.then(() => true))
                 // Every size is pictured as it OPENS, a phone too (review #4 of
                 // #1430, S2): no Fit pressed, nothing tapped.
                 await shot.waitForTimeout(800)
