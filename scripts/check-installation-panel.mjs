@@ -87,6 +87,12 @@ const machineC = { id: `test-machine-c-${RUN}`, name: 'Machine C', devices: [
     // the open pid.codes vendor id: a demo id, no real product.
     { kind: 'usb', id: '1209:0001', label: 'Demo LED board' }
 ] }
+// A machine that joins while no screen looks, for the reopen at a kept view
+// (review #5 of #1430, S2): made-up things only.
+const machineD = { id: `test-machine-d-${RUN}`, name: 'Machine D', devices: [
+    { kind: 'camera', id: 'cam-d', label: 'Door camera' },
+    { kind: 'speaker', id: 'spk-d', label: 'Hall speaker' }
+] }
 // The page's own machine, as the pictures show it: made-up things only.
 const DEMO_SELF = [
     { kind: 'camera', id: 'demo-cam', label: 'Demo camera' },
@@ -192,6 +198,45 @@ const offScreenCards = (page) => page.evaluate(() => {
         return r.width && (r.right < 0 || r.bottom < 0 || r.left > window.innerWidth || r.top > foot)
     }).map((el) => (el.querySelector('.raw-graph-node-label')?.textContent || '').trim())
 })
+// One frame right after the top bar grows (review #5 of #1430, S4), not only
+// after waits: a ResizeObserver on the bar asks for the next animation frame
+// and reads, there, every card the bar covers. The app's own observer re-fits
+// in the frame the bar grows (flushSync + layout effect), so this frame is what
+// was painted. Only frames after the canvas has opened count.
+const watchBar = (context) => context.addInitScript(() => {
+    window.__barFrames = []
+    const start = () => {
+        const bar = document.querySelector('.sbar--float')
+        if (!bar) return false
+        let last = 0
+        new ResizeObserver(() => {
+            const h = Math.round(bar.getBoundingClientRect().height)
+            if (h === last) return
+            const grew = last > 0 && h > last
+            last = h
+            requestAnimationFrame(() => {
+                const b = bar.getBoundingClientRect()
+                const opened = document.querySelector('.raw-graph-stage')?.getAttribute('data-open-view') || ''
+                const under = [...document.querySelectorAll('.raw-graph-node-card')].filter((el) => {
+                    const r = el.getBoundingClientRect()
+                    return r.width && r.top < b.bottom && r.bottom > b.top && r.right > b.left && r.left < b.right
+                }).map((el) => (el.querySelector('.raw-graph-node-label')?.textContent || '').trim())
+                window.__barFrames.push({ h, grew, opened, under })
+            })
+        }).observe(bar)
+        return true
+    }
+    const poll = () => { if (!start()) setTimeout(poll, 20) }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', poll)
+    else poll()
+})
+const barFrameLine = async (page, name, failures) => {
+    const frames = await page.evaluate(() => window.__barFrames || [])
+    const grown = frames.filter((f) => f.grew)
+    const bad = frames.filter((f) => f.opened && f.under.length)
+    console.log(`bar ${name}: grew ${grown.length} time(s) (heights ${frames.map((f) => f.h).join(' → ') || 'none'}); the frame right after each change: cards under the bar ${bad.length ? bad.map((f) => `${f.h} px: ${f.under.join(', ')}`).join('; ') : 0}`)
+    if (bad.length) failures.push(`${name}: a frame right after the bar changed had a card under it (${bad.map((f) => f.under.join(', ')).join('; ')})`)
+}
 // The wire status words held back (labelInView), named on every size. A hidden
 // label passes when its wire's LINE, as drawn, says the state (round 7c of
 // #1430, part 2): live solid, starting a moving dash, failed the alarm colour
@@ -753,6 +798,7 @@ const run = async () => {
             for (const size of SIZES) {
                 const shotContext = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.scale })
                 await demoSelf(shotContext)
+                await watchBar(shotContext)
                 await shotContext.addInitScript(([key, at]) => { try { window.localStorage.setItem(key, String(at)) } catch { /* none */ } }, [`di.installation.looked.${projectId}`, lookedBeforeJoin])
                 await shotContext.clock.setFixedTime(new Date(shotClock))
                 const shot = await shotContext.newPage()
@@ -806,6 +852,7 @@ const run = async () => {
                 console.log(`labels ${size.name}: ${hidden.length} wire labels hidden${hidden.length ? `: ${hidden.map((h) => `${h.says}, ${h.only ? `ONLY sign of its state: ${h.why}` : h.why}`).join('; ')}` : ''}`)
                 for (const h of hidden.filter((item) => item.only)) shotFailures.push(`${size.name}: wire status "${h.says}" hidden and the wire on screen says it no other way`)
                 console.log(`cards ${size.name}: ${counts.cardLine}`)
+                await barFrameLine(shot, size.name, shotFailures)
                 if (problems.length) shotFailures.push(`${size.name}: ${problems.length} fit problems`)
                 // Under 12 px only for the first open's frame-all on a desk or laptop (round 7b
                 // of #1430, part 3, N8642): every card whole; after it the screen keeps its own view.
@@ -886,6 +933,79 @@ const run = async () => {
         await page.waitForSelector('.raw-zoom-fit', { timeout: 30000 })
         await until('the cut wire came back after a reload', async () => (await wireCount(page)) === 2)
         ok('a wire was cut and stayed cut after a reload')
+
+        // 6. A reopen at this screen's kept view (review #5 of #1430, S2; N8642 "desk
+        // is desk look is look"): open, zoom a step and pan as a person does, close;
+        // Machine D joins while nobody looks; reopen. The view comes back as kept,
+        // nudged only as needed: no card cut by any edge or under a bar (a phone's
+        // bottom edge too), Machine D whole in view, the zoom within 5 % of the kept
+        // one unless the canvas says the nudge changed it. Pictured: reopen-<size>.
+        if (SHOTS) {
+            const reopenFailures = []
+            const keptOnes = []
+            for (const size of SIZES.filter((one) => one.name !== 'studio-laptop')) {
+                const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.scale })
+                await demoSelf(ctx)
+                await watchBar(ctx)
+                const first = await ctx.newPage()
+                await first.goto(url, { waitUntil: 'domcontentloaded' })
+                await first.waitForSelector('.raw-zoom-fit', { timeout: 30000 })
+                await until(`${size.name}: wires missing before the kept view`, async () => (await wireCount(first)) === 2)
+                await first.evaluate(() => document.fonts.ready.then(() => true))
+                await first.waitForTimeout(800)
+                await first.getByRole('button', { name: 'Zoom in' }).first().click()
+                const spot = await bareSpot(first)
+                await first.mouse.move(spot?.x ?? size.width / 2, spot?.y ?? size.height / 2)
+                await first.mouse.wheel(Math.round(size.width * 0.23), Math.round(size.height * 0.17))
+                await first.waitForTimeout(800)
+                const kept = await first.evaluate(() => {
+                    const key = Object.keys(localStorage).find((k) => k.startsWith('dii.raw.view.'))
+                    return key ? JSON.parse(localStorage.getItem(key)) : null
+                })
+                const cutAtClose = await measureFit(first)
+                console.log(`kept ${size.name}: zoom ${kept ? Math.round(kept.zoom * 100) : '-'} %, pan ${kept ? `${kept.panX},${kept.panY}` : '-'}; at the close ${cutAtClose.length} fit problems${cutAtClose.length ? ` (${cutAtClose.slice(0, 3).join('; ')})` : ''}`)
+                if (!kept) reopenFailures.push(`${size.name}: no view kept after a zoom and a pan`)
+                await first.close()
+                keptOnes.push({ size, ctx, kept })
+            }
+            others.set(machineD.id, machineD)
+            await say()
+            for (const { size, ctx, kept } of keptOnes) {
+                const again = await ctx.newPage()
+                await again.goto(url, { waitUntil: 'domcontentloaded' })
+                await again.waitForSelector('.raw-zoom-fit', { timeout: 30000 })
+                await until(`${size.name}: Machine D never showed at the reopen`, async () => (await card(again, machineD.id).count()) === 1, 20000)
+                await until(`${size.name}: wires missing at the reopen`, async () => (await wireCount(again)) === 2)
+                await again.evaluate(() => document.fonts.ready.then(() => true))
+                await again.waitForTimeout(1200)
+                const zoomNow = await again.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.raw-graph-stage')).getPropertyValue('--raw-zoom')))
+                const opened = await again.evaluate(() => document.querySelector('.raw-graph-stage')?.getAttribute('data-open-view') || '')
+                const nudge = await again.evaluate(() => document.querySelector('.raw-graph-stage')?.getAttribute('data-open-nudge') || '')
+                const problems = await measureFit(again)
+                const whole = await again.evaluate(() => {
+                    const bar = document.querySelector('.sbar--float')?.getBoundingClientRect()
+                    const strip = document.querySelector('.raw-graph-foot-strip')
+                    const foot = strip && getComputedStyle(strip).display !== 'none' ? strip.getBoundingClientRect().top : window.innerHeight
+                    return [...document.querySelectorAll('.raw-graph-node-card')].filter((el) => {
+                        const r = el.getBoundingClientRect()
+                        return r.width && r.top >= (bar?.bottom || 0) - 0.5 && r.left >= 0 && r.right <= window.innerWidth && r.bottom <= foot
+                    }).map((el) => (el.querySelector('.raw-graph-node-label')?.textContent || '').trim())
+                })
+                const away = await offScreenCards(again)
+                await again.screenshot({ path: path.join(SHOTS, `reopen-${size.name}.png`) })
+                const drift = kept ? Math.abs(zoomNow - kept.zoom) / kept.zoom : 1
+                console.log(`reopen ${size.name}: opened from ${opened || 'unknown'}; zoom ${Math.round(zoomNow * 100)} % (kept ${kept ? Math.round(kept.zoom * 100) : '-'} %, ${(drift * 100).toFixed(1)} % apart); nudge: ${nudge || 'none'}; cut, covered or past any edge: ${problems.length}${problems.length ? ` — ${problems.join('; ')}` : ''}; whole in view: ${whole.length} (${whole.join(', ')}); a pan away: ${away.length ? away.join(', ') : 0}`)
+                await barFrameLine(again, `reopen-${size.name}`, reopenFailures)
+                if (opened !== 'kept view') reopenFailures.push(`${size.name}: reopened from "${opened}", not the kept view`)
+                if (problems.length) reopenFailures.push(`${size.name}: ${problems.length} cut at the reopen`)
+                if (!whole.includes('Machine D')) reopenFailures.push(`${size.name}: Machine D, joined since the view was kept, is not whole in view`)
+                if (drift > 0.05 && !/zoom /.test(nudge)) reopenFailures.push(`${size.name}: zoom ${(drift * 100).toFixed(1)} % from the kept one with no nudge said`)
+                await ctx.close()
+            }
+            others.delete(machineD.id)
+            if (reopenFailures.length) fail(`reopen: ${reopenFailures.join('; ')}`)
+            ok('reopen at the kept view: nothing cut, the machine that joined since in view, zoom kept or the nudge said')
+        }
 
         // 9. Six machines open readable (review #3 of #1430, S3): the opening
         // view of an installation never goes under the zoom where its body text

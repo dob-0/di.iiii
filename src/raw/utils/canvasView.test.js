@@ -15,7 +15,7 @@ describe('a screen keeps its own view (desk is desk, look is look, N8642)', () =
         const viewer2 = memoryStorage()
         const key = viewStoreKey(space.id, null)
         writeView(key, { zoom: 0.62, panX: -310.04, panY: 18 }, viewer1)
-        expect(readView(key, viewer1)).toEqual({ zoom: 0.62, panX: -310, panY: 18 })
+        expect(readView(key, viewer1)).toEqual({ zoom: 0.62, panX: -310, panY: 18, at: expect.any(Number) })
         expect(readView(key, viewer2)).toBeNull()
         expect(viewer2.keys()).toEqual([])
         expect(JSON.stringify(space)).toBe(before)

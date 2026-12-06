@@ -39,6 +39,7 @@ import { useLongPress } from '../utils/useLongPress.js'
 import { OPENING_NARROW_WIDTH, OPENING_PAD, frameAllFloor, openingView, readableFloor } from '../utils/openingView.js'
 import { wireLook } from '../utils/wireLook.js'
 import { readView, writeView } from '../utils/canvasView.js'
+import { reopenView } from '../utils/keptView.js'
 import { isFlowingCard } from '../utils/installationFlow.js'
 import {
     arePortsCompatible,
@@ -454,6 +455,12 @@ export default function RawGraphSurface({
     const lastFitViewportRef = useRef(null)
     const [openedFrom, setOpenedFrom] = useState('')
     const [panAway, setPanAway] = useState('')
+    // A reopen at this screen's kept view (review #5 of #1430, S2): the kept view
+    // and where the last nudge left it, so bars, size or cards that change while
+    // nobody has touched the view nudge it again from the kept view; and what the
+    // nudge did, said on the canvas (data-open-nudge) for the check.
+    const keptOpenRef = useRef(null)
+    const [openNudge, setOpenNudge] = useState('')
     const lastFitInsetsRef = useRef(null)
     // The visible box at the last fit or resize, so a resize knows what it was
     // before and which graph point sat in the middle of it.
@@ -777,6 +784,8 @@ export default function RawGraphSurface({
     // never re-fitted under the person: no last fit to match), else Fit.
     const openScope = () => {
         const kept = viewKey ? readView(viewKey) : null
+        keptOpenRef.current = null
+        setOpenNudge('')
         if (!kept) {
             fitGraph()
             const narrow = (containerRef.current?.getBoundingClientRect?.().width || 0) < OPENING_NARROW_WIDTH
@@ -785,8 +794,48 @@ export default function RawGraphSurface({
         }
         applyViewport(kept.panX, kept.panY, kept.zoom)
         lastFitViewportRef.current = null
+        keptOpenRef.current = { kept, view: { ...viewportRef.current }, live: true }
+        settleKeptView()
         lastBoxRef.current = visibleBox()
         setOpenedFrom('kept view')
+    }
+
+    // The kept view comes back as it was left, then moves only as much as it must
+    // (keptView.js): no card cut by an edge or under a bar, a machine that joined
+    // since this screen kept its view whole in view, the newest first. Always from
+    // the KEPT view, so a nudge never adds up on an earlier one.
+    const settleKeptView = () => {
+        const open = keptOpenRef.current
+        const box = visibleBox()
+        const rect = containerRef.current?.getBoundingClientRect?.()
+        if (!open || !box || !rect?.width) return
+        const cards = cardsInView.map((node) => ({ id: node.id, label: node.label || node.id,
+            minX: node.graphX ?? 0, minY: node.graphY ?? 0, maxX: (node.graphX ?? 0) + cardWidth(node), maxY: (node.graphY ?? 0) + cardHeight(node, portScopeNodes),
+            joinedAt: isJoinedRecently(node) ? Number(node.values?.joinedAt) || 0 : 0 }))
+        // Where the canvas stops drawing at its foot: a phone's solid foot strip
+        // hides what is under it (a card wholly there is a pan away, not cut); else
+        // the canvas's own bottom or the window's, whichever comes first.
+        const strip = containerRef.current?.querySelector?.('.raw-graph-foot-strip')
+        const stripTop = strip && getComputedStyle(strip).display !== 'none' ? strip.getBoundingClientRect().top - rect.top : Infinity
+        const awayBottom = Math.min(stripTop, rect.height, (globalThis.innerHeight || rect.bottom) - rect.top)
+        const out = reopenView({ kept: open.kept, cards, box: { ...box, width: rect.width, height: rect.height, awayBottom }, minZoom: GRAPH_MIN_ZOOM })
+        setOpenNudge(out.reason)
+        if (out.refit) {
+            keptOpenRef.current = null
+            fitGraph()
+            return
+        }
+        applyViewport(out.view.panX, out.view.panY, out.view.zoom)
+        open.view = { ...viewportRef.current }
+    }
+    // Still exactly where the last nudge left it, and no hand on the canvas since.
+    const isViewAtKeptOpen = () => {
+        const open = keptOpenRef.current
+        const now = viewportRef.current
+        return Boolean(open?.live && open.view)
+            && Math.abs(open.view.panX - now.panX) < 0.5
+            && Math.abs(open.view.panY - now.panY) < 0.5
+            && Math.abs(open.view.zoom - now.zoom) < 0.001
     }
 
     // Zoom to the selected node. Unlike fit-all this is ALLOWED to magnify —
@@ -893,6 +942,8 @@ export default function RawGraphSurface({
                 lastFitInsetsRef.current = insetKey
             } else if (isViewAtLastFit()) {
                 fitGraphRef.current()
+            } else if (isViewAtKeptOpenRef.current()) {
+                settleKeptViewRef.current()
             }
         }
         fonts.ready?.then?.(settle)
@@ -919,6 +970,9 @@ export default function RawGraphSurface({
         // it (an overview), not a legible window onto part of it: a card the
         // sheet took the room of is never "somewhere else on the canvas".
         if (untouched) fitGraph(bottomInset > 0 ? { everything: true } : {})
+        // A kept view nobody has touched since the open: the grown bar or a docked
+        // window nudges it again, in this same frame (review #5 of #1430, S2/S4).
+        else if (isViewAtKeptOpen()) settleKeptView()
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [insetKey])
 
@@ -970,6 +1024,26 @@ export default function RawGraphSurface({
     useEffect(() => { fitGraphRef.current = fitGraph })
     const openScopeRef = useRef(null)
     useEffect(() => { openScopeRef.current = openScope })
+    const settleKeptViewRef = useRef(() => {})
+    const isViewAtKeptOpenRef = useRef(() => false)
+    useEffect(() => { settleKeptViewRef.current = settleKeptView; isViewAtKeptOpenRef.current = isViewAtKeptOpen })
+    // Cards that arrive or change size after a reopen (a machine joining, its
+    // things coming in) nudge an untouched kept view again; a hand on the canvas
+    // ends that (a card a person adds or moves is never chased).
+    // Not while a card is held: a drag builds only the held card (dragCost test).
+    const keptCardsKey = draggingNodeId ? '' : cardsInView.map((node) => `${node.id}:${Math.round(cardHeight(node, portScopeNodes))}:${isJoinedRecently(node) ? 1 : 0}`).join('|')
+    useLayoutEffect(() => {
+        if (keptCardsKey && isViewAtKeptOpen()) settleKeptView()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [keptCardsKey])
+    useEffect(() => {
+        const element = containerRef.current
+        if (!element) return undefined
+        const hand = () => { if (keptOpenRef.current) keptOpenRef.current.live = false }
+        const events = ['pointerdown', 'wheel', 'keydown']
+        events.forEach((type) => element.addEventListener(type, hand, { capture: true, passive: true }))
+        return () => events.forEach((type) => element.removeEventListener(type, hand, { capture: true }))
+    }, [])
     // This screen's view, kept locally once a person moves it (zoom, pan, F);
     // a view back where Fit left it is forgotten, so the next open frames all.
     useEffect(() => {
@@ -1006,6 +1080,7 @@ export default function RawGraphSurface({
                     && Math.abs(settled.panY - now.panY) < 0.5
                     && Math.abs(settled.zoom - now.zoom) < 0.001
                 if (untouched) fitGraphRef.current()
+                else if (isViewAtKeptOpenRef.current()) settleKeptViewRef.current()
             })
         })
         observer.observe(element)
@@ -2148,6 +2223,7 @@ export default function RawGraphSurface({
                 ref={stageRef}
                 data-open-view={openedFrom || undefined}
                 data-open-pan-away={panAway || undefined}
+                data-open-nudge={openNudge || undefined}
                 style={{ '--raw-zoom': zoom, transform: `translate(${viewportRef.current.panX}px,${viewportRef.current.panY}px) scale(${zoom})`, transformOrigin: '0 0' }}
             >
                     <svg

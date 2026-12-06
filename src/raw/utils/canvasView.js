@@ -13,13 +13,13 @@ export const viewStoreKey = (spaceId, scopeId) => (spaceId ? `${VIEW_KEY_PREFIX}
 
 const storageOf = (storage) => storage || (typeof window !== 'undefined' ? window.localStorage : null)
 
-/** @returns `{ zoom, panX, panY }` this screen kept for `key`, or null */
+/** @returns `{ zoom, panX, panY, at }` this screen kept for `key`, or null */
 export const readView = (key, storage) => {
     try {
         const raw = key ? storageOf(storage)?.getItem(key) : null
         const view = raw ? JSON.parse(raw) : null
         return view && [view.zoom, view.panX, view.panY].every(Number.isFinite) && view.zoom > 0
-            ? { zoom: view.zoom, panX: view.panX, panY: view.panY }
+            ? { zoom: view.zoom, panX: view.panX, panY: view.panY, at: Number.isFinite(view.at) ? view.at : 0 }
             : null
     } catch { return null }
 }
@@ -30,6 +30,8 @@ export const writeView = (key, view, storage) => {
         const store = key ? storageOf(storage) : null
         if (!store) return
         if (!view) store.removeItem(key)
-        else store.setItem(key, JSON.stringify({ zoom: view.zoom, panX: Math.round(view.panX * 10) / 10, panY: Math.round(view.panY * 10) / 10 }))
+        // `at`: when this screen kept it, so a reopen knows which machines joined
+        // since (keptView.js, review #5 of #1430, S2).
+        else store.setItem(key, JSON.stringify({ zoom: view.zoom, panX: Math.round(view.panX * 10) / 10, panY: Math.round(view.panY * 10) / 10, at: Date.now() }))
     } catch { /* private mode: the view is not kept */ }
 }
