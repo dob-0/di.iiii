@@ -2,16 +2,32 @@
 
 const path = require('node:path')
 const fs = require('node:fs')
-const { app, BrowserWindow, Menu, session, shell, desktopCapturer, dialog, protocol } = require('electron')
-const { resolveTarget, resolveCdpPort, refuseCdp } = require('./policy')
-const { createPermissionHandlers, createDisplayMediaHandler, attachNavigationGuards } = require('./handlers')
+const electron = require('electron')
+const { app, BrowserWindow, Menu, session, shell, desktopCapturer, dialog, protocol, powerMonitor } = electron
+const { resolveTarget, resolveCdpPort, refuseCdp, resolvePlain, resolveShow, resolveFresh, isAllowedUrl } = require('./policy')
+const { createPermissionHandlers, createDisplayMediaHandler, shareRoute, attachNavigationGuards, createExternalGate, mediaRefusedFor } = require('./handlers')
 const { buildMenuTemplate, mediaDialogDetail } = require('./menu')
 const { createMediaStore } = require('./mediaStore')
 const { SCHEME: OFFLINE_SCHEME, offlineUrl, serveOffline } = require('./offlineProtocol')
+const { SCHEME: APP_SCHEME, TOOLBAR_URL, serveApp } = require('./appProtocol')
+const { createDiWindow } = require('./diWindow')
+const { crashDelaysFrom } = require('./crashRetry')
+const { createQuitGuard } = require('./quitGuard')
+const { createZoomStore } = require('./zoom')
+const { readSession, createSessionKeeper } = require('./session')
+const { describeScreens, findScreen, placeWindow, centreOn } = require('./screens')
 
 const argv = process.argv.slice(app.isPackaged ? 1 : 2)
 const target = resolveTarget(argv, process.env)
 const cdp = resolveCdpPort(process.env)
+// --plain (or DI_DESKTOP_PLAIN=1): the window as it was before the toolbar,
+// one page and no tabs. Default: the di window with the toolbar.
+const plain = resolvePlain(argv, process.env)
+// --show [--screen <name or number>]: show mode (policy.js); --fresh: not the tabs of last time.
+const showMode = resolveShow(argv, process.env)
+const fresh = resolveFresh(argv, process.env)
+// an address given on the command line (or DI_DESKTOP_URL), not the default one
+const urlNamed = argv.some((a) => a === '--url' || a.startsWith('--url=')) || Boolean(process.env.DI_DESKTOP_URL)
 
 const fail = (message) => {
     process.stderr.write(`di.iiii: ${message}\n`)
@@ -37,6 +53,8 @@ if (cdpRefusal) {
     fail(target.error)
 } else if (cdp && cdp.error) {
     fail(cdp.error)
+} else if (showMode.error) {
+    fail(showMode.error)
 } else {
     // One profile per channel: prod, dev, local and each custom address keep
     // their own sign-ins and storage.
@@ -55,47 +73,170 @@ if (cdpRefusal) {
         app.commandLine.appendSwitch('remote-debugging-address', '127.0.0.1')
     }
 
-    const lock = app.requestSingleInstanceLock()
+    // One app per profile. A second start hands its wish to the one that runs
+    // (review r3, 2026-12-06): --show opens the show window there, whether a
+    // normal window is open or not; a normal start while only a show window
+    // runs opens a normal di window beside it; else the open window comes forward.
+    const lock = app.requestSingleInstanceLock({ show: Boolean(showMode.show), screen: String(showMode.screen || ''), url: target.url, fresh, named: urlNamed })
     if (!lock) {
         app.quit()
     } else {
         let mainWindow = null
-        app.on('second-instance', () => {
+        // The di windows: the first one, and one more for each screen a tab was
+        // moved to, and the show windows.
+        const diWindows = []
+        // the first normal di window (a show window only when there is no other)
+        const firstDi = () => diWindows.find((w) => !w.isShow()) || diWindows[0] || null
+        // set once the di windows are up: the wish of a second start (see the lock)
+        let openFromAnother = null
+        app.on('second-instance', (event, otherArgv, workingDirectory, wish) => {
+            // --plain has no show mode: said on stderr, the plain window comes forward
+            if (plain && wish && wish.show === true) process.stderr.write('di.iiii: a --show start was not opened: this di.iiii runs with --plain (one page, no show mode). Quit it, then start --show again.\n')
+            if (openFromAnother && openFromAnother(wish && typeof wish === 'object' ? wish : {})) return
+            if (firstDi()) return firstDi().focus()
             if (!mainWindow) return
             if (mainWindow.isMinimized()) mainWindow.restore()
             mainWindow.focus()
         })
 
+        // Every webContents gets the guard: the plain window, each tab, the toolbar.
+        // In the di window a di address opened as a new window becomes a tab.
         app.on('web-contents-created', (event, contents) => {
-            attachNavigationGuards(contents, { allowed: target.allowed, openExternal })
+            const openTab = (url) => {
+                const owner = diWindows.find((w) => w.owns(contents)) || firstDi()
+                if (owner) owner.openTab(url)
+            }
+            attachNavigationGuards(contents, { allowed: target.allowed, openExternal, openTab: plain ? null : openTab })
         })
 
         const showOffline = (win, code) => {
             win.loadURL(offlineUrl(target.url, code))
         }
 
-        const chooseSource = async (sources) => {
+        // A live desk that is locked, or a show screen, keeps the app open
+        // against one stray Ctrl+Q; a second within 2 s, or "Quit" in the
+        // question, quits. A quit from outside (kill signal, log out, shut
+        // down) always passes (quitGuard.js).
+        // The question when a quit or close meets the locked desk or a show
+        // screen. A test double: DI_DESKTOP_CONFIRM_ANSWER=keep|quit answers it
+        // (and DI_DESKTOP_CONFIRM_LOG records it) without a dialog.
+        // Questions and pickers never appear on a show (audience) screen
+        // (review r4): they go to the di window used last that is not a show.
+        let usedCount = 0
+        const live = (w) => w && !w.win.isDestroyed()
+        const questionWindow = () => diWindows.filter((w) => live(w) && !w.isShow()).sort((a, b) => b.usedAt - a.usedAt)[0] || null
+        const ofContents = (contents) => (contents ? diWindows.find((w) => live(w) && w.owns(contents)) || null : null)
+        // the di window of a screen-share request: the page of its frame (by the frame, else by the top frame ids)
+        const ofRequest = (request) => {
+            const frame = request && request.frame
+            if (!frame) return null
+            let contents = null
+            try { contents = electron.webContents.fromFrame(frame) || null } catch { contents = null }
+            if (!contents) {
+                const top = frame.top || frame
+                contents = electron.webContents.getAllWebContents().find((c) => { try { return c.mainFrame.processId === top.processId && c.mainFrame.routingId === top.routingId } catch { return false } }) || null
+            }
+            return ofContents(contents)
+        }
+        // A test double (an unpacked app only): DI_DESKTOP_QUESTION_LOG records
+        // where each question goes; camera and share questions are then not
+        // shown and answered no (not remembered).
+        const questionLog = app.isPackaged ? '' : process.env.DI_DESKTOP_QUESTION_LOG || ''
+        const tag = (w) => (live(w) ? `${w.isShow() ? 'show' : 'normal'}:${w.win.id}` : plain ? 'plain' : 'none')
+        const noteQuestion = (line) => { if (questionLog) fs.appendFileSync(questionLog, `${line}\n`) }
+        const confirmQuit = async (win, reason) => {
+            const from = diWindows.find((w) => live(w) && w.win === win) || null
+            const host = questionWindow()
+            // only show windows are open: the smallest drawn question, in the show window's corner
+            const corner = !host && from && from.isShow() ? from : null
+            noteQuestion(`quit-${reason === 'show' ? 'show' : 'locked'} from=${tag(from)} on=${corner ? `corner:${corner.win.id}` : tag(host)}`)
+            const canned = process.env.DI_DESKTOP_CONFIRM_ANSWER
+            if (canned === 'keep' || canned === 'quit') {
+                if (process.env.DI_DESKTOP_CONFIRM_LOG) fs.appendFileSync(process.env.DI_DESKTOP_CONFIRM_LOG, `quit-${reason === 'show' ? 'show' : 'locked'} ${canned}\n`)
+                return canned === 'quit'
+            }
+            if (corner) return corner.askInCorner('End the show?')
+            const { response } = await dialog.showMessageBox(host ? host.win : win, {
+                type: 'question',
+                title: 'di.iiii',
+                message: reason === 'show' ? 'This is a show screen.' : 'The live desk is locked.',
+                detail: reason === 'show' ? 'Quit anyway? The show screen closes with di.iiii.' : 'Quit anyway? The Light desk closes with di.iiii.',
+                buttons: ['Keep it open', 'Quit'],
+                cancelId: 0,
+                defaultId: 0
+            })
+            return response === 1
+        }
+        const guard = createQuitGuard({ app, confirmQuit })
+        const lockedWindow = () => diWindows.find((w) => w.anyLocked()) || null
+        app.on('before-quit', (event) => {
+            const held = lockedWindow()
+            if (!guard.beforeQuit(Boolean(held), held && held.win, held && held.isShow() ? 'show' : 'desk')) {
+                event.preventDefault()
+                return
+            }
+            if (keeper) keeper.final()
+        })
+        const endNow = () => {
+            guard.letGo()
+            app.quit()
+        }
+        let keeper = null
+
+        // Screen share (review r5, lead r6): only a normal di window (or --plain) is
+        // asked, always with a question, even for one screen. A show screen's
+        // page, or a request whose window cannot be told, is refused with no
+        // question anywhere (handlers.js shareRoute).
+        const routeShare = (request) => {
+            const from = plain ? null : ofRequest(request)
+            const way = shareRoute({ plain, from })
+            noteQuestion(`share from=${plain ? 'plain' : from ? tag(from) : 'unknown'} on=${way === 'ask' ? (plain ? 'plain' : tag(from)) : 'none'}`)
+            return way
+        }
+        const chooseSource = async (sources, request) => {
             const shown = sources.slice(0, 8)
-            const { response } = await dialog.showMessageBox(mainWindow, {
+            const from = plain ? null : ofRequest(request)
+            // the question is in the window that asked; any doubt is a no
+            const parent = plain ? mainWindow : shareRoute({ plain, from }) === 'ask' ? from.win : null
+            if (!parent || parent.isDestroyed() || questionLog) return null
+            const { response } = await dialog.showMessageBox(parent, {
                 type: 'question',
                 title: 'di.iiii',
                 message: 'Share a screen or window',
                 buttons: [...shown.map((source) => source.name.slice(0, 60)), 'Cancel'],
                 cancelId: shown.length,
-                defaultId: 0
+                defaultId: shown.length
             })
             return response < shown.length ? shown[response] : null
         }
 
         // Camera and microphone: asked once per address and kind, answers kept
-        // in one small file in this channel's profile; the File menu forgets them.
+        // in one small file in this channel's profile; a tab's drawn menu (the
+        // di window) or the File menu (--plain) forgets them.
         const mediaStore = createMediaStore({ file: path.join(app.getPath('userData'), 'media-permissions.json') })
-        const askMedia = async (origin, kinds) => {
-            const { response } = await dialog.showMessageBox(mainWindow, {
+        // A show screen's page, or a page in a window that is not a di window (a
+        // pop-out such as a projector output), asks for camera or microphone:
+        // refused with no question and nothing kept, even while a di window is
+        // open and even if that address was allowed before (review r6: a question
+        // box never covers the Light desk mid-show; an unknown window fails closed).
+        const refuseMedia = (contents, why) => {
+            const from = plain ? null : ofContents(contents)
+            if (!mediaRefusedFor(from, { plain })) return false
+            if (why === 'request') noteQuestion(`media from=${tag(from)} on=none`)
+            return true
+        }
+        const askMedia = async (origin, kinds, contents) => {
+            const from = plain ? null : ofContents(contents)
+            const host = plain ? null : questionWindow()
+            const parent = plain ? mainWindow : host && host.win
+            noteQuestion(`media from=${tag(from)} on=${tag(host)}`)
+            // no di window to ask in: a no, not remembered
+            if (!parent || questionLog) return null
+            const { response } = await dialog.showMessageBox(parent, {
                 type: 'question',
                 title: 'di.iiii',
                 message: `${origin} wants to use your ${kinds.join(' and ')}.`,
-                detail: mediaDialogDetail(process.platform === 'darwin'),
+                detail: mediaDialogDetail(process.platform === 'darwin', { drawn: !plain }),
                 buttons: ['Allow', 'Do not allow'],
                 cancelId: 1,
                 defaultId: 1
@@ -103,14 +244,199 @@ if (cdpRefusal) {
             return response === 0
         }
 
-        protocol.registerSchemesAsPrivileged([{ scheme: OFFLINE_SCHEME, privileges: { standard: true, secure: true } }])
+        // The screens, from Electron's screen API. A test double (an unpacked
+        // app only): DI_DESKTOP_TEST_SCREENS='[{"id":1,"label":"","bounds":{...}}]'
+        // stands for several screens on a test display that has one.
+        const testScreens = (() => {
+            if (app.isPackaged || !process.env.DI_DESKTOP_TEST_SCREENS) return null
+            try {
+                const list = JSON.parse(process.env.DI_DESKTOP_TEST_SCREENS)
+                return Array.isArray(list) && list.length ? list.map((d) => ({ scaleFactor: 1, rotation: 0, workArea: d.bounds, ...d })) : null
+            } catch { return null }
+        })()
+        const screens = {
+            all: () => testScreens || electron.screen.getAllDisplays(),
+            primary: () => (testScreens ? testScreens[0] : electron.screen.getPrimaryDisplay()),
+            matching: (bounds) => {
+                if (!testScreens) return electron.screen.getDisplayMatching(bounds)
+                const cx = bounds.x + bounds.width / 2
+                const cy = bounds.y + bounds.height / 2
+                return testScreens.find((d) => cx >= d.bounds.x && cx < d.bounds.x + d.bounds.width && cy >= d.bounds.y && cy < d.bounds.y + d.bounds.height) || testScreens[0]
+            }
+        }
+        const screenOfWindow = (w) => screens.matching(w.win.getBounds())
+        const screensOf = (w) => describeScreens(screens.all(), { primaryId: screens.primary().id, currentId: w && !w.win.isDestroyed() ? screenOfWindow(w).id : null })
+
+        const startDiWindows = () => {
+            // The toolbar's own key or Enter is a person's input: the system
+            // browser opens under the same gate as a link in a page.
+            const gate = createExternalGate({ openExternal })
+            const zoomStore = createZoomStore({ file: path.join(app.getPath('userData'), 'zoom.json') })
+            const sessionFile = path.join(app.getPath('userData'), 'session.json')
+            // Show mode neither reads nor writes the tabs of last time: the
+            // keeper is on once a normal di window is open, and keeps those only.
+            let normalSeen = false
+            keeper = createSessionKeeper({ file: sessionFile, enabled: () => normalSeen, snapshot: () => diWindows.filter((w) => !w.win.isDestroyed() && !w.isShow()).map((w) => w.snapshot()) })
+
+        // The other Esc rule (escRule.js), for the test of both settings: an
+        // unpacked app only, DI_DESKTOP_TEST_ESC_TAP=1 or 0. The shipped rule is the constant.
+        const escTest = app.isPackaged ? undefined : process.env.DI_DESKTOP_TEST_ESC_TAP
+        const escTapLeaves = escTest === '1' ? true : escTest === '0' ? false : undefined
+            const makeWindow = (start) => {
+                const w = createDiWindow({
+                    electron,
+                    target,
+                    escTapLeaves,
+                    // a test's hold on the show hint (an unpacked app only), let go by the test
+                    holdHint: !app.isPackaged && process.env.DI_DESKTOP_TEST_HOLD_HINT === '1',
+                    toolbarUrl: TOOLBAR_URL,
+                    preload: path.join(__dirname, 'chrome', 'preload.js'),
+                    openExternalGate: gate,
+                    showOffline: (contents, url, code) => contents.loadURL(offlineUrl(url, code)),
+                    guard,
+                    zoomStore,
+                    crashDelays: crashDelaysFrom(process.env),
+                    start,
+                    screensOf,
+                    displayOf: (bounds) => screens.matching(bounds),
+                    onMoveTab: moveTab,
+                    onChange: () => keeper.changed(),
+                    onForgetMedia: () => mediaStore.clear(),
+                    // the last window closing: its tabs are what comes back next
+                    // time; the last normal one beside a show window: kept now
+                    onClosing: (closing) => {
+                        const others = diWindows.filter((x) => x !== closing && !x.win.isDestroyed())
+                        if (others.length === 0) keeper.final()
+                        else if (!closing.isShow() && others.every((x) => x.isShow())) keeper.save()
+                    },
+                    onClosed: (closed) => {
+                        const i = diWindows.indexOf(closed)
+                        if (i !== -1) diWindows.splice(i, 1)
+                        if (!keeper.isDone()) keeper.changed()
+                        mainWindow = firstDi() ? firstDi().win : null
+                    }
+                })
+                diWindows.push(w)
+                // the order of use: the di window a question goes to
+                w.usedAt = ++usedCount
+                w.win.on('focus', () => { w.usedAt = ++usedCount })
+                w.toolbar.on('input-event', (event, input) => gate.noteInput(input))
+                if (!mainWindow) mainWindow = w.win
+                return w
+            }
+
+            // Move to screen: the tab goes, with its page as it is (no second
+            // copy, no reload), to a di window on that screen: one already
+            // there, else a new one.
+            const moveTab = (from, id, screenId) => {
+                const display = screens.all().find((d) => d.id === screenId)
+                if (!display) return
+                const there = diWindows.find((w) => w !== from && !w.win.isDestroyed() && !w.isShow() && screenOfWindow(w).id === display.id)
+                if (!there && screenOfWindow(from).id === display.id && from.model.count() < 2) return
+                const moved = from.release(id)
+                if (!moved) return
+                if (there) {
+                    there.adopt(moved)
+                    there.focus()
+                    return
+                }
+                const size = from.win.isDestroyed() ? { width: 1440, height: 900 } : from.win.getNormalBounds()
+                makeWindow({ adopt: moved, bounds: centreOn(display, size) })
+            }
+
+            // An address from another start: a di address of this profile, else the home.
+            const safeUrl = (url) => (typeof url === 'string' && url && isAllowedUrl(url, target.allowed) ? url : target.url)
+
+            // Show mode: full screen on the screen asked for (or the primary,
+            // said on stderr), locked, nothing of last time; one per screen.
+            const showWants = new Map()
+            const openShow = (spec, url) => {
+                const all = screens.all()
+                let display = spec ? findScreen(all, spec) : screens.primary()
+                const missing = !display
+                if (missing) {
+                    process.stderr.write(`di.iiii: no screen "${spec}"; screens: ${describeScreens(all).map((d, i) => `${i + 1} ${d.name}${d.label && d.label !== d.name ? ` (${d.label})` : ''} ${d.size}`).join('; ')}. Show mode opens on the primary until it is there.\n`)
+                    display = screens.primary()
+                }
+                const there = diWindows.find((w) => !w.win.isDestroyed() && w.isShow() && screenOfWindow(w).id === display.id)
+                if (there) {
+                    there.focus()
+                    return there
+                }
+                const w = makeWindow({ show: true, bounds: { ...display.bounds }, tabs: [{ url: safeUrl(url) }] })
+                if (missing) showWants.set(w, spec)
+                return w
+            }
+            // the screen asked for comes on later (a projector switched on): the show goes there
+            if (!testScreens) {
+                electron.screen.on('display-added', () => {
+                    for (const [w, spec] of showWants) {
+                        if (w.win.isDestroyed() || !w.isShow()) { showWants.delete(w); continue }
+                        const found = findScreen(screens.all(), spec)
+                        if (!found) continue
+                        showWants.delete(w)
+                        w.win.setFullScreen(false)
+                        w.win.setBounds(found.bounds)
+                        w.win.setFullScreen(true)
+                    }
+                })
+            }
+
+            // A normal start: the windows of last time (unless --fresh), else one window.
+            const openNormal = ({ clean, url, named }) => {
+                normalSeen = true
+                const home = safeUrl(url)
+                const saved = clean ? { windows: [] } : readSession(sessionFile, target.allowed)
+                if (!saved.windows.length) {
+                    makeWindow({ bounds: placeWindow({ bounds: { x: 0, y: 0, width: 1440, height: 900 } }, screens.all(), screens.primary()).bounds, tabs: [{ url: home }] })
+                    return
+                }
+                for (const w of saved.windows) {
+                    const placed = placeWindow(w, screens.all(), screens.primary())
+                    makeWindow({ tabs: w.tabs, active: w.active, bounds: placed.bounds, fullScreen: w.fullScreen, folded: w.folded, maximized: w.maximized })
+                }
+                // an address given on the command line (with a path) opens too, if it is not there yet
+                if (named && new URL(home).pathname !== '/' && !saved.windows.some((w) => w.tabs.some((t) => t.url === home))) firstDi().openTab(home)
+            }
+
+            if (showMode.show) openShow(showMode.screen, target.url)
+            else openNormal({ clean: fresh, url: target.url, named: urlNamed })
+
+            // Another start of the same profile (see the lock above).
+            openFromAnother = (wish) => {
+                if (wish.show) {
+                    openShow(String(wish.screen || ''), wish.url)
+                    return true
+                }
+                const normal = diWindows.find((w) => !w.win.isDestroyed() && !w.isShow())
+                if (normal) {
+                    normal.focus()
+                    return true
+                }
+                openNormal({ clean: wish.fresh === true, url: wish.url, named: wish.named === true })
+                return true
+            }
+            // a screen came or went: the lists of screens in every toolbar
+            for (const name of ['display-added', 'display-removed', 'display-metrics-changed']) electron.screen.on(name, () => diWindows.forEach((w) => w.resend()))
+        }
+
+        protocol.registerSchemesAsPrivileged([
+            { scheme: OFFLINE_SCHEME, privileges: { standard: true, secure: true } },
+            ...(plain ? [] : [{ scheme: APP_SCHEME, privileges: { standard: true, secure: true } }])
+        ])
 
         app.whenReady().then(() => {
+            // Linux and macOS: the system is shutting down or logging out.
+            powerMonitor.on('shutdown', endNow)
             protocol.handle(OFFLINE_SCHEME, (request) => {
                 const { status, type, body } = serveOffline(request.url, (name) => fs.readFileSync(path.join(__dirname, name)))
                 return new Response(body, { status, headers: { 'content-type': type } })
             })
-            const permissions = createPermissionHandlers(target.allowed, { mediaStore, askMedia })
+            if (!plain) protocol.handle(APP_SCHEME, (request) => {
+                const { status, type, body, headers } = serveApp(request.url, (name) => fs.readFileSync(path.join(__dirname, 'chrome', name)))
+                return new Response(body, { status, headers: { ...headers, 'content-type': type } })
+            })
+            const permissions = createPermissionHandlers(target.allowed, { mediaStore, askMedia, refuse: refuseMedia })
             const ses = session.defaultSession
             ses.setPermissionRequestHandler(permissions.request)
             ses.setPermissionCheckHandler(permissions.check)
@@ -118,12 +444,31 @@ if (cdpRefusal) {
                 createDisplayMediaHandler({
                     allowed: target.allowed,
                     getSources: (options) => desktopCapturer.getSources(options),
-                    choose: chooseSource
+                    choose: chooseSource,
+                    route: routeShare
                 }),
-                { useSystemPicker: true }
+                // false: on macOS 15+ the system picker skips this handler, and
+                // with it the show-screen refusal and the question (review r6)
+                { useSystemPicker: false }
             )
 
-            Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate({ isMac: process.platform === 'darwin', onForgetMedia: () => mediaStore.clear() })))
+            // the menu acts on the di window that has the keys (else the first)
+            const actions = plain ? null : (name) => {
+                // no trap: "Unlock the live desk" unlocks it in every window
+                if (name === 'unlockDesk') return diWindows.forEach((w) => w.run(name))
+                const focused = diWindows.find((w) => !w.win.isDestroyed() && w.win.isFocused())
+                // a pop-out has the keys: its Ctrl+W is its own (handlers.js), never a tab of a di window behind it
+                const other = electron.BaseWindow.getFocusedWindow()
+                if (!focused && other && !diWindows.some((w) => w.win === other)) return
+                const into = focused || firstDi()
+                if (into) into.run(name)
+            }
+            Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate({ isMac: process.platform === 'darwin', onForgetMedia: () => mediaStore.clear(), actions })))
+
+            if (!plain) {
+                startDiWindows()
+                return
+            }
 
             mainWindow = new BrowserWindow({
                 width: 1440,
