@@ -112,6 +112,13 @@
     const m = members(fixtures, g).filter((f) => f.values && Number.isFinite(+f.values.dimmer));
     return m.length ? m.reduce((s, f) => s + (+f.values.dimmer), 0) / m.length / 255 : 1;
   }
+  // The APC40 group fader of a truss group is a desk group fader (state.submasters, engine.js subFrame), on top of
+  // whatever plays (owner N7670): its id, and its level 0..1 as the fader reads it (absent = full).
+  const groupSubId = (g) => 'apc-' + String(g.key).replace(/[^A-Za-z0-9_-]/g, '');
+  function groupSubRead(subs, g) {
+    const s = (subs || []).find((x) => x && x.id === groupSubId(g));
+    return s && Number.isFinite(+s.level) ? Math.max(0, Math.min(255, +s.level)) / 255 : 1;
+  }
   // On = every member on (a group with one lamp switched off is not "on").
   const groupIsOn = (fixtures, g) => { const m = members(fixtures, g); return m.length > 0 && m.every((f) => f.on !== false); };
 
@@ -302,7 +309,7 @@
 
   const api = { relDelta, BPM_MIN, BPM_MAX, clampBpm, bpmStep, createTapper, TAP_RESET_MS, TAP_KEEP, NUDGE_MS, nudgeEpoch,
     rateFromUnit, unitFromRate, CFX_MODES, CFX_BEATS, cfxModeStep, cfxBeatsFromUnit, unitFromCfxBeats, cfxToggle,
-    GROUPS, rigGroups, groupDimRead, groupIsOn, HOLD_OWNER, flashChannels, releaseOf, MAX_HOLD_MS, zoomRoles,
+    GROUPS, rigGroups, groupDimRead, groupSubId, groupSubRead, groupIsOn, HOLD_OWNER, flashChannels, releaseOf, MAX_HOLD_MS, zoomRoles,
     STROBE_MAX_HZ, STROBE_DMX_CAP, STROBE_BAND_HI, setStrobeLimit, isStrobeRate, groupBase, capStrobeDmx, strobeDmxFromHz, strobeHzFromDmx, strobeHzFromUnit, strobeDmxFromUnit, strobeHit,
     xfadeFactor, SOLO_REST, soloFactor, ARM_FLASH_MS, isMover, rateStep,
     KNOB_PAGES, KNOBS, knobByKey, knobValue, knobUnit, knobSend, knobRings, headScaleFromUnit };

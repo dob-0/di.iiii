@@ -376,10 +376,25 @@ describe('device knob pages (banked by TRACK SELECT, channel = page)', () => {
 describe('group reads come from the desk at catch time (#1397 review I1, mutation M3)', () => {
   const fs = require('node:fs')
   const SRC = fs.readFileSync(require('node:path').join(__dirname, 'ui/app.js'), 'utf8')
-  it('the group dimmer and zoom read S.fixtures live, not the list captured when the targets were built', () => {
-    expect(SRC).toMatch(/mp\.groupDimRead\(\(S && S\.fixtures\) \|\| \[\], g\)/)
+  it('the group fader and zoom read the desk live, not the list captured when the targets were built', () => {
+    // The APC40 group fader is a desk group fader since the N7670 fix: it reads S.submasters at catch time.
+    expect(SRC).toMatch(/mp\.groupSubRead\(\(S && S\.submasters\) \|\| \[\], g\)/)
+    expect(SRC).not.toMatch(/groupSubRead\(subs, g\)/)
     expect(SRC).not.toMatch(/groupDimRead\(fixtures, g\)/)
     expect(SRC).toMatch(/const f = zoomers\[0\] && fxById\(zoomers\[0\]\.id\)/)
+  })
+  it('an APC40 group fader never writes the lamps\' dimmers (a running look overwrites them: owner N7670)', () => {
+    expect(SRC).not.toMatch(/midiSend\('api\/fixture', \{ id, values: \{ dimmer: v \} \}/)
+    expect(SRC).toMatch(/midiSubSet\(mp\.groupSubId\(g\), \{ level: v \}\)/)
+  })
+  it('groupSubRead reads the group\'s own desk group fader; none = full', () => {
+    const P = require('./ui/midiPatch.js')
+    const g = { key: 'left', ids: ['a'] }
+    expect(P.groupSubId(g)).toBe('apc-left')
+    expect(P.groupSubRead([], g)).toBe(1)
+    expect(P.groupSubRead([{ id: 'apc-left', level: 51 }], g)).toBeCloseTo(51 / 255)
+    expect(P.groupSubRead([{ id: 'apc-right', level: 0 }], g)).toBe(1)
+    expect(P.groupSubRead([{ id: 'apc-left', level: 'x' }], g)).toBe(1)
   })
   it('groupDimRead follows the fixtures it is handed (a poll replaces them)', () => {
     const P = require('./ui/midiPatch.js')

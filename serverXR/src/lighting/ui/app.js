@@ -114,6 +114,9 @@ for (const k of Object.keys(nodeSize)) {
 // markers.js): a poll asked for before that cannot know about it and must not put the old
 // list back — a drag posts the whole list many times a second.
 let objectsPostedAt = 0;
+// When this page last changed a group fader (its APC40 / K2 faders): a poll asked before then, or one landing while such a
+// change still waits in the MIDI queue, keeps the page's own group faders (review r2: else the poll brings the old level back).
+let submastersTouchedAt = 0;
 let markersPostedAt = 0;
 let autoWhite = false;
 let attrTab = 'Color';
@@ -767,6 +770,7 @@ async function pullState() {
     if (S && askedAt < banksPostedAt) next.banks = S.banks;
     if (S && askedAt < objectsPostedAt) next.objects = S.objects;
     if (S && askedAt < markersPostedAt) next.markers = S.markers;
+    if (S && S.submasters && (askedAt < submastersTouchedAt || midiFlushing || [...midiPending.keys()].some((k) => k.startsWith('api/submaster:')))) next.submasters = S.submasters;
     const busy = !!S && (stageDragging || Date.now() - touchedAt < 700);
     const first = !S;
     if (busy) {
@@ -6806,6 +6810,7 @@ function buildMidiTargets() {
     T.push({ group: 'Group faders  (on top of the scene)' });
     for (const s of subs) {
       if (s.id === 'strobe') continue;   // the strobe column has its own STROBE DIMMER
+      if (s.id.startsWith('apc-')) continue;   // the APC40's own group faders sit on its track faders
       cc('sub:' + s.id, `${s.name}  fader  (${s.fixtureIds.length})`, () => midiSubGet(s.id, 'level') / 255,
         (u) => midiSubSet(s.id, { level: Math.round(u * 255) }));
       // The beams fader and the LED knob go back to full on every scene picked by hand, and waiting to be caught up
@@ -6923,7 +6928,7 @@ function buildMidiTargets() {
     T.push({ group: 'Groups  (left truss · right truss · back bars)' });
     for (const g of groups) {
       const ids = g.ids;
-      cc(`grp:${g.key}:dim`, `${g.label} dimmer  (${ids.length})`, () => mp.groupDimRead((S && S.fixtures) || [], g),   // the desk's values at catch time, never the copy taken at build
+      cc(`grp:${g.key}:dim`, `${g.label} dimmer  (${ids.length})`, () => mp.groupSubRead((S && S.submasters) || [], g),   // the desk's group fader at catch time, never the copy taken at build
         (u) => { midiLive.base[g.key] = u; applyLevels([g.key], [g.key]); });
       pad(`grp:${g.key}:on`, `${g.label} on / off  (a press flips it)`, () => {
         if (!midiArmed) return;
@@ -7055,6 +7060,7 @@ function buildMidiTargets() {
     const soloIds = () => { const out = new Set(); for (const n of midiLive.solo) for (const f of colFx(n)) out.add(f.id); return out; };
     // A group's level = its fader x the crossfader (by side) x solo; the fader's own value is remembered per group.
     function applyLevels(keys, fresh) {
+      if (!apcSubsReady(() => applyLevels(keys, fresh))) return;
       const solo = soloIds();
       // Blind: a desk-side change the page does not mirror is in flight (midiBlind). The press is remembered and applied from the
       // desk's own values once the poll has brought them; only a fader (fresh) sets its own base and goes out now.
@@ -7064,18 +7070,64 @@ function buildMidiTargets() {
         const g = gById[key]; if (!g) continue;
         // The base is what the fader last set; when the desk moved the group since (scene recall, its own fader) the live
         // level is the base, so a SOLO / A-B / crossfader press never writes an old level back (F1, #1404 review).
-        const live = mp.groupDimRead((S && S.fixtures) || [], g);
-        const fac0 = g.ids.length ? mp.xfadeFactor(midiLive.side[key], midiLive.xf) * mp.soloFactor(solo, g.ids[0]) : 1;
-        midiLive.base[key] = fresh && fresh.includes(key) ? midiLive.base[key] : mp.groupBase(midiLive.base[key], midiLive.wrote[key], live, fac0);
-        let sum = 0;
-        for (const id of g.ids) {
-          const v = Math.round(255 * midiLive.base[key] * mp.xfadeFactor(midiLive.side[key], midiLive.xf) * mp.soloFactor(solo, id));
-          sum += v;
-          const f = fxById(id); if (f && f.values) f.values.dimmer = v;
-          midiSend('api/fixture', { id, values: { dimmer: v } }, 'api/fixture:' + id);
-        }
-        if (g.ids.length) midiLive.wrote[key] = sum / g.ids.length / 255;
+        // The group's level is a desk GROUP FADER (`apc-<key>`, engine.js subFrame): a multiplier on top of whatever plays,
+        // like the master. It used to be written into the lamps' dimmers, which a running look overwrites, so the fader
+        // did nothing under a look (owner N7670). Solo is its own group fader (`apc-solo`, below): levels multiply.
+        const live = mp.groupSubRead((S && S.submasters) || [], g);
+        const xf = mp.xfadeFactor(midiLive.side[key], midiLive.xf);
+        midiLive.base[key] = fresh && fresh.includes(key) ? midiLive.base[key] : mp.groupBase(midiLive.base[key], midiLive.wrote[key], live, xf);
+        const v = Math.round(255 * midiLive.base[key] * xf);
+        midiSubSet(mp.groupSubId(g), { level: v });
+        // The page's mirror follows at once, as the lamps' dimmers did before: until the next poll a crossfader, A/B or
+        // SOLO press and the pickup read this level, never the one before the move (#1404 F1; review r1 MUST 2).
+        const sm = midiSub(mp.groupSubId(g)); if (sm) sm.level = v;
+        midiLive.wrote[key] = v / 255;
       }
+      apcSoloApply(solo);
+    }
+    // The APC40's desk group faders: one per truss group + `apc-solo` (the lamps a SOLO leaves at SOLO_REST). Made on the
+    // desk the first time a fader moves while ARMED, kept with the show like the K2's; the K2 preset keeps them.
+    let apcSubsBusy = null;
+    let apcSubsGaveUp = false;   // the desk kept refusing this list (its limits): one try per page build, no loop
+    function apcSubsWant() {
+      const want = colKeys.filter((k) => gById[k]).map((k) => ({ id: mp.groupSubId(gById[k]), name: `APC ${gById[k].label}`, fixtureIds: gById[k].ids }));
+      want.push({ id: 'apc-solo', name: 'APC solo (the others)', fixtureIds: null });
+      return want;
+    }
+    function apcSubsReady(retry) {
+      const have = new Map(((S && S.submasters) || []).map((s) => [s.id, s]));
+      const want = apcSubsWant();
+      const isStale = (m) => want.some((w) => { const h = m.get(w.id); return !h || (w.fixtureIds && h.fixtureIds.join(',') !== w.fixtureIds.join(',')); });
+      if (!isStale(have)) return true;
+      if (!midiArmed || midiLiveWait || apcSubsBusy || apcSubsGaveUp) return false;
+      const ids = new Set(want.map((w) => w.id));
+      // Every other group fader (the K2's) goes back as this page last moved it, so a whole-list post never snaps it back.
+      const list = ((S && S.submasters) || []).filter((s) => !ids.has(s.id)).map((s) => ({ ...s, ...(midiSubs[s.id] || {}) })).concat(want.map((w) => {
+        const h = have.get(w.id) || {};
+        return { level: 255, pan: 0, tilt: 0, ...h, ...(midiSubs[w.id] || {}), id: w.id, name: w.name, fixtureIds: w.fixtureIds || h.fixtureIds || [] };
+      }));
+      submastersTouchedAt = Date.now();
+      apcSubsBusy = post('api/submasters', { submasters: list }).then((r) => {
+        if (!r || r.error) { midiFlash('APC group faders not made — ' + ((r && r.error) || 'no answer')); return; }
+        S.submasters = r.submasters || list;
+        // Kept as asked, ids AND lamps (the desk trims past 16 faders, 512 lamps or long ids): else one try, no loop.
+        if (isStale(new Map(S.submasters.map((s) => [s.id, s])))) { apcSubsGaveUp = true; midiFlash('APC group faders not kept by the desk (too many group faders?)'); return; }
+        if (retry) retry();
+      }).finally(() => { apcSubsBusy = null; });
+      return false;
+    }
+    function apcSoloApply(solo) {
+      const rest = new Set();
+      if (solo && solo.size) for (const k of colKeys) for (const id of ((gById[k] || {}).ids || [])) if (!solo.has(id)) rest.add(id);
+      const cur = midiSub('apc-solo');
+      const ids = [...rest];
+      if (cur && cur.fixtureIds.join(',') === ids.join(',')) return;
+      if (!midiArmed || midiLiveWait) return;
+      submastersTouchedAt = Date.now();
+      // No solo = the fader goes back to full, so the rail under the master says "solo" only while one is on.
+      const list = ((S && S.submasters) || []).map((s) => (s.id === 'apc-solo'
+        ? { ...s, fixtureIds: ids, level: ids.length ? Math.round(255 * mp.SOLO_REST) : 255 } : { ...s, ...(midiSubs[s.id] || {}) }));
+      post('api/submasters', { submasters: list }).then((r) => { if (r && !r.error) S.submasters = r.submasters || list; });
     }
     const allKeys = () => colKeys.filter((k) => gById[k]);
     cc('xfade', 'Crossfader  (side A <-> side B of the three groups; centre = both full)', () => midiLive.xf,
@@ -7335,6 +7387,7 @@ function midiSubGet(id, k) {
 function midiSubSet(id, patch) {
   if (!midiArmed || !midiSub(id)) return;
   midiSubs[id] = Object.assign(midiSubs[id] || {}, patch);
+  submastersTouchedAt = Date.now();
   midiSend('api/submaster', Object.assign({ id }, midiSubs[id]), 'api/submaster:' + id);
   paintSubNote();
 }
@@ -7651,7 +7704,7 @@ async function midiApplyPreset() {
     return;
   }
   if (preset.groups) {
-    const list = k2GroupsFromPatch();
+    const list = k2GroupsFromPatch().concat(((S && S.submasters) || []).filter((s) => s.id.startsWith('apc-')));
     const r = await post('api/submasters', { submasters: list });
     if (r && r.error) { midiFlash('group faders not made — ' + r.error); return; }
     S.submasters = (r && r.submasters) || list;

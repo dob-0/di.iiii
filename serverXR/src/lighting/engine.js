@@ -236,6 +236,11 @@ function makeFixture(f = {}) {
 }
 
 function clamp8(v) { return Math.max(0, Math.min(255, Math.round(v))); }
+// Where a profile keeps its dimmer's fine byte, under either name it goes by (see the level role in render), or -1.
+function dimmerFineIndex(channels) {
+  const a = channels.indexOf('dimmerFine');
+  return a >= 0 ? a : channels.indexOf('dimmer_fine');
+}
 
 // Group faders -> fixtureId -> { lvl 0..1, pan, tilt }. A fixture in two groups gets both: levels multiply, offsets
 // add. Null for none, so a desk without group faders renders exactly as before they existed.
@@ -529,6 +534,20 @@ class Engine {
         const kind = roleKind(role);
         if (kind === 'level') {
           v = dim * 255 * lvl;
+          // A 16-bit dimmer: its fine byte is part of the SAME level, so coarse + fine/256 is scaled as ONE number by the
+          // master, blackout, group faders, effects and the K2 gate. Profiles name that byte two ways — `dimmerFine` (the
+          // role list) and `dimmer_fine` (older patches) — real shows use each; both are
+          // handled here; passed through, a blackout left coarse 0 + fine N, a faint glow (owner N7671: 119 channels lit).
+          // Written after the loop (fineWrites), over whatever the fine channel's own pass writes.
+          const dfi = role === 'dimmer' ? dimmerFineIndex(profile.channels) : -1;
+          if (dfi >= 0 && f.address - 1 + dfi <= 511) {
+            // A dark coarse (a look at dimmer 0, a lamp switched off) keeps its fine byte dark too, as #1422 had it:
+            // a stored fine byte under a 0 dimmer is a glow, not a level (review r1 MUST 1).
+            const fineIn = flash != null || level < 0.5 ? 0 : clamp8(+(val(profile.channels[dfi]) ?? 0) || 0);
+            const exact = Math.max(0, Math.min(255 + 255 / 256, (dim * 255 + (fineIn / 256) * (lim.dimMax - lim.dimMin) / 255) * lvl));
+            v = Math.floor(exact);
+            (fineWrites || (fineWrites = [])).push([f.address - 1 + dfi, Math.min(255, Math.floor((exact - v) * 256))]);
+          }
         } else if (kind === 'position') {
           // The old engine's value FIRST, exactly (pre-fine-trim): Swap -> desk value -> Invert -> the
           // min/max mapping -> a WHOLE trim (truncated toward 0) clamped to the limits. A show that
