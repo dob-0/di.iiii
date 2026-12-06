@@ -11,6 +11,8 @@ import StudioProjectsPanel from './StudioProjectsPanel.jsx'
 import StudioQuickInsert from './StudioQuickInsert.jsx'
 import { useStudioPanelState, panelFromAddress } from '../hooks/useStudioPanelState.js'
 import useAuthSession from '../../hooks/useAuthSession.js'
+import { canEditSession } from '../../shared/visitorChrome.js'
+import { isSpaceInSessionScope } from '../../utils/sessionScope.js'
 import StudioCoachMarks from './StudioCoachMarks.jsx'
 import RigMirrorHint from './RigMirrorHint.jsx'
 import SurfaceBar, { layerReached } from '../../components/SurfaceBar.jsx'
@@ -105,6 +107,8 @@ const migratePanelIds = (ids) => (Array.isArray(ids) ? ids.map((id) => PANEL_ID_
 export default function StudioShell({
     walkBuild = null,
     document,
+    // the space this project is opened in, as StudioEditor resolves it (route first, then projectMeta)
+    spaceId = null,
     // What each layer of the project holds and which are open, from
     // src/project/useProjectLayers.js — null until the real document is here.
     layers = null,
@@ -200,6 +204,8 @@ export default function StudioShell({
     // The scene editor's two doors (ScenePicker): changes as ops through the Studio's own history, and the desk's GO on a scene.
     onSceneOps = null,
     onPlayScene = null,
+    // A code page's kept values (components/codePageStoreBridge.js), outside the undo history.
+    onPageStoreOps = null,
     // Nodes' things in the room, and which room Studio stands in — the whole
     // room, or the inside of a Geo (StudioEditor; null on the open jam).
     // geoSwitcher: { geos, currentGeoId, onOpenGeo, onNewGeo }
@@ -335,7 +341,15 @@ export default function StudioShell({
         setSelectTicks((ticks) => ticks + 1)
         onSelectEntity?.(...args)
     }, [onSelectEntity])
-    const { type: authType } = useAuthSession()
+    const authSession = useAuthSession()
+    const { type: authType } = authSession
+    // Who may keep a code page's values (components/codePageStoreBridge.js): someone who may edit
+    // this project; the server's editor gate on the ops stays the final word.
+    const pageStoreAccess = authSession.loading
+        ? { ok: false, reason: 'still checking who is signed in' }
+        : canEditSession(authSession, spaceId || document?.projectMeta?.spaceId || 'main', isSpaceInSessionScope)
+            ? true
+            : { ok: false, reason: 'you may not edit this project' }
 
     // Minimal jam mode (see utils/jamMode.js): at the communal open-jam
     // project, strip the editor down to the common tools — unless this device
@@ -748,6 +762,8 @@ export default function StudioShell({
         graphRoom,
         onSceneOps,
         onPlayScene,
+        onPageStoreOps,
+        pageStoreAccess,
     }
 
     // One source of truth for each window's content, shared by the desktop
