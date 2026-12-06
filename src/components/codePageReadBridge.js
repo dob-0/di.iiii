@@ -5,8 +5,14 @@
 // the desk's status itself. The host (PresentationCanvas) does the GET for it
 // on a fixed allowlist and posts the parsed JSON back.
 //
-// page -> host: { type: 'di-code-page-read', id, path }
+// page -> host: { type: 'di-code-page-read', id, path, secret }
 // host -> page: { type: 'di-code-page-read-result', id, ok, status, body }
+//
+// `secret` is window.diiBridgeSecret (codePageFrameSecret.js). A wrong one is
+// refused. A page written before the secret sends none and is served as before
+// (requireSecret() false); a page whose code names diiBridgeSecret is strict.
+
+import { CODE_PAGE_SECRET_FIELD, secretMatches } from './codePageFrameSecret.js'
 
 export const CODE_PAGE_READ_TYPE = 'di-code-page-read'
 export const CODE_PAGE_READ_RESULT_TYPE = 'di-code-page-read-result'
@@ -99,8 +105,12 @@ export function sanitizeReadBody(path, body) {
 
 // Returns a handler for window 'message' events. `getFrameWindow` gives the
 // current iframe contentWindow; messages from any other source are ignored.
+// `getSecret` gives the secret this surface put into the srcdoc; `requireSecret`
+// says whether a message without it is refused (pageUsesBridgeSecret of the page code).
 export function createCodePageReadBridge({
     getFrameWindow,
+    getSecret = () => '',
+    requireSecret = () => false,
     fetchImpl = (...args) => globalThis.fetch(...args),
     limiter = createReadLimiter(),
     timeoutMs = CODE_PAGE_READ_TIMEOUT_MS
@@ -109,7 +119,8 @@ export function createCodePageReadBridge({
         const frame = getFrameWindow?.()
         if (!frame || event?.source !== frame) return
         // the sandboxed page is origin "null"; with deviceAccess (allow-same-origin) it is ours.
-        // A page that navigated the frame elsewhere keeps the same window but not the origin.
+        // NOT enough on its own: a document the frame navigated to (any URL) is origin
+        // "null" in the same window too — hence the secret (codePageFrameSecret.js).
         const ownOrigin = typeof window !== 'undefined' ? window.location.origin : null
         if (event.origin !== 'null' && event.origin !== ownOrigin) return
         const data = event.data
@@ -123,6 +134,9 @@ export function createCodePageReadBridge({
                 // frame went away
             }
         }
+        const given = data[CODE_PAGE_SECRET_FIELD]
+        const secretOk = given === undefined ? !requireSecret() : secretMatches(getSecret(), given)
+        if (!secretOk) return reply({ ok: false, status: 403, error: 'refused' })
         if (!limiter()) return reply({ ok: false, status: 429, error: 'rate limited' })
         if (!isAllowedReadPath(data.path)) return reply({ ok: false, status: 403, error: 'not allowed' })
         const result = await readStatus(stripQuery(data.path) + queryOf(data.path), { fetchImpl, timeoutMs })

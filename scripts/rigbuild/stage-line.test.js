@@ -249,7 +249,7 @@ describe('stageLineOps: the copy moved, and nothing else', () => {
             expect(w).toBe(1.34)
         }
     })
-    it('moves the cut rigidly onto the derived trim when the copy hangs at another (the PONYO copy: 0.2 m high)', () => {
+    it('moves the cut rigidly onto the derived trim when the copy hangs at another (the SHOW-LAPTOP copy: 0.2 m high)', () => {
         const high = oldDoc()
         for (const e of high.entities) if (/^rig-(hoist|tieoff|line|par-cut)/.test(e.id)) e.components.transform.position[1] += 0.2
         const r = stageLineOps({ doc: high, rig, hall, oldRig, oldHall, design })

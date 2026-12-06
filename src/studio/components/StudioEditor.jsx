@@ -1471,6 +1471,7 @@ export default function StudioEditor({ projectId, spaceId = DEFAULT_PROJECT_SPAC
             <main className="studio-page-main">
             <h1 className="studio-sr-only">{studioHeading}</h1>
             <StudioShell
+            spaceId={resolvedSpaceId}
             document={document}
             walkBuild={(uiHidden) => (
                 <StudioWalkBuild
@@ -1577,6 +1578,9 @@ export default function StudioEditor({ projectId, spaceId = DEFAULT_PROJECT_SPAC
             liveCueId={liveCueId}
             onFireCue={fireCue}
             onSceneOps={applyLocalOps}
+            // a code page's kept values (components/codePageStoreBridge.js): synced like any edit, never undone by Ctrl+Z;
+            // a preview card (?preview=1) is a picture and keeps nothing
+            onPageStoreOps={isPreview ? null : _applyLocalOps}
             onPlayScene={(cue) => playScene(document, cue)}
             onCameraViewChange={handleCameraViewChange}
             onTransformCommit={handleTransformCommit}

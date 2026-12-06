@@ -14,9 +14,9 @@ const DEV = [
     { id: 'azd', label: 'azd', publishedProjectId: 'azd', title: 'azd' },
     { id: 'algovrithm', label: 'algovrithm', publishedProjectId: null, title: null },
     { id: 'open', label: 'Open Space', publishedProjectId: 'open-jam', title: 'Open Jam' },
-    { id: 'cascade', label: 'Cascade Club', publishedProjectId: 'club', title: 'Cascade Club' },
+    { id: 'cascade', label: 'Venue C', publishedProjectId: 'club', title: 'Venue C' },
     { id: 'the-light-put-back', label: 'The Light Put Back', publishedProjectId: 'the-light-put-back', title: 'The Light Put Back' },
-    { id: 'dilijan', label: 'Dilijan', publishedProjectId: 'welcome', title: 'Welcome' }
+    { id: 'camp', label: 'Camp', publishedProjectId: 'welcome', title: 'Welcome' }
 ]
 
 describe('one name per space', () => {
@@ -24,7 +24,7 @@ describe('one name per space', () => {
         expect(sameName('br_id_ge', 'br-id-ge')).toBe(true)
         expect(sameName('Drum Rhythms', 'drum-rhythms')).toBe(true)
         expect(sameName('Դիլիջան', 'դիլիջան')).toBe(true)
-        expect(sameName('Dilijan', 'Welcome')).toBe(false)
+        expect(sameName('Camp', 'Welcome')).toBe(false)
         expect(sameName('', '')).toBe(false)
     })
 
@@ -49,7 +49,7 @@ describe('one name per space', () => {
             ['main', 'Everything made here'],
             ['br-id-ge', 'the landing — the door'],
             ['open', 'Open Jam'],
-            ['dilijan', 'Welcome']
+            ['camp', 'Welcome']
         ])
     })
 

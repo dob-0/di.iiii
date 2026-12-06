@@ -47,7 +47,7 @@ in), existing sessions (issued locally, keep working), password accounts, invite
 Nothing, on any server that is not the hub: `OFFICIAL_HUB_URL` and
 `OFFICIAL_HUB_PUBLIC_KEY` are built in (`serverXR/src/authHub.js`).
 `AUTH_HUB_URL=off` opts out. The hub alone sets `AUTH_HUB_SIGNING_KEY`
-(generated 2026-09-28; private half at `~/.config/di-hub/` on aylmo, backup in
+(generated 2026-09-28; private half at `~/.config/di-hub/` on main-desk, backup in
 `~/di-backups/di-hub/`). Rotating: new key pair, new public key in `authHub.js`,
 release, then the new private key on the hub.
 

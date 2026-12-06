@@ -103,11 +103,11 @@ describe('createRig visibility', () => {
     await new Promise((resolve) => peerServer.listen(0, '127.0.0.1', resolve))
     cleanups.push(() => new Promise((resolve) => peerServer.close(resolve)))
 
-    const answer = await discovery.opts.sayHello('127.0.0.1', peerServer.address().port, '/serverXR', { scheme: 'http', id: 'ponyo-id', name: 'ponyo' })
+    const answer = await discovery.opts.sayHello('127.0.0.1', peerServer.address().port, '/serverXR', { scheme: 'http', id: 'show-laptop-id', name: 'show-laptop' })
     expect(answer).toBeNull()
     expect(rig.members.list()).toEqual([])
     const v = await (await fetch(`${base}/visibility`)).json()
-    expect(v.nearby).toEqual([expect.objectContaining({ id: 'ponyo-id', name: 'ponyo', address: '127.0.0.1', open: false, via: 'refused' })])
+    expect(v.nearby).toEqual([expect.objectContaining({ id: 'show-laptop-id', name: 'show-laptop', address: '127.0.0.1', open: false, via: 'refused' })])
   })
 
   it('DI_RIG=0 builds nothing and serves no visibility route', async () => {

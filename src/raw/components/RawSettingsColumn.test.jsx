@@ -34,7 +34,7 @@ vi.mock('./RawGraphSurface.jsx', () => ({
                 </button>
             )}
             {/* A plain click on a card. Selection is the viewer's own now
-                (NOPA audit F4), so a test selects the way a person does
+                (Nodes audit F4), so a test selects the way a person does
                 rather than seeding it into the document. */}
             {props.nodes?.map((node) => (
                 <button key={`select-${node.id}`} type="button" onClick={() => props.onSelectNode?.(node.id)}>

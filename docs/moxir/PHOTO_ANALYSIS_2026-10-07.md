@@ -106,7 +106,7 @@ What each part of the hall is seen from. The positions are by eye or by coarse G
 | 002, 008, 013 | beside the crane cab, entry end | the cab, the near-crane bridge, the bags | no |
 | 010, 011 | the right neighbour spans (GPS x 28–31) | the right spans' machines and pipes | no |
 | 014, 015 | GPS x 2, z 0–11, long lens across | an outer wall: window bands and slender wall posts | no |
-| 017–025, 036–038 (S24, 09-17) | by the press and the joint → up and toward the far end | the press, the transformer, the column heads, the roof, the left row near z 0, the far half (024) | 024 overlay only |
+| 017–025, 036–038 (phone, 09-17) | by the press and the joint → up and toward the far end | the press, the transformer, the column heads, the roof, the left row near z 0, the far half (024) | 024 overlay only |
 | 856–867 (X-T5, 09-26) | floor level, close | the machines and cylinders near the press, the forklift, coils (positions unknown) | no |
 | 016 (08-24) and 026 (09-17) video frames | a walk and pans at ground level | mixed: roof, both rows, the bags | no |
 
@@ -265,7 +265,7 @@ The delay time is owed to the system designer.
 ### 7b. Photo 024 "analysed bad": what went wrong, and what is fixed
 
 The owner said of `024-masks.png`: *"this one analysed bad"*. He is right, for two reasons.
-1. **No undistortion.** 024 is the Galaxy S24 ultra-wide (13 mm-eq). It was fitted raw with a pinhole model, which gave 37 px, and the model columns did not sit on the real ones.
+1. **No undistortion.** 024 is the phone ultra-wide (13 mm-eq). It was fitted raw with a pinhole model, which gave 37 px, and the model columns did not sit on the real ones.
 2. **The wrong class.** Columns were taken from ADE20K's semantic classes. There the precast columns, the machines and the walls all fall into one "wall/mass" blob, so nothing was split.
 
 **Fixed in the method**
@@ -274,7 +274,7 @@ The owner said of `024-masks.png`: *"this one analysed bad"*. He is right, for t
   - 024 result: **k = −0.053**. The corners move about 5.6 % in radius, about 120 px.
   - Straightness on the 40 strongest lines: **1.29 px rms before, 1.22 px after**; points on those lines: 48 097 before, 48 465 after.
   - The gain is modest and the score curve is flat (k −0.025…−0.075 all score within 2 %). So the JPEG is probably already partly corrected in the camera, and k is good to about ±0.03.
-  - No lensfun profile exists here for the S24 ultra-wide. lensfunpy is not installed and the system has no database.
+  - No lensfun profile exists here for the phone ultra-wide. lensfunpy is not installed and the system has no database.
   - Output: `/mnt/data/footage/place-moxir-photo-analysis-2026-10-07/undistort/024-file_69-undist.png` and `.json`.
   - A first attempt on traced edge chains found only 7 long chains in this cluttered roof and is superseded.
 - **Guard.** `multiview_columns.py fit` and `fit2` now **refuse** any photo whose EXIF says ≤ 20 mm-eq, unless the photo is the `-undist` file. Tested: 024 raw is refused.

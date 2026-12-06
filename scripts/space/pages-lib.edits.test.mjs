@@ -5,7 +5,7 @@ import { documentEdits, saveDocument } from './pages-lib.mjs'
 const box = (id, over = {}) => ({ id, name: id, type: 'box', components: { transform: { position: [0, 0, 0] } }, ...over })
 const doc = (over = {}) => normalizeProjectDocument({
   entities: [box('wall'), box('door'), box('arrow', { parentId: 'door' }), box('sign', { parentId: 'wall' })],
-  presentationState: { mode: 'code', codeHtml: '<a href="/dilijan/hall">hall</a>' },
+  presentationState: { mode: 'code', codeHtml: '<a href="/camp/hall">hall</a>' },
   ...over
 })
 // what the server holds after the ops, against what the tool meant to write
@@ -24,10 +24,10 @@ const lands = (before, after) => {
 describe('documentEdits — a tool save as edits, never a whole replace (N1282)', () => {
   it('a page code change is one setPresentationState', () => {
     const before = doc()
-    const after = { ...before, presentationState: { ...before.presentationState, codeHtml: '<a href="/dilijan-camp/hall">hall</a>' } }
+    const after = { ...before, presentationState: { ...before.presentationState, codeHtml: '<a href="/sample-camp/hall">hall</a>' } }
     const ops = lands(before, after)
     expect(ops.map((o) => o.type)).toEqual(['setPresentationState'])
-    expect(ops[0].payload.patch).toEqual({ codeHtml: '<a href="/dilijan-camp/hall">hall</a>' })
+    expect(ops[0].payload.patch).toEqual({ codeHtml: '<a href="/sample-camp/hall">hall</a>' })
   })
 
   it('a door added, one changed, one taken out; no op is a replace', () => {

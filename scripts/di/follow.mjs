@@ -97,7 +97,7 @@ export const readOwnName = (home) => {
 }
 
 /**
- * A bare label (`ponyo-k7q2`) is a network name: find the install by beacon, DNS or its
+ * A bare label (`show-laptop-k7q2`) is a network name: find the install by beacon, DNS or its
  * last address (docs/ai/team-sync-by-network-name.md §8) and probe it under the name.
  * @returns {Promise<{ok: true, base, address, name} | {ok: false, reason: 'name-not-found', label, tried}>}
  */

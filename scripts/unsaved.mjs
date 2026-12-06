@@ -103,7 +103,7 @@ const main = () => {
     try {
       fs.mkdirSync(path.dirname(args.log), { recursive: true })
       // Windows PowerShell 5.1's Get-Content reads a BOM-less file as the ANSI code page and
-      // shows every "—" as "â€”" (seen on ponyo, 2026-09-29). A UTF-8 BOM on the first write
+      // shows every "—" as "â€”" (seen on show-laptop, 2026-09-29). A UTF-8 BOM on the first write
       // makes it read right there and changes nothing for anything else.
       if (!fs.existsSync(args.log)) fs.writeFileSync(args.log, logPreamble(process.platform))
       fs.appendFileSync(args.log, `\n=== ${new Date().toISOString()} — ${results.length} repos under ${args.dirs.join(', ') || ROOT_DIR}\n${lines.join('\n')}\n`)

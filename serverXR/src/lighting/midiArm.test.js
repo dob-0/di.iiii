@@ -41,6 +41,7 @@ function page(o = {}) {
     const midiLive = { master: 255, blackout: false, fxDepth: 255, fxBpm: 120, fxMode: null, fxOn: false, holdMs: 2000, fadeMs: 800, chase: false, allDim: 255 };
     const midiPickup = {}, midiLastVal = {}, midiMap = A.map, midiPending = new Map(), midiLedSent = new Set();
     const midiTabId = 'tab';
+    const k2ArmReset = () => { L.k2Resets = (L.k2Resets || 0) + 1; }, k2ReleaseAll = () => { L.k2Releases = (L.k2Releases || 0) + 1; };   // the K2 live layer (2026-12-04)
     const midiTargets = [], midiReleaseAll = () => {};   // the APC40 patch's hold release and relative-knob exemption (#1397)
     const window = { deskMidiCues: A.mcl, deskPanicKeys: { midiBlackoutToggle: (b) => ({ blackout: !b }) } };
     const looksOf = () => (Array.isArray(S && S.looks) ? S.looks : []);

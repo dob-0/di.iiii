@@ -277,7 +277,7 @@ function MapNdiPicker({ value, machines = [], onChange }) {
                     type="text"
                     list="map-ndi-sources"
                     value={value}
-                    placeholder="AYLMO (td_out_windows)"
+                    placeholder="MAIN-DESK (td_out_windows)"
                     onChange={(event) => onChange(event.target.value)}
                 />
                 <datalist id="map-ndi-sources">

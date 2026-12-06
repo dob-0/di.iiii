@@ -118,10 +118,18 @@ export function validate(raw, id) {
     return p
 }
 
-/** The folders searched for <venue>.json, first hit wins. */
+/**
+ * The private layer's venue profiles (real venues are private data, never in this repo): the studio's private repo
+ * checkout that claude-sync and checkout-follow keep on its main branch on every machine of ours. Another place:
+ * DI_PRIVATE_VENUES_DIR. A machine without that checkout just skips it.
+ */
+export const PRIVATE_VENUES_DIR = path.join('work', 'di-atlas-live', 'venues', 'data', 'show-profiles')
+
+/** The folders searched for <venue>.json, first hit wins: flag/env, this machine's own, the private layer, the seeds. */
 export function venueDirs({ flags = {}, env = process.env, home = os.homedir() } = {}) {
     const chosen = typeof flags['venues-dir'] === 'string' ? flags['venues-dir'] : env.DI_VENUES_DIR
-    return [chosen, path.join(home, '.di', 'data', 'show', 'venues'), SEED_DIR].filter(Boolean).map((d) => expandHome(d, home))
+    const privateDir = env.DI_PRIVATE_VENUES_DIR || path.join(home, PRIVATE_VENUES_DIR)
+    return [chosen, path.join(home, '.di', 'data', 'show', 'venues'), privateDir, SEED_DIR].filter(Boolean).map((d) => expandHome(d, home))
 }
 
 export function listVenues(opts = {}) {

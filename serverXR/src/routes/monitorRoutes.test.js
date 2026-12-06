@@ -78,7 +78,7 @@ const admin = { authenticated: true, role: 'admin', type: 'session', subject: 'a
 const owner = { authenticated: true, role: 'admin', type: 'session', subject: 'owner-1' }
 const remote = { remoteAddress: '203.0.113.9' }
 const ROUTES = ['GET /api/monitor', 'GET /api/monitor/prs', 'GET /api/monitor/stream', 'POST /api/monitor/ask', 'POST /api/monitor/report']
-const withBody = (authState) => ({ socket: remote, authState, body: { text: 'hi', host: 'aylmo', panels: {} }, headers: {} })
+const withBody = (authState) => ({ socket: remote, authState, body: { text: 'hi', host: 'main-desk', panels: {} }, headers: {} })
 
 describe('monitor gate by tier', () => {
   afterEach(() => { process.env.NODE_ENV = saved })
@@ -152,15 +152,15 @@ describe('monitor gate by tier', () => {
 })
 
 describe('POST /api/monitor/report', () => {
-  const body = { host: 'aylmo', panels: { agents: { ok: true, rows: [] } } }
+  const body = { host: 'main-desk', panels: { agents: { ok: true, rows: [] } } }
   const cli = (dbRole, extra = {}) => ({ ...owner, role: 'editor', actor: 'di.cli', cliDbRole: dbRole, ...extra })
   const send = (state, deployEnv, owners) => call({ socket: remote, authState: state, body, headers: {} }, { deployEnv, route: 'POST /api/monitor/report', owners })
 
   it('the owner\'s session stores a report; hub.reports.put gets their subject and the ledger flag', async () => {
     const res = await send(owner, 'staging')
     expect(res.statusCode).toBe(200)
-    expect(res.body).toEqual({ ok: true, host: 'aylmo' })
-    expect(hub.reports.list()[0].host).toBe('aylmo')
+    expect(res.body).toEqual({ ok: true, host: 'main-desk' })
+    expect(hub.reports.list()[0].host).toBe('main-desk')
   })
 
   it('a terminal login is accepted on dev for any signed-in account; prod and an off-machine local are 404', async () => {
@@ -168,7 +168,7 @@ describe('POST /api/monitor/report', () => {
     expect((await send(cli('editor'), 'staging')).statusCode).toBe(200)
     const other = await call({ socket: remote, authState: cli('admin', { subject: 'admin-2' }), body: { host: 'second-person-pc', panels: {} }, headers: {} }, { deployEnv: 'staging', route: 'POST /api/monitor/report' })
     expect(other.statusCode).toBe(200)
-    expect((await send(cli('admin', { subject: 'admin-3' }), 'staging')).statusCode).toBe(200) // their own aylmo, not the owner's
+    expect((await send(cli('admin', { subject: 'admin-3' }), 'staging')).statusCode).toBe(200) // their own main-desk, not the owner's
     expect((await send(cli('admin'), 'production')).statusCode).toBe(404)
     expect((await send(cli('admin'), null)).statusCode).toBe(404) // local: off-machine
   })

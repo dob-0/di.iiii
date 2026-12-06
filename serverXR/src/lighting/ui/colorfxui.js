@@ -6,11 +6,13 @@
 //   Hue    the look's colours turn round the wheel, along Follow — never through green
 //   Chase  two colours, half the rig each, stepping along Follow — her four pairs, or custom
 //   Swap   each light flips to its colour's complement on the beat, neighbours in turn
+//   Range  like Hue, but only between the pair's two colours and back (red ↔ cyan = red,
+//          pink, violet, blue, cyan; never orange or gold). 2026-11-27, her ask.
 // Pressing the lit pad turns it off, like the FX pads. Beats sets the speed (on the desk's
 // BPM). Uses app.js's globals (S, $, $$, post, say, pullState, showPage).
 (() => {
-  const MODES = [['none', 'Off'], ['hue', 'Hue'], ['chase', 'Chase'], ['swap', 'Swap']];
-  const LABEL = { none: 'Off', hue: 'Hue', chase: 'Chase', swap: 'Swap' };
+  const MODES = [['none', 'Off'], ['hue', 'Hue'], ['chase', 'Chase'], ['swap', 'Swap'], ['range', 'Range']];
+  const LABEL = { none: 'Off', hue: 'Hue', chase: 'Chase', swap: 'Swap', range: 'Range' };
   // Her complementary pairs (2026-09-19) — no green.
   const PAIRS = [
     ['red-cyan', 'Red · cyan', '#ff0000', '#00d2ff'],
@@ -37,6 +39,7 @@
   const describe = (c) => c.mode === 'none' ? 'Colour effect off — the lights show the look'
     : c.mode === 'chase' ? `Colour chase · ${pairName(c)} · a step every ${c.beats} beat${c.beats === 1 ? '' : 's'}`
     : c.mode === 'hue' ? `Hue rotate · once round every ${c.beats} beats · skips green`
+    : c.mode === 'range' ? `Colour range · ${pairName(c)} and back · every ${c.beats} beats`
     : `Complementary swap · every ${c.beats} beat${c.beats === 1 ? '' : 's'}`;
   function press(mode) {
     const cur = cfx();
@@ -54,7 +57,7 @@
   function pickPair(key, customBox) {
     if (key === 'custom') { customBox.hidden = false; return; }
     const p = PAIRS.find((x) => x[0] === key);
-    if (p) send({ a: p[2], b: p[3], ...(cfx().mode === 'chase' ? {} : { mode: 'chase' }) }, describe);
+    if (p) send({ a: p[2], b: p[3], ...(['chase', 'range'].includes(cfx().mode) ? {} : { mode: 'chase' }) }, describe);
   }
   function wireOpts(p) {
     OPTS.push(p);
@@ -127,7 +130,7 @@
     const tp = $('.cfx-tpair');
     if (tp && document.activeElement !== tp && pk !== 'custom') tp.value = pk;
     // The pair only matters to the chase — say so rather than hide it.
-    for (const lab of $$('.cfx-pairlab')) lab.classList.toggle('dim', c.mode !== 'chase');
+    for (const lab of $$('.cfx-pairlab')) lab.classList.toggle('dim', c.mode !== 'chase' && c.mode !== 'range');
     const txt = c.mode === 'none' ? '' : `Colour: ${LABEL[c.mode]}`;
     pill.hidden = !txt;
     if (pill.textContent !== txt) pill.textContent = txt;

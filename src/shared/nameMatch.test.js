@@ -27,14 +27,14 @@ const mirror = require(path.join(ROOT, 'shared/nameMatch.cjs'))
 const cli = await import(path.join(ROOT, 'scripts/di/nameMatch.mjs'))
 
 const SOURCES = [
-    { name: 'AYLMO (td_out_windows)', address: '10.10.10.2:5961' },
+    { name: 'MAIN-DESK (td_out_windows)', address: '10.10.10.2:5961' },
     { name: 'WIN (OBS)', address: '10.10.10.3:5961' },
     { name: 'td', address: '10.10.10.4:5961' }
 ]
 
 describe('choosing the one they meant', () => {
     it('prefers an exact case-insensitive name over any partial one', () => {
-        // "td" is contained in "AYLMO (td_out_windows)" too. Without
+        // "td" is contained in "MAIN-DESK (td_out_windows)" too. Without
         // exact-first the wall would show whichever the finder happened to
         // list first, and that changes between nights.
         expect(pickByName(SOURCES, 'td').address).toBe('10.10.10.4:5961')
@@ -43,9 +43,9 @@ describe('choosing the one they meant', () => {
     })
 
     it('then falls back to "contains", so a fragment is enough', () => {
-        expect(pickByName(SOURCES, 'td_out').name).toBe('AYLMO (td_out_windows)')
+        expect(pickByName(SOURCES, 'td_out').name).toBe('MAIN-DESK (td_out_windows)')
         expect(pickByName(SOURCES, 'obs').name).toBe('WIN (OBS)')
-        expect(pickByName(SOURCES, 'aylmo').name).toBe('AYLMO (td_out_windows)')
+        expect(pickByName(SOURCES, 'main-desk').name).toBe('MAIN-DESK (td_out_windows)')
     })
 
     it('returns null rather than guessing', () => {
@@ -77,7 +77,7 @@ describe('choosing the one they meant', () => {
 
 describe('the ESM copy and the CJS mirror agree', () => {
     const NAMES = [
-        'td', 'TD', '  td  ', 'td_out', 'obs', 'OBS', 'aylmo', 'AYLMO (td_out_windows)',
+        'td', 'TD', '  td  ', 'td_out', 'obs', 'OBS', 'main-desk', 'MAIN-DESK (td_out_windows)',
         'resolume', '', '   ', '10.10.10.2:5961', ')', '(td'
     ]
     const LISTS = [SOURCES, [], [{ name: '' }], [{ name: 'td' }, { name: 'td' }], undefined]

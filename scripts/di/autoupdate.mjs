@@ -36,8 +36,8 @@ import { readState, writeState } from './state.mjs'
 // checksums.txt is a release download, not the 60/h GitHub API.
 export const EVERY_MINUTES = 5
 export const HEAT_LIMIT_C = 85
-// A machine that is ALWAYS hot (studio-mac sits at 91-105 C, aylmo at 91 C on 11-24) skipped every tick and never followed dev
-// (owner 11-24: "why it not update the aylmo why it not synced"). After this many heat skips in a row (6 x 5 min = 30 min)
+// A machine that is ALWAYS hot (studio-laptop sits at 91-105 C, main-desk at 91 C on 11-24) skipped every tick and never followed dev
+// (owner 11-24: "why it not update the main-desk why it not synced"). After this many heat skips in a row (6 x 5 min = 30 min)
 // the update runs anyway: an update is one download and a swap, and a machine that never updates is the bigger harm.
 export const HEAT_WAIT_MAX_RUNS = 6
 export const savedHeatSkipRuns = (state) => {
@@ -46,7 +46,7 @@ export const savedHeatSkipRuns = (state) => {
 }
 export const UNIT = 'di-autoupdate'
 // The hub (dev.diiii.xyz / the release host) answering 5xx or not at all is the hub's state, not a fault of this install
-// (measured on aylmo: 132 "failed" ticks in 7 days, all 502/503/fetch failed, in two outages 11-03 and 11-09). It is logged as
+// (measured on main-desk: 132 "failed" ticks in 7 days, all 502/503/fetch failed, in two outages 11-03 and 11-09). It is logged as
 // `hub-down`, exit 0; after this many ticks in a row (12 x 5 min = 1 hour) it is a `failed` again, so a long outage stays loud.
 export const HUB_DOWN_LOUD_AFTER = 12
 export const isHubDown = (reason) =>
@@ -66,7 +66,7 @@ export const unitDir = (env = process.env, homedir = os.homedir()) =>
 
 /** The service and the timer, as the text that lands on disk. */
 // The service runs under systemd's user PATH, where /usr/bin comes first: the
-// shim then picked the system's node (v26 on aylmo, no cap_net_bind_service),
+// shim then picked the system's node (v26 on main-desk, no cap_net_bind_service),
 // the restarted server could not bind 443 and di stayed down after every
 // update, silently (measured 2026-10-05: EACCES 127.0.0.1:443, then a pkexec
 // prompt nobody was there to answer). The node that ran `di autoupdate on` goes
@@ -115,7 +115,7 @@ export const parsePackageTemp = (text) => {
 
 /**
  * The CPU package temperature. `sensors` first (what the owner reads on
- * aylmo), then the kernel's x86_pkg_temp thermal zone. null = unreadable,
+ * main-desk), then the kernel's x86_pkg_temp thermal zone. null = unreadable,
  * and the caller says so rather than assuming it is cool.
  */
 export const readPackageTemp = ({

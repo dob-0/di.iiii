@@ -6,7 +6,11 @@
  *   1. a tailnet IPv4 address (the 100.64/10 range) in a non-test file (generic, public rule);
  *   2. any pattern from a private list, kept OUTSIDE this repo: the file named by env
  *      DI_LAYER_DENYLIST, or the text of env LAYER_DENYLIST (a CI secret), one pattern per line
- *      (`#` comments; a plain line is a whole-word, case-insensitive match; `re:<regex>` is a regex).
+ *      (`#` comments; a plain line is a whole-word, case-insensitive match where `_` counts as a word edge,
+ *      so `x_name_y` is a hit; `re:<regex>` is a regex, its edges its own).
+ *      A line `only-in:<folder>/ <pattern>` (pattern plain or `re:`) is no hit under that folder and a hit
+ *      everywhere else: a people list may live only in its public home (spaces/network/).
+ *      Several folders: `only-in:<folder>/,<folder>/ <pattern>` (e.g. the network pages and the press kit).
  * No list set: it says so in one line and runs the generic rule only.
  *
  * A hit prints file:line and the rule's name, never the matched text or the pattern: the CI log of a
@@ -32,8 +36,20 @@ export const parseDenylist = (text) => String(text || '')
     .map((l, i) => [l.trim(), i + 1])
     .filter(([l]) => l && !l.startsWith('#'))
     .map(([l, n]) => {
-        if (!l.startsWith('re:')) return new RegExp(`(?<![A-Za-z0-9_])${l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9_])`, 'i')
-        try { return new RegExp(l.slice(3), 'i') } catch { throw new DenylistError(`layer guard: private list line ${n} is not a valid pattern`) }
+        const bad = () => new DenylistError(`layer guard: private list line ${n} is not a valid pattern`)
+        let allowUnder = null
+        if (l.startsWith('only-in:')) {
+            const only = /^only-in:(\S+\/)\s+(\S.*)$/.exec(l)
+            if (!only) throw bad()
+            allowUnder = only[1].split(',')
+            if (allowUnder.some((d) => !d.endsWith('/') || d === '/')) throw bad()
+            l = only[2].trim()
+        }
+        let re
+        if (!l.startsWith('re:')) re = new RegExp(`(?<![A-Za-z0-9])${l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`, 'i')
+        else { try { re = new RegExp(l.slice(3), 'i') } catch { throw bad() } }
+        if (allowUnder) re.allowUnder = allowUnder
+        return re
     })
 
 /** The added lines of a unified diff (-U0) as { file, line, text }. Deleted files and binary hunks give none.
@@ -71,7 +87,7 @@ export const scan = (lines, { denylist = [] } = {}) => {
     const hits = []
     for (const { file, line, text } of lines) {
         if (!TEST_FILE.test(file) && TAILNET_V4.test(text)) hits.push({ file, line, rule: 'tailnet-address' })
-        if (denylist.some((re) => re.test(text))) hits.push({ file, line, rule: 'private-list' })
+        if (denylist.some((re) => !(re.allowUnder && re.allowUnder.some((d) => file.startsWith(d))) && re.test(text))) hits.push({ file, line, rule: 'private-list' })
     }
     return hits
 }

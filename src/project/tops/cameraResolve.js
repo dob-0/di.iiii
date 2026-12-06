@@ -1,6 +1,6 @@
 // Which camera a Camera In / deck camera clip opens, and when to try again.
 //
-// The rule (2026-11-10, owner test on aylmo): a camera that is NAMED — by label
+// The rule (2026-11-10, owner test on main-desk): a camera that is NAMED — by label
 // or by id — never falls to the machine's default camera. A device id belongs to
 // one browser profile and a label is an empty string until this page has been
 // allowed a camera, so "not in the list" first means "labels are hidden", not

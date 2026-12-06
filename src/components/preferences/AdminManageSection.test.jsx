@@ -127,7 +127,7 @@ describe('AdminManageSection', () => {
     // them — and each owner-gated action fell back to a platform admin.
     it('names the missing owner and hands a space over in one click', async () => {
         listUsers.mockResolvedValue([
-            { id: 'u-emilya', displayName: 'Emilya', role: 'editor', spaces: [] }
+            { id: 'u-sample-user-b', displayName: 'Sample User B', role: 'editor', spaces: [] }
         ])
         render(<AdminManageSection />)
         fireEvent.click(await screen.findByText('Demo'))
@@ -135,7 +135,7 @@ describe('AdminManageSection', () => {
         expect(await screen.findByText('No owner — only an admin can manage this space')).toBeTruthy()
 
         fireEvent.click(await screen.findByRole('button', { name: 'Make owner' }))
-        await waitFor(() => expect(updateServerSpace).toHaveBeenCalledWith('demo', { ownerUserId: 'u-emilya' }))
+        await waitFor(() => expect(updateServerSpace).toHaveBeenCalledWith('demo', { ownerUserId: 'u-sample-user-b' }))
     })
 
     it('lazy-loads a space\'s projects when selected', async () => {

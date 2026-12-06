@@ -27,7 +27,7 @@ const store = require('../../serverXR/src/follow/followStore.js')
 const { joinSpace } = require('../../serverXR/src/follow/join.js')
 
 const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), 'cli.mjs')
-const NAME = 'ponyo-k7q2.l.test'
+const NAME = 'show-laptop-k7q2.l.test'
 
 const homes = []
 const servers = []
@@ -72,14 +72,14 @@ describe('the two resolvers are one behaviour', () => {
 
 describe('parsing: a label, a URL and --at are three different things', () => {
     it('--from takes the label as its value, like a URL', () => {
-        expect(parseArgs(['follow', 'show', '--from', 'ponyo-k7q2', '--key', 'dii_sync_x']).flags).toEqual({ from: 'ponyo-k7q2', key: 'dii_sync_x' })
+        expect(parseArgs(['follow', 'show', '--from', 'show-laptop-k7q2', '--key', 'dii_sync_x']).flags).toEqual({ from: 'show-laptop-k7q2', key: 'dii_sync_x' })
     })
     it('only a bare label is a network name; a URL, an address and a dotted host are not', () => {
-        for (const label of ['ponyo-k7q2', 'dob-a3f9']) expect(twin.isLabelInput(label)).toBe(true)
-        for (const url of ['https://ponyo-k7q2.l.diiii.xyz', 'http://127.0.0.1:4000', 'local.thedi.studio', '100.87.4.12']) expect(twin.isLabelInput(url)).toBe(false)
+        for (const label of ['show-laptop-k7q2', 'dob-a3f9']) expect(twin.isLabelInput(label)).toBe(true)
+        for (const url of ['https://show-laptop-k7q2.l.diiii.xyz', 'http://127.0.0.1:4000', 'local.thedi.studio', '100.87.4.12']) expect(twin.isLabelInput(url)).toBe(false)
     })
     it('--from <label> --at <ip> keeps both on the line', () => {
-        expect(parseArgs(['follow', 'show', '--from', 'ponyo-k7q2', '--at', '192.168.1.20']).flags).toEqual({ from: 'ponyo-k7q2', at: '192.168.1.20' })
+        expect(parseArgs(['follow', 'show', '--from', 'show-laptop-k7q2', '--at', '192.168.1.20']).flags).toEqual({ from: 'show-laptop-k7q2', at: '192.168.1.20' })
     })
 })
 
@@ -197,11 +197,11 @@ describe('followSpace --from <label>', () => {
 
         const home = installedHome()
         const result = await followSpace({
-            home, spaceId: 'show', from: 'ponyo-k7q2', key: 'dii_sync_x.y', port: 1, env: { DI_NAME_ZONE: 'l.test' },
+            home, spaceId: 'show', from: 'show-laptop-k7q2', key: 'dii_sync_x.y', port: 1, env: { DI_NAME_ZONE: 'l.test' },
             // The fake beacon answers; the real probe (resolveBase) then runs against the pinned loopback door.
             find: (ask) => findByName({ ...ask, resolve: (call) => twin.resolveName({ ...call, listen: async () => ({ address: '127.0.0.1', port }), lookup: async () => null }) })
         })
-        expect(result).toMatchObject({ ok: true, address: '127.0.0.1', name: { label: 'ponyo-k7q2', zone: 'l.test', route: 'beacon', lastAddress: '127.0.0.1', lastPort: port } })
+        expect(result).toMatchObject({ ok: true, address: '127.0.0.1', name: { label: 'show-laptop-k7q2', zone: 'l.test', route: 'beacon', lastAddress: '127.0.0.1', lastPort: port } })
         expect(hosts.length).toBeGreaterThan(0)
         expect(hosts.every((host) => host === `${NAME}:${port}`)).toBe(true)
         const entry = readFollows(path.join(home, 'data')).show
@@ -217,23 +217,23 @@ describe('join by words accepts a label where it accepts an address', () => {
         const send = async (url, options) => {
             calls.push({ url, address: options.address, host: new URL(url).hostname })
             if (url.endsWith('/api/health')) return { ok: true, status: 200, json: () => ({ ok: true }) }
-            if (url.endsWith('/peek')) return { ok: true, status: 200, json: () => ({ spaceId: 'show', label: 'Show', projects: 1, machine: { id: 'host-1', name: 'ponyo' } }) }
+            if (url.endsWith('/peek')) return { ok: true, status: 200, json: () => ({ spaceId: 'show', label: 'Show', projects: 1, machine: { id: 'host-1', name: 'show-laptop' } }) }
             if (url.endsWith('/redeem')) return { ok: true, status: 200, json: () => ({ token: 'dii_sync_a.b', spaceId: 'show' }) }
             return { ok: true, status: 200, json: () => ({ ops: [] }) }
         }
         const written = []
         const result = await joinSpace({
-            address: 'ponyo-k7q2', code: 'one two three four', dataDir: '/x', machine: () => ({ id: 'me', name: 'me' }),
+            address: 'show-laptop-k7q2', code: 'one two three four', dataDir: '/x', machine: () => ({ id: 'me', name: 'me' }),
             readFollows: () => ({}), addFollow: async (...args) => written.push(args), spaceExistsHere: async () => false, ensureSpace: async () => {}, send,
             resolve: async ({ label, zone, probe }) => {
                 expect(await probe({ address: '192.168.1.20', port: 443, route: 'beacon', name: `${label}.${zone}` })).toBe(true)
                 return { ok: true, address: '192.168.1.20', port: 443, route: 'beacon', base: server.baseOf(label, zone) }
             }
         })
-        expect(result).toMatchObject({ ok: true, spaceId: 'show', base: 'https://ponyo-k7q2.l.diiii.xyz/serverXR' })
+        expect(result).toMatchObject({ ok: true, spaceId: 'show', base: 'https://show-laptop-k7q2.l.diiii.xyz/serverXR' })
         expect(calls.length).toBeGreaterThanOrEqual(4)
-        expect(calls.every((call) => call.address === '192.168.1.20' && call.host === 'ponyo-k7q2.l.diiii.xyz')).toBe(true)
-        expect(written[0][2]).toMatchObject({ remote: 'https://ponyo-k7q2.l.diiii.xyz/serverXR', name: { label: 'ponyo-k7q2', route: 'beacon' } })
+        expect(calls.every((call) => call.address === '192.168.1.20' && call.host === 'show-laptop-k7q2.l.diiii.xyz')).toBe(true)
+        expect(written[0][2]).toMatchObject({ remote: 'https://show-laptop-k7q2.l.diiii.xyz/serverXR', name: { label: 'show-laptop-k7q2', route: 'beacon' } })
     })
     it('a label nothing finds is "unreachable", never a crash', async () => {
         const result = await joinSpace({

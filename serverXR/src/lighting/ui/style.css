@@ -415,6 +415,8 @@ input:focus, select:focus { outline: 1px solid var(--accent); }
 
 .railmaster { display: grid; justify-items: center; gap: 4px; padding: 4px 12px; }
 .railmaster output { font-family: var(--mono); font-size: 15px; }
+/* Group faders (the K2) that are down or have moved the beams. Amber: the room is not the scene as saved. */
+.railmaster .subnote { font-family: var(--mono); font-size: 11px; line-height: 1.35; color: #f0a030; text-align: center; }
 /* The rail stacks Master + FX + LFO + Audio + Output — far taller than the pane. Every
    child is flex:none so nothing gets crushed to make room; the pane itself scrolls.
    (Same fix .bankpane needed: shrinking flex children clip instead of scrolling.) */
@@ -602,6 +604,15 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .swatches .sw.add { background: var(--field); color: var(--muted); font-size: 13px; line-height: 1; }
 .swatches .sw.add:hover { color: var(--accent); }
 .favhead { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--muted); }
+/* WLED Effect tab (only with a WLED selected): named effects three across, the running one lit, and the two option switches. */
+.wledcol { display: grid; gap: 4px; align-content: start; width: 340px; }
+.wledfx { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+.wledopts { display: flex; gap: 3px; }
+.wledfx .wfx, .wledopts .wopt { height: 24px; padding: 0 4px; font-size: 10.5px; background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wledopts .wopt { height: 20px; padding: 0 8px; }
+.wledcol .favhead:not(.wledhead) { margin-top: 4px; }
+.wledfx .wfx:hover, .wledopts .wopt:hover { border-color: var(--accent); }
+.wledfx .wfx.is-active, .wledopts .wopt.is-active { border-color: var(--accent); color: var(--accent); background: #35d2dd14; }
 .favempty { font-size: 10px; align-self: center; }
 .palmore { background: none; border: 1px solid transparent; border-radius: 0; color: var(--muted); font-size: 11px; padding: 0 4px; letter-spacing: 1px; }
 .palmore:hover { color: var(--accent); }
@@ -989,6 +1000,10 @@ input.pinned { border-color: var(--accent); }
 .title > * { flex: none; }
 .title > #showName { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .statusstrip.bad { color: var(--danger); }
+/* The status line floats (app.js placeStatusStrip): it never takes space from the page, and clicks go through it. */
+#statusStrip.floating { position: fixed; z-index: 55; pointer-events: none; box-sizing: border-box; }
+#statusStrip.floating.inbar { background: transparent; border: 0; padding: 0 4px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#statusStrip.floating.bad { color: var(--danger); }
 /* A control this desk cannot offer (caps, or no secure page for mic and MIDI) is not drawn at all. */
 .capoff { display: none !important; }
 /* The show note is a row of the top bar, last, full width: it stays in view with the bar. */

@@ -81,7 +81,7 @@
         "di": "node scripts/di/cli.mjs",
         "di:pack": "node scripts/pack-runtime.mjs",
         "check:works": "node scripts/works-boundary.mjs",
-        "test:server-contracts": "vitest run serverXR/src/httpContracts.test.js serverXR/src/projectContracts.test.js serverXR/src/bundleContracts.test.js serverXR/src/bundlePartsContracts.test.jsserverXR/src/installBundleContracts.test.js serverXR/src/fallbackContracts.test.js serverXR/src/spaHostingContracts.test.js serverXR/src/syncContracts.test.js serverXR/src/ndiContracts.test.js serverXR/src/laserShutdownContracts.test.js serverXR/src/placeContracts.test.js serverXR/src/projectVisibilityContracts.test.js serverXR/src/shelfScopeContracts.test.js serverXR/src/showContracts.test.js serverXR/src/localNameContracts.test.js serverXR/src/guestAddressContracts.test.js",
+        "test:server-contracts": "vitest run serverXR/src/httpContracts.test.js serverXR/src/projectContracts.test.js serverXR/src/bundleContracts.test.js serverXR/src/bundlePartsContracts.test.js serverXR/src/installBundleContracts.test.js serverXR/src/fallbackContracts.test.js serverXR/src/spaHostingContracts.test.js serverXR/src/syncContracts.test.js serverXR/src/ndiContracts.test.js serverXR/src/laserShutdownContracts.test.js serverXR/src/placeContracts.test.js serverXR/src/projectVisibilityContracts.test.js serverXR/src/shelfScopeContracts.test.js serverXR/src/showContracts.test.js serverXR/src/localNameContracts.test.js serverXR/src/guestAddressContracts.test.js serverXR/src/codePageStoreContracts.test.js",
         "verify:surfaces": "node scripts/verify-surfaces.mjs",
         "verify:capture": "node scripts/verify-capture.mjs",
         "verify:surfaces:mobile": "node scripts/verify-surfaces.mjs --mobile-only",
@@ -118,7 +118,7 @@
         "prettier": "^3.10.1",
         "vite": "^8.3.6",
         "vitest": "^5.0.2",
-        "ws": "8.21.1"
+        "ws": "8.23.1"
     },
     "dependencies": {
         "@codemirror/commands": "6.11.1",
@@ -166,6 +166,9 @@
             "eslint": "$eslint"
         },
         "postcss": "^8.5.10",
-        "sharp": "^0.35.5"
+        "sharp": "^0.35.5",
+        "engine.io-client": {
+            "ws": "$ws"
+        }
     }
 }
