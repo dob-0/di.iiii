@@ -184,9 +184,12 @@ const closeKeyFor = (child, isMac = process.platform === 'darwin') => (event, in
 
 const attachNavigationGuards = (webContents, { allowed, openExternal, now, log, openTab = null }) => {
     const gate = createExternalGate({ openExternal, now, log })
-    // a pop-out (a name or size features, below) is its own window: no menu row there either; Ctrl+W closes it
-    webContents.on('did-create-window', (child) => {
+    // a pop-out (a name or size features, below) is its own window: no menu row there either. Ctrl+W closes an
+    // unnamed one; a NAMED window is an output (projector, perform screen) and a stray key never closes it
+    // mid-show: it closes from the page that opened it (review of #1426).
+    webContents.on('did-create-window', (child, details = {}) => {
         hideMenuRow(child)
+        if (details && details.frameName) return
         if (child && child.webContents && typeof child.webContents.on === 'function') child.webContents.on('before-input-event', closeKeyFor(child))
     })
     webContents.on('input-event', (event, input) => gate.noteInput(input))

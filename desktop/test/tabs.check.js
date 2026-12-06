@@ -314,6 +314,18 @@ test('pop-out window: Ctrl+W (Ctrl+F4, Cmd+W) closes it and is kept from the men
     gone({ preventDefault: () => {} }, { type: 'keyDown', key: 'w', control: true })
 })
 
+test('a named output window (projector, perform screen) does not close on a stray Ctrl+W', () => {
+    const h = require('../src/handlers')
+    const on = {}
+    const contents = { on: (name, f) => { on[name] = f }, setWindowOpenHandler: () => {} }
+    const { allowed } = p.resolveTarget([], {})
+    h.attachNavigationGuards(contents, { allowed, openExternal: () => {}, openTab: () => {} })
+    const keys = {}
+    const output = { isDestroyed: () => false, close: () => assert.fail('an output closed on Ctrl+W'), setMenuBarVisibility: () => {}, webContents: { on: (name, f) => { keys[name] = f } } }
+    on['did-create-window'](output, { url: 'https://diiii.xyz/x', frameName: 'di-map-out-1' })
+    assert.equal(keys['before-input-event'], undefined, 'no close key on a named output window')
+})
+
 test('pop-out window: no File Edit View row, not even with Alt; every window the page opens', () => {
     const h = require('../src/handlers')
     const on = {}
