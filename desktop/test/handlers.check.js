@@ -296,6 +296,19 @@ test('media: a show page is refused with no question and nothing kept, even when
     fs.rmSync(m.dir, { recursive: true, force: true })
 })
 
+test('media refusal (main.js refuseMedia): an unknown window and a show window are refused; a normal di window and --plain are asked', () => {
+    const win = (show) => ({ isShow: () => show })
+    assert.equal(h.mediaRefusedFor(null), true, 'not a di window (a pop-out, an output, unknown): refused, fails closed')
+    assert.equal(h.mediaRefusedFor(undefined), true, 'unknown')
+    assert.equal(h.mediaRefusedFor(win(true)), true, 'a show window: refused')
+    assert.equal(h.mediaRefusedFor(win(false)), false, 'a normal di window: asked')
+    assert.equal(h.mediaRefusedFor(null, { plain: true }), false, '--plain: one window, asked')
+    assert.equal(h.mediaRefusedFor(win(true), { plain: true }), false, '--plain has no show mode')
+    // main.js decides through this rule (not a copy of it)
+    const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf8')
+    assert.match(main, /const refuseMedia = \(contents, why\) => \{\s+const from = plain \? null : ofContents\(contents\)\s+if \(!mediaRefusedFor\(from, \{ plain \}\)\) return false/)
+})
+
 test('media: the check handler answers only from a stored yes; forgetting the answers makes it a no again', async () => {
     const m = mediaSetup({ microphone: false })
     const check = (type, origin = 'https://diiii.xyz') => m.handlers.check(null, 'media', origin, { securityOrigin: origin, mediaType: type, isMainFrame: true })

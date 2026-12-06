@@ -257,6 +257,28 @@ test('window.open in the di window: a plain new tab becomes a tab; pop-outs and 
     assert.equal(opened.length, 1)
 })
 
+test('pop-out window: no File Edit View row, not even with Alt; every window the page opens', () => {
+    const h = require('../src/handlers')
+    const on = {}
+    let handler
+    const contents = { on: (name, f) => { on[name] = f }, setWindowOpenHandler: (f) => { handler = f } }
+    const { allowed } = p.resolveTarget([], {})
+    h.attachNavigationGuards(contents, { allowed, openExternal: () => {}, openTab: () => {} })
+    // a pop-out (size features) is allowed as its own window ...
+    assert.deepEqual(handler({ url: 'https://diiii.xyz/x', disposition: 'new-window', frameName: '', features: 'width=800,height=600' }), { action: 'allow' })
+    // ... and the window Electron makes for it has its menu row hidden at once
+    assert.equal(typeof on['did-create-window'], 'function', 'the guard hooks every window the page creates')
+    const calls = []
+    const popout = { autoHideMenuBar: true, isDestroyed: () => false, setMenuBarVisibility: (v) => calls.push(v) }
+    on['did-create-window'](popout, { url: 'https://diiii.xyz/x', frameName: 'di-output-1' })
+    assert.deepEqual(calls, [false], 'setMenuBarVisibility(false)')
+    assert.equal(popout.autoHideMenuBar, false, 'Alt does not bring the row back')
+    // a gone window or one with no menu row (macOS) is left alone, no throw
+    assert.equal(h.hideMenuRow({ isDestroyed: () => true, setMenuBarVisibility: () => assert.fail('destroyed') }), false)
+    assert.equal(h.hideMenuRow({}), false)
+    assert.equal(h.hideMenuRow(null), false)
+})
+
 test('no trap: the menu has "Unlock the live desk", which unlocks every locked tab, open or not', () => {
     const { UNLOCK_LABEL } = require('../src/menu')
     const calls = []

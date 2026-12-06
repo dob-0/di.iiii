@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const electron = require('electron')
 const { app, BrowserWindow, Menu, session, shell, desktopCapturer, dialog, protocol, powerMonitor } = electron
 const { resolveTarget, resolveCdpPort, refuseCdp, resolvePlain, resolveShow, resolveFresh, isAllowedUrl } = require('./policy')
-const { createPermissionHandlers, createDisplayMediaHandler, shareRoute, attachNavigationGuards, createExternalGate } = require('./handlers')
+const { createPermissionHandlers, createDisplayMediaHandler, shareRoute, attachNavigationGuards, createExternalGate, mediaRefusedFor } = require('./handlers')
 const { buildMenuTemplate, mediaDialogDetail } = require('./menu')
 const { createMediaStore } = require('./mediaStore')
 const { SCHEME: OFFLINE_SCHEME, offlineUrl, serveOffline } = require('./offlineProtocol')
@@ -220,9 +220,8 @@ if (cdpRefusal) {
         // open and even if that address was allowed before (review r6: a question
         // box never covers the Light desk mid-show; an unknown window fails closed).
         const refuseMedia = (contents, why) => {
-            if (plain) return false
-            const from = ofContents(contents)
-            if (from && !from.isShow()) return false
+            const from = plain ? null : ofContents(contents)
+            if (!mediaRefusedFor(from, { plain })) return false
             if (why === 'request') noteQuestion(`media from=${tag(from)} on=none`)
             return true
         }

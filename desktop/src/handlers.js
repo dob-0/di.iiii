@@ -140,8 +140,31 @@ const createExternalGate = ({ openExternal, now = Date.now, log = (line) => proc
 // (WebContentsWillNavigateEventParams / WebContentsWillRedirectEventParams).
 // `openTab(url)`, when given, takes a di address that a page opens as a plain
 // new tab (the toolbar window shows it as a tab); pop-outs stay windows.
+// A window the app creates never shows the File Edit View row (owner,
+// 2026-12-05: "soooo ugly never done like this things again"), on Linux and
+// Windows; not even with Alt (autoHideMenuBar off). The application menu
+// stays for its keys. macOS has no row in the window: nothing to do there.
+const hideMenuRow = (win) => {
+    if (!win || (typeof win.isDestroyed === 'function' && win.isDestroyed())) return false
+    if (typeof win.setMenuBarVisibility !== 'function') return false
+    win.autoHideMenuBar = false
+    win.setMenuBarVisibility(false)
+    return true
+}
+
+// A page asks for camera or microphone: refused with no question when it is in
+// a show window or in a window that is not a di window (a pop-out such as a
+// projector output, or unknown: fails closed). `from` is the di window of the
+// asking page, or null. With --plain there is one window and its question.
+const mediaRefusedFor = (from, { plain = false } = {}) => {
+    if (plain) return false
+    return !from || from.isShow() === true
+}
+
 const attachNavigationGuards = (webContents, { allowed, openExternal, now, log, openTab = null }) => {
     const gate = createExternalGate({ openExternal, now, log })
+    // a pop-out (a name or size features, below) is its own window: no menu row there either
+    webContents.on('did-create-window', (child) => hideMenuRow(child))
     webContents.on('input-event', (event, input) => gate.noteInput(input))
     const guard = (details) => {
         if (!details.isMainFrame) return
@@ -167,4 +190,4 @@ const attachNavigationGuards = (webContents, { allowed, openExternal, now, log, 
     })
 }
 
-module.exports = { createExternalGate, createPermissionHandlers, createDisplayMediaHandler, shareRoute, attachNavigationGuards }
+module.exports = { createExternalGate, createPermissionHandlers, createDisplayMediaHandler, shareRoute, attachNavigationGuards, hideMenuRow, mediaRefusedFor }
