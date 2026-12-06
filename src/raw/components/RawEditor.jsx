@@ -125,8 +125,7 @@ import { CARD_WIDTH, cardHeight, getCardBox } from '../utils/cardGeometry.js'
 import { settleCardStacks } from '../utils/cardStacks.js'
 import { placeNewCard } from '../utils/cardPlacement.js'
 import { pushBelowOpenFolds } from '../utils/foldPush.js'
-import { FLOW_MIN_GAP, FLOW_ROW_GAP, fitLayoutToWidth, flowColumns, flowInstallation, holdsSince, isFlowingCard, pinFlowOps } from '../utils/installationFlow.js'
-import { OPENING_NARROW_WIDTH, OPENING_PAD, OPENING_TEXT_FLOOR } from '../utils/openingView.js'
+import { FLOW_MIN_GAP, FLOW_ROW_GAP, flowColumns, flowInstallation, holdsSince, isFlowingCard, pinFlowOps, storedMoveTo } from '../utils/installationFlow.js'
 import { viewStoreKey } from '../utils/canvasView.js'
 import { isPaletteSummons, readChosenZen, resolveZenPreference, writeZenPreference, liftAutoZen, isAutoZen } from '../utils/zenMode.js'
 import {
@@ -645,26 +644,19 @@ export default function RawEditor({
             widthOf: (card) => getCardBox(card).width
         }
         const flowed = flowInstallation(folded, measure)
-        // A layout with a person's card wider than this canvas is drawn to fit
-        // it (squeezed, else wrapped; installationFlow.js fitLayoutToWidth),
-        // drawn only and on an installation only: every card whole at the open,
-        // text at least 12 px (round 7a of #1430, B1). Who owns a card's place
-        // and where it is stored do not change; the canvas names the fit
-        // (data-layout-fit) so the run log says when a person's card is drawn
-        // away from its place (round 7b, review #4 S1).
-        // On a desk or a laptop a person's card is never drawn elsewhere (round
-        // 7b of #1430, part 3, N8642 "desk is desk look is look"): the screen
-        // frames the shared layout by its view (zoom), not by moving cards. Only
-        // a phone (under OPENING_NARROW_WIDTH) still draws one column.
-        const personPlaced = folded.some((card) => !isFlowingCard(card))
-        const fitted = hasInstallation && personPlaced && canvasWidth < OPENING_NARROW_WIDTH
-            ? fitLayoutToWidth(flowed, { ...measure, pad: OPENING_PAD, floor: OPENING_TEXT_FLOOR })
-            : flowed
+        // A person's card is drawn where it is stored on EVERY screen, a phone
+        // too (review #5 of #1430, B1; N8564 "yes", N8642 "desk is desk look is
+        // look"): a screen too narrow for the layout frames it by its own view
+        // (zoom, pan), never by moving the card. Only the cards di placed flow
+        // (round 5). fitLayoutToWidth (squeeze, wrap) stays in
+        // installationFlow.js, no longer drawn here. The canvas names what is
+        // drawn (data-layout-fit), so the check fails if a card is ever away.
+        const fitted = flowed
         // Named from what is drawn: every person-placed card at its stored place or not.
         const storedAt = new Map(inScope.map((node) => [node.id, node]))
         const moved = fitted.filter((card) => !isFlowingCard(card) && (card.graphX !== storedAt.get(card.id)?.graphX || card.graphY !== storedAt.get(card.id)?.graphY))
         const fit = !moved.length ? 'as placed'
-            : `${fitted.every((card, i) => card.graphY === flowed[i].graphY) ? 'squeezed' : 'wrapped'} (phone: ${moved.length} of ${folded.filter((card) => !isFlowingCard(card)).length} away from their place: ${moved.map((card) => card.label || card.id).join(', ')})`
+            : `away (${moved.length} of ${folded.filter((card) => !isFlowingCard(card)).length} away from their place: ${moved.map((card) => card.label || card.id).join(', ')})`
         return { wired, inScope, drawn: fitted, fit, flowing: inScope.filter(isFlowingCard) }
     }, [nodes, currentScopeId, document.edges, openCards, lookedAt, canvasWidth, hasInstallation])
     useEffect(() => { flowedRef.current = graphFlow.flowing }, [graphFlow])
@@ -2199,11 +2191,17 @@ export default function RawEditor({
     // highest in the project), so a moved card stays on top after a reload.
     // A machine card di placed that a person moves is theirs from then on: it
     // leaves the flow (installationFlow.js) and stays where it is put.
-    const handleMoveNode = useCallback((nodeId, nextX, nextY) => applyLocalOps({
-        type: 'updateNode',
-        payload: { nodeId, patch: { graphX: nextX, graphY: nextY, graphZ: nextRaiseOf(nodes, nodeId), ...(nodes.find((node) => node.id === nodeId)?.values?.autoPlaced ? { values: { autoPlaced: false } } : {}) } }
-        // applyLocalOps marks this card alone as the person's and holds its old slot (pinFlowOps).
-    }), [applyLocalOps, nodes])
+    // A drag or a nudge gives the DRAWN place plus the move; a person's card
+    // stores its stored place plus that move, never a drawn place (review #5
+    // of #1430, B1: storedMoveTo).
+    const handleMoveNode = useCallback((nodeId, drawnX, drawnY) => {
+        const { x: nextX, y: nextY } = storedMoveTo(nodes.find((node) => node.id === nodeId), graphCardNodes.find((node) => node.id === nodeId), drawnX, drawnY)
+        return applyLocalOps({
+            type: 'updateNode',
+            payload: { nodeId, patch: { graphX: nextX, graphY: nextY, graphZ: nextRaiseOf(nodes, nodeId), ...(nodes.find((node) => node.id === nodeId)?.values?.autoPlaced ? { values: { autoPlaced: false } } : {}) } }
+            // applyLocalOps marks this card alone as the person's and holds its old slot (pinFlowOps).
+        })
+    }, [applyLocalOps, nodes, graphCardNodes])
 
     // The card's own size (values.cardSize, graph units) — one op per resize,
     // and null gives the automatic size back.

@@ -190,3 +190,24 @@ export const pinFlowOps = (ops, flowing) => {
     })
     return marks ? out : ops
 }
+
+/**
+ * Where a move of a card is stored (review #5 of #1430, B1): a card a person
+ * placed is stored at its STORED place plus the move (the drawn place may be
+ * another screen's look or an opened fold's push, drawn only), so a 10 px
+ * nudge on a phone moves it 10 px on every screen. A card di placed is drawn
+ * in this screen's flow; the person drops it where they see it: the drawn
+ * place plus the move, which pinFlowOps then makes the person's.
+ *
+ * @param stored the card as stored in the space; drawn the card as drawn here
+ * @param x, y   where the move put the card on this screen (drawn + delta)
+ * @returns `{ x, y }` to store
+ */
+export const storedMoveTo = (stored, drawn, x, y) => {
+    if (!stored || isFlowingCard(stored)) return { x, y }
+    const at = (value) => Number(value) || 0
+    return {
+        x: at(stored.graphX) + (x - at(drawn?.graphX ?? stored.graphX)),
+        y: at(stored.graphY) + (y - at(drawn?.graphY ?? stored.graphY))
+    }
+}

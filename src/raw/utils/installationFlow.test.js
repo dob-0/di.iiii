@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SQUEEZE_MIN_GAP, fitLayoutToWidth, flowColumns, flowInstallation, holdsSince, pinFlowOps } from './installationFlow.js'
+import { SQUEEZE_MIN_GAP, fitLayoutToWidth, flowColumns, flowInstallation, holdsSince, pinFlowOps, storedMoveTo } from './installationFlow.js'
 import { applyProjectOps, invertProjectOps, normalizeProjectDocument } from '../../shared/projectSchema.js'
 
 const machine = (id, x, y, extra = {}) => ({ id, graphX: x, graphY: y, values: { autoPlaced: true }, ...extra })
@@ -167,5 +167,39 @@ describe('fitLayoutToWidth', () => {
         expect(new Set(out.map((card) => card.graphX)).size).toBe(1)
         const order = [...out].sort((a, b) => a.graphY - b.graphY).map((card) => card.id)
         expect(order).toEqual(['a', 'b', 'c', 'kind', 'effects', 'found', 'picture'])
+    })
+})
+
+describe('a move on a phone stores the stored place plus the move, never a drawn place (review #5 of #1430, B1)', () => {
+    const placed = six.map((card) => (card.id === 'e' ? { ...card, graphX: 1250, graphY: 950, values: { autoPlaced: false, flowFrom: { x: 940, y: 400 } } } : card))
+    const nudge = (cards, id, width, dx, dy, drawnShift = 0) => {
+        const drawn = flowInstallation(cards, { width, ...box }).find((card) => card.id === id)
+        const shown = { ...drawn, graphY: drawn.graphY + drawnShift }
+        const stored = cards.find((card) => card.id === id)
+        const to = storedMoveTo(stored, shown, shown.graphX + dx, shown.graphY + dy)
+        const ops = pinFlowOps([{ type: 'updateNode', payload: { nodeId: id, patch: { graphX: to.x, graphY: to.y } } }], flowingOf(cards))
+        return applyProjectOps(normalizeProjectDocument({}), cards.map((node) => ({ type: 'createNode', payload: { node: { typeId: 'machine.node', ...node } } })).concat(ops)).nodes
+    }
+    it('a 390 px phone draws a person\'s card where it is stored; a 10 px nudge there moves its stored place by exactly 10 px', () => {
+        expect(drawnOn(390, placed).e).toEqual([1250, 950])
+        const after = nudge(placed, 'e', 390, 10, 0)
+        const e = after.find((card) => card.id === 'e')
+        expect([e.graphX, e.graphY]).toEqual([1260, 950])
+        // desk and laptop draw it there; no other card moves on either
+        for (const width of [1536, 1280, 390]) {
+            const was = drawnOn(width, placed)
+            const now = drawnOn(width, after)
+            expect(now.e).toEqual([1260, 950])
+            for (const id of ['a', 'b', 'c', 'd', 'f']) expect(now[id]).toEqual(was[id])
+        }
+    })
+    it('drawn away (an opened fold pushed it 200 px down): the nudge still adds 10 px to the STORED place', () => {
+        const e = nudge(placed, 'e', 390, 0, 10, 200).find((card) => card.id === 'e')
+        expect([e.graphX, e.graphY]).toEqual([1250, 960])
+    })
+    it('a card di placed is dropped where the person sees it on this screen, and becomes the person\'s', () => {
+        const drawnB = drawnOn(390, six).b
+        const b = nudge(six, 'b', 390, 10, 0).find((card) => card.id === 'b')
+        expect([b.graphX, b.graphY, b.values.autoPlaced]).toEqual([drawnB[0] + 10, drawnB[1], false])
     })
 })
