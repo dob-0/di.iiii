@@ -1131,19 +1131,29 @@ const run = async () => {
                     const el = [...document.querySelectorAll('[data-wire-state="starting"]')].find((n) => n.tagName.toLowerCase() === 'path' || n.tagName.toLowerCase() === 'line') || document.querySelector('[data-wire-state="starting"]')
                     const cs = getComputedStyle(el)
                     const r = el.getBoundingClientRect()
-                    const label = [...document.querySelectorAll('[data-wire-label-for]')].map((n) => n.textContent.trim()).find((t) => /starting/i.test(t)) || ''
+                    // The words as drawn: the <title> tooltip child is not read (it doubled the words in round 7e).
+                    const label = [...document.querySelectorAll('[data-wire-label-for]')].map((n) => [...n.childNodes].filter((c) => c.nodeName !== 'title').map((c) => c.textContent.trim()).filter(Boolean).join(' ')).find((t) => /starting/i.test(t)) || ''
                     return { notice, stroke: cs.stroke, dash: cs.strokeDasharray, anim: cs.animationName, play: cs.animationPlayState,
                         onScreen: r.right > 0 && r.left < window.innerWidth && r.bottom > 0 && r.top < window.innerHeight, rect: [r.left, r.top, r.width, r.height].map(Math.round), label }
                 })
                 const moving = line.anim && line.anim !== 'none' && line.play !== 'paused'
                 await pg.screenshot({ path: path.join(SHOTS, `starting-wire-${size.name}.png`) })
-                const fitNow = await measureFit(pg)
+                // A phone's one column goes on below its foot strip: as at the open
+                // and the six (review #4 of #1430, S3), only there a card cut by the
+                // BOTTOM edge is a pan down away, let through and named; any other
+                // problem fails (round 7f: the starting step lacked this rule).
+                const fitAll = await measureFit(pg)
+                const panDown = (problem) => size.width < 720 && /^(card|thing|heading|detail|port dot) past the bottom edge: /.test(problem)
+                const fitNow = fitAll.filter((problem) => !panDown(problem))
+                const fitDown = fitAll.filter(panDown)
+                if (fitDown.length) console.log(`starting ${size.name}: cut by the BOTTOM edge (phone only, a pan down away): ${fitDown.length} — ${fitDown.join('; ')}`)
                 console.log(`starting ${size.name}${reduced ? ' (motion reduced)' : ''}: wire ${edge.id} line stroke ${line.stroke} vs notice ${line.notice}, dash ${line.dash || 'none'}, ${moving ? 'moving' : 'still'}; on screen ${line.onScreen ? 'yes' : 'no'} at ${line.rect.join(',')}; words "${line.label || '(held back)'}"; fit problems ${fitNow.length}`)
                 if (line.stroke !== line.notice) startFailures.push(`${size.name}: a starting wire is not in the notice tone (${line.stroke})`)
                 if (!line.dash || line.dash === 'none') startFailures.push(`${size.name}: a starting wire is not dashed`)
                 if (reduced && moving) startFailures.push(`${size.name}: the starting dash moves with motion reduced`)
                 if (!reduced && !moving) startFailures.push(`${size.name}: the starting dash does not move`)
                 if (!line.onScreen) startFailures.push(`${size.name}: the starting wire is not on screen in its picture`)
+                fitNow.forEach((problem) => console.log(`  fit problem, starting ${size.name}: ${problem}`))
                 if (fitNow.length) startFailures.push(`${size.name}: ${fitNow.length} fit problems with a starting wire`)
                 await ctx.close()
             }
