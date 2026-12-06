@@ -6145,9 +6145,13 @@
 .raw-wire-status.is-failed {
     fill: var(--di-danger);
 }
+.raw-wire-status.is-starting {
+    fill: var(--di-warning);
+}
 /* A starting wire's dash moves along it (wireLook.js; round 7c of #1430,
-   part 2). Its dash is shorter than the quiet saved dash, so it reads as
-   starting with motion reduced too. 7 = one dash + gap of '3 4'. */
+   part 2), in the palette's notice tone (--di-warning, set on the line by
+   wireLook): with motion reduced the dash stands still and the tone still
+   says starting (review #6 of #1430, S3). 7 = one dash + gap of '3 4'. */
 .raw-wire-line.is-starting {
     animation: rawWireStarting 0.7s linear infinite;
 }
