@@ -1732,7 +1732,7 @@ const deskShow = require('../ui/show');
 
 check('a page knows its space from its address, and the phone gets the desk\'s root', () => {
   assert.strictEqual(deskShow.keyFromPath('/light/space/lab/'), 'lab');
-  assert.strictEqual(deskShow.keyFromPath('/serverXR/light/space/hosq-camp/index.html'), 'hosq-camp');
+  assert.strictEqual(deskShow.keyFromPath('/serverXR/light/space/sample-camp/index.html'), 'sample-camp');
   assert.strictEqual(deskShow.keyFromPath('/light/'), null);
   assert.strictEqual(deskShow.keyFromPath('/'), null, 'the standalone club desk has no space');
   assert.strictEqual(deskShow.keyFromPath('/light/space/../'), null, 'not a space\'s name');
@@ -1749,8 +1749,8 @@ check('the show sentence: nothing to say when the page and the desk agree', () =
 });
 
 check('the show sentence: another show loaded names it and offers this one', () => {
-  const n = deskShow.note({ space: 'hosq', label: 'Hosq camp', live: false }, 'lab');
-  assert.strictEqual(n.text, "This desk is running Hosq camp's show.");
+  const n = deskShow.note({ space: 'camp', label: 'Sample camp', live: false }, 'lab');
+  assert.strictEqual(n.text, "This desk is running Sample camp's show.");
   assert.strictEqual(n.button, "Load lab's show here");
   assert.strictEqual(n.action, 'open');
   const live = deskShow.note({ space: null, live: true }, 'lab');

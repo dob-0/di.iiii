@@ -249,7 +249,7 @@ describe('SpaceHub', () => {
     // SPEC_space_own_domain.md: a second link line, under the platform one, for a space with a live own domain.
     it('shows the own-domain link under the platform link, each with its own Copy', async () => {
         listServerSpaces.mockResolvedValue([
-            { id: 'taronx', label: 'Taron', isOwner: false, isPublic: true, domain: 'yokozo.xyz' },
+            { id: 'taronx', label: 'Sample User D', isOwner: false, isPublic: true, domain: 'yokozo.xyz' },
             { id: 'plain', label: 'Plain', isOwner: false, isPublic: true, domain: null }
         ])
         const writeText = vi.fn().mockResolvedValue(undefined)

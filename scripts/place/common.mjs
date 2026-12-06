@@ -77,7 +77,7 @@ export const findPython = (modules = ['cv2', 'numpy']) => {
         '',
         `    PLACE_PYTHON=/path/to/python node scripts/place/${path.basename(process.argv[1] || 'place.mjs')} …`,
         '',
-        'On aylmo that python is the ComfyUI venv (it already has opencv, numpy and trimesh).'
+        'On main-desk that python is the ComfyUI venv (it already has opencv, numpy and trimesh).'
     )
     return null
 }

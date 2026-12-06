@@ -260,7 +260,7 @@ describe('the stage command', () => {
     })
 
     it('refuses an --at that is not an address, before any network', () => {
-        const result = di(installedHome(), ['stage', 'join', 'stage', '--from', 'https://x.invalid', '--at', 'asuz'])
+        const result = di(installedHome(), ['stage', 'join', 'stage', '--from', 'https://x.invalid', '--at', 'team-laptop'])
         expect(result.code).toBe(1)
         expect(result.err).toContain('--at wants an IPv4 or IPv6 literal')
     })

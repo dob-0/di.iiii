@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { Refusal, SEED_DIR, checkMarker, listVenues, loadProfile } from './lib/profile.mjs'
+import { PRIVATE_VENUES_DIR, Refusal, SEED_DIR, checkMarker, listVenues, loadProfile, venueDirs } from './lib/profile.mjs'
 import { evaluate } from './lib/goLines.mjs'
 import { parseProbe, probeScript } from './lib/probe.mjs'
 import { forbiddenTerms, lintText, lintTree } from './lib/lintDefaults.mjs'
@@ -108,9 +108,9 @@ describe('venue profile', () => {
         expect(checkMarker(p, '')).toMatchObject({ ok: false, missing: true })
     })
 
-    it('ships two seed profiles, both waiting for the owner to confirm them', () => {
+    it('ships one made-up example profile, waiting to be confirmed (real venues stay out of this repo)', () => {
         const seeds = listVenues({ flags: {}, env: {}, home: tmp() }).filter((v) => v.file.startsWith(SEED_DIR))
-        expect(seeds.length).toBe(2)
+        expect(seeds.length).toBe(1)
         for (const { venue } of seeds) {
             const p = loadProfile({ flags: { venue }, env: {}, home: tmp() })
             expect(p.confirmed).toBe(false)
@@ -283,6 +283,27 @@ describe('defaults lint: no production name or id in the show tools', () => {
         const found = lintText('tool.mjs', planted, forbiddenTerms())
         expect(found.map((f) => f.line)).toEqual(expect.arrayContaining([1, 2, 3, 4]))
         expect(found.find((f) => f.line === 3).why).toBe('a Telegram group id')
+    })
+
+    it('reads the private layer when it is checked out: its venues resolve and its names are forbidden', () => {
+        const home = tmp()
+        const priv = path.join(home, PRIVATE_VENUES_DIR)
+        fs.mkdirSync(priv, { recursive: true })
+        fs.writeFileSync(path.join(priv, 'venue-p.json'), JSON.stringify({ ...VENUE, venue: 'venue-p', production: 'run-p-2099' }))
+        const env = {}
+        expect(venueDirs({ env, home })).toContain(priv)
+        expect(loadProfile({ flags: { venue: 'venue-p' }, env, home }).venue).toBe('venue-p')
+        expect(listVenues({ env, home }).map((v) => v.venue)).toContain('venue-p')
+        const terms = forbiddenTerms(venueDirs({ env, home }))
+        expect(terms.map((t) => t.term)).toEqual(expect.arrayContaining(['venue-p', 'run-p-2099']))
+        const root = tmp()
+        fs.writeFileSync(path.join(root, 'tool.mjs'), "const P = process.env.P || 'run-p-2099'\n")
+        expect(lintTree(root, { terms })).toMatchObject([{ file: 'tool.mjs', line: 1, term: 'run-p-2099' }])
+        // DI_PRIVATE_VENUES_DIR names another place; a machine without the checkout just skips it
+        const other = tmp()
+        fs.writeFileSync(path.join(other, 'venue-o.json'), JSON.stringify({ ...VENUE, venue: 'venue-o' }))
+        expect(loadProfile({ flags: { venue: 'venue-o' }, env: { DI_PRIVATE_VENUES_DIR: other }, home: tmp() }).venue).toBe('venue-o')
+        expect(() => loadProfile({ flags: { venue: 'venue-p' }, env, home: tmp() })).toThrow(Refusal)
     })
 
     it('learns a new venue from its file, with no code change', () => {

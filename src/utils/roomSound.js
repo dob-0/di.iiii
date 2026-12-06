@@ -6,7 +6,7 @@
 // Two faults sat behind that. On `/spaces` every card is a live surface in an
 // iframe, and an `audio` entity autoplays at volume 0.8 the moment its room
 // resolves — so a grid of rooms is a grid of soundtracks, from a page that
-// looks like a list of pictures. (Cascade Club was the one singing.) And in a
+// looks like a list of pictures. (Venue C was the one singing.) And in a
 // room a visitor actually opened there was no way to turn it off at all: the
 // only controls were the browser tab's mute and leaving.
 //

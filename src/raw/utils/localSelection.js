@@ -3,7 +3,7 @@
 // Raw used to keep `workspaceState.selectedNodeId` in the shared document, so a
 // plain click on a card POSTed a setWorkspaceState op to the project's op log:
 // every viewer's documentVersion moved, and one person's click moved another
-// person's selection (NOPA audit F4, 2026-10-02). Studio's graph already kept
+// person's selection (Nodes audit F4, 2026-10-02). Studio's graph already kept
 // its selection in component state (StudioGraphSurface.jsx).
 //
 // The editor still SPEAKS in selection ops — create-and-select, undo of a

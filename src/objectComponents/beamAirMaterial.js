@@ -515,7 +515,7 @@ export const createBeamMirrorMaterial = (beamMaterial, floor = {}, wearGlsl = NO
     const m = beamMaterial.clone()
     // BEAM_MIRROR: no `discard` in this program — a shader that may discard turns off the
     // GPU's early stencil test, and every mirrored pixel then paid the whole haze integral
-    // before the floor's mask threw it away (27 fps against ~100, PONYO's RTX 5060). Writing
+    // before the floor's mask threw it away (27 fps against ~100, SHOW-LAPTOP's RTX 5060). Writing
     // zero, additively, costs nothing. And half the samples: a reflection is a blur.
     m.defines = { ...m.defines, BEAM_MIRROR: 1 }
     m.fragmentShader = m.fragmentShader.replace('// SURFACE_WEAR', wearGlsl)

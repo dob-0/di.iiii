@@ -2,7 +2,7 @@
 // The site's front pages across the device matrix (docs/ai/audits/2026-10-21-site-wiki-admin.md):
 // landing, wiki, the spaces list, sign-in, the closed door, device sign-in and /admin → Manage.
 //   node scripts/audit/site-wiki-admin.cjs [base] [--token <admin API_TOKEN>] [--out <dir>]
-//   default base http://localhost:5173 (a dev stack: `npm run dev`, or `di-dev up <tree>` on aylmo)
+//   default base http://localhost:5173 (a dev stack: `npm run dev`, or `di-dev up <tree>` on main-desk)
 // Per page × matrix row it prints measured lines, never a verdict it did not take:
 //   axe-core WCAG 2.2 AA violations (rule, impact, nodes) · horizontal overflow ·
 //   targets under 24 px (44 px on touch rows) · keyboard: elements Tab reaches and how many

@@ -815,7 +815,7 @@ export default function RawGraphSurface({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [fitSignal])
 
-    // A window that changes size keeps its cards (NOPA audit F1, 2026-10-02:
+    // A window that changes size keeps its cards (Nodes audit F1, 2026-10-02:
     // 2560 -> 1200 left 2 of 8 cards on screen). Untouched since the last fit,
     // the view fits again — it was a fit, and the fit is what the person saw.
     // Moved by hand, it keeps the zoom and keeps the same graph point in the
@@ -1103,7 +1103,7 @@ export default function RawGraphSurface({
         if (!wire) return null
         const point = clientPointToGraphPoint(clientX, clientY)
         // A fingertip is not a cursor: double the snap for touch releases
-        // (the S24 audit's "flick fails silently" was largely endpoint
+        // (the phone audit's "flick fails silently" was largely endpoint
         // accuracy against a 36px radius and ~19-physical-px dots).
         const radius = (PORT_DROP_RADIUS_PX * (touch ? 2 : 1)) / viewportRef.current.zoom
         let best = null
@@ -1566,7 +1566,7 @@ export default function RawGraphSurface({
             // On a coarse pointer the docked inspector is ABOUT to appear
             // (creating selects the new card), covering the lower band of the
             // canvas — reserve that band now or the card lands occluded (3 of
-            // 3 creations on the S24 audit: cube invisible, ports behind the
+            // 3 creations on the phone audit: cube invisible, ports behind the
             // zoom bar, door behind the zoom bar).
             const coarsePointer = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches
             const reservedBottom = Math.max(Math.max(0, bottomInset), coarsePointer ? rect.height * 0.45 : 0)

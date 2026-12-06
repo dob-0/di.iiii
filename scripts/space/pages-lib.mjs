@@ -38,7 +38,7 @@ export function repointAssets(html, fromId, toId) {
 // written into its reference (spaceId, projectId, anchor). Owner 2026-10-23 (N1248): the hall's door "ԱՇԽԱՐՀՆԵՐ" still
 // went to /dilijan/worlds, a private camp tool, after every code page had been repointed. Pure; returns a new list.
 const pathOf = (r, space) => `/${r.spaceId || space}${r.projectId ? `/${r.projectId}` : ''}${r.anchor ? `#${String(r.anchor).replace(/^#/, '')}` : ''}`
-// A space that moves to a new address (its slug; owner 2026-10-25: /dilijan -> /dilijan-camp): every quoted link in a page
+// A space that moves to a new address (its slug; owner 2026-10-25: /dilijan -> /sample-camp): every quoted link in a page
 // that names the space (/old, /old/..., /old#...) names the new address. Links to other spaces are untouched. Pure.
 export function moveAddressHtml(html, from, to) {
   if (!/^[a-z0-9-]+$/.test(to)) throw new Error(`an address is lowercase letters, numbers and dashes: ${to}`)

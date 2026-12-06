@@ -4,12 +4,12 @@ import RawGraphSurface from './RawGraphSurface.jsx'
 import { createNode } from '../../project/nodeRegistry.js'
 import { CARD_WIDTH, cardHeight } from '../utils/cardGeometry.js'
 
-// The NOPA audit (2026-10-02, di-atlas-nopa/audits/2026-10-02-raw-nodes-nopa-bugs.md)
+// The Nodes audit (2026-10-02, a private audit note of a production project)
 // measured three ways the Nodes view loses its cards:
 //   F1 a window resized 2560 -> 1200 kept the 2560 view: 2 of 8 cards on screen;
 //   F2 a view that never fitted (or fitted before the cards arrived) can show none;
 //   F3 on a 390px phone, Fit stopped at its 34% floor with cards off the edge.
-// Each test below lays out the NOPA shape — three Scene cards over five List
+// Each test below lays out the audited project's shape — three Scene cards over five List
 // cards, 480 graph units apart — and counts the cards inside the canvas.
 
 const makeNode = (id, graphX, graphY) => ({
@@ -65,7 +65,7 @@ const resizeTo = (width, height) => {
     act(() => { window.dispatchEvent(new Event('resize')) })
 }
 
-describe('the Nodes view keeps its cards on screen (NOPA audit F1–F3)', () => {
+describe('the Nodes view keeps its cards on screen (Nodes audit F1–F3)', () => {
     it('F1: re-fits on a window resize when the person has not moved the view', () => {
         setRect(2400, 1200)
         const { container } = render(<RawGraphSurface nodes={NOPA_LIKE} edges={[]} />)

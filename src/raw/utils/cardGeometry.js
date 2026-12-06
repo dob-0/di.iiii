@@ -71,7 +71,7 @@ export const cardHeight = (node, scopeNodes = null) => {
 // The content lines a List or Text card shows (getNodeCardLines), BELOW the
 // ports and any picture, for the same reason the picture is: no port moves.
 //
-// A row WRAPS (owner 2026-10-02 on the NOPA To do card: "text in a row is
+// A row WRAPS (owner 2026-10-02 on a production's To do card: "text in a row is
 // invisible, it goes out of the window" — 24 of 51 lines were cut to one line
 // with an ellipsis). Each row takes as many lines as the browser needs, up to
 // CARD_CONTENT_MAX_WRAP; a longer row ends in an ellipsis and reads in full in

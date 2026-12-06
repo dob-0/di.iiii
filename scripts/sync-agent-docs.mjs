@@ -349,7 +349,7 @@ const writeFileIfChanged = async (relativePath, content) => {
 // Git for Windows checks text out with CRLF (core.autocrlf=true), so every file
 // read back here carries "\r\n" while the generated text says "\n". Compared raw,
 // every bridge looked out of sync and every SKILL.md lost its frontmatter — which
-// failed the pre-push checks on every push from a Windows machine (ponyo, 2026-09-29).
+// failed the pre-push checks on every push from a Windows machine (show-laptop, 2026-09-29).
 // Line endings are the checkout's business, never content: compare without them.
 export const toLf = (text) => (text == null ? text : text.replace(/\r\n/g, '\n'))
 

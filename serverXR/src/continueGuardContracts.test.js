@@ -50,27 +50,27 @@ const start = async () => {
 describe('continue, never recreate — server doors', () => {
     it('refuses a similar space with the existing id, lets newAnyway and unrelated names through', async () => {
         const { post } = await start()
-        expect((await post('/api/spaces', { label: 'Cinema House', permanent: true })).status).toBe(201)
+        expect((await post('/api/spaces', { label: 'Sample Hall', permanent: true })).status).toBe(201)
 
-        const twin = await post('/api/spaces', { label: 'cinema-house-3d', permanent: true })
+        const twin = await post('/api/spaces', { label: 'sample-hall-3d', permanent: true })
         expect(twin.status).toBe(409)
         expect(twin.body.error).toBe('space_exists_similar')
-        expect(twin.body.existing).toBe('cinema-house')
+        expect(twin.body.existing).toBe('sample-hall')
         expect(twin.body.hint).toMatch(/continue it/)
 
         // the exact id keeps its own refusal
-        const exact = await post('/api/spaces', { label: 'Cinema House', permanent: true })
+        const exact = await post('/api/spaces', { label: 'Sample Hall', permanent: true })
         expect(exact.status).toBe(409)
         expect(exact.body.error).toBe('Space already exists.')
 
         // an explicit id is compared by exact id only (verifier #1243 finding 3)
-        const byId = await post('/api/spaces', { slug: 'cinema-house-v2', label: 'Something Else' })
+        const byId = await post('/api/spaces', { slug: 'sample-hall-v2', label: 'Something Else' })
         expect(byId.status).toBe(201)
 
-        const anyway = await post('/api/spaces', { label: 'cinema-house-3d', permanent: true, newAnyway: 'a different building' })
+        const anyway = await post('/api/spaces', { label: 'sample-hall-3d', permanent: true, newAnyway: 'a different building' })
         expect(anyway.status).toBe(201)
 
-        expect((await post('/api/spaces', { label: 'Hayfilm', permanent: true })).status).toBe(201)
+        expect((await post('/api/spaces', { label: 'Sample Venue', permanent: true })).status).toBe(201)
     })
 
     it('refuses a similar project title in a space, with the existing id', async () => {

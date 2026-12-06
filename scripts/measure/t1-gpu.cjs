@@ -9,7 +9,7 @@
  * software renderer, writes the whole result as JSON and exits 0 only when every check
  * passed AND the control (the mode off, the work light on) failed as it must.
  *
- * On aylmo (the RTX 3080, under the browser lock, on the agent screen):
+ * On main-desk (the RTX 3080, under the browser lock, on the agent screen):
  *   di-dev up sim-measure
  *   di-test-browser run scripts/measure/t1-gpu.cjs \
  *       --url http://sim-measure.diiii.localhost/project/viewport/measure/harness/t1.html --out /tmp/t1.json

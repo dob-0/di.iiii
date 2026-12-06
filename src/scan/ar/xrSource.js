@@ -14,7 +14,7 @@
 //     camera picture, valid only inside the frame callback.
 //   * Chrome on Android ships all of them on ARCore (chromestatus; developers.google.com/ar/develop/webxr).
 //
-// WHAT IS NOT PROVEN until the owner's S24 runs it: that the camera texture comes
+// WHAT IS NOT PROVEN until the owner's phone runs it: that the camera texture comes
 // out the right way up (read with readPixels, flipped once here), its size (the
 // sidecar and the screen print it — that number IS the measurement the brief asks
 // for), and that depth arrives as cpu-optimized. Each failure falls back and says so.

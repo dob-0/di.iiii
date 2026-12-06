@@ -59,7 +59,7 @@ module.exports = [
   },
   {
     route: "POST /api/monitor/report",
-    summary: "a machine sends its own monitor panels (and, from aylmo, the open ledger asks); kept in memory, stale after 120 s",
+    summary: "a machine sends its own monitor panels (and, from main-desk, the open ledger asks); kept in memory, stale after 120 s",
     reach: "private",
     role: "guest",
     agent: false,

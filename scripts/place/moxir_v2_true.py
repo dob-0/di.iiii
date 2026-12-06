@@ -544,7 +544,7 @@ about 30×; the frames show the closed-hall case at 10 and 40 min and the floor 
 concrete will be.</li>
 <li><b>No lasers</b> in these pictures: the laser session's table of the six cubes on the free crane did not exist when this
 was made, and no aim was invented.</li>
-<li>Rendered on aylmo's RTX 3080 in the agent screen, on a scratch copy; nothing was written to dev, live or your own di.</li>
+<li>Rendered on main-desk's RTX 3080 in the agent screen, on a scratch copy; nothing was written to dev, live or your own di.</li>
 </ul>
 <p class="note">Contact sheet of all 40 frames: <a href="contact-sheet.png">contact-sheet.png</a> · every number: <a href="tunes.json">tunes.json</a>,
 <a href="frame-luma.json">frame-luma.json</a>, <a href="frames/frames.json">frames/frames.json</a>.</p>

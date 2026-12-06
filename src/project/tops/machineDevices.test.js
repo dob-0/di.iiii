@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // The NDI® probe is the one thing here that leaves the machine. It is mocked
 // per test rather than globally, because "a machine with no NDI runtime reports
 // NOTHING" and "a machine with one reports its sources" are both cases this
-// file has to state — and on aylmo, where these run, the true answer is always
+// file has to state — and on main-desk, where these run, the true answer is always
 // the first one.
 vi.mock('../../map/ndiLink.js', () => ({ fetchNdiSources: vi.fn(async () => []) }))
 
@@ -53,12 +53,12 @@ describe('the NDI sources this machine can see', () => {
     it('appends what the local receiver sees, one entry per source', async () => {
         noHardware()
         fetchNdiSources.mockResolvedValue([
-            { name: 'AYLMO (td_out_windows)', address: '10.10.10.2:5961' },
+            { name: 'MAIN-DESK (td_out_windows)', address: '10.10.10.2:5961' },
             { name: 'WIN (OBS)', address: '10.10.10.3:5961' }
         ])
         const devices = await readMachineDevices()
         expect(devices.filter((device) => device.kind === 'ndi')).toEqual([
-            { kind: 'ndi', id: 'AYLMO (td_out_windows)', label: 'AYLMO (td_out_windows)' },
+            { kind: 'ndi', id: 'MAIN-DESK (td_out_windows)', label: 'MAIN-DESK (td_out_windows)' },
             { kind: 'ndi', id: 'WIN (OBS)', label: 'WIN (OBS)' }
         ])
     })

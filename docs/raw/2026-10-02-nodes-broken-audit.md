@@ -12,13 +12,13 @@ renderer, older code) were re-checked, not trusted.
 | project | wires stored / drawn | card overlaps | cards under a window | card share of screen |
 |---|---|---|---|---|
 | All Nodes Example (113 cards) | 108 / 108 | 53 | 0 | 17 % at 42 % zoom |
-| NOPA x MOCT (owner's, a copy) | 0 / 0 | 0 | 1 (Projector room) | 4 % |
+| Night x Club (owner's, a copy) | 0 / 0 | 0 | 1 (Projector room) | 4 % |
 | Scene test (8 cards) | 5 / 5 | 2 | 5 | 9 % |
 | Scene test, phone | 5 / 5 | — | every card (2 full-width windows) | — |
 
 ## What was wrong, and what changed
 
-1. **No wires were possible in NOPA.** Text and List had no output and a Scene took nothing in. Fixed in PR #730.
+1. **No wires were possible in the audited project.** Text and List had no output and a Scene took nothing in. Fixed in PR #730.
 2. **Cards hid under the next card.** Tall cards outgrew their grid row, so the lower ports and their wires
    vanished. `settleCardStacks` pushes each column down by real card height. Measured after: 0 overlaps.
 3. **Number → Cube Size was refused.** One number now fills x, y and z, converted at the link (Blender's float →
@@ -40,7 +40,7 @@ renderer, older code) were re-checked, not trusted.
   Unreal).
 - Port labels are 10 px at 50 % white on black, about 5.3:1 contrast, which passes WCAG AA. They read as small
   because of the fit zoom, which is dob-39's plan A (#729).
-- Windows opening over cards on CREATE: placement already avoids every card. NOPA's case was cards added later
+- Windows opening over cards on CREATE: placement already avoids every card. the audited project's case was cards added later
   under an open window. Text and List docking on reopen is in #729.
 - Phone: one window still takes the lower half. The fit stops at its minimum useful zoom, so the person pans.
 

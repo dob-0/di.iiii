@@ -81,7 +81,7 @@
   function cfxToggle(cur, last) { return cur && cur !== 'none' ? 'none' : (last && last !== 'none' ? last : 'hue'); }
 
   // ---- rig groups ----
-  // Left truss = universe 5, Right truss = universe 4 (the Reika rig, owner N7277), Back bars =
+  // Left truss = universe 5, Right truss = universe 4 (the Sample Night rig, owner N7277), Back bars =
   // everything else. A desk group of that name wins over the rule, so a rig patched differently
   // only has to name its groups.
   const GROUPS = [
