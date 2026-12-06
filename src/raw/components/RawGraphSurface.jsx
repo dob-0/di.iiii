@@ -1,7 +1,7 @@
 import { paintOrder } from '../utils/cardOrder.js'
 import { VISUAL_EYEBROW, VISUAL_STORED_ONLY, installationEyebrow, installationTitle, isInstallationCardNode, isInstallationNode, isJoinedRecently, isNewThing, kindCardRows, visualPorts } from '../../project/installation/installation.js'
 import { isTopType } from '../../project/tops/topOperators.js'
-import { LINE_STEP, buildWirePath, bundleWires, placeWireLabel, routeWire, sampleWire, twoLines } from '../utils/wireLabel.js'
+import { LINE_STEP, buildWirePath, bundleWires, placeWireLabel, routeWire, sampleWire, twoLines, isShortened, wholeTexts } from '../utils/wireLabel.js'
 import { useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react'
 import { flushSync } from 'react-dom'
 import useDeleteConfirm from '../../hooks/useDeleteConfirm.jsx'
@@ -791,11 +791,11 @@ export default function RawGraphSurface({
         const intro = introBox()
         const b = wire.label.box
         const onIntro = Boolean(intro && b && b.x < intro.x + intro.w && b.x + b.w > intro.x && b.y < intro.y + intro.h && b.y + b.h > intro.y)
-        if (labelInView(b) && !onIntro) return wire.label
+        if (labelInView(b) && !onIntro && !isShortened(wire.label.text)) return wire.label
         const view = shownRect()
         if (!view || !wire.labelInput) return null
         const others = all.filter((other) => other !== wire && other.label?.box).map((other) => other.label.box)
-        return placeWireLabel({ from: wire.from, to: wire.to, ...wire.labelInput, boxes: [...wire.labelInput.boxes, ...others, ...(intro ? [intro] : [])], points: wire.points || null, view })
+        return placeWireLabel({ from: wire.from, to: wire.to, ...wire.labelInput, texts: wholeTexts(wire.labelInput.texts), boxes: [...wire.labelInput.boxes, ...others, ...(intro ? [intro] : [])], points: wire.points || null, view })
     }
 
     // The open of a scope: this screen's own kept view if it has one (it is

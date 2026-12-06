@@ -171,6 +171,11 @@ const holds = (box, p) => p.x > box.x && p.x < box.x + box.w && p.y > box.y && p
 // "saved …" with ~340 px free between two cards, crossed by two other wires,
 // where "saved ·" over "not running yet" fits whole).
 export const labelLines = (text) => String(text).split('\n')
+// The words whole, on one line or two: a shortened text ("saved …") is never
+// shown (review #4 of #1430, S4); short of room the words stay back and the
+// line says the state (round 7f: a phone showed "saved …").
+export const isShortened = (text) => / …$/.test(String(text))
+export const wholeTexts = (texts) => texts.filter((text) => !isShortened(text))
 export const LINE_STEP = 16
 export const labelWidth = (text) => Math.ceil(Math.max(...labelLines(text).map((line) => line.length)) * CHAR_WIDTH) + PAD * 2
 const labelHeight = (text) => LABEL_HEIGHT + (labelLines(text).length - 1) * LINE_STEP
