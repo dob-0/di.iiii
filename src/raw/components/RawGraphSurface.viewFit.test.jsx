@@ -11,6 +11,9 @@ import { CARD_WIDTH, cardHeight } from '../utils/cardGeometry.js'
 //   F3 on a 390px phone, Fit stopped at its 34% floor with cards off the edge.
 // Each test below lays out the audited project's shape — three Scene cards over five List
 // cards, 480 graph units apart — and counts the cards inside the canvas.
+// Since 2026-12-07 (owner, N8712) an untouched view opens and re-fits at the legible
+// zoom at least (11/13): what does not fit continues to the right and below, never
+// lost — the first card stands top-left and the canvas is never empty.
 
 const makeNode = (id, graphX, graphY) => ({
     ...createNode('value.number', { graphX, graphY }),
@@ -60,6 +63,12 @@ const countCards = (container, nodes) => {
     return { inside, touching }
 }
 
+// The first card (graph 0,0) stands 24 px from the canvas's top-left corner.
+const firstCardTopLeft = (container) => {
+    const vp = viewOf(container)
+    return Math.abs(vp.panX - 24) < 1e-6 && Math.abs(vp.panY - 24) < 1e-6
+}
+
 const resizeTo = (width, height) => {
     setRect(width, height)
     act(() => { window.dispatchEvent(new Event('resize')) })
@@ -71,7 +80,9 @@ describe('the Nodes view keeps its cards on screen (Nodes audit F1–F3)', () =>
         const { container } = render(<RawGraphSurface nodes={NOPA_LIKE} edges={[]} />)
         expect(countCards(container, NOPA_LIKE).inside).toBe(8)
         resizeTo(1150, 620)
-        expect(countCards(container, NOPA_LIKE).inside).toBe(8)
+        expect(viewOf(container).zoom).toBeCloseTo(11 / 13, 6)
+        expect(firstCardTopLeft(container)).toBe(true)
+        expect(countCards(container, NOPA_LIKE).inside).toBeGreaterThanOrEqual(2)
     })
 
     it('F1: after a zoom by hand, a resize keeps the same point in the middle', () => {
@@ -93,7 +104,9 @@ describe('the Nodes view keeps its cards on screen (Nodes audit F1–F3)', () =>
         setRect(0, 0)
         const { container } = render(<RawGraphSurface nodes={NOPA_LIKE} edges={[]} />)
         resizeTo(1150, 620)
-        expect(countCards(container, NOPA_LIKE).inside).toBe(8)
+        expect(viewOf(container).zoom).toBeCloseTo(11 / 13, 6)
+        expect(firstCardTopLeft(container)).toBe(true)
+        expect(countCards(container, NOPA_LIKE).inside).toBeGreaterThanOrEqual(2)
     })
 
     it('F2: cards that arrive after the first fit, all off screen, are brought into view', () => {
