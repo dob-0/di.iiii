@@ -196,6 +196,16 @@ const dotsLine = async (page, name) => {
     console.log(`port dots ${name}: ${d.measured} measured, past or on an edge ${d.bad}`)
     return d
 }
+// The cards whole in view: below the floating bar, above the foot, inside the width.
+const wholeCards = (page) => page.evaluate(() => {
+    const bar = document.querySelector('.sbar--float')?.getBoundingClientRect()
+    const strip = document.querySelector('.raw-graph-foot-strip')
+    const foot = strip && getComputedStyle(strip).display !== 'none' ? strip.getBoundingClientRect().top : window.innerHeight
+    return [...document.querySelectorAll('.raw-graph-node-card')].filter((el) => {
+        const r = el.getBoundingClientRect()
+        return r.width && r.top >= (bar?.bottom || 0) - 0.5 && r.left >= 0 && r.right <= window.innerWidth && r.bottom <= foot
+    }).map((el) => (el.querySelector('.raw-graph-node-label')?.textContent || '').trim())
+})
 const offScreenCards = (page) => page.evaluate(() => {
     const strip = document.querySelector('.raw-graph-foot-strip')
     const foot = strip && getComputedStyle(strip).display !== 'none' ? strip.getBoundingClientRect().top : window.innerHeight
@@ -1015,14 +1025,18 @@ const run = async () => {
                 }
                 console.log(`kept ${size.name}: read ${Date.now() - keptFrom} ms after the 800 ms wait`)
                 const cutAtClose = await measureFit(first)
+                const keptText = (await first.evaluate(() => window.__fitCounts))?.textPx
+                // What the person was looking at (review #7 of #1430, S2): compared with the reopen.
+                const wholeAtKept = await wholeCards(first)
+                console.log(`whole kept ${size.name}: ${wholeAtKept.length} (${wholeAtKept.join(', ')}); smallest text ${keptText} px`)
                 console.log(`kept ${size.name}: zoom ${kept ? Math.round(kept.zoom * 100) : '-'} %, pan ${kept ? `${kept.panX},${kept.panY}` : '-'}; at the close ${cutAtClose.length} fit problems${cutAtClose.length ? ` (${cutAtClose.slice(0, 3).join('; ')})` : ''}`)
                 if (!kept) reopenFailures.push(`${size.name}: no view kept after a zoom and a pan`)
                 await first.close()
-                keptOnes.push({ size, ctx, kept })
+                keptOnes.push({ size, ctx, kept, keptText, wholeAtKept, cutAtCloseText: cutAtClose.join(' | ') })
             }
             others.set(machineD.id, machineD)
             await say()
-            for (const { size, ctx, kept } of keptOnes) {
+            for (const { size, ctx, kept, keptText, wholeAtKept, cutAtCloseText } of keptOnes) {
                 const again = await ctx.newPage()
                 await again.goto(url, { waitUntil: 'domcontentloaded' })
                 await again.waitForSelector('.raw-zoom-fit', { timeout: 30000 })
@@ -1034,15 +1048,8 @@ const run = async () => {
                 const opened = await again.evaluate(() => document.querySelector('.raw-graph-stage')?.getAttribute('data-open-view') || '')
                 const nudge = await again.evaluate(() => document.querySelector('.raw-graph-stage')?.getAttribute('data-open-nudge') || '')
                 const problems = await measureFit(again)
-                const whole = await again.evaluate(() => {
-                    const bar = document.querySelector('.sbar--float')?.getBoundingClientRect()
-                    const strip = document.querySelector('.raw-graph-foot-strip')
-                    const foot = strip && getComputedStyle(strip).display !== 'none' ? strip.getBoundingClientRect().top : window.innerHeight
-                    return [...document.querySelectorAll('.raw-graph-node-card')].filter((el) => {
-                        const r = el.getBoundingClientRect()
-                        return r.width && r.top >= (bar?.bottom || 0) - 0.5 && r.left >= 0 && r.right <= window.innerWidth && r.bottom <= foot
-                    }).map((el) => (el.querySelector('.raw-graph-node-label')?.textContent || '').trim())
-                })
+                const whole = await wholeCards(again)
+                const reText = (await again.evaluate(() => window.__fitCounts))?.textPx
                 const away = await offScreenCards(again)
                 await again.screenshot({ path: path.join(SHOTS, `reopen-${size.name}.png`) })
                 const drift = kept ? Math.abs(zoomNow - kept.zoom) / kept.zoom : 1
@@ -1051,14 +1058,98 @@ const run = async () => {
                 if (!reopenDots.measured) reopenFailures.push(`${size.name}: no port dot measured at the reopen`)
                 await barFrameLine(again, `reopen-${size.name}`, reopenFailures)
                 if (opened !== 'kept view') reopenFailures.push(`${size.name}: reopened from "${opened}", not the kept view`)
-                if (problems.length) reopenFailures.push(`${size.name}: ${problems.length} cut at the reopen`)
-                if (!whole.includes('Machine D')) reopenFailures.push(`${size.name}: Machine D, joined since the view was kept, is not whole in view`)
+                // A card the person left cut at the kept view may stay so, only when the
+                // nudge names it ("left as kept") and it was cut at the close (round 7e).
+                const leftAsKept = (/left as kept: ([^;]*?) \(no pan/.exec(nudge)?.[1] || '').split(/, (?=[^,]*\()/).map((part) => part.replace(/ \([^)]*\)$/, '').trim()).filter(Boolean)
+                // Cut at the close, or whole at the close and whole now (the canvas keeps a foot band the eye does not see as an edge).
+                const leftOk = leftAsKept.filter((name) => cutAtCloseText.includes(name) || (wholeAtKept.includes(name) && whole.includes(name)))
+                if (leftOk.length < leftAsKept.length) reopenFailures.push(`${size.name}: "left as kept" names a card not cut at the close: ${leftAsKept.filter((n) => !leftOk.includes(n)).join(', ')}`)
+                // Measured again without those cards (hidden after the picture): the rest must be 0.
+                let rest = problems
+                if (leftOk.length) {
+                    await again.evaluate((names) => { for (const el of document.querySelectorAll('.raw-graph-node-card')) if (names.includes((el.querySelector('.raw-graph-node-label')?.textContent || '').trim())) el.style.display = 'none' }, leftOk)
+                    rest = await measureFit(again)
+                    console.log(`left as kept ${size.name}: ${leftOk.join(', ')} (cut at the close, or whole then and now); fit problems without them ${rest.length}${rest.length ? ` — ${rest.join('; ')}` : ''}`)
+                }
+                if (rest.length) reopenFailures.push(`${size.name}: ${rest.length} cut at the reopen`)
+                // Text at the reopen (review #7 of #1430, B1): the nudge never takes it
+                // under 12 px, or under the kept view's own if the person was lower.
+                const textFloor = Math.min(12, Number(keptText) || 12)
+                console.log(`text reopen ${size.name}: smallest ${reText} px at zoom ${Math.round(zoomNow * 100)} % (kept ${kept ? Math.round(kept.zoom * 100) : '-'} % at ${keptText} px; floor ${textFloor} px)`)
+                if (!(reText >= textFloor - 0.05)) reopenFailures.push(`${size.name}: smallest text ${reText} px at the reopen < ${textFloor} px`)
+                // A card whole at the kept view is whole after the reopen (review #7, S2).
+                const lost = wholeAtKept.filter((name) => !whole.includes(name))
+                console.log(`whole reopen ${size.name}: at the kept view ${wholeAtKept.length}, after the reopen ${whole.length}; lost ${lost.length}${lost.length ? ` — ${lost.join(', ')}` : ''}`)
+                if (lost.length) reopenFailures.push(`${size.name}: whole at the kept view, not after the reopen: ${lost.join(', ')}`)
+                // Machine D, joined since: whole in view, or (when it cannot come in above
+                // the floor) a pan away with its "joined" mark and named by the nudge.
+                const dMarked = await again.evaluate((id) => Boolean(document.querySelector(`.raw-graph-node-card.is-joined[data-card-id="machine-${id}"]`)), machineD.id)
+                const dNamed = /a pan away: [^;]*Machine D/.test(nudge)
+                console.log(`joined reopen ${size.name}: Machine D ${whole.includes('Machine D') ? 'whole in view' : away.includes('Machine D') ? 'a pan away' : 'cut'}; joined mark ${dMarked ? 'on' : 'missing'}; named by the nudge ${dNamed ? 'yes' : 'no'}`)
+                if (!whole.includes('Machine D') && !(away.includes('Machine D') && dMarked && dNamed)) reopenFailures.push(`${size.name}: Machine D, joined since the view was kept, is neither whole in view nor a named, marked pan away`)
                 if (drift > 0.05 && !/zoom /.test(nudge)) reopenFailures.push(`${size.name}: zoom ${(drift * 100).toFixed(1)} % from the kept one with no nudge said`)
                 await ctx.close()
             }
             others.delete(machineD.id)
             if (reopenFailures.length) fail(`reopen: ${reopenFailures.join('; ')}`)
-            ok('reopen at the kept view: nothing cut, the machine that joined since in view, zoom kept or the nudge said')
+            ok('reopen at the kept view: nothing cut, text at least 12 px (or the kept view\'s), nothing whole at the kept view lost, the machine that joined since in view or a named pan away')
+        }
+
+        // 7. A wire "starting", pictured (review #7 of #1430, S3): a machine reports
+        // one of its wires as starting (values.wires[edgeId], as a runner does); the
+        // line must carry the notice tone, with its moving dash, and keep the tone
+        // with motion reduced (the phone here). Pictured: starting-wire-<size>.
+        if (SHOTS) {
+            const startFailures = []
+            const docNow = await get(`/api/projects/${projectId}/document`)
+            const edgesNow = docNow.document?.edges || docNow.snapshot?.edges || docNow.edges || []
+            const edge = edgesNow.find((e) => String(e.fromNodeId).startsWith('machine-') && String(e.toNodeId).startsWith('machine-'))
+                || edgesNow.find((e) => String(e.fromNodeId).startsWith('machine-') || String(e.toNodeId).startsWith('machine-'))
+            if (!edge) fail('starting: no wire on a machine to report as starting')
+            const reporter = String(edge.fromNodeId).startsWith('machine-') ? edge.fromNodeId : edge.toNodeId
+            const report = async (wires) => {
+                const at = await get(`/api/projects/${projectId}/document`)
+                await post(`/api/projects/${projectId}/ops`, { baseVersion: Number(at.version ?? 0), ops: [{ type: 'updateNode', payload: { nodeId: reporter, patch: { values: { wires } } } }] })
+            }
+            await report({ [edge.id]: { state: 'starting', reason: 'demo: the far half is starting' } })
+            for (const size of SIZES.filter((s) => s.name !== 'studio-laptop')) {
+                const reduced = size.name === 'phone'
+                const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.scale, reducedMotion: reduced ? 'reduce' : 'no-preference' })
+                await demoSelf(ctx)
+                const pg = await ctx.newPage()
+                await pg.goto(url, { waitUntil: 'domcontentloaded' })
+                await pg.waitForSelector('.raw-zoom-fit', { timeout: 30000 })
+                await until(`${size.name}: the wire never showed as starting`, async () => (await pg.locator(`[data-wire-state="starting"]`).count()) > 0, 20000)
+                await pg.evaluate(() => document.fonts.ready.then(() => true))
+                await pg.waitForTimeout(1200)
+                const line = await pg.evaluate(() => {
+                    const probe = document.createElement('span')
+                    probe.style.color = 'var(--di-warning)'
+                    document.body.appendChild(probe)
+                    const notice = getComputedStyle(probe).color
+                    probe.remove()
+                    const el = [...document.querySelectorAll('[data-wire-state="starting"]')].find((n) => n.tagName.toLowerCase() === 'path' || n.tagName.toLowerCase() === 'line') || document.querySelector('[data-wire-state="starting"]')
+                    const cs = getComputedStyle(el)
+                    const r = el.getBoundingClientRect()
+                    const label = [...document.querySelectorAll('[data-wire-label-for]')].map((n) => n.textContent.trim()).find((t) => /starting/i.test(t)) || ''
+                    return { notice, stroke: cs.stroke, dash: cs.strokeDasharray, anim: cs.animationName, play: cs.animationPlayState,
+                        onScreen: r.right > 0 && r.left < window.innerWidth && r.bottom > 0 && r.top < window.innerHeight, rect: [r.left, r.top, r.width, r.height].map(Math.round), label }
+                })
+                const moving = line.anim && line.anim !== 'none' && line.play !== 'paused'
+                await pg.screenshot({ path: path.join(SHOTS, `starting-wire-${size.name}.png`) })
+                const fitNow = await measureFit(pg)
+                console.log(`starting ${size.name}${reduced ? ' (motion reduced)' : ''}: wire ${edge.id} line stroke ${line.stroke} vs notice ${line.notice}, dash ${line.dash || 'none'}, ${moving ? 'moving' : 'still'}; on screen ${line.onScreen ? 'yes' : 'no'} at ${line.rect.join(',')}; words "${line.label || '(held back)'}"; fit problems ${fitNow.length}`)
+                if (line.stroke !== line.notice) startFailures.push(`${size.name}: a starting wire is not in the notice tone (${line.stroke})`)
+                if (!line.dash || line.dash === 'none') startFailures.push(`${size.name}: a starting wire is not dashed`)
+                if (reduced && moving) startFailures.push(`${size.name}: the starting dash moves with motion reduced`)
+                if (!reduced && !moving) startFailures.push(`${size.name}: the starting dash does not move`)
+                if (!line.onScreen) startFailures.push(`${size.name}: the starting wire is not on screen in its picture`)
+                if (fitNow.length) startFailures.push(`${size.name}: ${fitNow.length} fit problems with a starting wire`)
+                await ctx.close()
+            }
+            await report({})
+            if (startFailures.length) fail(`starting: ${startFailures.join('; ')}`)
+            ok('a starting wire: notice tone, a moving dash on the desk, still with motion reduced on the phone, pictured')
         }
 
         // 9. Six machines open readable (review #3 of #1430, S3): the opening
