@@ -162,7 +162,7 @@ function useBeat(timeline, quantum = 4) {
 // yet (serverXR/src/routes/lightingRoutes.js, the `!desk` clock branch) —
 // that is "closed". When some desk is up it says `up:true` and names whose
 // show it runs (`show`), and this page used to follow it whatever the show:
-// a venue-b page followed moxir's tempo. `lightRelation` (lightingLink.js)
+// a venue-b page followed sample-show's tempo. `lightRelation` (lightingLink.js)
 // keeps that behaviour (it is the clock's design: one desk per machine) and
 // now says it: LIGHT: OTHER SHOW.
 const LIGHT_WORDS = { closed: 'LIGHT DESK OFF', off: 'NO LIGHT DESK', other: 'LIGHT: OTHER SHOW' }

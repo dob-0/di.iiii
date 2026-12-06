@@ -30,7 +30,7 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
-const renderLight = (light, spaceId = 'moxir') => render(
+const renderLight = (light, spaceId = 'sample-show') => render(
     <ShowClockContext.Provider value={{ light, leader: 'deck', timeline: { bpm: 120, epoch: 0 } }}>
         <PerformWindowBody kind="lightlooks" ctx={{ spaceId, document: { nodes: [] }, applyLocalOps: vi.fn() }} />
     </ShowClockContext.Provider>
@@ -38,17 +38,17 @@ const renderLight = (light, spaceId = 'moxir') => render(
 
 describe('lightRelation: why "Light desk is not open" can show for a project whose clock says up', () => {
     it('says which of four it is', () => {
-        expect(lightRelation({ up: true, reachable: true, show: 'moxir' }, 'moxir')).toBe('own')
-        expect(lightRelation({ up: true, reachable: true, show: 'moxir' }, 'venue-b')).toBe('other')
-        expect(lightRelation({ up: false, reachable: true }, 'moxir')).toBe('closed')
-        expect(lightRelation({ up: false, reachable: false }, 'moxir')).toBe('off')
-        expect(lightRelation({ up: true, reachable: true }, 'moxir')).toBe('own')
+        expect(lightRelation({ up: true, reachable: true, show: 'sample-show' }, 'sample-show')).toBe('own')
+        expect(lightRelation({ up: true, reachable: true, show: 'sample-show' }, 'venue-b')).toBe('other')
+        expect(lightRelation({ up: false, reachable: true }, 'sample-show')).toBe('closed')
+        expect(lightRelation({ up: false, reachable: false }, 'sample-show')).toBe('off')
+        expect(lightRelation({ up: true, reachable: true }, 'sample-show')).toBe('own')
     })
 })
 
 describe('the light block', () => {
     it('lists the desk looks, marks the live one, and a press fires that look', async () => {
-        const { container } = renderLight({ up: true, reachable: true, show: 'moxir' })
+        const { container } = renderLight({ up: true, reachable: true, show: 'sample-show' })
         await screen.findByText('Warm')
         expect(container.querySelector('[data-look="cold"]').className).toContain('is-live')
         expect(container.querySelector('[data-look="warm"]').className).not.toContain('is-live')
@@ -57,13 +57,13 @@ describe('the light block', () => {
     })
 
     it('the light master slider posts a 0..255 master', async () => {
-        renderLight({ up: true, reachable: true, show: 'moxir' })
+        renderLight({ up: true, reachable: true, show: 'sample-show' })
         fireEvent.change(await screen.findByLabelText('Light desk master'), { target: { value: '0.5' } })
         await waitFor(() => expect(posts.map((p) => p.body)).toContainEqual({ master: 128 }))
     })
 
     it('another space’s show: one calm line in four words, and the desk is never asked', async () => {
-        const { container } = renderLight({ up: true, reachable: true, show: 'moxir' }, 'venue-b')
+        const { container } = renderLight({ up: true, reachable: true, show: 'sample-show' }, 'venue-b')
         expect(await screen.findByText('LIGHT: OTHER SHOW')).toBeTruthy()
         expect(container.querySelector('[data-light="other"]')).toBeTruthy()
         expect(gets).toEqual([])

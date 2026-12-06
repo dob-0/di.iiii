@@ -345,7 +345,7 @@ node scripts/rigbuild/swap-hall.mjs --api <local api> --project moxir-hall-minim
 # a room already built: swap-hall.mjs on it too, then realism.mjs (the night copy is made from the model) and work-light.mjs
 ```
 
-On SHOW-LAPTOP `moxir-hall-minimal` (archived) holds the corrected model since 2026-10-02, so `--hall-from moxir-hall-minimal` gives the corrected hall. `moxir-hall` and Alex's other projects still hold the old one.
+On SHOW-LAPTOP `sample-show-hall-minimal` (archived) holds the corrected model since 2026-10-02, so `--hall-from sample-show-hall-minimal` gives the corrected hall. `sample-show-hall` and Alex's other projects still hold the old one.
 
 ### The zones the owner marked (2026-09-28)
 

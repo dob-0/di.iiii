@@ -68,22 +68,22 @@ describe('typing a code', () => {
 
 describe('issuing a code', () => {
     it('makes four words that are valid for exactly ten minutes', async () => {
-        await makeSpace('moxir')
-        const issued = issueJoinCode({ spaceId: 'moxir', ownerUserId: 'owner-1', now: T0 })
+        await makeSpace('sample-show')
+        const issued = issueJoinCode({ spaceId: 'sample-show', ownerUserId: 'owner-1', now: T0 })
         expect(issued.words).toHaveLength(4)
         expect(issued.words.every((word) => WORDS.includes(word))).toBe(true)
         expect(issued.expiresAt - T0).toBe(CODE_TTL_MS)
         expect(CODE_TTL_MS).toBe(10 * 60 * 1000)
 
-        expect(peekJoinCode(issued.words, { now: T0 + 1000 })).toMatchObject({ spaceId: 'moxir' })
+        expect(peekJoinCode(issued.words, { now: T0 + 1000 })).toMatchObject({ spaceId: 'sample-show' })
         expect(peekJoinCode(issued.words, { now: T0 + CODE_TTL_MS - 1 })).not.toBeNull()
         // Expired: the same words, one millisecond on.
         expect(peekJoinCode(issued.words, { now: T0 + CODE_TTL_MS })).toBeNull()
     })
 
     it('stores a hash of the words and no key — nothing in the database can be typed or replayed', async () => {
-        await makeSpace('moxir')
-        const issued = issueJoinCode({ spaceId: 'moxir', now: T0 })
+        await makeSpace('sample-show')
+        const issued = issueJoinCode({ spaceId: 'sample-show', now: T0 })
         const rows = getDb().prepare('SELECT * FROM space_join_codes').all()
         expect(rows).toHaveLength(1)
         // the stored VALUES only: a random word can sit inside a column name (`space_id` holds 'pace')
@@ -93,20 +93,20 @@ describe('issuing a code', () => {
         expect(rows[0].code_hash).toMatch(/^[0-9a-f]{64}$/)
         expect(rows[0].key_id).toBeNull()
         // And a code that was never redeemed never became a credential.
-        expect(listSyncKeys('moxir')).toHaveLength(0)
+        expect(listSyncKeys('sample-show')).toHaveLength(0)
     })
 
     it('keeps one live code per space: a new one revokes the unused old one', async () => {
-        await makeSpace('moxir')
-        const first = issueJoinCode({ spaceId: 'moxir', now: T0 })
-        const second = issueJoinCode({ spaceId: 'moxir', now: T0 + 1000 })
+        await makeSpace('sample-show')
+        const first = issueJoinCode({ spaceId: 'sample-show', now: T0 })
+        const second = issueJoinCode({ spaceId: 'sample-show', now: T0 + 1000 })
         expect(peekJoinCode(first.words, { now: T0 + 2000 })).toBeNull()
         expect(peekJoinCode(second.words, { now: T0 + 2000 })).not.toBeNull()
-        expect(liveJoinCode('moxir', { now: T0 + 2000 })).toMatchObject({ id: second.id })
+        expect(liveJoinCode('sample-show', { now: T0 + 2000 })).toMatchObject({ id: second.id })
     })
 
     it('draws again when the same four words are already on file', async () => {
-        await makeSpace('moxir')
+        await makeSpace('sample-show')
         await makeSpace('other')
         const fixed = [WORDS[1], WORDS[2], WORDS[3], WORDS[4]]
         let calls = 0
@@ -116,7 +116,7 @@ describe('issuing a code', () => {
             const n = calls <= 8 ? fixed[(calls - 1) % 4] : WORDS[calls]
             return WORDS.indexOf(n)
         }
-        const first = issueJoinCode({ spaceId: 'moxir', now: T0, randomInt: rigged })
+        const first = issueJoinCode({ spaceId: 'sample-show', now: T0, randomInt: rigged })
         const second = issueJoinCode({ spaceId: 'other', now: T0, randomInt: rigged })
         expect(first.words).toEqual(fixed)
         expect(second.words).not.toEqual(fixed)
@@ -125,68 +125,68 @@ describe('issuing a code', () => {
 
 describe('redeeming a code', () => {
     it('hands over a real sync key for that one space, once', async () => {
-        await makeSpace('moxir')
-        const issued = issueJoinCode({ spaceId: 'moxir', ownerUserId: 'owner-1', now: T0 })
+        await makeSpace('sample-show')
+        const issued = issueJoinCode({ spaceId: 'sample-show', ownerUserId: 'owner-1', now: T0 })
         const got = redeemJoinCode(issued.words, { now: T0 + 5000, machineName: 'show-laptop' })
-        expect(got.spaceId).toBe('moxir')
+        expect(got.spaceId).toBe('sample-show')
         expect(got.token.startsWith('dii_sync_')).toBe(true)
         // It is the existing key: the server's own resolver accepts it, scoped to the space.
-        expect(resolveSyncKey(got.token)).toMatchObject({ spaceId: 'moxir', keyId: got.keyId, label: 'follow · show-laptop' })
+        expect(resolveSyncKey(got.token)).toMatchObject({ spaceId: 'sample-show', keyId: got.keyId, label: 'follow · show-laptop' })
         // It is recorded on the code, so a used code points at the key it became.
         expect(getDb().prepare('SELECT key_id, used_at FROM space_join_codes').get()).toMatchObject({ key_id: got.keyId, used_at: T0 + 5000 })
     })
 
     it('works once: the second try with the same words is refused', async () => {
-        await makeSpace('moxir')
-        const issued = issueJoinCode({ spaceId: 'moxir', now: T0 })
+        await makeSpace('sample-show')
+        const issued = issueJoinCode({ spaceId: 'sample-show', now: T0 })
         expect(redeemJoinCode(issued.words, { now: T0 + 1 })).not.toBeNull()
         expect(redeemJoinCode(issued.words, { now: T0 + 2 })).toBeNull()
         expect(peekJoinCode(issued.words, { now: T0 + 2 })).toBeNull()
-        expect(listSyncKeys('moxir')).toHaveLength(1)
+        expect(listSyncKeys('sample-show')).toHaveLength(1)
     })
 
     it('is refused after ten minutes, and mints nothing', async () => {
-        await makeSpace('moxir')
-        const issued = issueJoinCode({ spaceId: 'moxir', now: T0 })
+        await makeSpace('sample-show')
+        const issued = issueJoinCode({ spaceId: 'sample-show', now: T0 })
         expect(redeemJoinCode(issued.words, { now: T0 + CODE_TTL_MS + 1 })).toBeNull()
-        expect(listSyncKeys('moxir')).toHaveLength(0)
+        expect(listSyncKeys('sample-show')).toHaveLength(0)
     })
 
     it('is refused once revoked, and a used code cannot be revoked as a code', async () => {
-        await makeSpace('moxir')
-        const issued = issueJoinCode({ spaceId: 'moxir', now: T0 })
+        await makeSpace('sample-show')
+        const issued = issueJoinCode({ spaceId: 'sample-show', now: T0 })
         expect(revokeJoinCode('some-other-space', issued.id)).toBe(false)
-        expect(revokeJoinCode('moxir', issued.id)).toBe(true)
+        expect(revokeJoinCode('sample-show', issued.id)).toBe(true)
         expect(redeemJoinCode(issued.words, { now: T0 + 1 })).toBeNull()
 
-        const second = issueJoinCode({ spaceId: 'moxir', now: T0 + 10 })
+        const second = issueJoinCode({ spaceId: 'sample-show', now: T0 + 10 })
         redeemJoinCode(second.words, { now: T0 + 11 })
-        expect(revokeJoinCode('moxir', second.id)).toBe(false)
+        expect(revokeJoinCode('sample-show', second.id)).toBe(false)
     })
 
     it('after redeeming, the key it became is revoked through the existing sync-key path', async () => {
-        await makeSpace('moxir')
-        const issued = issueJoinCode({ spaceId: 'moxir', now: T0 })
+        await makeSpace('sample-show')
+        const issued = issueJoinCode({ spaceId: 'sample-show', now: T0 })
         const got = redeemJoinCode(issued.words, { now: T0 + 1 })
-        expect(revokeSyncKey('moxir', got.keyId)).toBe(true)
+        expect(revokeSyncKey('sample-show', got.keyId)).toBe(true)
         expect(resolveSyncKey(got.token)).toBeNull()
     })
 
     it('answers the same for wrong words, a typo, and nothing at all', async () => {
-        await makeSpace('moxir')
-        issueJoinCode({ spaceId: 'moxir', now: T0 })
+        await makeSpace('sample-show')
+        issueJoinCode({ spaceId: 'sample-show', now: T0 })
         expect(redeemJoinCode([WORDS[0], WORDS[1], WORDS[2], WORDS[3]], { now: T0 + 1 })).toBeNull()
         expect(redeemJoinCode('amber desk nine rivr', { now: T0 + 1 })).toBeNull()
         expect(redeemJoinCode(undefined, { now: T0 + 1 })).toBeNull()
-        expect(listSyncKeys('moxir')).toHaveLength(0)
+        expect(listSyncKeys('sample-show')).toHaveLength(0)
     })
 
     it('two joiners at once cannot both win', async () => {
-        await makeSpace('moxir')
-        const issued = issueJoinCode({ spaceId: 'moxir', now: T0 })
+        await makeSpace('sample-show')
+        const issued = issueJoinCode({ spaceId: 'sample-show', now: T0 })
         const results = [redeemJoinCode(issued.words, { now: T0 + 1 }), redeemJoinCode(issued.words, { now: T0 + 1 })]
         expect(results.filter(Boolean)).toHaveLength(1)
-        expect(listSyncKeys('moxir')).toHaveLength(1)
+        expect(listSyncKeys('sample-show')).toHaveLength(1)
     })
 })
 

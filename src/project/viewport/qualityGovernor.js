@@ -1,5 +1,5 @@
 // HOLD THE FRAME RATE — a rig room drawn with haze, bloom and many real lamps runs at
-// ~100 fps on SHOW-LAPTOP's RTX 5060 and ~19 on its AMD 860M iGPU (MOXIR Known · full, 2026-10-01).
+// ~100 fps on SHOW-LAPTOP's RTX 5060 and ~19 on its AMD 860M iGPU (Sample Show Known · full, 2026-10-01).
 // One fixed quality cannot serve both: this steps the room's quality down, one notch at a
 // time, while the measured frame rate stays under the target, and back up when there is
 // room again. Pure: the steps and the decision; HdrBloom / RenderSettingsEffect apply them.

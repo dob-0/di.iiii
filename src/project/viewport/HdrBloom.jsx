@@ -46,7 +46,7 @@ export default function HdrBloom({ renderSettings }) {
         // half float: values above 1 survive to the bloom and the tone mapping; and a
         // stencil: the floor marks where it is the visible surface, for the reflections
         // (BeamMirrors.jsx). NO multisampling: 4× MSAA on a half-float target, through ANGLE's
-        // Direct3D 11 on SHOW-LAPTOP's RTX 5060, cost every lit fragment of the 70-light MOXIR room
+        // Direct3D 11 on SHOW-LAPTOP's RTX 5060, cost every lit fragment of the 70-light Sample Show room
         // about threefold: 39–45 fps at the governor's lowest notch, against 109–120 fps at
         // full quality without it (same measure, 2026-10-02). The edges are smoothed after
         // the tone mapping instead (SMAA, below), as most engines do in an HDR pipeline.

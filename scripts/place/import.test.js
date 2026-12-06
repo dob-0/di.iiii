@@ -141,7 +141,7 @@ describe('import --replace keeps the rig\'s night and opening shot', async () =>
 
 describe('continue, never recreate (N1880)', async () => {
     const { continueTarget, continueAdvice } = await import('./import.mjs')
-    const spaces = [{ id: 'sample-hall', label: 'Sample Hall' }, { id: 'moxir', label: 'MOXIR' }]
+    const spaces = [{ id: 'sample-hall', label: 'Sample Hall' }, { id: 'sample-show', label: 'Sample Show' }]
     it('a sibling name finds the existing space; an exact id or an unrelated name does not', () => {
         expect(continueTarget(spaces, 'sample-hall-3d', 'Sample Hall 3D')?.id).toBe('sample-hall')
         expect(continueTarget(spaces, 'sample-hall', 'Sample Hall')).toBeNull()

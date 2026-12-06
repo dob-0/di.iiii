@@ -236,7 +236,7 @@ describe('the save box', () => {
         expect(placeholder).toBeTruthy()
         // plain lower-case words only: a production, venue or place name would carry a capital
         expect(placeholder).toMatch(/^[a-z ,]+$/)
-        expect(placeholder).not.toMatch(/MOXIR|Dilijan/i)
+        expect(placeholder.split(/[ ,]+/).filter((w) => ['lab', 'show'].includes(w))).toEqual([]) // nor the open space's or project's id
     })
 })
 

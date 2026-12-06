@@ -149,8 +149,8 @@ The same order applies with `--api https://dev.diiii.xyz/serverXR` and the dev t
 `--from-api` (the hall's project is already on dev). The front door is set the same way or in the space's
 settings. Two things to decide first:
 
-1. Dev already holds a `moxir-hall-known-full` (the SHOW-LAPTOP 10-04 copy). Keep that as a labelled copy first
-   (`copy-version.mjs --to moxir-hall-known-full-show-laptop-1004 --label "SHOW-LAPTOP 10-04"`). Then read how
+1. Dev already holds a `sample-show-hall-known-full` (the SHOW-LAPTOP 10-04 copy). Keep that as a labelled copy first
+   (`copy-version.mjs --to sample-show-hall-known-full-show-laptop-1004 --label "SHOW-LAPTOP 10-04"`). Then read how
    load-version's create step treats a project that already exists before running it.
 2. The owner says whether known-full is listed as a candidate or the chosen version.
 

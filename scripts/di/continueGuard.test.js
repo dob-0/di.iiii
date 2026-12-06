@@ -16,14 +16,14 @@ describe('stemOf / sameStem', () => {
     it('strips -3d, -test, -vN, -N, -copy and dates from the end', () => {
         expect(stemOf('sample-hall-3d')).toBe('sample-hall')
         expect(stemOf('Hall Test 2026-11-01')).toBe('hall')
-        expect(stemOf('moxir-v2')).toBe('moxir')
+        expect(stemOf('sample-show-v2')).toBe('sample-show')
         expect(stemOf('newcomer-2')).toBe('newcomer')
         expect(stemOf('show-copy-3d')).toBe('show')
     })
     it('matches one place under its decorations, and not unrelated names', () => {
         expect(sameStem('sample-hall', 'sample-hall-3d')).toBe(true)
         expect(sameStem('Sample Hall', 'sample-hall-v2')).toBe(true)
-        expect(sameStem('moxir', 'camp')).toBe(false)
+        expect(sameStem('sample-show', 'camp')).toBe(false)
         expect(sameStem('v2', 'v3')).toBe(false)
     })
     it('allows one typo only in long stems', () => {
@@ -35,7 +35,7 @@ describe('stemOf / sameStem', () => {
         expect(sameStem('hall-1', 'hall-2')).toBe(false)
         expect(sameStem('apollo-11', 'apollo-13')).toBe(false)
         expect(sameStem('studio-north', 'studio-nortk')).toBe(false)
-        expect(sameStem('moxir', 'moxir-2')).toBe(true)
+        expect(sameStem('sample-show', 'sample-show-2')).toBe(true)
         expect(sameStem('room', 'room-6')).toBe(true)
     })
 })
@@ -83,7 +83,7 @@ describe('the packed layout (<version>/cli beside <version>/shared)', () => {
     }
     const load = (root) => spawnSync(process.execPath, ['--input-type=module', '-e',
         `import(${JSON.stringify(pathToFileURL(path.join(root, 'cli', 'continueGuard.mjs')).href)})`
-        + '.then((m) => console.log(JSON.stringify([m.sameStem("sample-hall", "sample-hall-3d"), m.sameStem("moxir", "camp")])))'],
+        + '.then((m) => console.log(JSON.stringify([m.sameStem("sample-hall", "sample-hall-3d"), m.sameStem("sample-show", "camp")])))'],
     { encoding: 'utf8' })
 
     it('finds shared/continueStem.cjs one level up, and applies the same rule', () => {

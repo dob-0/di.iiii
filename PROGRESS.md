@@ -3504,7 +3504,7 @@ distance, or stop infinityDolly pulling the pivot to the 0.35 m clamp; then re-m
 
 ## 2026-10-09 — the LaserCube drive finished on top of #776: cube info, the signal-loss stop, the still-beam guard
 
-On top of Sample User B's #776 (`feat/moxir-laser-raw-2026-10-05`, her fork; merged with origin/dev 85d5ae49 here, her branch untouched). The owner's decision 10-09: MOXIR's six LaserCube Ultra MK2 (techno night, 17 Oct 2026) are driven from the Nodes editor.
+On top of Sample User B's #776 (`feat/sample-show-laser-raw-2026-10-05`, her fork; merged with origin/dev 85d5ae49 here, her branch untouched). The owner's decision 10-09: Sample Show's six LaserCube Ultra MK2 (techno night, 17 Oct 2026) are driven from the Nodes editor.
 
 Sources: the nannou-org/lasercube `SPECIFICATION.md` (MIT, read 2026-10-09) — **reverse-engineered from Wicked Lasers' Python sample, not the maker's document**; the physics and safety numbers in `~/work/agent-reports-2026-10-09/devices/lasers-exact.md` (the report). No real laser was fired; every wire test used a UDP socket standing in for a cube.
 
@@ -4237,7 +4237,7 @@ He then said *"there are more columns than you count"* and *"analyse more photos
 The owner's order for MOXIR (17 Oct): "first fix the space, then the stage, the crane place and the truss, then the
 lights". This branch is step 1, the hall model only. The rig is not touched.
 
-Built on `feat/moxir-truss-flip-2026-10-07` (cc8b8896, Sample User B's #772 crane merge) with
+Built on `feat/sample-show-truss-flip-2026-10-07` (cc8b8896, Sample User B's #772 crane merge) with
 `feat/moxir-aerial-2026-10-07` and `feat/moxir-photo-analysis-2026-10-07` merged in.
 
 ## What changed
@@ -4590,7 +4590,7 @@ mean from the perspective of the audience". Then: "let's take the one and work o
 
 ## 2026-10-07 (later) — #772 merged into the flip, re-derived on the measured crane
 
-- Merged Sample User B's PR #772 (`emilyanikoghosyan/di.iiii` fix/moxir-audit-safety-2026-10-05, 13d2f926) as a
+- Merged Sample User B's PR #772 (her fork, `fix/sample-show-audit-safety-2026-10-05`, 13d2f926) as a
   merge, her authorship kept (d4c57434). Conflicts: known-fixes (both kept), `bridle-limit.test.js` (her
   empty list: the flipped trim is re-derived from the same 7.95 m girder, so the 144° pick is gone),
   known-full.json (regenerated).
@@ -5173,7 +5173,7 @@ name. Guard `show-clock.test.js` (4). Seen: `--check` against dev with that same
 
 ## 2026-10-08 — batch land, fixes: fourteen waiting fix PRs in one branch, one CI run
 
-- The owner said "go all" for the waiting PRs that are not MOXIR work. This branch holds the fixes; the features follow in `land/batch-features-2026-10-08`, cut from this one. Merged here, each with `git merge --no-ff`: #827 (follow: the abort listener is removed when a request ends), #820 (the bug-sweep batch: #804 #809 #813 #817), #821 (a proposal refuses a file whose bytes are not its sha256 name), #718 (show-clock sends each server its own key), #794 (Raw lays cards out from their real heights), #803 (spaces list: a still per card, live frame only under the pointer), #802 (five small Studio UI bugs), #815 (Studio renders on demand), #807 (no immutable 404s, a no-WebGL message, private space names do not leak), #726 (a camera on another machine reaches the page that asks), #732 (serverXR refuses a database inside the checkout), #737 (unsaved edits survive a dead server and say so), #728 (one writer per data folder), #748 (Sample User B: the Studio zoom dollies through instead of stopping).
+- The owner said "go all" for the waiting PRs that are not Sample Show work. This branch holds the fixes; the features follow in `land/batch-features-2026-10-08`, cut from this one. Merged here, each with `git merge --no-ff`: #827 (follow: the abort listener is removed when a request ends), #820 (the bug-sweep batch: #804 #809 #813 #817), #821 (a proposal refuses a file whose bytes are not its sha256 name), #718 (show-clock sends each server its own key), #794 (Raw lays cards out from their real heights), #803 (spaces list: a still per card, live frame only under the pointer), #802 (five small Studio UI bugs), #815 (Studio renders on demand), #807 (no immutable 404s, a no-WebGL message, private space names do not leak), #726 (a camera on another machine reaches the page that asks), #732 (serverXR refuses a database inside the checkout), #737 (unsaved edits survive a dead server and say so), #728 (one writer per data folder), #748 (Sample User B: the Studio zoom dollies through instead of stopping).
 - Conflicts: only `docs/ai/known-fixes.md`, where each PR appended its row at the same place. Every row was kept, in merge order. Nothing else conflicted. Each PR's own session note stays in place; the fold into `CURRENT.md` happens on `dev` when this lands.
 - Left out: #741 (its no-WebGL panel is a second version of the one #807 brings with `GuardedCanvas`; which one stays is a decision, and its remaining part — the WebGL retry for the algoVrithm work and the WCC landing's ProcessField — is owed as a rebase onto #807).
 - #732, #737 were drafts when merged here; the owner's "go all" covers them, but they are named in the PR so they can be pulled before the merge.
@@ -5842,7 +5842,7 @@ loosens its projects; it does not delete work.
 - File overlap checked first: only `docs/ai/known-fixes.md` (#770 + #774) — merged cleanly by git.
 - Not in this batch: #772 (MOXIR safety; its CI has a failure), the Raw cloud branches (unreviewed).
 - Limit: the supplier prices leave the tree, not the git history; the dev document
-  `moxir-hall-known-full` still holds them until it is edited (Sample User B's project).
+  `sample-show-hall-known-full` still holds them until it is edited (Sample User B's project).
 
 # land/concept-picture-channels-2026-10-05
 
@@ -6558,7 +6558,7 @@ Branch cut from `fix/review-a-findings-2026-09-30` (f00e404a, the `.14` preview 
   (`GL.nvidia-615-71-09`) matches the driver, so the card is reachable; on 09-28 the PRIME env gave the Flatpak no
   WebGL at all. Owed: a tested route (separate profile, check `UNMASKED_RENDERER`), main-desk-only.
 
-## Handover — MOXIR work for the show-laptop laptop (Sample User B's)
+## Handover — Sample Show work for the show-laptop laptop (Sample User B's)
 
 Owner, 2026-10-01: "we moved to emily laptop so move from moxir give them work". main-desk steps back from MOXIR.
 Everything below is on GitHub (`dob-0/di.iiii`, public). The MOXIR **data** (the local install's space, 16 projects)
@@ -8583,7 +8583,7 @@ own install before anything lands. It was made from `origin/dev` (37ca97b2) with
   and show-clock tests — both kept) and `LIGHTING_DESK.md` (dev's cue-runner section kept).
 - Local: `vitest run` 6922 passed, 7 skipped, 0 failed; `npm run build` green.
 - #433 closed: its note was folded on dev long ago (f669a15f).
-- Left alone on purpose: drafts #587 #599 #625 #626 #627 (Sample User B's and the MOXIR hall), and
+- Left alone on purpose: drafts #587 #599 #625 #626 #627 (Sample User B's and the Sample Show hall), and
   the two major bumps eslint 10 (#559) and vitest 5 (#483), which fail CI and go separately.
 
 ## 2026-09-28 — all 15 waiting notes folded; CURRENT.md cut to 46 lines so dev deploys again

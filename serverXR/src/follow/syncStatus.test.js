@@ -6,13 +6,13 @@ const { buildSyncStatus, hostNameOf, originOf } = require('./syncStatus.js')
 
 const entry = { remote: 'https://user:pw@show-laptop.example:8443/serverXR?x=1', token: 'dii_sync_SECRET.KEYMATERIAL', label: null, followedAt: '2026-10-01T04:43:00.000Z', address: '100.64.0.9' }
 const follow = {
-    spaceId: 'moxir', status: 'following', hostAnswering: true, hostRefused: false, lastAnswerAt: 1000, latencyMs: 120, lastMoveAt: 900,
+    spaceId: 'sample-show', status: 'following', hostAnswering: true, hostRefused: false, lastAnswerAt: 1000, latencyMs: 120, lastMoveAt: 900,
     converged: 2, lastConvergeAt: 800, convergedAt: [700, 800], lastError: null, files: { pending: 3, failed: 1, carried: 40, bytesPending: 9000, failures: [{ id: 'x', name: 'secret-name.png', why: 'no' }] }
 }
 
 describe('what the light is told', () => {
     it('never carries the follow key, the address pin, credentials in the address, or a failed file’s name', () => {
-        const status = buildSyncStatus({ spaceId: 'moxir', follow, entry, linkHost: { id: 'h', name: 'show-laptop' }, now: 5000 })
+        const status = buildSyncStatus({ spaceId: 'sample-show', follow, entry, linkHost: { id: 'h', name: 'show-laptop' }, now: 5000 })
         const text = JSON.stringify(status)
         expect(text).not.toContain('SECRET')
         expect(text).not.toContain('KEYMATERIAL')
@@ -24,7 +24,7 @@ describe('what the light is told', () => {
     })
 
     it('hands over the numbers the light words are made from, and the server’s own clock', () => {
-        const status = buildSyncStatus({ spaceId: 'moxir', follow, entry, linkHost: null, now: 5000 })
+        const status = buildSyncStatus({ spaceId: 'sample-show', follow, entry, linkHost: null, now: 5000 })
         expect(status.now).toBe(5000)
         expect(status.follows).toMatchObject({
             status: 'following', hostAnswering: true, lastAnswerAt: 1000, latencyMs: 120, lastEditAt: 900,
@@ -33,13 +33,13 @@ describe('what the light is told', () => {
     })
 
     it('says nothing about following when this install does not follow the space', () => {
-        const status = buildSyncStatus({ spaceId: 'moxir', follow: null, entry: null, followers: [{ machineId: 'm1', name: 'team-laptop', seenAt: 77 }], now: 5000 })
+        const status = buildSyncStatus({ spaceId: 'sample-show', follow: null, entry: null, followers: [{ machineId: 'm1', name: 'team-laptop', seenAt: 77 }], now: 5000 })
         expect(status.follows).toBeNull()
         expect(status.followers).toEqual([{ machineId: 'm1', name: 'team-laptop', seenAt: 77 }])
     })
 
     it('a follow that has not ticked yet is "starting", not synced', () => {
-        const status = buildSyncStatus({ spaceId: 'moxir', follow: null, entry, now: 1 })
+        const status = buildSyncStatus({ spaceId: 'sample-show', follow: null, entry, now: 1 })
         expect(status.follows.status).toBe('starting')
         expect(status.follows.hostAnswering).toBeNull()
     })

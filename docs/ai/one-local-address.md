@@ -354,7 +354,7 @@ di follows                                        # moxir followed from dev?
   version. The latter changes Known · full **in place, by ops** at its current `documentVersion`,
   and needs a document-diff-to-ops tool that does not exist yet; it is owed.
 - (b) The slug is `beta-v0-9`, while he typed `beta_v0.9`. Confirm which link he wants printed.
-- (c) Sample User B's and Sample User K's installs must follow `moxir` from dev. Check with `di follows` on each.
+- (c) Sample User B's and Sample User K's installs must follow `sample-show` from dev. Check with `di follows` on each.
 
 ## 9. Owed — the list
 
