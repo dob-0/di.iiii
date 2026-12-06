@@ -5,6 +5,10 @@ import { buildPresentationPreviewDocument } from '../../utils/presentationPrevie
 import { bundleCodeFiles } from '../../utils/codeFilesBundle.js'
 import { pageAllow } from '../../utils/pageFramePermissions.js'
 import { createCodePageReadBridge } from '../../components/codePageReadBridge.js'
+import { createCodePageStoreBridge, createQueuedStoreCommitter } from '../../components/codePageStoreBridge.js'
+import useAuthSession from '../../hooks/useAuthSession.js'
+import { canEditSession } from '../../shared/visitorChrome.js'
+import { isSpaceInSessionScope } from '../../utils/sessionScope.js'
 
 const overlayCardStyle = {
     position: 'absolute',
@@ -73,6 +77,9 @@ export default function StudioPresentationSurface({
     graphRoom = null,
     onSceneOps = null,
     onPlayScene = null,
+    // The code page's kept values (codePageStoreBridge.js): ops through the Studio's
+    // sync queue, outside the undo history. Absent = the page is told this view keeps nothing.
+    onPageStoreOps = null,
 }) {
     // The scene the Studio shows while editing (ScenePicker.jsx): undefined = follow the show clock,
     // '' = work light (no look), an id = that look.
@@ -91,6 +98,33 @@ export default function StudioPresentationSurface({
         window.addEventListener('message', bridge)
         return () => window.removeEventListener('message', bridge)
     }, [codeViewOn])
+    // page -> host kept values, in the project document (codePageStoreBridge.js). Only someone
+    // who may edit the project writes; the server's editor gate stays the final word.
+    const session = useAuthSession()
+    const storeDocumentRef = useRef(document)
+    const storeOpsRef = useRef(onPageStoreOps)
+    const storeCanWriteRef = useRef(() => false)
+    const storeSpaceId = document.projectMeta?.spaceId || 'main'
+    useEffect(() => {
+        storeDocumentRef.current = document
+        storeOpsRef.current = onPageStoreOps
+        storeCanWriteRef.current = () => {
+            if (session.loading) return { ok: false, reason: 'still checking who is signed in' }
+            return canEditSession(session, storeSpaceId, isSpaceInSessionScope) ? true : { ok: false, reason: 'you may not edit this project' }
+        }
+    })
+    const hasPageStore = typeof onPageStoreOps === 'function'
+    useEffect(() => {
+        if (!codeViewOn) return undefined
+        const bridge = createCodePageStoreBridge({
+            getFrameWindow: () => codeFrameRef.current?.contentWindow,
+            getDocument: () => storeDocumentRef.current,
+            canWrite: () => storeCanWriteRef.current(),
+            commit: hasPageStore ? createQueuedStoreCommitter((ops) => storeOpsRef.current?.(ops)) : null
+        })
+        window.addEventListener('message', bridge)
+        return () => window.removeEventListener('message', bridge)
+    }, [codeViewOn, hasPageStore])
     const previewMode = viewportMode
     const isFixedCamera = previewMode === 'fixed-camera'
     // The composed shot is where the camera STARTS; it holds the camera still only when

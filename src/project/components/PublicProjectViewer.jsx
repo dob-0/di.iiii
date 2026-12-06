@@ -19,7 +19,8 @@ import {
     DEFAULT_PROJECT_SPACE_ID,
     buildProjectEventsUrl,
     getProjectDocument,
-    listProjectOps
+    listProjectOps,
+    submitProjectOps
 } from '../services/projectsApi.js'
 import { applyProjectOps, normalizeProjectDocument } from '../../shared/projectSchema.js'
 import { resolveOpeningView } from '../../shared/openingView.js'
@@ -51,6 +52,7 @@ import useRenderMode from '../viewport/useRenderMode.js'
 import { useGraphMakesRoom } from './graphRoom.js'
 import { pageAllow } from '../../utils/pageFramePermissions.js'
 import { createCodePageReadBridge } from '../../components/codePageReadBridge.js'
+import { createCodePageStoreBridge, createDirectStoreCommitter } from '../../components/codePageStoreBridge.js'
 
 // A code-mode published page is an <iframe srcDoc> and nothing else -- it never
 // mounts a canvas. Everything that touches three (both scene renderers, the XR
@@ -448,6 +450,35 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
         window.addEventListener('message', bridge)
         return () => window.removeEventListener('message', bridge)
     }, [showCodeView])
+
+    // page -> host kept values, in the project document (components/codePageStoreBridge.js):
+    // ops to the project, so a reload, `di follow` and every machine see them. Only someone who
+    // may edit the project writes; a card thumbnail or an embedded page never does.
+    const storeCanWriteRef = useRef(() => false)
+    useEffect(() => {
+        storeCanWriteRef.current = () => {
+            if (isPreview || isEmbed) return { ok: false, reason: 'a preview or an embedded page keeps nothing' }
+            if (session.loading) return { ok: false, reason: 'still checking who is signed in' }
+            return canEdit ? true : { ok: false, reason: 'you may not edit this project' }
+        }
+    })
+    useEffect(() => {
+        if (!showCodeView || !projectId) return undefined
+        const bridge = createCodePageStoreBridge({
+            getFrameWindow: () => iframeRef.current?.contentWindow,
+            getDocument: () => documentRef.current,
+            canWrite: () => storeCanWriteRef.current(),
+            commit: createDirectStoreCommitter({
+                projectId,
+                getVersion: () => versionRef.current,
+                submit: submitProjectOps,
+                // shown at once; the stream's echo of the same op lands on the same value
+                applyLocal: (ops) => applyIncomingOps(ops, null)
+            })
+        })
+        window.addEventListener('message', bridge)
+        return () => window.removeEventListener('message', bridge)
+    }, [showCodeView, projectId, applyIncomingOps])
 
     useEffect(() => {
         if (!showCodeView) return undefined

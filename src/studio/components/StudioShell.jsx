@@ -200,6 +200,8 @@ export default function StudioShell({
     // The scene editor's two doors (ScenePicker): changes as ops through the Studio's own history, and the desk's GO on a scene.
     onSceneOps = null,
     onPlayScene = null,
+    // A code page's kept values (components/codePageStoreBridge.js), outside the undo history.
+    onPageStoreOps = null,
     // Nodes' things in the room, and which room Studio stands in — the whole
     // room, or the inside of a Geo (StudioEditor; null on the open jam).
     // geoSwitcher: { geos, currentGeoId, onOpenGeo, onNewGeo }
@@ -748,6 +750,7 @@ export default function StudioShell({
         graphRoom,
         onSceneOps,
         onPlayScene,
+        onPageStoreOps,
     }
 
     // One source of truth for each window's content, shared by the desktop

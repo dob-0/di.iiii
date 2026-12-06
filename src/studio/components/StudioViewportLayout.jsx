@@ -181,6 +181,7 @@ function ViewPane({ node, isRoot, onSplit, onClose, shared }) {
                     transformOp={shared.transformOp}
                     onTransformCommit={shared.onTransformCommit}
                     onSceneOps={shared.onSceneOps}
+                    onPageStoreOps={shared.onPageStoreOps}
                     onPlayScene={shared.onPlayScene}
                     onTransformCommitMany={shared.onTransformCommitMany}
                     onTransformCancel={shared.onTransformCancel}

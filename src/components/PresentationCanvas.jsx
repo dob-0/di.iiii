@@ -6,6 +6,7 @@ import {
     PREVIEW_HOST_MESSAGE_TYPE
 } from '../utils/presentationPreviewDocument.js'
 import { createCodePageReadBridge } from './codePageReadBridge.js'
+import { createCodePageStoreBridge } from './codePageStoreBridge.js'
 
 export default function PresentationCanvas({
     presentation,
@@ -44,6 +45,16 @@ export default function PresentationCanvas({
     // page -> host read-only status reads (allowlisted GETs), see codePageReadBridge.js
     useEffect(() => {
         const bridge = createCodePageReadBridge({
+            getFrameWindow: () => iframeRef.current?.contentWindow
+        })
+        window.addEventListener('message', bridge)
+        return () => window.removeEventListener('message', bridge)
+    }, [])
+
+    // page -> host kept values (codePageStoreBridge.js): this canvas has no project to keep
+    // them in, so a page is told { ok: false, error: 'no store' } instead of waiting forever.
+    useEffect(() => {
+        const bridge = createCodePageStoreBridge({
             getFrameWindow: () => iframeRef.current?.contentWindow
         })
         window.addEventListener('message', bridge)
