@@ -6145,6 +6145,18 @@
 .raw-wire-status.is-failed {
     fill: var(--di-danger);
 }
+/* A starting wire's dash moves along it (wireLook.js; round 7c of #1430,
+   part 2). Its dash is shorter than the quiet saved dash, so it reads as
+   starting with motion reduced too. 7 = one dash + gap of '3 4'. */
+.raw-wire-line.is-starting {
+    animation: rawWireStarting 0.7s linear infinite;
+}
+@keyframes rawWireStarting {
+    to { stroke-dashoffset: -7; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .raw-wire-line.is-starting { animation: none; }
+}
 .raw-arrangements {
     display: flex;
     gap: var(--di-space-1);

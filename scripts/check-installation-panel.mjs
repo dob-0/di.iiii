@@ -192,22 +192,43 @@ const offScreenCards = (page) => page.evaluate(() => {
         return r.width && (r.right < 0 || r.bottom < 0 || r.left > window.innerWidth || r.top > foot)
     }).map((el) => (el.querySelector('.raw-graph-node-label')?.textContent || '').trim())
 })
-// The wire status words held back (labelInView), named on every size; one is the
-// ONLY sign of its wire's state when the wire's line is on screen and its look
-// does not say the state: a live wire is solid, a gone one grey, every other
-// state (starting, failed, saved) the same dashed line (review #5 of #1430, S1e).
+// The wire status words held back (labelInView), named on every size. A hidden
+// label passes when its wire's LINE, as drawn, says the state (round 7c of
+// #1430, part 2): live solid, starting a moving dash, failed the alarm colour
+// dashed, saved the quiet dash, gone grey. Read from the computed style of the
+// line on screen, never from what the page says it meant.
 const hiddenWireLabels = (page) => page.evaluate(() => {
     const canvas = document.querySelector('.raw-graph-surface')?.getBoundingClientRect()
     const strip = document.querySelector('.raw-graph-foot-strip')
     const foot = Math.min(strip && getComputedStyle(strip).display !== 'none' ? strip.getBoundingClientRect().top : window.innerHeight, canvas?.bottom ?? window.innerHeight)
     const top = Math.max(0, canvas?.top ?? 0)
+    // The palette's alarm colour, resolved the way the browser resolves it.
+    const probe = document.createElement('span')
+    probe.style.color = 'var(--di-danger)'
+    document.body.appendChild(probe)
+    const alarm = getComputedStyle(probe).color
+    probe.remove()
+    const lineSays = (line) => {
+        const cs = getComputedStyle(line)
+        const dash = cs.strokeDasharray && cs.strokeDasharray !== 'none' ? cs.strokeDasharray : ''
+        const moving = cs.animationName && cs.animationName !== 'none' && cs.animationPlayState !== 'paused'
+        if (cs.stroke === 'rgb(85, 85, 92)') return { look: 'gone', words: 'grey line' }
+        if (!dash) return { look: 'live', words: 'solid line' }
+        if (moving) return { look: 'starting', words: 'moving dash' }
+        if (cs.stroke === alarm) return { look: 'failed', words: 'alarm-colour dash' }
+        return { look: 'saved', words: 'quiet dash' }
+    }
     return [...document.querySelectorAll('[data-wire-label-hidden="true"]')].map((line) => {
         const r = line.getBoundingClientRect()
         const onScreen = r.right > 0 && r.left < window.innerWidth && r.bottom > top && r.top < foot
         const state = line.getAttribute('data-wire-state') || ''
-        const toldByLine = state === 'live' || line.getAttribute('stroke') === '#55555c'
-        const why = !onScreen ? 'its wire is off screen' : `the ${state === 'live' ? 'solid' : 'grey'} line says it`
-        return { says: line.getAttribute('data-wire-says') || state, only: onScreen && !toldByLine, why }
+        const said = (line.getAttribute('data-wire-says') || '')
+        const gone = /unplugged|no such thing|not linked/.test(said)
+        const wanted = gone ? 'gone' : state
+        const drawn = lineSays(line)
+        const toldByLine = drawn.look === wanted
+        const why = !onScreen ? 'its wire is off screen' : toldByLine ? `state shown by its line (${drawn.words})` : `its line is a ${drawn.words}, which says ${drawn.look}`
+        return { says: said || state, only: onScreen && !toldByLine, why }
     })
 })
 const measureFit = (page) => page.evaluate(() => {
@@ -773,7 +794,7 @@ const run = async () => {
                 // person's card drawn away from its stored place fails, on any size.
                 if (layoutFit !== 'as placed') shotFailures.push(`${size.name}: person-placed cards drawn ${layoutFit}`)
                 const hidden = await hiddenWireLabels(shot)
-                console.log(`labels ${size.name}: ${hidden.length} wire labels hidden${hidden.length ? `: ${hidden.map((h) => `${h.says} (${h.only ? 'ONLY sign of its state' : h.why})`).join('; ')}` : ''}`)
+                console.log(`labels ${size.name}: ${hidden.length} wire labels hidden${hidden.length ? `: ${hidden.map((h) => `${h.says}, ${h.only ? `ONLY sign of its state: ${h.why}` : h.why}`).join('; ')}` : ''}`)
                 for (const h of hidden.filter((item) => item.only)) shotFailures.push(`${size.name}: wire status "${h.says}" hidden and the wire on screen says it no other way`)
                 console.log(`cards ${size.name}: ${counts.cardLine}`)
                 if (problems.length) shotFailures.push(`${size.name}: ${problems.length} fit problems`)

@@ -37,6 +37,7 @@ import { isTypingTarget, keyHint, matchesKeyId } from '../input/keymap.js'
 import ContextMenu from './ContextMenu.jsx'
 import { useLongPress } from '../utils/useLongPress.js'
 import { OPENING_NARROW_WIDTH, OPENING_PAD, openingView, readableFloor } from '../utils/openingView.js'
+import { wireLook } from '../utils/wireLook.js'
 import { readView, writeView } from '../utils/canvasView.js'
 import { isFlowingCard } from '../utils/installationFlow.js'
 import {
@@ -2137,6 +2138,7 @@ export default function RawGraphSurface({
                     >
                         {wires.map((wire) => {
                             const isHovered = hoveredWireId === wire.id || armedWire?.id === wire.id
+                            const look = wireLook(wire.status)
                             const label = labelShown(wire, wires)
                             const path = wire.d || buildWirePath(wire.from, wire.to)
                             return (
@@ -2190,12 +2192,17 @@ export default function RawGraphSurface({
                                         data-wire-says={wire.status ? `${wire.status.state}${wire.status.reason ? ` · ${wire.status.reason}` : ''}` : undefined}
                                         data-wire-from={wire.fromNodeId}
                                         data-wire-to={wire.toNodeId}
-                                        stroke={isHovered ? '#ff5555' : wire.status?.gone ? '#55555c' : wire.color}
+                                        // The line itself says the state (wireLook.js): live solid, starting a
+                                        // moving dash, failed the alarm colour dashed, saved the quiet dash
+                                        // (round 7c of #1430, part 2).
+                                        data-wire-look={look.look}
+                                        className={`raw-wire-line is-${look.look}`}
+                                        stroke={isHovered ? '#ff5555' : look.stroke && !look.stroke.startsWith('var(') ? look.stroke : wire.color}
                                         strokeWidth={isHovered ? 4 : 2}
-                                        strokeDasharray={wire.status && wire.status.state !== 'live' && !wire.status.gone ? '6 5' : undefined}
+                                        strokeDasharray={look.dash}
                                         fill="none"
                                         opacity={0.85}
-                                        style={{ pointerEvents: 'none' }}
+                                        style={{ pointerEvents: 'none', ...(look.stroke?.startsWith('var(') && !isHovered ? { stroke: look.stroke } : {}) }}
                                     />
                                 </g>
                             )
