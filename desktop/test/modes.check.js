@@ -272,9 +272,9 @@ test('tab model: a tab moved out leaves whatever its lock; a tab moved in keeps 
 })
 
 // The Esc rule, at both settings of its one switch (escRule.js).
-test('Esc rule: the shipped switch is "a tap stays the page\'s"; both settings', () => {
+test('Esc rule: the shipped switch is "a tap leaves full screen" (owner 2026-12-06); both settings', () => {
     const { ESC_TAP_LEAVES_FULL_SCREEN, ESC_HOLD_MS, escLeavesFullScreen } = require('../src/escRule')
-    assert.equal(ESC_TAP_LEAVES_FULL_SCREEN, false)
+    assert.equal(ESC_TAP_LEAVES_FULL_SCREEN, true)
     assert.equal(ESC_HOLD_MS, 1000)
     const full = { appFull: true, show: false, htmlFull: false, live: false, revealed: false, heldMs: 0 }
     for (const tapLeaves of [false, true]) {

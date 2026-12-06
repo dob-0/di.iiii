@@ -152,7 +152,8 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
         for (const run of RUNS) {
             const { scale } = run
             await t.test(`at device scale ${scale}: no menu row; fold and reveal; full screen; zoom; drawn lists; pictures`, async (tt) => {
-                const di = await S.launch(home, { DI_DESKTOP_TEST_SCREENS: run.screens }, [], { scale, proxyPort: port })
+                // this run checks the other Esc rule (a tap stays the page's): DI_DESKTOP_TEST_ESC_TAP=0
+                const di = await S.launch(home, { DI_DESKTOP_TEST_SCREENS: run.screens, DI_DESKTOP_TEST_ESC_TAP: '0' }, [], { scale, proxyPort: port })
                 runs.push(di)
                 const { app, bar } = di
                 assert.ok(await S.waitFor(async () => (await bar.textContent('#u')).includes('diiii.localhost')))

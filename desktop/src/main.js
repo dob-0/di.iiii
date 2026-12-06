@@ -280,8 +280,9 @@ if (cdpRefusal) {
             keeper = createSessionKeeper({ file: sessionFile, enabled: () => normalSeen, snapshot: () => diWindows.filter((w) => !w.win.isDestroyed() && !w.isShow()).map((w) => w.snapshot()) })
 
         // The other Esc rule (escRule.js), for the test of both settings: an
-        // unpacked app only, DI_DESKTOP_TEST_ESC_TAP=1. The shipped rule is the constant.
-        const escTapLeaves = !app.isPackaged && process.env.DI_DESKTOP_TEST_ESC_TAP === '1' ? true : undefined
+        // unpacked app only, DI_DESKTOP_TEST_ESC_TAP=1 or 0. The shipped rule is the constant.
+        const escTest = app.isPackaged ? undefined : process.env.DI_DESKTOP_TEST_ESC_TAP
+        const escTapLeaves = escTest === '1' ? true : escTest === '0' ? false : undefined
             const makeWindow = (start) => {
                 const w = createDiWindow({
                     electron,
