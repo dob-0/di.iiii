@@ -32,7 +32,9 @@ describe('canvas chrome sits behind the cards', () => {
   it('the wordmark is below the cards', () => {
     expect(zOf('.raw-surface-wordmark')).toBeLessThan(stage)
   })
-  it('the zoom strip is below the cards', () => {
-    expect(zOf('.raw-graph-zoom-controls')).toBeLessThan(stage)
+  // Round 4a of #1430 (review B2/S2) put the zoom strip OVER the cards on purpose:
+  // a phone's framed card spans the width, and the strip must stay usable on it.
+  it('the zoom strip is above the cards (usable over a card that spans the width)', () => {
+    expect(zOf('.raw-graph-zoom-controls')).toBeGreaterThan(stage)
   })
 })

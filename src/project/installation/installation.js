@@ -15,6 +15,9 @@ export const NETWORK_NODE_ID = 'network-found'
 export const MACHINE_CARD_WIDTH = 300
 // How long a machine that joined is marked "joined …".
 export const JOINED_FOR_MS = 15 * 60 * 1000
+// A machine away for less than this and back (a reloaded page, a writer
+// hand-over) did not join: it keeps its joined time (S6 of #1430).
+export const REJOIN_AFTER_MS = 2 * 60 * 1000
 
 // The line at the top of an installation canvas (the approved design's intro).
 export const INSTALLATION_INTRO = 'Every machine that runs di is a node with everything it has. Plug something in and it appears; start di on another machine and its node appears. Wire any thing to any thing that fits.'
@@ -26,6 +29,13 @@ export const INTRO_INSET = 54
 export const isInstallationNode = (node) => INSTALLATION_TYPES.has(node?.typeId)
 // Cards drawn as an installation card (rows under headings, the pink eyebrow):
 // the installation's own nodes and a kind add-on.
+// A picture operator on a canvas that holds an installation is a "visual"
+// (the approved design): its ports in the installation's words.
+const VISUAL_PORT_WORDS = { a: 'picture in', sound: 'reacts to sound', out: 'out' }
+export const VISUAL_EYEBROW = 'visual'
+// A visual's ports that are stored but not run yet: the card says so on the port.
+export const VISUAL_STORED_ONLY = new Set(['sound'])
+export const visualPorts = (ports = []) => ports.map((port) => (VISUAL_PORT_WORDS[port.id] ? { ...port, label: VISUAL_PORT_WORDS[port.id] } : port))
 export const isInstallationCardNode = (node) => isInstallationNode(node) || node?.typeId === KIND_TYPE
 
 // A kind add-on's card says what it is: its name as the title, then one named
@@ -145,6 +155,16 @@ export const buildThingPorts = (devices = [], previous = [], { now = Date.now(),
     const moved = new Set()
     const seen = new Set()
     const ports = []
+    // A page reads a camera, mic or speaker under an id its own browser makes
+    // up (enumerateDevices ids are salted per browser profile): the same camera
+    // read by another page, once that page writes the machines, came back under
+    // another id, "new", and its old port went grey with its wires (S6 of #1430:
+    // the pictures changed with which page was elected). A thing no port has by
+    // its id is the not-listed-now port of the same kind and name: it keeps that
+    // port, its time and its wires.
+    const listedIds = new Set((devices || []).filter(Boolean).map((device) => thingPortId(listedKind(device), String(device.id ?? device.label ?? ''))))
+    const sameThing = (deviceKind, label) => (previous || []).find((port) => port && !port.gone && !listedIds.has(port.id) && !moved.has(port.id)
+        && port.deviceKind === deviceKind && port.label === label)
     for (const device of devices || []) {
         if (!device) continue
         // Every listed thing is drawn: a kind nobody registered sits under "Other".
@@ -152,8 +172,13 @@ export const buildThingPorts = (devices = [], previous = [], { now = Date.now(),
         if (kind.network !== network) continue
         const deviceKind = listedKind(device)
         const deviceId = String(device.id ?? device.label ?? '')
-        const id = thingPortId(deviceKind, deviceId)
+        let id = thingPortId(deviceKind, deviceId)
         if (seen.has(id)) continue
+        const twin = before.has(id) ? null : sameThing(deviceKind, String(device.label || kind.label).slice(0, 60))
+        if (twin) {
+            moved.add(twin.id)
+            id = twin.id
+        }
         seen.add(id)
         let old = before.get(id)
         const stored = legacy.get(deviceId)
@@ -170,7 +195,7 @@ export const buildThingPorts = (devices = [], previous = [], { now = Date.now(),
             kind: kind.id,
             group: kind.group,
             deviceKind,
-            deviceId,
+            deviceId: twin ? twin.deviceId : deviceId,
             // A thing an add-on matched names that kind: "Demo LED board · Glow wall".
             detail: [kind.matched ? kind.label : null, thingDetail(device) || null].filter(Boolean).join(' · '),
             // Plugged back in after it was gone: new again.
@@ -280,7 +305,12 @@ export const installationSyncOps = ({ nodes = [], machines = [], edges = null, k
             if (width > (existing.values?.cardSize?.w || 0)) patch.cardSize = { w: width, h: 1 }
         }
         // A machine that comes back is a machine that joined.
-        if (existing.values?.online === false) Object.assign(patch, { online: true, joinedAt: now })
+        // A machine that comes back is a machine that joined, unless it was
+        // only away for a moment (REJOIN_AFTER_MS).
+        if (existing.values?.online === false) {
+            const brief = now - (Number(existing.values?.offlineAt) || 0) < REJOIN_AFTER_MS
+            Object.assign(patch, { online: true, joinedAt: brief ? (Number(existing.values?.joinedAt) || 0) : now })
+        }
         const label = machine.name && machine.name !== existing.label ? machine.name : undefined
         if (Object.keys(patch).length || label) {
             ops.push({ type: 'updateNode', payload: { nodeId: id, patch: { ...(label ? { label } : {}), values: patch } } })
@@ -288,7 +318,7 @@ export const installationSyncOps = ({ nodes = [], machines = [], edges = null, k
     }
     for (const node of nodes) {
         if (node.typeId !== MACHINE_TYPE || linked.has(node.id) || node.values?.online === false) continue
-        ops.push({ type: 'updateNode', payload: { nodeId: node.id, patch: { values: { online: false } } } })
+        ops.push({ type: 'updateNode', payload: { nodeId: node.id, patch: { values: { online: false, offlineAt: now } } } })
     }
     // Things on the network with no di on them (NDI streams, light nodes): one node.
     const found = []

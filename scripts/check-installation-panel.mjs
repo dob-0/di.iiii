@@ -364,6 +364,21 @@ const measureFit = (page) => page.evaluate(() => {
         const chip = document.querySelector('.mode-mark-chip')?.getBoundingClientRect()
         if (chip?.width && meet(chip, zoomRect)) problems.push('the mode chip covers the zoom bar')
     }
+    // Phone: the dev copy's chip never covers the sheet's Delete; no card name is cut by the sheet.
+    const sheetDelete = document.querySelector('.raw-column-delete')?.getBoundingClientRect()
+    const modeChip = document.querySelector('.mode-mark-chip')?.getBoundingClientRect()
+    if (sheetDelete?.width && modeChip?.width && meet(modeChip, sheetDelete)) problems.push('the mode chip covers the sheet\'s Delete')
+    const sheetTop = document.querySelector('.raw-property-sheet')?.getBoundingClientRect()?.top
+    if (sheetTop) {
+        for (const name of document.querySelectorAll('.raw-graph-node-card .raw-graph-node-header')) {
+            const r = name.getBoundingClientRect()
+            if (r.height && r.top < sheetTop && r.bottom > sheetTop) {
+                const cutName = (name.querySelector('.raw-graph-node-label')?.textContent || '').trim()
+                window.__cutBySheet = [...(window.__cutBySheet || []), cutName]
+                problems.push(`the card name "${cutName}" is cut by the sheet's top edge`)
+            }
+        }
+    }
     // One count wording (review #3, N6): "3 machines", a noun at every width.
     const countCell = document.querySelector('[data-installation-count]')
     const countText = countCell?.getClientRects().length ? countCell.innerText.replace(/\s+/g, ' ').trim() : ''
@@ -372,7 +387,9 @@ const measureFit = (page) => page.evaluate(() => {
     const addText = (add?.innerText || '').replace(/\s+/g, ' ').trim()
     if (add && vw >= 1400 && addText !== '+ arrangement') problems.push(`"+" reads "${addText}", not "+ arrangement" (there is room at ${vw})`)
     if (add && !(add.getAttribute('title') || '').trim() && (add.innerText || '').trim() === '+') problems.push('"+" has no label or tooltip')
-    window.__fitCounts = { shortened, countText, addText, textPx, textWhat, wiresUnder, cards: cards.length, labels: labels.length, wires: wirePoints.length, newMarks: document.querySelectorAll('.raw-install-thing.is-new').length, intro: Boolean(intro) }
+    window.__fitCounts = { shortened, countText, addText, textPx, textWhat, wiresUnder, cards: cards.length, labels: labels.length, wires: wirePoints.length, newMarks: document.querySelectorAll('.raw-install-thing.is-new').length, intro: Boolean(intro),
+        // Every card's name, eyebrow and "new" count, sorted: two runs must print the same line (S6).
+        cardLine: [...document.querySelectorAll('.raw-graph-node-card.is-installation, .raw-graph-node-card.is-visual')].map((el) => `${(el.querySelector('.raw-graph-node-label')?.textContent || '').trim()} [${(el.querySelector('.raw-graph-node-category')?.textContent || '').trim()}] new ${el.querySelectorAll('.raw-install-thing.is-new').length}${[...el.querySelectorAll('.raw-install-thing.is-new .raw-install-thing-label')].map((t) => ' ' + t.textContent.trim()).join(',')}`).sort().join(' | ') }
     return problems
 })
 
@@ -540,23 +557,83 @@ const run = async () => {
         const column = nodesNow.filter((node) => node.graphX === nodeB.graphX)
         const bottom = Math.max(...column.map((node) => node.graphY + 44 + (node.values?.rowCount || 1) * 22 + 8))
         const version = Number(stored.version ?? 0)
-        await post(`/api/projects/${projectId}/ops`, { baseVersion: version, ops: [{ type: 'createNode', payload: { node: { id: 'demo-effects', typeId: 'top.level', label: 'Camera effects', graphX: nodeB.graphX, graphY: bottom + 60, values: {} } } }] })
+        // The visual as the approved sketch draws it (S4 of #1430): eyebrow "visual", ports
+        // "picture in", "reacts to sound", "out", and a live picture. A machine's camera has
+        // no runner yet, so the moving picture here is di's own Clouds generator ("Demo
+        // picture") wired into "picture in"; Machine A's mic goes into "reacts to sound".
+        await post(`/api/projects/${projectId}/ops`, { baseVersion: version, ops: [
+            { type: 'createNode', payload: { node: { id: 'demo-effects', typeId: 'top.level', label: 'Camera effects', graphX: nodeB.graphX, graphY: bottom + 60, values: {} } } },
+            // Left of the visual, under Machine A (a second picture card under the visual
+            // pulled the fit to 81 % / 74 % and the text under 12 px, round 4b).
+            { type: 'createNode', payload: { node: { id: 'demo-picture', typeId: 'top.noise', label: 'Demo picture', graphX: nodeA.graphX, graphY: bottom + 82, values: {} } } }
+        ] })
         const effects = page.locator('[data-card-id="demo-effects"]')
         await until('the di visual node never appeared', async () => (await effects.count()) === 1, 20000)
         await fit(page)
         const effectsIn = effects.locator('.raw-graph-port-dot--in[data-port-id="a"]')
-        await dragWire(page, camera, (await effectsIn.count()) ? effectsIn : effects.locator('.raw-graph-port-dot--in').first())
-        await until('the machine\'s camera did not wire into the di visual node', async () => (await wireCount(page)) === 3)
-        ok('Machine A\'s camera is wired into a di visual node (Level, "Camera effects")')
+        const effectsSound = effects.locator('.raw-graph-port-dot--in[data-port-id="sound"]')
+        if (!(await effectsSound.count())) fail('the visual has no "reacts to sound" port')
+        const mic = selfCard.locator('.raw-install-thing[data-thing-kind="mic"] .raw-graph-port-dot--out').first()
+        await dragWire(page, mic, effectsSound)
+        await until('the machine\'s mic did not wire into the visual\'s "reacts to sound"', async () => (await wireCount(page)) === 3)
+        await dragWire(page, page.locator('[data-card-id="demo-picture"] .raw-graph-port-dot--out').first(), effectsIn)
+        await until('the demo picture did not wire into the visual\'s "picture in"', async () => {
+            const doc = await get(`/api/projects/${projectId}/document`)
+            return (doc.document?.edges || doc.snapshot?.edges || doc.edges || []).filter((edge) => edge.toNodeId === 'demo-effects').length === 2
+        })
+        const visualEyebrow = (await effects.locator('.raw-graph-node-category').textContent() || '').trim()
+        const visualPortsSeen = (await effects.locator('.raw-graph-port-label').allTextContents()).map((text) => text.trim())
+        const frame = () => effects.locator('canvas.raw-top-picture').evaluate((canvas) => {
+            const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
+            let lit = 0; let sum = 0
+            for (let i = 0; i < data.length; i += 4) { const v = data[i] + data[i + 1] + data[i + 2]; sum += v; if (v > 48) lit += 1 }
+            return { lit: lit / (data.length / 4), sum }
+        })
+        await page.waitForTimeout(1500)
+        const one = await frame()
+        await page.waitForTimeout(1000)
+        const two = await frame()
+        const visualLine = `eyebrow "${visualEyebrow}", ports ${visualPortsSeen.join(' · ')}, picture ${Math.round(one.lit * 100)} % lit, ${one.sum === two.sum ? 'still' : 'moving'}`
+        console.log(`visual: ${visualLine}`)
+        // "reacts to sound" is stored, not run: the port says so (never a control that silently does nothing).
+        const soundState = ((await effects.locator('.raw-graph-port-row--in:has([data-port-id="sound"]) [data-port-state]').allTextContents())[0] || '').trim()
+        console.log(`visual sound port state: "${soundState}"`)
+        // As the sketch: eyebrow ABOVE the name, green ports, no port word cut.
+        const look = await effects.evaluate((el) => {
+            const eyebrow = el.querySelector('.raw-graph-node-category')?.getBoundingClientRect()
+            const name = el.querySelector('.raw-graph-node-label')?.getBoundingClientRect()
+            const dots = [...el.querySelectorAll('.raw-graph-port-dot')].map((dot) => getComputedStyle(dot).backgroundColor)
+            const cut = [...el.querySelectorAll('.raw-graph-port-label')].filter((label) => label.scrollWidth > label.clientWidth + 1).map((label) => label.textContent.trim())
+            // A port's state word ("not yet") stays inside the card (round 4c: it ran past the edge).
+            const right = el.getBoundingClientRect().right
+            for (const state of el.querySelectorAll('.raw-graph-port-state')) if (state.getBoundingClientRect().right > right - 1) cut.push(`${state.textContent.trim()} (past the card's edge)`)
+            return { above: Boolean(eyebrow && name && eyebrow.bottom <= name.top + 1), dots: [...new Set(dots)], cut }
+        })
+        console.log(`visual look: eyebrow ${look.above ? 'above' : 'NOT above'} the name, dots ${look.dots.join(' | ')}, cut port words ${look.cut.length} (${look.cut.join(', ')})`)
+        if (!look.above) fail('the visual\'s eyebrow is not above its name')
+        if (look.dots.some((c) => c !== 'rgb(80, 250, 123)')) fail(`the visual's ports are not the live green (${look.dots.join(', ')})`)
+        if (look.cut.length) fail(`the visual's port words are cut: ${look.cut.join(', ')}`)
+        if (soundState !== 'not yet') fail(`the visual's "reacts to sound" does not say it is not running (reads "${soundState}")`)
+        if (visualEyebrow !== 'visual') fail(`the visual's eyebrow reads "${visualEyebrow}", not "visual"`)
+        for (const word of ['picture in', 'reacts to sound', 'out']) if (!visualPortsSeen.includes(word)) fail(`the visual has no "${word}" port (it has ${visualPortsSeen.join(' · ')})`)
+        if (!(one.lit > 0.05) || one.sum === two.sum) fail(`the visual's picture is a blank or still box (${visualLine})`)
+        ok(`a di visual node as the sketch: ${visualLine}; Machine A's mic into "reacts to sound"`)
 
         // Pictures, before the cut (two wires to see), with the menu open.
         if (SHOTS) {
             fs.mkdirSync(SHOTS, { recursive: true })
             const shotFailures = []
+            const storedNow = await get(`/api/projects/${projectId}/document`)
+            const nodeC = (storedNow.document?.nodes || storedNow.snapshot?.nodes || storedNow.nodes || []).find((node) => node.id === `machine-${machineC.id}`)
+            const joinedAt = Number(nodeC?.values?.joinedAt) || fail('Machine C has no joined time')
+            // Each picture is read at one fixed clock, a minute after Machine C joined.
+            const shotClock = joinedAt + 60000
+            if (Date.now() < shotClock) await new Promise((r) => setTimeout(r, shotClock - Date.now()))
             for (const size of SIZES) {
                 const shotContext = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.scale })
                 await demoSelf(shotContext)
                 await shotContext.addInitScript(([key, at]) => { try { window.localStorage.setItem(key, String(at)) } catch { /* none */ } }, [`di.installation.looked.${projectId}`, lookedBeforeJoin])
+                await shotContext.clock.setFixedTime(new Date(shotClock))
                 const shot = await shotContext.newPage()
                 await shot.goto(url, { waitUntil: 'domcontentloaded' })
                 await shot.waitForSelector('.raw-zoom-fit', { timeout: 30000 })
@@ -583,6 +660,8 @@ const run = async () => {
                 await shot.screenshot({ path: file })
                 const counts = await shot.evaluate(() => window.__fitCounts)
                 console.log(`shot ${size.name} ${size.width}x${size.height}@${size.scale}: cut, overlapping or past the edge: ${problems.length}${problems.length ? ` — ${problems.join('; ')}` : ''} (measured: smallest text ${counts.textPx} px "${counts.textWhat}", count "${counts.countText}", add "${counts.addText}", ${counts.shortened.length} shortened wire labels${counts.shortened.length ? ` ${counts.shortened.join(', ')}` : ''}, ${counts.cards} cards, ${counts.wiresUnder} wires under a card, ${counts.labels} wire labels vs ${counts.wires} wires, ${counts.newMarks} "new" marks, intro ${counts.intro ? 'shown' : 'hidden'})`)
+                console.log(`cards ${size.name}: ${counts.cardLine}`)
+                console.log(`cut by the sheet ${size.name}: ${(await shot.evaluate(() => window.__cutBySheet || [])).length} (${(await shot.evaluate(() => [...new Set(window.__cutBySheet || [])])).join(', ')})`)
                 if (problems.length) shotFailures.push(`${size.name}: ${problems.length} fit problems`)
                 if (!(counts.textPx >= 12)) shotFailures.push(`${size.name}: smallest text ${counts.textPx} px < 12 ("${counts.textWhat}")`)
                 await rightClickCanvas(shot)

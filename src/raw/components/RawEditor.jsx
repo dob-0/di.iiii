@@ -1128,7 +1128,7 @@ export default function RawEditor({
     // now; the registry only knows "where the page is open".
     // Presence only on a desk that uses it: picture operators or a Desk panel.
     const usesDesk = installationWanted || hasInstallation || nodes.some((node) => isPictureType(node.typeId) || node.typeId === 'view.desk')
-    const { machines: knownMachines, link: machineLink } = useMachinePresence(usesDesk ? resolvedSpaceId : '')
+    const { machines: knownMachines, link: machineLink, ready: presenceReady } = useMachinePresence(usesDesk ? resolvedSpaceId : '')
     // ONE page writes the machines into the shared document (S2 of the review
     // of #1430): every page with the installation open says so in its presence,
     // the smallest peer id writes (isInstallationWriter).
@@ -1184,6 +1184,9 @@ export default function RawEditor({
     }
     useEffect(() => {
         if (!hasInstallation && !installationWanted) return
+        // Nobody writes from a partial view (its own devices not read yet, the
+        // server not answered): S6 of #1430.
+        if (!presenceReady) return
         // "Every machine" waits for the first answer of the presence it just started.
         if (installationWanted && !knownMachines.length) return
         // The person who asked for "Every machine" makes the first nodes; after
@@ -1201,7 +1204,7 @@ export default function RawEditor({
         })
         if (installationWanted) setInstallationWanted(false)
         if (ops.length) applySharedOps(ops)
-    }, [knownMachines, nodes, document.edges, hasInstallation, installationWanted, applySharedOps, kindBook, machineLink, writerMarker])
+    }, [knownMachines, nodes, document.edges, hasInstallation, installationWanted, applySharedOps, kindBook, machineLink, writerMarker, presenceReady])
     const withMachines = (sections) => (isTopType(scopedSelectedNode?.typeId)
         ? sections.map((section) => ({
             ...section,

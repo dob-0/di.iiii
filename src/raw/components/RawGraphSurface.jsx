@@ -1,5 +1,6 @@
 import { paintOrder } from '../utils/cardOrder.js'
-import { installationEyebrow, installationTitle, isInstallationCardNode, isJoinedRecently, isNewThing, kindCardRows } from '../../project/installation/installation.js'
+import { VISUAL_EYEBROW, VISUAL_STORED_ONLY, installationEyebrow, installationTitle, isInstallationCardNode, isInstallationNode, isJoinedRecently, isNewThing, kindCardRows, visualPorts } from '../../project/installation/installation.js'
+import { isTopType } from '../../project/tops/topOperators.js'
 import { buildWirePath, placeWireLabel, routeWire, sampleWire } from '../utils/wireLabel.js'
 import { useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react'
 import useDeleteConfirm from '../../hooks/useDeleteConfirm.jsx'
@@ -227,6 +228,8 @@ const outputPortCenter = (node, portId, scopeNodes = null) => {
 
 
 const EMPTY_PREVIEW_EDGES = []
+// --di-live-rgb (base.css): the green of a live installation wire.
+const VISUAL_WIRE_COLOR = 'rgb(80, 250, 123)'
 const EMPTY_PREVIEW_NODES = []
 export default function RawGraphSurface({
     // Zen: the zoom controls stop being resident. They are NOT removed — on a
@@ -462,6 +465,8 @@ export default function RawGraphSurface({
             return node
         })
     }, [nodesProp, dragPos, resizePos])
+    // A picture operator on a canvas with an installation is drawn as a visual.
+    const onInstallation = useMemo(() => nodes.some(isInstallationNode), [nodes])
     // While a card is held, only that card changes. The other cards' elements
     // are built once when the drag starts and handed back as the SAME element
     // objects every frame, so React skips their whole subtrees instead of
@@ -708,7 +713,35 @@ export default function RawGraphSurface({
             FRAME_MAX_ZOOM
         )
         applyFitTo(bounds, nextZoom)
+        if (bottomInset > 0) clearSheetEdge()
     }
+
+    // With the phone sheet open, no card's name is left half under its top edge
+    // (the Kind card read "Light wa" over the sheet, round 4b of #1430): the
+    // view moves the least that puts each such name wholly above or below it,
+    // never pushing the selected card out of the free band.
+    const clearSheetEdge = () => requestAnimationFrame(() => {
+        const root = containerRef.current
+        const box = visibleBox()
+        if (!root || !box || !(bottomInset > 0)) return
+        const surface = root.getBoundingClientRect()
+        const edge = (globalThis.innerHeight || surface.bottom) - bottomInset
+        const selected = root.querySelector('.raw-graph-node-card.is-selected')?.getBoundingClientRect()
+        const keeps = (dy) => !selected || (selected.top + dy >= surface.top + box.freeTop && selected.top + dy < edge)
+        let dy = 0
+        for (const header of root.querySelectorAll('.raw-graph-node-card:not(.is-selected) .raw-graph-node-header')) {
+            const r = header.getBoundingClientRect()
+            if (!(r.height && r.top + dy < edge && r.bottom + dy > edge)) continue
+            const up = edge - (r.bottom + dy)
+            const down = edge - (r.top + dy)
+            const pick = [up, down].filter((d) => keeps(dy + d)).sort((a, b) => Math.abs(a) - Math.abs(b))[0]
+            if (pick !== undefined) dy += pick
+        }
+        if (dy) {
+            const vp = viewportRef.current
+            applyViewport(vp.panX, vp.panY + dy, vp.zoom)
+        }
+    })
 
     // Fit once per scope. Keyed on the scope's node identity rather than a
     // count: entering a container node is the event worth re-fitting for, and
@@ -814,6 +847,7 @@ export default function RawGraphSurface({
                 const vp = viewportRef.current
                 applyViewport(vp.panX, vp.panY + dy, vp.zoom)
             }
+            clearSheetEdge()
         })
         return () => cancelAnimationFrame(frame)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1600,7 +1634,10 @@ export default function RawGraphSurface({
             const from = outputPortCenter(fromNode, edge.fromPort, portScopeNodes)
             const to = inputPortCenter(toNode, edge.toPort, portScopeNodes)
             const fromPort = getNodeOutputs(fromNode, portScopeNodes).find((p) => p.id === edge.fromPort)
-            const color = fromPort ? getPortType(fromPort.type).color : '#999'
+            // On an installation a visual's wires are the live green of its ports
+            // (the approved sketch), not the texture red of a show's canvas.
+            const visualWire = onInstallation && (isTopType(fromNode.typeId) || isTopType(toNode.typeId))
+            const color = visualWire ? VISUAL_WIRE_COLOR : (fromPort ? getPortType(fromPort.type).color : '#999')
             const status = wireStatusOf ? wireStatusOf(edge) : null
             out.push({ id: edge.id, fromNodeId: edge.fromNodeId, toNodeId: edge.toNodeId, from, to, color, status })
         }
@@ -1636,7 +1673,7 @@ export default function RawGraphSurface({
             })
         }
         return out
-    }, [edges, nodeById, portScopeNodes, wireStatusOf])
+    }, [edges, nodeById, portScopeNodes, wireStatusOf, onInstallation])
 
     const pendingFromPos = pendingWire ? outputPortCenter(nodeById.get(pendingWire.fromNodeId) || {}, pendingWire.fromPort, portScopeNodes) : null
 
@@ -2056,8 +2093,9 @@ export default function RawGraphSurface({
                         ) : null}
                     </svg>
                     {paintOrder(nodes).map((node) => frozenCardOr(node, () => {
-                        const inputs = getNodeInputs(node, portScopeNodes)
-                        const outputs = getNodeOutputs(node, portScopeNodes)
+                        const isVisualCard = onInstallation && isTopType(node.typeId)
+                        const inputs = isVisualCard ? visualPorts(getNodeInputs(node, portScopeNodes)) : getNodeInputs(node, portScopeNodes)
+                        const outputs = isVisualCard ? visualPorts(getNodeOutputs(node, portScopeNodes)) : getNodeOutputs(node, portScopeNodes)
                         const childCount = childCounts?.get(node.id) || 0
                         // `h` and the card's left/top/width come from the same
                         // geometry the wires use, at EVERY tier. The tier below
@@ -2087,12 +2125,14 @@ export default function RawGraphSurface({
                         const isSelected = node.id === selectedNodeId
                         const typeDef = getNodeType(node.typeId)
                         const showPorts = tier === 'full' || tier === 'summary'
-                        const showPortLabels = tier === 'full'
+                        // A visual on an installation reads its ports at the summary tier too,
+                        // as the installation cards beside it do (the approved sketch).
+                        const showPortLabels = tier === 'full' || (isVisualCard && tier === 'summary')
                         const isInstallationCard = isInstallationCardNode(node)
                         return (
                             <div
                                 key={node.id}
-                                className={`raw-graph-node-card is-lod-${tier}${isSelected ? ' is-selected' : ''}${draggingNodeId === node.id ? ' is-held' : ''}${isInstallationCard ? ` is-installation is-${node.typeId.replace('.', '-')}` : ''}${isJoinedRecently(node) ? ' is-joined' : ''}`}
+                                className={`raw-graph-node-card is-lod-${tier}${isSelected ? ' is-selected' : ''}${draggingNodeId === node.id ? ' is-held' : ''}${isInstallationCard ? ` is-installation is-${node.typeId.replace('.', '-')}` : ''}${isVisualCard ? ' is-visual' : ''}${isJoinedRecently(node) ? ' is-joined' : ''}`}
                                 data-card-id={node.id}
                                 style={{
                                     position: 'absolute',
@@ -2211,16 +2251,16 @@ export default function RawGraphSurface({
                                             ↗
                                         </button>
                                     ) : null}
-                                    {tier === 'full' || (isInstallationCard && tier === 'summary') ? (
+                                    {tier === 'full' || ((isInstallationCard || isVisualCard) && tier === 'summary') ? (
                                         // The family, not the category: a studio card used to
                                         // say "universe" here — the raw code taxonomy leaking
                                         // onto the canvas. One vocabulary with the palette.
                                         <span
                                             className="raw-graph-node-category"
                                             data-family-tag=""
-                                            style={{ color: getNodeFamily(node.typeId)?.color || undefined }}
+                                            style={{ color: getNodeFamily(isVisualCard ? 'machine.node' : node.typeId)?.color || undefined }}
                                         >
-                                            {installationEyebrow(node) || getNodeFamily(node.typeId)?.label || typeDef?.category || ''}
+                                            {installationEyebrow(node) || (isVisualCard ? VISUAL_EYEBROW : '') || getNodeFamily(node.typeId)?.label || typeDef?.category || ''}
                                         </span>
                                     ) : null}
                                     {/* One way in: double-click, Enter, or Open in the
@@ -2394,7 +2434,7 @@ export default function RawGraphSurface({
                                     {showPorts && !isInstallationCard ? inputs.map((port, idx) => (
                                         <div
                                             key={`in-${port.id}`}
-                                            className="raw-graph-port-row raw-graph-port-row--in"
+                                            className={`raw-graph-port-row raw-graph-port-row--in${isVisualCard && !outputs[idx] ? ' is-alone' : ''}`}
                                             style={{ top: idx * PORT_ROW_HEIGHT }}
                                         >
                                             <span
@@ -2423,6 +2463,11 @@ export default function RawGraphSurface({
                                             />
                                             {showPortLabels ? (
                                                 <span className="raw-graph-port-label">{port.label || port.id}</span>
+                                            ) : null}
+                                            {showPortLabels && isVisualCard && VISUAL_STORED_ONLY.has(port.id) ? (
+                                                // Honest: the wire is stored, the picture engine does not
+                                                // read sound yet (useTopNetwork wires pictures only).
+                                                <span className="raw-graph-port-state" data-port-state="not-running" title="saved · not running yet: the picture does not react to sound yet">not yet</span>
                                             ) : null}
                                         </div>
                                     )) : null}

@@ -6,7 +6,7 @@ import {
     MACHINE_TYPE, NETWORK_NODE_ID, buildThingPorts, deviceNodeValues, edgeInArrangement, installationCount,
     installationEyebrow, installationSyncOps, installationWireStatus, isNewThing, listArrangements, machineNodeId,
     machineWires, nextArrangementId, foundByKind, kindCardRows, isInstallationWriter, installationMarker, showsInstallationMenu, foldThings,
-    PEER_LIVE_MS, installationCountText
+    PEER_LIVE_MS, installationCountText, REJOIN_AFTER_MS
 } from './installation.js'
 
 // Made-up machines only (no real names): Machine A sees, Machine B shows.
@@ -349,5 +349,44 @@ describe('round 3b of #1430', () => {
         expect(totals).toMatchObject({ machines: 3, others: 2, self: true })
         expect(installationCountText(totals)).toBe('3 machines')
         expect(installationCountText(installationCount(nodes, 'zzz'))).toBe('3 machines')
+    })
+})
+
+// S6 of #1430: the pictures changed with which page wrote the machines. A
+// camera read by another browser comes under another id (enumerateDevices ids
+// are salted per profile); it is the same camera, not a new one.
+describe("the same thing read by another page", () => {
+    it("keeps its port, its time and its wire, and is not new", () => {
+        const first = buildThingPorts([{ kind: "camera", id: "page-one-id", label: "Camera 1" }, { kind: "mic", id: "m1", label: "Microphone 1" }], [], { now: 5 })
+        const cam = first.portDefs.find((port) => port.deviceKind === "camera")
+        const again = buildThingPorts([{ kind: "camera", id: "page-two-id", label: "Camera 1" }, { kind: "mic", id: "m2", label: "Microphone 1" }], first.portDefs, { now: 99, wired: new Set([cam.id]) })
+        const line = again.portDefs.map((port) => `${port.label}:${port.id === cam.id || port.deviceKind === "mic" ? "same" : "other"}:${port.addedAt}:${port.gone ? "gone" : "here"}`).join(" ")
+        expect(line).toBe("Camera 1:same:5:here Microphone 1:same:5:here")
+    })
+    it("two cameras of one name stay two", () => {
+        const first = buildThingPorts([{ kind: "camera", id: "a", label: "USB Camera" }, { kind: "camera", id: "b", label: "USB Camera" }], [], { now: 5 })
+        const again = buildThingPorts([{ kind: "camera", id: "c", label: "USB Camera" }, { kind: "camera", id: "d", label: "USB Camera" }], first.portDefs, { now: 99 })
+        expect(again.portDefs.map((port) => `${port.id}:${port.addedAt}`)).toEqual(first.portDefs.map((port) => `${port.id}:5`))
+    })
+})
+
+// S6 of #1430: a machine away for a moment (a reloaded page, a writer
+// hand-over) did not join; one away for longer did.
+describe("a machine away for a moment", () => {
+    const make = (typeId, init) => ({ ...init, typeId })
+    const startNodes = () => applyOps([], installationSyncOps({ nodes: [], machines: [machineA, machineB], createNode: make, start: true, now: 100 }))
+    const awayAndBack = (gone) => {
+        let nodes = startNodes()
+        nodes = applyOps(nodes, installationSyncOps({ nodes, machines: [machineA], createNode: make, now: 1000 }))
+        const away = nodes.find((n) => n.id === machineNodeId("machine-b"))
+        nodes = applyOps(nodes, installationSyncOps({ nodes, machines: [machineA, machineB], createNode: make, now: 1000 + gone }))
+        const back = nodes.find((n) => n.id === machineNodeId("machine-b"))
+        return `${away.values.online}:${away.values.offlineAt} -> ${back.values.online}:${back.values.joinedAt}`
+    }
+    it("keeps its joined time when back within REJOIN_AFTER_MS", () => {
+        expect(awayAndBack(5000)).toBe("false:1000 -> true:0")
+    })
+    it("joined again when away longer", () => {
+        expect(awayAndBack(REJOIN_AFTER_MS + 1)).toBe(`false:1000 -> true:${1000 + REJOIN_AFTER_MS + 1}`)
     })
 })

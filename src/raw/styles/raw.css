@@ -1628,6 +1628,10 @@
     display: flex;
     flex-direction: column;
 }
+/* The sheet's Delete sits above the mode chip's corner (modeMark.css). */
+.raw-property-sheet .raw-property-footer {
+    padding-bottom: calc(var(--di-space-2) + var(--di-mode-mark-clearance, 0px));
+}
 
 .raw-property-empty {
     margin: 0;
@@ -5966,6 +5970,72 @@
 }
 .raw-graph-node-card.is-installation.is-joined {
     border-color: var(--card-family, var(--di-cyan-border));
+}
+.raw-graph-node-card.is-visual {
+    border-color: rgba(var(--di-live-rgb), 0.38);
+}
+/* Its port words read at the installation cards' 13 px (>= 12 px on screen at the opening view). */
+.raw-graph-node-card.is-visual .raw-graph-node-label {
+    font-size: 14px;
+}
+.raw-graph-node-card.is-visual .raw-graph-port-label,
+.raw-graph-node-card.is-visual .raw-graph-node-category {
+    font-size: 13px;
+}
+.raw-graph-node-card.is-visual .raw-graph-node-category {
+    font-family: var(--di-mono);
+}
+/* A visual reads as the installation cards beside it (approved sketch v4):
+   the "visual" eyebrow ABOVE the name, the live green ports and wires, and a
+   port name that keeps its words ("reacts to sound" was cut at half width). */
+.raw-graph-node-card.is-visual .raw-graph-node-header {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+}
+.raw-graph-node-card.is-visual .raw-graph-node-icon {
+    display: none;
+}
+.raw-graph-node-card.is-visual .raw-graph-node-category {
+    order: -1;
+    flex: 0 0 auto;
+    max-width: 100%;
+    line-height: 14px;
+    letter-spacing: 0.04em;
+}
+.raw-graph-node-card.is-visual .raw-graph-node-label {
+    flex: 0 0 auto;
+    max-width: 100%;
+    line-height: 17px;
+}
+.raw-graph-node-card.is-visual .raw-graph-port-dot {
+    background: rgb(var(--di-live-rgb)) !important;
+}
+.raw-graph-node-card.is-visual .raw-graph-port-row--in {
+    width: calc(100% - 40px);
+}
+.raw-graph-node-card.is-visual .raw-graph-port-row--out {
+    width: 40px;
+}
+.raw-graph-node-card.is-visual .raw-graph-port-row--in.is-alone {
+    box-sizing: border-box;
+    width: 100%;
+    padding-right: var(--di-space-3);
+    gap: var(--di-space-2);
+}
+.raw-graph-node-card.is-visual .raw-graph-port-state {
+    margin-left: auto;
+    flex: 0 0 auto;
+    font-size: 13px;
+    color: var(--di-text-muted);
+    white-space: nowrap;
+}
+.raw-graph-node-card.is-visual .raw-graph-port-label {
+    color: var(--di-text);
+    font-family: inherit;
 }
 .raw-graph-node-card.is-installation .raw-graph-node-category {
     color: var(--card-family, var(--di-text-muted));

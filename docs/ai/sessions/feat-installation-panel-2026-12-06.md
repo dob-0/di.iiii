@@ -57,3 +57,16 @@ labels (S1), the count wording and "+ arrangement" (N6); a six-machine space ope
 phone (S3); the test deletes its spaces. Fixes: a family tag is whole or not drawn; the phone bar keeps its rows on its
 ground and the fit frames below it; the zoom bar is over the cards and above the mode chip's strip; an installation opens
 no smaller than 12 px text; a short wire label ends in "…"; "3 machines" at every width. NOT here: S4 visual node, S6.
+
+## 2026-12-06, rounds 4b + 4c (S4, S6, phone)
+- S4: a picture operator on an installation canvas is a "visual": eyebrow above the name, ports picture in /
+  reacts to sound / out in the live green, its wires green, its live picture. "reacts to sound" is stored only
+  (the engine does not read it): the port says "not yet" (tooltip "saved · not running yet").
+- S6: causes: (1) a page wrote the machines before it had read its own devices / heard the server (useMachinePresence
+  `ready`; RawEditor waits for it): it marked the others offline and dropped its camera, mic, speaker; (2) a machine
+  away for a moment came back "joined" (installation.js REJOIN_AFTER_MS, offlineAt; 2 unit tests); (3) per-profile
+  media ids (buildThingPorts keeps the port of the same kind and name; round 4b).
+  Proof: 3 browser runs, all exit 0, identical card lines: A and B "machine", new 0; C "joined 1 min ago", new 4.
+- Phone: a card name cut by the sheet now FAILS the check; the view moves so no name straddles the sheet edge.
+- chromeBehindCards.test.js: the zoom strip is above the cards (round 4a, review B2/S2).
+- NOT run on this commit: full src/raw units, serverXR machines units, npm run lint, npm run build, layer guard.

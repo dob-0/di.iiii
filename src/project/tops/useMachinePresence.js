@@ -22,7 +22,7 @@ const ndiKey = (scan) => presentNdiSources(scan).map((source) => source.name).so
  *   server has no NDI lane at all (a hosted tier)
  */
 export function useMachinePresence(spaceId, { ndi = 'stream' } = {}) {
-    const [view, setView] = useState({ machine: null, machines: [], link: null, ndiScan: null })
+    const [view, setView] = useState({ machine: null, machines: [], link: null, ndiScan: null, ready: false })
 
     useEffect(() => {
         if (!spaceId) return undefined
@@ -32,7 +32,13 @@ export function useMachinePresence(spaceId, { ndi = 'stream' } = {}) {
         let machine = null
         let ndiScan = null
         let cancelled = false
-        const publish = () => { if (!cancelled) setView({ machine, machines: machinesIn(peers, machine, devices), link, ndiScan }) }
+        // `ready`: this page has read its own devices once and the server has
+        // answered (it knows which machine it is on). Before that its list of
+        // machines is partial: a page that wrote the machines from it marked
+        // the others offline (they came back "joined") and dropped its own
+        // camera, mic and speaker (they came back "new") — S6 of #1430.
+        let devicesRead = false
+        const publish = () => { if (!cancelled) setView({ machine, machines: machinesIn(peers, machine, devices), link, ndiScan, ready: devicesRead && Boolean(machine) }) }
         const off = link.onPeers((nextPeers, nextMachine) => {
             peers = nextPeers
             machine = nextMachine
@@ -40,8 +46,13 @@ export function useMachinePresence(spaceId, { ndi = 'stream' } = {}) {
         })
         const refresh = () => readMachineDevices().then((list) => {
             if (cancelled) return
+            devicesRead = true
             devices = list
             link.setDevices(list)
+            publish()
+        }, () => {
+            // A read that failed still counts as read: the page writes what it has.
+            devicesRead = true
             publish()
         })
         refresh()

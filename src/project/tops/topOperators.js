@@ -144,6 +144,9 @@ void main() {
         label: 'Level',
         family: 'adjust',
         inputs: ['a'],
+        // A sound input (a machine's mic on an installation canvas). Stored as a
+        // wire; the engine does not read it yet (useTopNetwork wires a/b only).
+        sound: true,
         params: [
             param('threshold', 'Ignore below', 0, 0, 1),
             param('gain', 'Gain', 1, 0, 20, 0.1),
@@ -978,7 +981,10 @@ export const buildTopNodeTypes = () => Object.fromEntries(Object.entries(TOP_OPE
     runtime: 'web',
     singleton: false,
     keywords: ['picture', 'image', 'top', 'operator', 'video', 'shader', operator.family, ...operator.label.toLowerCase().split(' ')],
-    inputs: operator.inputs.map((name) => ({ id: name, type: 'texture', label: INPUT_LABELS[name] || name })),
+    inputs: [
+        ...operator.inputs.map((name) => ({ id: name, type: 'texture', label: INPUT_LABELS[name] || name })),
+        ...(operator.sound ? [{ id: 'sound', type: 'sound', label: 'Sound' }] : [])
+    ],
     outputs: [
         { id: 'out', type: 'texture', label: 'Picture' },
         ...(operator.measure || []).map((name) => ({ id: name, type: 'number', label: MEASURE_LABELS[name] || name }))
