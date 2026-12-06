@@ -810,7 +810,12 @@ const run = async () => {
                 // Under 12 px only for the first open's frame-all on a desk or laptop (round 7b
                 // of #1430, part 3, N8642): every card whole; after it the screen keeps its own view.
                 const openedFrom = await shot.evaluate(() => document.querySelector('.raw-graph-stage')?.getAttribute('data-open-view') || '')
-                if (!(counts.textPx >= 12) && openedFrom === 'frame-all' && size.width >= 720) console.log(`open ${size.name}: smallest text ${counts.textPx} px under the 12 px floor at zoom ${Math.round(openZoom * 100)} %: allowed only for this first open's frame-all (every card whole)`)
+                // ...and only down to 9 px (review #5 of #1430, S1c): under it the frame holds
+                // the cards it can and names the rest a pan away. The px said on every size.
+                const framePanAway = await shot.evaluate(() => document.querySelector('.raw-graph-stage')?.getAttribute('data-open-pan-away') || '')
+                console.log(`text ${size.name}: smallest ${counts.textPx} px at zoom ${Math.round(openZoom * 100)} % (floor 12 px; frame-all floor 9 px)${framePanAway ? `; frame-all framed what fits at 9 px, a pan away: ${framePanAway}` : ''}`)
+                if (openedFrom === 'frame-all' && !(counts.textPx >= 9)) shotFailures.push(`${size.name}: frame-all text ${counts.textPx} px < 9 px floor`)
+                if (!(counts.textPx >= 12) && openedFrom === 'frame-all' && size.width >= 720 && counts.textPx >= 9) console.log(`open ${size.name}: smallest text ${counts.textPx} px under the 12 px floor at zoom ${Math.round(openZoom * 100)} %: allowed only for this first open's frame-all, floor 9 px`)
                 else if (!(counts.textPx >= 12)) shotFailures.push(`${size.name}: smallest text ${counts.textPx} px < 12 ("${counts.textWhat}")`)
                 console.log(`open ${size.name}: opened from ${openedFrom || 'unknown'}`)
                 await rightClickCanvas(shot)

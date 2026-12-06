@@ -36,7 +36,7 @@ import { cardEmptyHint } from '../utils/cardEmptyHint.js'
 import { isTypingTarget, keyHint, matchesKeyId } from '../input/keymap.js'
 import ContextMenu from './ContextMenu.jsx'
 import { useLongPress } from '../utils/useLongPress.js'
-import { OPENING_NARROW_WIDTH, OPENING_PAD, openingView, readableFloor } from '../utils/openingView.js'
+import { OPENING_NARROW_WIDTH, OPENING_PAD, frameAllFloor, openingView, readableFloor } from '../utils/openingView.js'
 import { wireLook } from '../utils/wireLook.js'
 import { readView, writeView } from '../utils/canvasView.js'
 import { isFlowingCard } from '../utils/installationFlow.js'
@@ -133,14 +133,20 @@ const floatBarBottom = (rect) => {
 
 // An installation canvas opens no smaller than the zoom where its body text
 // (a thing's row) reads 12 px (openingView.js readableFloor; review #3, S3).
-const installationFloor = (container) => {
-    if (!container?.querySelector?.('.raw-graph-node-card.is-installation')) return 0
+// The smallest text on an installation's cards at 100 %, CSS px (Infinity: none).
+const installationTextPx = (container) => {
+    if (!container?.querySelector?.('.raw-graph-node-card.is-installation')) return Infinity
     // Every card on an installation's canvas, a visual's port words too (round 6
     // of #1430: the visual's "out" read 11.9 px at the laptop's open).
     const rows = container.querySelectorAll('.raw-graph-node-card :is(.raw-install-thing-label, .raw-install-thing-detail, .raw-install-heading, .raw-graph-node-label, .raw-graph-node-category, .raw-graph-port-label, .raw-graph-port-state)')
-    if (!rows?.length) return 0
+    if (!rows?.length) return Infinity
     let px = Infinity
     for (const row of rows) px = Math.min(px, parseFloat(globalThis.getComputedStyle(row).fontSize) || Infinity)
+    return px
+}
+const installationFloor = (container) => {
+    const px = installationTextPx(container)
+    if (!Number.isFinite(px)) return 0
     // Up to the next whole percent: 12 px is the floor, not a rounding of it.
     return Math.ceil(readableFloor(px) * 100) / 100
 }
@@ -446,6 +452,8 @@ export default function RawGraphSurface({
     const panStartRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 })
     const hasFitRef = useRef(false)
     const lastFitViewportRef = useRef(null)
+    const [openedFrom, setOpenedFrom] = useState('')
+    const [panAway, setPanAway] = useState('')
     const lastFitInsetsRef = useRef(null)
     // The visible box at the last fit or resize, so a resize knows what it was
     // before and which graph point sat in the middle of it.
@@ -717,10 +725,22 @@ export default function RawGraphSurface({
             // An installation's first open on a desk or laptop frames every card
             // whole (round 7b of #1430, part 3, N8642); a phone keeps its own rule.
             frameAll: onInstallation,
+            // Frame All goes under 12 px only down to 9 px; under that it frames
+            // the cards it can, the machine that joined most recently first, then
+            // reading order (round 7c of #1430, part 2, S1c).
+            frameFloor: onInstallation && !everything ? frameAllFloor(installationTextPx(containerRef.current)) : 0,
+            frameCards: onInstallation && !everything ? [...cardsInView]
+                .sort((a, b) => (Number(isJoinedRecently(b)) - Number(isJoinedRecently(a)))
+                    || (isJoinedRecently(a) && isJoinedRecently(b) ? Number(b.values?.joinedAt) - Number(a.values?.joinedAt) : 0)
+                    || (a.graphY ?? 0) - (b.graphY ?? 0) || (a.graphX ?? 0) - (b.graphX ?? 0))
+                .map((node) => ({ id: node.id, minX: node.graphX ?? 0, minY: node.graphY ?? 0, maxX: (node.graphX ?? 0) + cardWidth(node), maxY: (node.graphY ?? 0) + cardHeight(node, portScopeNodes) })) : [],
             cards: onInstallation ? cardsInView.map((node) => ({ top: node.graphY ?? 0, bottom: (node.graphY ?? 0) + cardHeight(node, portScopeNodes) })) : [] })
         applyViewport(view.panX, view.panY, view.zoom)
         lastFitViewportRef.current = { ...viewportRef.current }
         lastBoxRef.current = box
+        // Named on the canvas (data-open-pan-away), so the check says them.
+        const names = new Map(cardsInView.map((node) => [node.id, node.label || node.id]))
+        setPanAway(view.panAway ? view.panAway.map((id) => names.get(id)).join(', ') : '')
     }
 
     // A wire's status words the canvas edge (or the bar over it, or the sheet)
@@ -755,7 +775,6 @@ export default function RawGraphSurface({
 
     // The open of a scope: this screen's own kept view if it has one (it is
     // never re-fitted under the person: no last fit to match), else Fit.
-    const [openedFrom, setOpenedFrom] = useState('')
     const openScope = () => {
         const kept = viewKey ? readView(viewKey) : null
         if (!kept) {
@@ -2128,6 +2147,7 @@ export default function RawGraphSurface({
                 className="raw-graph-stage"
                 ref={stageRef}
                 data-open-view={openedFrom || undefined}
+                data-open-pan-away={panAway || undefined}
                 style={{ '--raw-zoom': zoom, transform: `translate(${viewportRef.current.panX}px,${viewportRef.current.panY}px) scale(${zoom})`, transformOrigin: '0 0' }}
             >
                     <svg

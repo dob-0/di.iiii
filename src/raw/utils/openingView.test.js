@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { OPENING_PAD, openingView, readableFloor } from './openingView.js'
+import { FRAME_ALL_FLOOR_PX, OPENING_PAD, frameAllFloor, openingView, readableFloor } from './openingView.js'
 
 const box = (width, height, extra = {}) => ({ freeLeft: 0, freeTop: 0, freeRight: width, freeBottom: height, ...extra })
 const bounds = { minX: 120, minY: 60, width: 880, height: 300 }
@@ -103,5 +103,44 @@ describe('openingView: whole cards at the foot', () => {
         const cards = [{ top: 0, bottom: 274 }, { top: 334, bottom: 585 }]
         const fit = openingView({ bounds, box, surfaceWidth: 390, everything: true, cards })
         expect(fit.zoom).toBe(openingView({ bounds, box, surfaceWidth: 390, everything: true }).zoom)
+    })
+})
+
+describe('the first open\'s Frame All floor (round 7c of #1430, part 2, S1c)', () => {
+    const card = (id, x, y, w = 300, h = 300) => ({ id, minX: x, minY: y, maxX: x + w, maxY: y + h })
+    it('9 px is the floor: 13 px text gives a 0.7 zoom', () => {
+        expect(FRAME_ALL_FLOOR_PX).toBe(9)
+        expect(frameAllFloor(13)).toBe(0.7)
+        expect(frameAllFloor(NaN)).toBe(0)
+    })
+    it('frames every card when it can stay at or over the floor', () => {
+        const cards = [card('a', 0, 0), card('b', 400, 0)]
+        const view = openingView({ bounds: { minX: 0, minY: 0, width: 700, height: 300 }, box: box(1280, 720), frameAll: true, surfaceWidth: 1280, frameFloor: 0.7, frameCards: cards })
+        expect(view.framed).toBeUndefined()
+        expect(view.zoom).toBe(1)
+    })
+    it('under the floor it frames the cards it can, in the order given, and names the rest a pan away', () => {
+        // Four rows of three: the whole needs about 0.35, the floor is 0.7.
+        const cards = []
+        for (let row = 0; row < 4; row += 1) for (let col = 0; col < 3; col += 1) cards.push(card(`r${row}c${col}`, col * 450, row * 450))
+        const joined = cards.find((c) => c.id === 'r3c2')
+        const ordered = [joined, ...cards.filter((c) => c !== joined)]
+        const view = openingView({ bounds: { minX: 0, minY: 0, width: 1200, height: 1650 }, box: box(1280, 720), frameAll: true, surfaceWidth: 1280, frameFloor: 0.7, frameCards: ordered })
+        expect(view.zoom).toBeGreaterThanOrEqual(0.7)
+        expect(view.framed[0]).toBe('r3c2')
+        expect(view.framed.length + view.panAway.length).toBe(12)
+        expect(view.panAway.length).toBeGreaterThan(0)
+        // every framed card is whole in the box
+        for (const id of view.framed) {
+            const c = cards.find((x) => x.id === id)
+            expect(c.minX * view.zoom + view.panX).toBeGreaterThanOrEqual(0)
+            expect(c.maxX * view.zoom + view.panX).toBeLessThanOrEqual(1280)
+            expect(c.minY * view.zoom + view.panY).toBeGreaterThanOrEqual(0)
+            expect(c.maxY * view.zoom + view.panY).toBeLessThanOrEqual(720)
+        }
+    })
+    it('a phone never takes this path', () => {
+        const view = openingView({ bounds: { minX: 0, minY: 0, width: 1200, height: 1650 }, box: box(390, 700), frameAll: true, surfaceWidth: 390, frameFloor: 0.7, frameCards: [card('a', 0, 0)] })
+        expect(view.framed).toBeUndefined()
     })
 })

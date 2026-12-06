@@ -16,6 +16,13 @@ export const OPENING_READABLE_PX = 12
 export const readableFloor = (bodyPx) => (Number.isFinite(bodyPx) && bodyPx > 0 ? OPENING_READABLE_PX / bodyPx : 0)
 
 export const OPENING_PAD = 24
+// The first open's Frame All may go under the 12 px floor, but only down to
+// this (review #5 of #1430, S1c): under it the frame holds the cards it can,
+// in reading order with the machine that joined most recently first, and
+// names the rest as a pan away (round 7c of #1430, part 2).
+export const FRAME_ALL_FLOOR_PX = 9
+/** The zoom where text of `bodyPx` CSS px reads FRAME_ALL_FLOOR_PX, up to the next whole percent; 0 when unknown. */
+export const frameAllFloor = (bodyPx) => (Number.isFinite(bodyPx) && bodyPx > 0 ? Math.ceil((FRAME_ALL_FLOOR_PX / bodyPx) * 100) / 100 : 0)
 // The smallest text on an installation card at 100 % (eyebrow and thing rows,
 // measured: run1.log of round 6, "smallest text 13 px"). The flow draws a
 // layout that fits the canvas at OPENING_TEXT_FLOOR (round 7a of #1430).
@@ -53,7 +60,11 @@ export const OPENING_PHONE_FLOOR = 11 / 13
 // Frame All. Under the 12 px floor if it must: only this first frame may go
 // there (the run log names the zoom); after it the screen keeps its own view
 // (canvasView.js). The person's cards are never moved for it.
-export const openingView = ({ bounds, box, everything = false, frameAll = false, surfaceWidth, minZoom = 0.1, maxZoom = 4, floorZoom = 0, cards = [] }) => {
+// `frameFloor` (zoom, frameAllFloor) and `frameCards` (`[{id, minX, minY, maxX, maxY}]`,
+// graph units, in the order to keep: the machine that joined most recently,
+// then reading order): a Frame All that would go under the floor frames the
+// cards that fit at it instead; `framed` and `panAway` name both sets.
+export const openingView = ({ bounds, box, everything = false, frameAll = false, surfaceWidth, minZoom = 0.1, maxZoom = 4, floorZoom = 0, cards = [], frameFloor = 0, frameCards = [] }) => {
     const bandWidth = Math.max(1, (box.freeRight - box.freeLeft) - OPENING_PAD * 2)
     const bandHeight = Math.max(1, (box.freeBottom - box.freeTop) - OPENING_PAD * 2)
     const widthFit = bandWidth / Math.max(1, bounds.width)
@@ -68,6 +79,19 @@ export const openingView = ({ bounds, box, everything = false, frameAll = false,
             ? Math.min(widthFit, heightFit, OPENING_MAX_ZOOM)
             : Math.max(narrow ? Math.max(widthView, OPENING_PHONE_FLOOR) : widthView, floorZoom)
     let zoom = Math.min(Math.max(wanted, minZoom), maxZoom)
+    let framed = null
+    let panAway = []
+    if (!everything && frameAll && !narrow && frameFloor > 0 && zoom < frameFloor && frameCards.length) {
+        const fitOf = (b) => Math.min(bandWidth / Math.max(1, b.maxX - b.minX), bandHeight / Math.max(1, b.maxY - b.minY), OPENING_MAX_ZOOM)
+        let held = { minX: frameCards[0].minX, minY: frameCards[0].minY, maxX: frameCards[0].maxX, maxY: frameCards[0].maxY }
+        framed = [frameCards[0].id]
+        for (const card of frameCards.slice(1)) {
+            const grown = { minX: Math.min(held.minX, card.minX), minY: Math.min(held.minY, card.minY), maxX: Math.max(held.maxX, card.maxX), maxY: Math.max(held.maxY, card.maxY) }
+            if (fitOf(grown) >= frameFloor) { held = grown; framed.push(card.id) } else panAway.push(card.id)
+        }
+        bounds = { minX: held.minX, minY: held.minY, width: held.maxX - held.minX, height: held.maxY - held.minY }
+        zoom = Math.min(Math.max(fitOf(held), frameFloor, minZoom), maxZoom)
+    }
     if (!everything && !(frameAll && !narrow) && cards.length) {
         const lowest = Math.max(floorZoom, minZoom, narrow ? OPENING_PHONE_FLOOR : 0)
         const top = box.freeTop + OPENING_PAD
@@ -86,6 +110,7 @@ export const openingView = ({ bounds, box, everything = false, frameAll = false,
     return {
         zoom,
         panX: box.freeLeft + OPENING_PAD + spare - bounds.minX * zoom,
-        panY: box.freeTop + OPENING_PAD - bounds.minY * zoom
+        panY: box.freeTop + OPENING_PAD - bounds.minY * zoom,
+        ...(framed ? { framed, panAway } : {})
     }
 }
