@@ -24,7 +24,7 @@ const { isAllowedUrl, canOpenExternal } = require('./policy')
 const { createCrashRetry, CRASH_DELAYS_MS } = require('./crashRetry')
 const { stepZoom, zoomLabel } = require('./zoom')
 const { QUIT_AGAIN_MS } = require('./quitGuard')
-const { ESC_TAP_LEAVES_FULL_SCREEN, ESC_HOLD_MS, createEscTracker, escLeavesFullScreen } = require('./escRule')
+const { ESC_TAP_LEAVES_FULL_SCREEN, ESC_HOLD_MS, createEscTracker, escLeavesFullScreen, toolbarEscLeavesFullScreen } = require('./escRule')
 
 const { layoutOf, BAR_HEIGHT, FOLDED_HEIGHT, EDGE_HEIGHT, HINT_HEIGHT, HINT_WIDTH, HINT_MARGIN } = require('./layout')
 const HINT_MS = 2500
@@ -274,7 +274,7 @@ const createDiWindow = ({
         // Esc from the toolbar when it had nothing of its own to close
         // same rule as the page: never on the live desk, in the page's own full screen or in show mode (review)
         case 'escape':
-            if (escLeavesFullScreen({ appFull, show, htmlFull: htmlFull(), live: model.isLive(), revealed: true, heldMs: 0, tapLeaves: escTapLeaves })) setFull(false)
+            if (toolbarEscLeavesFullScreen({ appFull, show, htmlFull: htmlFull(), live: model.isLive(), tapLeaves: escTapLeaves })) setFull(false)
             break
         case 'leaveShow':
             if (!show) break

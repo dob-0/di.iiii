@@ -292,6 +292,29 @@ test('Esc rule: the shipped switch is "a tap leaves full screen" (owner 2026-12-
     assert.equal(escLeavesFullScreen(full), ESC_TAP_LEAVES_FULL_SCREEN)
 })
 
+test('Esc from the toolbar: never on the live desk, in show mode or the page\'s own full screen; a normal page leaves', () => {
+    const { toolbarEscLeavesFullScreen, ESC_TAP_LEAVES_FULL_SCREEN } = require('../src/escRule')
+    const full = { appFull: true, show: false, htmlFull: false, live: false }
+    for (const tapLeaves of [false, true]) {
+        const at = (s) => toolbarEscLeavesFullScreen({ ...full, ...s, tapLeaves })
+        assert.equal(at({}), true, `a normal page in full screen: Esc in the toolbar leaves (tapLeaves ${tapLeaves})`)
+        assert.equal(at({ live: true }), false, '/light (the live desk) in full screen: stays')
+        assert.equal(at({ show: true }), false, 'show mode: stays')
+        assert.equal(at({ htmlFull: true }), false, 'the page\'s own full screen: stays')
+        assert.equal(at({ appFull: false }), false, 'not full screen: nothing to leave')
+    }
+    assert.equal(toolbarEscLeavesFullScreen(full), true, 'the shipped switch')
+    assert.equal(ESC_TAP_LEAVES_FULL_SCREEN, true)
+    // the toolbar's "escape" action runs through this rule, with the window's state
+    const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'diWindow.js'), 'utf8')
+    const block = src.slice(src.indexOf("case 'escape':"), src.indexOf("case 'leaveShow':"))
+    assert.match(block, /if \(toolbarEscLeavesFullScreen\(\{ appFull, show, htmlFull: htmlFull\(\), live: model\.isLive\(\), tapLeaves: escTapLeaves \}\)\) setFull\(false\)/)
+    assert.doesNotMatch(block, /setFull\(false\)[\s\S]*setFull\(false\)/, 'one way out only')
+    // and the toolbar sends "escape" only when it had nothing of its own to close
+    const bar = fs.readFileSync(path.join(__dirname, '..', 'src', 'chrome', 'toolbar.js'), 'utf8')
+    assert.match(bar, /if \(!\$\('ask'\)\.hidden\) return bar\.send\('answer', false\)\s+if \(menuOpen\) return closeMenu\(\)\s+if \(editing\) \{ endEdit\(\); return bar\.send\('focusPage'\) \}\s+return bar\.send\('escape'\)/)
+})
+
 test('Esc rule: a held Esc counts without isAutoRepeat; a keyUp ends it', () => {
     const { createEscTracker } = require('../src/escRule')
     let now = 0

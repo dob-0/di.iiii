@@ -152,8 +152,8 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
         for (const run of RUNS) {
             const { scale } = run
             await t.test(`at device scale ${scale}: no menu row; fold and reveal; full screen; zoom; drawn lists; pictures`, async (tt) => {
-                // this run checks the other Esc rule (a tap stays the page's): DI_DESKTOP_TEST_ESC_TAP=0
-                const di = await S.launch(home, { DI_DESKTOP_TEST_SCREENS: run.screens, DI_DESKTOP_TEST_ESC_TAP: '0' }, [], { scale, proxyPort: port })
+                // the shipped Esc rule (escRule.js: a tap leaves full screen); the earlier rule has its own run below
+                const di = await S.launch(home, { DI_DESKTOP_TEST_SCREENS: run.screens }, [], { scale, proxyPort: port })
                 runs.push(di)
                 const { app, bar } = di
                 assert.ok(await S.waitFor(async () => (await bar.textContent('#u')).includes('diiii.localhost')))
@@ -232,26 +232,27 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                         await shot(app, 'fullscreen-revealed', size, scale)
 
                         if (first) {
-                            // Esc while the bar is revealed leaves (a page that is not the live desk).
+                            // The shipped rule, on a page that is not the live desk.
+                            // Esc while the bar is revealed leaves.
                             const escBefore = await inPage(app, 'window.__esc')
                             await key(app, 'Escape')
                             assert.ok(await S.waitFor(async () => !(await views(app)).full), 'Esc at the revealed bar: out of full screen')
                             assert.equal(await inPage(app, 'window.__esc'), escBefore, 'that Esc was the window\'s')
-                            // A tap of Esc with the bar away is the page's. The pointer leaves
-                            // the top edge first (there, full screen shows the bar at once).
+                            // A tap of Esc with the bar away leaves too, and is the window's. The pointer
+                            // leaves the top edge first (there, full screen shows the bar at once).
                             await pointer(app, 'mouseLeave', Math.round(w / 2), 200)
                             await key(app, 'F11')
                             assert.ok(await S.waitFor(async () => (await views(app)).full && (await views(app)).bar.height === 2))
                             await key(app, 'Escape')
-                            await S.sleep(500)
-                            assert.equal((await views(app)).full, true, 'a tap of Esc does not leave')
-                            assert.equal(await inPage(app, 'window.__esc'), escBefore + 1, 'the page got its Esc')
-                            // Held 1 s, Esc leaves (as Chrome's "press and hold Esc").
-                            await key(app, 'Escape', [], { type: 'down' })
-                            await S.sleep(1150)
-                            await key(app, 'Escape', ['isAutoRepeat'], { type: 'down' })
-                            await key(app, 'Escape', [], { type: 'up' })
-                            assert.ok(await S.waitFor(async () => !(await views(app)).full), 'a held Esc leaves')
+                            assert.ok(await S.waitFor(async () => !(await views(app)).full), 'a tap of Esc, bar away: out of full screen')
+                            assert.equal(await inPage(app, 'window.__esc'), escBefore, 'that Esc was the window\'s too')
+                            // Esc pressed in the toolbar (nothing of its own open): a normal page leaves.
+                            await key(app, 'F11')
+                            assert.ok(await S.waitFor(async () => (await views(app)).full))
+                            await pointer(app, 'mouseMove', Math.round(w / 2), 0)
+                            assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 64), 'revealed')
+                            await key(app, 'Escape', [], { to: 'bar' })
+                            assert.ok(await S.waitFor(async () => !(await views(app)).full), 'Esc in the toolbar: a normal page leaves full screen')
                             // The live desk keeps its Esc: tap, revealed or held, it stays full screen.
                             await activate(bar, 'Light')
                             await menuClick(app, 'Full screen')
@@ -267,6 +268,12 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                             await S.sleep(400)
                             assert.equal((await views(app)).full, true, 'the live desk: Esc stays the desk\'s')
                             assert.equal(await inPage(app, 'window.__esc'), deskEsc + 3, 'the desk got every Esc')
+                            // Esc pressed in the toolbar on /light in full screen: stays (review 2026-12-06)
+                            await pointer(app, 'mouseMove', 300, 0)
+                            assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 64))
+                            await key(app, 'Escape', [], { to: 'bar' })
+                            await S.sleep(500)
+                            assert.equal((await views(app)).full, true, 'the live desk: Esc in the toolbar does not leave full screen')
                             // The page's own full screen inside the window's: the window stays full screen after.
                             await inPage(app, 'document.documentElement.requestFullscreen()', true)
                             assert.ok(await S.waitFor(async () => !(await views(app)).barShown), 'the page\'s own full screen: no toolbar')
@@ -427,10 +434,12 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
                     await shot(app, 'show', size, scale)
                     // A stray key does nothing; a short hint says how to leave.
                     for (const [k, m] of [['W', ['control']], ['F11', []], ['L', ['control']], ['B', ['control', 'shift']], ['=', ['control']], ['T', ['control']], ['R', ['control']]]) await key(app, k, m)
+                    // Esc pressed in the toolbar view: show mode stays full screen (review 2026-12-06)
+                    await key(app, 'Escape', [], { to: 'bar' })
                     await bar.evaluate(() => window.diBar.send('reveal', true))
                     await S.sleep(500)
                     const after = await views(app)
-                    assert.equal(after.full, true, 'still full screen')
+                    assert.equal(after.full, true, 'still full screen (after the stray keys and Esc in the toolbar)')
                     assert.equal(Math.abs(after.zoom - 1) < 0.001, true, 'not zoomed')
                     assert.equal(await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].contentView.children.length), 2, 'still one page (and the toolbar\'s view): no tab opened')
                     assert.equal(await bar.isVisible('#bar'), false, 'no bar')
@@ -627,26 +636,54 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
             fs.rmSync(dataDir, { recursive: true, force: true })
         })
 
-        await t.test('the other Esc rule (DI_DESKTOP_TEST_ESC_TAP=1): a tap leaves full screen, never on the live desk', async () => {
-            const di = await S.launch(home, { DI_DESKTOP_TEST_ESC_TAP: '1' }, [], { scale: 1.25, proxyPort: port })
+        await t.test('the earlier Esc rule (DI_DESKTOP_TEST_ESC_TAP=0): a tap stays the page\'s; held 1 s, the revealed bar or the toolbar leaves; never on the live desk', async () => {
+            const di = await S.launch(home, { DI_DESKTOP_TEST_ESC_TAP: '0' }, [], { scale: 1.25, proxyPort: port })
             runs.push(di)
             const { app, bar } = di
             assert.ok(await S.waitFor(async () => (await bar.textContent('#u')).includes('diiii.localhost')))
             await S.setSize(app, 1536, 864)
-            await key(app, 'F11')
-            assert.ok(await S.waitFor(async () => { const v = await views(app); return v.full && v.bar.height === 2 }), 'F11: full screen, bar away')
+            const fullAway = async () => {
+                await pointer(app, 'mouseLeave', 768, 200)
+                await key(app, 'F11')
+                assert.ok(await S.waitFor(async () => { const v = await views(app); return v.full && v.bar.height === 2 }), 'F11: full screen, bar away')
+            }
+            const reveal = async () => {
+                await pointer(app, 'mouseMove', 768, 0)
+                assert.ok(await S.waitFor(async () => (await views(app)).bar.height === 64), 'revealed')
+            }
+            await fullAway()
             const before = await inPage(app, 'window.__esc')
             await key(app, 'Escape')
-            assert.ok(await S.waitFor(async () => !(await views(app)).full), 'a tap of Esc left full screen')
-            assert.equal(await inPage(app, 'window.__esc'), before, 'that Esc was the window\'s')
+            await S.sleep(500)
+            assert.equal((await views(app)).full, true, 'a tap of Esc does not leave')
+            assert.equal(await inPage(app, 'window.__esc'), before + 1, 'the page got its Esc')
+            // held 1 s, Esc leaves (as Chrome's "press and hold Esc")
+            await key(app, 'Escape', [], { type: 'down' })
+            await S.sleep(1150)
+            await key(app, 'Escape', ['isAutoRepeat'], { type: 'down' })
+            await key(app, 'Escape', [], { type: 'up' })
+            assert.ok(await S.waitFor(async () => !(await views(app)).full), 'a held Esc leaves')
+            // at the revealed bar, and from the toolbar, Esc leaves
+            await fullAway()
+            await reveal()
+            await key(app, 'Escape')
+            assert.ok(await S.waitFor(async () => !(await views(app)).full), 'Esc at the revealed bar leaves')
+            await fullAway()
+            await reveal()
+            await key(app, 'Escape', [], { to: 'bar' })
+            assert.ok(await S.waitFor(async () => !(await views(app)).full), 'Esc in the toolbar leaves')
+            // the live desk keeps its Esc with this setting too, from the page and from the toolbar
             await openTab(bar, '/light/', 'Light')
-            await key(app, 'F11')
-            assert.ok(await S.waitFor(async () => (await views(app)).full), 'the live desk in full screen')
+            await fullAway()
             const desk = await inPage(app, 'window.__esc')
             await key(app, 'Escape')
             await S.sleep(500)
-            assert.equal((await views(app)).full, true, 'the live desk keeps its Esc with this setting too')
+            assert.equal((await views(app)).full, true, 'the live desk keeps its Esc')
             assert.equal(await inPage(app, 'window.__esc'), desk + 1, 'the desk got its Esc')
+            await reveal()
+            await key(app, 'Escape', [], { to: 'bar' })
+            await S.sleep(500)
+            assert.equal((await views(app)).full, true, 'the live desk: Esc in the toolbar does not leave')
             await S.closeApp(app)
         })
 

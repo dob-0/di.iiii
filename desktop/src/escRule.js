@@ -42,4 +42,11 @@ const escLeavesFullScreen = ({ appFull, show, htmlFull, live, revealed, heldMs =
     return heldMs >= ESC_HOLD_MS
 }
 
-module.exports = { ESC_TAP_LEAVES_FULL_SCREEN, ESC_HOLD_MS, createEscTracker, escLeavesFullScreen }
+// Esc pressed in the toolbar, when it had nothing of its own to close (its
+// list, its address edit, the corner question): the bar is in view, so it
+// counts as revealed, and it is a tap. The same never-list holds: the live
+// desk, the page's own full screen, show mode (review, 2026-12-06).
+const toolbarEscLeavesFullScreen = ({ appFull, show, htmlFull, live, tapLeaves = ESC_TAP_LEAVES_FULL_SCREEN }) =>
+    escLeavesFullScreen({ appFull, show, htmlFull, live, revealed: true, heldMs: 0, tapLeaves })
+
+module.exports = { ESC_TAP_LEAVES_FULL_SCREEN, ESC_HOLD_MS, createEscTracker, escLeavesFullScreen, toolbarEscLeavesFullScreen }
