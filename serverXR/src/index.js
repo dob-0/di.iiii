@@ -64,6 +64,7 @@ const {
 const { registerProjectRoutes } = require('./routes/projectRoutes')
 const { moveProjectBetweenSpaces } = require('./projectMove')
 const { registerSpaceRoutes } = require('./routes/spaceRoutes')
+const { registerFileRoutes } = require('./routes/fileRoutes')
 const { createSpaceIdParam } = require('./routes/spaceIdParam')
 const { createKeyedLock } = require('./asyncLock')
 const { createSessionDbSync } = require('./sessionDbSync')
@@ -2655,6 +2656,16 @@ router.get('/api/spaces/:spaceId/assets', async (req, res, next) => {
   } catch (error) { return next(error) }
 })
 
+// The file record names every file of the space, like the list above: the
+// same people, the same answer (routes/fileRoutes.js).
+router.get('/api/spaces/:spaceId/files', async (req, res, next) => {
+  try {
+    if (await mayListSpaceAssets(req)) return next()
+    const state = req.authState || {}
+    return res.status(state.authenticated ? 403 : 401).json({ error: 'Only the people who work in this space can list its files.' })
+  } catch (error) { return next(error) }
+})
+
 // A space on its own domain — docs/architecture/SPEC_space_own_domain.md.
 // The service is built once and shared with the sweep at startup.
 const domainProvider = chooseDomainProvider(config.customDomains)
@@ -2775,6 +2786,17 @@ const { replaceSceneAndBroadcast, restoreSnapshotAndBroadcast } = registerSpaceR
   bundleUpload,
   writeJson,
   approvalGate
+})
+
+// The Files view's record of which stored bytes each file name is, newest first
+// (routes/fileRoutes.js, fileRecord.js). Saves never overwrite: they add.
+registerFileRoutes(router, {
+  ensureSpaceWritable,
+  getSpacePaths,
+  isValidAssetId,
+  normalizeSpaceId,
+  readJson,
+  writeJson
 })
 
 // Browser tabs on two machines that share a space (serverXR/src/machines):
