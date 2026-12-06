@@ -179,7 +179,8 @@
     padding: var(--di-space-3) var(--di-space-4);
     border-bottom: 1px solid var(--fe-line);
 }
-.fe-tools .fe-input { flex: 1 1 180px; min-width: 0; }
+.fe-tools .fe-input { flex: 1 1 140px; min-width: 0; }
+.fe-tools .fe-select { flex: 0 0 auto; }
 .fe-list { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .fe-list th {
     position: sticky;
@@ -225,6 +226,7 @@
 .fe-player { display: flex; flex-direction: column; gap: var(--di-space-3); }
 .fe-player-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: var(--di-space-2) 0; border-top: 1px solid var(--fe-line); border-bottom: 1px solid var(--fe-line); }
 .fe-player-time { color: var(--fe-sub); white-space: nowrap; }
+.fe-player-bar .fe-seek { order: -1; flex: 1 0 100%; }
 .fe-seek { flex: 1 1 160px; min-width: 120px; height: 24px; margin: 0; background: transparent; appearance: none; -webkit-appearance: none; cursor: pointer; }
 .fe-seek:disabled { cursor: default; opacity: 0.38; }
 .fe-seek::-webkit-slider-runnable-track { height: 1px; background: var(--fe-line-strong); border-radius: 0; }
@@ -261,7 +263,8 @@ video.fe-media { width: 100%; }
 .fe-report hr { border: 0; border-top: 1px solid var(--fe-line); }
 .fe-report img { max-width: 100%; }
 .fe-report-table { overflow-x: auto; margin: 1em 0; }
-.fe-report table { border-collapse: collapse; font-size: var(--di-text-3); }
+.fe-report table { border-collapse: collapse; font-size: var(--di-text-3); display: block; max-width: 100%; overflow-x: auto; }
+.fe-report th, .fe-report td { overflow-wrap: normal; word-break: normal; }
 .fe-report th, .fe-report td { padding: 5px 10px; border: 1px solid var(--fe-line); text-align: left; vertical-align: top; }
 .fe-report th { font-family: var(--di-mono); font-size: var(--di-text-1); font-weight: 400; letter-spacing: 0.14em; text-transform: uppercase; color: var(--fe-dim); }
 
@@ -286,7 +289,7 @@ video.fe-media { width: 100%; }
 .fe-message { padding: var(--di-space-2) var(--di-space-4); border-bottom: 1px solid var(--fe-line); }
 
 .fe-work { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-.fe-work--history { grid-template-columns: minmax(0, 1fr) 300px; }
+.fe-work--history { grid-template-columns: minmax(0, 1fr) 340px; }
 .fe-pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 /* the editor stays mounted while an old version is viewed (FileEditor.jsx) */
 .fe-slot { display: contents; }
@@ -369,7 +372,11 @@ video.fe-media { width: 100%; }
 
 /* history */
 .fe-history { min-width: 0; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--fe-line); }
-.fe-version { display: flex; flex-direction: column; gap: 6px; padding: var(--di-space-3) var(--di-space-4); border-bottom: 1px solid var(--fe-line); }
+.fe-version { display: flex; flex-direction: column; gap: 4px; padding: var(--di-space-2) var(--di-space-4); border-bottom: 1px solid var(--fe-line); }
+/* one row: when · size, then View and Restore — more versions in sight */
+.fe-version-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fe-version-row .fe-fact { margin-right: auto; white-space: nowrap; }
+.fe-btn--small { min-height: 28px; padding: 0 8px; letter-spacing: 0.1em; }
 .fe-version[aria-current='true'] { box-shadow: inset 2px 0 0 var(--di-cyan); }
 .fe-version .fe-eyebrow--live { color: var(--di-cyan); }
 .fe-viewing { padding: var(--di-space-2) var(--di-space-4); border-bottom: 1px solid var(--fe-line); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -427,4 +434,14 @@ video.fe-media { width: 100%; }
 }
 @container (max-width: 380px) {
     .fe-list .fe-c-size { display: none; }
+}
+
+/* A window narrower than a monitor (his di app beside the chat, 862 px, 2026-12-07): the kinds move
+   into the select above the list, and the list and the preview share the width (the preview a little
+   more: a report or a picture needs it more than a name needs room). */
+@media (min-width: 761px) and (max-width: 1180px) {
+    .fe-col--kinds { display: none; }
+    .fe-kind-select { display: block; flex: 0 0 auto; }
+    .fe-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+    .fe-main:not(.fe-main--preview) { grid-template-columns: minmax(0, 1fr); }
 }

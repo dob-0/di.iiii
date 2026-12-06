@@ -230,7 +230,7 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
                 {statusLine.text ? <span className={`fe-status${statusLine.tone ? ` fe-status--${statusLine.tone}` : ''}`} role="status">{statusLine.text}</span> : null}
                 {/* Save first: on a phone the tools take the second row, Save first */}
                 <div className="fe-bar-tools">
-                    <button type="button" className={`fe-btn fe-btn--save${dirty ? ' fe-btn--live' : ''}`} onClick={() => save()} disabled={busy || readOnly || load.status !== 'ready'}>{busy ? 'Saving' : 'Save'}</button>
+                    <button type="button" className={`fe-btn fe-btn--save${dirty ? ' fe-btn--live' : ''}`} onClick={() => save()} disabled={busy || readOnly || load.status !== 'ready' || Boolean(viewing)}>{busy ? 'Saving' : 'Save'}</button>
                     <button type="button" className="fe-btn" onClick={() => editorRef.current?.undo()} disabled={load.status !== 'ready' || readOnly || Boolean(viewing)}>Undo</button>
                     <button type="button" className="fe-btn" onClick={() => editorRef.current?.redo()} disabled={load.status !== 'ready' || readOnly || Boolean(viewing)}>Redo</button>
                     <button type="button" className="fe-btn" aria-pressed={historyOpen} onClick={() => setHistoryOpen((o) => !o)}>History · {versions.length}</button>
@@ -285,13 +285,13 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
                             {versions.map((version, i) => (
                                 // one entry is the open one (the newest with these bytes); an older entry
                                 // with the same bytes says so and has nothing to restore
-                                <div key={`${version.assetId}-${i}`} className="fe-version" aria-current={i === openIndex}>
-                                    <span className={`fe-eyebrow${i === openIndex ? ' fe-eyebrow--live' : ''}`}>{i === openIndex ? 'Open now' : version.assetId === base ? `Version ${versions.length - i} · same as open` : i === 0 ? 'Newest' : `Version ${versions.length - i}`}</span>
-                                    <span className="fe-fact">{formatWhen(version.savedAt)} · {formatSize(version.size)}</span>
+                                <div key={`${version.assetId}-${i}`} className="fe-version" aria-current={viewing ? viewing.version === version : i === openIndex}>
+                                    <span className={`fe-eyebrow${i === openIndex ? ' fe-eyebrow--live' : ''}`}>{i === openIndex ? 'Open now' : i === 0 ? 'Newest' : `Version ${versions.length - i}`}{` · ${formatSize(version.size)}`}{i !== openIndex && version.assetId === base ? ' · same as open' : ''}{viewing?.version === version ? ' · viewing' : ''}</span>
                                     {version.by ? <span className="fe-note">{version.by}</span> : null}
-                                    <div className="fe-actions">
-                                        <button type="button" className="fe-btn" onClick={() => view(version)}>View</button>
-                                        {version.assetId !== base ? <button type="button" className="fe-btn" onClick={() => restore(version)} disabled={busy}>Restore</button> : null}
+                                    <div className="fe-version-row">
+                                        <span className="fe-fact">{formatWhen(version.savedAt)}</span>
+                                        <button type="button" className="fe-btn fe-btn--small" onClick={() => view(version)}>View</button>
+                                        {version.assetId !== base ? <button type="button" className="fe-btn fe-btn--small" onClick={() => restore(version)} disabled={busy}>Restore</button> : null}
                                     </div>
                                 </div>
                             ))}

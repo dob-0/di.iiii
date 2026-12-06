@@ -208,6 +208,9 @@ describe('FilesSurface — editors', () => {
         fireEvent.click(screen.getByRole('button', { name: /History · 1/ }))
         fireEvent.click(within(screen.getByRole('complementary', { name: 'History' })).getByRole('button', { name: 'View' }))
         await screen.findByTestId('version-table')
+        // the page is read only while an old version is shown: Save waits, the viewed card says so
+        expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(true)
+        expect(within(screen.getByRole('complementary', { name: 'History' })).getByText(/· viewing$/)).toBeTruthy()
         fireEvent.click(screen.getByRole('button', { name: '← Files' }))
         expect(await screen.findByText('Leave without saving?')).toBeTruthy()
     })
@@ -224,7 +227,7 @@ describe('FilesSurface — editors', () => {
         expect(await screen.findByRole('alert')).toBeTruthy()
         expect(await screen.findByRole('button', { name: /History · 2/ })).toBeTruthy()
         const history = screen.getByRole('complementary', { name: 'History' })
-        expect(within(history).getByText('Newest')).toBeTruthy()
+        expect(within(history).getByText(/^Newest( ·|$)/)).toBeTruthy()
         // the editor keeps the text; a save on top is deliberate
         expect(within(grid).getByLabelText('Row 1, column 2').value).toBe('4')
         api.saveFileText.mockResolvedValueOnce({ saved: true, file: { name: 'counts.tsv', versions: [{ assetId: 'c1', savedAt: 9500, size: 41 }, { assetId: 'b9', savedAt: 9000, size: 44 }, { assetId: 'a2', savedAt: 2000, size: 40 }] } })
@@ -313,7 +316,7 @@ describe('FilesSurface — editors', () => {
         await screen.findByTestId('report-page')
         fireEvent.click(screen.getByRole('button', { name: /History · 2/ }))
         const history = screen.getByRole('complementary', { name: 'History' })
-        expect(within(history).getByText('Open now')).toBeTruthy()
+        expect(within(history).getByText(/^Open now( ·|$)/)).toBeTruthy()
         fireEvent.click(within(history).getAllByRole('button', { name: 'View' })[1])
         // an old report reads as its page
         expect((await screen.findByTestId('version-report')).querySelector('h1').textContent).toBe('Old notes')
