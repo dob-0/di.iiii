@@ -38,6 +38,41 @@ function useRect(ref, active) {
     return rect
 }
 
+// An element that shows only part of its words (a hidden one measures 0 wide).
+const elided = (el) => Boolean(el) && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1
+
+/**
+ * The light gives way first (round 7g of #1430). A long light ("MACHINE D NOT
+ * ANSWERING · 21 S") on a full bar cut the place names (di.iiii · space ·
+ * project) and itself. Before each paint the bar is tried with the full words:
+ * if they, or any place name, would be cut, the light says its short form
+ * ("1 NOT ANSWERING · 21 S"), which still says what is wrong; the full words
+ * stay in its tooltip, its accessible name and its panel. Tried again whenever
+ * the bar, a place name or the words change, so it goes back to the full words
+ * as soon as they fit.
+ */
+function useGiveWay(chipRef, text, short) {
+    const [compact, setCompact] = useState(false)
+    useLayoutEffect(() => {
+        const chip = chipRef.current
+        const bar = chip?.closest?.('.sbar')
+        if (!chip || !bar || !short || short === text) { setCompact(false); return undefined }
+        const fit = () => {
+            chip.classList.remove('slight--compact')
+            const cut = elided(chip.querySelector('.slight-text--long')) || [...bar.querySelectorAll('.sbar-where')].some(elided)
+            chip.classList.toggle('slight--compact', cut)
+            setCompact(cut)
+        }
+        fit()
+        if (typeof ResizeObserver !== 'function') return undefined
+        const observer = new ResizeObserver(fit)
+        observer.observe(bar)
+        bar.querySelectorAll('.sbar-where').forEach((el) => observer.observe(el))
+        return () => observer.disconnect()
+    }, [chipRef, text, short])
+    return compact
+}
+
 export default function SyncLight({ space, onShown = () => {} }) {
     const [open, setOpen] = useState(false)
     const [view, setView] = useState('panel')
@@ -48,6 +83,8 @@ export default function SyncLight({ space, onShown = () => {} }) {
     const { status, now, refresh } = useSyncStatus(space, { fast: open && view === CODE_VIEW })
     const light = syncLight(status, now)
     const rect = useRect(chipRef, open && Boolean(light))
+    const compact = useGiveWay(chipRef, light?.text, light?.short)
+    const short = light?.short && light.short !== light.text ? light.short : null
 
     const shown = Boolean(light)
     useEffect(() => { onShown(shown) }, [shown, onShown])
@@ -87,16 +124,17 @@ export default function SyncLight({ space, onShown = () => {} }) {
             <button
                 type="button"
                 ref={chipRef}
-                className={`slight slight--${light.tone}`}
+                className={`slight slight--${light.tone}${short && compact ? ' slight--compact' : ''}`}
                 aria-haspopup="dialog"
                 aria-expanded={open}
+                aria-label={light.text}
                 title={light.text}
                 data-sync-state={light.state}
                 onClick={() => { setOpen((was) => !was); setView('panel'); setConfirmStop(false) }}
             >
                 <span className="slight-lamp" aria-hidden="true" />
-                <span className={`slight-text${light.short ? ' slight-text--long' : ''}`}>{light.text}</span>
-                {light.short ? <span className="slight-text slight-text--short" aria-hidden="true">{light.short}</span> : null}
+                <span className="slight-text slight-text--long">{light.text}</span>
+                {short ? <span className="slight-text slight-text--short" aria-hidden="true">{short}</span> : null}
             </button>
             {open && rect && typeof document !== 'undefined' && createPortal(
                 <div

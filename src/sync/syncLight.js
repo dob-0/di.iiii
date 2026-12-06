@@ -60,7 +60,13 @@ export const formatLatency = (ms) => {
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
 /**
- * @typedef {{tone: 'ok'|'warn', text: string, state: string}} Light
+ * Every light has a `short` form too (round 7g of #1430): what the bar says when
+ * the full words, or the place names beside them, would be cut (SyncLight.jsx
+ * tries the full words first). It drops the machine's name, never what is
+ * wrong: "1 NOT ANSWERING · 21 S", "2 FILES COMING". The full words stay in
+ * the light's tooltip and its panel.
+ *
+ * @typedef {{tone: 'ok'|'warn', text: string, short: string, state: string}} Light
  * @returns {Light|null}  null: this install neither follows nor is followed — no light at all
  */
 export const syncLight = (status, now) => {
@@ -78,37 +84,38 @@ const followerLight = (follows, now) => {
     const files = follows.files || {}
 
     if (follows.hostRefused) {
-        return { tone: 'warn', state: 'refused', text: `${name} REFUSED THIS MACHINE` }
+        return { tone: 'warn', state: 'refused', text: `${name} REFUSED THIS MACHINE`, short: 'REFUSED THIS MACHINE' }
     }
     const silentFor = Number.isFinite(follows.lastAnswerAt) ? now - follows.lastAnswerAt : null
     if (follows.hostAnswering === false || (silentFor !== null && silentFor > STALE_MS)) {
         return {
             tone: 'warn',
             state: 'silent',
-            text: silentFor === null ? `${name} NOT ANSWERING` : `${name} NOT ANSWERING · ${formatSince(silentFor)}`
+            text: silentFor === null ? `${name} NOT ANSWERING` : `${name} NOT ANSWERING · ${formatSince(silentFor)}`,
+            short: silentFor === null ? 'HOST NOT ANSWERING' : `HOST NOT ANSWERING · ${formatSince(silentFor)}`
         }
     }
     if (follows.hostAnswering === null || follows.status === 'starting') {
-        return { tone: 'warn', state: 'connecting', text: `CONNECTING · ${name}` }
+        return { tone: 'warn', state: 'connecting', text: `CONNECTING · ${name}`, short: 'CONNECTING' }
     }
     if ((files.failed || 0) > 0) {
-        return { tone: 'warn', state: 'files-failed', text: `${plural(files.failed, 'FILE', 'FILES')} FAILED · ${name}` }
+        return { tone: 'warn', state: 'files-failed', text: `${plural(files.failed, 'FILE', 'FILES')} FAILED · ${name}`, short: `${plural(files.failed, 'FILE', 'FILES')} FAILED` }
     }
     if ((files.pending || 0) > 0) {
-        return { tone: 'warn', state: 'files-coming', text: `SYNCING · ${name} · ${plural(files.pending, 'FILE', 'FILES')} COMING` }
+        return { tone: 'warn', state: 'files-coming', text: `SYNCING · ${name} · ${plural(files.pending, 'FILE', 'FILES')} COMING`, short: `${plural(files.pending, 'FILE', 'FILES')} COMING` }
     }
     if (follows.status === 'catching up') {
-        return { tone: 'warn', state: 'catching-up', text: `SYNCING · ${name}` }
+        return { tone: 'warn', state: 'catching-up', text: `SYNCING · ${name}`, short: 'SYNCING' }
     }
     if (follows.lastError) {
-        return { tone: 'warn', state: 'attention', text: `${name} · NEEDS A LOOK` }
+        return { tone: 'warn', state: 'attention', text: `${name} · NEEDS A LOOK`, short: 'NEEDS A LOOK' }
     }
     if (follows.status !== 'following') {
-        return { tone: 'warn', state: 'waiting', text: `WAITING · ${name}` }
+        return { tone: 'warn', state: 'waiting', text: `WAITING · ${name}`, short: 'WAITING' }
     }
     // The one place the word is said.
     const speed = formatLatency(follows.latencyMs)
-    return { tone: 'ok', state: 'synced', text: speed ? `SYNCED · ${name} · ${speed}` : `SYNCED · ${name}` }
+    return { tone: 'ok', state: 'synced', text: speed ? `SYNCED · ${name} · ${speed}` : `SYNCED · ${name}`, short: speed ? `SYNCED · ${speed}` : 'SYNCED' }
 }
 
 // The host cannot know whether a follower still has files coming, or whether a
@@ -120,20 +127,20 @@ const hostLight = (followers, now) => {
         .filter((one) => one.silentFor > FOLLOWER_STALE_MS)
         .sort((a, b) => b.silentFor - a.silentFor)
     if (silent.length === 1) {
-        return { tone: 'warn', state: 'silent', text: `${displayName(silent[0].name)} NOT ANSWERING · ${formatSince(silent[0].silentFor)}` }
+        return { tone: 'warn', state: 'silent', text: `${displayName(silent[0].name)} NOT ANSWERING · ${formatSince(silent[0].silentFor)}`, short: `1 NOT ANSWERING · ${formatSince(silent[0].silentFor)}` }
     }
     if (silent.length > 1) {
-        return { tone: 'warn', state: 'silent', text: `${plural(silent.length, 'MACHINE', 'MACHINES')} NOT ANSWERING` }
+        return { tone: 'warn', state: 'silent', text: `${plural(silent.length, 'MACHINE', 'MACHINES')} NOT ANSWERING`, short: `${silent.length} NOT ANSWERING` }
     }
     const who = followers.length === 1 ? displayName(followers[0].name) : plural(followers.length, 'MACHINE', 'MACHINES')
     // LIVE first, then +: the machines linked to this one (followers), never
     // this one, with their noun; so beside the installation's count of every
     // machine on the canvas ("3 machines") it reads as this one + 2 (round 7b
     // of #1430, review #4 S5: "SHARED WITH 2" had no noun, dropped LIVE and
-    // read as a contradiction of "3 machines"). One wording on every width
-    // (`short` as `text`: 18 characters, shorter than the old long one).
+    // read as a contradiction of "3 machines"). The short form, when the bar
+    // is too full (round 7g), keeps LIVE, the + and the noun: "LIVE · +1 MACHINE".
     const words = `LIVE · +${who}`
-    return { tone: 'ok', state: 'shared', text: words, short: words }
+    return { tone: 'ok', state: 'shared', text: words, short: `LIVE · +${plural(followers.length, 'MACHINE', 'MACHINES')}` }
 }
 
 /** Clashes (host's version kept) that happened on the viewer's calendar day of `now`. */

@@ -242,10 +242,9 @@
     font-weight: 500;
 }
 
-/* A laptop-wide bar says the short words (the button's title keeps them all),
-   so the space and project names are not cut (round 6 of #1430). */
+/* The light gives way first (round 7g of #1430): when its full words, or any
+   place name beside it, would be cut, SyncLight.jsx sets slight--compact and it
+   says its short form; the button's title and name keep the full words. */
 .slight-text--short { display: none; }
-@media (min-width: 721px) and (max-width: 1440px) {
-    .slight-text--long { display: none; }
-    .slight-text--short { display: inline; }
-}
+.slight--compact .slight-text--long { display: none; }
+.slight--compact .slight-text--short { display: inline; }

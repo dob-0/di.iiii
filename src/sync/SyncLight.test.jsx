@@ -47,7 +47,7 @@ describe('the sync light in the bar', () => {
         const shown = vi.fn()
         render(<SyncLight space="moxir" onShown={shown} />)
         const chip = document.querySelector('.slight')
-        expect(chip.textContent).toBe('SYNCED · SHOW-LAPTOP · 0.1 S')
+        expect(chip.querySelector('.slight-text--long').textContent).toBe('SYNCED · SHOW-LAPTOP · 0.1 S')
         expect(chip.className).toContain('slight--ok')
         expect(shown).toHaveBeenLastCalledWith(true)
     })
@@ -55,7 +55,7 @@ describe('the sync light in the bar', () => {
     it('never says synced while a file is still coming', () => {
         show(status({}, { pending: 2 }))
         render(<SyncLight space="moxir" />)
-        const text = document.querySelector('.slight').textContent
+        const text = document.querySelector('.slight-text--long').textContent
         expect(text).toBe('SYNCING · SHOW-LAPTOP · 2 FILES COMING')
         expect(text).not.toMatch(/SYNCED/)
         expect(document.querySelector('.slight').className).toContain('slight--warn')
@@ -64,7 +64,7 @@ describe('the sync light in the bar', () => {
     it('says SHOW-LAPTOP NOT ANSWERING · 2 MIN, and the panel says nothing is lost', () => {
         show(status({ hostAnswering: false, status: 'waiting', lastAnswerAt: NOW - 120_000 }))
         render(<SyncLight space="moxir" />)
-        expect(document.querySelector('.slight').textContent).toBe('SHOW-LAPTOP NOT ANSWERING · 2 MIN')
+        expect(document.querySelector('.slight-text--long').textContent).toBe('SHOW-LAPTOP NOT ANSWERING · 2 MIN')
         fireEvent.click(document.querySelector('.slight'))
         expect(document.querySelector('.spanel').textContent).toContain('Edits made here wait and cross when show-laptop is back. Nothing is lost; nothing needs doing.')
     })
@@ -155,5 +155,55 @@ describe('the sync light in the bar', () => {
         render(<SurfaceBar space="moxir" />)
         expect(document.querySelector('.slight')).toBeNull()
         expect(document.querySelector('.sbar').className).not.toContain('sbar--sync')
+    })
+})
+
+// The light gives way first (round 7g of #1430): jsdom has no layout, so the
+// widths are set here as a full bar would have them. A place name is cut while
+// the light shows its full words, and whole once it shows the short form.
+describe('the light gives way before the place names', () => {
+    const hosted = (followers) => ({ spaceId: 'moxir', now: NOW, follows: null, followers, code: null })
+    const silentD = () => hosted([{ machineId: 'd', name: 'Machine D', seenAt: NOW - 21_000 }, { machineId: 'b', name: 'Machine B', seenAt: NOW }])
+    const widths = (full) => {
+        const sw = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth')
+        const cw = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
+        const compact = (el) => Boolean(el.closest('.sbar')?.querySelector('.slight--compact'))
+        Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get() { return 100 } })
+        Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, get() {
+            if (this.classList.contains('sbar-where')) return full || compact(this) ? 100 : 160
+            return 100
+        } })
+        return () => {
+            if (sw) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', sw); else delete HTMLElement.prototype.scrollWidth
+            if (cw) Object.defineProperty(HTMLElement.prototype, 'clientWidth', cw); else delete HTMLElement.prototype.clientWidth
+        }
+    }
+    const bar = () => render(
+        <nav className="sbar"><a className="sbar-where" href="/x">Install Check</a><a className="sbar-where" href="/y">Installation</a><SyncLight space="moxir" /></nav>
+    )
+
+    it('says 1 NOT ANSWERING · 21 S when the full words would cut a place name; the full words stay its title and name', () => {
+        show(silentD())
+        const undo = widths(false)
+        try {
+            bar()
+            const chip = document.querySelector('.slight')
+            expect(chip.className).toContain('slight--compact')
+            expect(chip.querySelector('.slight-text--short').textContent).toBe('1 NOT ANSWERING · 21 S')
+            expect(chip.getAttribute('title')).toBe('MACHINE D NOT ANSWERING · 21 S')
+            expect(chip.getAttribute('aria-label')).toBe('MACHINE D NOT ANSWERING · 21 S')
+            for (const el of document.querySelectorAll('.sbar-where')) expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth)
+        } finally { undo() }
+    })
+
+    it('keeps the full words while everything fits', () => {
+        show(silentD())
+        const undo = widths(true)
+        try {
+            bar()
+            const chip = document.querySelector('.slight')
+            expect(chip.className).not.toContain('slight--compact')
+            expect(chip.querySelector('.slight-text--long').textContent).toBe('MACHINE D NOT ANSWERING · 21 S')
+        } finally { undo() }
     })
 })

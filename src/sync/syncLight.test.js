@@ -16,12 +16,12 @@ const live = (over = {}, files = {}) => ({
 
 describe('the words of the light (the owner-approved sketch)', () => {
     it('SYNCED · SHOW-LAPTOP · 0.1 S when the host answers and nothing is waiting', () => {
-        expect(syncLight(live(), NOW)).toEqual({ tone: 'ok', state: 'synced', text: 'SYNCED · SHOW-LAPTOP · 0.1 S' })
+        expect(syncLight(live(), NOW)).toEqual({ tone: 'ok', state: 'synced', text: 'SYNCED · SHOW-LAPTOP · 0.1 S', short: 'SYNCED · 0.1 S' })
     })
 
     it('SHOW-LAPTOP NOT ANSWERING · 2 MIN when the host went silent two minutes ago', () => {
         const status = live({ hostAnswering: false, status: 'waiting', lastAnswerAt: NOW - 120_000 })
-        expect(syncLight(status, NOW)).toEqual({ tone: 'warn', state: 'silent', text: 'SHOW-LAPTOP NOT ANSWERING · 2 MIN' })
+        expect(syncLight(status, NOW)).toEqual({ tone: 'warn', state: 'silent', text: 'SHOW-LAPTOP NOT ANSWERING · 2 MIN', short: 'HOST NOT ANSWERING · 2 MIN' })
     })
 
     it('counts seconds, minutes, hours and days in the light’s own units', () => {
@@ -115,7 +115,7 @@ describe('the host’s light — it cannot know about files or clashes, so it ne
     const hosted = (followers) => ({ follows: null, followers })
 
     it('LIVE · +NAME (or +2 MACHINES) while followers call in: the noun stays, on every width', () => {
-        expect(syncLight(hosted([{ machineId: 'm', name: 'team-laptop', seenAt: NOW - 3000 }]), NOW)).toEqual({ tone: 'ok', state: 'shared', text: 'LIVE · +TEAM-LAPTOP', short: 'LIVE · +TEAM-LAPTOP' })
+        expect(syncLight(hosted([{ machineId: 'm', name: 'team-laptop', seenAt: NOW - 3000 }]), NOW)).toEqual({ tone: 'ok', state: 'shared', text: 'LIVE · +TEAM-LAPTOP', short: 'LIVE · +1 MACHINE' })
         const two = syncLight(hosted([{ machineId: 'a', name: 'team-laptop', seenAt: NOW }, { machineId: 'b', name: 'win', seenAt: NOW }]), NOW)
         expect(two.text).toBe('LIVE · +2 MACHINES')
         // the laptop-wide bar says the same words (review #4 of #1430, S5: "SHARED WITH 2" had no noun)
@@ -124,7 +124,7 @@ describe('the host’s light — it cannot know about files or clashes, so it ne
 
     it('NAME NOT ANSWERING · 2 MIN once a follower has not called in for longer than it ever waits', () => {
         const light = syncLight(hosted([{ machineId: 'm', name: 'team-laptop', seenAt: NOW - 120_000 }]), NOW)
-        expect(light).toEqual({ tone: 'warn', state: 'silent', text: 'TEAM-LAPTOP NOT ANSWERING · 2 MIN' })
+        expect(light).toEqual({ tone: 'warn', state: 'silent', text: 'TEAM-LAPTOP NOT ANSWERING · 2 MIN', short: '1 NOT ANSWERING · 2 MIN' })
         expect(syncLight(hosted([{ machineId: 'm', name: 'team-laptop', seenAt: NOW - FOLLOWER_STALE_MS + 1 }]), NOW).tone).toBe('ok')
         expect(syncLight(hosted([
             { machineId: 'a', name: 'team-laptop', seenAt: NOW - 90_000 }, { machineId: 'b', name: 'win', seenAt: NOW - 60_000 }
@@ -181,5 +181,47 @@ describe('the panel under the light (the sketch’s rows and words)', () => {
             ['win — follows this space', 'not answering · seen 5 min ago']
         ])
         expect(panel.canStopFollowing).toBe(false)
+    })
+})
+
+describe('the short form: what the light says when the bar is too full (round 7g of #1430)', () => {
+    const hosted = (followers) => ({ follows: null, followers })
+    const long = 'machine d in the far back room of the hall'
+
+    it('1 NOT ANSWERING · 21 S: the name gives way, what is wrong and for how long stay', () => {
+        const light = syncLight(hosted([{ machineId: 'd', name: 'Machine D', seenAt: NOW - 21_000 }, { machineId: 'b', name: 'Machine B', seenAt: NOW }]), NOW)
+        expect(light.text).toBe('MACHINE D NOT ANSWERING · 21 S')
+        expect(light.short).toBe('1 NOT ANSWERING · 21 S')
+        expect(syncLight(hosted([{ machineId: 'd', name: long, seenAt: NOW - 21_000 }]), NOW).short).toBe('1 NOT ANSWERING · 21 S')
+        const two = syncLight(hosted([{ machineId: 'a', name: long, seenAt: NOW - 90_000 }, { machineId: 'b', name: 'win', seenAt: NOW - 60_000 }]), NOW)
+        expect(two.text).toBe('2 MACHINES NOT ANSWERING')
+        expect(two.short).toBe('2 NOT ANSWERING')
+    })
+
+    it('every state has a short form, no longer than the full words and never with the name in it', () => {
+        const states = [
+            live(), live({ hostRefused: true }), live({ hostAnswering: false, lastAnswerAt: NOW - 120_000 }), live({ hostAnswering: null }),
+            live({}, { failed: 2 }), live({}, { pending: 3 }), live({ status: 'catching up' }), live({ lastError: 'x' }), live({ status: 'paused' }),
+            live({ host: { name: long } }),
+            hosted([{ machineId: 'm', name: long, seenAt: NOW }]), hosted([{ machineId: 'a', name: long, seenAt: NOW }, { machineId: 'b', name: 'win', seenAt: NOW }])
+        ]
+        const shorts = states.map((one) => syncLight(one, NOW))
+        expect(shorts.map((l) => l.short)).toEqual([
+            'SYNCED · 0.1 S', 'REFUSED THIS MACHINE', 'HOST NOT ANSWERING · 2 MIN', 'CONNECTING',
+            '2 FILES FAILED', '3 FILES COMING', 'SYNCING', 'NEEDS A LOOK', 'WAITING',
+            'SYNCED · 0.1 S',
+            'LIVE · +1 MACHINE', 'LIVE · +2 MACHINES'
+        ])
+        for (const light of shorts) {
+            expect(light.short.length).toBeLessThanOrEqual(light.text.length)
+            expect(light.short).not.toMatch(/SHOW-LAPTOP|MACHINE D IN/)
+            expect(light.short.length).toBeLessThanOrEqual(26)
+        }
+    })
+
+    it('the short form says SYNCED only when the full words do', () => {
+        for (const one of [live({}, { pending: 1 }), live({}, { failed: 1 }), live({ hostAnswering: false }), live({ lastError: 'x' })]) {
+            expect(syncLight(one, NOW).short).not.toMatch(/SYNCED/)
+        }
     })
 })
