@@ -3,6 +3,7 @@ import { VISUAL_EYEBROW, VISUAL_STORED_ONLY, installationEyebrow, installationTi
 import { isTopType } from '../../project/tops/topOperators.js'
 import { LINE_STEP, buildWirePath, bundleWires, placeWireLabel, routeWire, sampleWire, twoLines } from '../utils/wireLabel.js'
 import { useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react'
+import { flushSync } from 'react-dom'
 import useDeleteConfirm from '../../hooks/useDeleteConfirm.jsx'
 import { createTapTracker } from '../utils/useDoubleTap.js'
 import { dragClamp, edgePanVelocity } from '../utils/dragClamp.js'
@@ -809,12 +810,19 @@ export default function RawGraphSurface({
     // the desktop column giving its width up.
     // The floating bar's height too: on a phone it grows a row when the sync
     // light comes, and an untouched view re-fits below it (review #3, B2).
+    // The bar grows AFTER the first fit when the sync light comes a beat later
+    // (six machines on a phone: fit at a one-row bar, the light ~300 ms after):
+    // its new height is rendered at once (flushSync in the observer, which runs
+    // before the browser paints) and the re-fit below is a layout effect, so no
+    // frame is ever painted with a card under the grown bar (round 7b of #1430,
+    // part 3b: the check measured in that frame, "card 24,64 ... bar 0-163").
     const [floatBarHeight, setFloatBarHeight] = useState(0)
     useEffect(() => {
         const bar = globalThis.document?.querySelector?.('.sbar--float')
         if (!bar || typeof ResizeObserver !== 'function') return undefined
-        const follow = () => setFloatBarHeight(Math.round(bar.getBoundingClientRect().height))
-        follow()
+        const height = () => Math.round(bar.getBoundingClientRect().height)
+        setFloatBarHeight(height())
+        const follow = () => { const next = height(); flushSync(() => setFloatBarHeight(next)) }
         const observer = new ResizeObserver(follow)
         observer.observe(bar)
         return () => observer.disconnect()
@@ -864,8 +872,9 @@ export default function RawGraphSurface({
     // about to occupy. Re-fit when the docked edges change, but ONLY while the
     // view is still exactly where that fit left it: once a person has panned or
     // zoomed, moving the graph under them is the yank the single-fit guard
-    // above exists to prevent.
-    useEffect(() => {
+    // above exists to prevent. A layout effect: the re-fit lands in the same
+    // frame as the inset change, before paint.
+    useLayoutEffect(() => {
         if (initialZoom !== null) return
         if (hasFitRef.current !== scopeKey) return
         if (lastFitInsetsRef.current === insetKey) return
