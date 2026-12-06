@@ -125,7 +125,7 @@ import { CARD_WIDTH, cardHeight, getCardBox } from '../utils/cardGeometry.js'
 import { settleCardStacks } from '../utils/cardStacks.js'
 import { placeNewCard } from '../utils/cardPlacement.js'
 import { pushBelowOpenFolds } from '../utils/foldPush.js'
-import { FLOW_MIN_GAP, FLOW_ROW_GAP, fitLayoutToWidth, flowColumns, flowInstallation, isFlowingCard, pinFlowOps } from '../utils/installationFlow.js'
+import { FLOW_MIN_GAP, FLOW_ROW_GAP, fitLayoutToWidth, flowColumns, flowInstallation, holdsSince, isFlowingCard, pinFlowOps } from '../utils/installationFlow.js'
 import { OPENING_PAD, OPENING_TEXT_FLOOR } from '../utils/openingView.js'
 import { isPaletteSummons, readChosenZen, resolveZenPreference, writeZenPreference, liftAutoZen, isAutoZen } from '../utils/zenMode.js'
 import {
@@ -612,6 +612,11 @@ export default function RawEditor({
     // The flow spreads over the canvas's own width (its free band: a docked or
     // settings column narrows it), not the window's (round 6 of #1430).
     const canvasWidth = graphViewport?.width > 0 ? graphViewport.width : viewportWidth
+    // The cards a person had placed when this canvas opened at this width: a
+    // card moved since keeps its old slot held (nothing jumps under the hand,
+    // here or on another screen); the next open or a resize closes the hole
+    // (installationFlow.js holdsSince, round 7b of #1430, part 2).
+    const flowOpenRef = useRef({ width: null, scope: undefined, holds: null })
     const graphFlow = useMemo(() => {
         const wired = new Map()
         for (const edge of document.edges || []) {
@@ -629,7 +634,11 @@ export default function RawEditor({
         // card to another slot round a person's card (round 7b of #1430).
         const closed = new Map(inScope.filter((node) => openCards.has(node.id))
             .map((node) => [node.id, foldThings(node, wired.get(node.id), { open: false, lookedAt })]))
+        if (flowOpenRef.current.width !== canvasWidth || flowOpenRef.current.scope !== currentScopeId) {
+            flowOpenRef.current = { width: canvasWidth, scope: currentScopeId, holds: holdsSince(inScope) }
+        }
         const measure = {
+            holds: flowOpenRef.current.holds,
             width: canvasWidth,
             heightOf: (card) => cardHeight(closed.get(card.id) || card, nodes),
             widthOf: (card) => getCardBox(card).width

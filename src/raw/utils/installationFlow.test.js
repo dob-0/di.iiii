@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SQUEEZE_MIN_GAP, fitLayoutToWidth, flowColumns, flowInstallation, pinFlowOps } from './installationFlow.js'
+import { SQUEEZE_MIN_GAP, fitLayoutToWidth, flowColumns, flowInstallation, holdsSince, pinFlowOps } from './installationFlow.js'
 import { applyProjectOps, invertProjectOps, normalizeProjectDocument } from '../../shared/projectSchema.js'
 
 const machine = (id, x, y, extra = {}) => ({ id, graphX: x, graphY: y, values: { autoPlaced: true }, ...extra })
@@ -121,6 +121,26 @@ describe('pinFlowOps: a card a person places is stored once, the same place on e
 // Round 7a of #1430 (B1): the desk's layout as the person left it (round 6
 // run: A and the network node at 0, B and its picture at 578, the visual at
 // 915, C at 1155 and the Kind card at 1175), opened on a laptop and a phone.
+describe('the slot a moved card leaves: held while the canvas is open, closed at the next open (round 7b of #1430, part 2)', () => {
+    it('after a move the hole stays (nothing jumps under the hand); reopened, the cards di placed close it; the moved card is unchanged', () => {
+        const stored = apply(six, pinFlowOps([{ type: 'updateNode', payload: { nodeId: 'b', patch: { graphX: 1250, graphY: 1400 } } }], flowingOf(six)))
+        const at = (cards) => Object.fromEntries(cards.map((card) => [card.id, [card.graphX, card.graphY]]))
+        // the canvas that was open during the move (opened on `six`): b's slot (618, 40) stays empty
+        const during = at(flowInstallation(stored, { width: 1536, ...box, holds: holdsSince(six) }))
+        expect(during).toEqual({ a: [40, 40], b: [1250, 1400], c: [1196, 40], d: [40, 440], e: [618, 440], f: [1196, 440] })
+        // the next open (or a resize): no empty slot in di's flow, in reading order
+        const reopened = flowInstallation(stored, { width: 1536, ...box, holds: holdsSince(stored) })
+        expect(at(reopened)).toEqual({ a: [40, 40], b: [1250, 1400], c: [618, 40], d: [1196, 40], e: [40, 440], f: [618, 440] })
+        // the moved card: the same object, its stored place and values untouched
+        const b = stored.find((card) => card.id === 'b')
+        expect(reopened.find((card) => card.id === 'b')).toBe(b)
+        expect(b.values).toEqual({ autoPlaced: false, flowFrom: { x: 490, y: 40 } })
+        // a laptop opened after the move: no hole there either
+        const laptop = at(flowInstallation(stored, { width: 1280, ...box, holds: holdsSince(stored) }))
+        expect(laptop.c).toEqual([490, 40])
+    })
+})
+
 describe('fitLayoutToWidth', () => {
     const placed = (id, x, y, w = 300, h = 250) => ({ id, graphX: x, graphY: y, w, h, values: { autoPlaced: false } })
     const desk = [placed('a', 0, 0), placed('found', 0, 520, 261, 97), placed('b', 578, 0), placed('picture', 578, 520, 201, 183), placed('effects', 915, 470, 201, 205), placed('c', 1155, 0), placed('kind', 1175, 460, 300, 163)]

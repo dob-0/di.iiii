@@ -11,6 +11,10 @@
 // fixed obstacle, and the slot it had in the flow stays held (values.flowFrom,
 // its place before the move), so moving one card moves no other card on any
 // screen unless it is dropped onto one (round 7b of #1430, review #4 S1).
+// The slot stays held only while a canvas stays open at its width: at the
+// next open or a resize the cards di placed close it up (`holds`, from
+// holdsSince), never during the move itself, so nothing jumps under the hand
+// (round 7b of #1430, part 2: the desk showed a hole between Machine A and B).
 export const FLOW_LEFT = 40
 export const FLOW_MIN_GAP = 150
 export const FLOW_ROW_GAP = 60
@@ -34,13 +38,26 @@ const heldSlot = (card) => {
 }
 
 /**
+ * Which moved cards still hold their old slot on one canvas: those a person
+ * placed AFTER it opened (or last changed width). A card already the person's
+ * at the open holds none, so the cards di placed close the hole it left.
+ * @param cardsAtOpen the cards as stored when the canvas opened at this width
+ * @returns `(card) => boolean`, flowInstallation's `holds`
+ */
+export const holdsSince = (cardsAtOpen) => {
+    const settled = new Set((cardsAtOpen || []).filter((card) => !card?.parentId && !isFlowingCard(card)).map((card) => card.id))
+    return (card) => !settled.has(card.id)
+}
+
+/**
  * @param cards    the cards of one scope as stored (`graphX`, `graphY`)
  * @param width    the canvas width in graph units at 100 %
  * @param heightOf `(card) => drawn height`; widthOf `(card) => drawn width`
  * @param every    flow every card, a person's too (fitLayoutToWidth's wrap)
+ * @param holds    `(card) => boolean`: does a moved card still hold its old slot (holdsSince); default yes
  * @returns the same cards; each one di placed in its slot, every other one where it is stored
  */
-export const flowInstallation = (cards, { width, heightOf, widthOf, left = FLOW_LEFT, minGap = FLOW_MIN_GAP, rowGap = FLOW_ROW_GAP, clear = FLOW_CLEAR, every = false } = {}) => {
+export const flowInstallation = (cards, { width, heightOf, widthOf, left = FLOW_LEFT, minGap = FLOW_MIN_GAP, rowGap = FLOW_ROW_GAP, clear = FLOW_CLEAR, every = false, holds = () => true } = {}) => {
     if (!(width > 0) || cards.length < 2) return cards
     const flows = every ? () => true : isFlowingCard
     if (!cards.some(flows)) return cards
@@ -49,7 +66,7 @@ export const flowInstallation = (cards, { width, heightOf, widthOf, left = FLOW_
     // flow keeps holding its old slot (drawn where it is stored, not there).
     const order = [
         ...cards.filter(flows).map((card) => ({ card, x: card.graphX ?? 0, y: card.graphY ?? 0 })),
-        ...fixed.filter(heldSlot).map((card) => ({ card, x: heldSlot(card).x, y: heldSlot(card).y, held: true }))
+        ...fixed.filter((card) => heldSlot(card) && holds(card)).map((card) => ({ card, x: heldSlot(card).x, y: heldSlot(card).y, held: true }))
     ].sort((a, b) => a.y - b.y || a.x - b.x)
     const cardWidth = Math.max(...order.map((entry) => widthOf(entry.card)))
     const { count, gap } = flowColumns(width, cardWidth, { left, minGap })
