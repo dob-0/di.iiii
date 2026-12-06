@@ -182,6 +182,34 @@ const fit = async (page) => {
 
 // Nothing cut, elided or past its edge: every card, every thing's label, every
 // top bar cell, measured in the page.
+// The cards wholly off the screen (a pan away): measureFit skips them, so they
+// are named here (review #5 of #1430, S1d).
+const offScreenCards = (page) => page.evaluate(() => {
+    const strip = document.querySelector('.raw-graph-foot-strip')
+    const foot = strip && getComputedStyle(strip).display !== 'none' ? strip.getBoundingClientRect().top : window.innerHeight
+    return [...document.querySelectorAll('.raw-graph-node-card')].filter((el) => {
+        const r = el.getBoundingClientRect()
+        return r.width && (r.right < 0 || r.bottom < 0 || r.left > window.innerWidth || r.top > foot)
+    }).map((el) => (el.querySelector('.raw-graph-node-label')?.textContent || '').trim())
+})
+// The wire status words held back (labelInView), named on every size; one is the
+// ONLY sign of its wire's state when the wire's line is on screen and its look
+// does not say the state: a live wire is solid, a gone one grey, every other
+// state (starting, failed, saved) the same dashed line (review #5 of #1430, S1e).
+const hiddenWireLabels = (page) => page.evaluate(() => {
+    const canvas = document.querySelector('.raw-graph-surface')?.getBoundingClientRect()
+    const strip = document.querySelector('.raw-graph-foot-strip')
+    const foot = Math.min(strip && getComputedStyle(strip).display !== 'none' ? strip.getBoundingClientRect().top : window.innerHeight, canvas?.bottom ?? window.innerHeight)
+    const top = Math.max(0, canvas?.top ?? 0)
+    return [...document.querySelectorAll('[data-wire-label-hidden="true"]')].map((line) => {
+        const r = line.getBoundingClientRect()
+        const onScreen = r.right > 0 && r.left < window.innerWidth && r.bottom > top && r.top < foot
+        const state = line.getAttribute('data-wire-state') || ''
+        const toldByLine = state === 'live' || line.getAttribute('stroke') === '#55555c'
+        const why = !onScreen ? 'its wire is off screen' : `the ${state === 'live' ? 'solid' : 'grey'} line says it`
+        return { says: line.getAttribute('data-wire-says') || state, only: onScreen && !toldByLine, why }
+    })
+})
 const measureFit = (page) => page.evaluate(() => {
     const vw = window.innerWidth
     // A phone's settings sheet covers the lower part: the canvas ends where it starts.
@@ -734,11 +762,19 @@ const run = async () => {
                     const foot = strip && getComputedStyle(strip).display !== 'none' ? strip.getBoundingClientRect().top : window.innerHeight
                     return r.width && r.top >= 0 && r.left >= 0 && r.right <= window.innerWidth && r.bottom <= foot
                 }).map((el) => (el.querySelector('.raw-graph-node-label')?.textContent || '').trim()))
+                const layoutFit = await shot.evaluate(() => document.querySelector('[data-layout-fit]')?.getAttribute('data-layout-fit') || 'unknown')
+                const offAtOpen = await offScreenCards(shot)
                 const file = path.join(SHOTS, `${size.name}.png`)
                 await shot.screenshot({ path: file })
                 const counts = await shot.evaluate(() => window.__fitCounts)
                 console.log(`shot ${size.name} ${size.width}x${size.height}@${size.scale}: cut, overlapping or past the edge: ${problems.length}${problems.length ? ` — ${problems.join('; ')}` : ''} (measured: smallest text ${counts.textPx} px "${counts.textWhat}", count "${counts.countText}", add "${counts.addText}", ${counts.shortened.length} shortened wire labels${counts.shortened.length ? ` ${counts.shortened.join(', ')}` : ''}, ${counts.cards} cards, ${counts.wiresUnder} wires under a card, ${counts.labels} wire labels vs ${counts.wires} wires, ${counts.newMarks} "new" marks, intro ${counts.intro ? 'shown' : 'hidden'})`)
-                console.log(`open ${size.name}: zoom ${Math.round(openZoom * 100)} %; whole in view: ${openCards.length} (${openCards.join(', ')}); cut by any edge: ${problems.filter((p) => / past the /.test(p)).length}; cut by the BOTTOM edge (phone only, a pan down away): ${bottomCut.length}${bottomCut.length ? ` — ${bottomCut.join('; ')}` : ''}; person-placed cards drawn ${await page.evaluate(() => document.querySelector('[data-layout-fit]')?.getAttribute('data-layout-fit') || 'unknown')}${await page.evaluate(() => /squeezed|wrapped/.test(document.querySelector('[data-layout-fit]')?.getAttribute('data-layout-fit') || '')) ? ' (NOT where stored: the screen holds them whole at 12 px only so)' : ''}`)
+                console.log(`open ${size.name}: zoom ${Math.round(openZoom * 100)} %; whole in view: ${openCards.length} (${openCards.join(', ')}); cut by any edge: ${problems.filter((p) => / past the /.test(p)).length}; cut by the BOTTOM edge (phone only, a pan down away): ${bottomCut.length}${bottomCut.length ? ` — ${bottomCut.join('; ')}` : ''}; person-placed cards drawn ${layoutFit}; wholly off screen at open: ${offAtOpen.length}${offAtOpen.length ? ` (${offAtOpen.join(', ')}: a pan away)` : ''}`)
+                // Read from the page it pictures, never another (review #5 of #1430, B2): a
+                // person's card drawn away from its stored place fails, on any size.
+                if (layoutFit !== 'as placed') shotFailures.push(`${size.name}: person-placed cards drawn ${layoutFit}`)
+                const hidden = await hiddenWireLabels(shot)
+                console.log(`labels ${size.name}: ${hidden.length} wire labels hidden${hidden.length ? `: ${hidden.map((h) => `${h.says} (${h.only ? 'ONLY sign of its state' : h.why})`).join('; ')}` : ''}`)
+                for (const h of hidden.filter((item) => item.only)) shotFailures.push(`${size.name}: wire status "${h.says}" hidden and the wire on screen says it no other way`)
                 console.log(`cards ${size.name}: ${counts.cardLine}`)
                 if (problems.length) shotFailures.push(`${size.name}: ${problems.length} fit problems`)
                 // Under 12 px only for the first open's frame-all on a desk or laptop (round 7b

@@ -2166,6 +2166,9 @@ export default function RawGraphSurface({
                                         data-wire-line={wire.id}
                                         // Every wire's own status, also one whose words its bundle says (round 6 of #1430).
                                         data-wire-state={wire.status?.state}
+                                        // Its status words are held back (labelInView): the check names
+                                        // it, and fails when the words are its state's only sign (review #5 of #1430, S1e).
+                                        data-wire-label-hidden={wire.status && wire.label && !labelInView(wire.label.box) ? 'true' : undefined}
                                         data-wire-says={wire.status ? `${wire.status.state}${wire.status.reason ? ` · ${wire.status.reason}` : ''}` : undefined}
                                         data-wire-from={wire.fromNodeId}
                                         data-wire-to={wire.toNodeId}
