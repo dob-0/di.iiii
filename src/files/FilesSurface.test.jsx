@@ -252,6 +252,26 @@ describe('FilesSurface — editors', () => {
         expect(api.saveFileText).toHaveBeenCalledTimes(1)
     })
 
+    it('a Restore clears a pending "Save mine on top" and its old message, whatever the restore answers', async () => {
+        const theirs = { assetId: 'b9', asset: { id: 'b9', name: 'counts.tsv', size: 44, createdAt: 9000 }, savedAt: 9000, size: 44 }
+        const fresh = FILES.map((f) => (f.name === 'counts.tsv' ? { ...f, assetId: 'b9', savedAt: 9000, versions: [theirs, ...f.versions] } : f))
+        api.loadSpaceFiles.mockResolvedValue({ files: fresh })
+        api.saveFileText.mockRejectedValueOnce(Object.assign(new Error('Someone saved'), { status: 409, data: { current: 'b9' } }))
+        api.restoreFileVersion.mockRejectedValueOnce(Object.assign(new Error('disk full'), { status: 500 }))
+        renderAt('?file=counts.tsv')
+        const grid = await screen.findByTestId('table-grid')
+        fireEvent.change(within(grid).getByLabelText('Row 1, column 2'), { target: { value: '4' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+        expect(await screen.findByRole('button', { name: 'Save mine on top of theirs' })).toBeTruthy()
+        const history = screen.getByRole('complementary', { name: 'History' })
+        fireEvent.click(within(history).getAllByRole('button', { name: 'Restore' })[0])
+        // the editor has unsaved text, so the restore asks first
+        const dialog = await screen.findByRole('alertdialog')
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Restore' }))
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/^Not restored: disk full/))
+        expect(screen.queryByRole('button', { name: 'Save mine on top of theirs' })).toBeNull()
+    })
+
     it('a Restore refused with a 409 never offers "Save mine on top" (it would write the editor text, not the restore)', async () => {
         api.restoreFileVersion.mockRejectedValueOnce(Object.assign(new Error('Someone saved'), { status: 409, data: { current: 'b9' } }))
         renderAt('?file=notes.md')

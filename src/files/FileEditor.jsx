@@ -190,6 +190,9 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
             if (!ok) return
         }
         setBusy(true)
+        // a restore is a new action: a pending "save mine on top" and the old message go
+        setConflict(null)
+        setMessage(null)
         try {
             const result = await restoreFileVersion(spaceId, file.name, version.assetId, base)
             if (result?.file?.versions) setVersions(result.file.versions)
@@ -224,7 +227,7 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
                     <h1 className="fe-title fe-name">{file.name}</h1>
                 </div>
                 {statusLine.text ? <span className={`fe-status${statusLine.tone ? ` fe-status--${statusLine.tone}` : ''}`} role="status">{statusLine.text}</span> : null}
-                {/* Save first: on a phone the bar wraps and Save stays on its first row */}
+                {/* Save first: on a phone the tools take the second row, Save first */}
                 <div className="fe-bar-tools">
                     <button type="button" className={`fe-btn fe-btn--save${dirty ? ' fe-btn--live' : ''}`} onClick={() => save()} disabled={busy || readOnly || load.status !== 'ready'}>{busy ? 'Saving' : 'Save'}</button>
                     <button type="button" className="fe-btn" onClick={() => editorRef.current?.undo()} disabled={load.status !== 'ready' || readOnly || Boolean(viewing)}>Undo</button>

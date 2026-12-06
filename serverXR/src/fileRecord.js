@@ -168,7 +168,9 @@ function createFileRecord({ getSpacePaths, readJson, writeJson, now = () => Date
       // another file with the same text) are used as they are, their meta untouched
       const existing = await readAssetMeta(spaceId, assetId)
       if (!existing) {
-        stored = { finalPath, metaPath }
+        // bytes may already be stored with their meta missing: then only the meta is ours to take back
+        const bytesWereThere = await fsp.access(finalPath).then(() => true, () => false)
+        stored = { finalPath: bytesWereThere ? null : finalPath, metaPath }
         await fsp.rename(filePath, finalPath)
         await writeJson(metaPath, { id: assetId, name, mimeType, size, createdAt: savedAt })
       }
@@ -182,7 +184,7 @@ function createFileRecord({ getSpacePaths, readJson, writeJson, now = () => Date
       // stray is left to pass for a newer upload
       if (stored) {
         await fsp.rm(stored.metaPath, { force: true }).catch(() => {})
-        await fsp.rm(stored.finalPath, { force: true }).catch(() => {})
+        if (stored.finalPath) await fsp.rm(stored.finalPath, { force: true }).catch(() => {})
       }
     }
   })

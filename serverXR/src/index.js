@@ -2799,7 +2799,8 @@ registerFileRoutes(router, {
   normalizeSpaceId,
   readJson,
   upload,
-  writeJson
+  writeJson,
+  upsertSpaceMeta
 })
 
 // Browser tabs on two machines that share a space (serverXR/src/machines):

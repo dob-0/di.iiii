@@ -38,6 +38,7 @@ function registerFileRoutes(router, {
   readJson,
   upload,
   writeJson,
+  upsertSpaceMeta = null,
   fileRecord = createFileRecord({ getSpacePaths, readJson, writeJson })
 }) {
   const withUrls = (req, spaceId, file) => ({
@@ -78,6 +79,8 @@ function registerFileRoutes(router, {
       if (base && !isValidAssetId(base)) { await drop(); return res.status(400).json({ error: 'Invalid asset id.' }) }
       try { await ensureSpaceWritable(spaceId) } catch (error) { await drop(); throw error }
       const result = await fileRecord.saveFile(spaceId, { name, filePath: temp, mimeType, base, by: authorOf(req.authState) })
+      // the space was used: touched like an asset upload, so its idle sweep sees it
+      if (result.saved && upsertSpaceMeta) await upsertSpaceMeta(spaceId, { touch: true })
       res.json({ saved: result.saved, file: withUrls(req, spaceId, result.file) })
     } catch (error) {
       await drop()
@@ -100,6 +103,7 @@ function registerFileRoutes(router, {
       }
       await ensureSpaceWritable(spaceId)
       const result = await fileRecord.restoreVersion(spaceId, { name, assetId, base, by: authorOf(req.authState) })
+      if (result.saved && upsertSpaceMeta) await upsertSpaceMeta(spaceId, { touch: true })
       res.json({ saved: result.saved, file: withUrls(req, spaceId, result.file) })
     } catch (error) {
       if (error instanceof FileRecordError) return recordError(res, error)

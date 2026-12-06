@@ -231,6 +231,46 @@ describe('file record: two editors at once', () => {
   })
 })
 
+describe('file record: what a failed or a good save leaves behind', () => {
+  it('a failed record write never deletes bytes that were already stored (only their meta was missing)', async () => {
+    const a = await store('s1', 'n.md', 'a', 10)
+    const { assetsDir } = getSpacePaths('s1')
+    // the bytes of 'kept' are on disk with no meta (an earlier half-written upload)
+    const kept = sha('kept')
+    await fs.writeFile(path.join(assetsDir, kept), 'kept')
+    const failing = makeFakeRouter()
+    const brokenWrite = async (file, data) => {
+      if (file.endsWith('files.json')) throw new Error('disk full')
+      return writeJson(file, data)
+    }
+    registerFileRoutes(failing, {
+      ensureSpaceWritable: vi.fn().mockResolvedValue({}), getSpacePaths, isValidAssetId, normalizeSpaceId, readJson, upload: fakeUpload, writeJson: brokenWrite,
+      fileRecord: createFileRecord({ getSpacePaths, readJson, writeJson: brokenWrite, now: () => ++clock })
+    })
+    await expect(saveIn(failing, 's1', 'n.md', 'kept', a)).rejects.toThrow('disk full')
+    await expect(fs.readFile(path.join(assetsDir, kept), 'utf-8')).resolves.toBe('kept')
+    await expect(fs.access(path.join(assetsDir, `${kept}.json`))).rejects.toThrow()
+  })
+
+  it('a save and a restore touch the space (its idle sweep sees it was used); a no-change save does not', async () => {
+    const touched = []
+    const r = makeFakeRouter()
+    registerFileRoutes(r, {
+      ensureSpaceWritable: vi.fn().mockResolvedValue({}), getSpacePaths, isValidAssetId, normalizeSpaceId, readJson, upload: fakeUpload, writeJson,
+      upsertSpaceMeta: async (spaceId, patch) => { touched.push([spaceId, patch]) },
+      fileRecord: createFileRecord({ getSpacePaths, readJson, writeJson, now: () => ++clock })
+    })
+    const a = await store('s1', 'n.md', 'a', 10)
+    expect((await saveIn(r, 's1', 'n.md', 'b', a)).statusCode).toBe(200)
+    expect(touched).toEqual([['s1', { touch: true }]])
+    expect((await saveIn(r, 's1', 'n.md', 'b', sha('b'))).body.saved).toBe(false)
+    expect(touched).toHaveLength(1)
+    const back = await call(r, 'post', '/api/spaces/:spaceId/files/versions', { params: { spaceId: 's1' }, body: { name: 'n.md', assetId: a, base: sha('b') } })
+    expect(back.statusCode).toBe(200)
+    expect(touched).toHaveLength(2)
+  })
+})
+
 describe('file record: an upload made outside the editor', () => {
   it('an upload under a recorded name AFTER its newest version is listed as the newest; a save from before it is a 409', async () => {
     const a = await store('s1', 'n.md', 'a', 10)

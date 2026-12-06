@@ -277,7 +277,7 @@ video.fe-media { width: 100%; }
 }
 .fe-bar-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 220px; }
 .fe-bar-name .fe-title { font-size: var(--di-text-5); }
-/* Save, Undo, Redo, History: Save first, so it is the first a phone keeps on the bar's first row */
+/* Save, Undo, Redo, History: Save first; on a phone this is the second row, under ← Files and the name */
 .fe-bar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .fe-status { font-family: var(--di-mono); font-size: var(--di-text-1); letter-spacing: 0.14em; text-transform: uppercase; color: var(--fe-dim); }
 .fe-status--live { color: var(--di-cyan); }
@@ -290,7 +290,7 @@ video.fe-media { width: 100%; }
 .fe-pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 /* the editor stays mounted while an old version is viewed (FileEditor.jsx) */
 .fe-slot { display: contents; }
-.fe-slot[hidden] { display: none; }
+.fe-slot[hidden], .fe-pane[hidden] { display: none; }
 .fe-pane + .fe-pane { border-left: 1px solid var(--fe-line); }
 .fe-pane .di-code-editor { min-height: 0; border: 0; }
 .fe-pane .di-code-editor:focus-within { box-shadow: inset 0 0 0 1px var(--di-cyan); }
