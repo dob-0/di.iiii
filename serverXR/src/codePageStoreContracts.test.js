@@ -77,7 +77,8 @@ const submitOver = (baseUrl) => async (projectId, baseVersion, ops) => {
 }
 
 const pageFrame = () => ({ postMessage: vi.fn() })
-const message = (frame, data) => ({ source: frame, origin: 'null', data: { type: 'di-code-page-store', ...data } })
+const SECRET = '00112233445566778899aabbccddeeff'
+const message = (frame, data) => ({ source: frame, origin: 'null', data: { type: 'di-code-page-store', secret: SECRET, ...data } })
 
 describe('code page store contracts', () => {
     it('set -> reload -> get returns the value from the project document, after a stale-version retry', async () => {
@@ -98,12 +99,13 @@ describe('code page store contracts', () => {
         const submitSpy = vi.fn(submit)
         const frame = pageFrame()
         const writer = createCodePageStoreBridge({
+            getSecret: () => SECRET,
             getFrameWindow: () => frame,
             getDocument: () => document,
             canWrite: () => true,
             commit: createDirectStoreCommitter({ projectId: 'storage-picks', getVersion: () => 0, submit: submitSpy })
         })
-        const picks = { '/home/dob/work': 'keep', '/home/dob/archive': 'archive', count: 2 }
+        const picks = { '/data/music': 'keep', '/data/old-mail': 'archive', count: 2 }
         await writer(message(frame, { id: 'w1', op: 'set', key: 'picks', value: picks }))
         expect(frame.postMessage.mock.calls.at(-1)[0]).toMatchObject({ type: 'di-code-page-store-result', id: 'w1', ok: true })
         expect(submitSpy.mock.calls.map(call => call[1])).toEqual([0, 1])
@@ -114,6 +116,7 @@ describe('code page store contracts', () => {
         expect(reread.document.presentationState.pageStore).toEqual({ picks: JSON.stringify(picks) })
         const reader = pageFrame()
         const fresh = createCodePageStoreBridge({
+            getSecret: () => SECRET,
             getFrameWindow: () => reader,
             getDocument: () => reread.document,
             canWrite: () => false,
@@ -128,5 +131,42 @@ describe('code page store contracts', () => {
         const log = await (await fetch(`${server.baseUrl}/api/projects/storage-picks/ops?since=1`)).json()
         expect(log.ops.map(op => op.type)).toEqual(['setPresentationState'])
         expect(log.ops[0].payload.patch.pageStore.picks).toBe(JSON.stringify(picks))
+    })
+    it('two machines merge different entries of one map on a stale version: both entries survive', async () => {
+        const server = await startServer()
+        const created = await fetch(`${server.baseUrl}/api/spaces/main/projects`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title: 'Two pickers', slug: 'two-pickers', source: 'studio-v3' })
+        })
+        expect(created.status).toBe(201)
+        const submit = submitOver(server.baseUrl)
+        await submit('two-pickers', 0, [{ type: 'setPresentationState', payload: { patch: { mode: 'code', codeHtml: '<p>picks</p>' } } }])
+        const loaded = (await (await fetch(`${server.baseUrl}/api/projects/two-pickers/document`)).json()).document
+        // both machines loaded version 1 and never hear of each other's write
+        const machine = () => {
+            const frame = pageFrame()
+            const handle = createCodePageStoreBridge({
+                getSecret: () => SECRET,
+                getFrameWindow: () => frame,
+                getDocument: () => loaded,
+                canWrite: () => true,
+                commit: createDirectStoreCommitter({ projectId: 'two-pickers', getVersion: () => 1, submit })
+            })
+            return { frame, handle }
+        }
+        const a = machine()
+        const b = machine()
+        await a.handle(message(a.frame, { id: 'a1', op: 'merge', key: 'picks', value: { '/data/music': 'keep' } }))
+        await b.handle(message(b.frame, { id: 'b1', op: 'merge', key: 'picks', value: { '/data/old-mail': 'archive' } }))
+        expect(a.frame.postMessage.mock.calls.at(-1)[0]).toMatchObject({ id: 'a1', ok: true })
+        expect(b.frame.postMessage.mock.calls.at(-1)[0]).toMatchObject({ id: 'b1', ok: true })
+        const reread = (await (await fetch(`${server.baseUrl}/api/projects/two-pickers/document`)).json()).document
+        const reader = pageFrame()
+        const fresh = createCodePageStoreBridge({ getSecret: () => SECRET, getFrameWindow: () => reader, getDocument: () => reread })
+        await fresh(message(reader, { id: 'r', op: 'get', key: 'picks' }))
+        expect(reader.postMessage.mock.calls.at(-1)[0]).toMatchObject({
+            id: 'r', ok: true, found: true, value: { '/data/music': 'keep', '/data/old-mail': 'archive' }
+        })
     })
 })

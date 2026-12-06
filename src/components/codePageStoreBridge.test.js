@@ -9,9 +9,12 @@ import {
     createStoreLimiter,
     isPlainJson,
     isValidStoreKey,
+    planStoreMerge,
     planStoreSet,
     readPageStore
 } from './codePageStoreBridge.js'
+
+const SECRET = 'a1b2c3d4e5f60718293a4b5c6d7e8f90'
 
 const freshDocument = () => normalizeProjectDocument({
     projectMeta: { id: 'storage-picks', spaceId: 'storage' },
@@ -30,6 +33,7 @@ function setup({ canWrite = () => true, document = freshDocument(), commit, read
         holder.version += ops.length
     }
     const handle = createCodePageStoreBridge({
+        getSecret: () => SECRET,
         getFrameWindow: () => frame,
         getDocument: () => holder.document,
         canWrite,
@@ -41,13 +45,14 @@ function setup({ canWrite = () => true, document = freshDocument(), commit, read
     const last = () => frame.postMessage.mock.calls.at(-1)?.[0]
     return { frame, holder, sent, send, last }
 }
-const get = (key, id = 'g') => ({ type: 'di-code-page-store', id, op: 'get', key })
-const set = (key, value, id = 's') => ({ type: 'di-code-page-store', id, op: 'set', key, value })
+const get = (key, id = 'g') => ({ type: 'di-code-page-store', id, op: 'get', key, secret: SECRET })
+const set = (key, value, id = 's') => ({ type: 'di-code-page-store', id, op: 'set', key, value, secret: SECRET })
+const merge = (key, value, id = 'm') => ({ type: 'di-code-page-store', id, op: 'merge', key, value, secret: SECRET })
 
 describe('codePageStoreBridge', () => {
     it('set -> reload -> get returns the value from the project document', async () => {
         const first = setup()
-        const picks = { '/home/dob/work': 'keep', '/home/dob/archive': 'archive' }
+        const picks = { '/data/music': 'keep', '/data/old-mail': 'archive' }
         await first.send(set('picks', picks))
         expect(first.last()).toMatchObject({ type: 'di-code-page-store-result', id: 's', ok: true, value: picks })
         // it is in the document, as JSON text, nowhere else
@@ -93,10 +98,98 @@ describe('codePageStoreBridge', () => {
         expect(last()).toMatchObject({ ok: true, found: false })
     })
 
-    it('a surface without a store answers no store', async () => {
-        const { send, last } = setup({ commit: null })
-        await send(get('a'))
-        expect(last()).toMatchObject({ ok: false, error: 'no store' })
+    it('a surface without a document answers no store', async () => {
+        const frame = { postMessage: vi.fn() }
+        const handle = createCodePageStoreBridge({ getFrameWindow: () => frame, getSecret: () => SECRET })
+        await handle({ source: frame, origin: 'null', data: get('a') })
+        expect(frame.postMessage.mock.calls.at(-1)[0]).toMatchObject({ ok: false, error: 'no store' })
+    })
+
+    it('a preview (no commit) reads kept values but writes nothing (review S4)', async () => {
+        const document = applyProjectOps(freshDocument(), [{ type: 'setPresentationState', payload: { patch: { pageStore: { picks: '{"/a":"keep"}' } } } }])
+        const { send, last, sent } = setup({ commit: null, document })
+        await send(get('picks'))
+        expect(last()).toMatchObject({ ok: true, found: true, value: { '/a': 'keep' } })
+        await send(set('picks', {}))
+        expect(last()).toMatchObject({ ok: false, error: 'read only' })
+        await send(merge('picks', { '/b': 'x' }))
+        expect(last()).toMatchObject({ ok: false, error: 'read only' })
+        expect(sent).toHaveLength(0)
+    })
+
+    it('refuses a message without the secret or with a wrong one: a document the frame navigated to (review S1)', async () => {
+        const { send, last, sent } = setup()
+        const { secret, ...bare } = set('hijack', 'from-data-url')
+        expect(secret).toBe(SECRET)
+        await send(bare)
+        expect(last()).toMatchObject({ ok: false, error: 'refused' })
+        await send({ ...bare, secret: 'f'.repeat(32) })
+        expect(last()).toMatchObject({ ok: false, error: 'refused' })
+        await send({ ...get('picks'), secret: undefined })
+        expect(last()).toMatchObject({ ok: false, error: 'refused' })
+        expect(sent).toHaveLength(0)
+        await send(set('hijack', 'mine'))
+        expect(last()).toMatchObject({ ok: true })
+    })
+
+    it('a page cannot get trusted by sending a hello itself without the secret', async () => {
+        const { send, last, sent } = setup()
+        await send({ type: 'dii-preview', kind: 'bridge-hello' })
+        await send({ type: 'di-code-page-store', id: 'x', op: 'set', key: 'a', value: 1 })
+        expect(last()).toMatchObject({ ok: false, error: 'refused' })
+        expect(sent).toHaveLength(0)
+    })
+
+    it('merge changes only the entries it names and answers the whole map', async () => {
+        const { send, last, holder } = setup()
+        await send(merge('picks', { '/a': 'keep', '/b': 'skip' }))
+        expect(last()).toMatchObject({ ok: true, found: true, value: { '/a': 'keep', '/b': 'skip' } })
+        await send(merge('picks', { '/b': null, '/c': { to: 'ssd' } }))
+        expect(last().value).toEqual({ '/a': 'keep', '/c': { to: 'ssd' } })
+        expect(holder.document.presentationState.pageStore.picks).toEqual({ '/a': '"keep"', '/b': null, '/c': '{"to":"ssd"}' })
+    })
+
+    it('two writers on different entries, each holding a stale document, both survive (review S2)', async () => {
+        // one project document, two machines that loaded it at the same version
+        let server = freshDocument()
+        const commitTo = async (ops) => {
+            server = applyProjectOps(server, ops)
+            return { ok: true }
+        }
+        const loaded = freshDocument()
+        const a = setup({ document: loaded, commit: commitTo })
+        const b = setup({ document: loaded, commit: commitTo })
+        await a.send(merge('picks', { '/x': 'keep' }))
+        await b.send(merge('picks', { '/y': 'archive' }))
+        expect(JSON.parse(server.presentationState.pageStore.picks['/x'])).toBe('keep')
+        expect(JSON.parse(server.presentationState.pageStore.picks['/y'])).toBe('archive')
+        // a whole-value set from the same stale copy WOULD lose one: that is why merge exists
+        const c = setup({ document: loaded, commit: commitTo })
+        await c.send(set('whole', { '/x': 'keep' }))
+        await b.send(set('whole', { '/y': 'archive' }))
+        expect(JSON.parse(server.presentationState.pageStore.whole)).toEqual({ '/y': 'archive' })
+    })
+
+    it('merge onto a whole value turns it into a map once; onto a non-object it refuses', async () => {
+        const { send, last, holder } = setup()
+        await send(set('picks', { '/a': 'keep' }))
+        await send(merge('picks', { '/b': 'skip' }))
+        expect(last().value).toEqual({ '/a': 'keep', '/b': 'skip' })
+        expect(holder.document.presentationState.pageStore.picks).toEqual({ '/a': '"keep"', '/b': '"skip"' })
+        await send(set('n', 3))
+        await send(merge('n', { a: 1 }))
+        expect(last()).toMatchObject({ ok: false, error: 'not a map' })
+        expect(planStoreMerge(freshDocument(), 'p', { __proto__: null, constructor: 1 })).toMatchObject({ ok: false, error: 'bad key' })
+        expect(planStoreMerge(freshDocument(), 'p', [1])).toMatchObject({ ok: false, error: 'not json' })
+        expect(planStoreMerge(freshDocument(), 'p', {})).toMatchObject({ ok: false, error: 'not json' })
+    })
+
+    it('a removed key still counts against the key cap (no unbounded tombstones)', () => {
+        let document = freshDocument()
+        const keys = Object.fromEntries(Array.from({ length: CODE_PAGE_STORE_MAX_KEYS }, (_, i) => [`k${i}`, null]))
+        document = applyProjectOps(document, [{ type: 'setPresentationState', payload: { patch: { pageStore: keys } } }])
+        expect(planStoreSet(document, 'fresh', 1)).toMatchObject({ ok: false, error: 'too many keys' })
+        expect(planStoreSet(document, 'k3', 1)).toMatchObject({ ok: true })
     })
 
     it('refuses bad keys, non-JSON values and unknown ops', async () => {
@@ -109,7 +202,7 @@ describe('codePageStoreBridge', () => {
         expect(last()).toMatchObject({ ok: false, error: 'not json' })
         await send(set('k', { when: new Date() }))
         expect(last()).toMatchObject({ ok: false, error: 'not json' })
-        await send({ type: 'di-code-page-store', id: 'x', op: 'delete', key: 'k' })
+        await send({ type: 'di-code-page-store', id: 'x', op: 'delete', key: 'k', secret: SECRET })
         expect(last()).toMatchObject({ ok: false, error: 'bad op' })
         expect(sent).toHaveLength(0)
         expect(isValidStoreKey('a'.repeat(64))).toBe(true)
@@ -125,6 +218,7 @@ describe('codePageStoreBridge', () => {
         const frame = { postMessage: vi.fn() }
         let t = 0
         const handle = createCodePageStoreBridge({
+        getSecret: () => SECRET,
             getFrameWindow: () => frame,
             getDocument: () => lagging,
             canWrite: () => true,
@@ -154,6 +248,7 @@ describe('codePageStoreBridge', () => {
         let release = null
         const frame = { postMessage: vi.fn() }
         const handle = createCodePageStoreBridge({
+        getSecret: () => SECRET,
             getFrameWindow: () => frame,
             getDocument: () => freshDocument(),
             canWrite: () => true,

@@ -6,6 +6,7 @@ import { bundleCodeFiles } from '../../utils/codeFilesBundle.js'
 import { pageAllow } from '../../utils/pageFramePermissions.js'
 import { createCodePageReadBridge } from '../../components/codePageReadBridge.js'
 import { createCodePageStoreBridge, createQueuedStoreCommitter } from '../../components/codePageStoreBridge.js'
+import { createBridgeSecret, pageUsesBridgeSecret } from '../../components/codePageFrameSecret.js'
 
 const overlayCardStyle = {
     position: 'absolute',
@@ -91,12 +92,20 @@ export default function StudioPresentationSurface({
     // live tiles stayed empty (2026-11-27).
     const codeFrameRef = useRef(null)
     const codeViewOn = viewportMode === 'code'
+    // The secret the code page shows its bridges (components/codePageFrameSecret.js): one per mount.
+    const [bridgeSecret] = useState(() => createBridgeSecret())
+    // a page whose code uses the secret gets no secretless status reads (set below, once its code is known)
+    const readStrictRef = useRef(false)
     useEffect(() => {
         if (!codeViewOn) return undefined
-        const bridge = createCodePageReadBridge({ getFrameWindow: () => codeFrameRef.current?.contentWindow })
+        const bridge = createCodePageReadBridge({
+            getFrameWindow: () => codeFrameRef.current?.contentWindow,
+            getSecret: () => bridgeSecret,
+            requireSecret: () => readStrictRef.current
+        })
         window.addEventListener('message', bridge)
         return () => window.removeEventListener('message', bridge)
-    }, [codeViewOn])
+    }, [codeViewOn, bridgeSecret])
     // page -> host kept values, in the project document (codePageStoreBridge.js). Only someone
     // who may edit the project writes; the server's editor gate stays the final word.
     const storeDocumentRef = useRef(document)
@@ -112,13 +121,16 @@ export default function StudioPresentationSurface({
         if (!codeViewOn) return undefined
         const bridge = createCodePageStoreBridge({
             getFrameWindow: () => codeFrameRef.current?.contentWindow,
+            getSecret: () => bridgeSecret,
             getDocument: () => storeDocumentRef.current,
             canWrite: () => storeCanWriteRef.current(),
+            // no ops (a ?preview=1 card): the page still READS its kept values, so the
+            // thumbnail draws with them; set and merge answer 'read only'
             commit: hasPageStore ? createQueuedStoreCommitter((ops) => storeOpsRef.current?.(ops)) : null
         })
         window.addEventListener('message', bridge)
         return () => window.removeEventListener('message', bridge)
-    }, [codeViewOn, hasPageStore])
+    }, [codeViewOn, hasPageStore, bridgeSecret])
     const previewMode = viewportMode
     const isFixedCamera = previewMode === 'fixed-camera'
     // The composed shot is where the camera STARTS; it holds the camera still only when
@@ -139,10 +151,16 @@ export default function StudioPresentationSurface({
     // a page that loads its assets from `${diiPageOrigin}/serverXR/...` got an
     // empty origin here and hung on its loader in Studio (di.laser's chapter,
     // owner's screenshot 2026-10-05). The sandbox's opaque origin cannot supply it.
+    const readStrict = pageUsesBridgeSecret(rawHtml)
+    useEffect(() => {
+        readStrictRef.current = readStrict
+    }, [readStrict])
     const previewDocument = buildPresentationPreviewDocument(
         rawHtml,
         '',
-        typeof window !== 'undefined' ? window.location.origin : ''
+        typeof window !== 'undefined' ? window.location.origin : '',
+        '',
+        bridgeSecret
     )
 
     if (showCodeView) {

@@ -53,6 +53,7 @@ import { useGraphMakesRoom } from './graphRoom.js'
 import { pageAllow } from '../../utils/pageFramePermissions.js'
 import { createCodePageReadBridge } from '../../components/codePageReadBridge.js'
 import { createCodePageStoreBridge, createDirectStoreCommitter } from '../../components/codePageStoreBridge.js'
+import { createBridgeSecret, pageUsesBridgeSecret } from '../../components/codePageFrameSecret.js'
 
 // A code-mode published page is an <iframe srcDoc> and nothing else -- it never
 // mounts a canvas. Everything that touches three (both scene renderers, the XR
@@ -169,6 +170,20 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
     // the shared body and the visitor's own mark hidden behind it. A window
     // the host cannot see through is a box; only the viewer itself can open it.
     const [isEmbed] = useState(() => isEmbedRequest())
+    // Shown inside another page's frame without ?embed=1 (review of #1432, S3): that page
+    // could be any site, so a code page here keeps nothing. Cross-origin top = framed.
+    const [isFramed] = useState(() => {
+        if (typeof window === 'undefined') return false
+        try {
+            return window.top !== window.self
+        } catch {
+            return true
+        }
+    })
+    // The secret the code page shows its bridges (components/codePageFrameSecret.js): one per mount.
+    const [bridgeSecret] = useState(() => createBridgeSecret())
+    // a page whose code uses the secret gets no secretless status reads (set below, once its code is known)
+    const readStrictRef = useRef(false)
     // The DOCUMENT, not just this component's own shell: html/body/#root carry
     // --di-black from base.css, which sat under a "transparent" viewer and left
     // an embedded page a black box when viewed on its own. Toggled rather than
@@ -384,11 +399,16 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
     const rawHtml = hasFiles ? bundleCodeFiles(presentationState.codeFiles) : (presentationState.codeHtml || '')
     // the shell's query belongs to the page it is showing — a published page
     // hands over to a sibling with ?param=…, and srcdoc would otherwise drop it
+    const readStrict = pageUsesBridgeSecret(rawHtml)
+    useEffect(() => {
+        readStrictRef.current = readStrict
+    }, [readStrict])
     const previewDocument = buildPresentationPreviewDocument(
         rawHtml,
         typeof window !== 'undefined' ? window.location.search : '',
         typeof window !== 'undefined' ? window.location.origin : '',
-        typeof window !== 'undefined' ? window.location.hash : ''
+        typeof window !== 'undefined' ? window.location.hash : '',
+        bridgeSecret
     )
     const xrDefaultMode = publishState.xrDefaultMode || 'none'
     const codeUrl = presentationState.codeSourceType === 'url' ? presentationState.codeUrl?.trim() : ''
@@ -445,11 +465,13 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
     useEffect(() => {
         if (!showCodeView) return undefined
         const bridge = createCodePageReadBridge({
-            getFrameWindow: () => iframeRef.current?.contentWindow
+            getFrameWindow: () => iframeRef.current?.contentWindow,
+            getSecret: () => bridgeSecret,
+            requireSecret: () => readStrictRef.current
         })
         window.addEventListener('message', bridge)
         return () => window.removeEventListener('message', bridge)
-    }, [showCodeView])
+    }, [showCodeView, bridgeSecret])
 
     // page -> host kept values, in the project document (components/codePageStoreBridge.js):
     // ops to the project, so a reload, `di follow` and every machine see them. Only someone who
@@ -458,6 +480,7 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
     useEffect(() => {
         storeCanWriteRef.current = () => {
             if (isPreview || isEmbed) return { ok: false, reason: 'a preview or an embedded page keeps nothing' }
+            if (isFramed) return { ok: false, reason: 'a page shown inside another page keeps nothing' }
             if (session.loading) return { ok: false, reason: 'still checking who is signed in' }
             return canEdit ? true : { ok: false, reason: 'you may not edit this project' }
         }
@@ -466,6 +489,7 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
         if (!showCodeView || !projectId) return undefined
         const bridge = createCodePageStoreBridge({
             getFrameWindow: () => iframeRef.current?.contentWindow,
+            getSecret: () => bridgeSecret,
             getDocument: () => documentRef.current,
             canWrite: () => storeCanWriteRef.current(),
             commit: createDirectStoreCommitter({
@@ -474,6 +498,9 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                 submit: submitProjectOps,
                 // shown at once — unless the stream already brought it (and maybe a later
                 // write to the same key from another machine, which must stay on top)
+                // versionRef is NOT advanced here (null): the stream's catch-up must still replay
+                // what came before this write. The next write may start from a stale version and
+                // cost one 409 round trip; that is the price, on purpose.
                 applyLocal: (ops, version) => {
                     if (Number.isFinite(version) && versionRef.current >= version) return
                     applyIncomingOps(ops, null)
@@ -482,7 +509,7 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
         })
         window.addEventListener('message', bridge)
         return () => window.removeEventListener('message', bridge)
-    }, [showCodeView, projectId, applyIncomingOps])
+    }, [showCodeView, projectId, applyIncomingOps, bridgeSecret])
 
     useEffect(() => {
         if (!showCodeView) return undefined

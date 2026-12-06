@@ -107,6 +107,8 @@ const migratePanelIds = (ids) => (Array.isArray(ids) ? ids.map((id) => PANEL_ID_
 export default function StudioShell({
     walkBuild = null,
     document,
+    // the space this project is opened in, as StudioEditor resolves it (route first, then projectMeta)
+    spaceId = null,
     // What each layer of the project holds and which are open, from
     // src/project/useProjectLayers.js — null until the real document is here.
     layers = null,
@@ -345,7 +347,7 @@ export default function StudioShell({
     // this project; the server's editor gate on the ops stays the final word.
     const pageStoreAccess = authSession.loading
         ? { ok: false, reason: 'still checking who is signed in' }
-        : canEditSession(authSession, document?.projectMeta?.spaceId || 'main', isSpaceInSessionScope)
+        : canEditSession(authSession, spaceId || document?.projectMeta?.spaceId || 'main', isSpaceInSessionScope)
             ? true
             : { ok: false, reason: 'you may not edit this project' }
 

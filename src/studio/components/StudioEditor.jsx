@@ -1471,6 +1471,7 @@ export default function StudioEditor({ projectId, spaceId = DEFAULT_PROJECT_SPAC
             <main className="studio-page-main">
             <h1 className="studio-sr-only">{studioHeading}</h1>
             <StudioShell
+            spaceId={resolvedSpaceId}
             document={document}
             walkBuild={(uiHidden) => (
                 <StudioWalkBuild
