@@ -2132,3 +2132,38 @@ A code page (sandboxed srcdoc iframe, origin `null`) cannot `fetch` the desk: `/
 - **Upload listing.** `GET /api/spaces/:id/assets` listed every upload of a readable space. Now owner, admin or an editor whose scope reaches the space; one file by id still answers every reader (`serverXR/src/index.js` mayListSpaceAssets, guard `spaceAssetListGate.test.js`).
 - **Sitemap.** The hand-kept `scripts/sitemap-spaces.json` named two private spaces; the server now drops built entries for any space its records do not list (guard `sitemapRoutes.test.js`).
 - **Wiki.** The Monitor board article (owner-only screen) moved to the private di-atlas repo (`ops/monitor-board.md`) (guard `src/wiki/wikiPublic.test.js`).
+
+### 2026-12-04 — A stored fine dimmer byte glowed through blackout, a mute and every strobe's dark phase
+
+**Symptom:** on the studio rig (2026-11-27) two scenes kept the Cameo beams faintly lit in blackout, under the K2 mute and in the dark half of a strobe.
+**Cause:** those scenes store `dimmerFine` 255; `engine.js` passed the fine byte through untouched, so with the coarse dimmer at 0 the head still got 255/65535.
+**Fix:** `engine.js` writes a level channel's fine byte as 0 whenever its coarse output is below 0.5; with the level up the stored fine byte goes out as before (output byte-identical on every other scene of that show).
+Guard: `serverXR/src/lighting/groupFaders.test.js` "dimmer fine byte: …" (fine 0 in blackout, with the master at 0, with its group fader at 0; the stored byte with the level up).
+
+### 2026-12-04 — Two dimmer-limit handles on one spot could not be dragged apart
+
+**Symptom:** a light limited to one level (top = bottom, the Cameos at 0 after a drag on 2026-11-27) could not be given its range back: only the handle drawn on top took the press, and it could not pass the other.
+**Cause:** the handles were hit-tested by which element was on top, with no rule for two in one place.
+**Fix:** `ui/app.js`: when the handles overlap (closer than one 12 px handle), the first movement decides — up takes the top limit, down the bottom one.
+Guard: `serverXR/src/lighting/ui/studioPortUi.test.js` "two dimmer-limit handles on one spot can both be dragged".
+
+### 2026-12-04 — Every desk message pushed the page down, so a quick second click missed
+
+**Symptom:** after any message in the top line, the whole desk moved down about 14 px for four seconds; a second click a moment after the first landed on the control that had been under it.
+**Cause:** the status line was a block in the page flow, shown and hidden by `say()`.
+**Fix:** `#statusStrip` floats (`position: fixed`, `pointer-events: none`), placed in the header row right of Save scene, or over the top of the page; `placeStatusStrip()` runs on every change of its text and on resize.
+Guard: `serverXR/src/lighting/ui/studioPortUi.test.js` "the status line floats over the page".
+
+### 2026-12-04 — Touch threw the zoom away on every refresh
+
+**Symptom:** zooming in on the Touch stage lasted about a second and a half, then the whole rig was framed again.
+**Cause:** `renderAll` called `fitStage` for Touch on every state poll; the pages also shared one view.
+**Fix:** each page keeps its own view, tool and light size (`views`, `tools`, `nodeSize` in `ui/app.js`); `fitFirstTime(page)` frames a page once. Setup still frames the whole plan each time it opens (`setupNeedFit`, dev's rule), and the Touch view a hand set survives a resize (`touchHandView`).
+Guard: `serverXR/src/lighting/ui/studioPortUi.test.js` "a refresh never re-frames a stage".
+
+### 2026-12-04 — Setup's patch list looked gone on a laptop
+
+**Symptom:** on the light desk's Setup page the Library and the Patch list (the universe grid) were missing; only the stage plan and the panels under it showed.
+**Cause:** `ui/aimpanel.js` folded them by default on any window under 1200 px tall (#1372) — every laptop — and the only way back was the small Patch ▾ button in the Aim panel.
+**Fix:** they open by default; Patch ▾ still folds them, and a fold is still remembered per browser (`aimPatchHidden`).
+Guard: `serverXR/src/lighting/ui/studioPortUi.test.js` "Setup opens with the library and the patch list showing".
