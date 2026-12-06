@@ -784,6 +784,11 @@ const run = async () => {
                     return r.width && r.top >= 0 && r.left >= 0 && r.right <= window.innerWidth && r.bottom <= foot
                 }).map((el) => (el.querySelector('.raw-graph-node-label')?.textContent || '').trim()))
                 const layoutFit = await shot.evaluate(() => document.querySelector('[data-layout-fit]')?.getAttribute('data-layout-fit') || 'unknown')
+                // The machine that joined most recently (marked "joined … ago") is whole in
+                // view at the open on every size, a phone too (review #5 of #1430, S3).
+                const joinedNames = await shot.evaluate(() => [...document.querySelectorAll('.raw-graph-node-card')]
+                    .filter((el) => /joined/.test(el.querySelector('.raw-graph-node-category')?.textContent || ''))
+                    .map((el) => (el.querySelector('.raw-graph-node-label')?.textContent || '').trim()))
                 const offAtOpen = await offScreenCards(shot)
                 const file = path.join(SHOTS, `${size.name}.png`)
                 await shot.screenshot({ path: file })
@@ -793,6 +798,10 @@ const run = async () => {
                 // Read from the page it pictures, never another (review #5 of #1430, B2): a
                 // person's card drawn away from its stored place fails, on any size.
                 if (layoutFit !== 'as placed') shotFailures.push(`${size.name}: person-placed cards drawn ${layoutFit}`)
+                const joinedWhole = joinedNames.filter((name) => openCards.includes(name))
+                console.log(`joined ${size.name}: ${joinedNames.length ? `${joinedNames.join(', ')} ${joinedWhole.length === joinedNames.length ? 'whole in view at the open, below the top bars' : 'NOT whole in view at the open'}` : 'no machine marked joined'}${offAtOpen.length ? `; a pan away: ${offAtOpen.join(', ')}` : ''}`)
+                if (!joinedNames.length) shotFailures.push(`${size.name}: no machine marked "joined" at the open`)
+                else if (!joinedWhole.length) shotFailures.push(`${size.name}: the machine that joined (${joinedNames.join(', ')}) is not whole in view at the open`)
                 const hidden = await hiddenWireLabels(shot)
                 console.log(`labels ${size.name}: ${hidden.length} wire labels hidden${hidden.length ? `: ${hidden.map((h) => `${h.says}, ${h.only ? `ONLY sign of its state: ${h.why}` : h.why}`).join('; ')}` : ''}`)
                 for (const h of hidden.filter((item) => item.only)) shotFailures.push(`${size.name}: wire status "${h.says}" hidden and the wire on screen says it no other way`)
@@ -917,7 +926,7 @@ const run = async () => {
                 const zoomAlpha = await six.evaluate(() => window.__zoomBarAlpha)
                 const sixOrder = await six.evaluate(() => [...document.querySelectorAll('.raw-graph-node-card.is-machine-node')].map((el) => {
                     const r = el.getBoundingClientRect()
-                    return { name: el.querySelector('.raw-graph-node-label')?.textContent.trim(), x: Math.round(r.left), y: Math.round(r.top), right: Math.round(r.right) }
+                    return { name: el.querySelector('.raw-graph-node-label')?.textContent.trim(), joined: /joined/.test(el.querySelector('.raw-graph-node-category')?.textContent || ''), x: Math.round(r.left), y: Math.round(r.top), right: Math.round(r.right) }
                 }))
                 const sixCounts = await six.evaluate(() => window.__fitCounts)
                 const zoomText = await six.evaluate(() => {
@@ -931,7 +940,11 @@ const run = async () => {
                 // last column ends within 80 px of its right edge (no empty band).
                 const rows = [...sixOrder].sort((a, b) => a.y - b.y || a.x - b.x)
                 const named = rows.map((card) => card.name).join(', ')
-                const wantOrder = ['Machine A', 'Machine 2', 'Machine 3', 'Machine 4', 'Machine 5', 'Machine 6'].join(', ')
+                const wantNames = ['Machine A', 'Machine 2', 'Machine 3', 'Machine 4', 'Machine 5', 'Machine 6']
+                // A phone puts the machine that joined most recently first (S3, round 7c of
+                // #1430, part 2); the rest keep reading order.
+                const lead = size.width < 700 && rows[0]?.joined ? rows[0].name : null
+                const wantOrder = (lead ? [lead, ...wantNames.filter((name) => name !== lead)] : wantNames).join(', ')
                 if (named !== wantOrder) sixFailures.push(`${size.name}: reading order ${named}`)
                 const lefts = new Set(sixOrder.map((card) => card.x))
                 const rightEnd = Math.max(...sixOrder.map((card) => card.right))

@@ -55,9 +55,11 @@ export const holdsSince = (cardsAtOpen) => {
  * @param heightOf `(card) => drawn height`; widthOf `(card) => drawn width`
  * @param every    flow every card, a person's too (fitLayoutToWidth's wrap)
  * @param holds    `(card) => boolean`: does a moved card still hold its old slot (holdsSince); default yes
+ * @param first    the id of a card di placed that takes the first slot (a phone: the machine that
+ *                 joined most recently, round 7c of #1430, part 2, S3); the rest keep reading order
  * @returns the same cards; each one di placed in its slot, every other one where it is stored
  */
-export const flowInstallation = (cards, { width, heightOf, widthOf, left = FLOW_LEFT, minGap = FLOW_MIN_GAP, rowGap = FLOW_ROW_GAP, clear = FLOW_CLEAR, every = false, holds = () => true } = {}) => {
+export const flowInstallation = (cards, { width, heightOf, widthOf, left = FLOW_LEFT, minGap = FLOW_MIN_GAP, rowGap = FLOW_ROW_GAP, clear = FLOW_CLEAR, every = false, holds = () => true, first = null } = {}) => {
     if (!(width > 0) || cards.length < 2) return cards
     const flows = every ? () => true : isFlowingCard
     if (!cards.some(flows)) return cards
@@ -68,6 +70,8 @@ export const flowInstallation = (cards, { width, heightOf, widthOf, left = FLOW_
         ...cards.filter(flows).map((card) => ({ card, x: card.graphX ?? 0, y: card.graphY ?? 0 })),
         ...fixed.filter((card) => heldSlot(card) && holds(card)).map((card) => ({ card, x: heldSlot(card).x, y: heldSlot(card).y, held: true }))
     ].sort((a, b) => a.y - b.y || a.x - b.x)
+    const lead = first ? order.findIndex((entry) => entry.card.id === first && !entry.held) : -1
+    if (lead > 0) order.unshift(...order.splice(lead, 1))
     const cardWidth = Math.max(...order.map((entry) => widthOf(entry.card)))
     const { count, gap } = flowColumns(width, cardWidth, { left, minGap })
     const obstacles = fixed.map((card) => ({ x: (card.graphX ?? 0) - clear, y: (card.graphY ?? 0) - clear, w: widthOf(card) + 2 * clear, h: heightOf(card) + 2 * clear }))

@@ -2,10 +2,11 @@ import { nextRaiseOf } from '../utils/cardOrder.js'
 import { HEADER_HEIGHT as CARD_HEADER_HEIGHT, PORT_ROW_HEIGHT as CARD_ROW_HEIGHT } from '../utils/cardGeometry.js'
 import {
     DEVICE_TYPE, INSTALLATION_INTRO, INTRO_INSET, KIND_CARD_WIDTH, KIND_TYPE, FIRST_ARRANGEMENT, arrangementName, deviceNodeValues, edgeInArrangement, installationCount, installationCountText,
-    installationSyncOps, installationWireStatus, isInstallationNode, listArrangements, nextArrangementId,
+    installationSyncOps, installationWireStatus, isInstallationNode, isJoinedRecently, listArrangements, nextArrangementId,
     foundByKind, foldThings, installationMarker, isInstallationWriter, showsInstallationMenu, machineNodeId, NETWORK_NODE_ID
 } from '../../project/installation/installation.js'
 import { THING_GROUPS, createKindBook, documentKinds } from '../../project/installation/kinds.js'
+import { OPENING_NARROW_WIDTH } from '../utils/openingView.js'
 import { Fragment, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import PropertyInspector from './PropertyInspector.jsx'
 import { useCueNodeFiring } from './useCueNodeFiring.js'
@@ -637,7 +638,16 @@ export default function RawEditor({
         if (flowOpenRef.current.width !== canvasWidth || flowOpenRef.current.scope !== currentScopeId) {
             flowOpenRef.current = { width: canvasWidth, scope: currentScopeId, holds: holdsSince(inScope) }
         }
+        // A phone opens with the machine that joined most recently first in its
+        // column, so it is whole in view under the top bars at the open; the
+        // others follow in reading order, a pan down away (round 7c of #1430,
+        // part 2, S3). Only cards di placed flow; a person's card never moves.
+        const newest = canvasWidth < OPENING_NARROW_WIDTH
+            ? folded.filter((card) => isFlowingCard(card) && isJoinedRecently(card))
+                .sort((a, b) => Number(b.values?.joinedAt) - Number(a.values?.joinedAt))[0]
+            : null
         const measure = {
+            first: newest?.id || null,
             holds: flowOpenRef.current.holds,
             width: canvasWidth,
             heightOf: (card) => cardHeight(closed.get(card.id) || card, nodes),

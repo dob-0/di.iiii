@@ -14,6 +14,15 @@ describe('flowInstallation', () => {
         // the right card ends 40 from the right edge: no empty band
         expect(at.c[0] + 300).toBe(1536 - 40)
     })
+    it('a phone: the machine that joined most recently takes the first slot, the rest keep reading order (round 7c of #1430, part 2, S3)', () => {
+        const out = flowInstallation(six, { width: 390, ...box, first: 'e' })
+        const at = Object.fromEntries(out.map((card) => [card.id, card.graphY]))
+        expect(at.e).toBe(40)
+        expect(['e', 'a', 'b', 'c', 'd', 'f'].map((id) => at[id])).toEqual([...Object.values(at)].sort((p, q) => p - q))
+        // a person's card is never moved to the front
+        const theirs = six.map((card) => (card.id === 'e' ? { ...card, values: { autoPlaced: false } } : card))
+        expect(flowInstallation(theirs, { width: 390, ...box, first: 'e' }).find((card) => card.id === 'e').graphY).toBe(400)
+    })
     it('a phone: one column, each card under the one before', () => {
         const out = flowInstallation(six, { width: 390, ...box })
         expect(out.map((card) => card.graphX)).toEqual([40, 40, 40, 40, 40, 40])
