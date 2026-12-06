@@ -1,7 +1,7 @@
 import { paintOrder } from '../utils/cardOrder.js'
 import { VISUAL_EYEBROW, VISUAL_STORED_ONLY, installationEyebrow, installationTitle, isInstallationCardNode, isInstallationNode, isJoinedRecently, isNewThing, kindCardRows, visualPorts } from '../../project/installation/installation.js'
 import { isTopType } from '../../project/tops/topOperators.js'
-import { buildWirePath, placeWireLabel, routeWire, sampleWire } from '../utils/wireLabel.js'
+import { buildWirePath, bundleWires, placeWireLabel, routeWire, sampleWire } from '../utils/wireLabel.js'
 import { useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react'
 import useDeleteConfirm from '../../hooks/useDeleteConfirm.jsx'
 import { createTapTracker } from '../utils/useDoubleTap.js'
@@ -535,7 +535,11 @@ export default function RawGraphSurface({
         const publish = () => {
             const rect = containerRef.current?.getBoundingClientRect?.() || { left: 0, top: 0 }
             const vp = viewportRef.current
-            const next = { panX: vp.panX, panY: vp.panY, zoom: vp.zoom, originLeft: rect.left, originTop: rect.top }
+            // `width`: the canvas's own free band in px (docked windows and
+            // the settings column left out): what the installation flow spreads over.
+            const band = visibleBox()
+            const width = Math.round(band ? band.freeRight - band.freeLeft : (rect.width || 0))
+            const next = { panX: vp.panX, panY: vp.panY, zoom: vp.zoom, originLeft: rect.left, originTop: rect.top, width }
             if (last && Object.keys(next).every((key) => last[key] === next[key])) return
             last = next
             onViewportChange(next)
@@ -551,7 +555,7 @@ export default function RawGraphSurface({
             if (observer) observer.disconnect()
             if (frame !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame)
         }
-    }, [onViewportChange, panX, panY, zoom])
+    }, [onViewportChange, panX, panY, zoom, contentInsets?.left, contentInsets?.right])
 
     const updateZoom = (nextZoom) => {
         const vp = viewportRef.current
@@ -1657,16 +1661,25 @@ export default function RawGraphSurface({
                 if (!wire.status) continue
                 const others = cardBoxes.filter(({ id }) => id !== wire.fromNodeId && id !== wire.toNodeId).map(({ box }) => box)
                 const route = routeWire(wire.from, wire.to, others)
-                if (route.routed) Object.assign(wire, { d: route.d, points: route.points })
+                if (route.routed) Object.assign(wire, { d: route.d, points: route.points, lane: route.lane })
             }
+            // Wires side by side on one lane with the same words say them once
+            // (round 6 of #1430: two stacked "saved · not running yet").
+            const bundles = bundleWires(out.filter((wire) => wire.status).map((wire) => ({
+                id: wire.id, lane: wire.lane, text: `${wire.status.state}${wire.status.reason ? ` · ${wire.status.reason}` : ''}`
+            })))
             const samples = out.map((wire) => wire.points || sampleWire(wire.from, wire.to))
             out.forEach((wire, index) => {
                 if (!wire.status) return
+                const bundle = bundles.get(wire.id)
+                if (bundle) wire.bundle = bundle
+                if (bundle && bundle.lead !== wire.id) return
                 const { state, reason } = wire.status
                 // Short of room the state stays with a mark that more is said
                 // (its tooltip holds the whole status): never words dropped
                 // silently (review #3 of #1430, S1).
-                const texts = reason ? [`${state} · ${reason}`, `${state} …`] : [state]
+                const many = bundle ? ` · ${bundle.count} wires` : ''
+                const texts = reason ? [`${state} · ${reason}${many}`, `${state}${many} …`, `${state} …`] : [`${state}${many}`, state]
                 const otherWires = samples.filter((_, other) => other !== index)
                 wire.label = placeWireLabel({ from: wire.from, to: wire.to, texts, boxes, otherWires, points: wire.points || null })
                 boxes.push(wire.label.box)
@@ -2064,7 +2077,7 @@ export default function RawGraphSurface({
                                         >
                                             {/* The reason only where there is room for it beside the wire. */}
                                             {wire.label.text}
-                                            <title>{`${wire.status.state}${wire.status.reason ? ` · ${wire.status.reason}` : ''}`}</title>
+                                            <title>{`${wire.status.state}${wire.status.reason ? ` · ${wire.status.reason}` : ''}${wire.bundle ? ` · ${wire.bundle.count} wires side by side` : ''}`}</title>
                                         </text>
                                     ) : null}
                                     <path

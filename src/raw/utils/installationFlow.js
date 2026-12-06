@@ -43,3 +43,45 @@ export const flowInstallation = (cards, { width, heightOf, widthOf, left = FLOW_
         return at.x === card.graphX && at.y === card.graphY ? card : { ...card, graphX: at.x, graphY: at.y }
     })
 }
+
+/**
+ * A person places a card while the flow is drawing them (round 6 of #1430):
+ * before, the flow stopped and EVERY card jumped to its stored place. Now the
+ * batch first stores where each other flowing card is DRAWN at that moment
+ * (and takes it out of the flow), so nothing but the placed card moves. One
+ * batch, so one undo puts everything back.
+ *
+ * A batch places a card when it moves a flowing card (updateNode with graphX
+ * or graphY) or creates a top-level card di did not place (createNode
+ * without values.autoPlaced).
+ *
+ * @param ops     the batch about to be applied (an op or an array of ops)
+ * @param flowed  the cards as the flow draws them now, or null/[] when nothing flows
+ * @returns the batch, led by the pins when it places a card; else as given
+ */
+export const pinFlowOps = (ops, flowed) => {
+    const list = Array.isArray(ops) ? ops : [ops]
+    if (!flowed?.length) return ops
+    const flowing = new Map(flowed.map((card) => [card.id, card]))
+    const moved = new Set()
+    let places = false
+    for (const op of list) {
+        const payload = op?.payload || {}
+        if (op?.type === 'updateNode' && flowing.has(payload.nodeId) && (payload.patch?.graphX !== undefined || payload.patch?.graphY !== undefined)) {
+            moved.add(payload.nodeId)
+            places = true
+        } else if (op?.type === 'createNode' && payload.node && !payload.node.parentId && payload.node.values?.autoPlaced !== true) {
+            places = true
+        }
+    }
+    if (!places) return ops
+    const pins = flowed.filter((card) => !moved.has(card.id)).map((card) => ({
+        type: 'updateNode',
+        payload: { nodeId: card.id, patch: { graphX: card.graphX, graphY: card.graphY, values: { autoPlaced: false } } }
+    }))
+    // A moved flowing card is the person's from now on.
+    const placed = list.map((op) => (op?.type === 'updateNode' && moved.has(op.payload?.nodeId)
+        ? { ...op, payload: { ...op.payload, patch: { ...op.payload.patch, values: { ...(op.payload.patch?.values || {}), autoPlaced: false } } } }
+        : op))
+    return [...pins, ...placed]
+}

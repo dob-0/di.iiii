@@ -80,7 +80,38 @@ export const routeWire = (from, to, boxes = []) => {
     const d = `M ${from.x} ${from.y} C ${from.x + wireDx(from, w1)} ${from.y}, ${w1.x - wireDx(from, w1)} ${lane}, ${w1.x} ${lane} L ${w2.x} ${lane} C ${w2.x + wireDx(w2, to)} ${lane}, ${to.x - wireDx(w2, to)} ${to.y}, ${to.x} ${to.y}`
     const run = []
     for (let x = w1.x; x <= w2.x; x += 8) run.push({ x, y: lane })
-    return { d, points: [...cubicPoints(from, w1), ...run, ...cubicPoints(w2, to)], routed: true }
+    return { d, points: [...cubicPoints(from, w1), ...run, ...cubicPoints(w2, to)], routed: true, lane: { y: lane, x1: w1.x, x2: w2.x } }
+}
+
+/**
+ * Wires that run side by side (round 6 of #1430: two wires routed round the
+ * same card shared one lane and each printed "saved · not running yet", the two
+ * labels stacked): routed wires on the same lane, their runs overlapping, with
+ * the same status words, are one bundle and say it once.
+ *
+ * @param {Array<{ id, lane?: {y,x1,x2}, text: string }>} wires  `text`: the status words
+ * @returns {Map<string, { lead: string, count: number }>} every wire in a bundle of 2 or more
+ */
+export const bundleWires = (wires) => {
+    const groups = []
+    for (const wire of wires) {
+        if (!wire.lane || !wire.text) continue
+        const group = groups.find((g) => g.text === wire.text && Math.abs(g.y - wire.lane.y) < 1
+            && g.x1 < wire.lane.x2 && wire.lane.x1 < g.x2)
+        if (group) {
+            group.ids.push(wire.id)
+            group.x1 = Math.min(group.x1, wire.lane.x1)
+            group.x2 = Math.max(group.x2, wire.lane.x2)
+        } else {
+            groups.push({ text: wire.text, y: wire.lane.y, x1: wire.lane.x1, x2: wire.lane.x2, ids: [wire.id] })
+        }
+    }
+    const out = new Map()
+    for (const group of groups) {
+        if (group.ids.length < 2) continue
+        for (const id of group.ids) out.set(id, { lead: group.ids[0], count: group.ids.length })
+    }
+    return out
 }
 
 const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y

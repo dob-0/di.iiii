@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { placeWireLabel, sampleWire } from './wireLabel.js'
+import { bundleWires, placeWireLabel, routeWire, sampleWire } from './wireLabel.js'
 
 const inside = (box, p) => p.x > box.x && p.x < box.x + box.w && p.y > box.y && p.y < box.y + box.h
 const meet = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
@@ -29,5 +29,25 @@ describe('wire status labels', () => {
         const label = placeWireLabel({ from, to, texts: ['failed · Webcam is unplugged', 'failed'], boxes: [{ x: -60, y: -40, w: 40, h: 80 }, { x: 140, y: -40, w: 40, h: 80 }] })
         expect(label.text).toBe('failed')
         expect(label.free).toBe(true)
+    })
+})
+
+describe('bundleWires: wires side by side say their words once (round 6 of #1430)', () => {
+    it('two wires routed round the same card share a lane: one bundle, the first leads', () => {
+        const card = { x: 590, y: 200, w: 380, h: 320 }
+        const one = routeWire({ x: 406, y: 300 }, { x: 1156, y: 440 }, [card])
+        const two = routeWire({ x: 406, y: 383 }, { x: 1156, y: 633 }, [card])
+        expect(one.routed && two.routed).toBe(true)
+        expect(one.lane.y).toBe(two.lane.y)
+        const text = 'saved · not running yet'
+        const bundles = bundleWires([{ id: 'w1', lane: one.lane, text }, { id: 'w2', lane: two.lane, text }, { id: 'w3', text }])
+        expect(bundles.get('w1')).toEqual({ lead: 'w1', count: 2 })
+        expect(bundles.get('w2')).toEqual({ lead: 'w1', count: 2 })
+        expect(bundles.has('w3')).toBe(false)
+    })
+    it('other words, or lanes apart: no bundle', () => {
+        const lane = { y: 176, x1: 446, x2: 1116 }
+        expect(bundleWires([{ id: 'a', lane, text: 'live' }, { id: 'b', lane, text: 'failed · no such thing' }]).size).toBe(0)
+        expect(bundleWires([{ id: 'a', lane, text: 'live' }, { id: 'b', lane: { ...lane, y: 600 }, text: 'live' }]).size).toBe(0)
     })
 })

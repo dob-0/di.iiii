@@ -125,7 +125,7 @@ import { CARD_WIDTH, cardHeight, getCardBox } from '../utils/cardGeometry.js'
 import { settleCardStacks } from '../utils/cardStacks.js'
 import { placeNewCard } from '../utils/cardPlacement.js'
 import { pushBelowOpenFolds } from '../utils/foldPush.js'
-import { FLOW_MIN_GAP, FLOW_ROW_GAP, flowColumns, flowInstallation } from '../utils/installationFlow.js'
+import { FLOW_MIN_GAP, FLOW_ROW_GAP, flowColumns, flowInstallation, pinFlowOps } from '../utils/installationFlow.js'
 import { isPaletteSummons, readChosenZen, resolveZenPreference, writeZenPreference, liftAutoZen, isAutoZen } from '../utils/zenMode.js'
 import {
     clearLocalWorkspaceDocument,
@@ -427,12 +427,17 @@ export default function RawEditor({
         if (!shared.length) return undefined
         return _applyLocalOps(shared, options)
     }, [_applyLocalOps])
-    const { applyLocalOps, undo, redo } = useOpHistory({
+    const { applyLocalOps: applyHistoryOps, undo, redo } = useOpHistory({
         projectId,
         document: state.document,
         applyLocalOps: applySharedOps,
         ignoreTypes: ['setWorkspaceState', 'setShowState']
     })
+    // The cards as the installation flow draws them now (null when nothing
+    // flows). A batch that places a card first stores where every other card
+    // is drawn, so nothing jumps (round 6 of #1430, installationFlow.js).
+    const flowedRef = useRef(null)
+    const applyLocalOps = useCallback((ops, options) => applyHistoryOps(pinFlowOps(ops, flowedRef.current), options), [applyHistoryOps])
 
     const document = state.document
     const isLocalWorkspace = !projectId
@@ -603,7 +608,10 @@ export default function RawEditor({
         else next.add(nodeId)
         return next
     }), [])
-    const graphCardNodes = useMemo(() => {
+    // The flow spreads over the canvas's own width (its free band: a docked or
+    // settings column narrows it), not the window's (round 6 of #1430).
+    const canvasWidth = graphViewport?.width > 0 ? graphViewport.width : viewportWidth
+    const graphFlow = useMemo(() => {
         const wired = new Map()
         for (const edge of document.edges || []) {
             for (const [nodeId, portId] of [[edge.fromNodeId, edge.fromPort], [edge.toNodeId, edge.toPort]]) {
@@ -616,10 +624,15 @@ export default function RawEditor({
         // The machines di laid out fill this screen's width in reading order
         // (round 5 of #1430), drawn only; the stored layout stays.
         const drawn = flowInstallation(folded, {
-            width: viewportWidth,
+            width: canvasWidth,
             heightOf: (card) => cardHeight(card, nodes),
             widthOf: (card) => getCardBox(card).width
         })
+        return { wired, inScope, drawn, flowed: drawn !== folded ? drawn : null }
+    }, [nodes, currentScopeId, document.edges, openCards, lookedAt, canvasWidth])
+    useEffect(() => { flowedRef.current = graphFlow.flowed }, [graphFlow])
+    const graphCardNodes = useMemo(() => {
+        const { wired, inScope, drawn } = graphFlow
         // An opened fold pushes the cards under it down, drawn only (round 3c of #1430).
         if (!openCards.size) return drawn
         const stored = new Map(inScope.map((node) => [node.id, node]))
@@ -630,7 +643,7 @@ export default function RawEditor({
                 ? cardHeight(foldThings(stored.get(card.id), wired.get(card.id), { open: false, lookedAt }), nodes)
                 : undefined
         }))
-    }, [nodes, currentScopeId, document.edges, openCards, lookedAt, viewportWidth])
+    }, [graphFlow, nodes, openCards, lookedAt])
     // Edges are scoped along with nodes — an edge whose endpoints aren't both
     // in the current scope's card set has no business rendering here.
     const graphCardEdges = useMemo(() => {
@@ -1165,7 +1178,7 @@ export default function RawEditor({
         return (slot, { width = 300, probe = null } = {}) => {
             const w = Math.max(width, CARD_WIDTH)
             const h = probe ? cardHeight(foldThings(probe)) : CARD_HEADER_HEIGHT + CARD_ROW_HEIGHT
-            const { count } = flowColumns(viewportWidth, w, { left })
+            const { count } = flowColumns(canvasWidth, w, { left })
             let top = 40
             for (let guard = 0; guard < 400; guard += 1) {
                 for (let column = 0; column < count; column += 1) {
@@ -2152,6 +2165,7 @@ export default function RawEditor({
     const handleMoveNode = useCallback((nodeId, nextX, nextY) => applyLocalOps({
         type: 'updateNode',
         payload: { nodeId, patch: { graphX: nextX, graphY: nextY, graphZ: nextRaiseOf(nodes, nodeId), ...(nodes.find((node) => node.id === nodeId)?.values?.autoPlaced ? { values: { autoPlaced: false } } : {}) } }
+        // applyLocalOps stores the drawn place of every other flowing card in this batch (pinFlowOps).
     }), [applyLocalOps, nodes])
 
     // The card's own size (values.cardSize, graph units) — one op per resize,
