@@ -373,6 +373,8 @@ video.fe-media { width: 100%; }
 .fe-version[aria-current='true'] { box-shadow: inset 2px 0 0 var(--di-cyan); }
 .fe-version .fe-eyebrow--live { color: var(--di-cyan); }
 .fe-viewing { padding: var(--di-space-2) var(--di-space-4); border-bottom: 1px solid var(--fe-line); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* the fact on its own row, the two actions under it: one layout at every width, never a lone wrapped button */
+.fe-viewing > .fe-eyebrow { flex: 1 0 100%; }
 
 /* ── phone ────────────────────────────────────────────────────────── */
 .fe-kind-select { display: none; }

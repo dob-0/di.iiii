@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAsk } from '../components/ui/useAsk.js'
 import { kindByKey } from './fileKinds.js'
 import { formatSize, formatWhen } from './spaceFiles.js'
+import { VersionBody } from './FilePreview.jsx'
 import { readFileText, restoreFileVersion, saveFileText } from './filesApi.js'
 import { detectTextFormat, toEditorText, toFileText } from './textFormat.js'
 import { DataEditor, ReportEditor, TextEditor } from './editors/CodeEditors.jsx'
@@ -251,7 +252,7 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
                                     <button type="button" className="fe-btn" onClick={() => setViewing(null)}>Back to editing</button>
                                     {viewing.version.assetId !== base ? <button type="button" className="fe-btn" onClick={() => restore(viewing.version)} disabled={busy}>Restore</button> : null}
                                 </div>
-                                <div className="fe-preview-body"><pre className="fe-pre" data-testid="version-text">{viewing.text}</pre></div>
+                                <div className="fe-preview-body"><VersionBody kind={file.kind} name={file.name} text={viewing.text} /></div>
                             </div>
                         ) : null}
                         {/* the editor stays mounted while an old version is viewed: what was typed and

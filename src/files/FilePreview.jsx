@@ -93,6 +93,25 @@ function PreviewBody({ spaceId, file }) {
     }
 }
 
+/** An older version, read only, shown the way its kind is read: a report as its page, a table as cells, the rest as text. */
+export function VersionBody({ kind, name, text }) {
+    const html = useMemo(() => (kind === 'reports' ? renderReport(text) : ''), [kind, text])
+    const rows = useMemo(() => (kind === 'tables' ? parseTable(text, delimiterFor(name)).rows : null), [kind, text, name])
+    if (kind === 'reports') return <div className="fe-report" data-testid="version-report" dangerouslySetInnerHTML={{ __html: html }} />
+    if (kind === 'tables') {
+        return (
+            <table className="fe-grid" data-testid="version-table">
+                <tbody>
+                    {rows.map((row, r) => (
+                        <tr key={r}>{row.map((cell, c) => (r === 0 ? <th key={c} className="fe-pcell" scope="col">{cell.value}</th> : <td key={c} className="fe-pcell">{cell.value}</td>))}</tr>
+                    ))}
+                </tbody>
+            </table>
+        )
+    }
+    return <pre className="fe-pre" data-testid="version-text">{text}</pre>
+}
+
 export default function FilePreview({ spaceId, file, onEdit, onOpenStudio, onBack }) {
     const kind = kindByKey(file.kind)
     const editable = isTextEditor(kind) && (file.size || 0) <= MAX_EDIT_BYTES
