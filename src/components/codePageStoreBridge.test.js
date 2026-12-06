@@ -117,6 +117,70 @@ describe('codePageStoreBridge', () => {
         expect(isPlainJson({ a: [1, 'b', null, true] })).toBe(true)
     })
 
+    it('answers from its own writes while the held document lags behind them', async () => {
+        // Studio's copy of the document updates on the next render; the page view's on the
+        // stream's echo. Until then the host still holds the OLD document.
+        const lagging = freshDocument()
+        const sent = []
+        const frame = { postMessage: vi.fn() }
+        let t = 0
+        const handle = createCodePageStoreBridge({
+            getFrameWindow: () => frame,
+            getDocument: () => lagging,
+            canWrite: () => true,
+            commit: async (ops) => { sent.push(...ops); return { ok: true } },
+            now: () => t
+        })
+        const send = (data) => handle({ source: frame, origin: 'null', data })
+        const last = () => frame.postMessage.mock.calls.at(-1)[0]
+        await send(set('a', 'X'))
+        await send(get('a'))
+        expect(last()).toMatchObject({ ok: true, found: true, value: 'X' })
+        // remove, twice: both still go out as ops, none is skipped as "unchanged"
+        await send(set('a', null))
+        await send(get('a'))
+        expect(last()).toMatchObject({ ok: true, found: false })
+        await send(set('a', null))
+        expect(sent.map((op) => op.payload.patch.pageStore.a)).toEqual(['"X"', null, null])
+        // the held document never caught up: after the hold time it is believed again
+        await send(set('b', 1))
+        t = 10_001
+        await send(get('b'))
+        expect(last()).toMatchObject({ ok: true, found: false })
+    })
+
+    it('sends writes one at a time, in the order the page sent them', async () => {
+        const order = []
+        let release = null
+        const frame = { postMessage: vi.fn() }
+        const handle = createCodePageStoreBridge({
+            getFrameWindow: () => frame,
+            getDocument: () => freshDocument(),
+            canWrite: () => true,
+            commit: async (ops) => {
+                const v = ops[0].payload.patch.pageStore.a
+                order.push(`start ${v}`)
+                if (v === '1') await new Promise((resolve) => { release = resolve })
+                order.push(`end ${v}`)
+                return { ok: true }
+            }
+        })
+        const send = (data) => handle({ source: frame, origin: 'null', data })
+        const first = send(set('a', 1))
+        const second = send(set('a', 2))
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        expect(order).toEqual(['start 1'])
+        release()
+        await Promise.all([first, second])
+        expect(order).toEqual(['start 1', 'end 1', 'start 2', 'end 2'])
+    })
+
+    it('refuses keys an object treats as special', () => {
+        expect(isValidStoreKey('__proto__')).toBe(false)
+        expect(isValidStoreKey('constructor')).toBe(false)
+        expect(planStoreSet(freshDocument(), '__proto__', 1)).toMatchObject({ ok: false, error: 'bad key' })
+    })
+
     it('caps the bytes per page and the number of keys', () => {
         const doc = freshDocument()
         const big = 'x'.repeat(CODE_PAGE_STORE_MAX_BYTES)
@@ -176,6 +240,8 @@ describe('createDirectStoreCommitter', () => {
         // the same opId both times, so a retry after a lost answer is deduplicated by the server
         expect(submit.mock.calls[0][2][0].opId).toBe(submit.mock.calls[1][2][0].opId)
         expect(applyLocal).toHaveBeenCalledTimes(1)
+        // with the version the server gave it, so the page view can skip what the stream already brought
+        expect(applyLocal.mock.calls[0][1]).toBe(8)
     })
 
     it('gives up after 3 conflicts and says so', async () => {

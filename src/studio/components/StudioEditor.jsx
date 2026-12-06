@@ -1577,8 +1577,9 @@ export default function StudioEditor({ projectId, spaceId = DEFAULT_PROJECT_SPAC
             liveCueId={liveCueId}
             onFireCue={fireCue}
             onSceneOps={applyLocalOps}
-            // a code page's kept values (components/codePageStoreBridge.js): synced like any edit, never undone by Ctrl+Z
-            onPageStoreOps={_applyLocalOps}
+            // a code page's kept values (components/codePageStoreBridge.js): synced like any edit, never undone by Ctrl+Z;
+            // a preview card (?preview=1) is a picture and keeps nothing
+            onPageStoreOps={isPreview ? null : _applyLocalOps}
             onPlayScene={(cue) => playScene(document, cue)}
             onCameraViewChange={handleCameraViewChange}
             onTransformCommit={handleTransformCommit}

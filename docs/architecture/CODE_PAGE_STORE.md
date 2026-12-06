@@ -32,9 +32,19 @@ tests: `src/components/codePageStoreBridge.test.js` (rules) and
 | key | 1-64 characters of `A-Z a-z 0-9 _ - . :` |
 | size | at most 256 KB of key + JSON text per page in all; at most 64 keys |
 | rate | 20 reads and 5 writes per second per frame; more answer `rate limited` (every write is one op in the project's history) |
-| a set | REPLACES the key's value (stored as JSON text, so the patch never merges two objects) |
+| a set | REPLACES the key's value (stored as JSON text, so the patch never merges two objects). Every set is sent, one at a time per frame, in the page's order; until the host's copy of the document shows a write (next render in Studio, the stream's echo in the page view; at most 10 s), `get` answers from that write |
 | conflicts | a set is a one-key patch and commutes with every other edit. The page view resends it on the server's `latestVersion` after a 409, at most 3 tries. Studio sends it through its own sync queue (kept in the browser, rebased on 409) and outside the undo history: Ctrl+Z never undoes a page's kept value |
 | origin | only messages from the page's own iframe, origin `null` (or di's own origin when the page has device access) |
+| where checked | key, JSON, size and rate are checked by the host (di's own code), not by the server: anyone with edit rights can already write any op through the API |
+| keys refused | `__proto__`, `constructor`, `prototype` (an object would drop them silently) |
+
+## Known limits (open)
+
+- A page that saves on every slider move makes one op per write (5 per second at most): the project's
+  history grows with it. Save on a click or a pause, not on every move. Host-side coalescing is not built.
+- Tools that read the whole document, change it and PUT it back (space code push, GitHub sync, tier sync,
+  vendor CDN) drop any value kept between their read and their write. This is true of every edit, not only
+  of kept values.
 
 ## Where it is wired
 

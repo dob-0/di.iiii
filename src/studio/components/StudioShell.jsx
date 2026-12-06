@@ -11,6 +11,8 @@ import StudioProjectsPanel from './StudioProjectsPanel.jsx'
 import StudioQuickInsert from './StudioQuickInsert.jsx'
 import { useStudioPanelState, panelFromAddress } from '../hooks/useStudioPanelState.js'
 import useAuthSession from '../../hooks/useAuthSession.js'
+import { canEditSession } from '../../shared/visitorChrome.js'
+import { isSpaceInSessionScope } from '../../utils/sessionScope.js'
 import StudioCoachMarks from './StudioCoachMarks.jsx'
 import RigMirrorHint from './RigMirrorHint.jsx'
 import SurfaceBar, { layerReached } from '../../components/SurfaceBar.jsx'
@@ -337,7 +339,15 @@ export default function StudioShell({
         setSelectTicks((ticks) => ticks + 1)
         onSelectEntity?.(...args)
     }, [onSelectEntity])
-    const { type: authType } = useAuthSession()
+    const authSession = useAuthSession()
+    const { type: authType } = authSession
+    // Who may keep a code page's values (components/codePageStoreBridge.js): someone who may edit
+    // this project; the server's editor gate on the ops stays the final word.
+    const pageStoreAccess = authSession.loading
+        ? { ok: false, reason: 'still checking who is signed in' }
+        : canEditSession(authSession, document?.projectMeta?.spaceId || 'main', isSpaceInSessionScope)
+            ? true
+            : { ok: false, reason: 'you may not edit this project' }
 
     // Minimal jam mode (see utils/jamMode.js): at the communal open-jam
     // project, strip the editor down to the common tools — unless this device
@@ -751,6 +761,7 @@ export default function StudioShell({
         onSceneOps,
         onPlayScene,
         onPageStoreOps,
+        pageStoreAccess,
     }
 
     // One source of truth for each window's content, shared by the desktop

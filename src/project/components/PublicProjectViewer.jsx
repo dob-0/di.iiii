@@ -472,8 +472,12 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                 projectId,
                 getVersion: () => versionRef.current,
                 submit: submitProjectOps,
-                // shown at once; the stream's echo of the same op lands on the same value
-                applyLocal: (ops) => applyIncomingOps(ops, null)
+                // shown at once — unless the stream already brought it (and maybe a later
+                // write to the same key from another machine, which must stay on top)
+                applyLocal: (ops, version) => {
+                    if (Number.isFinite(version) && versionRef.current >= version) return
+                    applyIncomingOps(ops, null)
+                }
             })
         })
         window.addEventListener('message', bridge)

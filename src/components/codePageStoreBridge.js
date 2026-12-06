@@ -39,6 +39,7 @@ export const CODE_PAGE_STORE_KEY_PATTERN = /^[A-Za-z0-9_.:-]{1,64}$/
 export const CODE_PAGE_STORE_READS_PER_SECOND = 20
 export const CODE_PAGE_STORE_WRITES_PER_SECOND = 5
 export const CODE_PAGE_STORE_MAX_ATTEMPTS = 3
+export const CODE_PAGE_STORE_PENDING_TTL_MS = 10_000
 
 const textBytes = (text) => {
     if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(text).length
@@ -57,8 +58,11 @@ export function createStoreLimiter({ max, windowMs = 1000, now = () => Date.now(
     }
 }
 
+// Names an object treats as special: mergePatch would drop them silently.
+const RESERVED_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
 export function isValidStoreKey(key) {
-    return typeof key === 'string' && CODE_PAGE_STORE_KEY_PATTERN.test(key)
+    return typeof key === 'string' && CODE_PAGE_STORE_KEY_PATTERN.test(key) && !RESERVED_KEYS.has(key)
 }
 
 // True only for values JSON carries unchanged.
@@ -115,17 +119,15 @@ export function planStoreSet(document, key, value, {
     if (!isValidStoreKey(key)) return { ok: false, error: 'bad key', reason: 'key: 1-64 of A-Z a-z 0-9 _ - . :' }
     if (value === undefined) return { ok: false, error: 'not json', reason: 'value is missing; use null to remove a key' }
     if (!isPlainJson(value)) return { ok: false, error: 'not json', reason: 'only null, booleans, finite numbers, strings, arrays and plain objects' }
+    // Always an op, even when the value looks unchanged: the document a host
+    // holds can lag behind a write still on its way (review of this change).
+    if (value === null) return { ok: true, op: buildStoreOp(key, null) }
     const store = readPageStore(document)
-    if (value === null) {
-        if (!Object.prototype.hasOwnProperty.call(store, key)) return { ok: true, op: null }
-        return { ok: true, op: buildStoreOp(key, null) }
-    }
     const text = JSON.stringify(value)
     const next = { ...store, [key]: text }
     if (Object.keys(next).length > maxKeys) return { ok: false, error: 'too many keys', reason: `at most ${maxKeys} keys per page` }
     const bytes = pageStoreBytes(next)
     if (bytes > maxBytes) return { ok: false, error: 'too big', reason: `${bytes} bytes; at most ${maxBytes} per page` }
-    if (store[key] === text) return { ok: true, op: null }
     return { ok: true, op: buildStoreOp(key, text) }
 }
 
@@ -146,8 +148,9 @@ export function createDirectStoreCommitter({
         for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
             try {
                 const response = await submit(projectId, baseVersion, stamped)
-                applyLocal(stamped)
-                return { ok: true, version: Number(response?.newVersion ?? response?.version) || null }
+                const version = Number(response?.newVersion ?? response?.version) || null
+                applyLocal(stamped, version)
+                return { ok: true, version }
             } catch (error) {
                 const status = Number(error?.status) || 0
                 if (status === 409 && Number.isInteger(Number(error?.data?.latestVersion))) {
@@ -184,8 +187,49 @@ export function createCodePageStoreBridge({
     commit = null,
     readLimiter = createStoreLimiter({ max: CODE_PAGE_STORE_READS_PER_SECOND }),
     writeLimiter = createStoreLimiter({ max: CODE_PAGE_STORE_WRITES_PER_SECOND }),
-    limits = {}
+    limits = {},
+    pendingTtlMs = CODE_PAGE_STORE_PENDING_TTL_MS,
+    now = () => Date.now()
 } = {}) {
+    // What this frame wrote and the held document may not show yet (Studio's
+    // copy updates on the next render, the page view's on the stream's echo):
+    // key -> { text, at }. An entry goes once the document shows the same
+    // value, or after pendingTtlMs (another machine may have changed it since).
+    const pending = new Map()
+    const effectiveDocument = () => {
+        const live = getDocument()
+        if (!pending.size) return live
+        const store = readPageStore(live)
+        const t = now()
+        for (const [key, entry] of pending) {
+            const liveText = Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null
+            if (liveText === entry.text || t - entry.at > pendingTtlMs) {
+                pending.delete(key)
+                continue
+            }
+            if (entry.text === null) delete store[key]
+            else store[key] = entry.text
+        }
+        return { presentationState: { [CODE_PAGE_STORE_FIELD]: store } }
+    }
+    // One write at a time per frame, in the order the page sent them.
+    let writing = Promise.resolve()
+
+    const runSet = async (data) => {
+        const plan = planStoreSet(effectiveDocument(), data.key, data.value, limits)
+        if (!plan.ok) return plan
+        let result
+        try {
+            result = await commit([plan.op])
+        } catch (error) {
+            result = { ok: false, error: 'write failed', reason: String(error?.message || error) }
+        }
+        if (!result?.ok) return { ok: false, error: result?.error || 'write failed', reason: result?.reason }
+        const text = plan.op.payload.patch[CODE_PAGE_STORE_FIELD][data.key]
+        pending.set(data.key, { text, at: now() })
+        return { ok: true, value: data.value, ...(result.queued ? { queued: true } : {}) }
+    }
+
     return async function handleMessage(event) {
         const frame = getFrameWindow?.()
         if (!frame || event?.source !== frame) return
@@ -209,7 +253,7 @@ export function createCodePageStoreBridge({
         }
         if (data.op === 'get') {
             if (!readLimiter()) return reply({ ok: false, error: 'rate limited' })
-            return reply(getStoreValue(getDocument(), data.key))
+            return reply(getStoreValue(effectiveDocument(), data.key))
         }
         if (data.op !== 'set') return reply({ ok: false, error: 'bad op', reason: "op is 'get' or 'set'" })
         if (!writeLimiter()) return reply({ ok: false, error: 'rate limited' })
@@ -217,16 +261,8 @@ export function createCodePageStoreBridge({
         if (allowed !== true) {
             return reply({ ok: false, error: 'read only', reason: allowed?.reason || 'only someone who may edit this project can keep values' })
         }
-        const plan = planStoreSet(getDocument(), data.key, data.value, limits)
-        if (!plan.ok) return reply(plan)
-        if (!plan.op) return reply({ ok: true, value: data.value })
-        let result
-        try {
-            result = await commit([plan.op])
-        } catch (error) {
-            result = { ok: false, error: 'write failed', reason: String(error?.message || error) }
-        }
-        if (!result?.ok) return reply({ ok: false, error: result?.error || 'write failed', reason: result?.reason })
-        return reply({ ok: true, value: data.value, ...(result.queued ? { queued: true } : {}) })
+        const done = writing.then(() => runSet(data))
+        writing = done.catch(() => {})
+        return reply(await done)
     }
 }
