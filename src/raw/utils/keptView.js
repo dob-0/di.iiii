@@ -101,6 +101,12 @@ export const reopenView = ({ kept, cards: given, box, minZoom = 0.1 }) => {
         return { view: start, nudged: false, cut: [], joined: joined.map((c) => c.label), broughtIn: [], panAway: [], reason: '', refit: false }
     }
     const showedAny = cards.some((card) => !isAway(rectOf(card, start), box))
+    // What the person was looking at stays: a card whole at the kept view is
+    // whole after the nudge too. A pan that would push it away to make room
+    // for a cut one is no nudge (round 7d of #1430: a pan of 881 px pushed
+    // three whole cards off the desk to give Machine A its pad); the zoom
+    // steps down instead.
+    const shown = cards.filter((card) => isWhole(rectOf(card, start), box))
     const midX = (box.freeLeft + box.freeRight) / 2
     const midY = (box.freeTop + box.freeBottom) / 2
     for (let step = 0; step <= ZOOM_STEPS; step += 1) {
@@ -109,10 +115,10 @@ export const reopenView = ({ kept, cards: given, box, minZoom = 0.1 }) => {
         const scaled = { zoom, panX: midX - (midX - start.panX) * (zoom / start.zoom), panY: midY - (midY - start.panY) * (zoom / start.zoom) }
         // Newest joined first: drop the oldest until the rest fit at this zoom.
         for (let keepCount = joined.length; keepCount >= Math.min(1, joined.length); keepCount -= 1) {
-            const keep = joined.slice(0, keepCount)
+            const keep = [...joined.slice(0, keepCount), ...shown.filter((card) => !joined.includes(card))]
             const view = smallestPan(cards, scaled, box, keep, showedAny)
             if (!view) continue
-            const broughtIn = joinedAway.filter((card) => keep.includes(card)).map((card) => card.label)
+            const broughtIn = joinedAway.filter((card) => joined.slice(0, keepCount).includes(card)).map((card) => card.label)
             const panAway = joined.slice(keepCount).map((card) => card.label)
             const parts = [`pan ${Math.round(view.panX - start.panX)},${Math.round(view.panY - start.panY)} px`]
             if (step) parts.push(`zoom ${pct(start.zoom)} → ${pct(zoom)} %`)

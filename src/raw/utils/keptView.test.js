@@ -41,7 +41,8 @@ describe('reopenView: a reopen at the kept view (review #5 of #1430, S2)', () =>
         const out = reopenView({ kept, cards: withJoined, box })
         expect(out.broughtIn[0]).toBe('Newest')
         expect(cutCards(withJoined, out.view, box)).toEqual([])
-        const r = (c) => ({ left: c.minX + out.view.panX, right: c.maxX + out.view.panX, top: c.minY + out.view.panY, bottom: c.maxY + out.view.panY })
+        const z = out.view.zoom
+        const r = (c) => ({ left: c.minX * z + out.view.panX, right: c.maxX * z + out.view.panX, top: c.minY * z + out.view.panY, bottom: c.maxY * z + out.view.panY })
         const n = r(withJoined.find((c) => c.id === 'Newest'))
         expect(n.left >= 0 && n.right <= 1000 && n.top >= 80 && n.bottom <= 560).toBe(true)
     })
@@ -124,4 +125,22 @@ describe('reopenView: no card and no port dot past or on an edge (review #6 of #
         const c = dotsOf(cards[2], out.view)
         if (c.left <= box.width) expect(box.freeRight - c.right).toBeGreaterThanOrEqual(OPENING_PAD)
     })
+
+    it('a nudge never pushes away a card that was whole at the kept view: the zoom steps down instead', () => {
+        // A's in-dots are past the left edge; C is whole, its out-dots 3 px from the right.
+        // Giving A its pad by a pan would cut C or push it away.
+        // A joined since the view was kept, so it is brought in, not pushed away.
+        const wide = [card('A', 0, 0, 200, 150, 2000), card('C', 790, 0)]
+        const kept = { zoom: 1, panX: 0, panY: 100, at: 1000 }
+        const out = reopenView({ kept, cards: wide, box })
+        expect(out.nudged).toBe(true)
+        expect(out.view.zoom).toBeLessThan(1)
+        expect(out.reason).toMatch(/zoom 100 → \d+ %/)
+        for (const c of wide) {
+            const d = dotsOf(c, out.view)
+            expect(d.left).toBeGreaterThan(box.freeLeft)
+            expect(d.right).toBeLessThan(box.freeRight)
+        }
+    })
 })
+
