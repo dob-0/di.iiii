@@ -127,7 +127,7 @@ import { settleCardStacks } from '../utils/cardStacks.js'
 import { placeNewCard } from '../utils/cardPlacement.js'
 import { pushBelowOpenFolds } from '../utils/foldPush.js'
 import { FLOW_MIN_GAP, FLOW_ROW_GAP, flowColumns, flowInstallation, holdsSince, isFlowingCard, pinFlowOps, storedMoveTo } from '../utils/installationFlow.js'
-import { viewStoreKey } from '../utils/canvasView.js'
+import { readView, viewStoreKey } from '../utils/canvasView.js'
 import { isPaletteSummons, readChosenZen, resolveZenPreference, writeZenPreference, liftAutoZen, isAutoZen } from '../utils/zenMode.js'
 import {
     clearLocalWorkspaceDocument,
@@ -636,14 +636,22 @@ export default function RawEditor({
         const closed = new Map(inScope.filter((node) => openCards.has(node.id))
             .map((node) => [node.id, foldThings(node, wired.get(node.id), { open: false, lookedAt })]))
         if (flowOpenRef.current.width !== canvasWidth || flowOpenRef.current.scope !== currentScopeId) {
-            flowOpenRef.current = { width: canvasWidth, scope: currentScopeId, holds: holdsSince(inScope) }
+            // When this screen kept its view of the scope, read once per open: a
+            // machine that joined since does not take the first slot (below).
+            const keptAt = readView(viewStoreKey(projectId || localStorageKey, currentScopeId))?.at || 0
+            flowOpenRef.current = { width: canvasWidth, scope: currentScopeId, holds: holdsSince(inScope), keptAt }
         }
         // A phone opens with the machine that joined most recently first in its
         // column, so it is whole in view under the top bars at the open; the
         // others follow in reading order, a pan down away (round 7c of #1430,
         // part 2, S3). Only cards di placed flow; a person's card never moves.
+        // A reopen at a kept view keeps the column the person kept: a machine
+        // that joined SINCE does not take the first slot (it would push the cards
+        // they were looking at down: review #7 of #1430, S2, "Machine C" lost on
+        // the phone); it follows in reading order, a pan away with its mark.
+        const keptAt = flowOpenRef.current.keptAt || 0
         const newest = canvasWidth < OPENING_NARROW_WIDTH
-            ? folded.filter((card) => isFlowingCard(card) && isJoinedRecently(card))
+            ? folded.filter((card) => isFlowingCard(card) && isJoinedRecently(card) && (!keptAt || Number(card.values?.joinedAt) <= keptAt))
                 .sort((a, b) => Number(b.values?.joinedAt) - Number(a.values?.joinedAt))[0]
             : null
         const measure = {
