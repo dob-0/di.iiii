@@ -75,13 +75,6 @@ describe('buildFileList: one row per name, newest on top', () => {
         // a9 on top; a0 (stored before the record's newest, never recorded) is not a version
         expect(n.versions.map((v) => v.assetId)).toEqual(['a9', 'a2', 'a1'])
     })
-
-    it('the bytes of a save refused with a 409 are never taken for a newer upload', () => {
-        const record = { files: [{ name: 'n.md', versions: [{ assetId: 'a2', savedAt: 50 }], refused: ['a9'] }] }
-        const files = buildFileList([asset('a2', 'n.md', 45), asset('a9', 'n.md', 99)], record)
-        expect(files).toHaveLength(1)
-        expect(files[0].assetId).toBe('a2')
-    })
 })
 
 describe('filterFiles and counts', () => {

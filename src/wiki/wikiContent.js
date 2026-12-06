@@ -27,10 +27,10 @@ export const WIKI_ARTICLES = [
                 'Report (.md): what you write on the left, the page it makes on the right. On a phone, Write and Read switch between the two.',
                 'Table (.tsv, .csv): the cells, with the first row as the header. Sort by a column with its arrow, add a row with + Row, remove one with ×. Cells you did not touch are saved exactly as they were.',
                 'Data (.json): the text, with a check under it. A file that is not valid JSON is not saved, and the check says on which line and column it breaks.',
-                'Text, logs and code (.txt, .log, .py, .js, .html and more): the code editor, with find (Ctrl/Cmd-F).',
+                'Text, logs and code (.txt, .log, .py, .js, .html and more): the code editor, with find (Ctrl/Cmd-F). A save keeps the line endings of every line you did not touch.',
                 'Pictures, sound, video and PDF are shown and played; editing them comes later. A 3D model opens in Studio.'
             ] },
-            'Save (or Ctrl/Cmd-S) keeps a new version and never overwrites the old one. History lists every version, newest first, with its date and size; View shows one, Restore makes it the newest again. If someone else saved while you were editing, your save is refused and your text stays, so nothing is lost on either side.',
+            'Save (or Ctrl/Cmd-S) keeps a new version and never overwrites the old one. History lists every version, newest first, with its date and size; View shows one, Restore makes it the newest again. If someone else saved while you were editing, your save is refused and your text stays, so nothing is lost on either side; "Save mine on top of theirs" first names their version (when, size, who) and asks once. A text file that is not UTF-8 (an old Latin-1 file, say) opens read only, because editing it would change its bytes.',
             'Files opens for people who work in the space; the space\'s own page shows Files in its top bar for them.'
         ],
         tags: ['files', 'editor', 'report', 'table', 'tsv', 'csv', 'json', 'markdown', 'versions', 'history', 'restore'],

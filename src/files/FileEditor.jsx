@@ -32,8 +32,12 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
     const [message, setMessage] = useState(null)
     const [historyOpen, setHistoryOpen] = useState(false)
     const [viewing, setViewing] = useState(null)
-    // set after a 409: the newest version someone else saved, to save on top of on purpose
+    // set after a 409 on SAVE (never on a restore): the newest version someone else
+    // saved, to save on top of on purpose
     const [conflict, setConflict] = useState(null)
+    // a file whose bytes are not UTF-8 opens read only: saving its decoded text would
+    // change bytes nobody touched
+    const [readOnly, setReadOnly] = useState(false)
 
     const savedRef = useRef('')
     // the file's own line ending and BOM, put back on save (textFormat.js)
@@ -43,8 +47,9 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
     const openVersion = useCallback(async (assetId) => {
         setLoad({ status: 'loading' })
         try {
-            const { text } = await readFileText(spaceId, assetId)
+            const { text, utf8 = true } = await readFileText(spaceId, assetId)
             formatRef.current = detectTextFormat(text)
+            setReadOnly(!utf8)
             keepSaved(toEditorText(text))
             setBase(assetId)
             setConflict(null)
@@ -72,17 +77,23 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
     }, [isDirty])
 
     // After a 409 the list is read again (onChanged answers the space's files), so
-    // History shows the version someone else saved and Save-on-top knows which one it is.
-    const refreshAfterConflict = useCallback(async (current) => {
+    // History shows the version someone else saved. Answers that newest version
+    // (its id, time, size, author), from the list or else from the 409 itself.
+    const refreshAfterConflict = useCallback(async (data) => {
         const files = await onChanged?.()
         const fresh = Array.isArray(files) ? files.find((f) => f.name === file.name) : null
         if (fresh?.versions?.length) setVersions(fresh.versions)
-        setConflict({ newest: fresh?.assetId || current || null })
+        // the server's own word on which version is newest wins over a list read a moment later
+        const listed = fresh?.versions?.[0] || null
+        const newest = data?.current && listed?.assetId !== data.current
+            ? (data.newest || { assetId: data.current })
+            : (listed || data?.newest || null)
+        return newest?.assetId ? newest : null
     }, [onChanged, file.name])
 
     // `over`: save on top of this version (the newest someone else saved), on purpose.
     const save = useCallback(async ({ over = null } = {}) => {
-        if (busy || !editorRef.current) return
+        if (busy || !editorRef.current || readOnly) return
         const text = editorRef.current.getText()
         // a refused data save is said once, in the editor's own check line
         if (editorRef.current.check?.(text)) return
@@ -93,7 +104,10 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
         setBusy(true)
         setMessage(null)
         try {
-            const result = await saveFileText(spaceId, file.name, toFileText(text, formatRef.current), over || base)
+            const fileText = toFileText(text, formatRef.current)
+            const result = await saveFileText(spaceId, file.name, fileText, over || base)
+            // the next save keeps the endings of THIS version's lines
+            formatRef.current = detectTextFormat(fileText)
             const newest = result?.file?.versions?.[0]
             if (newest) {
                 setBase(newest.assetId)
@@ -108,14 +122,27 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
             if (error?.status === 409) {
                 setMessage({ tone: 'danger', text: 'Not saved: someone saved a newer version while you were editing. Your text is still here. History shows theirs.' })
                 setHistoryOpen(true)
-                await refreshAfterConflict(error?.data?.current)
+                setConflict(await refreshAfterConflict(error?.data))
             } else {
                 setMessage({ tone: 'danger', text: `Not saved: ${error.message}` })
             }
         } finally {
             setBusy(false)
         }
-    }, [busy, spaceId, file.name, base, onChanged, refreshAfterConflict])
+    }, [busy, readOnly, spaceId, file.name, base, onChanged, refreshAfterConflict])
+
+    // "Save mine on top of theirs": first say which version that is, and ask once.
+    const saveOnTop = async () => {
+        if (!conflict?.assetId) return
+        const facts = [formatWhen(conflict.savedAt), conflict.size != null ? formatSize(conflict.size) : '', conflict.by ? `by ${conflict.by}` : ''].filter(Boolean).join(' · ')
+        const ok = await ask({
+            title: 'Save yours on top?',
+            body: `The newest version is ${facts || 'the one in History'}. Yours becomes the newest; theirs stays in History.`,
+            confirmLabel: 'Save mine on top',
+            cancelLabel: 'Not now'
+        })
+        if (ok) await save({ over: conflict.assetId })
+    }
 
     // Ctrl/Cmd-S saves; leaving with unsaved text asks first.
     useEffect(() => {
@@ -172,8 +199,11 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
             onChanged?.()
         } catch (error) {
             if (error?.status === 409) {
+                // a restore that lost is never offered as "save mine on top": that would
+                // write the editor's text, not the restore
+                setConflict(null)
                 setMessage({ tone: 'danger', text: 'Not restored: someone saved a newer version meanwhile. History shows it.' })
-                await refreshAfterConflict(error?.data?.current)
+                await refreshAfterConflict(error?.data)
             } else {
                 setMessage({ tone: 'danger', text: `Not restored: ${error.message}` })
             }
@@ -183,7 +213,7 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
     }
 
     const openIndex = versions.findIndex((v) => v.assetId === base)
-    const statusLine = dirty ? { text: 'Unsaved', tone: 'live' } : status
+    const statusLine = readOnly ? { text: 'Read only', tone: '' } : dirty ? { text: 'Unsaved', tone: 'live' } : status
 
     return (
         <div className="fe-editor" data-testid="file-editor">
@@ -196,16 +226,16 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
                 {statusLine.text ? <span className={`fe-status${statusLine.tone ? ` fe-status--${statusLine.tone}` : ''}`} role="status">{statusLine.text}</span> : null}
                 {/* Save first: on a phone the bar wraps and Save stays on its first row */}
                 <div className="fe-bar-tools">
-                    <button type="button" className={`fe-btn fe-btn--save${dirty ? ' fe-btn--live' : ''}`} onClick={() => save()} disabled={busy || load.status !== 'ready'}>{busy ? 'Saving' : 'Save'}</button>
-                    <button type="button" className="fe-btn" onClick={() => editorRef.current?.undo()} disabled={load.status !== 'ready' || Boolean(viewing)}>Undo</button>
-                    <button type="button" className="fe-btn" onClick={() => editorRef.current?.redo()} disabled={load.status !== 'ready' || Boolean(viewing)}>Redo</button>
+                    <button type="button" className={`fe-btn fe-btn--save${dirty ? ' fe-btn--live' : ''}`} onClick={() => save()} disabled={busy || readOnly || load.status !== 'ready'}>{busy ? 'Saving' : 'Save'}</button>
+                    <button type="button" className="fe-btn" onClick={() => editorRef.current?.undo()} disabled={load.status !== 'ready' || readOnly || Boolean(viewing)}>Undo</button>
+                    <button type="button" className="fe-btn" onClick={() => editorRef.current?.redo()} disabled={load.status !== 'ready' || readOnly || Boolean(viewing)}>Redo</button>
                     <button type="button" className="fe-btn" aria-pressed={historyOpen} onClick={() => setHistoryOpen((o) => !o)}>History · {versions.length}</button>
                 </div>
             </div>
             {message ? (
                 <div className="fe-message">
                     <p className={`fe-note${message.tone === 'danger' ? ' fe-note--danger' : ''}`} role="alert">{message.text}</p>
-                    {conflict?.newest ? <button type="button" className="fe-btn" onClick={() => save({ over: conflict.newest })} disabled={busy}>Save mine on top of theirs</button> : null}
+                    {conflict?.assetId ? <button type="button" className="fe-btn" onClick={saveOnTop} disabled={busy}>Save mine on top of theirs</button> : null}
                 </div>
             ) : null}
             <div className={`fe-work${historyOpen ? ' fe-work--history' : ''}`}>
@@ -223,9 +253,16 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
                         ) : null}
                         {/* the editor stays mounted while an old version is viewed: what was typed and
                             its undo history are still there on "Back to editing", and leaving still asks */}
-                        <div className="fe-slot" hidden={Boolean(viewing)}>
-                            <Editor key={editorKey} ref={editorRef} name={file.name} initialText={savedText} onChange={onChange} />
-                        </div>
+                        {readOnly ? (
+                            <div className="fe-pane" hidden={Boolean(viewing)}>
+                                <p className="fe-note fe-readonly" role="note">This file is not UTF-8 text; editing would change its bytes, so it opens read-only.</p>
+                                <div className="fe-preview-body"><pre className="fe-pre" data-testid="readonly-text">{savedText}</pre></div>
+                            </div>
+                        ) : (
+                            <div className="fe-slot" hidden={Boolean(viewing)}>
+                                <Editor key={editorKey} ref={editorRef} name={file.name} initialText={savedText} onChange={onChange} />
+                            </div>
+                        )}
                     </>
                 ) : (
                     <div className="fe-pane fe-empty">

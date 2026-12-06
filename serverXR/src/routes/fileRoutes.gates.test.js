@@ -3,6 +3,7 @@
 // The Files record through the REAL server's gates (index.js): the list of a
 // space's files (GET /api/spaces/:id/files) is for the people who work in it —
 // the same rule as the asset list (mayListSpaceAssets) — and a save
+// (POST /files/save, bytes + version in one request) or a restore
 // (POST /files/versions) needs an editor (requireWriteRole). A visitor of a
 // PUBLIC space and a viewer are refused. One real server, auth on.
 
@@ -75,6 +76,16 @@ const upload = async (text, name, token = ADMIN) => {
     return (await response.json()).assetId
 }
 
+// a save from the Files editor: one multipart request, bytes + name + base
+const saveFile = (text, name, base, token) => {
+    const form = new FormData()
+    form.append('name', name)
+    if (base) form.append('base', base)
+    form.append('file', new Blob([text], { type: 'text/plain' }), name)
+    return fetch(`${server.baseUrl}/api/spaces/open-files/files/save`, { method: 'POST', headers: as(token), body: form })
+}
+const assetCount = async () => (await (await ok(await send('GET', '/api/spaces/open-files/assets', ADMIN))).json()).assets?.length
+
 let first = null
 let second = null
 
@@ -103,22 +114,34 @@ describe('Files record behind the real gates', () => {
         expect((await send('GET', '/api/spaces/open-files/files', VIEWER)).status).toBe(403)
     })
 
-    it('a viewer may not save (403); nothing is written', async () => {
-        expect((await send('POST', '/api/spaces/open-files/files/versions', VIEWER, { name: 'notes.md', assetId: second, base: first })).status).toBe(403)
+    it('a viewer may not save (403); nothing is stored or written', async () => {
+        const before = await assetCount()
+        expect((await saveFile('viewer\n', 'notes.md', second, VIEWER)).status).toBe(403)
+        expect((await send('POST', '/api/spaces/open-files/files/versions', VIEWER, { name: 'notes.md', assetId: first, base: second })).status).toBe(403)
         const listed = await (await ok(await send('GET', '/api/spaces/open-files/files', ADMIN))).json()
         expect(listed.files).toEqual([])
+        expect(await assetCount()).toBe(before)
     })
 
-    it('a visitor may not save (401)', async () => {
-        expect((await send('POST', '/api/spaces/open-files/files/versions', null, { name: 'notes.md', assetId: second, base: first })).status).toBe(401)
+    it('a visitor may not save (401); nothing is stored', async () => {
+        const before = await assetCount()
+        expect((await saveFile('visitor\n', 'notes.md', second, null)).status).toBe(401)
+        expect((await send('POST', '/api/spaces/open-files/files/versions', null, { name: 'notes.md', assetId: first, base: second })).status).toBe(401)
+        expect(await assetCount()).toBe(before)
     })
 
-    it('the space\'s editor lists and saves', async () => {
-        const saved = await upload('three\n', 'notes.md', EDITOR)
-        const response = await ok(await send('POST', '/api/spaces/open-files/files/versions', EDITOR, { name: 'notes.md', assetId: saved, base: second }))
+    it('the space\'s editor saves in one request; a second save from the same version is a 409 naming the first', async () => {
+        const response = await ok(await saveFile('three\n', 'notes.md', second, EDITOR))
         const body = await response.json()
+        const saved = body.file.versions[0].assetId
         expect(body.file.versions.map((v) => v.assetId)).toEqual([saved, second, first])
+        const stale = await saveFile('four\n', 'notes.md', second, EDITOR)
+        expect(stale.status).toBe(409)
+        expect((await stale.json()).current).toBe(saved)
         const listed = await (await ok(await send('GET', '/api/spaces/open-files/files', EDITOR))).json()
-        expect(listed.files[0].versions[0].assetId).toBe(saved)
+        expect(listed.files[0].versions.map((v) => v.assetId)).toEqual([saved, second, first])
+        // a restore by the editor
+        const restored = await (await ok(await send('POST', '/api/spaces/open-files/files/versions', EDITOR, { name: 'notes.md', assetId: first, base: saved }))).json()
+        expect(restored.file.versions[0].assetId).toBe(first)
     })
 })

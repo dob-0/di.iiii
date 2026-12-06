@@ -2642,6 +2642,8 @@ registerUserRoutes(router, {
 // Throttle asset uploads only (POST); asset reads on the same path stay free.
 router.use('/api/spaces/:spaceId/assets', (req, res, next) =>
   req.method === 'POST' ? uploadLimiter(req, res, next) : next())
+// A save in the Files view stores bytes too (routes/fileRoutes.js): the same throttle.
+router.use('/api/spaces/:spaceId/files/save', uploadLimiter)
 
 // The LIST of a space's uploads is for the people who work in it — its owner,
 // an admin, or an editor whose scope reaches the space. A visitor of a public
@@ -2796,6 +2798,7 @@ registerFileRoutes(router, {
   isValidAssetId,
   normalizeSpaceId,
   readJson,
+  upload,
   writeJson
 })
 

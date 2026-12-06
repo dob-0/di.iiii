@@ -19,7 +19,7 @@ vi.mock('./filesApi.js', () => ({
 
 import * as api from './filesApi.js'
 import FilesSurface from './FilesSurface.jsx'
-import { buildFileList } from './spaceFiles.js'
+import { buildFileList, formatWhen } from './spaceFiles.js'
 
 const asset = (id, name, size, createdAt, mimeType = '') => ({ id, name, size, createdAt, mimeType })
 const ASSETS = [
@@ -227,9 +227,51 @@ describe('FilesSurface — editors', () => {
         expect(within(grid).getByLabelText('Row 1, column 2').value).toBe('4')
         api.saveFileText.mockResolvedValueOnce({ saved: true, file: { name: 'counts.tsv', versions: [{ assetId: 'c1', savedAt: 9500, size: 41 }, { assetId: 'b9', savedAt: 9000, size: 44 }, { assetId: 'a2', savedAt: 2000, size: 40 }] } })
         fireEvent.click(screen.getByRole('button', { name: 'Save mine on top of theirs' }))
+        // first it names the newest version (time, size) and asks once; nothing is written yet
+        const dialog = await screen.findByRole('alertdialog')
+        expect(dialog.textContent).toContain(`The newest version is ${formatWhen(9000)} · 44 B.`)
+        expect(api.saveFileText).toHaveBeenCalledTimes(1)
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Save mine on top' }))
         await waitFor(() => expect(api.saveFileText).toHaveBeenLastCalledWith('demo', 'counts.tsv', 'name\tcount\npear\t4\napple\t10\n', 'b9'))
         expect(await screen.findByRole('button', { name: /History · 3/ })).toBeTruthy()
         expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    it('Save mine on top: the confirm names who saved the newest; Not now writes nothing', async () => {
+        api.loadSpaceFiles.mockResolvedValue({ files: FILES })
+        api.saveFileText.mockRejectedValueOnce(Object.assign(new Error('Someone saved'), { status: 409, data: { current: 'b9', newest: { assetId: 'b9', savedAt: 9000, size: 44, by: 'Ana' } } }))
+        renderAt('?file=counts.tsv')
+        const grid = await screen.findByTestId('table-grid')
+        fireEvent.change(within(grid).getByLabelText('Row 1, column 2'), { target: { value: '4' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+        fireEvent.click(await screen.findByRole('button', { name: 'Save mine on top of theirs' }))
+        const dialog = await screen.findByRole('alertdialog')
+        expect(dialog.textContent).toContain(`The newest version is ${formatWhen(9000)} · 44 B · by Ana.`)
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Not now' }))
+        await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+        expect(api.saveFileText).toHaveBeenCalledTimes(1)
+    })
+
+    it('a Restore refused with a 409 never offers "Save mine on top" (it would write the editor text, not the restore)', async () => {
+        api.restoreFileVersion.mockRejectedValueOnce(Object.assign(new Error('Someone saved'), { status: 409, data: { current: 'b9' } }))
+        renderAt('?file=notes.md')
+        await screen.findByTestId('report-page')
+        fireEvent.click(screen.getByRole('button', { name: /History · 2/ }))
+        const history = screen.getByRole('complementary', { name: 'History' })
+        fireEvent.click(within(history).getByRole('button', { name: 'Restore' }))
+        expect((await screen.findByRole('alert')).textContent).toMatch(/^Not restored/)
+        expect(screen.queryByRole('button', { name: 'Save mine on top of theirs' })).toBeNull()
+    })
+
+    it('a file that is not UTF-8 opens read only and cannot be saved', async () => {
+        api.readFileText.mockImplementation(async () => ({ text: 'caf\uFFFD\n', cut: false, utf8: false }))
+        renderAt('?file=run.log')
+        expect((await screen.findByRole('note')).textContent).toBe('This file is not UTF-8 text; editing would change its bytes, so it opens read-only.')
+        expect(screen.getByTestId('readonly-text').textContent).toBe('caf\uFFFD\n')
+        expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(true)
+        expect(screen.getByText('Read only')).toBeTruthy()
+        fireEvent.keyDown(window, { key: 's', ctrlKey: true })
+        expect(api.saveFileText).not.toHaveBeenCalled()
     })
 
     it('a CRLF file with a BOM is saved with its CRLF and its BOM', async () => {

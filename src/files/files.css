@@ -282,6 +282,7 @@ video.fe-media { width: 100%; }
 .fe-status { font-family: var(--di-mono); font-size: var(--di-text-1); letter-spacing: 0.14em; text-transform: uppercase; color: var(--fe-dim); }
 .fe-status--live { color: var(--di-cyan); }
 .fe-status--danger { color: var(--di-danger); }
+.fe-readonly { padding: var(--di-space-2) var(--di-space-4); border-bottom: 1px solid var(--fe-line); }
 .fe-message { padding: var(--di-space-2) var(--di-space-4); border-bottom: 1px solid var(--fe-line); }
 
 .fe-work { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -391,11 +392,11 @@ video.fe-media { width: 100%; }
     .fe-main:not(.fe-main--preview) .fe-col--preview { display: none; }
     .fe-preview-head, .fe-preview-body { padding: var(--di-space-3); }
     .fe-bar { padding: var(--di-space-2) var(--di-space-3); }
-    /* first row: ← Files and the tools (Save first; History wraps inside the tools);
-       then the name and its state on the next row */
-    .fe-bar-tools { flex: 1 1 200px; min-width: 0; }
-    .fe-bar-name { order: 5; flex: 1 1 60%; }
-    .fe-bar > .fe-status { order: 6; }
+    /* first row: ← Files, the name, its state; second row: the tools, Save first */
+    .fe-bar { flex-wrap: wrap; }
+    .fe-bar-name { flex: 1 1 0; min-width: 0; }
+    .fe-bar-name .fe-title { overflow-wrap: anywhere; }
+    .fe-bar-tools { order: 5; flex: 1 0 100%; }
     /* narrower cells: more columns in the grid's own box, the rest scrolls inside it */
     .fe-cell { min-width: 4ch; max-width: 18ch; padding: 4px 6px; }
     .fe-sort { min-width: 20px; padding: 0 3px; }
