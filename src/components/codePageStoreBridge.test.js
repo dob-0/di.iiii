@@ -9,6 +9,7 @@ import {
     createStoreLimiter,
     isPlainJson,
     isValidStoreKey,
+    pageStoreBytes,
     planStoreMerge,
     planStoreSet,
     readPageStore
@@ -288,6 +289,18 @@ describe('codePageStoreBridge', () => {
         expect(planStoreSet(full, 'one-more', 1)).toMatchObject({ ok: false, error: 'too many keys' })
         // replacing an existing key is still fine at the cap
         expect(planStoreSet(full, 'k0', 'again')).toMatchObject({ ok: true })
+    })
+
+    it('a page over the size cap can still remove and shrink, never grow (review 2 of #1432)', () => {
+        const entry = 'y'.repeat(1000)
+        const entries = Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`/p${i}`, JSON.stringify(entry)]))
+        const over = applyProjectOps(freshDocument(), [{ type: 'setPresentationState', payload: { patch: { pageStore: { picks: entries, note: '"big"' } } } }])
+        expect(pageStoreBytes(readPageStore(over))).toBeGreaterThan(CODE_PAGE_STORE_MAX_BYTES)
+        expect(planStoreMerge(over, 'picks', { '/p1': null })).toMatchObject({ ok: true })
+        expect(planStoreMerge(over, 'picks', { '/p2': 'short' })).toMatchObject({ ok: true })
+        expect(planStoreSet(over, 'note', null)).toMatchObject({ ok: true })
+        expect(planStoreMerge(over, 'picks', { '/new': 'x' })).toMatchObject({ ok: false, error: 'too big' })
+        expect(planStoreMerge(over, 'picks', { '/p3': entry + 'more' })).toMatchObject({ ok: false, error: 'too big' })
     })
 
     it('rate-limits reads and writes separately', async () => {

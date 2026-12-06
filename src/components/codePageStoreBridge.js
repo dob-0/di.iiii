@@ -155,11 +155,14 @@ export function buildStoreOp(key, stored) {
 // What a store patch for one key does to what is stored there (the project's mergePatch, one level).
 const applyKeyPatch = (stored, patch) => (isMap(patch) ? { ...(isMap(stored) ? stored : {}), ...patch } : patch)
 
+// A write that does not make the page bigger is always taken, so a page over a cap
+// (two machines can each fill it, or the cap went down) can still remove and shrink.
 const checkSize = (store, key, patch, { maxBytes, maxKeys }) => {
     const next = { ...store, [key]: applyKeyPatch(store[key], patch) }
-    if (Object.keys(next).length > maxKeys) return { ok: false, error: 'too many keys', reason: `at most ${maxKeys} keys per page (a removed key still counts; reuse its name)` }
+    const keys = Object.keys(next).length
+    if (keys > maxKeys && keys > Object.keys(store).length) return { ok: false, error: 'too many keys', reason: `at most ${maxKeys} keys per page (a removed key still counts; reuse its name)` }
     const bytes = pageStoreBytes(next)
-    if (bytes > maxBytes) return { ok: false, error: 'too big', reason: `${bytes} bytes; at most ${maxBytes} per page` }
+    if (bytes > maxBytes && bytes > pageStoreBytes(store)) return { ok: false, error: 'too big', reason: `${bytes} bytes; at most ${maxBytes} per page` }
     return null
 }
 

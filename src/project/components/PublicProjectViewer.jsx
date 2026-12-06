@@ -34,7 +34,7 @@ import { bundleCodeFiles } from '../../utils/codeFilesBundle.js'
 import { overlayButtonStyle, overlayCardStyle, quietPreviewFallbackStyle } from './publicViewerStyles.js'
 import { consumeArriveWalking } from '../../components/arriveWalking.js'
 import { buildAppSpacePath, buildSpaceContentsPath } from '../../utils/spaceRouting.js'
-import { isEmbedRequest } from '../../utils/previewMode.js'
+import { isEmbedRequest, isFramedByOthers } from '../../utils/previewMode.js'
 import { hasRig } from '../../rigbuild/hasRigLamps.js'
 import RigVersionSwitch from '../../rigbuild/RigVersionSwitch.jsx'
 import SceneBar, { EditInStudio, barButtonStyle, studioHref } from '../../rigbuild/SceneBar.jsx'
@@ -170,16 +170,9 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
     // the shared body and the visitor's own mark hidden behind it. A window
     // the host cannot see through is a box; only the viewer itself can open it.
     const [isEmbed] = useState(() => isEmbedRequest())
-    // Shown inside another page's frame without ?embed=1 (review of #1432, S3): that page
-    // could be any site, so a code page here keeps nothing. Cross-origin top = framed.
-    const [isFramed] = useState(() => {
-        if (typeof window === 'undefined') return false
-        try {
-            return window.top !== window.self
-        } catch {
-            return true
-        }
-    })
+    // Shown inside another site's frame without ?embed=1 (review of #1432, S3): a code page
+    // here keeps nothing. di's own frames (the hub's live card) are on our origin and may.
+    const [isFramed] = useState(() => isFramedByOthers())
     // The secret the code page shows its bridges (components/codePageFrameSecret.js): one per mount.
     const [bridgeSecret] = useState(() => createBridgeSecret())
     // a page whose code uses the secret gets no secretless status reads (set below, once its code is known)
@@ -480,7 +473,7 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
     useEffect(() => {
         storeCanWriteRef.current = () => {
             if (isPreview || isEmbed) return { ok: false, reason: 'a preview or an embedded page keeps nothing' }
-            if (isFramed) return { ok: false, reason: 'a page shown inside another page keeps nothing' }
+            if (isFramed) return { ok: false, reason: 'a page shown inside another site keeps nothing' }
             if (session.loading) return { ok: false, reason: 'still checking who is signed in' }
             return canEdit ? true : { ok: false, reason: 'you may not edit this project' }
         }
