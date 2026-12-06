@@ -247,15 +247,19 @@ const measureFit = (page) => page.evaluate(() => {
         return points
     })
     const blocks = [...document.querySelectorAll('.raw-graph-node-card, .raw-installation-intro')].map((el) => el.getBoundingClientRect())
-    // A wire label never drops words silently (review #3, S1): it reads whole,
-    // or it ends in "…" and its tooltip holds the whole status.
+    // A wire label never drops words silently (review #3, S1), and it is never
+    // shortened at all (review #4, S4: "saved …" with ~340 px free): it reads
+    // whole, on one line or two (tspans).
     const shortened = []
     labels.forEach(({ el }) => {
         const full = (el.querySelector('title')?.textContent || '').trim()
-        const shown = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim()
+        const shown = [...el.childNodes].filter((n) => n.nodeName !== 'title').map((n) => n.textContent.trim()).filter(Boolean).join(' ')
         if (!full || shown === full) return
         if (!shown.endsWith('…') || !full.startsWith(shown.slice(0, -1).trim())) problems.push(`wire label drops words silently: "${shown}" (whole: "${full}")`)
-        else shortened.push(`"${shown}" (tooltip: "${full}")`)
+        else {
+            shortened.push(`"${shown}" (tooltip: "${full}")`)
+            problems.push(`wire label shortened: "${shown}" (whole: "${full}")`)
+        }
     })
     labels.forEach(({ el, r }, i) => {
         const text = el.textContent.trim().slice(0, 40)
@@ -716,7 +720,7 @@ const run = async () => {
                 await shot.screenshot({ path: file })
                 const counts = await shot.evaluate(() => window.__fitCounts)
                 console.log(`shot ${size.name} ${size.width}x${size.height}@${size.scale}: cut, overlapping or past the edge: ${problems.length}${problems.length ? ` — ${problems.join('; ')}` : ''} (measured: smallest text ${counts.textPx} px "${counts.textWhat}", count "${counts.countText}", add "${counts.addText}", ${counts.shortened.length} shortened wire labels${counts.shortened.length ? ` ${counts.shortened.join(', ')}` : ''}, ${counts.cards} cards, ${counts.wiresUnder} wires under a card, ${counts.labels} wire labels vs ${counts.wires} wires, ${counts.newMarks} "new" marks, intro ${counts.intro ? 'shown' : 'hidden'})`)
-                console.log(`open ${size.name}: zoom ${Math.round(openZoom * 100)} %; whole in view: ${openCards.length} (${openCards.join(', ')}); cut by any edge: ${problems.filter((p) => / past the /.test(p)).length}; cut by the BOTTOM edge (phone only, a pan down away): ${bottomCut.length}${bottomCut.length ? ` — ${bottomCut.join('; ')}` : ''}`)
+                console.log(`open ${size.name}: zoom ${Math.round(openZoom * 100)} %; whole in view: ${openCards.length} (${openCards.join(', ')}); cut by any edge: ${problems.filter((p) => / past the /.test(p)).length}; cut by the BOTTOM edge (phone only, a pan down away): ${bottomCut.length}${bottomCut.length ? ` — ${bottomCut.join('; ')}` : ''}; person-placed cards drawn ${await page.evaluate(() => document.querySelector('[data-layout-fit]')?.getAttribute('data-layout-fit') || 'unknown')}${await page.evaluate(() => /squeezed|wrapped/.test(document.querySelector('[data-layout-fit]')?.getAttribute('data-layout-fit') || '')) ? ' (NOT where stored: the screen holds them whole at 12 px only so)' : ''}`)
                 console.log(`cards ${size.name}: ${counts.cardLine}`)
                 if (problems.length) shotFailures.push(`${size.name}: ${problems.length} fit problems`)
                 if (!(counts.textPx >= 12)) shotFailures.push(`${size.name}: smallest text ${counts.textPx} px < 12 ("${counts.textWhat}")`)

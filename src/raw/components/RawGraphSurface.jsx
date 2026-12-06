@@ -1,7 +1,7 @@
 import { paintOrder } from '../utils/cardOrder.js'
 import { VISUAL_EYEBROW, VISUAL_STORED_ONLY, installationEyebrow, installationTitle, isInstallationCardNode, isInstallationNode, isJoinedRecently, isNewThing, kindCardRows, visualPorts } from '../../project/installation/installation.js'
 import { isTopType } from '../../project/tops/topOperators.js'
-import { buildWirePath, bundleWires, placeWireLabel, routeWire, sampleWire } from '../utils/wireLabel.js'
+import { LINE_STEP, buildWirePath, bundleWires, placeWireLabel, routeWire, sampleWire, twoLines } from '../utils/wireLabel.js'
 import { useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react'
 import useDeleteConfirm from '../../hooks/useDeleteConfirm.jsx'
 import { createTapTracker } from '../utils/useDoubleTap.js'
@@ -1685,7 +1685,10 @@ export default function RawGraphSurface({
                 // (its tooltip holds the whole status): never words dropped
                 // silently (review #3 of #1430, S1).
                 const many = bundle ? ` · ${bundle.count} wires` : ''
-                const texts = reason ? [`${state} · ${reason}${many}`, `${state}${many} …`, `${state} …`] : [`${state}${many}`, state]
+                // The whole words on one line, else whole on two lines (round 7b
+                // of #1430, review #4 S4), and only then shortened.
+                const whole = reason ? `${state} · ${reason}${many}` : `${state}${many}`
+                const texts = [whole, twoLines(whole), ...(reason ? [`${state}${many} …`, `${state} …`] : [state])].filter(Boolean)
                 const otherWires = samples.filter((_, other) => other !== index)
                 wire.label = placeWireLabel({ from: wire.from, to: wire.to, texts, boxes, otherWires, points: wire.points || null })
                 boxes.push(wire.label.box)
@@ -2085,8 +2088,12 @@ export default function RawGraphSurface({
                                             textAnchor="middle"
                                             dominantBaseline="central"
                                         >
-                                            {/* The reason only where there is room for it beside the wire. */}
-                                            {wire.label.text}
+                                            {/* The reason only where there is room for it beside the wire; two lines where one has none. */}
+                                            {wire.label.lines?.length > 1
+                                                ? wire.label.lines.map((line, i) => (
+                                                    <tspan key={i} x={wire.label.x} dy={i === 0 ? -((wire.label.lines.length - 1) * LINE_STEP) / 2 : LINE_STEP}>{line}</tspan>
+                                                ))
+                                                : wire.label.text}
                                             <title>{`${wire.status.state}${wire.status.reason ? ` · ${wire.status.reason}` : ''}${wire.bundle ? ` · ${wire.bundle.count} wires` : ''}`}</title>
                                         </text>
                                     ) : null}

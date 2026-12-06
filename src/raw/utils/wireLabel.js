@@ -157,7 +157,22 @@ export const bundleWires = (wires) => {
 const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
 const holds = (box, p) => p.x > box.x && p.x < box.x + box.w && p.y > box.y && p.y < box.y + box.h
 
-export const labelWidth = (text) => Math.ceil(String(text).length * CHAR_WIDTH) + PAD * 2
+// A text may hold "\n": a label of two lines (round 7b of #1430, review #4 S4:
+// "saved …" with ~340 px free between two cards, crossed by two other wires,
+// where "saved ·" over "not running yet" fits whole).
+export const labelLines = (text) => String(text).split('\n')
+export const LINE_STEP = 16
+export const labelWidth = (text) => Math.ceil(Math.max(...labelLines(text).map((line) => line.length)) * CHAR_WIDTH) + PAD * 2
+const labelHeight = (text) => LABEL_HEIGHT + (labelLines(text).length - 1) * LINE_STEP
+
+/** The words in two lines, broken at the " · " nearest their middle; null when there is none. */
+export const twoLines = (text) => {
+    const marks = []
+    for (let at = text.indexOf(' · '); at >= 0; at = text.indexOf(' · ', at + 1)) marks.push(at)
+    if (!marks.length) return null
+    const at = marks.reduce((best, mark) => (Math.abs(mark + 1.5 - text.length / 2) < Math.abs(best + 1.5 - text.length / 2) ? mark : best))
+    return `${text.slice(0, at + 2)}\n${text.slice(at + 3)}`
+}
 
 /**
  * @param {{ from: {x,y}, to: {x,y}, texts: string[], boxes?: Array<{x,y,w,h}>,
@@ -174,22 +189,23 @@ export const placeWireLabel = ({ from, to, texts, boxes = [], otherWires = [], p
         && !otherWires.some((points) => points.some((p) => holds(box, p)))
     const at = (t, text, side) => {
         const w = labelWidth(text)
+        const h = labelHeight(text)
         const centre = pointAt(t)
         const left = centre.x - w / 2
         const under = own.filter((p) => p.x >= left - 1 && p.x <= left + w + 1)
         const ys = under.length ? under.map((p) => p.y) : [centre.y]
-        const y = side === 'above' ? Math.min(...ys) - CLEAR - LABEL_HEIGHT : Math.max(...ys) + CLEAR
-        return { x: left, y, w, h: LABEL_HEIGHT }
+        const y = side === 'above' ? Math.min(...ys) - CLEAR - h : Math.max(...ys) + CLEAR
+        return { x: left, y, w, h }
     }
     for (const text of texts) {
         for (const t of SPOTS) {
             for (const side of ['above', 'below']) {
                 const box = at(t, text, side)
-                if (clear(box)) return { x: box.x + box.w / 2, y: box.y + box.h / 2, text, box, free: true }
+                if (clear(box)) return { x: box.x + box.w / 2, y: box.y + box.h / 2, text, lines: labelLines(text), box, free: true }
             }
         }
     }
     const text = texts[texts.length - 1]
     const box = at(0.5, text, 'above')
-    return { x: box.x + box.w / 2, y: box.y + box.h / 2, text, box, free: false }
+    return { x: box.x + box.w / 2, y: box.y + box.h / 2, text, lines: labelLines(text), box, free: false }
 }

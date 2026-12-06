@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bundleWires, placeWireLabel, routeWire, sampleWire } from './wireLabel.js'
+import { bundleWires, placeWireLabel, routeWire, sampleWire, twoLines } from './wireLabel.js'
 
 const inside = (box, p) => p.x > box.x && p.x < box.x + box.w && p.y > box.y && p.y < box.y + box.h
 const meet = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
@@ -71,5 +71,32 @@ describe('routeWire: one column', () => {
     })
     it('nothing between: the plain curve', () => {
         expect(routeWire({ x: 340, y: 120 }, { x: 40, y: 400 }, []).routed).toBe(false)
+    })
+})
+
+// Review #4 of #1430, S4: on the desk the Camera 1 -> TV wire said "saved …"
+// with ~280 px between Machine A and Machine B, because the two wires leaving
+// Machine A for the lane cross that gap. Geometry of the round 7a desk picture
+// (1536 x 864 CSS px, zoom 100 %).
+describe('a wire label is whole when there is room for it on two lines', () => {
+    const curve = (a, b) => sampleWire(a, b)
+    const from = { x: 326, y: 240 }
+    const to = { x: 602, y: 240 }
+    const otherWires = [curve({ x: 326, y: 240 }, { x: 552, y: 136 }), curve({ x: 326, y: 306 }, { x: 552, y: 136 })]
+    const boxes = [{ x: 25, y: 164, w: 301, h: 272 }, { x: 602, y: 164, w: 301, h: 250 }]
+    it('breaks at the " · " nearest the middle', () => {
+        expect(twoLines('saved · not running yet')).toBe('saved ·\nnot running yet')
+        expect(twoLines('saved · not running yet · 2 wires')).toBe('saved · not running yet ·\n2 wires')
+        expect(twoLines('live')).toBe(null)
+    })
+    it('the desk\'s Camera 1 -> TV wire: whole, on two lines, touching no wire and no card', () => {
+        const whole = 'saved · not running yet'
+        const label = placeWireLabel({ from, to, texts: [whole, twoLines(whole), 'saved …'], boxes, otherWires })
+        expect(label.free).toBe(true)
+        expect(label.lines).toEqual(['saved ·', 'not running yet'])
+        expect(label.box.x).toBeGreaterThanOrEqual(326)
+        expect(label.box.x + label.box.w).toBeLessThanOrEqual(602)
+        // one line has no room there: the old label was "saved …"
+        expect(placeWireLabel({ from, to, texts: [whole, 'saved …'], boxes, otherWires }).text).toBe('saved …')
     })
 })
