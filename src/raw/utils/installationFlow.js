@@ -3,12 +3,19 @@
 // machines left a hole under the first, a 390 px empty band on a desk, and on
 // a phone cards 2-5 off to the right). Worked out every render from the
 // stored order, never written to the project: a phone and a desk on the same
-// space each get their own columns. A card a person moved (values.autoPlaced
-// false) or placed is the person's layout: then nothing flows and every card
-// stands where it is stored.
+// space each get their own columns.
+// A card a PERSON placed (values.autoPlaced false) is stored once in the
+// shared space and stands at that place on every screen, as in a node editor
+// (Figma, TouchDesigner, React Flow: one shared canvas coordinate per node).
+// The cards di placed keep flowing per screen around it: a person's card is a
+// fixed obstacle, and the slot it had in the flow stays held (values.flowFrom,
+// its place before the move), so moving one card moves no other card on any
+// screen unless it is dropped onto one (round 7b of #1430, review #4 S1).
 export const FLOW_LEFT = 40
 export const FLOW_MIN_GAP = 150
 export const FLOW_ROW_GAP = 60
+// The clear space the flowing cards keep round a person's card.
+export const FLOW_CLEAR = 24
 
 /** How many columns of `cardWidth` fit `width`, and the gap that spreads them to its right edge. */
 export const flowColumns = (width, cardWidth, { left = FLOW_LEFT, minGap = FLOW_MIN_GAP } = {}) => {
@@ -20,27 +27,62 @@ export const flowColumns = (width, cardWidth, { left = FLOW_LEFT, minGap = FLOW_
 
 export const isFlowingCard = (node) => !node?.parentId && node?.values?.autoPlaced === true
 
+const meet = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
+const heldSlot = (card) => {
+    const from = card?.values?.flowFrom
+    return !card?.parentId && Number.isFinite(from?.x) && Number.isFinite(from?.y) ? from : null
+}
+
 /**
- * @param cards    the cards of one scope as drawn (`graphX`, `graphY`)
+ * @param cards    the cards of one scope as stored (`graphX`, `graphY`)
  * @param width    the canvas width in graph units at 100 %
  * @param heightOf `(card) => drawn height`; widthOf `(card) => drawn width`
- * @returns the same cards; when every one is placed by di, each in its slot
+ * @param every    flow every card, a person's too (fitLayoutToWidth's wrap)
+ * @returns the same cards; each one di placed in its slot, every other one where it is stored
  */
-export const flowInstallation = (cards, { width, heightOf, widthOf, left = FLOW_LEFT, minGap = FLOW_MIN_GAP, rowGap = FLOW_ROW_GAP, every = false } = {}) => {
-    if (!(width > 0) || cards.length < 2 || (!every && !cards.every(isFlowingCard))) return cards
-    const order = [...cards].sort((a, b) => (a.graphY ?? 0) - (b.graphY ?? 0) || (a.graphX ?? 0) - (b.graphX ?? 0))
-    const cardWidth = Math.max(...order.map(widthOf))
+export const flowInstallation = (cards, { width, heightOf, widthOf, left = FLOW_LEFT, minGap = FLOW_MIN_GAP, rowGap = FLOW_ROW_GAP, clear = FLOW_CLEAR, every = false } = {}) => {
+    if (!(width > 0) || cards.length < 2) return cards
+    const flows = every ? () => true : isFlowingCard
+    if (!cards.some(flows)) return cards
+    const fixed = cards.filter((card) => !flows(card))
+    // In reading order of the stored places; a person's card that left the
+    // flow keeps holding its old slot (drawn where it is stored, not there).
+    const order = [
+        ...cards.filter(flows).map((card) => ({ card, x: card.graphX ?? 0, y: card.graphY ?? 0 })),
+        ...fixed.filter(heldSlot).map((card) => ({ card, x: heldSlot(card).x, y: heldSlot(card).y, held: true }))
+    ].sort((a, b) => a.y - b.y || a.x - b.x)
+    const cardWidth = Math.max(...order.map((entry) => widthOf(entry.card)))
     const { count, gap } = flowColumns(width, cardWidth, { left, minGap })
+    const obstacles = fixed.map((card) => ({ x: (card.graphX ?? 0) - clear, y: (card.graphY ?? 0) - clear, w: widthOf(card) + 2 * clear, h: heightOf(card) + 2 * clear }))
     const placed = new Map()
-    let y = Math.min(...order.map((card) => card.graphY ?? 0))
-    for (let start = 0; start < order.length; start += count) {
-        const row = order.slice(start, start + count)
-        row.forEach((card, column) => placed.set(card.id, { x: left + column * (cardWidth + gap), y }))
-        y += Math.max(...row.map(heightOf)) + rowGap
+    let y = Math.min(...order.map((entry) => entry.y))
+    let next = 0
+    while (next < order.length) {
+        let rowHeight = 0
+        let used = false
+        let blockedTo = y + 1
+        for (let column = 0; column < count && next < order.length; column += 1) {
+            const entry = order[next]
+            if (!entry.held) {
+                const x = left + column * (cardWidth + gap)
+                const box = { x, y, w: widthOf(entry.card), h: heightOf(entry.card) }
+                const hits = obstacles.filter((obstacle) => meet(obstacle, box))
+                // A person's card stands here: the slot is skipped, the card takes the next.
+                if (hits.length) {
+                    blockedTo = Math.max(blockedTo, ...hits.map((obstacle) => obstacle.y + obstacle.h))
+                    continue
+                }
+                placed.set(entry.card.id, { x, y })
+            }
+            rowHeight = Math.max(rowHeight, heightOf(entry.card))
+            used = true
+            next += 1
+        }
+        y = used ? y + rowHeight + rowGap : blockedTo
     }
     return cards.map((card) => {
         const at = placed.get(card.id)
-        return at.x === card.graphX && at.y === card.graphY ? card : { ...card, graphX: at.x, graphY: at.y }
+        return !at || (at.x === card.graphX && at.y === card.graphY) ? card : { ...card, graphX: at.x, graphY: at.y }
     })
 }
 
@@ -102,43 +144,32 @@ export const fitLayoutToWidth = (cards, { width, widthOf, heightOf, pad = 24, fl
 }
 
 /**
- * A person places a card while the flow is drawing them (round 6 of #1430):
- * before, the flow stopped and EVERY card jumped to its stored place. Now the
- * batch first stores where each other flowing card is DRAWN at that moment
- * (and takes it out of the flow), so nothing but the placed card moves. One
- * batch, so one undo puts everything back.
+ * A person places a card while the flow is drawing it (round 7b of #1430,
+ * review #4 S1): only that card becomes the person's. Its new place is stored
+ * once in the shared space; it leaves the flow (autoPlaced false) and keeps
+ * its old slot held (values.flowFrom, its stored place before the move), so
+ * the cards still flowing stay where they are on this screen and on every
+ * other. Before (round 6) the batch also stored the placing screen's drawn
+ * place of EVERY other card, so a phone move turned every screen into one
+ * column. One op, so one undo puts the card back into the flow (autoPlaced
+ * true, flowFrom null).
  *
- * A batch places a card when it moves a flowing card (updateNode with graphX
- * or graphY) or creates a top-level card di did not place (createNode
- * without values.autoPlaced).
- *
- * @param ops     the batch about to be applied (an op or an array of ops)
- * @param flowed  the cards as the flow draws them now, or null/[] when nothing flows
- * @returns the batch, led by the pins when it places a card; else as given
+ * @param ops      the batch about to be applied (an op or an array of ops)
+ * @param flowing  the cards di placed, as STORED (not as drawn), or null/[]
+ * @returns the batch, each move of a flowing card marked as the person's; else as given
  */
-export const pinFlowOps = (ops, flowed) => {
+export const pinFlowOps = (ops, flowing) => {
+    if (!flowing?.length) return ops
+    const stored = new Map(flowing.map((card) => [card.id, card]))
     const list = Array.isArray(ops) ? ops : [ops]
-    if (!flowed?.length) return ops
-    const flowing = new Map(flowed.map((card) => [card.id, card]))
-    const moved = new Set()
-    let places = false
-    for (const op of list) {
+    let marks = false
+    const out = list.map((op) => {
         const payload = op?.payload || {}
-        if (op?.type === 'updateNode' && flowing.has(payload.nodeId) && (payload.patch?.graphX !== undefined || payload.patch?.graphY !== undefined)) {
-            moved.add(payload.nodeId)
-            places = true
-        } else if (op?.type === 'createNode' && payload.node && !payload.node.parentId && payload.node.values?.autoPlaced !== true) {
-            places = true
-        }
-    }
-    if (!places) return ops
-    const pins = flowed.filter((card) => !moved.has(card.id)).map((card) => ({
-        type: 'updateNode',
-        payload: { nodeId: card.id, patch: { graphX: card.graphX, graphY: card.graphY, values: { autoPlaced: false } } }
-    }))
-    // A moved flowing card is the person's from now on.
-    const placed = list.map((op) => (op?.type === 'updateNode' && moved.has(op.payload?.nodeId)
-        ? { ...op, payload: { ...op.payload, patch: { ...op.payload.patch, values: { ...(op.payload.patch?.values || {}), autoPlaced: false } } } }
-        : op))
-    return [...pins, ...placed]
+        const card = op?.type === 'updateNode' ? stored.get(payload.nodeId) : null
+        if (!card || (payload.patch?.graphX === undefined && payload.patch?.graphY === undefined)) return op
+        marks = true
+        const values = { ...(payload.patch.values || {}), autoPlaced: false, flowFrom: { x: card.graphX ?? 0, y: card.graphY ?? 0 } }
+        return { ...op, payload: { ...payload, patch: { ...payload.patch, values } } }
+    })
+    return marks ? out : ops
 }

@@ -83,3 +83,10 @@ no smaller than 12 px text; a short wire label ends in "…"; "3 machines" at ev
   order, one phone column, and no empty band over 80 px on the right.
 - Counts: "N machines" = machine nodes online on the canvas, this one included; the light = machines following
   this one (sync followers). Both right; the light now reads "SHARED WITH N MACHINES · LIVE".
+
+## 2026-12-06, round 7b part 1 (review #4: S1, S4, S5; owner N8564 "yes": a move shows on every screen)
+- S1: a move pins ONLY the moved card (pinFlowOps: autoPlaced false + values.flowFrom = its stored place before);
+  every other card stays autoPlaced and flows per screen round the person-placed cards (fixed obstacles, 24 px
+  clear), the moved card's old slot held so nothing else moves on any screen. One op, one undo (schema inverse:
+  autoPlaced true, flowFrom null). A layout with a person's card wider than the canvas is drawn squeezed or
+  wrapped (fitLayoutToWidth, drawn only); the count chip carries data-layout-fit (as placed / squeezed / wrapped).

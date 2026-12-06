@@ -125,7 +125,7 @@ import { CARD_WIDTH, cardHeight, getCardBox } from '../utils/cardGeometry.js'
 import { settleCardStacks } from '../utils/cardStacks.js'
 import { placeNewCard } from '../utils/cardPlacement.js'
 import { pushBelowOpenFolds } from '../utils/foldPush.js'
-import { FLOW_MIN_GAP, FLOW_ROW_GAP, fitLayoutToWidth, flowColumns, flowInstallation, pinFlowOps } from '../utils/installationFlow.js'
+import { FLOW_MIN_GAP, FLOW_ROW_GAP, fitLayoutToWidth, flowColumns, flowInstallation, isFlowingCard, pinFlowOps } from '../utils/installationFlow.js'
 import { OPENING_PAD, OPENING_TEXT_FLOOR } from '../utils/openingView.js'
 import { isPaletteSummons, readChosenZen, resolveZenPreference, writeZenPreference, liftAutoZen, isAutoZen } from '../utils/zenMode.js'
 import {
@@ -630,16 +630,22 @@ export default function RawEditor({
             widthOf: (card) => getCardBox(card).width
         }
         const flowed = flowInstallation(folded, measure)
-        // A person's layout wider than this canvas is drawn to fit it (squeezed,
-        // else wrapped; installationFlow.js fitLayoutToWidth), drawn only and on an
-        // installation only: every card whole at the open, text at least 12 px
-        // (round 7a of #1430, B1). Who owns a card's place does not change.
-        const drawn = flowed !== folded || !hasInstallation
-            ? flowed
-            : fitLayoutToWidth(folded, { ...measure, pad: OPENING_PAD, floor: OPENING_TEXT_FLOOR })
-        return { wired, inScope, drawn, flowed: flowed !== folded ? flowed : null }
+        // A layout with a person's card wider than this canvas is drawn to fit
+        // it (squeezed, else wrapped; installationFlow.js fitLayoutToWidth),
+        // drawn only and on an installation only: every card whole at the open,
+        // text at least 12 px (round 7a of #1430, B1). Who owns a card's place
+        // and where it is stored do not change; the canvas names the fit
+        // (data-layout-fit) so the run log says when a person's card is drawn
+        // away from its place (round 7b, review #4 S1).
+        const personPlaced = folded.some((card) => !isFlowingCard(card))
+        const fitted = hasInstallation && personPlaced
+            ? fitLayoutToWidth(flowed, { ...measure, pad: OPENING_PAD, floor: OPENING_TEXT_FLOOR })
+            : flowed
+        const fit = fitted === flowed ? 'as placed'
+            : fitted.every((card, i) => card.graphY === flowed[i].graphY) ? 'squeezed' : 'wrapped'
+        return { wired, inScope, drawn: fitted, fit, flowing: inScope.filter(isFlowingCard) }
     }, [nodes, currentScopeId, document.edges, openCards, lookedAt, canvasWidth, hasInstallation])
-    useEffect(() => { flowedRef.current = graphFlow.flowed }, [graphFlow])
+    useEffect(() => { flowedRef.current = graphFlow.flowing }, [graphFlow])
     const graphCardNodes = useMemo(() => {
         const { wired, inScope, drawn } = graphFlow
         // An opened fold pushes the cards under it down, drawn only (round 3c of #1430).
@@ -2174,7 +2180,7 @@ export default function RawEditor({
     const handleMoveNode = useCallback((nodeId, nextX, nextY) => applyLocalOps({
         type: 'updateNode',
         payload: { nodeId, patch: { graphX: nextX, graphY: nextY, graphZ: nextRaiseOf(nodes, nodeId), ...(nodes.find((node) => node.id === nodeId)?.values?.autoPlaced ? { values: { autoPlaced: false } } : {}) } }
-        // applyLocalOps stores the drawn place of every other flowing card in this batch (pinFlowOps).
+        // applyLocalOps marks this card alone as the person's and holds its old slot (pinFlowOps).
     }), [applyLocalOps, nodes])
 
     // The card's own size (values.cardSize, graph units) — one op per resize,
@@ -3579,6 +3585,7 @@ export default function RawEditor({
         <span
             className="raw-cell raw-cell--wide-only raw-installation-count"
             data-installation-count=""
+            data-layout-fit={graphFlow.fit}
             title={installationTotals.self ? `${installationCountText(installationTotals)} on this canvas: this one and ${installationTotals.others} linked to it (the SHARED WITH light counts the ${installationTotals.others} linked)` : undefined}
         >
             {installationCountText(installationTotals)}

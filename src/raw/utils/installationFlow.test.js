@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SQUEEZE_MIN_GAP, fitLayoutToWidth, flowColumns, flowInstallation, pinFlowOps } from './installationFlow.js'
+import { applyProjectOps, invertProjectOps, normalizeProjectDocument } from '../../shared/projectSchema.js'
 
 const machine = (id, x, y, extra = {}) => ({ id, graphX: x, graphY: y, values: { autoPlaced: true }, ...extra })
 const six = [machine('a', 40, 40), machine('b', 490, 40), machine('c', 940, 40), machine('d', 490, 400), machine('e', 940, 400), machine('f', 40, 900)]
@@ -18,11 +19,22 @@ describe('flowInstallation', () => {
         expect(out.map((card) => card.graphX)).toEqual([40, 40, 40, 40, 40, 40])
         expect(out.map((card) => card.graphY)).toEqual([40, 440, 800, 1160, 1520, 1880])
     })
-    it('a card a person moved or placed keeps every card where it is stored', () => {
-        const moved = six.map((card) => (card.id === 'b' ? { ...card, values: { autoPlaced: false } } : card))
-        expect(flowInstallation(moved, { width: 1536, ...box })).toBe(moved)
-        const withOther = [...six, { id: 'look', graphX: 0, graphY: 0, values: {} }]
+    it('a card a person placed stands where it is stored; the others flow round it and its old slot stays held', () => {
+        const moved = six.map((card) => (card.id === 'e' ? { ...card, graphX: 1250, graphY: 950, values: { autoPlaced: false, flowFrom: { x: 940, y: 400 } } } : card))
+        const at = Object.fromEntries(flowInstallation(moved, { width: 1536, ...box }).map((card) => [card.id, [card.graphX, card.graphY]]))
+        expect(at).toEqual({ a: [40, 40], b: [618, 40], c: [1196, 40], d: [40, 440], e: [1250, 950], f: [1196, 440] })
+        // a whole layout of a person's (every card placed): every card where it is stored
+        const theirs = six.map((card) => ({ ...card, values: { autoPlaced: false } }))
+        expect(flowInstallation(theirs, { width: 1536, ...box })).toBe(theirs)
+        const withOther = [...six.map((card) => ({ ...card, values: {} })), { id: 'look', graphX: 0, graphY: 0, values: {} }]
         expect(flowInstallation(withOther, { width: 1536, ...box })).toBe(withOther)
+    })
+    it('a card a person put on a slot: the cards that flow skip that slot and keep clear of it', () => {
+        const look = { id: 'look', graphX: 600, graphY: 60, values: {} }
+        const out = flowInstallation([...six, look], { width: 1536, ...box })
+        const at = Object.fromEntries(out.map((card) => [card.id, [card.graphX, card.graphY]]))
+        expect(at.look).toEqual([600, 60])
+        expect(at).toEqual({ a: [40, 40], b: [1196, 40], c: [40, 440], d: [618, 440], e: [1196, 440], f: [40, 800], look: [600, 60] })
     })
     it('columns: as many as fit with at least the minimum gap', () => {
         expect(flowColumns(1536, 300)).toEqual({ count: 3, gap: 278 })
@@ -46,36 +58,60 @@ const apply = (cards, ops) => {
     }
     return out
 }
-const drawnAt = (cards) => Object.fromEntries(flowInstallation(cards, { width: 1536, ...box }).map((card) => [card.id, [card.graphX, card.graphY]]))
 
-describe('pinFlowOps: a card a person places, the others stay where they are drawn', () => {
-    it('moving one card: every other card keeps its drawn place, the moved one goes where it was put', () => {
-        const before = drawnAt(six)
-        const flowed = flowInstallation(six, { width: 1536, ...box })
-        const move = { type: 'updateNode', payload: { nodeId: 'e', patch: { graphX: 1200, graphY: 900 } } }
-        const ops = pinFlowOps([move], flowed)
-        const after = drawnAt(apply(six, ops))
-        for (const id of ['a', 'b', 'c', 'd', 'f']) expect(after[id]).toEqual(before[id])
-        expect(after.e).toEqual([1200, 900])
-        // f is stored at (40, 900) but drawn at (1196, 440): the old code jumped it there
-        expect(six.find((card) => card.id === 'f').graphX).not.toBe(before.f[0])
-        // one batch: the pins lead, the move is last and the moved card leaves the flow
-        expect(ops).toHaveLength(6)
-        expect(ops[5].payload.patch).toEqual({ graphX: 1200, graphY: 900, values: { autoPlaced: false } })
+const drawnOn = (width, cards) => Object.fromEntries(flowInstallation(cards, { width, ...box }).map((card) => [card.id, [card.graphX, card.graphY]]))
+const flowingOf = (cards) => cards.filter((card) => card.values?.autoPlaced === true)
+
+describe('pinFlowOps: a card a person places is stored once, the same place on every screen (review #4 of #1430, S1)', () => {
+    it('two screens of different widths: one moves a card; it has the same stored place on both, no other card moves on either', () => {
+        const screens = { desk: 1536, laptop: 1280, phone: 390 }
+        const before = Object.fromEntries(Object.entries(screens).map(([name, width]) => [name, drawnOn(width, six)]))
+        // the desk drags e from where it draws it (618, 440) to (1250, 950)
+        expect(before.desk.e).toEqual([618, 440])
+        const move = { type: 'updateNode', payload: { nodeId: 'e', patch: { graphX: 1250, graphY: 950 } } }
+        const ops = pinFlowOps([move], flowingOf(six))
+        // one op: the moved card alone is marked the person's, its old slot held
+        expect(ops).toHaveLength(1)
+        expect(ops[0].payload.patch).toEqual({ graphX: 1250, graphY: 950, values: { autoPlaced: false, flowFrom: { x: 940, y: 400 } } })
+        const stored = apply(six, ops)
+        for (const [name, width] of Object.entries(screens)) {
+            const after = drawnOn(width, stored)
+            expect(after.e, name).toEqual([1250, 950])
+            for (const id of ['a', 'b', 'c', 'd', 'f']) expect(after[id], `${name} ${id}`).toEqual(before[name][id])
+            // the others stay di's, flowing per screen
+            for (const id of ['a', 'b', 'c', 'd', 'f']) expect(stored.find((card) => card.id === id).values.autoPlaced).toBe(true)
+        }
+        // the laptop moving it on after: stored once more, still the same on the desk
+        const laptopMove = pinFlowOps([{ type: 'updateNode', payload: { nodeId: 'e', patch: { graphX: 1300, graphY: 1000 } } }], flowingOf(stored))
+        const again = apply(stored, laptopMove)
+        expect(drawnOn(1536, again).e).toEqual([1300, 1000])
+        expect(again.find((card) => card.id === 'e').values.flowFrom).toEqual({ x: 940, y: 400 })
     })
-    it('adding a card a person places: nothing else moves', () => {
-        const before = drawnAt(six)
-        const flowed = flowInstallation(six, { width: 1536, ...box })
-        const add = { type: 'createNode', payload: { node: { id: 'look', graphX: 700, graphY: 1300, values: {} } } }
-        const after = drawnAt(apply(six, pinFlowOps([add], flowed)))
+    it('one undo puts the card back into the flow (the project schema\'s own inverse)', () => {
+        const nodes = six.map((card) => ({ id: card.id, typeId: 'machine.node', graphX: card.graphX, graphY: card.graphY, values: { ...card.values } }))
+        const doc = applyProjectOps(normalizeProjectDocument({}), nodes.map((node) => ({ type: 'createNode', payload: { node } })))
+        const flowing = doc.nodes.filter((node) => node.values?.autoPlaced === true)
+        expect(flowing.map((node) => node.id).sort()).toEqual(['a', 'b', 'c', 'd', 'e', 'f'])
+        const ops = pinFlowOps([{ type: 'updateNode', payload: { nodeId: 'e', patch: { graphX: 1250, graphY: 950 } } }], flowing)
+        const undo = invertProjectOps(doc, ops)
+        const moved = applyProjectOps(doc, ops)
+        const e = moved.nodes.find((node) => node.id === 'e')
+        expect([e.graphX, e.graphY, e.values.autoPlaced, e.values.flowFrom]).toEqual([1250, 950, false, { x: 940, y: 400 }])
+        const back = applyProjectOps(moved, undo).nodes.find((node) => node.id === 'e')
+        expect([back.graphX, back.graphY, back.values.autoPlaced]).toEqual([940, 400, true])
+        expect(back.values.flowFrom ?? null).toBe(null)
+        expect(drawnOn(1536, applyProjectOps(moved, undo).nodes)).toEqual(drawnOn(1536, six))
+    })
+    it('adding a card a person places: nothing else is written', () => {
+        const add = [{ type: 'createNode', payload: { node: { id: 'look', graphX: 700, graphY: 1300, values: {} } } }]
+        expect(pinFlowOps(add, flowingOf(six))).toBe(add)
+        const before = drawnOn(1536, six)
+        const after = drawnOn(1536, apply(six, add))
         for (const id of ['a', 'b', 'c', 'd', 'e', 'f']) expect(after[id]).toEqual(before[id])
     })
     it('a batch that places nothing, or nothing flowing: the batch as given', () => {
-        const flowed = flowInstallation(six, { width: 1536, ...box })
         const rename = [{ type: 'updateNode', payload: { nodeId: 'a', patch: { label: 'A' } } }]
-        expect(pinFlowOps(rename, flowed)).toBe(rename)
-        const joined = [{ type: 'createNode', payload: { node: { id: 'g', graphX: 0, graphY: 0, values: { autoPlaced: true } } } }]
-        expect(pinFlowOps(joined, flowed)).toBe(joined)
+        expect(pinFlowOps(rename, flowingOf(six))).toBe(rename)
         const move = [{ type: 'updateNode', payload: { nodeId: 'a', patch: { graphX: 1, graphY: 1 } } }]
         expect(pinFlowOps(move, null)).toBe(move)
         expect(pinFlowOps(move, [])).toBe(move)
