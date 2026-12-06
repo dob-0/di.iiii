@@ -119,6 +119,13 @@ const get = async (url) => {
     return res.json()
 }
 const card = (page, machineId) => page.locator(`[data-card-id="machine-${machineId}"]`)
+// Where each card is DRAWN, in graph units (its style left, top, width,
+// height). The cards di placed flow per screen, away from their stored places
+// (round 7b of #1430), so a fixture card is set by what the page draws: the
+// stored places put the visuals across the flow (run3 of round 7b part 1).
+const drawnCards = (page) => page.locator('.raw-graph-node-card[data-card-id]').evaluateAll((els) => els.map((el) => ({
+    id: el.getAttribute('data-card-id'), x: parseFloat(el.style.left), y: parseFloat(el.style.top), w: parseFloat(el.style.width), h: parseFloat(el.style.height)
+})))
 // Wires with a status, counted by their lines: wires side by side share one
 // label (round 6 of #1430), so labels are not wires.
 const wireCount = (page) => page.locator('path[data-wire-state]').count()
@@ -578,7 +585,8 @@ const run = async () => {
         const nodeA = nodesBefore.find((node) => node.id === idA) || fail('Machine A is not in the stored project')
         const boxA = await selfCard.boundingBox()
         const zoomA = boxA.width / (nodeA.values?.cardSize?.w || 300)
-        await post(`/api/projects/${projectId}/ops`, { baseVersion: Number(before.version ?? 0), ops: [{ type: 'createNode', payload: { node: { id: 'fold-check', typeId: 'top.level', label: 'Fold check', graphX: nodeA.graphX, graphY: Math.round((nodeA.graphY ?? 0) + boxA.height / zoomA + 60), values: {} } } }] })
+        const drawnA = (await drawnCards(page)).find((drawn) => drawn.id === idA) || fail('Machine A is not drawn')
+        await post(`/api/projects/${projectId}/ops`, { baseVersion: Number(before.version ?? 0), ops: [{ type: 'createNode', payload: { node: { id: 'fold-check', typeId: 'top.level', label: 'Fold check', graphX: drawnA.x, graphY: Math.round(drawnA.y + drawnA.h + 60), values: {} } } }] })
         const under = page.locator('[data-card-id="fold-check"]')
         await until('the card under Machine A never appeared', async () => (await under.count()) === 1, 20000)
         const underTop = (await under.boundingBox()).y
@@ -599,17 +607,17 @@ const run = async () => {
         // 7. A machine's camera into a di visual node: a Level operator ("Camera effects"),
         // set in the column under Machine B (its geometry from the stored project).
         const stored = await get(`/api/projects/${projectId}/document`)
-        const nodesNow = stored.document?.nodes || stored.snapshot?.nodes || stored.nodes || []
-        const nodeB = nodesNow.find((node) => node.id === `machine-${machineB.id}`) || fail('Machine B is not in the stored project')
-        // Each new card goes under the lowest card of its own column (round 5 of
-        // #1430: machines fill the grid in reading order; the network node di
-        // placed moves after a machine that joins, under Machine A; the visual
-        // goes under Machine C, its picture under Machine B).
-        const nodeC = nodesNow.find((node) => node.id === `machine-${machineC.id}`) || nodeB
-        const bottomOf = (x) => Math.max(...nodesNow.filter((node) => !node.parentId && node.graphX === x).map((node) => node.graphY + 44 + (node.values?.rowCount || 1) * 22 + 8))
+        // Each new card goes under the lowest card of its own column AS DRAWN on
+        // this screen (round 7b of #1430: di's cards flow per screen, so the
+        // stored places are not where the machines stand). The visual goes left
+        // of the Kind card under Machine C, its picture under Machine B.
+        const drawnNow = await drawnCards(page)
+        const nodeB = drawnNow.find((drawn) => drawn.id === `machine-${machineB.id}`) || fail('Machine B is not drawn')
+        const nodeC = drawnNow.find((drawn) => drawn.id === `machine-${machineC.id}`) || nodeB
+        const bottomOf = (column) => Math.max(...drawnNow.filter((drawn) => drawn.x < column.x + column.w && drawn.x + drawn.w > column.x).map((drawn) => drawn.y + drawn.h))
         const version = Number(stored.version ?? 0)
         const kindId = await page.locator('.raw-graph-node-card.is-machine-kind').first().getAttribute('data-card-id')
-        const kindUnderC = nodesNow.find((node) => node.id === kindId && Math.abs(node.graphX - nodeC.graphX) < 300)
+        const kindUnderC = drawnNow.find((drawn) => drawn.id === kindId && Math.abs(drawn.x - nodeC.x) < 300)
         // The visual as the approved sketch draws it (S4 of #1430): eyebrow "visual", ports
         // "picture in", "reacts to sound", "out", and a live picture. A machine's camera has
         // no runner yet, so the moving picture here is di's own Clouds generator ("Demo
@@ -617,10 +625,10 @@ const run = async () => {
         await post(`/api/projects/${projectId}/ops`, { baseVersion: version, ops: [
             // Left of the Kind card a person put under Machine C (round 6 of #1430: the
             // machines keep the places they were drawn at, so C's column holds it).
-            { type: 'createNode', payload: { node: { id: 'demo-effects', typeId: 'top.level', label: 'Camera effects', graphX: kindUnderC ? Math.min(nodeC.graphX, kindUnderC.graphX - 260) : nodeC.graphX, graphY: bottomOf(nodeC.graphX) + 60, values: {} } } },
+            { type: 'createNode', payload: { node: { id: 'demo-effects', typeId: 'top.level', label: 'Camera effects', graphX: kindUnderC ? Math.min(nodeC.x, kindUnderC.x - 260) : nodeC.x, graphY: Math.round(bottomOf(nodeC) + 60), values: {} } } },
             // Left of the visual, under Machine B (a second picture card under the visual
             // pulled the fit to 81 % / 74 % and the text under 12 px, round 4b).
-            { type: 'createNode', payload: { node: { id: 'demo-picture', typeId: 'top.noise', label: 'Demo picture', graphX: nodeB.graphX, graphY: bottomOf(nodeB.graphX) + 82, values: {} } } }
+            { type: 'createNode', payload: { node: { id: 'demo-picture', typeId: 'top.noise', label: 'Demo picture', graphX: nodeB.x, graphY: Math.round(bottomOf(nodeB) + 82), values: {} } } }
         ] })
         const effects = page.locator('[data-card-id="demo-effects"]')
         await until('the di visual node never appeared', async () => (await effects.count()) === 1, 20000)
