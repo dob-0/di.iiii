@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useCallback, useImperativeHandle, useRef, useState } from 'react'
 import CodeMirrorBox from '../../studio/components/panels/CodeMirrorBox.jsx'
 import { renderReport } from '../reportRender.js'
 import { describeJsonProblem, jsonProblem } from '../jsonCheck.js'
@@ -26,8 +26,9 @@ export const TextEditor = forwardRef(function TextEditor({ name, initialText, on
     )
 })
 
-// Data (.json): the same box, and a check under it on every pause. Save refuses
-// text that does not parse and says where it breaks.
+// Data (.json): the same box, and a check above it on every pause. Save refuses
+// text that does not parse; the refusal is said once, in that check line
+// ("Not saved · Not valid JSON · Line 7, column 1"), not again in the frame.
 const checkJson = (text) => {
     const problem = jsonProblem(text)
     return problem ? describeJsonProblem(problem) : null
@@ -36,13 +37,21 @@ const checkJson = (text) => {
 export const DataEditor = forwardRef(function DataEditor({ name, initialText, onChange }, ref) {
     const boxRef = useRef(null)
     const [problem, setProblem] = useState(() => checkJson(initialText))
-    useCodeHandle(ref, boxRef, checkJson)
+    const [refused, setRefused] = useState(false)
+    // the frame calls this on Save only
+    const checkOnSave = useCallback((text) => {
+        const found = checkJson(text)
+        setProblem(found)
+        setRefused(Boolean(found))
+        return found
+    }, [])
+    useCodeHandle(ref, boxRef, checkOnSave)
     return (
         <div className="fe-pane">
             {/* the check sits above the text, where the eye starts (and clear of the bottom-corner mode chip) */}
             <div className="fe-pane-head fe-check" role="status" data-testid="json-check">
                 {problem
-                    ? <span className="fe-status fe-status--danger">Not valid JSON · {problem}</span>
+                    ? <span className="fe-status fe-status--danger">{refused ? 'Not saved · ' : ''}Not valid JSON · {problem}</span>
                     : <span className="fe-status">Valid JSON</span>}
             </div>
             <CodeMirrorBox
@@ -50,7 +59,7 @@ export const DataEditor = forwardRef(function DataEditor({ name, initialText, on
                 value={initialText}
                 fileName={name}
                 label={`Data of ${name}`}
-                onCommit={(text) => { setProblem(checkJson(text)); onChange?.(text) }}
+                onCommit={(text) => { setProblem(checkJson(text)); setRefused(false); onChange?.(text) }}
             />
         </div>
     )

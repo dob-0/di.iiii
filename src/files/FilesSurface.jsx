@@ -13,6 +13,22 @@ import './files.css'
 
 const FileEditor = lazy(() => import('./FileEditor.jsx'))
 
+// wide enough for list and preview side by side (files.css phone break is 760px)
+const WIDE = '(min-width: 761px)'
+const isWide = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(WIDE).matches
+
+function useWide() {
+    const [wide, setWide] = useState(isWide)
+    useEffect(() => {
+        if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
+        const query = window.matchMedia(WIDE)
+        const onChange = () => setWide(query.matches)
+        query.addEventListener?.('change', onChange)
+        return () => query.removeEventListener?.('change', onChange)
+    }, [])
+    return wide
+}
+
 // `/{space}/files` — every file of a space, by kind: the kinds with their counts,
 // the files of the chosen kind (name, kind, size, when), and what the chosen one
 // holds. `?file=<name>` opens that file in the editor its kind has (a report, a
@@ -29,6 +45,7 @@ export default function FilesSurface({ spaceId, initialFiles = null }) {
     const [query, setQuery] = useState('')
     const [sort, setSort] = useState('newest')
     const [selected, setSelected] = useState(null)
+    const wide = useWide()
 
     const reload = useCallback(async () => {
         try {
@@ -81,7 +98,9 @@ export default function FilesSurface({ spaceId, initialFiles = null }) {
             </div>
         )
     } else {
-        const preview = openFile || selectedFile
+        // on a wide screen the first file of the list is shown until one is chosen, so
+        // the width holds what a file contains, not an empty band (a phone keeps the list)
+        const preview = openFile || selectedFile || (wide ? shown[0] || null : null)
         body = (
             <div className={`fe-main${preview ? ' fe-main--preview' : ''}`}>
                 <nav className="fe-col fe-col--kinds" aria-label="Kinds">

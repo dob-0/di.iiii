@@ -25,8 +25,18 @@ export function buildFileList(assets = [], record = null) {
             })
             .filter(Boolean)
         if (!versions.length) continue
-        versions.forEach((v) => claimed.add(v.assetId))
-        files.push(fileRow(entry.name, versions))
+        // an upload under this name stored after the record's newest version (Studio's
+        // Assets, say) is the newest; a save refused with a 409 is not (its id is in
+        // `refused`). serverXR answers the same (fileRecord.js newerUploads).
+        const known = new Set([...versions.map((v) => v.assetId), ...(entry.refused || [])])
+        const newer = assets
+            .filter((asset) => (asset.name || asset.id) === entry.name && !known.has(asset.id) && (asset.createdAt || 0) > versions[0].savedAt)
+            .sort(byNewest)
+            .map((asset) => ({ assetId: asset.id, asset, size: asset.size || 0, savedAt: asset.createdAt || 0 }))
+        const all = [...newer, ...versions]
+        all.forEach((v) => claimed.add(v.assetId))
+        for (const id of entry.refused || []) claimed.add(id)
+        files.push(fileRow(entry.name, all))
     }
 
     const recorded = new Set(files.map((f) => f.name))

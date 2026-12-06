@@ -6,7 +6,7 @@ import { createRequire } from 'node:module'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const require = createRequire(import.meta.url)
-const { registerFileRoutes } = require('./fileRoutes.js')
+const { registerFileRoutes, authorOf } = require('./fileRoutes.js')
 const { createFileRecord, isValidFileName } = require('../fileRecord.js')
 const { readJson, writeJson } = require('../jsonStore.js')
 const { isValidAssetId } = require('../assetHash.js')
@@ -98,7 +98,7 @@ describe('file record: a save adds a version, never replaces one', () => {
   it('restore = the old bytes become newest again; every earlier entry stays', async () => {
     const a = await store('s1', 'table.tsv', 'a\tb\n', 10)
     const b = await store('s1', 'table.tsv', 'a\tc\n', 20)
-    await call(router, 'post', '/api/spaces/:spaceId/files/versions', { params: { spaceId: 's1' }, body: { name: 'table.tsv', assetId: b, base: null } })
+    await call(router, 'post', '/api/spaces/:spaceId/files/versions', { params: { spaceId: 's1' }, body: { name: 'table.tsv', assetId: b, base: a } })
     const res = await call(router, 'post', '/api/spaces/:spaceId/files/versions', { params: { spaceId: 's1' }, body: { name: 'table.tsv', assetId: a, base: b } })
     expect(res.body.saved).toBe(true)
     expect(res.body.file.versions.map((v) => v.assetId)).toEqual([a, b, a])
@@ -145,7 +145,7 @@ describe('file record: a save adds a version, never replaces one', () => {
   it('a version whose bytes were deleted is left out of the answer, not out of the file', async () => {
     const a = await store('s1', 'gone.txt', 'a', 10)
     const b = await store('s1', 'gone.txt', 'b', 20)
-    await call(router, 'post', '/api/spaces/:spaceId/files/versions', { params: { spaceId: 's1' }, body: { name: 'gone.txt', assetId: b } })
+    await call(router, 'post', '/api/spaces/:spaceId/files/versions', { params: { spaceId: 's1' }, body: { name: 'gone.txt', assetId: b, base: a } })
     await fs.rm(path.join(getSpacePaths('s1').assetsDir, a))
     const list = await call(router, 'get', '/api/spaces/:spaceId/files', { params: { spaceId: 's1' } })
     expect(list.body.files[0].versions.map((v) => v.assetId)).toEqual([b])
@@ -166,7 +166,56 @@ describe('file record: a save adds a version, never replaces one', () => {
   })
 })
 
+describe('file record: an upload made outside the editor', () => {
+  const post = (body) => call(router, 'post', '/api/spaces/:spaceId/files/versions', { params: { spaceId: 's1' }, body })
+  const list = async () => (await call(router, 'get', '/api/spaces/:spaceId/files', { params: { spaceId: 's1' } })).body.files
+
+  it('an upload under a recorded name AFTER its newest version is listed as the newest', async () => {
+    const a = await store('s1', 'n.md', 'a', 10)
+    const b = await store('s1', 'n.md', 'b', 20)
+    await post({ name: 'n.md', assetId: b, base: a }) // savedAt = clock 1_000_001
+    const later = await store('s1', 'n.md', 'later', 2_000_000)
+    expect((await list())[0].versions.map((v) => v.assetId)).toEqual([later, b, a])
+    // a save from the version the editor had open is now a 409 naming the upload
+    const mine = await store('s1', 'n.md', 'mine', 2_000_001)
+    const refused = await post({ name: 'n.md', assetId: mine, base: b })
+    expect(refused.statusCode).toBe(409)
+    expect(refused.body.current).toBe(later)
+    // the refused bytes are kept aside: never shown as an upload newer than the record
+    const files = await list()
+    expect(files[0].versions.map((v) => v.assetId)).toEqual([later, b, a])
+    expect(files[0].refused).toEqual([mine])
+    // saving on top of the newest, on purpose, lands both: the upload and the save
+    const ok = await post({ name: 'n.md', assetId: mine, base: later })
+    expect(ok.statusCode).toBe(200)
+    expect(ok.body.file.versions.map((v) => v.assetId)).toEqual([mine, later, b, a])
+    expect(ok.body.file.refused).toEqual([])
+  })
+})
+
 describe('file record: what it refuses', () => {
+  it('refuses bytes stored under another name (400), unless they are a version of it (restore)', async () => {
+    const other = await store('s1', 'other.md', 'o', 10)
+    const res = await call(router, 'post', '/api/spaces/:spaceId/files/versions', { params: { spaceId: 's1' }, body: { name: 'n.md', assetId: other } })
+    expect(res.statusCode).toBe(400)
+    await expect(fs.access(path.join(tmpRoot, 's1', 'files.json'))).rejects.toThrow()
+  })
+
+  it('a save with no base on a name that has versions is a 409 naming the newest', async () => {
+    const a = await store('s1', 'n.md', 'a', 10)
+    const b = await store('s1', 'n.md', 'b', 20)
+    const res = await call(router, 'post', '/api/spaces/:spaceId/files/versions', { params: { spaceId: 's1' }, body: { name: 'n.md', assetId: b } })
+    expect(res.statusCode).toBe(409)
+    expect(res.body.current).toBe(a)
+  })
+
+  it('History names who saved only when someone is signed in (auth off: nobody)', () => {
+    expect(authorOf({ authenticated: true, type: 'disabled', label: 'Auth Disabled' })).toBeNull()
+    expect(authorOf({ authenticated: false, label: 'Guest' })).toBeNull()
+    expect(authorOf({ authenticated: true, type: 'session', label: 'Ana' })).toBe('Ana')
+    expect(authorOf(null)).toBeNull()
+  })
+
   it('refuses bytes that are not stored in this space (404)', async () => {
     const elsewhere = await store('s2', 'a.txt', 'a', 10)
     const res = await call(router, 'post', '/api/spaces/:spaceId/files/versions', { params: { spaceId: 's1' }, body: { name: 'a.txt', assetId: elsewhere } })

@@ -109,8 +109,8 @@ export default function FilePreview({ spaceId, file, onEdit, onOpenStudio, onBac
                     <span className="fe-fact">{file.versions.length} {file.versions.length === 1 ? 'version' : 'versions'}</span>
                 </div>
                 <div className="fe-actions">
-                    {editable ? <button type="button" className="fe-btn fe-btn--live" onClick={() => onEdit(file)}>Edit</button> : null}
-                    {kind.editor === 'studio' ? <button type="button" className="fe-btn fe-btn--live" onClick={onOpenStudio}>Open Studio</button> : null}
+                    {editable ? <button type="button" className="fe-btn" onClick={() => onEdit(file)}>Edit</button> : null}
+                    {kind.editor === 'studio' ? <button type="button" className="fe-btn" onClick={onOpenStudio}>Open Studio</button> : null}
                     <a className="fe-btn" href={fileUrl(spaceId, file.assetId)} download={file.name}>Download</a>
                 </div>
                 {tooBig ? <p className="fe-note">Larger than {formatSize(MAX_EDIT_BYTES)}: shown here, edited on your machine.</p> : null}

@@ -2167,3 +2167,10 @@ Guard: `serverXR/src/lighting/ui/studioPortUi.test.js` "a refresh never re-frame
 **Cause:** `ui/aimpanel.js` folded them by default on any window under 1200 px tall (#1372) — every laptop — and the only way back was the small Patch ▾ button in the Aim panel.
 **Fix:** they open by default; Patch ▾ still folds them, and a fold is still remembered per browser (`aimPatchHidden`).
 Guard: `serverXR/src/lighting/ui/studioPortUi.test.js` "Setup opens with the library and the patch list showing".
+
+### 2026-12-06 — Files editor: typed text lost on History → View; a save dropped CRLF and the BOM
+
+**Symptom:** in `/<space>/files`, viewing an old version and going back threw away unsaved edits and leaving no longer asked; a CRLF or BOM file came back LF without its BOM after a save; after a 409 every later save failed again.
+**Cause:** the editor was unmounted while a version was viewed; CodeMirror and `response.text()` normalise line ends and drop the BOM; the History list and `base` were never read again after a 409.
+**Fix:** the editor stays mounted (hidden) while viewing (`FileEditor.jsx` `.fe-slot`); `src/files/textFormat.js` keeps the file's ending and BOM; a 409 reloads the list and offers "Save mine on top of theirs"; the record keeps refused saves aside and lists a newer upload under a recorded name as newest (`serverXR/src/fileRecord.js`).
+Guard: `src/files/FilesSurface.test.jsx` "History → View keeps the unsaved edit…", "a 409 reads the list again…", "a CRLF file with a BOM…"; `src/files/textFormat.test.js`; `serverXR/src/routes/fileRoutes.test.js` "an upload under a recorded name AFTER its newest version…".

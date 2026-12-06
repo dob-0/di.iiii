@@ -9,6 +9,13 @@
 // the names of every file are for the people who work in the space.
 const { createFileRecord, FileRecordError } = require('../fileRecord')
 
+// Who saved: a signed-in name. With auth off there is nobody to name (the auth
+// state then says "Auth Disabled", which is not a person).
+const authorOf = (state) => {
+  if (!state || state.type === 'disabled' || !state.authenticated) return null
+  return state.label || state.subject || null
+}
+
 function registerFileRoutes(router, {
   ensureSpaceWritable,
   getSpacePaths,
@@ -26,8 +33,11 @@ function registerFileRoutes(router, {
       size: v.size || 0,
       by: v.by || null,
       url: `${req.baseUrl || ''}/api/spaces/${spaceId}/assets/${v.assetId}`
-    }))
+    })),
+    // bytes of saves refused with a 409: not an upload, never shown as the newest
+    refused: Array.isArray(file.refused) ? file.refused : []
   })
+
 
   router.get('/api/spaces/:spaceId/files', async (req, res, next) => {
     try {
@@ -51,7 +61,7 @@ function registerFileRoutes(router, {
         return res.status(400).json({ error: 'Invalid asset id.' })
       }
       await ensureSpaceWritable(spaceId)
-      const by = req.authState?.label || req.authState?.subject || null
+      const by = authorOf(req.authState)
       const result = await fileRecord.addVersion(spaceId, { name, assetId, base, by })
       res.json({ saved: result.saved, file: withUrls(req, spaceId, result.file) })
     } catch (error) {
@@ -65,4 +75,4 @@ function registerFileRoutes(router, {
   return { fileRecord }
 }
 
-module.exports = { registerFileRoutes }
+module.exports = { registerFileRoutes, authorOf }

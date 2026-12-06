@@ -1,13 +1,15 @@
 import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react'
-import { addRow, columnCount, delimiterFor, parseTable, removeRow, serializeTable, setCell, sortRows } from '../tableText.js'
+import { addRow, columnCount, delimiterFor, parseTable, removeRow, serializeTable, setCell, sortedOrder } from '../tableText.js'
 
 const SHOWN_ROWS = 2000
 
 // A table (.tsv / .csv) as cells. The first row is the header; a click on a
-// header's arrow sorts the rows below it. Cells nobody touched keep their exact
-// text (quotes, spacing, line ends), so a save changes only what was changed
+// header's arrow sorts the rows below it FOR THE EYE ONLY: the file keeps its own
+// row order, a sort is not a change and is never saved (the row number on the left
+// is the row's place in the file). Cells nobody touched keep their exact text
+// (quotes, spacing, line ends), so a save changes only what was changed
 // (src/files/tableText.js). Its own undo history: one step per cell edited, per
-// row added or removed, per sort.
+// row added or removed.
 export const TableEditor = forwardRef(function TableEditor({ name, initialText, onChange }, ref) {
     const [hist, setHist] = useState(() => ({ past: [], table: parseTable(initialText, delimiterFor(name)), future: [], last: null }))
     const [sortBy, setSortBy] = useState(null)
@@ -35,13 +37,14 @@ export const TableEditor = forwardRef(function TableEditor({ name, initialText, 
     const width = Math.max(1, columnCount(table))
     const cols = useMemo(() => Array.from({ length: width }, (_, i) => i), [width])
     const rows = table.rows
-    const body = rows.slice(1, SHOWN_ROWS + 1)
+    // row numbers in the order shown: the file's order, or a sort's view order
+    const order = useMemo(() => (sortBy && sortBy.col < width
+        ? sortedOrder(table, sortBy.col, sortBy.dir)
+        : table.rows.slice(1).map((_, i) => i + 1)), [table, sortBy, width])
+    const body = order.slice(0, SHOWN_ROWS)
 
-    const onSort = (c) => {
-        const direction = sortBy?.col === c && sortBy.dir === 'asc' ? 'desc' : 'asc'
-        setSortBy({ col: c, dir: direction })
-        commit(sortRows(table, c, direction))
-    }
+    // asc → desc → the file's own order
+    const onSort = (c) => setSortBy((s) => (s?.col !== c ? { col: c, dir: 'asc' } : s.dir === 'asc' ? { col: c, dir: 'desc' } : null))
 
     const cell = (r, c) => (
         <textarea
@@ -60,7 +63,7 @@ export const TableEditor = forwardRef(function TableEditor({ name, initialText, 
                 <button type="button" className="fe-btn fe-btn--quiet" onClick={() => commit(addRow(table))}>+ Row</button>
             </div>
             <div className="fe-grid-wrap">
-                <table className="fe-grid" data-testid="table-grid">
+                <table className="fe-grid fe-grid--edit" data-testid="table-grid">
                     <thead>
                         <tr>
                             <th className="fe-rownum" scope="col"><span className="fe-eyebrow">#</span></th>
@@ -73,6 +76,7 @@ export const TableEditor = forwardRef(function TableEditor({ name, initialText, 
                                             className="fe-sort"
                                             aria-pressed={sortBy?.col === c}
                                             aria-label={`Sort by column ${c + 1}`}
+                                            title="Sort the view; the file keeps its order"
                                             onClick={() => onSort(c)}
                                         >{sortBy?.col === c ? (sortBy.dir === 'asc' ? '↑' : '↓') : '↕'}</button>
                                     </div>
@@ -82,8 +86,7 @@ export const TableEditor = forwardRef(function TableEditor({ name, initialText, 
                         </tr>
                     </thead>
                     <tbody>
-                        {body.map((_, i) => {
-                            const r = i + 1
+                        {body.map((r) => {
                             return (
                                 <tr key={r}>
                                     <th className="fe-rownum" scope="row">{r}</th>

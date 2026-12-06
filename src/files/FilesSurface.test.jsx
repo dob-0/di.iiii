@@ -107,6 +107,21 @@ describe('FilesSurface — browse', () => {
         expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/demo/))
     })
 
+    it('on a wide screen the first file is shown until one is chosen; a phone keeps the list', () => {
+        const matchMedia = window.matchMedia
+        window.matchMedia = (q) => ({ matches: q === '(min-width: 761px)', addEventListener() {}, removeEventListener() {} })
+        try {
+            renderAt()
+            expect(screen.getByTestId('file-preview').textContent).toContain('run.log')
+            cleanup()
+            window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
+            renderAt()
+            expect(screen.queryByTestId('file-preview')).toBeNull()
+        } finally {
+            window.matchMedia = matchMedia
+        }
+    })
+
     it('a picture is shown resized, never edited in phase 1', () => {
         renderAt()
         fireEvent.click(screen.getByText('photo.png'))
@@ -131,21 +146,101 @@ describe('FilesSurface — editors', () => {
         expect(await screen.findByText(/^Saved/)).toBeTruthy()
     })
 
-    it('table: sort, add and remove rows, undo and redo', async () => {
+    it('table: add and remove rows, undo and redo', async () => {
         renderAt('?file=counts.tsv')
         const grid = await screen.findByTestId('table-grid')
-        fireEvent.click(within(grid).getByLabelText('Sort by column 2'))
-        expect(within(grid).getByLabelText('Row 1, column 1').value).toBe('pear')
-        fireEvent.click(within(grid).getByLabelText('Sort by column 1'))
-        expect(within(grid).getByLabelText('Row 1, column 1').value).toBe('apple')
         fireEvent.click(screen.getByRole('button', { name: '+ Row' }))
         expect(within(grid).getByLabelText('Row 3, column 1').value).toBe('')
         fireEvent.click(within(grid).getByLabelText('Remove row 1'))
-        expect(within(grid).getByLabelText('Row 1, column 1').value).toBe('pear')
-        fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
         expect(within(grid).getByLabelText('Row 1, column 1').value).toBe('apple')
-        fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
         expect(within(grid).getByLabelText('Row 1, column 1').value).toBe('pear')
+        fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
+        expect(within(grid).getByLabelText('Row 1, column 1').value).toBe('apple')
+    })
+
+    it('table: a sort orders the view only — the file is not changed and not Unsaved', async () => {
+        renderAt('?file=counts.tsv')
+        const grid = await screen.findByTestId('table-grid')
+        const firstColumn = () => within(grid).getAllByLabelText(/^Row \d+, column 1$/).map((c) => c.value)
+        expect(firstColumn()).toEqual(['pear', 'apple'])
+        fireEvent.click(within(grid).getByLabelText('Sort by column 1'))
+        expect(firstColumn()).toEqual(['apple', 'pear'])
+        await act(async () => { await new Promise((r) => setTimeout(r, 5)) })
+        expect(screen.queryByText('Unsaved')).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+        expect(await screen.findByText('No change to save')).toBeTruthy()
+        expect(api.saveFileText).not.toHaveBeenCalled()
+        // asc → desc → the file's own order
+        fireEvent.click(within(grid).getByLabelText('Sort by column 1'))
+        expect(firstColumn()).toEqual(['pear', 'apple'])
+        fireEvent.click(within(grid).getByLabelText('Sort by column 1'))
+        expect(firstColumn()).toEqual(['pear', 'apple'])
+        // an edit in the sorted view lands on the right row of the file
+        fireEvent.click(within(grid).getByLabelText('Sort by column 1'))
+        fireEvent.change(within(grid).getByLabelText('Row 2, column 2'), { target: { value: '11' } })
+        api.saveFileText.mockResolvedValue({ saved: true, file: { name: 'counts.tsv', versions: [{ assetId: 'b2', savedAt: 5000, size: 41 }] } })
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+        await waitFor(() => expect(api.saveFileText).toHaveBeenCalledWith('demo', 'counts.tsv', 'name\tcount\npear\t3\napple\t11\n', 'a2'))
+    })
+
+    it('History → View keeps the unsaved edit: Back to editing shows it, leaving still asks', async () => {
+        renderAt('?file=counts.tsv')
+        const grid = await screen.findByTestId('table-grid')
+        fireEvent.change(within(grid).getByLabelText('Row 1, column 2'), { target: { value: '99' } })
+        await act(async () => { await new Promise((r) => setTimeout(r, 5)) })
+        fireEvent.click(screen.getByRole('button', { name: /History · 1/ }))
+        fireEvent.click(within(screen.getByRole('complementary', { name: 'History' })).getByRole('button', { name: 'View' }))
+        expect((await screen.findByTestId('version-text')).textContent).toBe('name\tcount\npear\t3\napple\t10\n')
+        fireEvent.click(screen.getByRole('button', { name: 'Back to editing' }))
+        expect(within(screen.getByTestId('table-grid')).getByLabelText('Row 1, column 2').value).toBe('99')
+        fireEvent.click(screen.getByRole('button', { name: '← Files' }))
+        expect(await screen.findByText('Leave without saving?')).toBeTruthy()
+        expect(navigate).not.toHaveBeenCalled()
+    })
+
+    it('while a version is viewed the editor is still there (leaving asks)', async () => {
+        renderAt('?file=counts.tsv')
+        const grid = await screen.findByTestId('table-grid')
+        fireEvent.change(within(grid).getByLabelText('Row 1, column 2'), { target: { value: '99' } })
+        fireEvent.click(screen.getByRole('button', { name: /History · 1/ }))
+        fireEvent.click(within(screen.getByRole('complementary', { name: 'History' })).getByRole('button', { name: 'View' }))
+        await screen.findByTestId('version-text')
+        fireEvent.click(screen.getByRole('button', { name: '← Files' }))
+        expect(await screen.findByText('Leave without saving?')).toBeTruthy()
+    })
+
+    it('a 409 reads the list again: History shows theirs, and Save mine on top saves on the newest', async () => {
+        const theirs = { assetId: 'b9', asset: { id: 'b9', name: 'counts.tsv', size: 44, createdAt: 9000 }, savedAt: 9000, size: 44 }
+        const fresh = FILES.map((f) => (f.name === 'counts.tsv' ? { ...f, assetId: 'b9', savedAt: 9000, versions: [theirs, ...f.versions] } : f))
+        api.loadSpaceFiles.mockResolvedValue({ files: fresh })
+        api.saveFileText.mockRejectedValueOnce(Object.assign(new Error('Someone saved'), { status: 409, data: { current: 'b9' } }))
+        renderAt('?file=counts.tsv')
+        const grid = await screen.findByTestId('table-grid')
+        fireEvent.change(within(grid).getByLabelText('Row 1, column 2'), { target: { value: '4' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+        expect(await screen.findByRole('alert')).toBeTruthy()
+        expect(await screen.findByRole('button', { name: /History · 2/ })).toBeTruthy()
+        const history = screen.getByRole('complementary', { name: 'History' })
+        expect(within(history).getByText('Newest')).toBeTruthy()
+        // the editor keeps the text; a save on top is deliberate
+        expect(within(grid).getByLabelText('Row 1, column 2').value).toBe('4')
+        api.saveFileText.mockResolvedValueOnce({ saved: true, file: { name: 'counts.tsv', versions: [{ assetId: 'c1', savedAt: 9500, size: 41 }, { assetId: 'b9', savedAt: 9000, size: 44 }, { assetId: 'a2', savedAt: 2000, size: 40 }] } })
+        fireEvent.click(screen.getByRole('button', { name: 'Save mine on top of theirs' }))
+        await waitFor(() => expect(api.saveFileText).toHaveBeenLastCalledWith('demo', 'counts.tsv', 'name\tcount\npear\t4\napple\t10\n', 'b9'))
+        expect(await screen.findByRole('button', { name: /History · 3/ })).toBeTruthy()
+        expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    it('a CRLF file with a BOM is saved with its CRLF and its BOM', async () => {
+        api.readFileText.mockImplementation(async () => ({ text: '\uFEFFname\tcount\r\npear\t3\r\n', cut: false }))
+        api.saveFileText.mockResolvedValue({ saved: true, file: { name: 'counts.tsv', versions: [{ assetId: 'b2', savedAt: 5000, size: 41 }] } })
+        renderAt('?file=counts.tsv')
+        const grid = await screen.findByTestId('table-grid')
+        expect(within(grid).getByLabelText('Header 1').value).toBe('name')
+        fireEvent.change(within(grid).getByLabelText('Row 1, column 2'), { target: { value: '4' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+        await waitFor(() => expect(api.saveFileText).toHaveBeenCalledWith('demo', 'counts.tsv', '\uFEFFname\tcount\r\npear\t4\r\n', 'a2'))
     })
 
     it('History lists versions newest first and restores an older one', async () => {
@@ -172,6 +267,17 @@ describe('FilesSurface — editors', () => {
     it('data: a check under the editor says whether the JSON parses', async () => {
         renderAt('?file=setup.json')
         expect((await screen.findByTestId('json-check')).textContent).toBe('Valid JSON')
+    })
+
+    it('data: a refused save is said once, in the check line', async () => {
+        api.readFileText.mockImplementation(async () => ({ text: '{"a": }\n', cut: false }))
+        renderAt('?file=setup.json')
+        await screen.findByTestId('json-check')
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+        await waitFor(() => expect(screen.getByTestId('json-check').textContent).toMatch(/^Not saved · Not valid JSON · /))
+        expect(screen.queryByRole('alert')).toBeNull()
+        expect(screen.getAllByText(/Not valid JSON/)).toHaveLength(1)
+        expect(api.saveFileText).not.toHaveBeenCalled()
     })
 
     it('back to the list from an editor with nothing changed does not ask', async () => {

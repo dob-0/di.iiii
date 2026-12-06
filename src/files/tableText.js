@@ -130,7 +130,15 @@ const asNumber = (value) => {
 // stable, so equal cells keep their order.
 export function sortRows(table, colIndex, direction = 'asc', { header = true } = {}) {
     const head = header ? table.rows.slice(0, 1) : []
-    const body = (header ? table.rows.slice(1) : table.rows.slice()).map((row, index) => ({ row, index }))
+    const order = sortedOrder(table, colIndex, direction, { header })
+    return { ...table, rows: [...head, ...order.map((r) => table.rows[r])] }
+}
+
+// The row numbers (indexes into table.rows) in sorted order, the header left out.
+// The editor shows rows in this order without changing the file (a view order).
+export function sortedOrder(table, colIndex, direction = 'asc', { header = true } = {}) {
+    const first = header ? 1 : 0
+    const body = table.rows.slice(first).map((row, i) => ({ row, index: i + first }))
     const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
     const sign = direction === 'desc' ? -1 : 1
     body.sort((a, b) => {
@@ -145,5 +153,5 @@ export function sortRows(table, colIndex, direction = 'asc', { header = true } =
         else order = collator.compare(av, bv)
         return order === 0 ? a.index - b.index : order * sign
     })
-    return { ...table, rows: [...head, ...body.map((entry) => entry.row)] }
+    return body.map((entry) => entry.index)
 }

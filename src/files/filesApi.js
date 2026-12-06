@@ -35,12 +35,19 @@ export async function loadSpaceFiles(spaceId) {
 
 export const fileUrl = (spaceId, assetId, options) => getServerSpaceAssetUrl(spaceId, assetId, options)
 
+// The body as text with a leading UTF-8 BOM KEPT (response.text() drops it), so
+// the editor can put it back on save (src/files/textFormat.js).
+const bodyText = async (response) => {
+    if (typeof response.arrayBuffer !== 'function') return response.text()
+    return new TextDecoder('utf-8', { ignoreBOM: true }).decode(await response.arrayBuffer())
+}
+
 // A file's text. `limit` reads only its first bytes (a preview of a long log);
 // the answer says whether the text was cut there.
 export async function readFileText(spaceId, assetId, { limit = 0, signal } = {}) {
     const headers = limit ? { Range: `bytes=0-${limit - 1}` } : {}
     const response = await apiFetch(`/api/spaces/${resolveServerSpaceId(spaceId)}/assets/${assetId}`, { headers, json: false, signal })
-    const text = await response.text()
+    const text = await bodyText(response)
     // A 206 comes back for any ranged read, the whole file included: it is cut only
     // when Content-Range says the file goes on past the bytes sent ("bytes 0-457/458" is all of it).
     const range = /bytes\s+(\d+)-(\d+)\/(\d+)/.exec(response.headers?.get?.('content-range') || '')
