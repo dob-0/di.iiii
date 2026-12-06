@@ -41,7 +41,8 @@ const cleanText = (value, max) => (typeof value === 'string' && value.trim() ? v
 // and the NDI® sources its own serverXR can see on the network. Shown to the
 // other machines on the desk, so it is capped and plain — a label and an id,
 // never whatever a browser happened to put in the object.
-const DEVICE_KINDS = new Set(['camera', 'mic', 'speaker', 'screen', 'midi-in', 'midi-out', 'ndi'])
+// The last five are read by the machine's own serverXR (things.js), never by a page.
+const DEVICE_KINDS = new Set(['camera', 'mic', 'speaker', 'screen', 'midi-in', 'midi-out', 'ndi', 'usb', 'gpu', 'keyboard', 'mouse', 'clipboard'])
 
 // THE CAP IS PER KIND, not for the list as a whole (changed 2026-09-20, when
 // `ndi` arrived). It was one shared ceiling of 32, and NDI breaks that: a
@@ -85,6 +86,10 @@ const cleanDevices = (list) => {
             kind: device.kind,
             id: cleanText(device.id, 200) || '',
             label: cleanText(device.label, 80) || '',
+            ...(cleanText(device.detail, 40) ? { detail: cleanText(device.detail, 40) } : {}),
+            // Read by the machine's own di.iiii (things.js), not by a page: kept so a
+            // guest's copy can leave the machine's hardware out (routes.js).
+            ...(device.from === 'machine' ? { from: 'machine' } : {}),
             ...(Number.isFinite(device.width) ? { width: Math.round(device.width) } : {}),
             ...(Number.isFinite(device.height) ? { height: Math.round(device.height) } : {})
         })
@@ -260,7 +265,7 @@ const createMachineHub = ({
      * Which machines follow this space, and when each last called in — for the
      * sync light on the HOST (the host is never told anything else about them).
      * Kept apart from `spaces`, which prunes a machine nobody has heard from in
-     * thirty seconds: "ponyo has not answered for two minutes" needs the machine
+     * thirty seconds: "show-laptop has not answered for two minutes" needs the machine
      * to be remembered after it went quiet. In memory, so a restart forgets;
      * bounded, so a space cannot grow it.
      */

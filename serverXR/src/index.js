@@ -160,6 +160,7 @@ const { startLocalName } = require('./localName')
 const { getMachine } = require('./machineIdentity')
 const { createMachineHub } = require('./machines/hub')
 const { registerMachineRoutes } = require('./machines/routes')
+const { createMachineThings } = require('./machines/things')
 const { registerJoinCodeDoor, registerFollowManagement } = require('./routes/followRoutes')
 const { machineLinkStates } = require('./machines/link')
 const { readFollows: readFollowsFile, addFollow: addFollowFile, removeFollow: removeFollowFile } = require('./follow/followStore')
@@ -2785,6 +2786,8 @@ const machineHub = createMachineHub()
 const thisMachine = () => getMachine(config.directories.dataDir)
 registerMachineRoutes(router, {
   hub: machineHub,
+  // An installed di.iiii lists its own hardware (SPEC_machine_share.md); a hosted tier does not.
+  machineThings: hasLocalRuntime() ? createMachineThings() : null,
   machine: thisMachine,
   requireAuth: () => config.requireAuth,
   getAuthState: (req) => req.authState || getPublicAuthState(req),
