@@ -151,6 +151,28 @@ describe('live layer: strobes and holds', () => {
   })
 })
 
+describe('live layer: the held white flash never passes 3 a second', () => {
+  // Three beams in three columns: the middle one is lit every 2nd step of the ping-pong, the fastest any light gets.
+  const beams = ['m1', 'm2', 'm3'].map((id, i) => ({ id, x: 0.2 + i * 0.3, y: 0.5, profile: 'rgb' }))
+  for (const bpm of [60, 90, 120, 150, 180, 240, 300]) {
+    it(`at ${bpm} BPM every light flashes at most 3 times a second`, () => {
+      const st = { fixtures: beams, fx: { bpm }, submasters: [{ id: 'beams', fixtureIds: ['m1', 'm2', 'm3'], level: 255 }] }
+      const live = defaultLive()
+      patch(live, { target: 'beams', flash: true }, 0)
+      const span = Math.min(2000, HOLD_MS - 10)
+      for (const id of ['m1', 'm2', 'm3']) {
+        let rises = 0, was = false
+        for (let t = 0; t <= span; t += 2) {
+          const l = liveFrame(live, st, t); const on = !!(l && l.get(id) && l.get(id).gate > 0)
+          if (on && !was) rises++
+          was = on
+        }
+        expect(rises).toBeLessThanOrEqual(Math.ceil(span / GATE_PERIOD) + 1)
+      }
+    })
+  }
+})
+
 describe('live layer: look, public view', () => {
   it('resetLook puts the look neutral, keeps held buttons, and bumps seq', () => {
     const live = defaultLive()

@@ -23,7 +23,9 @@ const TURN_BEATS = 16;
 // room: the next light comes on as the last goes off. Step length in beats; never shorter than FLASH_MIN_MS, so no
 // single light flashes past 3 a second at any tempo.
 const FLASH_STEP = { bulbs: 0.5, beams: 0.25, led: 0.5 };
-const FLASH_MIN_MS = 100;
+// A light is lit at most every 2nd step (the ping-pong's middle columns), so the floor is half the 3-a-second gate period:
+// 100 ms let a held flash run 4-5 a second at 120-180 BPM, past the movers' strobe cap (review of #1431).
+const FLASH_MIN_MS = GATE_PERIOD / 2;
 // How bright the white flash is (her ask 11-28: the bulbs' white low, 80; 150 was still too bright). Beams and LED stay full.
 const FLASH_DIMMER = { bulbs: 80, beams: 255, led: 255 };
 // The Thunder Wash's held WHITE strobes (her ask 11-28: both too bright at 150/128): full 80, soft 40, the colour hold stays full.

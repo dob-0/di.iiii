@@ -2124,7 +2124,12 @@ function createDesk(opts = {}) {
       const s = (state.submasters || []).find((x) => x.id === body.id);
       if (!s) return json(res, { error: 'no such group fader' }, 404);
       const next = { ...s };
-      for (const k of ['level', 'pan', 'tilt']) if (body[k] != null) next[k] = body[k];
+      // Only a real number moves a fader: a bad value used to fall back to the default (255 = full UP), with a 200.
+      for (const k of ['level', 'pan', 'tilt']) {
+        if (body[k] == null) continue;
+        if (typeof body[k] !== 'number' || !Number.isFinite(body[k])) return json(res, { error: `${k} must be a number` }, 400);
+        next[k] = body[k];
+      }
       const clean = sanitizeSubmasters([next])[0];
       s.level = clean.level; s.pan = clean.pan; s.tilt = clean.tilt;
       save(); pushFrame(); json(res, { ok: true, submaster: s });
