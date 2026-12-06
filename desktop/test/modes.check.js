@@ -136,14 +136,14 @@ test('zoom: the browser steps, "110 %" only when not 100, per site, kept in a fi
     const file = path.join(dir, 'zoom.json')
     const store = createZoomStore({ file })
     assert.equal(store.set('http://diiii.localhost/a', 1.25), true)
-    assert.equal(store.set('http://moxir.diiii.localhost/b', 0.9), true)
+    assert.equal(store.set('http://space.diiii.localhost/b', 0.9), true)
     assert.equal(store.set('http://diiii.localhost/c', 1.3), false, 'only a step')
     assert.equal(createZoomStore({ file }).get('http://diiii.localhost/other/page'), 1.25, 'kept per site, read back')
     assert.equal(createZoomStore({ file }).get('http://landing.diiii.localhost/'), 1, 'another site: 100 %')
     store.set('http://diiii.localhost/', 1)
-    assert.deepEqual(createZoomStore({ file }).all(), { 'http://moxir.diiii.localhost': 0.9 })
+    assert.deepEqual(createZoomStore({ file }).all(), { 'http://space.diiii.localhost': 0.9 })
     fs.writeFileSync(file, '{broken')
-    assert.equal(createZoomStore({ file }).get('http://moxir.diiii.localhost/'), 1, 'a broken file is no zoom, not a crash')
+    assert.equal(createZoomStore({ file }).get('http://space.diiii.localhost/'), 1, 'a broken file is no zoom, not a crash')
     assert.ok(ZOOM_STEPS.includes(1))
     fs.rmSync(dir, { recursive: true, force: true })
 })
@@ -155,14 +155,14 @@ test('session: tabs on allowed addresses only, the open tab kept, never show mod
         show: true,
         windows: [
             { bounds: { x: 10, y: 20, width: 1200, height: 800 }, display: { id: 22, label: 'DP-5', bounds: SCREENS[1].bounds }, folded: true, fullScreen: true, show: true, active: 2,
-                tabs: [{ url: 'http://diiii.localhost/light/' }, { url: 'https://example.com/' }, { url: 'http://moxir.diiii.localhost/spaces', title: 'Spaces' }, { url: 'di-offline://app/offline.html' }] },
+                tabs: [{ url: 'http://diiii.localhost/light/' }, { url: 'https://example.com/' }, { url: 'http://space.diiii.localhost/spaces', title: 'Spaces' }, { url: 'di-offline://app/offline.html' }] },
             { tabs: [{ url: 'https://evil.example/' }] }
         ]
     }
     const clean = cleanSession(raw, allowed)
     assert.equal(clean.windows.length, 1, 'a window with no allowed tab is dropped')
     const w = clean.windows[0]
-    assert.deepEqual(w.tabs, [{ url: 'http://diiii.localhost/light/', title: '' }, { url: 'http://moxir.diiii.localhost/spaces', title: 'Spaces' }])
+    assert.deepEqual(w.tabs, [{ url: 'http://diiii.localhost/light/', title: '' }, { url: 'http://space.diiii.localhost/spaces', title: 'Spaces' }])
     assert.equal(w.active, 1, 'the open tab is still the open one')
     assert.deepEqual([w.folded, w.fullScreen], [true, true])
     assert.equal('show' in w, false)

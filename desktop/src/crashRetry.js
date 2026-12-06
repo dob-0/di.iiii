@@ -1,6 +1,6 @@
 'use strict'
 // A crashed page comes back by itself, but not forever. The live Light desk
-// holds about 255 MB of state; a reload loop of it OOM-killed di-server on
+// holds about 255 MB of state; a reload loop of it OOM-killed the server on
 // 2026-11-28. So a tab is loaded again at most 3 times, 1 s, 5 s and 30 s after
 // a crash; the next crash shows the offline page with its "Try again" button.
 // The count starts again when the page has stayed up for 2 minutes, or when a

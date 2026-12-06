@@ -279,12 +279,12 @@ test('no trap: the menu has "Unlock the live desk", which unlocks every locked t
 
 test('scratch copy: the tag says "dev copy · SCRATCH data, thrown away" when the copy\'s page tag says scratch', () => {
     const m = t.createTabs({ mainOrigin: LOCAL, homeUrl: `${LOCAL}/` })
-    const copy = m.open('http://moxir-test.diiii.localhost/moxir/perform/reika-2026-11-28?layout=touch&quality=high')
+    const copy = m.open('http://space-test.diiii.localhost/space/perform/night-2026-11-28?layout=touch&quality=high')
     assert.equal(m.view().open.tag.rest, " · your di's data", 'until the page says otherwise')
     assert.equal(m.setCopyMode(copy, 'scratch'), true)
     assert.equal(m.setCopyMode(copy, 'scratch'), false, 'no change, no redraw')
     assert.equal(m.view().open.tag.rest, ' · SCRATCH data, thrown away')
-    assert.equal(m.view().open.tag.hover, 'dev copy · moxir-test · SCRATCH data, thrown away')
+    assert.equal(m.view().open.tag.hover, 'dev copy · space-test · SCRATCH data, thrown away')
     assert.match(m.view().tabs[0].hover, /SCRATCH data, thrown away$/)
     assert.equal(m.setCopyMode(copy, '<b>x</b>'), true, 'an unknown word is no mode')
     assert.equal(m.view().open.tag.rest, " · your di's data")

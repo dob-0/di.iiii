@@ -46,7 +46,7 @@ test('app on a fixture page and on an unreachable address', async (t) => {
         if (req.url.startsWith('/frame')) return res.end('<!doctype html><title>frame</title><p>foreign frame')
         // pages of the di window test: a title per page, a dark page like di's
         // a copy started in scratch mode carries the page tag of src/components/TreeChip.jsx
-        const chip = req.headers.host.startsWith('moxir-test.') ? '<div class="tree-chip" data-mode="scratch" role="status">dev copy · moxir-test · SCRATCH data, thrown away</div>' : ''
+        const chip = req.headers.host.startsWith('space-test.') ? '<div class="tree-chip" data-mode="scratch" role="status">dev copy · space-test · SCRATCH data, thrown away</div>' : ''
         const titled = (title) => res.end(`<!doctype html><meta charset="utf-8"><title>${title}</title><style>body{background:#000;color:#c9ccd2;font:16px system-ui;padding:32px}</style><h1>${title}</h1><p>${req.headers.host}${req.url}</p>${chip}`)
         if (req.url.startsWith('/light')) return titled('Light')
         if (req.url.startsWith('/spaces')) return titled('Spaces — di.iiii')
@@ -305,8 +305,8 @@ test('app on a fixture page and on an unreachable address', async (t) => {
             assert.equal(await tabCount(), 12)
             await activate('di.iiii — public spaces on the open web')
             // The design's twelve case: the long test address of a scratch copy.
-            await go('http://moxir-test.diiii.localhost/moxir/perform/reika-2026-11-28?layout=touch&quality=high')
-            assert.ok(await waitFor(async () => (await bar.textContent('#u b')) === 'moxir-test'), 'the long address')
+            await go('http://space-test.diiii.localhost/space/perform/night-2026-11-28?layout=touch&quality=high')
+            assert.ok(await waitFor(async () => (await bar.textContent('#u b')) === 'space-test'), 'the long address')
             await setSize(app, 1536, 832)
             assert.ok(await waitFor(async () => (await bar.textContent('#tag')).trim() === 'dev copy · SCRATCH data, thrown away', 8000), 'the scratch copy\'s tag, read from its page tag')
             const twelve = await bar.locator('.tab').evaluateAll((nodes) => nodes.map((n) => `${n.classList.contains('on') ? '*' : ''}${n.querySelector('.cp') ? 'copy ' : ''}${n.querySelector('.t').textContent}`))

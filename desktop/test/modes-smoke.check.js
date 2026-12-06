@@ -563,7 +563,7 @@ test('round 3: hide, full screen, zoom, drawn lists, move to screen, show mode, 
             again.proc.kill('SIGTERM')
             assert.ok(await S.waitFor(() => again.proc.exitCode !== null || again.proc.signalCode !== null, 12000))
 
-            // di-server is down at the restart: every load fails (a proxy port nobody listens on), the
+            // the server is down at the restart: every load fails (a proxy port nobody listens on), the
             // offline page shows, and the tabs keep their own titles and addresses in session.json (review r5).
             const keptTabs = (json) => json.windows.map((win) => win.tabs.map((tab) => [tab.title, tab.url]))
             const upTabs = keptTabs(JSON.parse(fs.readFileSync(file, 'utf8')))

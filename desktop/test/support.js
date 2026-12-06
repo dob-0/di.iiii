@@ -111,7 +111,7 @@ const windowPicture = (app, winId = 0, quick = false) => app.evaluate(async ({ B
     const out = Buffer.alloc(width * height * 4)
     for (let i = 3; i < out.length; i += 4) out[i] = 255
     const views = win.contentView.children.filter((v) => v.getVisible())
-    // A settled frame of each view: on di-work (software GL, 4 cores, 12 tabs)
+    // A settled frame of each view: on a build box (software GL, 4 cores, 12 tabs)
     // the painted toolbar lagged its page by up to 1 s (measured: a capture at
     // +0 ms showed the state of the tab opened before, +1000 ms the right one).
     // So each view is captured until two captures 500 ms apart are the same.
