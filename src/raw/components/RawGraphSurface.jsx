@@ -616,7 +616,8 @@ export default function RawGraphSurface({
         // cards above it, never under it (review #4 of #1430, B2; a phone's
         // installation draws the strip solid, .raw-graph-foot-strip).
         const zoomBar = containerRef.current?.querySelector?.('.raw-graph-zoom-controls')?.getBoundingClientRect?.()
-        const zoomReserve = zoomBar?.height ? Math.max(0, rect.bottom - zoomBar.top + 8) : 0
+        // Only a bar at the foot counts (a box as tall as the canvas is no foot bar).
+        const zoomReserve = zoomBar?.height && zoomBar.height < rect.height / 2 ? Math.max(0, rect.bottom - zoomBar.top + 8) : 0
         const bottom = Math.max(Math.max(0, bottomInset) + Math.max(0, contentInsets?.bottom || 0), zoomReserve)
         return {
             width: rect.width,

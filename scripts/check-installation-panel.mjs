@@ -101,13 +101,16 @@ const DEMO_SELF = [
     { kind: 'clipboard', id: 'clipboard', label: 'Clipboard' }
 ]
 const demoSelf = async (context) => context.route(/\/serverXR\/api\/spaces\/[^/]+\/machines(\/hello)?(\?.*)?$/, async (route) => {
-    const response = await route.fetch()
+    // A request still in flight when its picture context closes is dropped, not
+    // an uncaught error (round 7a run 1 crashed on "Request context disposed").
+    const response = await route.fetch().catch(() => null)
+    if (!response) return
     let body = await response.json().catch(() => null)
     const self = body?.machine?.id
     if (self) {
         body = { ...body, machine: { ...body.machine, name: 'Machine A' }, peers: (body.peers || []).map((peer) => (peer.machineId === self ? { ...peer, machineName: 'Machine A', devices: DEMO_SELF } : peer)) }
     }
-    await route.fulfill({ response, json: body })
+    await route.fulfill({ response, json: body }).catch(() => {})
 })
 
 const get = async (url) => {
