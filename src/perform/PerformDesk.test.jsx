@@ -236,7 +236,8 @@ describe('the save box', () => {
         expect(placeholder).toBeTruthy()
         // plain lower-case words only: a production, venue or place name would carry a capital
         expect(placeholder).toMatch(/^[a-z ,]+$/)
-        expect(placeholder.split(/[ ,]+/).filter((w) => ['lab', 'show'].includes(w))).toEqual([]) // nor the open space's or project's id
+        // exactly one of the two built-in suggestions (PerformDesk.jsx): any other text, a real name too, fails
+        expect(['friday, small room', 'sunday caller']).toContain(placeholder)
     })
 })
 
