@@ -36,6 +36,7 @@ import { isTypingTarget, keyHint, matchesKeyId } from '../input/keymap.js'
 import ContextMenu from './ContextMenu.jsx'
 import { useLongPress } from '../utils/useLongPress.js'
 import { OPENING_NARROW_WIDTH, OPENING_PAD, openingView, readableFloor } from '../utils/openingView.js'
+import { isFlowingCard } from '../utils/installationFlow.js'
 import {
     arePortsCompatible,
     getNodeCardLines,
@@ -704,6 +705,10 @@ export default function RawGraphSurface({
         const all = withExtraBounds(boundsOf(cardsInView), labelRects)
         const view = openingView({ bounds: all, box, everything, surfaceWidth: containerRef.current?.getBoundingClientRect?.().width, minZoom: GRAPH_MIN_ZOOM, maxZoom: GRAPH_MAX_ZOOM, floorZoom: everything ? 0 : installationFloor(containerRef.current),
             // An installation opens with no card across the band's foot (round 7a of #1430).
+            // Cards di placed and cards a person placed together: Frame All, down
+            // to the 12 px floor (round 7b of #1430, part 2: the laptop opened at
+            // 100 % with Demo picture past the bottom edge).
+            frameAll: onInstallation && cardsInView.some(isFlowingCard) && cardsInView.some((node) => !isFlowingCard(node)),
             cards: onInstallation ? cardsInView.map((node) => ({ top: node.graphY ?? 0, bottom: (node.graphY ?? 0) + cardHeight(node, portScopeNodes) })) : [] })
         applyViewport(view.panX, view.panY, view.zoom)
         lastFitViewportRef.current = { ...viewportRef.current }

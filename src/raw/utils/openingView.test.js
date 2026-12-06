@@ -81,6 +81,19 @@ describe('openingView: whole cards at the foot', () => {
         const cards = [{ top: 0, bottom: 700 }]
         expect(openingView({ bounds, box, surfaceWidth: 390, floorZoom: 0.93, cards }).zoom).toBe(1)
     })
+    it('frameAll (di\'s and a person\'s cards mixed): a laptop frames every card whole, down to the floor, never under it (round 7b of #1430, part 2)', () => {
+        const band = (width, height) => ({ freeLeft: 0, freeTop: 0, freeRight: width, freeBottom: height })
+        const tall = { minX: 0, minY: 0, width: 1100, height: 720 }
+        // width alone opens at 100 % with the lowest card past the foot; Frame All brings it in
+        expect(openingView({ bounds: tall, box: band(1280, 740) }).zoom).toBe(1)
+        const framed = openingView({ bounds: tall, box: band(1280, 740), frameAll: true, floorZoom: 0.93 })
+        expect(framed.zoom).toBeCloseTo((740 - 2 * OPENING_PAD) / 720, 6)
+        expect(framed.panY + 720 * framed.zoom).toBeLessThanOrEqual(740 - OPENING_PAD + 1e-6)
+        // too tall even at the floor: the floor holds (the check names the cut card)
+        expect(openingView({ bounds: { ...tall, height: 1400 }, box: band(1280, 740), frameAll: true, floorZoom: 0.93 }).zoom).toBe(0.93)
+        // a phone keeps its own rule
+        expect(openingView({ bounds: tall, box: band(390, 700), frameAll: true }).zoom).toBe(openingView({ bounds: tall, box: band(390, 700) }).zoom)
+    })
     it('Fit (everything) is not snapped', () => {
         const cards = [{ top: 0, bottom: 274 }, { top: 334, bottom: 585 }]
         const fit = openingView({ bounds, box, surfaceWidth: 390, everything: true, cards })

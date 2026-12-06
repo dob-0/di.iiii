@@ -48,7 +48,12 @@ export const OPENING_PHONE_FLOOR = 11 / 13
 // brought whole into view by a smaller zoom, never under the floor; the next
 // card then starts below the foot (round 7a of #1430). Without room above the
 // floor the zoom stays and the card is cut by the bottom edge: a pan down away.
-export const openingView = ({ bounds, box, everything = false, surfaceWidth, minZoom = 0.1, maxZoom = 4, floorZoom = 0, cards = [] }) => {
+// `frameAll` (an installation where cards di placed and cards a person placed
+// mix, round 7b of #1430, part 2): a desk or laptop opens framing EVERY card
+// whole, width and height, as a node editor's Frame All, but never under the
+// floor (12 px text); what still does not fit is cut and the check names it.
+// The person's cards are never moved for it.
+export const openingView = ({ bounds, box, everything = false, frameAll = false, surfaceWidth, minZoom = 0.1, maxZoom = 4, floorZoom = 0, cards = [] }) => {
     const bandWidth = Math.max(1, (box.freeRight - box.freeLeft) - OPENING_PAD * 2)
     const bandHeight = Math.max(1, (box.freeBottom - box.freeTop) - OPENING_PAD * 2)
     const widthFit = bandWidth / Math.max(1, bounds.width)
@@ -59,7 +64,9 @@ export const openingView = ({ bounds, box, everything = false, surfaceWidth, min
     const widthView = Math.min(widthFit, OPENING_MAX_ZOOM)
     const wanted = everything
         ? Math.min(widthFit, heightFit, OPENING_MAX_ZOOM)
-        : Math.max(narrow ? Math.max(widthView, OPENING_PHONE_FLOOR) : widthView, floorZoom)
+        : frameAll && !narrow
+            ? Math.max(Math.min(widthFit, heightFit, OPENING_MAX_ZOOM), floorZoom)
+            : Math.max(narrow ? Math.max(widthView, OPENING_PHONE_FLOOR) : widthView, floorZoom)
     let zoom = Math.min(Math.max(wanted, minZoom), maxZoom)
     if (!everything && cards.length) {
         const lowest = Math.max(floorZoom, minZoom, narrow ? OPENING_PHONE_FLOOR : 0)
