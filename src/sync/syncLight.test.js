@@ -114,11 +114,12 @@ describe('"synced" is said in one case only — never while files are still comi
 describe('the host’s light — it cannot know about files or clashes, so it never says "synced"', () => {
     const hosted = (followers) => ({ follows: null, followers })
 
-    it('SHARED WITH NAME · LIVE while a follower calls in', () => {
-        expect(syncLight(hosted([{ machineId: 'm', name: 'studio', seenAt: NOW - 3000 }]), NOW)).toEqual({ tone: 'ok', state: 'shared', text: 'SHARED WITH STUDIO · LIVE', short: 'SHARED WITH STUDIO' })
-        expect(syncLight(hosted([{ machineId: 'a', name: 'studio', seenAt: NOW }, { machineId: 'b', name: 'win', seenAt: NOW }]), NOW).text).toBe('SHARED WITH 2 MACHINES · LIVE')
-        // the laptop-wide bar's words (round 6 of #1430); the whole text stays the tooltip
-        expect(syncLight(hosted([{ machineId: 'a', name: 'studio', seenAt: NOW }, { machineId: 'b', name: 'win', seenAt: NOW }]), NOW).short).toBe('SHARED WITH 2')
+    it('LIVE · +NAME (or +2 MACHINES) while followers call in: the noun stays, on every width', () => {
+        expect(syncLight(hosted([{ machineId: 'm', name: 'studio', seenAt: NOW - 3000 }]), NOW)).toEqual({ tone: 'ok', state: 'shared', text: 'LIVE · +STUDIO', short: 'LIVE · +STUDIO' })
+        const two = syncLight(hosted([{ machineId: 'a', name: 'studio', seenAt: NOW }, { machineId: 'b', name: 'win', seenAt: NOW }]), NOW)
+        expect(two.text).toBe('LIVE · +2 MACHINES')
+        // the laptop-wide bar says the same words (review #4 of #1430, S5: "SHARED WITH 2" had no noun)
+        expect(two.short).toBe('LIVE · +2 MACHINES')
     })
 
     it('NAME NOT ANSWERING · 2 MIN once a follower has not called in for longer than it ever waits', () => {

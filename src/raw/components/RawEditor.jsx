@@ -624,9 +624,14 @@ export default function RawEditor({
         const folded = inScope.map((node) => foldThings(node, wired.get(node.id), { open: openCards.has(node.id), lookedAt }))
         // The machines di laid out fill this screen's width in reading order
         // (round 5 of #1430), drawn only; the stored layout stays.
+        // The flow places by each card's FOLDED height: an opened fold pushes the
+        // cards under it (pushBelowOpenFolds, drawn only) and never sends its own
+        // card to another slot round a person's card (round 7b of #1430).
+        const closed = new Map(inScope.filter((node) => openCards.has(node.id))
+            .map((node) => [node.id, foldThings(node, wired.get(node.id), { open: false, lookedAt })]))
         const measure = {
             width: canvasWidth,
-            heightOf: (card) => cardHeight(card, nodes),
+            heightOf: (card) => cardHeight(closed.get(card.id) || card, nodes),
             widthOf: (card) => getCardBox(card).width
         }
         const flowed = flowInstallation(folded, measure)
@@ -3586,7 +3591,7 @@ export default function RawEditor({
             className="raw-cell raw-cell--wide-only raw-installation-count"
             data-installation-count=""
             data-layout-fit={graphFlow.fit}
-            title={installationTotals.self ? `${installationCountText(installationTotals)} on this canvas: this one and ${installationTotals.others} linked to it (the SHARED WITH light counts the ${installationTotals.others} linked)` : undefined}
+            title={installationTotals.self ? `${installationCountText(installationTotals)} on this canvas: this one and ${installationTotals.others} linked to it (the LIVE light says +${installationTotals.others}: the ones linked)` : undefined}
         >
             {installationCountText(installationTotals)}
             <span className="raw-installation-things">{` · ${installationTotals.things} thing${installationTotals.things === 1 ? '' : 's'}`}</span>

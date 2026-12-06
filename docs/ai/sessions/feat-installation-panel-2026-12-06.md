@@ -90,3 +90,11 @@ no smaller than 12 px text; a short wire label ends in "…"; "3 machines" at ev
   clear), the moved card's old slot held so nothing else moves on any screen. One op, one undo (schema inverse:
   autoPlaced true, flowFrom null). A layout with a person's card wider than the canvas is drawn squeezed or
   wrapped (fitLayoutToWidth, drawn only); the count chip carries data-layout-fit (as placed / squeezed / wrapped).
+- S1 follow-up: the flow places by each card's FOLDED height (an open fold pushes the cards under it, never sends
+  its own card to another slot). The check logs "person-placed cards drawn as placed / squeezed / wrapped".
+- S4: a wire label is whole on one line, else whole on two lines (broken at the " · " nearest the middle), and
+  only then shortened; the check now FAILS on any shortened label. Run 3: 0 shortened on desk and laptop.
+- S5: the host light says "LIVE · +2 MACHINES" (one: "LIVE · +NAME") on every width; wiki line updated.
+- OPEN after run 3 (exit 1): laptop opens at 100 % with Demo picture cut at the bottom; phone: a wire under a
+  card and the Machine C sheet wait timed out; the fixture places its visuals from the machines' STORED places,
+  which now differ from where the machines are drawn; a moved card's held slot leaves a hole (desk row 1).

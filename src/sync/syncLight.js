@@ -126,11 +126,14 @@ const hostLight = (followers, now) => {
         return { tone: 'warn', state: 'silent', text: `${plural(silent.length, 'MACHINE', 'MACHINES')} NOT ANSWERING` }
     }
     const who = followers.length === 1 ? displayName(followers[0].name) : plural(followers.length, 'MACHINE', 'MACHINES')
-    // SHARED WITH: the machines linked to this one (followers), never this one;
-    // the installation's count is every machine on the canvas (round 5 of #1430).
-    // `short`: what a laptop-wide bar says (round 6 of #1430: at 1280 px the
-    // long words cut the space name); the whole text stays the tooltip.
-    return { tone: 'ok', state: 'shared', text: `SHARED WITH ${who} · LIVE`, short: `SHARED WITH ${followers.length === 1 ? who : followers.length}` }
+    // LIVE first, then +: the machines linked to this one (followers), never
+    // this one, with their noun; so beside the installation's count of every
+    // machine on the canvas ("3 machines") it reads as this one + 2 (round 7b
+    // of #1430, review #4 S5: "SHARED WITH 2" had no noun, dropped LIVE and
+    // read as a contradiction of "3 machines"). One wording on every width
+    // (`short` as `text`: 18 characters, shorter than the old long one).
+    const words = `LIVE · +${who}`
+    return { tone: 'ok', state: 'shared', text: words, short: words }
 }
 
 /** Clashes (host's version kept) that happened on the viewer's calendar day of `now`. */
