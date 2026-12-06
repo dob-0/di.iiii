@@ -115,8 +115,8 @@ describe('the host’s light — it cannot know about files or clashes, so it ne
     const hosted = (followers) => ({ follows: null, followers })
 
     it('SHARED WITH NAME · LIVE while a follower calls in', () => {
-        expect(syncLight(hosted([{ machineId: 'm', name: 'asuz', seenAt: NOW - 3000 }]), NOW)).toEqual({ tone: 'ok', state: 'shared', text: 'SHARED WITH ASUZ · LIVE' })
-        expect(syncLight(hosted([{ machineId: 'a', name: 'asuz', seenAt: NOW }, { machineId: 'b', name: 'win', seenAt: NOW }]), NOW).text).toBe('SHARED WITH 2 MACHINES · LIVE')
+        expect(syncLight(hosted([{ machineId: 'm', name: 'studio', seenAt: NOW - 3000 }]), NOW)).toEqual({ tone: 'ok', state: 'shared', text: 'SHARED WITH STUDIO · LIVE' })
+        expect(syncLight(hosted([{ machineId: 'a', name: 'studio', seenAt: NOW }, { machineId: 'b', name: 'win', seenAt: NOW }]), NOW).text).toBe('SHARED WITH 2 MACHINES · LIVE')
     })
 
     it('NAME NOT ANSWERING · 2 MIN once a follower has not called in for longer than it ever waits', () => {
