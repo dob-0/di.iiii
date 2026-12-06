@@ -337,7 +337,8 @@ describe('RawGraphSurface', () => {
             rerender(<RawGraphSurface nodes={grid} edges={[]} selectedNodeId="n00" contentInsets={{ left: 0, right: 520, top: 0, bottom: 0 }} />)
             const { panX, zoom } = transformOf(container)
             expect(container.textContent).not.toMatch(/showing \d+ of \d+/)
-            expect(13 * zoom).toBeGreaterThanOrEqual(11 - 1e-9)
+            // the dock re-fits: 1200 wide opened at 100 %, the 680 px band at the floor
+            expect(zoom).toBeCloseTo(11 / 13, 6)
             // the first card stands inside the free band (1200 - 520), top-left
             expect(0 * zoom + panX).toBeCloseTo(24, 5)
             expect((0 + 200) * zoom + panX).toBeLessThanOrEqual(680)

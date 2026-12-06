@@ -49,7 +49,7 @@ describe('openingView (audit row 7)', () => {
         const narrowGraph = { minX: 0, minY: 0, width: 600, height: 4000 }
         expect(openingView({ bounds: narrowGraph, box: box(390, 760) }).zoom).toBeCloseTo(11 / 13, 6)
         // a wide surface with a window docked beside the canvas opens legible too
-        expect(openingView({ bounds: wide, box: box(1200, 760, { freeLeft: 0, freeRight: 680 }), surfaceWidth: 1200 }).zoom).toBeCloseTo(11 / 13, 6)
+        expect(openingView({ bounds: wide, box: box(1200, 760, { freeLeft: 0, freeRight: 680 }) }).zoom).toBeCloseTo(11 / 13, 6)
     })
 
     it('opens a wide board in a half-screen window at the legible zoom, never at a size with no text (N8712)', () => {
