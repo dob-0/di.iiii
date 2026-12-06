@@ -204,6 +204,28 @@
     background: var(--di-surface-2);
 }
 
+/* A phone's installation (round 7a of #1430, B2): the foot of the canvas, from
+   8 px above the zoom bar down, is a solid strip like the top bar, so a card
+   below the open view is cut by the strip's edge, never shown under the bar. */
+.raw-graph-foot-strip {
+    display: none;
+}
+
+@media (max-width: 699px) {
+    .raw-graph-foot-strip {
+        display: block;
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: calc(var(--raw-s-3) + var(--raw-bottom-chrome) + var(--di-mode-mark-clearance, 44px) + var(--raw-cell) + 8px);
+        z-index: 2;
+        background: var(--di-bg);
+        border-top: 1px solid var(--di-line);
+        pointer-events: none;
+    }
+}
+
 .raw-graph-zoom-controls button.raw-zoom-cell {
     -webkit-appearance: none;
     appearance: none;

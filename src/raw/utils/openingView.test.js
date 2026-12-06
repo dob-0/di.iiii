@@ -62,3 +62,28 @@ describe('openingView (audit row 7)', () => {
         expect(openingView({ bounds: wide, box: box(1200, 760, { freeLeft: 0, freeRight: 680 }), surfaceWidth: 1200 }).zoom).toBeCloseTo((680 - 48) / 2000, 6)
     })
 })
+
+// Round 7a of #1430: no card across the band's foot at the open.
+describe('openingView: whole cards at the foot', () => {
+    // a phone: 390 wide, band from 162 to 753 (the zoom bar's strip)
+    const box = { freeLeft: 0, freeRight: 390, freeTop: 162, freeBottom: 753 }
+    const bounds = { minX: 40, minY: 0, width: 300, height: 1200 }
+    it('a card across the foot comes in whole by a smaller zoom, not under the floor', () => {
+        const cards = [{ top: 0, bottom: 274 }, { top: 334, bottom: 585 }, { top: 645, bottom: 900 }]
+        const view = openingView({ bounds, box, surfaceWidth: 390, floorZoom: 0.93, cards })
+        expect(view.zoom).toBeGreaterThanOrEqual(0.93)
+        expect(view.zoom).toBeLessThan(1)
+        const top = 162 + OPENING_PAD
+        expect(top + 585 * view.zoom).toBeLessThanOrEqual(753)
+        expect(top + 645 * view.zoom).toBeGreaterThanOrEqual(753)
+    })
+    it('no room above the floor: the zoom stays and the card is a pan down away', () => {
+        const cards = [{ top: 0, bottom: 700 }]
+        expect(openingView({ bounds, box, surfaceWidth: 390, floorZoom: 0.93, cards }).zoom).toBe(1)
+    })
+    it('Fit (everything) is not snapped', () => {
+        const cards = [{ top: 0, bottom: 274 }, { top: 334, bottom: 585 }]
+        const fit = openingView({ bounds, box, surfaceWidth: 390, everything: true, cards })
+        expect(fit.zoom).toBe(openingView({ bounds, box, surfaceWidth: 390, everything: true }).zoom)
+    })
+})

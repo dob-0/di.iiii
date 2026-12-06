@@ -16,6 +16,11 @@ export const OPENING_READABLE_PX = 12
 export const readableFloor = (bodyPx) => (Number.isFinite(bodyPx) && bodyPx > 0 ? OPENING_READABLE_PX / bodyPx : 0)
 
 export const OPENING_PAD = 24
+// The smallest text on an installation card at 100 % (eyebrow and thing rows,
+// measured: run1.log of round 6, "smallest text 13 px"). The flow draws a
+// layout that fits the canvas at OPENING_TEXT_FLOOR (round 7a of #1430).
+export const CARD_SMALLEST_TEXT_PX = 13
+export const OPENING_TEXT_FLOOR = Math.ceil(readableFloor(CARD_SMALLEST_TEXT_PX) * 100) / 100
 export const OPENING_MAX_ZOOM = 1
 // Under this width the box is a phone's: fit to the WIDTH (a finger scrolls
 // down), but never below the summary tier, so a long project does not open
@@ -38,7 +43,12 @@ export const OPENING_PHONE_FLOOR = 11 / 13
  */
 // `everything`: the person asked to see it all (Fit, H) — the narrow rule is for
 // the OPENING view only.
-export const openingView = ({ bounds, box, everything = false, surfaceWidth, minZoom = 0.1, maxZoom = 4, floorZoom = 0 }) => {
+// `cards` (`[{top, bottom}]`, graph units): a card that would stand across the
+// band's foot (cut by the canvas's bottom edge or under the zoom bar) is
+// brought whole into view by a smaller zoom, never under the floor; the next
+// card then starts below the foot (round 7a of #1430). Without room above the
+// floor the zoom stays and the card is cut by the bottom edge: a pan down away.
+export const openingView = ({ bounds, box, everything = false, surfaceWidth, minZoom = 0.1, maxZoom = 4, floorZoom = 0, cards = [] }) => {
     const bandWidth = Math.max(1, (box.freeRight - box.freeLeft) - OPENING_PAD * 2)
     const bandHeight = Math.max(1, (box.freeBottom - box.freeTop) - OPENING_PAD * 2)
     const widthFit = bandWidth / Math.max(1, bounds.width)
@@ -50,7 +60,18 @@ export const openingView = ({ bounds, box, everything = false, surfaceWidth, min
     const wanted = everything
         ? Math.min(widthFit, heightFit, OPENING_MAX_ZOOM)
         : Math.max(narrow ? Math.max(widthView, OPENING_PHONE_FLOOR) : widthView, floorZoom)
-    const zoom = Math.min(Math.max(wanted, minZoom), maxZoom)
+    let zoom = Math.min(Math.max(wanted, minZoom), maxZoom)
+    if (!everything && cards.length) {
+        const lowest = Math.max(floorZoom, minZoom, narrow ? OPENING_PHONE_FLOOR : 0)
+        const top = box.freeTop + OPENING_PAD
+        for (let guard = 0; guard < cards.length; guard += 1) {
+            const across = cards.find((card) => top + (card.top - bounds.minY) * zoom < box.freeBottom - 0.5 && top + (card.bottom - bounds.minY) * zoom > box.freeBottom + 0.5)
+            if (!across) break
+            const whole = Math.floor(((box.freeBottom - top) / Math.max(1, across.bottom - bounds.minY)) * 1000) / 1000
+            if (whole < lowest || whole >= zoom) break
+            zoom = whole
+        }
+    }
     return {
         zoom,
         panX: box.freeLeft + OPENING_PAD - bounds.minX * zoom,

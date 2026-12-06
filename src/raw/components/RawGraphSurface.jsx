@@ -612,10 +612,10 @@ export default function RawGraphSurface({
         const dockLeft = Math.max(0, contentInsets?.left || 0)
         const dockRight = Math.max(0, contentInsets?.right || 0)
         const dockTop = Math.max(0, contentInsets?.top || 0, floatBarBottom(rect))
-        // On a phone a framed card spans the width, so it ends above the zoom
-        // bar (which sits over the cards); on a wider canvas the bar keeps its
-        // corner and the fit its height (review #3 of #1430, B2).
-        const zoomBar = rect.width < OPENING_NARROW_WIDTH ? containerRef.current?.querySelector?.('.raw-graph-zoom-controls')?.getBoundingClientRect?.() : null
+        // The zoom bar's strip is padding on every size: the open view ends the
+        // cards above it, never under it (review #4 of #1430, B2; a phone's
+        // installation draws the strip solid, .raw-graph-foot-strip).
+        const zoomBar = containerRef.current?.querySelector?.('.raw-graph-zoom-controls')?.getBoundingClientRect?.()
         const zoomReserve = zoomBar?.height ? Math.max(0, rect.bottom - zoomBar.top + 8) : 0
         const bottom = Math.max(Math.max(0, bottomInset) + Math.max(0, contentInsets?.bottom || 0), zoomReserve)
         return {
@@ -701,7 +701,9 @@ export default function RawGraphSurface({
         // that goes round the top row sat in the intro band (round 3b of #1430).
         const labelRects = (wires || []).filter((wire) => wire.label?.box).map(({ label: { box: b } }) => ({ x: b.x, y: b.y, width: b.w, height: b.h }))
         const all = withExtraBounds(boundsOf(cardsInView), labelRects)
-        const view = openingView({ bounds: all, box, everything, surfaceWidth: containerRef.current?.getBoundingClientRect?.().width, minZoom: GRAPH_MIN_ZOOM, maxZoom: GRAPH_MAX_ZOOM, floorZoom: everything ? 0 : installationFloor(containerRef.current) })
+        const view = openingView({ bounds: all, box, everything, surfaceWidth: containerRef.current?.getBoundingClientRect?.().width, minZoom: GRAPH_MIN_ZOOM, maxZoom: GRAPH_MAX_ZOOM, floorZoom: everything ? 0 : installationFloor(containerRef.current),
+            // An installation opens with no card across the band's foot (round 7a of #1430).
+            cards: onInstallation ? cardsInView.map((node) => ({ top: node.graphY ?? 0, bottom: (node.graphY ?? 0) + cardHeight(node, portScopeNodes) })) : [] })
         applyViewport(view.panX, view.panY, view.zoom)
         lastFitViewportRef.current = { ...viewportRef.current }
         lastBoxRef.current = box
@@ -1999,6 +2001,10 @@ export default function RawGraphSurface({
                 </div>
             ) : null}
             {intro ? <p className="raw-installation-intro" data-installation-intro="">{intro}</p> : null}
+            {/* A phone's installation: the zoom bar stands in a solid strip at the
+                canvas's foot, as the top bar does at its head, so no card runs
+                under the bar (review #4 of #1430, B2). */}
+            {onInstallation ? <div className="raw-graph-foot-strip" aria-hidden="true" /> : null}
             <div className={`raw-graph-zoom-controls${chromeless ? ' is-chromeless' : ''}`}>
                 <button type="button" className="raw-zoom-cell raw-zoom-step" aria-label="Zoom out" onClick={() => updateZoom(zoom - GRAPH_ZOOM_STEP)}>−</button>
                 <button type="button" className="raw-zoom-cell raw-graph-zoom-value" aria-label="Reset zoom to 100%" title="Reset to 100%" onClick={() => updateZoom(1)}>{Math.round(zoom * 100)}%</button>

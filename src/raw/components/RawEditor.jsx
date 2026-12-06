@@ -125,7 +125,8 @@ import { CARD_WIDTH, cardHeight, getCardBox } from '../utils/cardGeometry.js'
 import { settleCardStacks } from '../utils/cardStacks.js'
 import { placeNewCard } from '../utils/cardPlacement.js'
 import { pushBelowOpenFolds } from '../utils/foldPush.js'
-import { FLOW_MIN_GAP, FLOW_ROW_GAP, flowColumns, flowInstallation, pinFlowOps } from '../utils/installationFlow.js'
+import { FLOW_MIN_GAP, FLOW_ROW_GAP, fitLayoutToWidth, flowColumns, flowInstallation, pinFlowOps } from '../utils/installationFlow.js'
+import { OPENING_PAD, OPENING_TEXT_FLOOR } from '../utils/openingView.js'
 import { isPaletteSummons, readChosenZen, resolveZenPreference, writeZenPreference, liftAutoZen, isAutoZen } from '../utils/zenMode.js'
 import {
     clearLocalWorkspaceDocument,
@@ -623,13 +624,21 @@ export default function RawEditor({
         const folded = inScope.map((node) => foldThings(node, wired.get(node.id), { open: openCards.has(node.id), lookedAt }))
         // The machines di laid out fill this screen's width in reading order
         // (round 5 of #1430), drawn only; the stored layout stays.
-        const drawn = flowInstallation(folded, {
+        const measure = {
             width: canvasWidth,
             heightOf: (card) => cardHeight(card, nodes),
             widthOf: (card) => getCardBox(card).width
-        })
-        return { wired, inScope, drawn, flowed: drawn !== folded ? drawn : null }
-    }, [nodes, currentScopeId, document.edges, openCards, lookedAt, canvasWidth])
+        }
+        const flowed = flowInstallation(folded, measure)
+        // A person's layout wider than this canvas is drawn to fit it (squeezed,
+        // else wrapped; installationFlow.js fitLayoutToWidth), drawn only and on an
+        // installation only: every card whole at the open, text at least 12 px
+        // (round 7a of #1430, B1). Who owns a card's place does not change.
+        const drawn = flowed !== folded || !hasInstallation
+            ? flowed
+            : fitLayoutToWidth(folded, { ...measure, pad: OPENING_PAD, floor: OPENING_TEXT_FLOOR })
+        return { wired, inScope, drawn, flowed: flowed !== folded ? flowed : null }
+    }, [nodes, currentScopeId, document.edges, openCards, lookedAt, canvasWidth, hasInstallation])
     useEffect(() => { flowedRef.current = graphFlow.flowed }, [graphFlow])
     const graphCardNodes = useMemo(() => {
         const { wired, inScope, drawn } = graphFlow

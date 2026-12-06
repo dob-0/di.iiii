@@ -51,3 +51,25 @@ describe('bundleWires: wires side by side say their words once (round 6 of #1430
         expect(bundleWires([{ id: 'a', lane, text: 'live' }, { id: 'b', lane: { ...lane, y: 600 }, text: 'live' }]).size).toBe(0)
     })
 })
+
+// Round 7a of #1430: a phone's one column. Machine A's out port (right edge) to
+// Machine C's in port (left edge), Machine B between them.
+describe('routeWire: one column', () => {
+    const b = { x: 40, y: 334, w: 300, h: 300 }
+    it('goes round the card between by the gutters, never under it', () => {
+        const route = routeWire({ x: 340, y: 120 }, { x: 40, y: 760 }, [b])
+        expect(route.routed).toBe(true)
+        const under = route.points.filter((p) => p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.h)
+        expect(under).toEqual([])
+        // across in the gap under B, before C
+        expect(route.d).toContain(`H ${40 - 14 + 8} Q ${40 - 14} ${334 + 300 + 24}`)
+    })
+    it('up the column: the gap under the end card', () => {
+        const route = routeWire({ x: 340, y: 760 }, { x: 40, y: 120 }, [b])
+        const under = route.points.filter((p) => p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.h)
+        expect(under).toEqual([])
+    })
+    it('nothing between: the plain curve', () => {
+        expect(routeWire({ x: 340, y: 120 }, { x: 40, y: 400 }, []).routed).toBe(false)
+    })
+})

@@ -176,19 +176,27 @@ const measureFit = (page) => page.evaluate(() => {
     const vw = window.innerWidth
     // A phone's settings sheet covers the lower part: the canvas ends where it starts.
     const sheet = document.querySelector('.raw-property-sheet')?.getBoundingClientRect()
-    const vh = sheet?.height ? sheet.top : window.innerHeight
+    const strip = document.querySelector('.raw-graph-foot-strip')
+    const stripRect = strip && getComputedStyle(strip).display !== 'none' ? strip.getBoundingClientRect() : null
+    // A phone's installation: the canvas ends at its solid foot strip (round 7a of #1430, B2).
+    const vh = Math.min(sheet?.height ? sheet.top : window.innerHeight, stripRect?.height ? stripRect.top : Infinity)
     const problems = []
-    const look = (selector, what, { inside = true } = {}) => {
+    if (stripRect?.height) {
+        const m = getComputedStyle(strip).backgroundColor.match(/rgba?\(([^)]+)\)/)
+        const parts = m ? m[1].split(/[ ,/]+/).filter(Boolean) : []
+        if (parts.length === 4 && Number(parts[3]) < 1) problems.push(`the foot strip is see-through (alpha ${parts[3]})`)
+    }
+    const look = (selector, what, { inside = true, foot = vh } = {}) => {
         for (const el of document.querySelectorAll(selector)) {
             const r = el.getBoundingClientRect()
             if (!r.width || !r.height) continue
             // Wholly off the screen is a canvas that pans, not something cut.
-            if (r.right < 0 || r.bottom < 0 || r.left > vw || r.top > vh) continue
+            if (r.right < 0 || r.bottom < 0 || r.left > vw || r.top > foot) continue
             if (!el.classList.contains('raw-graph-node-card') && el.scrollWidth > el.clientWidth + 1) problems.push(`${what} elided: ${el.textContent.trim().slice(0, 40)}`)
-            if (inside && (r.left < -1 || r.top < -1 || r.right > vw + 1 || r.bottom > vh + 1)) {
+            if (inside && (r.left < -1 || r.top < -1 || r.right > vw + 1 || r.bottom > foot + 1)) {
                 // Past the foot only = the rest of the canvas is a pan down away.
-                const foot = r.bottom > vh + 1 && r.left >= -1 && r.top >= -1 && r.right <= vw + 1
-                problems.push(`${what} past the ${foot ? 'bottom edge' : 'edge'}: ${el.textContent.trim().slice(0, 40)}`)
+                const bottomOnly = r.bottom > foot + 1 && r.left >= -1 && r.top >= -1 && r.right <= vw + 1
+                problems.push(`${what} past the ${bottomOnly ? 'bottom edge' : 'edge'}: ${el.textContent.trim().slice(0, 40)}`)
             }
         }
     }
@@ -218,7 +226,7 @@ const measureFit = (page) => page.evaluate(() => {
     look('.raw-arrangement, .raw-installation-count', 'top bar cell')
     // The bar's own words: the place names and the sync light, not elided.
     look('.sbar-where, .slight-text', 'top bar word')
-    look('.raw-ctx-menu, [role="menu"]', 'menu')
+    look('.raw-ctx-menu, [role="menu"]', 'menu', { foot: sheet?.height ? sheet.top : window.innerHeight })
     look('.raw-installation-intro', 'intro')
     // Wire labels: never across a wire (any wire), a card, the intro or another label.
     const shrink = (r) => ({ left: r.left + 1, top: r.top + 1, right: r.right - 1, bottom: r.bottom - 1 })
@@ -377,15 +385,16 @@ const measureFit = (page) => page.evaluate(() => {
     if (zoomRect?.width) {
         const hit = sample(zoomRect, zoomBar)
         if (hit) problems.push(`a card covers the zoom bar: ${cardName(hit)}`)
-        // A card under the bar is allowed only when the bar is solid (round 5
-        // of #1430: "Projector" read through it): its background alpha is 1.
+        // ANY card under the bar fails, solid bar or not (review #4 of #1430,
+        // B2). A card's part below the canvas's foot strip is hidden by it, not
+        // under the bar: it is measured as cut by the bottom edge instead.
         const alpha = (() => {
             const m = getComputedStyle(zoomBar).backgroundColor.match(/rgba?\(([^)]+)\)/)
             const parts = m ? m[1].split(/[ ,/]+/).filter(Boolean) : []
             return parts.length === 4 ? Number(parts[3]) : parts.length === 3 ? 1 : 0
         })()
         window.__zoomBarAlpha = alpha
-        for (const { el, r } of framedRects) if (meet(shrink(r), zoomRect) && alpha < 1) problems.push(`card under a see-through zoom bar (alpha ${alpha}): ${cardName(el)}`)
+        for (const { el, r } of framedRects) if (meet(shrink({ left: r.left, right: r.right, top: r.top, bottom: Math.min(r.bottom, vh) }), zoomRect)) problems.push(`card under the zoom bar: ${cardName(el)}`)
         const chip = document.querySelector('.mode-mark-chip')?.getBoundingClientRect()
         if (chip?.width && meet(chip, zoomRect)) problems.push('the mode chip covers the zoom bar')
     }
@@ -682,19 +691,47 @@ const run = async () => {
                 // take longer, so it is held up for the picture and the measure (S2).
                 await shot.addStyleTag({ content: '.mode-mark[data-collapsed="true"] .mode-mark-chip { opacity: 1 !important; }' })
                 await until(`${size.name}: wires missing`, async () => (await wireCount(shot)) === 3)
-                // Desk and laptop are pictured as they OPEN (round 6 of #1430): the
-                // open never goes under 12 px text; what does not fit is a pan down
-                // away. Fit (H) is the overview a person asks for, measured below.
-                if (size.width < 720) await fit(shot)
-                else await shot.waitForTimeout(800)
+                // Every size is pictured as it OPENS, a phone too (review #4 of
+                // #1430, S2): no Fit pressed, nothing tapped.
+                await shot.waitForTimeout(800)
                 const openZoom = await shot.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.raw-graph-stage')).getPropertyValue('--raw-zoom')))
-                // A card cut by the canvas edge is allowed only when the open had to
-                // stop at the readable floor (zoom under 100 %): the rest is a pan away.
-                // Any overlap, cover or elision still fails.
-                const footCut = /^(card|thing|heading|detail) past the (bottom )?edge/
-                const footAllowed = size.width >= 720 && openZoom < 1
-                const splitFoot = (all) => ({ problems: all.filter((p) => !(footAllowed && footCut.test(p))), foot: all.filter((p) => footAllowed && footCut.test(p)) })
+                // Nothing is allowed at the open: any cut (any edge), cover, card
+                // under a bar or elision fails (review #4 of #1430, B1 and S3).
+                // A phone's one column goes on below its foot strip: there, and only
+                // there, a card cut by the BOTTOM edge is let through, and named.
+                const all = await measureFit(shot)
+                const bottomOk = (problem) => size.width < 720 && /^(card|thing|heading|detail) past the bottom edge: /.test(problem)
+                const problems = all.filter((problem) => !bottomOk(problem))
+                const bottomCut = all.filter(bottomOk)
+                const openCards = await shot.evaluate(() => [...document.querySelectorAll('.raw-graph-node-card')].filter((el) => {
+                    const r = el.getBoundingClientRect()
+                    const strip = document.querySelector('.raw-graph-foot-strip')
+                    const foot = strip && getComputedStyle(strip).display !== 'none' ? strip.getBoundingClientRect().top : window.innerHeight
+                    return r.width && r.top >= 0 && r.left >= 0 && r.right <= window.innerWidth && r.bottom <= foot
+                }).map((el) => (el.querySelector('.raw-graph-node-label')?.textContent || '').trim()))
+                const file = path.join(SHOTS, `${size.name}.png`)
+                await shot.screenshot({ path: file })
+                const counts = await shot.evaluate(() => window.__fitCounts)
+                console.log(`shot ${size.name} ${size.width}x${size.height}@${size.scale}: cut, overlapping or past the edge: ${problems.length}${problems.length ? ` — ${problems.join('; ')}` : ''} (measured: smallest text ${counts.textPx} px "${counts.textWhat}", count "${counts.countText}", add "${counts.addText}", ${counts.shortened.length} shortened wire labels${counts.shortened.length ? ` ${counts.shortened.join(', ')}` : ''}, ${counts.cards} cards, ${counts.wiresUnder} wires under a card, ${counts.labels} wire labels vs ${counts.wires} wires, ${counts.newMarks} "new" marks, intro ${counts.intro ? 'shown' : 'hidden'})`)
+                console.log(`open ${size.name}: zoom ${Math.round(openZoom * 100)} %; whole in view: ${openCards.length} (${openCards.join(', ')}); cut by any edge: ${problems.filter((p) => / past the /.test(p)).length}; cut by the BOTTOM edge (phone only, a pan down away): ${bottomCut.length}${bottomCut.length ? ` — ${bottomCut.join('; ')}` : ''}`)
+                console.log(`cards ${size.name}: ${counts.cardLine}`)
+                if (problems.length) shotFailures.push(`${size.name}: ${problems.length} fit problems`)
+                if (!(counts.textPx >= 12)) shotFailures.push(`${size.name}: smallest text ${counts.textPx} px < 12 ("${counts.textWhat}")`)
+                await rightClickCanvas(shot)
+                await shot.waitForTimeout(300)
+                if (!(await shot.locator('[role="menu"]').count())) fail(`${size.name}: the right-click menu did not open`)
+                const notes = await shot.locator('[role="menu"] .raw-ctx-note').allTextContents()
+                const menuProblems = (await measureFit(shot)).filter((problem) => !bottomOk(problem))
+                console.log(`menu ${size.name}: ${notes.length} hints (${notes.slice(0, 3).join(' | ')} …)`)
+                await shot.screenshot({ path: path.join(SHOTS, `${size.name}-menu.png`) })
+                if (menuProblems.length) shotFailures.push(`${size.name}-menu: ${menuProblems.length} fit problems`)
+                console.log(`shot ${size.name}-menu: cut, overlapping or past the edge: ${menuProblems.length}${menuProblems.length ? ` — ${menuProblems.join('; ')}` : ''}`)
                 if (size.width < 720) {
+                    // And a tap: the joined machine's sheet (its ports and wires) in the
+                    // lower half, the canvas above framing that machine (kept from round 6).
+                    await shot.keyboard.press('Escape')
+                    await shot.waitForTimeout(200)
+                    await fit(shot)
                     // A phone frames one machine (the one that joined) rather than all
                     // of them at a size nobody can read.
                     // A tap on a machine opens its sheet (its ports and wires) in the
@@ -706,26 +743,14 @@ const run = async () => {
                     await shot.locator('.raw-graph-surface, section[class*="raw-graph"]').first().focus()
                     await shot.keyboard.press('f')
                     await shot.waitForTimeout(600)
+                    const tapProblems = await measureFit(shot)
+                    await shot.screenshot({ path: path.join(SHOTS, `${size.name}-machine.png`) })
+                    const tapCounts = await shot.evaluate(() => window.__fitCounts)
+                    console.log(`shot ${size.name}-machine (tap Machine C, F): cut, overlapping or past the edge: ${tapProblems.length}${tapProblems.length ? ` — ${tapProblems.join('; ')}` : ''} (smallest text ${tapCounts.textPx} px)`)
+                    console.log(`cut by the sheet ${size.name}: ${(await shot.evaluate(() => window.__cutBySheet || [])).length} (${(await shot.evaluate(() => [...new Set(window.__cutBySheet || [])])).join(', ')})`)
+                    if (tapProblems.length) shotFailures.push(`${size.name}-machine: ${tapProblems.length} fit problems`)
+                    if (!(tapCounts.textPx >= 12)) shotFailures.push(`${size.name}-machine: smallest text ${tapCounts.textPx} px < 12`)
                 }
-                const { problems, foot } = splitFoot(await measureFit(shot))
-                const file = path.join(SHOTS, `${size.name}.png`)
-                await shot.screenshot({ path: file })
-                const counts = await shot.evaluate(() => window.__fitCounts)
-                console.log(`shot ${size.name} ${size.width}x${size.height}@${size.scale}: cut, overlapping or past the edge: ${problems.length}${problems.length ? ` — ${problems.join('; ')}` : ''} (measured: smallest text ${counts.textPx} px "${counts.textWhat}", count "${counts.countText}", add "${counts.addText}", ${counts.shortened.length} shortened wire labels${counts.shortened.length ? ` ${counts.shortened.join(', ')}` : ''}, ${counts.cards} cards, ${counts.wiresUnder} wires under a card, ${counts.labels} wire labels vs ${counts.wires} wires, ${counts.newMarks} "new" marks, intro ${counts.intro ? 'shown' : 'hidden'})`)
-                console.log(`open ${size.name}: zoom ${Math.round(openZoom * 100)} %; cut by the canvas edge (allowed only under 100 %, the rest a pan away): ${foot.length}${foot.length ? ` — ${foot.join('; ')}` : ''}`)
-                console.log(`cards ${size.name}: ${counts.cardLine}`)
-                console.log(`cut by the sheet ${size.name}: ${(await shot.evaluate(() => window.__cutBySheet || [])).length} (${(await shot.evaluate(() => [...new Set(window.__cutBySheet || [])])).join(', ')})`)
-                if (problems.length) shotFailures.push(`${size.name}: ${problems.length} fit problems`)
-                if (!(counts.textPx >= 12)) shotFailures.push(`${size.name}: smallest text ${counts.textPx} px < 12 ("${counts.textWhat}")`)
-                await rightClickCanvas(shot)
-                await shot.waitForTimeout(300)
-                if (!(await shot.locator('[role="menu"]').count())) fail(`${size.name}: the right-click menu did not open`)
-                const notes = await shot.locator('[role="menu"] .raw-ctx-note').allTextContents()
-                const menuProblems = splitFoot(await measureFit(shot)).problems
-                console.log(`menu ${size.name}: ${notes.length} hints (${notes.slice(0, 3).join(' | ')} …)`)
-                await shot.screenshot({ path: path.join(SHOTS, `${size.name}-menu.png`) })
-                if (menuProblems.length) shotFailures.push(`${size.name}-menu: ${menuProblems.length} fit problems`)
-                console.log(`shot ${size.name}-menu: cut, overlapping or past the edge: ${menuProblems.length}${menuProblems.length ? ` — ${menuProblems.join('; ')}` : ''}`)
                 await shotContext.close()
             }
             if (shotFailures.length) fail(`pictures: ${shotFailures.join('; ')}`)
@@ -795,9 +820,13 @@ const run = async () => {
                 // Only on this open a card cut by the canvas edge is allowed: the
                 // rest of the six is a pan away. Anything else (overlap, cover,
                 // see-through bar, badge) fails the run (round 5 of #1430).
-                const edgeCut = /^(card|thing|heading) past the (bottom )?edge/
-                const sixProblems = sixAll.filter((problem) => !edgeCut.test(problem))
-                const sixEdge = sixAll.filter((problem) => edgeCut.test(problem))
+                // Only a phone's six may end with a card cut by the BOTTOM edge (the
+                // strip's top): the column goes on a pan down away. Any other edge,
+                // any size wider than a phone: fails (review #4 of #1430, S3).
+                const edgeCut = /^(card|thing|heading|detail) past the bottom edge: /
+                const bottomOk = (problem) => size.width < 700 && edgeCut.test(problem)
+                const sixProblems = sixAll.filter((problem) => !bottomOk(problem))
+                const sixEdge = sixAll.filter(bottomOk)
                 const zoomAlpha = await six.evaluate(() => window.__zoomBarAlpha)
                 const sixOrder = await six.evaluate(() => [...document.querySelectorAll('.raw-graph-node-card.is-machine-node')].map((el) => {
                     const r = el.getBoundingClientRect()
@@ -822,13 +851,13 @@ const run = async () => {
                 if (size.width < 700 && lefts.size !== 1) sixFailures.push(`${size.name}: not one column (${lefts.size} lefts)`)
                 if (size.width >= 700 && size.width - rightEnd > 80) sixFailures.push(`${size.name}: empty band of ${size.width - rightEnd} px on the right`)
                 const bandText = size.width >= 700 ? `last column ends ${size.width - rightEnd} px from the right edge` : `one column at x ${[...lefts].join('/')}`
-                console.log(`six ${size.name} ${size.width}x${size.height}: opens at ${zoomText}, smallest text ${sixCounts.textPx} px ("${sixCounts.textWhat}"), ${sixCounts.cards} cards in view, order ${named}; ${bandText}; zoom bar alpha ${zoomAlpha}; fit problems ${sixProblems.length}${sixProblems.length ? ` — ${sixProblems.join('; ')}` : ''}; cut by the canvas edge (allowed on this open only, the rest a pan away): ${sixEdge.length}${sixEdge.length ? ` — ${sixEdge.join('; ')}` : ''}`)
+                console.log(`six ${size.name} ${size.width}x${size.height}: opens at ${zoomText}, smallest text ${sixCounts.textPx} px ("${sixCounts.textWhat}"), ${sixCounts.cards} cards in view, order ${named}; ${bandText}; zoom bar alpha ${zoomAlpha}; fit problems ${sixProblems.length}${sixProblems.length ? ` — ${sixProblems.join('; ')}` : ''}; cut by the BOTTOM edge (a phone only, the rest a pan down away): ${sixEdge.length}${sixEdge.length ? ` — ${sixEdge.join('; ')}` : ''}`)
                 if (!(sixCounts.textPx >= 12)) sixFailures.push(`${size.name}: ${sixCounts.textPx} px at ${zoomText}`)
                 if (sixProblems.length) sixFailures.push(`${size.name}: ${sixProblems.length} fit problems`)
                 await sixContext.close()
             }
             if (sixFailures.length) fail(`six machines: ${sixFailures.join('; ')}`)
-            ok('six machines open in reading order, filling the width (one column on a phone), every text at least 12 px, nothing covered; only the canvas edge cuts, the rest a pan away')
+            ok('six machines open in reading order, filling the width (one column on a phone), every text at least 12 px, nothing covered or under a bar; only a phone column may end cut by the BOTTOM edge')
         } finally {
             clearInterval(sixTalk)
         }

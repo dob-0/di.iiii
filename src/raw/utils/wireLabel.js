@@ -62,9 +62,49 @@ const cubicPoints = (a, b, count = 48) => {
  * @param {Array<{x,y,w,h}>} boxes  cards, the wire's own two left out
  * @returns {{ d: string, points: Array<{x,y}>, routed: boolean }}
  */
+// A wire to a card in the same column or to its left (a phone's one column,
+// round 7a of #1430) that would pass under a card between its ends goes round
+// by the gutters: out of its port to the right of the column, along it to the
+// gap next to its end card, across that gap, down (or up) the left gutter and
+// into its port. Square turns with a small radius, as a circuit drawing.
+const GUTTER_IN = 14
+const gutterRoute = (from, to, boxes, straight) => {
+    const down = to.y > from.y
+    const lo = Math.min(from.y, to.y)
+    const hi = Math.max(from.y, to.y)
+    const x1 = Math.min(from.x, to.x)
+    const x2 = Math.max(from.x, to.x)
+    const near = boxes.filter((box) => box.x < x2 + 40 && box.x + box.w > x1 - 40 && box.y < hi && box.y + box.h > lo)
+    if (!near.length) return straight
+    const right = Math.max(from.x, ...near.map((box) => box.x + box.w)) + LANE_GAP
+    const left = Math.min(to.x, ...near.map((box) => box.x)) - GUTTER_IN
+    const edges = down
+        ? near.filter((box) => box.y + box.h < to.y).map((box) => box.y + box.h + LANE_GAP)
+        : near.filter((box) => box.y > to.y).map((box) => box.y - LANE_GAP)
+    if (!edges.length) return straight
+    const lane = down ? Math.max(...edges) : Math.min(...edges)
+    const s = down ? 1 : -1
+    const r = 8
+    const d = `M ${from.x} ${from.y} H ${right - r} Q ${right} ${from.y} ${right} ${from.y + s * r} V ${lane - s * r} Q ${right} ${lane} ${right - r} ${lane} H ${left + r} Q ${left} ${lane} ${left} ${lane + s * r} V ${to.y - s * r} Q ${left} ${to.y} ${left + r} ${to.y} H ${to.x}`
+    const points = []
+    const run = (a, b) => {
+        const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 8))
+        for (let i = 0; i <= steps; i += 1) points.push({ x: a.x + ((b.x - a.x) * i) / steps, y: a.y + ((b.y - a.y) * i) / steps })
+    }
+    run(from, { x: right, y: from.y })
+    run({ x: right, y: from.y }, { x: right, y: lane })
+    run({ x: right, y: lane }, { x: left, y: lane })
+    run({ x: left, y: lane }, { x: left, y: to.y })
+    run({ x: left, y: to.y }, to)
+    return { d, points, routed: true }
+}
+
 export const routeWire = (from, to, boxes = []) => {
     const straight = { d: buildWirePath(from, to), points: sampleWire(from, to), routed: false }
-    if (to.x - from.x < 120) return straight
+    if (to.x - from.x < 120) {
+        const hits = straight.points.some((p) => boxes.some((box) => holds(box, p)))
+        return hits ? gutterRoute(from, to, boxes, straight) : straight
+    }
     const hit = straight.points.some((p) => boxes.some((box) => holds(box, p)))
     if (!hit) return straight
     const between = boxes.filter((box) => box.x < to.x - 20 && box.x + box.w > from.x + 20)

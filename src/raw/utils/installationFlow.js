@@ -26,8 +26,8 @@ export const isFlowingCard = (node) => !node?.parentId && node?.values?.autoPlac
  * @param heightOf `(card) => drawn height`; widthOf `(card) => drawn width`
  * @returns the same cards; when every one is placed by di, each in its slot
  */
-export const flowInstallation = (cards, { width, heightOf, widthOf, left = FLOW_LEFT, minGap = FLOW_MIN_GAP, rowGap = FLOW_ROW_GAP } = {}) => {
-    if (!(width > 0) || cards.length < 2 || !cards.every(isFlowingCard)) return cards
+export const flowInstallation = (cards, { width, heightOf, widthOf, left = FLOW_LEFT, minGap = FLOW_MIN_GAP, rowGap = FLOW_ROW_GAP, every = false } = {}) => {
+    if (!(width > 0) || cards.length < 2 || (!every && !cards.every(isFlowingCard))) return cards
     const order = [...cards].sort((a, b) => (a.graphY ?? 0) - (b.graphY ?? 0) || (a.graphX ?? 0) - (b.graphX ?? 0))
     const cardWidth = Math.max(...order.map(widthOf))
     const { count, gap } = flowColumns(width, cardWidth, { left, minGap })
@@ -42,6 +42,63 @@ export const flowInstallation = (cards, { width, heightOf, widthOf, left = FLOW_
         const at = placed.get(card.id)
         return at.x === card.graphX && at.y === card.graphY ? card : { ...card, graphX: at.x, graphY: at.y }
     })
+}
+
+// A layout wider than the canvas it is opened on (round 7a of #1430, B1: the
+// desk's layout opened on a laptop cut the machine that just joined, or went
+// under 12 px to frame it). Drawn only, never written: the stored places stay
+// the person's, and a wide screen still draws them as placed. Two steps, the
+// gentle one first:
+// 1. SQUEEZE (one-dimensional layout compaction, the compaction step of graph
+//    layout): the cards fall into column blocks by their x spans; only the
+//    empty gaps between blocks shrink, never under SQUEEZE_MIN_GAP (room for a
+//    wire's bend and its words). Every card keeps its row, its column and who is left of whom.
+// 2. WRAP: when even the squeezed layout needs a zoom under the text floor
+//    (`floor`), every card goes into the columns the width holds, in reading
+//    order (a phone: one column), as the machines di placed already do.
+// Node editors (Blender, Nuke, Unreal, React Flow fitView) never move a
+// person's nodes; they Frame All and let the text shrink. Here the 12 px
+// floor and "nothing cut" both hold, so the drawing gives instead.
+// 120: a wire's bend and its status words ("saved …") between two columns;
+// at 60 the laptop's label sat across a wire and on a card (round 7a try 1).
+export const SQUEEZE_MIN_GAP = 120
+
+/**
+ * @param cards  the cards of one scope as stored (`graphX`, `graphY`)
+ * @param width  the canvas width in CSS px (graph units at 100 %)
+ * @param pad    the open view's pad on each side
+ * @param floor  the lowest zoom the open may use (12 px text)
+ * @returns the same cards when they fit at 100 %; else squeezed; else wrapped
+ */
+export const fitLayoutToWidth = (cards, { width, widthOf, heightOf, pad = 24, floor = 1, minGap = SQUEEZE_MIN_GAP } = {}) => {
+    const room = (Number(width) || 0) - 2 * pad
+    if (!(room > 0) || cards.length < 2) return cards
+    const spans = cards.map((card) => ({ x: card.graphX ?? 0, right: (card.graphX ?? 0) + widthOf(card) }))
+    const minX = Math.min(...spans.map((span) => span.x))
+    const wide = Math.max(...spans.map((span) => span.right)) - minX
+    if (wide <= room) return cards
+    const blocks = []
+    for (const span of [...spans].sort((a, b) => a.x - b.x)) {
+        const last = blocks[blocks.length - 1]
+        if (last && span.x < last.right) last.right = Math.max(last.right, span.right)
+        else blocks.push({ left: span.x, right: span.right })
+    }
+    const spare = blocks.slice(1).map((block, i) => Math.max(0, block.left - blocks[i].right - minGap))
+    const total = spare.reduce((sum, value) => sum + value, 0)
+    if (wide - total <= room / floor) {
+        const take = total > 0 ? Math.min(1, (wide - room) / total) : 0
+        let shift = 0
+        const shifts = blocks.map((block, i) => {
+            if (i > 0) shift += Math.round(spare[i - 1] * take)
+            return { left: block.left, shift }
+        })
+        return cards.map((card) => {
+            const x = card.graphX ?? 0
+            const by = (shifts.filter((s) => s.left <= x).pop() || { shift: 0 }).shift
+            return by ? { ...card, graphX: x - by } : card
+        })
+    }
+    return flowInstallation(cards, { width, widthOf, heightOf, every: true })
 }
 
 /**

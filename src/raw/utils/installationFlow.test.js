@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { flowColumns, flowInstallation, pinFlowOps } from './installationFlow.js'
+import { SQUEEZE_MIN_GAP, fitLayoutToWidth, flowColumns, flowInstallation, pinFlowOps } from './installationFlow.js'
 
 const machine = (id, x, y, extra = {}) => ({ id, graphX: x, graphY: y, values: { autoPlaced: true }, ...extra })
 const six = [machine('a', 40, 40), machine('b', 490, 40), machine('c', 940, 40), machine('d', 490, 400), machine('e', 940, 400), machine('f', 40, 900)]
@@ -79,5 +79,37 @@ describe('pinFlowOps: a card a person places, the others stay where they are dra
         const move = [{ type: 'updateNode', payload: { nodeId: 'a', patch: { graphX: 1, graphY: 1 } } }]
         expect(pinFlowOps(move, null)).toBe(move)
         expect(pinFlowOps(move, [])).toBe(move)
+    })
+})
+
+// Round 7a of #1430 (B1): the desk's layout as the person left it (round 6
+// run: A and the network node at 0, B and its picture at 578, the visual at
+// 915, C at 1155 and the Kind card at 1175), opened on a laptop and a phone.
+describe('fitLayoutToWidth', () => {
+    const placed = (id, x, y, w = 300, h = 250) => ({ id, graphX: x, graphY: y, w, h, values: { autoPlaced: false } })
+    const desk = [placed('a', 0, 0), placed('found', 0, 520, 261, 97), placed('b', 578, 0), placed('picture', 578, 520, 201, 183), placed('effects', 915, 470, 201, 205), placed('c', 1155, 0), placed('kind', 1175, 460, 300, 163)]
+    const measure = { widthOf: (card) => card.w, heightOf: (card) => card.h, pad: 24, floor: 0.93 }
+    const span = (cards) => Math.max(...cards.map((card) => card.graphX + card.w)) - Math.min(...cards.map((card) => card.graphX))
+    it('a desk that holds the layout draws it as placed', () => {
+        expect(fitLayoutToWidth(desk, { width: 1536, ...measure })).toBe(desk)
+    })
+    it('a laptop: only the empty gaps shrink; every card keeps its row and order; it fits at or above the floor', () => {
+        const out = fitLayoutToWidth(desk, { width: 1280, ...measure })
+        const at = Object.fromEntries(out.map((card) => [card.id, card]))
+        expect(out.map((card) => card.graphY)).toEqual(desk.map((card) => card.graphY))
+        expect(span(out)).toBeLessThanOrEqual((1280 - 48) / 0.93)
+        // the wide gap left of B shrank to the minimum; the narrow ones stay
+        expect(at.b.graphX - (at.a.graphX + 300)).toBe(SQUEEZE_MIN_GAP)
+        expect(at.effects.graphX - (at.b.graphX + 300)).toBe(915 - 878)
+        expect(at.c.graphX - at.effects.graphX).toBe(1155 - 915)
+        expect(at.kind.graphX - at.c.graphX).toBe(20)
+        // the stored layout is not touched
+        expect(desk.find((card) => card.id === 'c').graphX).toBe(1155)
+    })
+    it('a phone: too narrow even squeezed, so every card wraps into one column in reading order', () => {
+        const out = fitLayoutToWidth(desk, { width: 390, ...measure })
+        expect(new Set(out.map((card) => card.graphX)).size).toBe(1)
+        const order = [...out].sort((a, b) => a.graphY - b.graphY).map((card) => card.id)
+        expect(order).toEqual(['a', 'b', 'c', 'kind', 'effects', 'found', 'picture'])
     })
 })
