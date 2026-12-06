@@ -26,6 +26,7 @@ import {
     cardSizeOf,
     cardWidth,
     hasCardPicture,
+    PORT_DOT_RADIUS,
     summarizeCardContent
 } from '../utils/cardGeometry.js'
 import { isPictureType, pictureIdOf } from '../../project/tops/vjDeck.js'
@@ -39,7 +40,7 @@ import { useLongPress } from '../utils/useLongPress.js'
 import { OPENING_NARROW_WIDTH, OPENING_PAD, frameAllFloor, openingView, readableFloor } from '../utils/openingView.js'
 import { wireLook } from '../utils/wireLook.js'
 import { readView, writeView } from '../utils/canvasView.js'
-import { reopenView } from '../utils/keptView.js'
+import { reopenView, withPortDots } from '../utils/keptView.js'
 import { isFlowingCard } from '../utils/installationFlow.js'
 import {
     arePortsCompatible,
@@ -54,7 +55,6 @@ import {
     getPortType
 } from '../../project/nodeRegistry.js'
 
-const PORT_DOT_RADIUS = 5
 const GRAPH_MIN_ZOOM = 0.05
 const GRAPH_MAX_ZOOM = 8
 const GRAPH_ZOOM_STEP = 0.1
@@ -596,9 +596,11 @@ export default function RawGraphSurface({
     // Bounding box of a set of nodes, in graph coordinates.
     const boundsOf = (subset) => {
         if (!subset.length) return null
-        const minX = Math.min(...subset.map((n) => (n.graphX ?? 0)))
+        // A card's port dots reach PORT_DOT_RADIUS past its sides: a frame keeps
+        // them in view too (review #6 of #1430, B1).
+        const minX = Math.min(...subset.map((n) => (n.graphX ?? 0))) - PORT_DOT_RADIUS
         const minY = Math.min(...subset.map((n) => n.graphY ?? 0))
-        const maxX = Math.max(...subset.map((n) => (n.graphX ?? 0) + cardWidth(n)))
+        const maxX = Math.max(...subset.map((n) => (n.graphX ?? 0) + cardWidth(n))) + PORT_DOT_RADIUS
         const maxY = Math.max(...subset.map((n) => (n.graphY ?? 0) + cardHeight(n, portScopeNodes)))
         return { minX, minY, maxX, maxY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) }
     }
@@ -740,7 +742,7 @@ export default function RawGraphSurface({
                 .sort((a, b) => (Number(isJoinedRecently(b)) - Number(isJoinedRecently(a)))
                     || (isJoinedRecently(a) && isJoinedRecently(b) ? Number(b.values?.joinedAt) - Number(a.values?.joinedAt) : 0)
                     || (a.graphY ?? 0) - (b.graphY ?? 0) || (a.graphX ?? 0) - (b.graphX ?? 0))
-                .map((node) => ({ id: node.id, minX: node.graphX ?? 0, minY: node.graphY ?? 0, maxX: (node.graphX ?? 0) + cardWidth(node), maxY: (node.graphY ?? 0) + cardHeight(node, portScopeNodes) })) : [],
+                .map((node) => withPortDots({ id: node.id, minX: node.graphX ?? 0, minY: node.graphY ?? 0, maxX: (node.graphX ?? 0) + cardWidth(node), maxY: (node.graphY ?? 0) + cardHeight(node, portScopeNodes) })) : [],
             cards: onInstallation ? cardsInView.map((node) => ({ top: node.graphY ?? 0, bottom: (node.graphY ?? 0) + cardHeight(node, portScopeNodes) })) : [] })
         applyViewport(view.panX, view.panY, view.zoom)
         lastFitViewportRef.current = { ...viewportRef.current }
@@ -901,15 +903,34 @@ export default function RawGraphSurface({
     // frame is ever painted with a card under the grown bar (round 7b of #1430,
     // part 3b: the check measured in that frame, "card 24,64 ... bar 0-163").
     const [floatBarHeight, setFloatBarHeight] = useState(0)
+    // The bar may mount after the canvas: until it is there the document is
+    // watched for it, and it is followed from the moment it comes (review #6 of
+    // #1430, S4: a bar looked up once at mount was never followed if it came later).
     useEffect(() => {
-        const bar = globalThis.document?.querySelector?.('.sbar--float')
-        if (!bar || typeof ResizeObserver !== 'function') return undefined
-        const height = () => Math.round(bar.getBoundingClientRect().height)
-        setFloatBarHeight(height())
-        const follow = () => { const next = height(); flushSync(() => setFloatBarHeight(next)) }
-        const observer = new ResizeObserver(follow)
-        observer.observe(bar)
-        return () => observer.disconnect()
+        if (typeof ResizeObserver !== 'function') return undefined
+        const doc = globalThis.document
+        const find = () => doc?.querySelector?.('.sbar--float')
+        let observer = null
+        let finder = null
+        const follow = (bar) => {
+            const height = () => Math.round(bar.getBoundingClientRect().height)
+            setFloatBarHeight(height())
+            observer = new ResizeObserver(() => { const next = height(); flushSync(() => setFloatBarHeight(next)) })
+            observer.observe(bar)
+        }
+        const bar = find()
+        if (bar) follow(bar)
+        else if (typeof MutationObserver === 'function' && doc?.body) {
+            finder = new MutationObserver(() => {
+                const late = find()
+                if (!late) return
+                finder.disconnect()
+                finder = null
+                follow(late)
+            })
+            finder.observe(doc.body, { childList: true, subtree: true })
+        }
+        return () => { observer?.disconnect(); finder?.disconnect() }
     }, [])
     const insetKey = `${contentInsets?.left || 0}:${contentInsets?.right || 0}:${contentInsets?.top || 0}:${contentInsets?.bottom || 0}:${Math.round(bottomInset || 0)}:${floatBarHeight}`
     useEffect(() => {

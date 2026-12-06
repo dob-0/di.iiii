@@ -11,6 +11,10 @@ import { countWrappedLines } from './textWrap.js'
 export const CARD_WIDTH = 200
 export const HEADER_HEIGHT = 44
 export const PORT_ROW_HEIGHT = 22
+// A port dot sits over its card edge, centred on it: it reaches this far past
+// the card on the left (in) and the right (out). Every frame and pan counts it
+// as part of the card (review #6 of #1430, B1: dots half past the left edge).
+export const PORT_DOT_RADIUS = 5
 const CARD_FOOT = 8
 // A picture operator's card carries its live picture under the port rows —
 // BELOW them, so no port moves and no wire lands anywhere new.

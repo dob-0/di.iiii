@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import RawGraphSurface from './RawGraphSurface.jsx'
 import { createNode } from '../../project/nodeRegistry.js'
-import { cardHeight } from '../utils/cardGeometry.js'
+import { cardHeight, PORT_DOT_RADIUS } from '../utils/cardGeometry.js'
 
 const makeNode = (typeId, overrides = {}) => ({
     ...createNode(typeId, { graphX: overrides.graphX ?? 0, graphY: overrides.graphY ?? 0 }),
@@ -273,7 +273,7 @@ describe('RawGraphSurface', () => {
         try { fn() } finally { rect.mockRestore() }
     }
 
-    it('opens a small graph at 100 % at most, its first card 24px from the top-left', () => {
+    it('opens a small graph at 100 % at most, its first card (with its port dots) 24px from the top-left', () => {
         withRect(2560, 1250, () => {
             const small = [
                 makeNode('value.number', { id: 'a', graphX: 120, graphY: 60 }),
@@ -282,7 +282,7 @@ describe('RawGraphSurface', () => {
             const { container } = render(<RawGraphSurface nodes={small} edges={[]} />)
             const { panX, panY, zoom } = transformOf(container)
             expect(zoom).toBe(1)
-            expect(120 * zoom + panX).toBeCloseTo(24, 5)
+            expect((120 - PORT_DOT_RADIUS) * zoom + panX).toBeCloseTo(24, 5)
             expect(60 * zoom + panY).toBeCloseTo(24, 5)
         })
     })
@@ -317,7 +317,7 @@ describe('RawGraphSurface', () => {
             expect(120 * transformOf(container).zoom + beforeFonts).not.toBeCloseTo(24, 0)
             fonts.status = 'loaded'
             await act(async () => { done() })
-            expect(120 * transformOf(container).zoom + transformOf(container).panX).toBeCloseTo(24, 5)
+            expect((120 - PORT_DOT_RADIUS) * transformOf(container).zoom + transformOf(container).panX).toBeCloseTo(24, 5)
             rect.mockRestore()
         } finally {
             delete document.fonts
@@ -353,7 +353,7 @@ describe('RawGraphSurface', () => {
             const { panX, panY, zoom } = transformOf(container)
             expect(container.textContent).not.toMatch(/showing \d+ of 8/)
             expect(zoom).toBeCloseTo(11 / 13, 6)
-            expect(panX).toBeCloseTo(24, 5)
+            expect(panX - PORT_DOT_RADIUS * zoom).toBeCloseTo(24, 5)
             expect(panY).toBeCloseTo(24, 5)
         })
     })

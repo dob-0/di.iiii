@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { cutCards, reopenView } from './keptView.js'
+import { cutCards, reopenView, withPortDots } from './keptView.js'
+import { PORT_DOT_RADIUS } from './cardGeometry.js'
+import { OPENING_PAD } from './openingView.js'
 
 // A 1000 x 600 canvas whose top bar ends at 80 px and whose foot band starts at 560.
 const box = { width: 1000, height: 600, freeLeft: 0, freeRight: 1000, freeTop: 80, freeBottom: 560 }
@@ -78,5 +80,48 @@ describe('reopenView: a reopen at the kept view (review #5 of #1430, S2)', () =>
         expect(cutCards(cards, out.view, box)).toEqual([])
         const shown = cards.filter((c) => c.minX + out.view.panX >= 0 && c.maxX + out.view.panX <= 1000)
         expect(shown.length).toBeGreaterThan(0)
+    })
+})
+
+// Review #6 of #1430, B1: a reopen left Machine A, D and Found on the network
+// ~2 px from the left edge with their port dots half past it. A card's box is
+// its box WITH its dots, and a pan in leaves the first open's pad.
+describe('reopenView: no card and no port dot past or on an edge (review #6 of #1430, B1)', () => {
+    const dotsOf = (c, view) => ({ left: (c.minX - PORT_DOT_RADIUS) * view.zoom + view.panX, right: (c.maxX + PORT_DOT_RADIUS) * view.zoom + view.panX })
+    const inViewOrAway = (out) => cards.every((c) => {
+        const d = dotsOf(c, out.view)
+        return d.right < 0 || d.left > box.width || (d.left > box.freeLeft && d.right < box.freeRight)
+    })
+
+    it('a card\'s box includes its port dots on both sides', () => {
+        expect(withPortDots(card('A', 100, 0))).toMatchObject({ minX: 100 - PORT_DOT_RADIUS, maxX: 300 + PORT_DOT_RADIUS, minY: 0, maxY: 150 })
+    })
+
+    it('a card whose dots are past the left edge is panned in by the first open\'s pad, zoom kept', () => {
+        const kept = { zoom: 1, panX: -3, panY: 100, at: 1000 }
+        const out = reopenView({ kept, cards, box })
+        expect(out.nudged).toBe(true)
+        expect(out.view.zoom).toBe(1)
+        expect(dotsOf(cards[0], out.view).left).toBe(box.freeLeft + OPENING_PAD)
+        expect(inViewOrAway(out)).toBe(true)
+    })
+
+    it('a card whole but with its dots ON the edge (flush) counts as cut and is panned in', () => {
+        // The card starts at 5 px: its in-dots reach exactly to 0.
+        const kept = { zoom: 1, panX: 5, panY: 100, at: 1000 }
+        const out = reopenView({ kept, cards, box })
+        expect(out.nudged).toBe(true)
+        expect(out.reason).toMatch(/cut at the kept view: A \(the left edge\)/)
+        expect(dotsOf(cards[0], out.view).left).toBe(box.freeLeft + OPENING_PAD)
+        expect(inViewOrAway(out)).toBe(true)
+    })
+
+    it('a pan in on the right leaves the same pad, never flush', () => {
+        // C ends at 800 + panX; panX 197 puts its out-dots at 1002, past the right edge.
+        const kept = { zoom: 1, panX: 197, panY: 100, at: 1000 }
+        const out = reopenView({ kept, cards, box })
+        expect(inViewOrAway(out)).toBe(true)
+        const c = dotsOf(cards[2], out.view)
+        if (c.left <= box.width) expect(box.freeRight - c.right).toBeGreaterThanOrEqual(OPENING_PAD)
     })
 })

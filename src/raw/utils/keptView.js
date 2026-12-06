@@ -7,16 +7,27 @@
 //     view, the newest first (older ones that do not fit stay a pan away).
 // The smallest pan does it if one can; only then the zoom steps down, 5 % at a
 // time, about the band's middle. The person's zoom is kept whenever a pan does.
+// A card is its box WITH its port dots (withPortDots): no dot is past or on
+// an edge either (review #6 of #1430, B1).
 // Pure: cards in graph units, the box in canvas pixels (RawGraphSurface's
 // visibleBox plus the canvas's own width and height).
+
+import { PORT_DOT_RADIUS } from './cardGeometry.js'
+import { OPENING_PAD } from './openingView.js'
 
 const EPS = 0.5
 const ZOOM_STEP = 0.95
 const ZOOM_STEPS = 14
-const PAD = 8
+// A pan that brings a card in leaves it the same pad from the edge as the first
+// open does (openingView.js), never flush on it (review #6 of #1430, B1).
+const PAD = OPENING_PAD
 // A card pushed off is pushed 2 px past the edge, never left on it (a card whose
-// top sits ON the foot line still counts as cut by it).
+// top sits ON the foot line still counts as cut by it). A card in view is at
+// least this far inside every edge of the band: flush on an edge counts as cut.
 const GAP = 2
+
+/** A card's box with its port dots, which sit over its left and right edges (graph units). */
+export const withPortDots = (card, radius = PORT_DOT_RADIUS) => ({ ...card, minX: card.minX - radius, maxX: card.maxX + radius })
 
 const rectOf = (card, view) => ({
     left: card.minX * view.zoom + view.panX,
@@ -26,8 +37,8 @@ const rectOf = (card, view) => ({
 })
 
 // Whole in the free band: below the bars, above the foot, clear of docks.
-const isWhole = (r, box) => r.left >= box.freeLeft - EPS && r.right <= box.freeRight + EPS
-    && r.top >= box.freeTop - EPS && r.bottom <= box.freeBottom + EPS
+const isWhole = (r, box) => r.left >= box.freeLeft + GAP - EPS && r.right <= box.freeRight - GAP + EPS
+    && r.top >= box.freeTop + GAP - EPS && r.bottom <= box.freeBottom - GAP + EPS
 // Wholly off the canvas: no part of it drawn, not even under a bar. At the foot
 // the canvas ends at `awayBottom` when a solid strip covers the rest (a phone's
 // foot strip), else at its own bottom.
@@ -38,7 +49,7 @@ const isAway = (r, box) => r.right < 0 || r.left > box.width || r.bottom < 0 || 
 export const cutCards = (cards, view, box) => cards.flatMap((card) => {
     const r = rectOf(card, view)
     if (isWhole(r, box) || isAway(r, box)) return []
-    const by = r.top < box.freeTop - EPS ? 'the top bars' : r.bottom > box.freeBottom + EPS ? 'the bottom edge' : r.left < box.freeLeft - EPS ? 'the left edge' : 'the right edge'
+    const by = r.top < box.freeTop + GAP - EPS ? 'the top bars' : r.bottom > box.freeBottom - GAP + EPS ? 'the bottom edge' : r.left < box.freeLeft + GAP - EPS ? 'the left edge' : 'the right edge'
     return [{ id: card.id, label: card.label || card.id, by }]
 })
 
@@ -50,8 +61,9 @@ const smallestPan = (cards, view, box, keep, needOne) => {
     const ys = new Set([0])
     for (const card of cards) {
         const r = rectOf(card, view)
-        for (const dx of [box.freeLeft + PAD - r.left, box.freeRight - PAD - r.right, box.freeLeft - r.left, box.freeRight - r.right, -r.right - GAP, box.width - r.left + GAP]) xs.add(dx)
-        for (const dy of [box.freeTop + PAD - r.top, box.freeBottom - PAD - r.bottom, box.freeTop - r.top, box.freeBottom - r.bottom, -r.bottom - GAP, footOf(box) - r.top + GAP]) ys.add(dy)
+        // In: PAD from the edge, as the first open, never flush (review #6, B1). Away: GAP past it.
+        for (const dx of [box.freeLeft + PAD - r.left, box.freeRight - PAD - r.right, -r.right - GAP, box.width - r.left + GAP]) xs.add(dx)
+        for (const dy of [box.freeTop + PAD - r.top, box.freeBottom - PAD - r.bottom, -r.bottom - GAP, footOf(box) - r.top + GAP]) ys.add(dy)
     }
     const pairs = []
     for (const dx of xs) for (const dy of ys) pairs.push([dx, dy, Math.hypot(dx, dy)])
@@ -77,7 +89,8 @@ const pct = (zoom) => Math.round(zoom * 100)
  * @returns {{ view, nudged:boolean, cut:Array, joined:string[], broughtIn:string[], panAway:string[], reason:string, refit:boolean }}
  *   `refit`: no pan or zoom down to half the kept zoom clears it; the caller frames all.
  */
-export const reopenView = ({ kept, cards, box, minZoom = 0.1 }) => {
+export const reopenView = ({ kept, cards: given, box, minZoom = 0.1 }) => {
+    const cards = given.map((card) => withPortDots(card))
     const start = { zoom: kept.zoom, panX: kept.panX, panY: kept.panY }
     const keptAt = Number(kept.at) || 0
     // Joined since this screen kept its view; without a kept time nothing counts.
