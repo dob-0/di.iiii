@@ -272,7 +272,10 @@ const createDiWindow = ({
         case 'fullScreen': setFull(!appFull); break
         case 'leaveFullScreen': if (appFull) setFull(false); break
         // Esc from the toolbar when it had nothing of its own to close
-        case 'escape': if (appFull) setFull(false); break
+        // same rule as the page: never on the live desk, in the page's own full screen or in show mode (review)
+        case 'escape':
+            if (escLeavesFullScreen({ appFull, show, htmlFull: htmlFull(), live: model.isLive(), revealed: true, heldMs: 0, tapLeaves: escTapLeaves })) setFull(false)
+            break
         case 'leaveShow':
             if (!show) break
             show = false
