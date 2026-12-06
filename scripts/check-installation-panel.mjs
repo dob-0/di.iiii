@@ -1001,10 +1001,19 @@ const run = async () => {
                 await first.mouse.move(spot?.x ?? size.width / 2, spot?.y ?? size.height / 2)
                 await first.mouse.wheel(Math.round(size.width * 0.23), Math.round(size.height * 0.17))
                 await first.waitForTimeout(800)
-                const kept = await first.evaluate(() => {
-                    const key = Object.keys(localStorage).find((k) => k.startsWith('dii.raw.view.'))
-                    return key ? JSON.parse(localStorage.getItem(key)) : null
-                })
+                // The view is kept 250 ms after it last moved; a phone's bar grows
+                // late and moves it again (run2 of round 7d read it too early). Read
+                // until it is there, up to 5 s, and say when.
+                const keptFrom = Date.now()
+                let kept = null
+                while (!kept && Date.now() - keptFrom < 5000) {
+                    kept = await first.evaluate(() => {
+                        const key = Object.keys(localStorage).find((k) => k.startsWith('dii.raw.view.'))
+                        return key ? JSON.parse(localStorage.getItem(key)) : null
+                    })
+                    if (!kept) await first.waitForTimeout(100)
+                }
+                console.log(`kept ${size.name}: read ${Date.now() - keptFrom} ms after the 800 ms wait`)
                 const cutAtClose = await measureFit(first)
                 console.log(`kept ${size.name}: zoom ${kept ? Math.round(kept.zoom * 100) : '-'} %, pan ${kept ? `${kept.panX},${kept.panY}` : '-'}; at the close ${cutAtClose.length} fit problems${cutAtClose.length ? ` (${cutAtClose.slice(0, 3).join('; ')})` : ''}`)
                 if (!kept) reopenFailures.push(`${size.name}: no view kept after a zoom and a pan`)

@@ -773,13 +773,28 @@ export default function RawGraphSurface({
     // A label its spot does not show whole is placed again on the wire's shown
     // part, clear of cards and every other label; only where the wire shows no
     // room for it is it held back (review #5 of #1430, S1e).
+    // The intro words over the canvas's top-left, in graph units (null: not shown).
+    // A label is never drawn on them: a nudged reopen moved a wire's words onto
+    // the intro (round 7d of #1430, the laptop reopen at 81 %).
+    const introBox = () => {
+        const root = containerRef.current
+        const el = root?.querySelector?.('.raw-installation-intro')
+        const rect = root?.getBoundingClientRect?.()
+        const r = el?.getBoundingClientRect?.()
+        if (!rect || !r?.width || !r?.height) return null
+        const vp = viewportRef.current
+        return { x: (r.left - rect.left - vp.panX) / vp.zoom, y: (r.top - rect.top - vp.panY) / vp.zoom, w: r.width / vp.zoom, h: r.height / vp.zoom }
+    }
     const labelShown = (wire, all) => {
         if (!wire.status || !wire.label) return null
-        if (labelInView(wire.label.box)) return wire.label
+        const intro = introBox()
+        const b = wire.label.box
+        const onIntro = Boolean(intro && b && b.x < intro.x + intro.w && b.x + b.w > intro.x && b.y < intro.y + intro.h && b.y + b.h > intro.y)
+        if (labelInView(b) && !onIntro) return wire.label
         const view = shownRect()
         if (!view || !wire.labelInput) return null
         const others = all.filter((other) => other !== wire && other.label?.box).map((other) => other.label.box)
-        return placeWireLabel({ from: wire.from, to: wire.to, ...wire.labelInput, boxes: [...wire.labelInput.boxes, ...others], points: wire.points || null, view })
+        return placeWireLabel({ from: wire.from, to: wire.to, ...wire.labelInput, boxes: [...wire.labelInput.boxes, ...others, ...(intro ? [intro] : [])], points: wire.points || null, view })
     }
 
     // The open of a scope: this screen's own kept view if it has one (it is
