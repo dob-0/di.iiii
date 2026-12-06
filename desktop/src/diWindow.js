@@ -26,17 +26,10 @@ const { stepZoom, zoomLabel } = require('./zoom')
 const { QUIT_AGAIN_MS } = require('./quitGuard')
 const { ESC_TAP_LEAVES_FULL_SCREEN, ESC_HOLD_MS, createEscTracker, escLeavesFullScreen } = require('./escRule')
 
-const BAR_HEIGHT = 64
-const FOLDED_HEIGHT = 3
-// Full screen: the see-through strip at the top edge that the pointer touches.
-const EDGE_HEIGHT = 2
-// Show mode: the short hint after a refused key. It is on the audience's
-// screen, so it is small, in the bottom right corner, never over the middle of
-// the page, and gone after 2.5 s (review r3, 2026-12-06).
-const HINT_HEIGHT = 28
-const HINT_WIDTH = 300
-const HINT_MARGIN = 12
+const { layoutOf, BAR_HEIGHT, FOLDED_HEIGHT, EDGE_HEIGHT, HINT_HEIGHT, HINT_WIDTH, HINT_MARGIN } = require('./layout')
 const HINT_MS = 2500
+// the second layout after a size change (see relayout)
+const RELAYOUT_MS = 150
 const PAGE_PREFERENCES = Object.freeze({ contextIsolation: true, sandbox: true, nodeIntegration: false })
 // The world the app reads a copy's page tag in: not the page's own scripts' world.
 const READ_WORLD = 1001
@@ -74,6 +67,7 @@ const createDiWindow = ({
         minWidth: 480,
         minHeight: 360,
         title: 'di.iiii',
+        // the design's black: a gap between the views can never show white
         backgroundColor: '#000000',
         // Headless as drawn: never a File Edit View row, not even with Alt
         // (owner, 2026-12-05: "soooo ugly never done like this things again").
@@ -82,6 +76,8 @@ const createDiWindow = ({
         show: false
     })
     if (typeof win.setMenuBarVisibility === 'function') win.setMenuBarVisibility(false)
+    // the content view too: under Wayland the window's own colour may not reach it
+    if (typeof win.contentView.setBackgroundColor === 'function') win.contentView.setBackgroundColor('#000000')
     // the size asked for, exactly (measured on X11: a new window came 3 px taller)
     if (start.bounds && Number.isFinite(start.bounds.x)) win.setBounds(start.bounds)
     if (start.maximized) win.maximize()
@@ -126,27 +122,29 @@ const createDiWindow = ({
 
     const layout = () => {
         if (win.isDestroyed()) return
-        const { width, height } = win.getContentBounds()
-        const pageTop = htmlFull() || appFull || show ? 0 : model.isFolded() ? FOLDED_HEIGHT : BAR_HEIGHT
-        let barHeight
-        if (htmlFull()) barHeight = 0
-        // show mode: a see-through edge that does nothing, or the hint's band
-        else if (show) barHeight = hint || question ? HINT_HEIGHT : EDGE_HEIGHT
-        else if (overlay) barHeight = height
-        else if (collapsed() && revealed) barHeight = BAR_HEIGHT
-        else if (appFull) barHeight = EDGE_HEIGHT
-        else if (model.isFolded()) barHeight = FOLDED_HEIGHT
-        else barHeight = BAR_HEIGHT
-        toolbar.setVisible(barHeight > 0)
-        // the show hint (or the corner question): its own small box in the bottom right corner
-        if (show && (hint || question)) toolbar.setBounds({ x: Math.max(0, width - HINT_WIDTH - HINT_MARGIN), y: Math.max(0, height - HINT_HEIGHT - HINT_MARGIN), width: Math.min(HINT_WIDTH, width), height: HINT_HEIGHT })
-        else toolbar.setBounds({ x: 0, y: 0, width, height: Math.max(barHeight, 1) })
+        // the content size NOW, never one kept from before (layout.js)
+        const { bar, page } = layoutOf(win.getContentBounds(), {
+            htmlFull: htmlFull(), appFull, show, corner: Boolean(hint || question), overlay, revealed, folded: model.isFolded()
+        })
+        toolbar.setVisible(bar.visible)
+        toolbar.setBounds(bar.bounds)
         for (const [id, view] of views) {
             const open = id === model.activeId()
             view.setVisible(open)
-            if (open) view.setBounds({ x: 0, y: pageTop, width, height: Math.max(0, height - pageTop) })
+            if (open) view.setBounds(page)
         }
         raiseToolbar()
+    }
+    // Every size, scale, screen or state change lays the views out again, and
+    // once more a moment later: on Linux (X11 and Wayland) the content size a
+    // window manager gives can settle after the event that announced it, and a
+    // maximize, a tiling or a move to a screen of another scale may come with
+    // no resize at all (owner's screen 2026-12-06, Hyprland).
+    let relayoutTimer = null
+    const relayout = () => {
+        layout()
+        clearTimeout(relayoutTimer)
+        relayoutTimer = setTimeout(() => { relayoutTimer = null; layout() }, RELAYOUT_MS)
     }
 
     const historyOf = (contents) => ({
@@ -538,13 +536,21 @@ const createDiWindow = ({
     // Windows: the session ends (log off, restart): the desk lets go.
     win.on('query-session-end', () => guard.letGo())
     win.on('session-end', () => guard.letGo())
-    win.on('resize', () => { layout(); onChange() })
-    win.on('move', () => onChange())
+    win.on('resize', () => { relayout(); onChange() })
+    for (const name of ['resized', 'maximize', 'unmaximize', 'restore', 'enter-full-screen', 'show']) win.on(name, () => { relayout(); onChange() })
+    // a move may cross to a screen of another scale: the content size can change with it
+    win.on('move', () => { relayout(); onChange() })
+    win.on('moved', () => { relayout(); onChange() })
+    const SCREEN_EVENTS = ['display-metrics-changed', 'display-added', 'display-removed']
+    const onScreens = () => relayout()
+    for (const name of SCREEN_EVENTS) electron.screen.on(name, onScreens)
     // The system or the window manager left full screen (not the page's own).
     win.on('leave-full-screen', () => {
         if (appFull && fullScreenId === null && !show) { appFull = false; revealed = false; layout(); send(); onChange() }
     })
     win.on('closed', () => {
+        clearTimeout(relayoutTimer)
+        for (const name of SCREEN_EVENTS) electron.screen.removeListener(name, onScreens)
         ipcMain.removeListener('di-bar', onBar)
         clearTimeout(hintTimer)
         if (answerQuestion) answerQuestion(false)

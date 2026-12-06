@@ -12,8 +12,8 @@
     "main": "src/main.js",
     "scripts": {
         "start": "electron .",
-        "test:unit": "node --test test/policy.check.js test/handlers.check.js test/tabs.check.js test/fuses.check.js test/crash.check.js test/modes.check.js",
-        "test:smoke": "node --test --test-concurrency=1 test/smoke.check.js test/modes-smoke.check.js",
+        "test:unit": "node --test test/layout.check.js test/policy.check.js test/handlers.check.js test/tabs.check.js test/fuses.check.js test/crash.check.js test/modes.check.js",
+        "test:smoke": "node --test --test-concurrency=1 test/smoke.check.js test/modes-smoke.check.js test/resize-smoke.check.js",
         "test": "npm run test:unit && npm run test:smoke",
         "dist": "electron-builder --publish never",
         "dist:linux": "electron-builder --linux --publish never",
