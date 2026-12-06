@@ -214,13 +214,15 @@ if (cdpRefusal) {
         // in one small file in this channel's profile; a tab's drawn menu (the
         // di window) or the File menu (--plain) forgets them.
         const mediaStore = createMediaStore({ file: path.join(app.getPath('userData'), 'media-permissions.json') })
-        // A show screen's page asks for camera or microphone: refused with no
-        // question and nothing kept, even while a di window is open (lead r6: a
-        // question box never covers the Light desk mid-show).
+        // A show screen's page, or a page in a window that is not a di window (a
+        // pop-out such as a projector output), asks for camera or microphone:
+        // refused with no question and nothing kept, even while a di window is
+        // open and even if that address was allowed before (review r6: a question
+        // box never covers the Light desk mid-show; an unknown window fails closed).
         const refuseMedia = (contents, why) => {
             if (plain) return false
             const from = ofContents(contents)
-            if (!from || !from.isShow()) return false
+            if (from && !from.isShow()) return false
             if (why === 'request') noteQuestion(`media from=${tag(from)} on=none`)
             return true
         }
@@ -445,7 +447,9 @@ if (cdpRefusal) {
                     choose: chooseSource,
                     route: routeShare
                 }),
-                { useSystemPicker: true }
+                // false: on macOS 15+ the system picker skips this handler, and
+                // with it the show-screen refusal and the question (review r6)
+                { useSystemPicker: false }
             )
 
             // the menu acts on the di window that has the keys (else the first)
