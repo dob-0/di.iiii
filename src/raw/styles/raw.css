@@ -2823,6 +2823,10 @@
     letter-spacing: 0.01em;
 }
 
+.raw-graph-node-category[data-no-room] {
+    display: none;
+}
+
 .raw-graph-node-category {
     font-size: var(--di-text-2);
     color: var(--di-text-muted);
@@ -6102,24 +6106,27 @@
 }
 /* The bar is shared with the place names and the sync light: on a desk
    narrower than 1700px the chips give room back (measured: at 1536 the space
-   name and the light were elided by 167px) — "+" alone, the machine count
-   without the things; under 1400px the count goes (the canvas shows them). */
+   name and the light were elided by 167px) — the machine count without the
+   things. "+ arrangement" keeps its word down to 1400 (sketch v4; review #3
+   of #1430, N6); at 1280 it elided the place names and the light (measured
+   by scripts/check-installation-panel.mjs, six machines). */
 @media (max-width: 1700px) {
-    .raw-arrangement.is-add .raw-topbar-word,
     .raw-installation-things {
+        display: none;
+    }
+}
+@media (max-width: 1399px) {
+    .raw-arrangement.is-add .raw-topbar-word {
         display: none;
     }
 }
 @media (max-width: 1400px) {
     /* ...and a lone "Arrangement 1" (nothing to switch to): measured at
        1280, the space name, the project name and the light were elided. */
-    /* The machine count stays (round 3b, S5b): "this + 2", tight; the
-       word and the full sentence are in its tooltip. */
+    /* The machine count stays (round 3b, S5b), tight, with its noun
+       ("3 machines", review #3 N6); the full sentence is in its tooltip. */
     .raw-editor-shell .raw-installation-count {
         padding: 4px 6px;
-    }
-    .raw-installation-word {
-        display: none;
     }
     /* The arrangement's name stays (review of #1430, S5b): its chips go
        tighter, and on an installation canvas the node count gives its room

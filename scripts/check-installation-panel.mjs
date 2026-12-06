@@ -53,6 +53,19 @@ const post = async (url, body) => {
 // The other machines speak for themselves over the follower sync, as a second
 // di.iiii would; a peer not heard from for 30 s is forgotten, so they keep talking.
 const others = new Map()
+const sayIn = (space, list) => Promise.all(list.map((m) => post(`/api/spaces/${space}/machines/sync`, {
+    machine: { id: m.id, name: m.name },
+    peers: [{ peerId: `${m.id}-tab`, role: 'runner', devices: m.devices }]
+})))
+// The spaces this run made: deleted at its end, through the stack's own API
+// (review #3 of #1430: install-check-* spaces were left behind).
+const made = []
+const removeSpace = async (space) => {
+    const gone = await fetch(`${API}/serverXR/api/spaces/${space}`, { method: 'DELETE' })
+    const purged = gone.ok ? await fetch(`${API}/serverXR/api/spaces/${space}/purge`, { method: 'DELETE' }) : null
+    console.log(`${gone.ok && purged?.ok ? 'ok  ' : 'FAIL'} space ${space} deleted (DELETE ${gone.status}, purge ${purged?.status ?? '-'})`)
+    if (!(gone.ok && purged?.ok)) process.exitCode = 1
+}
 const say = () => Promise.all([...others.values()].map((m) => post(`/api/spaces/${SPACE}/machines/sync`, {
     machine: { id: m.id, name: m.name },
     peers: [{ peerId: `${m.id}-tab`, role: 'runner', devices: m.devices }]
@@ -179,10 +192,22 @@ const measureFit = (page) => page.evaluate(() => {
     // against the screen; its text for elision.
     // A phone frames ONE card (the one tapped): it is whole; a neighbour may
     // peek in at the edge by design (openingView.js), so only it is measured.
+    // EVERY card on the canvas, not only the installation's (review #3 of
+    // #1430, B1: a Level card's "Camera effects pictu…" passed).
     const phone = vw < 720 && document.querySelector('.raw-graph-node-card.is-selected, .raw-graph-node-card[aria-pressed="true"]')
-    const framed = phone ? '.raw-graph-node-card.is-installation:is(.is-selected, [aria-pressed="true"])' : '.raw-graph-node-card.is-installation'
+    const framed = phone ? '.raw-graph-node-card:is(.is-selected, [aria-pressed="true"])' : '.raw-graph-node-card'
     look(framed, 'card')
-    look(`${framed} .raw-graph-node-label, ${framed} .raw-graph-node-category`, 'card head')
+    // Elided anywhere on screen, framed or peeking.
+    look('.raw-graph-node-card .raw-graph-node-label, .raw-graph-node-card .raw-graph-node-category', 'card head', { inside: false })
+    // Cut: a card's text that runs past its own card.
+    for (const cardEl of document.querySelectorAll('.raw-graph-node-card')) {
+        const c = cardEl.getBoundingClientRect()
+        if (!c.width || c.right < 0 || c.bottom < 0 || c.left > vw || c.top > vh) continue
+        for (const el of cardEl.querySelectorAll('.raw-graph-node-label, .raw-graph-node-category, .raw-install-thing-label, .raw-install-thing-detail, .raw-install-heading')) {
+            const r = el.getBoundingClientRect()
+            if (r.width && (r.right > c.right + 1 || r.left < c.left - 1 || r.bottom > c.bottom + 1)) problems.push(`card text cut by its card: ${el.textContent.trim().slice(0, 30)}`)
+        }
+    }
     look('.raw-install-thing-detail', 'detail')
     look('.raw-install-thing-label', 'thing')
     look('.raw-install-heading', 'heading')
@@ -207,6 +232,16 @@ const measureFit = (page) => page.evaluate(() => {
         return points
     })
     const blocks = [...document.querySelectorAll('.raw-graph-node-card, .raw-installation-intro')].map((el) => el.getBoundingClientRect())
+    // A wire label never drops words silently (review #3, S1): it reads whole,
+    // or it ends in "…" and its tooltip holds the whole status.
+    const shortened = []
+    labels.forEach(({ el }) => {
+        const full = (el.querySelector('title')?.textContent || '').trim()
+        const shown = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim()
+        if (!full || shown === full) return
+        if (!shown.endsWith('…') || !full.startsWith(shown.slice(0, -1).trim())) problems.push(`wire label drops words silently: "${shown}" (whole: "${full}")`)
+        else shortened.push(`"${shown}" (tooltip: "${full}")`)
+    })
     labels.forEach(({ el, r }, i) => {
         const text = el.textContent.trim().slice(0, 40)
         if (r.left < -1 || r.right > vw + 1 || r.top < -1 || r.bottom > vh + 1) problems.push(`wire label past the edge: ${text}`)
@@ -286,14 +321,63 @@ const measureFit = (page) => page.evaluate(() => {
         const count = document.querySelector('[data-installation-count]')
         if (count && !count.getClientRects().length) problems.push('top bar cell hidden: the machine count')
     }
+    // The chrome (review #3, B2): no card shows through or covers the top
+    // bar (every row of it) or the zoom bar, no framed card sits under them,
+    // and the zoom bar clears the mode chip (S2).
+    const inCard = (x, y, owner) => {
+        const top = document.elementFromPoint(x, y)
+        return top && !owner.contains(top) ? top.closest('.raw-graph-node-card, [data-wire-id], [data-wire-label-for]') : null
+    }
+    const sample = (r, owner) => {
+        for (const fx of [0.05, 0.25, 0.5, 0.75, 0.95]) {
+            for (const fy of [0.2, 0.5, 0.8]) {
+                const x = r.left + r.width * fx
+                const y = r.top + r.height * fy
+                if (x < 0 || y < 0 || x > vw || y > window.innerHeight) continue
+                const hit = inCard(x, y, owner)
+                if (hit) return hit
+            }
+        }
+        return null
+    }
+    const cardName = (el) => (el.closest('[data-card-id]')?.getAttribute('data-card-id') || el.querySelector('[data-card-id]')?.getAttribute('data-card-id') || el.textContent || '').trim().slice(0, 30)
+    const framedRects = [...document.querySelectorAll(framed)].map((el) => ({ el, r: el.getBoundingClientRect() })).filter(({ r }) => r.width && onScreen(r))
+    const bar = document.querySelector('.sbar')
+    const barRect = bar?.getBoundingClientRect()
+    if (barRect?.height) {
+        for (const row of bar.children) {
+            const r = row.getBoundingClientRect()
+            if (!r.width || !r.height) continue
+            const rowName = String(row.className).split(' ')[0]
+            if (r.bottom > barRect.bottom + 1) problems.push(`top bar row past the bar's ground: ${rowName} ends at ${Math.round(r.bottom)}, the bar at ${Math.round(barRect.bottom)}`)
+            const hit = sample(r, bar)
+            if (hit) problems.push(`a card shows through the top bar (${rowName}): ${cardName(hit)}`)
+        }
+        for (const { el, r } of framedRects) if (meet(shrink(r), barRect)) problems.push(`card under the top bar: ${cardName(el)}`)
+    }
+    const zoomBar = document.querySelector('.raw-graph-zoom-controls')
+    const zoomRect = zoomBar?.getBoundingClientRect()
+    if (zoomRect?.width) {
+        const hit = sample(zoomRect, zoomBar)
+        if (hit) problems.push(`a card covers the zoom bar: ${cardName(hit)}`)
+        for (const { el, r } of framedRects) if (meet(shrink(r), zoomRect)) problems.push(`card under the zoom bar: ${cardName(el)}`)
+        const chip = document.querySelector('.mode-mark-chip')?.getBoundingClientRect()
+        if (chip?.width && meet(chip, zoomRect)) problems.push('the mode chip covers the zoom bar')
+    }
+    // One count wording (review #3, N6): "3 machines", a noun at every width.
+    const countCell = document.querySelector('[data-installation-count]')
+    const countText = countCell?.getClientRects().length ? countCell.innerText.replace(/\s+/g, ' ').trim() : ''
+    if (countText && !/^\d+ machines?( · \d+ things?)?$/.test(countText)) problems.push(`the machine count reads "${countText}", not "N machines"`)
     const add = document.querySelector('.raw-arrangement.is-add')
+    const addText = (add?.innerText || '').replace(/\s+/g, ' ').trim()
+    if (add && vw >= 1400 && addText !== '+ arrangement') problems.push(`"+" reads "${addText}", not "+ arrangement" (there is room at ${vw})`)
     if (add && !(add.getAttribute('title') || '').trim() && (add.innerText || '').trim() === '+') problems.push('"+" has no label or tooltip')
-    window.__fitCounts = { textPx, textWhat, wiresUnder, cards: cards.length, labels: labels.length, wires: wirePoints.length, newMarks: document.querySelectorAll('.raw-install-thing.is-new').length, intro: Boolean(intro) }
+    window.__fitCounts = { shortened, countText, addText, textPx, textWhat, wiresUnder, cards: cards.length, labels: labels.length, wires: wirePoints.length, newMarks: document.querySelectorAll('.raw-install-thing.is-new').length, intro: Boolean(intro) }
     return problems
 })
 
 const run = async () => {
-    if (!process.env.SPACE) await post('/api/spaces', { slug: SPACE, label: 'Check' })
+    if (!process.env.SPACE) { await post('/api/spaces', { slug: SPACE, label: 'Check' }); made.push(SPACE) }
     const project = await post(`/api/spaces/${SPACE}/projects`, { title: 'Installation' })
     const projectId = project.project?.id || fail('no project made')
     const url = `${BASE}/${SPACE}/raw/projects/${projectId}`
@@ -476,6 +560,9 @@ const run = async () => {
                 const shot = await shotContext.newPage()
                 await shot.goto(url, { waitUntil: 'domcontentloaded' })
                 await shot.waitForSelector('.raw-zoom-fit', { timeout: 30000 })
+                // The mode chip shows 4 s on every load (ModeMark.jsx); the steps below
+                // take longer, so it is held up for the picture and the measure (S2).
+                await shot.addStyleTag({ content: '.mode-mark[data-collapsed="true"] .mode-mark-chip { opacity: 1 !important; }' })
                 await until(`${size.name}: wires missing`, async () => (await wireCount(shot)) === 3)
                 await fit(shot)
                 if (size.width < 720) {
@@ -495,7 +582,7 @@ const run = async () => {
                 const file = path.join(SHOTS, `${size.name}.png`)
                 await shot.screenshot({ path: file })
                 const counts = await shot.evaluate(() => window.__fitCounts)
-                console.log(`shot ${size.name} ${size.width}x${size.height}@${size.scale}: cut, overlapping or past the edge: ${problems.length}${problems.length ? ` — ${problems.join('; ')}` : ''} (measured: smallest text ${counts.textPx} px "${counts.textWhat}", ${counts.cards} cards, ${counts.wiresUnder} wires under a card, ${counts.labels} wire labels vs ${counts.wires} wires, ${counts.newMarks} "new" marks, intro ${counts.intro ? 'shown' : 'hidden'})`)
+                console.log(`shot ${size.name} ${size.width}x${size.height}@${size.scale}: cut, overlapping or past the edge: ${problems.length}${problems.length ? ` — ${problems.join('; ')}` : ''} (measured: smallest text ${counts.textPx} px "${counts.textWhat}", count "${counts.countText}", add "${counts.addText}", ${counts.shortened.length} shortened wire labels${counts.shortened.length ? ` ${counts.shortened.join(', ')}` : ''}, ${counts.cards} cards, ${counts.wiresUnder} wires under a card, ${counts.labels} wire labels vs ${counts.wires} wires, ${counts.newMarks} "new" marks, intro ${counts.intro ? 'shown' : 'hidden'})`)
                 if (problems.length) shotFailures.push(`${size.name}: ${problems.length} fit problems`)
                 if (!(counts.textPx >= 12)) shotFailures.push(`${size.name}: smallest text ${counts.textPx} px < 12 ("${counts.textWhat}")`)
                 await rightClickCanvas(shot)
@@ -541,10 +628,59 @@ const run = async () => {
         await page.waitForSelector('.raw-zoom-fit', { timeout: 30000 })
         await until('the cut wire came back after a reload', async () => (await wireCount(page)) === 2)
         ok('a wire was cut and stayed cut after a reload')
+
+        // 9. Six machines open readable (review #3 of #1430, S3): the opening
+        // view of an installation never goes under the zoom where its body text
+        // is 12 CSS px; what does not fit is panned or scrolled to.
+        const SIX = `${SPACE}-six`
+        await post('/api/spaces', { slug: SIX, label: 'Check six' })
+        made.push(SIX)
+        const sixProject = await post(`/api/spaces/${SIX}/projects`, { title: 'Six machines' })
+        const sixUrl = `${BASE}/${SIX}/raw/projects/${sixProject.project?.id || fail('no six-machine project made')}`
+        const five = [1, 2, 3, 4, 5].map((n) => ({ id: `test-six-${n}-${RUN}`, name: `Machine ${n + 1}`, devices: machineB.devices.slice(0, 4).concat(machineC.devices.slice(0, 2)) }))
+        await sayIn(SIX, five)
+        const sixTalk = setInterval(() => { sayIn(SIX, five).catch(() => {}) }, 5000)
+        try {
+            const sixFailures = []
+            for (const size of SIZES) {
+                const sixContext = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.scale })
+                await demoSelf(sixContext)
+                const six = await sixContext.newPage()
+                await six.goto(sixUrl, { waitUntil: 'domcontentloaded' })
+                await six.waitForSelector('.raw-zoom-fit', { timeout: 30000 })
+                if (size === SIZES[0]) {
+                    await rightClickCanvas(six)
+                    await six.getByRole('menuitem', { name: /Every machine in this space/ }).click()
+                    await until('six machines never stood on the canvas', async () => (await six.locator('.raw-graph-node-card.is-machine-node').count()) === 6, 20000)
+                    await six.waitForTimeout(1500)
+                    // The opening view: a reload, no Fit pressed.
+                    await six.reload({ waitUntil: 'domcontentloaded' })
+                    await six.waitForSelector('.raw-zoom-fit', { timeout: 30000 })
+                }
+                await until(`${size.name}: six machines not on the canvas`, async () => (await six.locator('.raw-graph-node-card.is-machine-node').count()) >= 1, 20000)
+                await six.waitForTimeout(1200)
+                const sixProblems = await measureFit(six)
+                const sixCounts = await six.evaluate(() => window.__fitCounts)
+                const zoomText = await six.evaluate(() => {
+                    const stage = document.querySelector('.raw-graph-stage')
+                    const z = parseFloat(getComputedStyle(stage).getPropertyValue('--raw-zoom'))
+                    return Number.isFinite(z) ? `${Math.round(z * 100)} %` : '?'
+                })
+                if (SHOTS) await six.screenshot({ path: path.join(SHOTS, `six-machines-${size.name}.png`) })
+                console.log(`six ${size.name} ${size.width}x${size.height}: opens at ${zoomText}, smallest text ${sixCounts.textPx} px ("${sixCounts.textWhat}"), ${sixCounts.cards} cards in view, fit problems ${sixProblems.length}${sixProblems.length ? ` — ${sixProblems.join('; ')}` : ''}`)
+                if (!(sixCounts.textPx >= 12)) sixFailures.push(`${size.name}: ${sixCounts.textPx} px at ${zoomText}`)
+                await sixContext.close()
+            }
+            if (sixFailures.length) fail(`six machines open under 12 px: ${sixFailures.join('; ')}`)
+            ok('six machines open with every text at least 12 px on desk, laptop and phone; the rest is a pan away')
+        } finally {
+            clearInterval(sixTalk)
+        }
         console.log('PASS installation panel')
     } finally {
         clearInterval(talk)
         await browser.close()
+        for (const space of made) await removeSpace(space).catch((error) => { console.log(`FAIL space ${space} not deleted: ${error.message}`); process.exitCode = 1 })
     }
 }
 

@@ -447,9 +447,10 @@ export const installationCount = (nodes = [], selfMachineId = null) => {
     return { machines: machines.length, others: machines.length - (self ? 1 : 0), self, things }
 }
 // The top bar's words for it: "this + 2 machines" when this machine is one.
-export const installationCountText = ({ machines, others, self }) => (self
-    ? `this + ${others} machine${others === 1 ? '' : 's'}`
-    : `${machines} machine${machines === 1 ? '' : 's'}`)
+// One wording at every width (review #3 of #1430, N6): every machine on the
+// canvas, this one included; the tooltip says how many are linked (the SHARED
+// light's number).
+export const installationCountText = ({ machines }) => `${machines} machine${machines === 1 ? '' : 's'}`
 
 /**
  * Wires between two machines' things, in the shape each machine's serverXR runs

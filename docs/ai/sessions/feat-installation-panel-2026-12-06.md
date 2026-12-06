@@ -28,15 +28,16 @@
   "By address" and "+ a new kind" with their hints. The intro line sits top left (a fit leaves its band free; hidden on a phone).
   "new" works: the last-looked time was written in a state initializer, which StrictMode ran twice, so nothing was ever new;
   it is now written after mount. The picture check measures wire labels against wires, cards and each other.
-- OPEN: "live" needs a runner that writes the wire state (none yet, so a wire says "starting · waiting for <machine>");
-  arrangement names exist only once they hold a wire; the 360 camera and TV wires come next, by his word; fresh review; a wire between two far machines can run under a card between them (no routing around cards yet).
+- OPEN: "live" needs a runner that writes the wire state (none yet, so a wire says "saved · not running yet", corrected
+  2026-12-06 round 4a; it said "starting · waiting for <machine>" when this line was written); arrangement names exist
+  only once they hold a wire; the 360 camera and TV wires come next, by his word. Wires now go round cards (routeWire).
 
 ## 2026-12-06, fixes after the fresh review
 Done: unknown kinds drawn under "Other"; a kind add-on's "How to find it" is a rule checked against what machines list;
 "By address" says no machine looks for it yet; wires read "saved · not running yet"; one elected page writes the machines;
 installation menu only on an installation or empty canvas; per-document kinds; long cards fold; wires go round cards;
-demo things in pictures. OPEN: a machine probing an address; a runner for live wires; phone sheet "nothing" for a wired
-thing; the dev SCRATCH badge over the phone sheet; machine-made kinds can only be "out"/data (no side hint from the machine).
+demo things in pictures. OPEN: a machine probing an address; a runner for live wires (the phone sheet's "nothing" for a
+wired thing is fixed: it reads "from Machine A · Camera 1"; the SCRATCH badge is checked in every picture); machine-made kinds can only be "out"/data (no side hint from the machine).
 
 ## 2026-12-06, round 3b: readable on open, the smaller points
 - Readable: the machines' columns are 150 apart (were 300) and a machine that joins goes under the shortest column; text on
@@ -49,3 +50,10 @@ thing; the dev SCRATCH badge over the phone sheet; machine-made kinds can only b
 - Level node ports: labels show at full tier (>= 85 %); why its dots are red is not checked yet (OPEN).
 - OPEN: at 1280x800 the fit is ~97 %, so a regular (non-installation) card's 12.16 px title reads 11.8 px; opening a long
   card's fold can cover the card below it.
+
+## 2026-12-06, round 4a (review #3 of #1430)
+The fit check measures every card (B1), the top bar's rows and the zoom bar (B2), the mode chip (S2), shortened wire
+labels (S1), the count wording and "+ arrangement" (N6); a six-machine space opens with text >= 12 px on desk, laptop and
+phone (S3); the test deletes its spaces. Fixes: a family tag is whole or not drawn; the phone bar keeps its rows on its
+ground and the fit frames below it; the zoom bar is over the cards and above the mode chip's strip; an installation opens
+no smaller than 12 px text; a short wire label ends in "…"; "3 machines" at every width. NOT here: S4 visual node, S6.

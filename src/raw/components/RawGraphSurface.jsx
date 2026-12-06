@@ -1,7 +1,7 @@
 import { paintOrder } from '../utils/cardOrder.js'
 import { installationEyebrow, installationTitle, isInstallationCardNode, isJoinedRecently, isNewThing, kindCardRows } from '../../project/installation/installation.js'
 import { buildWirePath, placeWireLabel, routeWire, sampleWire } from '../utils/wireLabel.js'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react'
 import useDeleteConfirm from '../../hooks/useDeleteConfirm.jsx'
 import { createTapTracker } from '../utils/useDoubleTap.js'
 import { dragClamp, edgePanVelocity } from '../utils/dragClamp.js'
@@ -34,7 +34,7 @@ import { cardEmptyHint } from '../utils/cardEmptyHint.js'
 import { isTypingTarget, keyHint, matchesKeyId } from '../input/keymap.js'
 import ContextMenu from './ContextMenu.jsx'
 import { useLongPress } from '../utils/useLongPress.js'
-import { OPENING_PAD, openingView } from '../utils/openingView.js'
+import { OPENING_NARROW_WIDTH, OPENING_PAD, openingView, readableFloor } from '../utils/openingView.js'
 import {
     arePortsCompatible,
     getNodeCardLines,
@@ -115,6 +115,26 @@ const devChipTop = (rect) => {
     const chip = globalThis.document?.querySelector?.('.tree-chip:not(.tree-chip--inline)')?.getBoundingClientRect?.()
     if (!chip?.height || chip.bottom < rect.top + rect.height / 2 || chip.left > rect.right || chip.right < rect.left) return Infinity
     return chip.top - rect.top
+}
+
+// The one bar floats over the canvas's top edge (SurfaceBar, sbar--float);
+// on a phone with the sync light it wraps to three rows. The fit frames the
+// cards below its real bottom (review #3 of #1430, B2).
+const floatBarBottom = (rect) => {
+    const bar = globalThis.document?.querySelector?.('.sbar--float')?.getBoundingClientRect?.()
+    if (!bar?.height || bar.bottom <= rect.top || bar.top > rect.top + rect.height / 2) return 0
+    return bar.bottom - rect.top
+}
+
+// An installation canvas opens no smaller than the zoom where its body text
+// (a thing's row) reads 12 px (openingView.js readableFloor; review #3, S3).
+const installationFloor = (container) => {
+    const rows = container?.querySelectorAll?.('.raw-graph-node-card.is-installation :is(.raw-install-thing-label, .raw-install-thing-detail, .raw-install-heading, .raw-graph-node-label, .raw-graph-node-category)')
+    if (!rows?.length) return 0
+    let px = Infinity
+    for (const row of rows) px = Math.min(px, parseFloat(globalThis.getComputedStyle(row).fontSize) || Infinity)
+    // Up to the next whole percent: 12 px is the floor, not a rounding of it.
+    return Math.ceil(readableFloor(px) * 100) / 100
 }
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
@@ -579,8 +599,13 @@ export default function RawGraphSurface({
         // is parked against its edges.
         const dockLeft = Math.max(0, contentInsets?.left || 0)
         const dockRight = Math.max(0, contentInsets?.right || 0)
-        const dockTop = Math.max(0, contentInsets?.top || 0)
-        const bottom = Math.max(0, bottomInset) + Math.max(0, contentInsets?.bottom || 0)
+        const dockTop = Math.max(0, contentInsets?.top || 0, floatBarBottom(rect))
+        // On a phone a framed card spans the width, so it ends above the zoom
+        // bar (which sits over the cards); on a wider canvas the bar keeps its
+        // corner and the fit its height (review #3 of #1430, B2).
+        const zoomBar = rect.width < OPENING_NARROW_WIDTH ? containerRef.current?.querySelector?.('.raw-graph-zoom-controls')?.getBoundingClientRect?.() : null
+        const zoomReserve = zoomBar?.height ? Math.max(0, rect.bottom - zoomBar.top + 8) : 0
+        const bottom = Math.max(Math.max(0, bottomInset) + Math.max(0, contentInsets?.bottom || 0), zoomReserve)
         return {
             width: rect.width,
             height: rect.height,
@@ -664,7 +689,7 @@ export default function RawGraphSurface({
         // that goes round the top row sat in the intro band (round 3b of #1430).
         const labelRects = (wires || []).filter((wire) => wire.label?.box).map(({ label: { box: b } }) => ({ x: b.x, y: b.y, width: b.w, height: b.h }))
         const all = withExtraBounds(boundsOf(cardsInView), labelRects)
-        const view = openingView({ bounds: all, box, everything, surfaceWidth: containerRef.current?.getBoundingClientRect?.().width, minZoom: GRAPH_MIN_ZOOM, maxZoom: GRAPH_MAX_ZOOM })
+        const view = openingView({ bounds: all, box, everything, surfaceWidth: containerRef.current?.getBoundingClientRect?.().width, minZoom: GRAPH_MIN_ZOOM, maxZoom: GRAPH_MAX_ZOOM, floorZoom: everything ? 0 : installationFloor(containerRef.current) })
         applyViewport(view.panX, view.panY, view.zoom)
         lastFitViewportRef.current = { ...viewportRef.current }
         lastBoxRef.current = box
@@ -696,7 +721,19 @@ export default function RawGraphSurface({
     // The bottom sheet (phone) is part of the key: opening it takes a band off the
     // canvas, and an untouched view re-fits into what is left, the same rule as
     // the desktop column giving its width up.
-    const insetKey = `${contentInsets?.left || 0}:${contentInsets?.right || 0}:${contentInsets?.top || 0}:${contentInsets?.bottom || 0}:${Math.round(bottomInset || 0)}`
+    // The floating bar's height too: on a phone it grows a row when the sync
+    // light comes, and an untouched view re-fits below it (review #3, B2).
+    const [floatBarHeight, setFloatBarHeight] = useState(0)
+    useEffect(() => {
+        const bar = globalThis.document?.querySelector?.('.sbar--float')
+        if (!bar || typeof ResizeObserver !== 'function') return undefined
+        const follow = () => setFloatBarHeight(Math.round(bar.getBoundingClientRect().height))
+        follow()
+        const observer = new ResizeObserver(follow)
+        observer.observe(bar)
+        return () => observer.disconnect()
+    }, [])
+    const insetKey = `${contentInsets?.left || 0}:${contentInsets?.right || 0}:${contentInsets?.top || 0}:${contentInsets?.bottom || 0}:${Math.round(bottomInset || 0)}:${floatBarHeight}`
     useEffect(() => {
         if (initialZoom !== null) return
         if (hasFitRef.current === scopeKey || !containerRef.current || cardsInView.length === 0) return
@@ -788,6 +825,16 @@ export default function RawGraphSurface({
     // Same rule as the docked edges: re-fit only while the view is exactly
     // where the last fit left it. Also covers a first fit skipped because the
     // surface had no size yet.
+    // A card's family tag is whole or not drawn (review #3 of #1430, B1:
+    // "Camera effects pictu…"): where the name leaves no room for it, it
+    // gives way; the name's tooltip says it, the icon's colour carries it.
+    useLayoutEffect(() => {
+        const tags = [...(containerRef.current?.querySelectorAll?.('[data-family-tag]') || [])]
+        tags.forEach((tag) => tag.removeAttribute('data-no-room'))
+        const cut = tags.filter((tag) => tag.scrollWidth > tag.clientWidth + 1)
+        cut.forEach((tag) => tag.setAttribute('data-no-room', ''))
+    }, [nodes, cardsInView])
+
     const fitGraphRef = useRef(fitGraph)
     useEffect(() => { fitGraphRef.current = fitGraph })
     useEffect(() => {
@@ -1579,7 +1626,10 @@ export default function RawGraphSurface({
             out.forEach((wire, index) => {
                 if (!wire.status) return
                 const { state, reason } = wire.status
-                const texts = reason ? [`${state} · ${reason}`, state] : [state]
+                // Short of room the state stays with a mark that more is said
+                // (its tooltip holds the whole status): never words dropped
+                // silently (review #3 of #1430, S1).
+                const texts = reason ? [`${state} · ${reason}`, `${state} …`] : [state]
                 const otherWires = samples.filter((_, other) => other !== index)
                 wire.label = placeWireLabel({ from: wire.from, to: wire.to, texts, boxes, otherWires, points: wire.points || null })
                 boxes.push(wire.label.box)
@@ -2143,6 +2193,7 @@ export default function RawGraphSurface({
                                             // Under the summary tier the title is all that is left, so it
                                             // is counter-scaled to stay 11px on screen.
                                             style={tier === 'header' ? { fontSize: `${Math.min(LEGIBLE_SCREEN_PX / zoom, 28)}px` } : undefined}
+                                            title={isInstallationCard ? undefined : [getNodeCardTitle(node), getNodeFamily(node.typeId)?.label || typeDef?.category || ''].filter(Boolean).join(' · ')}
                                         >{installationTitle(node) || getNodeCardTitle(node)}</span>
                                     ) : null}
                                     {onOpenInStudio && node.typeId === 'geom.geo' && tier !== 'block' ? (
@@ -2166,6 +2217,7 @@ export default function RawGraphSurface({
                                         // onto the canvas. One vocabulary with the palette.
                                         <span
                                             className="raw-graph-node-category"
+                                            data-family-tag=""
                                             style={{ color: getNodeFamily(node.typeId)?.color || undefined }}
                                         >
                                             {installationEyebrow(node) || getNodeFamily(node.typeId)?.label || typeDef?.category || ''}

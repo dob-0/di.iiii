@@ -347,7 +347,7 @@ describe('round 3b of #1430', () => {
         const nodes = ['a', 'b', 'c'].map((id) => ({ id: `machine-${id}`, typeId: 'machine.node', values: { online: true, portDefs: [] } }))
         const totals = installationCount(nodes, 'a')
         expect(totals).toMatchObject({ machines: 3, others: 2, self: true })
-        expect(installationCountText(totals)).toBe('this + 2 machines')
+        expect(installationCountText(totals)).toBe('3 machines')
         expect(installationCountText(installationCount(nodes, 'zzz'))).toBe('3 machines')
     })
 })

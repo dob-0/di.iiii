@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { OPENING_PAD, openingView } from './openingView.js'
+import { OPENING_PAD, openingView, readableFloor } from './openingView.js'
 
 const box = (width, height, extra = {}) => ({ freeLeft: 0, freeTop: 0, freeRight: width, freeBottom: height, ...extra })
 const bounds = { minX: 120, minY: 60, width: 880, height: 300 }
@@ -16,6 +16,16 @@ describe('openingView (audit row 7)', () => {
 
     it('never magnifies past 100 %', () => {
         expect(openingView({ bounds: { minX: 0, minY: 0, width: 300, height: 100 }, box: box(2560, 1250) }).zoom).toBe(1)
+    })
+
+    it('a readable floor holds the opening view, never Fit (review #3 of #1430, S3)', () => {
+        const wide = { minX: 0, minY: 0, width: 3000, height: 500 }
+        expect(readableFloor(12)).toBeCloseTo(1, 6)
+        expect(readableFloor(0)).toBe(0)
+        expect(openingView({ bounds: wide, box: box(1440, 805) }).zoom).toBeLessThan(0.5)
+        expect(openingView({ bounds: wide, box: box(1440, 805), floorZoom: readableFloor(12) }).zoom).toBeCloseTo(1, 6)
+        expect(openingView({ bounds: wide, box: box(390, 760), floorZoom: readableFloor(12) }).zoom).toBeCloseTo(1, 6)
+        expect(openingView({ bounds: wide, box: box(1440, 805), everything: true, floorZoom: 1 }).zoom).toBeLessThan(0.5)
     })
 
     it('opens fit-to-width (§3.7): a tall project keeps a readable zoom and continues below', () => {

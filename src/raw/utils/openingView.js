@@ -6,9 +6,14 @@
 // function, so the same cards in the same box give the same view on every
 // load, and a test can say so.
 //
-// Legibility is not this function's job. A fit that shows everything shows
-// small cards; the card itself answers with fewer words (semantic zoom,
-// `lodTierForZoom`), not the fit with a floor and "showing 3 of 5".
+// Fit (everything) is the person asking to see it all: no floor, the card
+// answers with fewer words (semantic zoom, `lodTierForZoom`). The OPENING view
+// may be given a readable floor (`floorZoom`): the zoom at which the canvas's
+// body text is OPENING_READABLE_PX on screen (review #3 of #1430, S3: six
+// machines opened under 12 px). What does not fit is a pan or scroll away.
+export const OPENING_READABLE_PX = 12
+/** The zoom where text of `bodyPx` CSS px reads OPENING_READABLE_PX; 0 when unknown. */
+export const readableFloor = (bodyPx) => (Number.isFinite(bodyPx) && bodyPx > 0 ? OPENING_READABLE_PX / bodyPx : 0)
 
 export const OPENING_PAD = 24
 export const OPENING_MAX_ZOOM = 1
@@ -33,7 +38,7 @@ export const OPENING_PHONE_FLOOR = 11 / 13
  */
 // `everything`: the person asked to see it all (Fit, H) — the narrow rule is for
 // the OPENING view only.
-export const openingView = ({ bounds, box, everything = false, surfaceWidth, minZoom = 0.1, maxZoom = 4 }) => {
+export const openingView = ({ bounds, box, everything = false, surfaceWidth, minZoom = 0.1, maxZoom = 4, floorZoom = 0 }) => {
     const bandWidth = Math.max(1, (box.freeRight - box.freeLeft) - OPENING_PAD * 2)
     const bandHeight = Math.max(1, (box.freeBottom - box.freeTop) - OPENING_PAD * 2)
     const widthFit = bandWidth / Math.max(1, bounds.width)
@@ -44,7 +49,7 @@ export const openingView = ({ bounds, box, everything = false, surfaceWidth, min
     const widthView = Math.min(widthFit, OPENING_MAX_ZOOM)
     const wanted = everything
         ? Math.min(widthFit, heightFit, OPENING_MAX_ZOOM)
-        : narrow ? Math.max(widthView, OPENING_PHONE_FLOOR) : widthView
+        : Math.max(narrow ? Math.max(widthView, OPENING_PHONE_FLOOR) : widthView, floorZoom)
     const zoom = Math.min(Math.max(wanted, minZoom), maxZoom)
     return {
         zoom,

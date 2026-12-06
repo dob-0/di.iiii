@@ -3546,10 +3546,9 @@ export default function RawEditor({
         <span
             className="raw-cell raw-cell--wide-only raw-installation-count"
             data-installation-count=""
-            title={installationTotals.self ? `This machine and ${installationTotals.others} linked to it (the SHARED light counts those ${installationTotals.others})` : undefined}
+            title={installationTotals.self ? `${installationCountText(installationTotals)} on this canvas: this one and ${installationTotals.others} linked to it (the SHARED light counts the ${installationTotals.others} linked)` : undefined}
         >
-            {installationCountText(installationTotals).replace(/ machines?$/, '')}
-            <span className="raw-installation-word">{installationCountText(installationTotals).match(/ machines?$/)?.[0] || ''}</span>
+            {installationCountText(installationTotals)}
             <span className="raw-installation-things">{` · ${installationTotals.things} thing${installationTotals.things === 1 ? '' : 's'}`}</span>
         </span>
     ) : null
