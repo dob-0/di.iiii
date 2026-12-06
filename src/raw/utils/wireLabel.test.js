@@ -120,3 +120,18 @@ describe("a label inside a view that shows only part of its wire (review #5 of #
         expect(placeWireLabel({ from: { x: 0, y: 0 }, to: { x: 2000, y: 2000 }, texts: ["saved · not running yet"], view })).toBe(null)
     })
 })
+
+describe("a phone framed on two cards: the label finds room beside its wire, off the card (review #5 of #1430, S1e)", () => {
+    it("a wire running down beside a card to past the foot: the label stands clear of the card and the wire, wholly in view", () => {
+        const card = { x: 0, y: 0, w: 309, h: 704 }
+        const from = { x: 309, y: 60 }
+        const points = [from, { x: 340, y: 60 }, { x: 340, y: 3000 }]
+        const view = { x: 0, y: 0, w: 420, h: 726 }
+        const label = placeWireLabel({ from, to: { x: 340, y: 3000 }, texts: ["saved · not running yet", "saved …"], boxes: [card], points, view })
+        expect(label).not.toBe(null)
+        expect(meet(label.box, card)).toBe(false)
+        expect(points.some((p) => inside(label.box, p))).toBe(false)
+        expect(label.box.y + label.box.h).toBeLessThanOrEqual(view.y + view.h)
+        expect(label.box.x + label.box.w).toBeLessThanOrEqual(view.x + view.w)
+    })
+})
