@@ -12,9 +12,8 @@
 
 export const OPENING_PAD = 24
 export const OPENING_MAX_ZOOM = 1
-// Under this width the box is a phone's: fit to the WIDTH (a finger scrolls
-// down), but never below the summary tier, so a long project does not open
-// as a smear.
+// Under this width the box is a phone's. Kept as a name other code may read;
+// since 2026-12-07 the legible floor below applies to every opening, not only here.
 export const OPENING_NARROW_WIDTH = 700
 export const OPENING_SUMMARY_FLOOR = 0.5
 // Measured choice (2026-10-07, 390x844): at 50 % a card's body text is
@@ -33,18 +32,20 @@ export const OPENING_PHONE_FLOOR = 11 / 13
  */
 // `everything`: the person asked to see it all (Fit, H) — the narrow rule is for
 // the OPENING view only.
-export const openingView = ({ bounds, box, everything = false, surfaceWidth, minZoom = 0.1, maxZoom = 4 }) => {
+export const openingView = ({ bounds, box, everything = false, minZoom = 0.1, maxZoom = 4 }) => {
     const bandWidth = Math.max(1, (box.freeRight - box.freeLeft) - OPENING_PAD * 2)
     const bandHeight = Math.max(1, (box.freeBottom - box.freeTop) - OPENING_PAD * 2)
     const widthFit = bandWidth / Math.max(1, bounds.width)
     const heightFit = bandHeight / Math.max(1, bounds.height)
-    // A phone is a narrow SURFACE; a wide one with a window docked beside the
-    // canvas has a narrow free band but is not a phone.
-    const narrow = (surfaceWidth ?? (box.freeRight - box.freeLeft)) < OPENING_NARROW_WIDTH
+    // The opening is never below the 11 px-legible zoom, on any surface: a board
+    // opened in a half-screen window (owner 2026-12-07, N8712: a 3-column board in
+    // a ~720 px di window opened at 49 % with every card's text gone) reads at its
+    // top-left and continues to the right and below; Fit (H) is still the overview.
+    // Until 2026-12-07 only a phone (< OPENING_NARROW_WIDTH) had this floor.
     const widthView = Math.min(widthFit, OPENING_MAX_ZOOM)
     const wanted = everything
         ? Math.min(widthFit, heightFit, OPENING_MAX_ZOOM)
-        : narrow ? Math.max(widthView, OPENING_PHONE_FLOOR) : widthView
+        : Math.max(widthView, OPENING_PHONE_FLOOR)
     const zoom = Math.min(Math.max(wanted, minZoom), maxZoom)
     return {
         zoom,

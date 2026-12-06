@@ -48,7 +48,20 @@ describe('openingView (audit row 7)', () => {
         expect(openingView({ bounds: wide, box: box(390, 760), everything: true }).zoom).toBeCloseTo((390 - 48) / 2000, 6)
         const narrowGraph = { minX: 0, minY: 0, width: 600, height: 4000 }
         expect(openingView({ bounds: narrowGraph, box: box(390, 760) }).zoom).toBeCloseTo(11 / 13, 6)
-        // a wide surface with a window docked beside the canvas is not a phone
-        expect(openingView({ bounds: wide, box: box(1200, 760, { freeLeft: 0, freeRight: 680 }), surfaceWidth: 1200 }).zoom).toBeCloseTo((680 - 48) / 2000, 6)
+        // a wide surface with a window docked beside the canvas opens legible too
+        expect(openingView({ bounds: wide, box: box(1200, 760, { freeLeft: 0, freeRight: 680 }), surfaceWidth: 1200 }).zoom).toBeCloseTo(11 / 13, 6)
+    })
+
+    it('opens a wide board in a half-screen window at the legible zoom, never at a size with no text (N8712)', () => {
+        // the 3-column board: 1406 graph units wide, in a ~720 px di window
+        const board = { minX: 24, minY: 24, width: 1406, height: 1500 }
+        const { zoom, panX, panY } = openingView({ bounds: board, box: box(720, 680) })
+        expect(13 * zoom).toBeGreaterThanOrEqual(11 - 1e-9)
+        expect(24 * zoom + panX).toBeCloseTo(OPENING_PAD, 6)
+        expect(24 * zoom + panY).toBeCloseTo(OPENING_PAD, 6)
+        // a full-width window still fits the width when that is already legible
+        expect(openingView({ bounds: board, box: box(1536, 800) }).zoom).toBeCloseTo(Math.min((1536 - 48) / 1406, 1), 6)
+        // Fit (everything) is still the overview
+        expect(openingView({ bounds: board, box: box(720, 680), everything: true }).zoom).toBeLessThan(0.5)
     })
 })
