@@ -414,3 +414,15 @@ video.fe-media { width: 100%; }
 @media (min-width: 761px) {
     .fe-back-list { display: none; }
 }
+
+/* The list sizes itself to its OWN column, not the window (owner's window 2026-12-07: at ~1070 px the
+   three columns left the name one letter wide). Facts give way first: kind, then the time, then size. */
+.fe-col--list { container-type: inline-size; }
+@container (max-width: 620px) {
+    .fe-list .fe-c-kind { display: none; }
+    .fe-list .fe-c-when { width: 96px; }
+    .fe-when-time { display: none; }
+}
+@container (max-width: 380px) {
+    .fe-list .fe-c-size { display: none; }
+}
