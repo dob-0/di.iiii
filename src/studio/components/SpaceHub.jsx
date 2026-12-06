@@ -106,7 +106,7 @@ export const resetSpaceCardPosters = () => {
 const HOVER_LIVE_DELAY_MS = 350
 
 // History rows. A restore point is taken BEFORE somebody's change, so the name
-// on it is whose change it guards against: "before Emilya's change".
+// on it is whose change it guards against: "before Sample User B's change".
 const formatRestorePointTime = (iso) => {
     const date = iso ? new Date(iso) : null
     if (!date || Number.isNaN(date.getTime())) return 'at an unknown time'

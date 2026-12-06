@@ -22,11 +22,11 @@ describe('ChatPanelWindow', () => {
                 onSend={vi.fn()}
                 spaceMessages={spaceLines}
                 onSendSpace={vi.fn()}
-                spaceLabel="dilijan"
+                spaceLabel="camp"
                 channel="space"
             />
         )
-        expect(screen.getByRole('tab', { name: 'dilijan' }).getAttribute('aria-selected')).toBe('true')
+        expect(screen.getByRole('tab', { name: 'camp' }).getAttribute('aria-selected')).toBe('true')
         expect(screen.getByText('mine is a lake')).toBeTruthy()
         // The two rooms must never bleed into each other.
         expect(screen.queryByText('ani can you help with my cube')).toBeNull()
@@ -100,7 +100,7 @@ describe('ChatPanelWindow', () => {
             <ChatPanelWindow
                 messages={projectLines} onSend={vi.fn()}
                 spaceMessages={spaceLines} onSendSpace={vi.fn()}
-                spaceLabel="dilijan" channel="space" onChannelChange={onChannelChange}
+                spaceLabel="camp" channel="space" onChannelChange={onChannelChange}
             />
         )
         fireEvent.click(screen.getByRole('tab', { name: 'This project' }))

@@ -1,4 +1,4 @@
-// Two small rules for the pile of panel windows in Nodes (NOPA audit F8,
+// Two small rules for the pile of panel windows in Nodes (Nodes audit F8,
 // 2026-10-02). Both are what desktop window managers have long done: a new
 // window that would land exactly on another is cascaded down and right by a
 // title bar's height (AppKit's NSWindow.cascadeTopLeft(from:), Windows'

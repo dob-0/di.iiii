@@ -10,9 +10,9 @@ describe('resolveDeployMode', () => {
         ['diiii.localhost', MODE_LOCAL],
         // A dev tree of the one local address (docs/ai/one-local-address.md).
         ['moxir.diiii.localhost', MODE_LOCAL],
-        ['aylmo.local', MODE_LOCAL],
+        ['main-desk.local', MODE_LOCAL],
         // A bare name with no dot is a LAN or tailnet machine.
-        ['aylmo', MODE_LOCAL],
+        ['main-desk', MODE_LOCAL],
         ['192.168.1.9', MODE_LOCAL],
         ['10.0.0.1', MODE_LOCAL],
         ['172.20.0.4', MODE_LOCAL],
@@ -42,8 +42,8 @@ describe('resolveDeployMode', () => {
     // The case the address bar cannot answer: a `di up` install reached over a
     // tailnet name is a public-looking hostname serving someone's own machine.
     it('lets the server override a public-looking hostname', () => {
-        expect(resolveDeployMode({ hostname: 'aylmo.tail1234.ts.net' })).toBe(MODE_HOSTED)
-        expect(resolveDeployMode({ hostname: 'aylmo.tail1234.ts.net', local: true })).toBe(MODE_LOCAL)
+        expect(resolveDeployMode({ hostname: 'main-desk.tail1234.ts.net' })).toBe(MODE_HOSTED)
+        expect(resolveDeployMode({ hostname: 'main-desk.tail1234.ts.net', local: true })).toBe(MODE_LOCAL)
     })
 
     // Before /api/config resolves, `local` is null and the hostname must still

@@ -95,7 +95,7 @@ export const createMachineLink = ({ spaceId, role = 'runner' }) => {
 
     // A page that just opened on the other machine is not known here until its
     // server's next sync (every few seconds), and the answer to its first
-    // message is usually faster than that. Found 2026-09-14: asuz answered a
+    // message is usually faster than that. Found 2026-09-14: team-laptop answered a
     // new page's first request in 0.1s with its WebRTC offer, got "no such
     // peer", and the offer was never sent again — the picture stayed dark
     // forever while every later, smaller message arrived. So a 404 waits and
@@ -189,7 +189,7 @@ export const canCapture = (scope = globalThis) => (
  * The page on `machineId` to ask for pictures.
  *
  * Until 2026-10-02 this was simply that machine's newest runner page — and a
- * machine often has two: asuz's projector kiosk showed project `wall` while a
+ * machine often has two: team-laptop's projector kiosk showed project `wall` while a
  * viewer wanted project `test`'s Camera In, the kiosk was asked, and it had
  * nothing to send. So, among the machine's runners:
  *   - a page that says it runs `projectId` comes first; a page that says it

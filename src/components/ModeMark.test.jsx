@@ -61,7 +61,7 @@ describe('ModeMark', () => {
     })
 
     // A projector output is thrown onto a wall; a frame around it would be
-    // projected around the work. Found on asuz driving an Optoma, 2026-09-13.
+    // projected around the work. Found on team-laptop driving an Optoma, 2026-09-13.
     it('stays off a projection-mapping output, and stays on its desk', async () => {
         atHost('localhost:4000')
         window.location.pathname = '/stage/map/wall/out'
@@ -83,7 +83,7 @@ describe('ModeMark', () => {
 
     // A tailnet or LAN name looks public; only the server can tell the truth.
     it('believes the server when the hostname looks hosted', async () => {
-        atHost('aylmo.tail1234.ts.net')
+        atHost('main-desk.tail1234.ts.net')
         getServerConfigMock.mockResolvedValue({ local: true })
         render(<ModeMark />)
         expect(await screen.findByText('LOCAL')).toBeInTheDocument()

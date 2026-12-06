@@ -25,7 +25,7 @@ const entry = (token, extra = {}) => ({
     token,
     base: 'https://dev.diiii.xyz/serverXR',
     site: 'https://dev.diiii.xyz',
-    user: { id: 'u1', name: 'Taron' },
+    user: { id: 'u1', name: 'Sample User D' },
     expiresAt: 1799999999999,
     savedAt: '2026-10-07T12:00:00.000Z',
     ...extra
@@ -86,7 +86,7 @@ describe('the file', () => {
     it('is the shape the SDK reads: { <key>: { token, base, site, user, expiresAt, savedAt } }', () => {
         writeLogin({ home, key: 'dev', entry: entry('dii_cli_aaaaaaaaaaaaaaaa.s1') })
         expect(JSON.parse(fs.readFileSync(file(), 'utf8'))).toEqual({ dev: entry('dii_cli_aaaaaaaaaaaaaaaa.s1') })
-        expect(readLogin({ home, key: 'dev' }).user).toEqual({ id: 'u1', name: 'Taron' })
+        expect(readLogin({ home, key: 'dev' }).user).toEqual({ id: 'u1', name: 'Sample User D' })
         expect(file()).toBe(path.join(home, '.config', 'di', 'credentials.json'))
     })
 

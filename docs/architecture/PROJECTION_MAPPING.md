@@ -8,7 +8,7 @@ A **map** is a project whose entities are other projects. It holds a list of
 a projector at a wall, drag each surface onto the shape it belongs to, and the
 work runs there.
 
-Built 2026-08-27 for the hosq Dilijan day camp, where five children's worlds had
+Built 2026-08-27 for a day camp, where five children's worlds had
 to land on five coloured rectangles of paper taped to a container wall, from one
 projector, in a room that only just goes dark.
 

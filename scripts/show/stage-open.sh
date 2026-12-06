@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # stage-open.sh: open the stage page and the Perform tool in ONE browser, and place both windows (Hyprland 0.57).
 #
-#   scripts/show/stage-open.sh --space platina --project platina-screen --stage-ws 2 --tool-ws 1 \
+#   scripts/show/stage-open.sh --space <space> --project <project> --stage-ws 2 --tool-ws 1 \
 #       --base http://diiii.localhost [--preset show:no-laser] [--dry-run]
 #
 # What it does, in order (this is what was done by hand before):
@@ -24,16 +24,16 @@ set -euo pipefail
 
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/browser-app.sh"
 
-space=platina; project=platina-screen; stage_ws=2; tool_ws=1; base=http://diiii.localhost; preset=
+space=; project=; stage_ws=2; tool_ws=1; base=http://diiii.localhost; preset=
 tool_x=80; tool_y=60; tool_w=1036; tool_h=837
 port=9224; profile="${HOME}/.local/state/di/out-profile"; dry=0
 
 usage() {
   cat <<'USAGE'
-usage: stage-open.sh [--space S] [--project P] [--stage-ws N] [--tool-ws N] [--base URL]
+usage: stage-open.sh --space S --project P [--stage-ws N] [--tool-ws N] [--base URL]
                      [--preset ID] [--tool-geometry X,Y,W,H] [--dry-run] [--help]
-  --space          space id                     (default platina)
-  --project        project slug                 (default platina-screen)
+  --space          space id                     (required: the show's own space, no default)
+  --project        project slug                 (required: the show's own project, no default)
   --stage-ws       workspace for the stage page (default 2); the window is fullscreened there
   --tool-ws        workspace for Perform        (default 1); floated, resized, moved
   --base           base URL of di.iiii          (default http://diiii.localhost)
@@ -62,6 +62,10 @@ while [ $# -gt 0 ]; do
   esac
 done
 case "$stage_ws$tool_ws" in *[!0-9]*) echo "stage-open: workspaces must be numbers" >&2; exit 2;; esac
+# No made-up default: a wrong space opens a dead page on the wall, so the show must name its own.
+if [ -z "$space" ] || [ -z "$project" ]; then
+  echo "stage-open: --space and --project are required (the show's space id and project slug; see --help)" >&2; exit 2
+fi
 
 stage_url="$base/$space/map/$project/out"
 tool_url="$base/$space/perform/$project"

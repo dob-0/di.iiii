@@ -215,7 +215,7 @@ describe('a manage key, on its one space only', () => {
     let manageA = null
 
     beforeAll(async () => {
-        manageA = tokenOf(await mint('space-a', { manage: true, label: 'aylmo follow space-a' }))
+        manageA = tokenOf(await mint('space-a', { manage: true, label: 'main-desk follow space-a' }))
     })
 
     it('moves a project of its space to the trash — the soft delete, restorable', async () => {
@@ -270,7 +270,7 @@ describe('a manage key, on its one space only', () => {
         // Two spaces of one owner, each with only the follow's manage key out.
         await ownedSpace('move-from')
         await ownedSpace('move-to')
-        const keyFrom = tokenOf(await mint('move-from', { manage: true, label: 'aylmo follow move-from' }))
+        const keyFrom = tokenOf(await mint('move-from', { manage: true, label: 'main-desk follow move-from' }))
         const keyTo = tokenOf(await mint('move-to', { manage: true }))
         const project = await makeProject('move-from', 'manage-move')
         const alone = await call(`/api/projects/${project.id}/move`, { method: 'POST', token: keyFrom, body: { toSpace: 'move-to' } })
@@ -343,7 +343,7 @@ describe('a manage key, on its one space only', () => {
     it('every action is in the space\'s key log, with the key\'s label — and the owner reads it', async () => {
         const log = await asOwner('/api/spaces/space-a/sync-keys/actions')
         expect(log.status).toBe(200)
-        const mine = log.payload.actions.filter(row => row.keyLabel === 'aylmo follow space-a')
+        const mine = log.payload.actions.filter(row => row.keyLabel === 'main-desk follow space-a')
         const seen = mine.map(row => `${row.action}:${row.outcome}`)
         expect(seen).toContain('trash:done')
         expect(seen).toContain('restore:done')

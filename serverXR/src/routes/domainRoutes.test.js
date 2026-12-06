@@ -13,8 +13,8 @@ const { createDomainService } = require('../domainService.js')
 const { registerDomainRoutes } = require('./domainRoutes.js')
 
 const SPACES = {
-    taronx: { id: 'taronx', label: 'taronx', isPublic: true, ownerUserId: 'taron' },
-    hidden: { id: 'hidden', label: 'hidden', isPublic: false, ownerUserId: 'taron' }
+    taronx: { id: 'taronx', label: 'taronx', isPublic: true, ownerUserId: 'sample-user-d' },
+    hidden: { id: 'hidden', label: 'hidden', isPublic: false, ownerUserId: 'sample-user-d' }
 }
 
 let server
@@ -114,7 +114,7 @@ describe('GET /api/domain-check (Caddy’s on-demand TLS ask)', () => {
     it('a domain stops getting certificates the moment it is removed', async () => {
         store.insertDomain({ hostname: 'yokozo.xyz', spaceId: 'taronx', state: 'active' })
         expect((await ask('?domain=yokozo.xyz')).status).toBe(200)
-        await call('/api/spaces/taronx/domains/yokozo.xyz', { method: 'DELETE', user: 'taron' })
+        await call('/api/spaces/taronx/domains/yokozo.xyz', { method: 'DELETE', user: 'sample-user-d' })
         expect((await ask('?domain=yokozo.xyz')).status).toBe(404)
     })
 })
@@ -122,26 +122,26 @@ describe('GET /api/domain-check (Caddy’s on-demand TLS ask)', () => {
 describe('the owner’s routes', () => {
     it('only the owner can add, and gets the domain back with its state', async () => {
         expect((await call('/api/spaces/taronx/domains', { method: 'POST', user: 'stranger', body: { hostname: 'yokozo.xyz' } })).status).toBe(403)
-        const added = await call('/api/spaces/taronx/domains', { method: 'POST', user: 'taron', body: { hostname: 'yokozo.xyz' } })
+        const added = await call('/api/spaces/taronx/domains', { method: 'POST', user: 'sample-user-d', body: { hostname: 'yokozo.xyz' } })
         expect(added.status).toBe(201)
         expect(added.body.domain).toMatchObject({ hostname: 'yokozo.xyz', state: 'unmanaged', connected: false })
-        const listed = await call('/api/spaces/taronx/domains', { user: 'taron' })
+        const listed = await call('/api/spaces/taronx/domains', { user: 'sample-user-d' })
         expect(listed.body).toMatchObject({ connected: false, domains: [{ hostname: 'yokozo.xyz' }] })
         expect((await call('/api/spaces/taronx/domains', { user: 'stranger' })).status).toBe(403)
     })
 
     it('says why a domain is refused', async () => {
-        const bad = await call('/api/spaces/taronx/domains', { method: 'POST', user: 'taron', body: { hostname: 'not a domain' } })
+        const bad = await call('/api/spaces/taronx/domains', { method: 'POST', user: 'sample-user-d', body: { hostname: 'not a domain' } })
         expect(bad).toMatchObject({ status: 400, body: { error: 'invalid_hostname' } })
-        const ours = await call('/api/spaces/taronx/domains', { method: 'POST', user: 'taron', body: { hostname: 'dev.diiii.xyz' } })
+        const ours = await call('/api/spaces/taronx/domains', { method: 'POST', user: 'sample-user-d', body: { hostname: 'dev.diiii.xyz' } })
         expect(ours).toMatchObject({ status: 400, body: { error: 'platform_hostname' } })
-        const priv = await call('/api/spaces/hidden/domains', { method: 'POST', user: 'taron', body: { hostname: 'x.xyz' } })
+        const priv = await call('/api/spaces/hidden/domains', { method: 'POST', user: 'sample-user-d', body: { hostname: 'x.xyz' } })
         expect(priv).toMatchObject({ status: 409, body: { error: 'space_not_public' } })
     })
 
     it('marking live by hand is for an admin only', async () => {
-        await call('/api/spaces/taronx/domains', { method: 'POST', user: 'taron', body: { hostname: 'yokozo.xyz' } })
-        const res = await call('/api/spaces/taronx/domains/yokozo.xyz/check', { method: 'POST', user: 'taron', body: { state: 'active' } })
+        await call('/api/spaces/taronx/domains', { method: 'POST', user: 'sample-user-d', body: { hostname: 'yokozo.xyz' } })
+        const res = await call('/api/spaces/taronx/domains/yokozo.xyz/check', { method: 'POST', user: 'sample-user-d', body: { state: 'active' } })
         expect(res.status).toBe(403)
         expect(store.findActiveSpaceIdForHost('yokozo.xyz')).toBe(null)
     })
@@ -149,7 +149,7 @@ describe('the owner’s routes', () => {
     it('removing a domain stops it showing the space at once', async () => {
         store.insertDomain({ hostname: 'yokozo.xyz', spaceId: 'taronx', state: 'active' })
         expect((await call('/api/host', { host: 'yokozo.xyz' })).body.space.id).toBe('taronx')
-        const res = await call('/api/spaces/taronx/domains/yokozo.xyz', { method: 'DELETE', user: 'taron' })
+        const res = await call('/api/spaces/taronx/domains/yokozo.xyz', { method: 'DELETE', user: 'sample-user-d' })
         expect(res.body).toEqual({ removed: 'yokozo.xyz' })
         expect((await call('/api/host', { host: 'yokozo.xyz' })).body.space).toBe(null)
     })

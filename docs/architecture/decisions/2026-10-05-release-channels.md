@@ -14,7 +14,7 @@ records `gitCommit`). Tests: `channels.test.js`, `autoupdate.test.js`, `devChann
 
 | where | runs | how it got there |
 |---|---|---|
-| aylmo (installed di) | 0.4.16-dev.b3d7f76b | packed by hand, `di update --from <tar>` |
+| main-desk (installed di) | 0.4.16-dev.b3d7f76b | packed by hand, `di update --from <tar>` |
 | dev.diiii.xyz | 7a751cf3 | deploy workflow, the Mac pulls |
 | prod diiii.xyz | 3be86786 (09-30) | main deploy |
 | GitHub Releases "latest" | v0.4.3 (2026-09-07) | what a plain `di update` installs |

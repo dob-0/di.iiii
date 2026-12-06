@@ -19,7 +19,7 @@
  * Socket.IO, one writer. It is a door, never a second server.
  *
  * It stands aside, quietly and by name, when it cannot have :80:
- *   EADDRINUSE  something else holds it. On aylmo that is the dev-router, which
+ *   EADDRINUSE  something else holds it. On main-desk that is the dev-router, which
  *               forwards diiii.localhost here itself (di-atlas tools/dev-router.mjs).
  *   EACCES      Linux keeps ports below 1024 for root unless this node carries
  *               cap_net_bind_service (or net.ipv4.ip_unprivileged_port_start ≤ 80).

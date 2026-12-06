@@ -88,7 +88,7 @@ export default function StudioPresentationSurface({
     const presentationState = document.presentationState || {}
     const viewportMode = useViewportMode(document)
     // The Studio view of a code page reads the desk like the public view does
-    // (codePageReadBridge, #1380): the owner opened the Reika page here and its
+    // (codePageReadBridge, #1380): the owner opened the Sample Night page here and its
     // live tiles stayed empty (2026-11-27).
     const codeFrameRef = useRef(null)
     const codeViewOn = viewportMode === 'code'

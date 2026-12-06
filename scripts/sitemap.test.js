@@ -52,7 +52,7 @@ describe('the sitemap', async () => {
 
     it('keeps every URL the hand-kept file had', () => {
         for (const p of ['/', '/spaces', '/open', '/network', '/wiki', '/suite', '/wcc', '/br_id_ge',
-            '/beyond-form', '/algovrithm', '/dilijan', '/azd', '/platform-recordar']) {
+            '/beyond-form', '/algovrithm', '/azd', '/platform-recordar']) {
             expect(locs.has(`https://diiii.xyz${p}`), p).toBe(true)
         }
     })

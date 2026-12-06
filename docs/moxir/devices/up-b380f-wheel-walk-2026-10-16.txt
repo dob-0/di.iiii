@@ -2,7 +2,7 @@
 23:13 slot 2 (20-24, sent 22) = green (owner's eye)
 23:13 slot 3 (30-34, sent 32) = blue (owner's eye)
 23:14 slot 4 (40-44, sent 42) = yellow (owner's eye)
-23:15 slot 5 (50-54, sent 52) = magenta / pink (Emilya's photo via di.bo, photo-1103 23:14; read by Claude)
+23:15 slot 5 (50-54, sent 52) = magenta / pink (Sample User B's photo via di.bo, photo-1103 23:14; read by Claude)
 23:19 slot 6 (60-64, sent 62) = white? (owner: 'i think it white' — unsure; may be a pale filter)
 23:20 slot 7 (70-74, sent 72) = amber / warm yellow-orange (owner's photo via di.bo, photo-1107 23:20; read by Claude from the floor heads' lenses and the floor spot; close to slot 4 yellow — warmer)
 23:22 slot 8 (80-84, sent 82) = pale pink / lavender (owner's photo photo-1109 23:21; read by Claude from the floor heads' lenses; LOW confidence — washes also pink in frame)

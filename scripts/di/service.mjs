@@ -38,7 +38,9 @@ import process from 'node:process'
 import { paths } from './paths.mjs'
 import { readState, writeState } from './state.mjs'
 
-export const DEFAULT_UNIT = 'di-server'
+// The unit di installs, named by its unit file; systemctl, journalctl and the env file use the name without `.service`.
+export const DEFAULT_UNIT_FILE = 'di-server.service'
+export const DEFAULT_UNIT = DEFAULT_UNIT_FILE.replace(/\.service$/, '')
 
 /** A unit name di may write: no template `@`, no path, no `.service` suffix typed twice. */
 export const validUnitName = (name) => typeof name === 'string'
@@ -71,7 +73,7 @@ export const servicePaths = (home, name, env = process.env) => ({
 /**
  * The node `di service install` ran with, while it is still there. A later
  * `di up` from a shell whose PATH puts another node first (the system's v26,
- * which cannot bind :443 on aylmo) must not swap the unit's node under it:
+ * which cannot bind :443 on main-desk) must not swap the unit's node under it:
  * the install is re-pointed only by `di service install`.
  */
 export const pinnedNode = (home, { exists = fs.existsSync } = {}) => {

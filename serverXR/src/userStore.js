@@ -62,7 +62,7 @@ const findUserById = (id) => {
 // half needs it to answer "is this person signed in, and to what" without
 // minting anything — a lookup is not a login.
 // An address is one account, however it is typed. Case and surrounding space
-// are not identity — "Gevorg@Example.com " and "gevorg@example.com" are one
+// are not identity — "Alex@Example.com " and "alex@example.com" are one
 // person, and letting them be two is how a person ends up locked out of their
 // own work by a capital letter.
 const normalizeEmail = (value) => String(value || '').trim().toLowerCase()
