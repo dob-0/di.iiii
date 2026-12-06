@@ -132,13 +132,13 @@ describe('a space\'s contents page', () => {
 
     it('says a named space\'s name in the bar and links it to the space\'s address, whichever address was typed', async () => {
         listSpaceContentsMock.mockResolvedValue(contents)
-        for (const typed of ['dilijan', 'dilijan-camp']) {
-            getServerSpaceMock.mockResolvedValue({ id: 'dilijan', slug: 'dilijan-camp', label: 'Dilijan As A Screen', publishedProjectId: null })
+        for (const typed of ['camp', 'sample-camp']) {
+            getServerSpaceMock.mockResolvedValue({ id: 'camp', slug: 'sample-camp', label: 'Sample Camp As A Screen', publishedProjectId: null })
             const { unmount } = render(<SpaceContentsPage spaceId={typed} />)
             await screen.findByRole('heading', { level: 1 })
             const where = document.querySelector('.sbar-where')
-            expect(where.textContent, typed).toBe('Dilijan As A Screen')
-            expect(where, typed).toHaveAttribute('href', '/dilijan-camp')
+            expect(where.textContent, typed).toBe('Sample Camp As A Screen')
+            expect(where, typed).toHaveAttribute('href', '/sample-camp')
             unmount()
         }
     })

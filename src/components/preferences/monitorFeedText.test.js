@@ -21,9 +21,9 @@ describe('readFeed: a feed is rows, not a text dump (owner 11-24)', () => {
         expect(f.sections[0].items[0].detail).toBe('you 01:52 · look here')
     })
     it('a fixed-width table becomes a table, its last column whole', () => {
-        const f = readFeed(['id       touched     who   state          the ask', 'N6452    11-24 02:01 agent NEW            we need the full kit', 'N6451    11-24 02:00 agent IN PROGRESS    why not aylmo'])
+        const f = readFeed(['id       touched     who   state          the ask', 'N6452    11-24 02:01 agent NEW            we need the full kit', 'N6451    11-24 02:00 agent IN PROGRESS    why not main-desk'])
         expect(f.table.columns).toEqual(['id', 'touched', 'who', 'state', 'the ask'])
-        expect(f.table.rows[1]).toEqual(['N6451', '11-24 02:00', 'agent', 'IN PROGRESS', 'why not aylmo'])
+        expect(f.table.rows[1]).toEqual(['N6451', '11-24 02:00', 'agent', 'IN PROGRESS', 'why not main-desk'])
     })
     it('marks and plain text', () => {
         expect(markOf('++ done')).toMatchObject({ tone: 'success', at: 0 })

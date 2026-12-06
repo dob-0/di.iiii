@@ -1,7 +1,7 @@
 // @vitest-environment node
 //
 // `di update` on a machine where di downloaded its own node: no npm on PATH,
-// no node on PATH. Found on asuz (Debian 13) 2026-09-13 — the first install
+// no node on PATH. Found on team-laptop (Debian 13) 2026-09-13 — the first install
 // worked and the first update died with `spawn npm ENOENT`.
 import { afterEach, describe, expect, it } from 'vitest'
 import fs from 'node:fs'

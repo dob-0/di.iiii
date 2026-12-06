@@ -42,10 +42,10 @@ describe('RoomTextLayer', () => {
 
     it('points at the project inside a space when the door names one', () => {
         render(<RoomTextLayer title="Room" spaceId="main" entities={[
-            portal('d1', 'A den', 'dilijan', 'room-1')
+            portal('d1', 'A den', 'camp', 'room-1')
         ]} />)
 
-        expect(screen.getByRole('link', { name: 'A den' })).toHaveAttribute('href', '/dilijan/room-1')
+        expect(screen.getByRole('link', { name: 'A den' })).toHaveAttribute('href', '/camp/room-1')
     })
 
     it('falls back to the room it is in for a door with no space of its own', () => {

@@ -51,7 +51,7 @@ the document no longer names it → dropped silently; still named → reported.
   machine answering about one request and stays per-file. A comparison of the two documents
   changes nothing (settled files, names) until both have answered. Before this, a remote that
   answered 530 for hours cost 4 asks of each machine and one "could not be carried" line per
-  file every ~44 s (aylmo: 1,400 lines and 5,100 local `/meta` asks a minute).
+  file every ~44 s (main-desk: 1,400 lines and 5,100 local `/meta` asks a minute).
 - **Stops with the follow** (`stop()` aborts the transfer in flight).
 - **Leftovers.** A process killed mid-transfer leaves `*.verbatim` / `follow-*.part` in the uploads
   dir. Swept once at server start: only those two names, only that directory, only older than

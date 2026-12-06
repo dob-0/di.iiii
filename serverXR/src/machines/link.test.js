@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-// The follower's machine link when the host keeps saying no (DSC-9, aylmo
+// The follower's machine link when the host keeps saying no (DSC-9, main-desk
 // 2026-10-26): the sync and signal loops shared ONE lastError, so each overwrote
 // the other's message and a 401 that never changed was logged every 13-17 s.
 

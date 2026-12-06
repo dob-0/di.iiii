@@ -40,7 +40,7 @@ function rejectingExec() {
     return () => Promise.reject(Object.assign(new Error('command not found'), { code: 'ENOENT' }))
 }
 
-// --- Fixture 1: "asuz" (ASUS X502CA) ------------------------------------
+// --- Fixture 1: "team-laptop" (ASUS X502CA) ------------------------------------
 
 function buildAsuzFixture() {
     write('/sys/class/drm/card0-HDMI-A-1/status', 'connected\n')
@@ -70,7 +70,7 @@ function buildAsuzFixture() {
     write('/sys/class/net/tailscale0/operstate', 'unknown\n')
 }
 
-describe('createCardSource — asuz (ASUS X502CA, real measured fixture)', () => {
+describe('createCardSource — team-laptop (ASUS X502CA, real measured fixture)', () => {
     it('reads screens, audio, camera, mem, temp, net and derives part "stage"', async () => {
         buildAsuzFixture()
         const source = createCardSource({
@@ -138,9 +138,9 @@ describe('createCardSource — asuz (ASUS X502CA, real measured fixture)', () =>
     })
 })
 
-// --- Fixture 2: "r-di" (Raspberry Pi 3 B+) -------------------------------
+// --- Fixture 2: "test-pi" (Raspberry Pi 3 B+) -------------------------------
 
-describe('createCardSource — r-di (Pi 3 B+, no screen, throttled)', () => {
+describe('createCardSource — test-pi (Pi 3 B+, no screen, throttled)', () => {
     it('derives part "hands" and reports vcgencmd throttle state', async () => {
         write('/proc/meminfo', 'MemTotal:         926000 kB\nMemAvailable:     300000 kB\n')
         write('/proc/stat', 'cpu  50 0 10 500 5 0 0 0 0 0\n')

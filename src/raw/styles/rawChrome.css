@@ -85,7 +85,7 @@
     height: var(--raw-cell);
 }
 
-/* Inside a node the bar's place line continues: "… MOCT club night › To do",
+/* Inside a node the bar's place line continues: "… Club Night › To do",
    then ← Back (audit §3.3, §3.6). The current node is the only place its
    name is written. */
 .raw-bar-trail {

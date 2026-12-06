@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { capturePreviewPoster, enablePreviewPosterBuffer, isPreviewRequest, PREVIEW_READY_MESSAGE, PREVIEW_STUB_MESSAGE, signalPreviewReady, signalPreviewStub, watchPreviewPaint } from './previewMode.js'
+import { capturePreviewPoster, enablePreviewPosterBuffer, isFramedByOthers, isPreviewRequest, PREVIEW_READY_MESSAGE, PREVIEW_STUB_MESSAGE, signalPreviewReady, signalPreviewStub, watchPreviewPaint } from './previewMode.js'
 
 const originalSearch = window.location.search
 
@@ -117,5 +117,38 @@ describe('preview poster', () => {
         expect(capturePreviewPoster(document)).toBeNull()
         document.body.innerHTML = '<canvas width="4" height="4"></canvas>'
         expect(capturePreviewPoster(document)).toBeNull()
+    })
+})
+
+describe('isFramedByOthers (review 2 of #1432)', () => {
+    const frameChain = (...origins) => {
+        // origins[0] is this page; the last one is the top. null = cross-origin (reading throws)
+        const wins = origins.map((origin) => ({
+            get location() {
+                if (origin === null) throw new DOMException('Blocked a frame', 'SecurityError')
+                return { origin }
+            }
+        }))
+        wins.forEach((w, i) => {
+            w.self = w
+            w.parent = wins[i + 1] || w
+            w.top = wins[wins.length - 1]
+        })
+        return wins[0]
+    }
+    it('a top-level page is not framed', () => {
+        expect(isFramedByOthers(frameChain('https://di.test'))).toBe(false)
+    })
+    it("di's own frame (the hub's live card) is not framed by others", () => {
+        expect(isFramedByOthers(frameChain('https://di.test', 'https://di.test'))).toBe(false)
+        expect(isFramedByOthers(frameChain('https://di.test', 'https://di.test', 'https://di.test'))).toBe(false)
+    })
+    it('another site framing the page, directly or above di, is', () => {
+        expect(isFramedByOthers(frameChain('https://di.test', null))).toBe(true)
+        expect(isFramedByOthers(frameChain('https://di.test', 'https://di.test', null))).toBe(true)
+        expect(isFramedByOthers(frameChain('https://di.test', 'https://other.test'))).toBe(true)
+    })
+    it('the real test window is top-level', () => {
+        expect(isFramedByOthers(window)).toBe(false)
     })
 })

@@ -35,6 +35,15 @@ describe('layer guard: pure parts', () => {
         expect(hit('zz-42')).toBe(1)
         expect(hit('nothing')).toBe(0)
     })
+    it('private list: "_" is a word edge, so a name joined by "_" is a hit (review #4)', () => {
+        const list = parseDenylist('SecretName\n')
+        const hit = (text) => scan([{ file: 'a.md', line: 1, text }], { denylist: list }).length
+        expect(hit('memory/project_secretname_notes.md')).toBe(1)
+        expect(hit('const SECRETNAME_DISPLAYS = 2')).toBe(1)
+        expect(hit('secretname_')).toBe(1)
+        expect(hit('secretname2')).toBe(0)
+        expect(hit('xsecretname_y')).toBe(0)
+    })
 })
 
 describe('layer guard: a temp git repo', () => {
@@ -100,5 +109,32 @@ describe('layer guard: a temp git repo', () => {
     it('a bad private pattern stops with its line number only, never the pattern', () => {
         expect(() => parseDenylist('fine\nre:(secret')).toThrow('private list line 2 is not a valid pattern')
         try { parseDenylist('fine\nre:(secret') } catch (e) { expect(String(e.message)).not.toContain('secret') }
+    })
+})
+
+describe('a list line allowed under one folder only (a people list lives in spaces/network/)', () => {
+    const list = parseDenylist('only-in:spaces/network/ Zzperson\nonly-in:spaces/network/ re:zz-user-\\d\nPlain\n')
+    const at = (file, text) => scan([{ file, line: 1, text }], { denylist: list }).length
+    it('is no hit under its folder and a hit everywhere else', () => {
+        expect(at('spaces/network/people.json', 'by Zzperson')).toBe(0)
+        expect(at('spaces/network/pages/a.html', 'zz-user-7')).toBe(0)
+        expect(at('spaces/other/notes.md', 'by Zzperson')).toBe(1)
+        expect(at('src/a.test.js', 'zz-user-7')).toBe(1)
+        expect(at('spaces/networkx/a.md', 'Zzperson')).toBe(1)
+    })
+    it('leaves a plain line a hit everywhere, also under that folder', () => {
+        expect(at('spaces/network/people.json', 'Plain')).toBe(1)
+    })
+    it('takes several folders, comma-separated, each ending in /', () => {
+        const two = parseDenylist('only-in:spaces/network/,public/suite/ Zzperson\n')
+        const at2 = (file) => scan([{ file, line: 1, text: 'by Zzperson' }], { denylist: two }).length
+        expect(at2('spaces/network/people.json')).toBe(0)
+        expect(at2('public/suite/index.html')).toBe(0)
+        expect(at2('public/other.html')).toBe(1)
+        expect(() => parseDenylist('only-in:spaces/network/,public Zzperson')).toThrow('private list line 1 is not a valid pattern')
+    })
+    it('refuses an only-in line without a folder and a pattern, naming only its line number', () => {
+        expect(() => parseDenylist('ok\nonly-in:secret')).toThrow('private list line 2 is not a valid pattern')
+        try { parseDenylist('ok\nonly-in:secret') } catch (e) { expect(String(e.message)).not.toContain('secret') }
     })
 })

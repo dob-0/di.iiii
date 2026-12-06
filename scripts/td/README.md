@@ -11,4 +11,4 @@ How: each file is copied to a temp folder and expanded with Derivative's own `to
 
 Needs: TouchDesigner 2023.11600 installed in a Wine prefix. Defaults: `TD_WINEPREFIX=~/.local/share/wineprefixes/td-soda`,
 `TD_WINE=~/.local/share/td-wine/soda-9.0-1-x86_64/bin/wine` (override with those env vars).
-First use (Platina, 2026-11-10): 274 files read, 0 failed. It describes how a project is BUILT; how it looks is unchecked.
+First use (Venue B, 2026-11-10): 274 files read, 0 failed. It describes how a project is BUILT; how it looks is unchecked.

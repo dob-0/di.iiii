@@ -1,5 +1,5 @@
 /**
- * The two update guards (2026-11-26, the Reika desk went back a version).
+ * The two update guards (2026-11-26, the Sample Night desk went back a version).
  *
  * Why: a build was installed from a file ahead of the hub; the 5-minute
  * auto-updater then followed the hub (still on the older commit) and stepped the

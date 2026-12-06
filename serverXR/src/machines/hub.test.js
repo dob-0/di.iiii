@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 const require = createRequire(import.meta.url)
 const { createMachineHub, viaFollower, viaLink } = require('./hub.js')
 
-const HERE = { id: 'machine-here', name: 'aylmo' }
+const HERE = { id: 'machine-here', name: 'main-desk' }
 const SPACE = 'shared-room'
 
 const clock = (start = 1_000_000) => {
@@ -19,7 +19,7 @@ describe('machine hub peers', () => {
         const time = clock()
         const hub = createMachineHub({ now: time.now })
         expect(hub.hello(SPACE, { peerId: 'tab-1', role: 'editor', machine: HERE }).peer).toMatchObject({
-            peerId: 'tab-1', machineId: HERE.id, machineName: 'aylmo', role: 'editor', via: 'local'
+            peerId: 'tab-1', machineId: HERE.id, machineName: 'main-desk', role: 'editor', via: 'local'
         })
         time.advance(20_000)
         hub.hello(SPACE, { peerId: 'tab-1', machine: HERE })
@@ -27,7 +27,7 @@ describe('machine hub peers', () => {
         expect(hub.listPeers(SPACE).map(peer => peer.peerId)).toEqual(['tab-1'])
     })
 
-    // 2026-10-02: a viewer asked asuz's kiosk (project `wall`) for project
+    // 2026-10-02: a viewer asked team-laptop's kiosk (project `wall`) for project
     // `test`'s camera. A tab now says which projects it runs and whether it can
     // open a camera, and both survive the relay to the other machine.
     it('carries which projects a tab runs and whether it can open a camera, through both relays', () => {
@@ -76,16 +76,16 @@ describe('machine hub peers', () => {
         hub.hello(SPACE, { peerId: 'mine', machine: HERE })
         const via = viaLink('http://host')
         hub.recordRemotePeers(SPACE, via, [
-            { peerId: 'there-1', machineId: 'machine-host', machineName: 'asuz' },
-            { peerId: 'there-2', machineId: 'machine-host', machineName: 'asuz' },
-            { peerId: 'mine', machineId: 'machine-host', machineName: 'asuz' }
+            { peerId: 'there-1', machineId: 'machine-host', machineName: 'team-laptop' },
+            { peerId: 'there-2', machineId: 'machine-host', machineName: 'team-laptop' },
+            { peerId: 'mine', machineId: 'machine-host', machineName: 'team-laptop' }
         ])
         expect(hub.listPeers(SPACE).map(peer => [peer.peerId, peer.via, peer.machineName])).toEqual([
-            ['mine', 'local', 'aylmo'],
-            ['there-1', via, 'asuz'],
-            ['there-2', via, 'asuz']
+            ['mine', 'local', 'main-desk'],
+            ['there-1', via, 'team-laptop'],
+            ['there-2', via, 'team-laptop']
         ])
-        hub.recordRemotePeers(SPACE, via, [{ peerId: 'there-2', machineId: 'machine-host', machineName: 'asuz' }])
+        hub.recordRemotePeers(SPACE, via, [{ peerId: 'there-2', machineId: 'machine-host', machineName: 'team-laptop' }])
         expect(hub.listPeers(SPACE).map(peer => peer.peerId)).toEqual(['mine', 'there-2'])
         expect(hub.localPeers(SPACE).map(peer => peer.peerId)).toEqual(['mine'])
     })
@@ -170,7 +170,7 @@ describe('machine hub routing', () => {
         hub.hello(SPACE, { peerId: 'here', machine: HERE })
         hub.noteServer(SPACE, 'f1')
         hub.recordRemotePeers(SPACE, viaFollower('f1'), [{ peerId: 'on-follower', machineId: 'f1', machineName: 'one' }])
-        hub.recordRemotePeers(SPACE, viaLink(link.base), [{ peerId: 'on-host', machineId: 'h', machineName: 'asuz' }])
+        hub.recordRemotePeers(SPACE, viaLink(link.base), [{ peerId: 'on-host', machineId: 'h', machineName: 'team-laptop' }])
 
         expect(hub.route(SPACE, 'here')).toEqual({ kind: 'local', key: 'here' })
         expect(hub.route(SPACE, 'on-follower')).toEqual({ kind: 'server', key: 'server:f1', machineId: 'f1' })
@@ -184,7 +184,7 @@ describe('machine hub routing', () => {
         const link = { base: 'http://host/serverXR', spaceId: SPACE, token: null }
         hub.setLink(SPACE, link)
         hub.hello(SPACE, { peerId: 'here', machine: HERE })
-        hub.recordRemotePeers(SPACE, viaLink(link.base), [{ peerId: 'on-host', machineId: 'h', machineName: 'asuz' }])
+        hub.recordRemotePeers(SPACE, viaLink(link.base), [{ peerId: 'on-host', machineId: 'h', machineName: 'team-laptop' }])
         hub.forgetLink(SPACE)
         expect(hub.linkFor(SPACE)).toBeNull()
         expect(hub.route(SPACE, 'on-host')).toBeNull()
@@ -255,7 +255,7 @@ describe('what a machine has', () => {
 
     it('knows an NDI source as a kind of its own', () => {
         const { cleanDevices } = require('./hub')
-        expect(cleanDevices([{ kind: 'ndi', id: 'AYLMO (td_out_windows)', label: 'AYLMO (td_out_windows)' }]))
-            .toEqual([{ kind: 'ndi', id: 'AYLMO (td_out_windows)', label: 'AYLMO (td_out_windows)' }])
+        expect(cleanDevices([{ kind: 'ndi', id: 'MAIN-DESK (td_out_windows)', label: 'MAIN-DESK (td_out_windows)' }]))
+            .toEqual([{ kind: 'ndi', id: 'MAIN-DESK (td_out_windows)', label: 'MAIN-DESK (td_out_windows)' }])
     })
 })

@@ -12,7 +12,7 @@
     {
       "id": "equipment-order", "dir": "~/Downloads/rig-equipment", "prefix": "order",
       "include": ["^[^/]+\\.(csv|pdf|md)$"],
-      "source": "exported from the di.iiii rig builder's equipment page (scripts/rigbuild) on aylmo, 2026-09-28 (generator inferred from the folder's rigequip-* screenshots, not recorded in the file); permission-request.md is a draft letter written by Claude for the owner, never sent",
+      "source": "exported from the di.iiii rig builder's equipment page (scripts/rigbuild) on main-desk, 2026-09-28 (generator inferred from the folder's rigequip-* screenshots, not recorded in the file); permission-request.md is a draft letter written by Claude for the owner, never sent",
       "licence": "the studio's own; private"
     },
     {
@@ -59,7 +59,7 @@
     {
       "id": "photo-handover", "dir": "~/Downloads/moxir-for-emily-2026-10-02", "prefix": "photos-for-emily",
       "include": ["^(README\\.txt|SHA256SUMS\\.txt)$"],
-      "source": "the README and checksum list that came with the hall photographs handed to Emilya, 2026-10-02 (the photographs themselves are in moxir-sources)", "licence": "the owner's photographs; private"
+      "source": "the README and checksum list that came with the hall photographs handed to Sample User B, 2026-10-02 (the photographs themselves are in the show's sources project)", "licence": "the owner's photographs; private"
     },
     {
       "id": "early-hall-docs", "dir": "/mnt/data/backups/di-backups", "prefix": "hall-history",

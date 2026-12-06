@@ -22,7 +22,7 @@
  *    onto a project this copy holds and that is not private here — a private
  *    project is a door that 404s (the PATCH route refuses it, and so do we).
  *    Until the project has arrived the door waits; it is asked again each pass.
- *  - The ADDRESS (the space's slug, /dilijan-camp) is carried as the host chose
+ *  - The ADDRESS (the space's slug, /sample-camp) is carried as the host chose
  *    it, never cleared: a slug equal to the space's id is "none chosen", and a
  *    host with none leaves this copy's alone. It is returned apart from the
  *    patch (`slug`), because a name already taken here answers 409 and must not

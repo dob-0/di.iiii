@@ -7,7 +7,7 @@
 // times over (five scales, weights 1 … 0.2) × strength. A lens or an eye spreads only a
 // few percent of a light into its glow (CIE 146: the veil is a few % of the source's
 // light at a degree off), so 0.6 — three's own default, made for 0..1 colour — washed
-// MOXIR's hall white. Seen on ponyo's RTX 5060 (Known · full, DJ view): 0.01 crisp,
+// Sample Show's hall white. Seen on show-laptop's RTX 5060 (Known · full, DJ view): 0.01 crisp,
 // 0.03 the lamps blooming into the haze as a camera shows them, 0.08 already milky.
 // And NOT a high threshold with a stronger glow (tried: strength 0.3, threshold 20 —
 // the far hall went milky): the beams sit thousands of times above any threshold that

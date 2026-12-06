@@ -54,7 +54,7 @@ const requireLocalRuntime = (req, res, next) => {
 // THE SAME MACHINE, STRICTLY — for the routes that make a class-4 laser emit or change which boxes
 // it drives (laserRoutes.js: arm, frame, alive, config, find; 2026-10-14). requireLocalRuntime reads
 // req.ip, which `trust proxy` (proxyTrust.js, 'loopback') takes from X-Forwarded-For when the hop is
-// on this machine. A front door on this machine (aylmo's Caddy for local.thedi.studio, a tunnel in
+// on this machine. A front door on this machine (main-desk's Caddy for local.thedi.studio, a tunnel in
 // front of it) re-originates every visitor from loopback, so a passcode holder anywhere looked like
 // the person at the laptop. Here a request counts as the same machine only when its TCP peer is
 // loopback AND it carries no forwarding header at all (X-Forwarded-For, Forwarded, X-Real-IP), and

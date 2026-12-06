@@ -15,13 +15,13 @@ import { tierState, heroState } from './MonitorOverview.jsx'
 
 const snapshot = (over = {}) => ({
     generatedAt: new Date().toISOString(),
-    host: 'aylmo',
+    host: 'main-desk',
     configured: true,
     panels: {
         machines: { ok: true, online: 2, total: 3, rows: [
-            { id: '100.1.1.1', name: 'aylmo', os: 'linux', ip: '100.1.1.1', online: true, self: true, lastSeen: null, tx: 2048, rx: 1024 },
-            { id: '100.1.1.2', name: 'r-di', os: 'linux', ip: '100.1.1.2', online: true, lastSeen: null, tx: 0, rx: 0 },
-            { id: '100.1.1.3', name: 'asuz', os: 'linux', ip: '100.1.1.3', online: false, lastSeen: '2026-10-01T00:00:00Z', tx: 0, rx: 0 }
+            { id: '100.1.1.1', name: 'main-desk', os: 'linux', ip: '100.1.1.1', online: true, self: true, lastSeen: null, tx: 2048, rx: 1024 },
+            { id: '100.1.1.2', name: 'test-pi', os: 'linux', ip: '100.1.1.2', online: true, lastSeen: null, tx: 0, rx: 0 },
+            { id: '100.1.1.3', name: 'team-laptop', os: 'linux', ip: '100.1.1.3', online: false, lastSeen: '2026-10-01T00:00:00Z', tx: 0, rx: 0 }
         ] },
         network: { ok: true, up: 1, total: 2, rows: [
             { id: 'https://dev.example', name: 'dev tier', url: 'https://dev.example', status: 200, ms: 120, ok: true },
@@ -29,7 +29,7 @@ const snapshot = (over = {}) => ({
         ] },
         agents: { ok: true, live: 2, busy: 1, total: 9, accounts: ['.claude', '.claude-di'], rows: [
             { account: '.claude', sessionId: 'aaaaaaaa-1', title: 'Build the monitor', status: 'busy', kind: 'interactive', branch: 'feat/monitor', cwd: '/w', model: 'm', lastActivity: new Date().toISOString() },
-            { account: '.claude-di', sessionId: 'bbbbbbbb-2', title: 'Platina lights', status: 'idle', kind: 'interactive', branch: null, cwd: '/w2', model: 'm', lastActivity: new Date().toISOString() }
+            { account: '.claude-di', sessionId: 'bbbbbbbb-2', title: 'Venue B lights', status: 'idle', kind: 'interactive', branch: null, cwd: '/w2', model: 'm', lastActivity: new Date().toISOString() }
         ] },
         services: { ok: true, running: 3, failed: 1, rows: [
             { unit: 'di-server.service', active: 'active', sub: 'running', description: 'di server' },
@@ -40,8 +40,8 @@ const snapshot = (over = {}) => ({
             { id: 'osc', title: 'OSC', state: 'ok', detail: '1 listener' }
         ] },
         presence: { ok: true, people: 3, places: 1, rows: [
-            { id: 'space:platina', kind: 'space', target: 'platina', people: [
-                { name: 'Emilya', since: new Date().toISOString() }, { name: 'Kiara', since: null }, { name: 'guest', since: null }
+            { id: 'space:venue-b', kind: 'space', target: 'venue-b', people: [
+                { name: 'Sample User B', since: new Date().toISOString() }, { name: 'Sample User K', since: null }, { name: 'guest', since: null }
             ] }
         ] },
         pullRequests: { ok: false, error: 'gh not installed', rows: [] },
@@ -55,17 +55,17 @@ const snapshot = (over = {}) => ({
 const contract = (over = {}) => ({
     ...snapshot(),
     reports: [
-        { host: 'r-di', reportedAt: new Date().toISOString(), stale: false, panels: { agents: { live: 2 } } },
-        { host: 'asuz', reportedAt: '2026-11-15T00:00:00Z', stale: true, panels: {} }
+        { host: 'test-pi', reportedAt: new Date().toISOString(), stale: false, panels: { agents: { live: 2 } } },
+        { host: 'team-laptop', reportedAt: '2026-11-15T00:00:00Z', stale: true, panels: {} }
     ],
     tiers: { ok: true, rows: [
         { id: 'prod', url: 'https://diiii.xyz', status: 'ok', ms: 90, commit: 'aaaaaaa1111', builtAt: '2026-11-10T00:00:00Z', behindDev: 12 },
         { id: 'dev', source: 'self', url: 'https://dev.diiii.xyz', status: 'ok', ms: 120, commit: 'bbbbbbb2222', builtAt: new Date().toISOString(), behindDev: 0 },
-        { id: 'local:aylmo', url: 'http://diiii.localhost', status: 'ok', ms: 8, commit: 'ccccccc3333', builtAt: new Date().toISOString(), behindDev: 0 },
-        { id: 'local:r-di', url: 'http://r-di', status: 'ok', ms: 30, commit: 'bbbbbbb2222', builtAt: new Date().toISOString(), behindDev: 0 }
+        { id: 'local:main-desk', url: 'http://diiii.localhost', status: 'ok', ms: 8, commit: 'ccccccc3333', builtAt: new Date().toISOString(), behindDev: 0 },
+        { id: 'local:test-pi', url: 'http://test-pi', status: 'ok', ms: 30, commit: 'bbbbbbb2222', builtAt: new Date().toISOString(), behindDev: 0 }
     ] },
     spaces: { ok: true, rows: [
-        { tier: 'dev', slug: 'platina', visibility: 'private' }, { tier: 'dev', slug: 'docs', visibility: 'public' }, { tier: 'prod', slug: 'docs', visibility: 'public' }
+        { tier: 'dev', slug: 'venue-b', visibility: 'private' }, { tier: 'dev', slug: 'docs', visibility: 'public' }, { tier: 'prod', slug: 'docs', visibility: 'public' }
     ] },
     asks: { ok: true, rows: [
         { id: 'N1', state: 'open', touched: '2026-11-15T10:00:00Z', text: 'older ask', source: 'ledger' },
@@ -73,18 +73,18 @@ const contract = (over = {}) => ({
     ] },
     map: {
         nodes: [
-            { id: 'machine:aylmo', kind: 'machine', label: 'aylmo', state: 'ok' },
-            { id: 'machine:asuz', kind: 'machine', label: 'asuz', state: 'off' },
+            { id: 'machine:main-desk', kind: 'machine', label: 'main-desk', state: 'ok' },
+            { id: 'machine:team-laptop', kind: 'machine', label: 'team-laptop', state: 'off' },
             { id: 'tier:dev', kind: 'tier', label: 'dev', state: 'ok' },
-            { id: 'space:platina', kind: 'space', label: 'platina', state: 'warn' },
+            { id: 'space:venue-b', kind: 'space', label: 'venue-b', state: 'warn' },
             { id: 'show:muth', kind: 'show', label: 'MUTH', state: 'ok' },
             { id: 'agent:a1', kind: 'agent', label: 'Build the monitor', state: 'ok' }
         ],
         edges: [
-            { from: 'machine:aylmo', to: 'tier:dev', kind: 'runs' },
-            { from: 'tier:dev', to: 'space:platina', kind: 'holds' },
-            { from: 'space:platina', to: 'show:muth', kind: 'holds' },
-            { from: 'agent:a1', to: 'machine:aylmo', kind: 'works-on' }
+            { from: 'machine:main-desk', to: 'tier:dev', kind: 'runs' },
+            { from: 'tier:dev', to: 'space:venue-b', kind: 'holds' },
+            { from: 'space:venue-b', to: 'show:muth', kind: 'holds' },
+            { from: 'agent:a1', to: 'machine:main-desk', kind: 'works-on' }
         ]
     },
     ...over
@@ -155,7 +155,7 @@ describe('MonitorSection', () => {
         render(<MonitorSection />)
         await waitFor(() => expect(screen.getByText('2/3')).toBeTruthy())
         expect(screen.getByText('Build the monitor')).toBeTruthy()
-        expect(screen.getByText('Platina lights')).toBeTruthy()
+        expect(screen.getByText('Venue B lights')).toBeTruthy()
         expect(screen.getByText(/gh not installed/)).toBeTruthy()
         expect(screen.getByText(/N1 fix lights/)).toBeTruthy()
         // failed services sort first
@@ -164,24 +164,24 @@ describe('MonitorSection', () => {
     })
 
     it('the Shared tab shows the dev picture; the other tabs say they are this machine', async () => {
-        const data = contract({ host: 'studio-mac', shared: { state: 'ok', at: new Date().toISOString(), data: {
-            machines: [{ host: 'aylmo', reportedAt: new Date().toISOString(), stale: false, commit: 'abcdef1234' }],
-            pullRequests: { ok: true, from: 'aylmo', rows: [{ number: 5, title: 'Shared PR', draft: false }] },
+        const data = contract({ host: 'studio-laptop', shared: { state: 'ok', at: new Date().toISOString(), data: {
+            machines: [{ host: 'main-desk', reportedAt: new Date().toISOString(), stale: false, commit: 'abcdef1234' }],
+            pullRequests: { ok: true, from: 'main-desk', rows: [{ number: 5, title: 'Shared PR', draft: false }] },
             spaces: { ok: true, rows: [] }, asks: { ok: true, rows: [] }, shows: [], tasks: []
         } } })
         getMonitor.mockResolvedValue(data)
         render(<MonitorSection />)
         await waitFor(() => screen.getByLabelText('Tiers overview'))
-        expect(document.querySelector('[data-this-machine]').textContent).toContain('This machine: studio-mac')
+        expect(document.querySelector('[data-this-machine]').textContent).toContain('This machine: studio-laptop')
         fireEvent.click(document.querySelector('[data-monitor-tab="shared"]'))
         expect(document.querySelector('[data-shared-pr="5"]').textContent).toContain('Shared PR')
-        expect(document.querySelector('[data-shared-machine="aylmo"]')).toBeTruthy()
+        expect(document.querySelector('[data-shared-machine="main-desk"]')).toBeTruthy()
         expect(document.querySelector('[data-this-machine]')).toBeNull()
     })
 
     it('a chat opens the one drawer with every field, a link to its machine, the raw record, and the link keeps it', async () => {
         const data = contract({ chats: { ok: true, state: 'live', counts: { ask: 1, working: 0, idle: 0, total: 1 }, heardSecondsAgo: 3, rows: [
-            { id: 'chat-1', title: 'Cinema job', group: 'ask', status: 'idle', says: 'waiting', asks: ['plug it in', 'and this'], idleMinutes: 4, failed: false, host: 'aylmo' }
+            { id: 'chat-1', title: 'Cinema job', group: 'ask', status: 'idle', says: 'waiting', asks: ['plug it in', 'and this'], idleMinutes: 4, failed: false, host: 'main-desk' }
         ] } })
         getMonitor.mockResolvedValue(data)
         render(<MonitorSection />)
@@ -206,7 +206,7 @@ describe('MonitorSection', () => {
 
     it('the filter reaches chats and counts what matches', async () => {
         getMonitor.mockResolvedValue(contract({ chats: { ok: true, state: 'live', counts: { ask: 0, working: 0, idle: 2, total: 2 }, heardSecondsAgo: 3, rows: [
-            { id: 'a', title: 'Alpha', group: 'idle', status: 'idle', says: '', asks: [], idleMinutes: 4, failed: false, host: 'aylmo' },
+            { id: 'a', title: 'Alpha', group: 'idle', status: 'idle', says: '', asks: [], idleMinutes: 4, failed: false, host: 'main-desk' },
             { id: 'b', title: 'Beta', group: 'idle', status: 'idle', says: '', asks: [], idleMinutes: 9, failed: false, host: 'studio' }
         ] } }))
         render(<MonitorSection />)
@@ -238,9 +238,9 @@ describe('MonitorSection', () => {
         getMonitor.mockResolvedValue(snapshot())
         render(<MonitorSection />)
         await waitFor(() => screen.getByText('Build the monitor'))
-        fireEvent.change(screen.getByLabelText('Filter every panel'), { target: { value: 'platina' } })
+        fireEvent.change(screen.getByLabelText('Filter every panel'), { target: { value: 'venue' } })
         expect(screen.queryByText('Build the monitor')).toBeNull()
-        fireEvent.click(screen.getByText('Platina lights'))
+        fireEvent.click(screen.getByText('Venue B lights'))
         expect(screen.getByText('Account')).toBeTruthy()
         expect(screen.getByText('/w2')).toBeTruthy()
     })
@@ -317,7 +317,7 @@ describe('MonitorSection', () => {
     it('a credits list lent by another machine says whose it is and how old; the tile and rows read as an own list', async () => {
         const at = Date.parse('2026-01-01T12:00:00Z')
         const snap = snapshot()
-        snap.panels.credits = { ok: true, configured: 1, ready: 1, total: 2, at, from: 'aylmo', reportedAt: new Date(at - 20 * 1000).toISOString(), rows: [
+        snap.panels.credits = { ok: true, configured: 1, ready: 1, total: 2, at, from: 'main-desk', reportedAt: new Date(at - 20 * 1000).toISOString(), rows: [
             { id: '0:plan:dob', name: 'plan:dob', available: true, meter: '7d 62%', have: 'login', why: '' },
             { id: '1:api:studio', name: 'api:studio', available: false, meter: 'n/a', have: 'key', why: 'SPENT: credit balance is too low' }
         ] }
@@ -325,7 +325,7 @@ describe('MonitorSection', () => {
         const first = render(<MonitorSection />)
         await waitFor(() => screen.getByText('Build the monitor'))
         const note = document.querySelector('[data-credits="from"]')
-        expect(note.textContent).toBe('From aylmo, reported 20s ago: this machine has no credits list of its own.')
+        expect(note.textContent).toBe('From main-desk, reported 20s ago: this machine has no credits list of its own.')
         expect(note.className).toBe('monitor-note')
         expect(screen.getByText('Credits ready').parentElement.textContent).toMatch(/1\/2/)
         expect(document.querySelector('[data-monitor-id="cr:1:api:studio"]').textContent).toMatch(/not ready/)
@@ -333,11 +333,11 @@ describe('MonitorSection', () => {
         first.unmount()
 
         const undated = snapshot()
-        undated.panels.credits = { ok: true, configured: 1, ready: 1, total: 1, from: 'aylmo', reportedAt: null, rows: [{ id: '0:plan:dob', name: 'plan:dob', available: true, meter: '', have: '', why: '' }] }
+        undated.panels.credits = { ok: true, configured: 1, ready: 1, total: 1, from: 'main-desk', reportedAt: null, rows: [{ id: '0:plan:dob', name: 'plan:dob', available: true, meter: '', have: '', why: '' }] }
         getMonitor.mockResolvedValue(undated)
         render(<MonitorSection />)
         await waitFor(() => screen.getByText('Build the monitor'))
-        expect(document.querySelector('[data-credits="from"]').textContent).toBe('From aylmo: this machine has no credits list of its own.')
+        expect(document.querySelector('[data-credits="from"]').textContent).toBe('From main-desk: this machine has no credits list of its own.')
     })
 
     // Agents are the owner's: the list holds every machine's agents, each group says where it runs, and a machine whose agents are not in it says why (on the server's clock).
@@ -346,31 +346,31 @@ describe('MonitorSection', () => {
         const row = (id, title, machine, status = 'idle') => ({ account: '.claude', machine, sessionId: id, title, status, kind: 'interactive', branch: null, cwd: '/w', model: 'm', lastActivity: new Date(at - 60 * 1000).toISOString() })
         const snap = contract()
         snap.panels.agents = { ok: true, at, live: 3, busy: 2, total: 20, accounts: ['.claude'], rows: [
-            row('aaaaaaaa-1', 'Build the monitor', 'aylmo', 'busy'), row('bbbbbbbb-2', 'Platina lights', 'aylmo'), row('cccccccc-3', 'Studio chat', 'studio-mac', 'busy')
+            row('aaaaaaaa-1', 'Build the monitor', 'main-desk', 'busy'), row('bbbbbbbb-2', 'Venue B lights', 'main-desk'), row('cccccccc-3', 'Studio chat', 'studio-laptop', 'busy')
         ], machines: [
-            { host: 'aylmo', state: 'ok', live: 2, self: true },
+            { host: 'main-desk', state: 'ok', live: 2, self: true },
             { host: 'bad-pc', state: 'failed', error: 'no Claude homes found' },
-            { host: 'di-server', state: 'stale', reportedAt: new Date(at - 5 * 60 * 1000).toISOString() },
+            { host: 'studio-server', state: 'stale', reportedAt: new Date(at - 5 * 60 * 1000).toISOString() },
             { host: 'new-pc', state: 'stale', reportedAt: null },
             { host: 'old-pc', state: 'none' },
-            { host: 'r-di', state: 'ok', live: 0, shown: 0 },
-            { host: 'studio-mac', state: 'ok', live: 60, shown: 50, capped: true }
+            { host: 'test-pi', state: 'ok', live: 0, shown: 0 },
+            { host: 'studio-laptop', state: 'ok', live: 60, shown: 50, capped: true }
         ] }
         getMonitor.mockResolvedValue(snap)
         render(<MonitorSection />)
         await waitFor(() => screen.getByLabelText('Tiers overview'))
         const panel = document.querySelector('[data-panel="agents"]')
-        // 7 machines in the account, 3 of them (aylmo, r-di and the cut studio-mac) have their agents in the list
+        // 7 machines in the account, 3 of them (main-desk, test-pi and the cut studio-laptop) have their agents in the list
         expect(panel.textContent).toMatch(/3 live of 20 sessions · 3 of 7 machines · accounts: \.claude/)
-        expect([...panel.querySelectorAll('.monitor-group-title')].map((n) => n.firstChild.textContent.trim())).toEqual(['aylmo / .claude', 'studio-mac / .claude'])
+        expect([...panel.querySelectorAll('.monitor-group-title')].map((n) => n.firstChild.textContent.trim())).toEqual(['main-desk / .claude', 'studio-laptop / .claude'])
         const notes = (kind) => [...panel.querySelectorAll(`[data-agents="${kind}"]`)]
         expect(notes('stale').map((n) => n.textContent)).toEqual([
-            'di-server: last report 5m ago, so its agents are not in this list.',
+            'studio-server: last report 5m ago, so its agents are not in this list.',
             'new-pc: no recent report, so its agents are not in this list.'
         ])
         expect(notes('none').map((n) => n.textContent)).toEqual(['old-pc: its report has no agents list.'])
         expect(notes('failed').map((n) => n.textContent)).toEqual(['bad-pc: its agents list could not be read (no Claude homes found).'])
-        expect(notes('cut').map((n) => n.textContent)).toEqual(['studio-mac: 50 of 60 agents shown.'])
+        expect(notes('cut').map((n) => n.textContent)).toEqual(['studio-laptop: 50 of 60 agents shown.'])
         // only a machine that could not be read is red; a stale or cut one is a plain note
         expect(notes('failed')[0].className).toBe('monitor-note is-down')
         expect([...notes('stale'), ...notes('none'), ...notes('cut')].map((n) => n.className)).toEqual(['monitor-note', 'monitor-note', 'monitor-note', 'monitor-note'])
@@ -378,18 +378,18 @@ describe('MonitorSection', () => {
         expect(panel.querySelectorAll('[data-agents]').length).toBe(5)
         // the tile dots and the lanes name the machine too
         expect([...document.querySelectorAll('[data-count-id="agents"] .monitor-dot')].map((d) => d.getAttribute('title'))).toEqual([
-            'Build the monitor · aylmo: busy', 'Platina lights · aylmo: idle', 'Studio chat · studio-mac: busy'
+            'Build the monitor · main-desk: busy', 'Venue B lights · main-desk: idle', 'Studio chat · studio-laptop: busy'
         ])
         expect(document.querySelector('[data-count-id="agents"]').textContent).toMatch(/Agents live · 2 busy/)
         fireEvent.click(document.querySelector('[data-monitor-tab="workspace"]'))
-        expect(document.querySelector('[data-lane-id="cccccccc-3"]').textContent).toMatch(/busy · studio-mac/)
-        expect(document.querySelector('[data-lane-id="aaaaaaaa-1"]').textContent).toMatch(/busy · aylmo/)
+        expect(document.querySelector('[data-lane-id="cccccccc-3"]').textContent).toMatch(/busy · studio-laptop/)
+        expect(document.querySelector('[data-lane-id="aaaaaaaa-1"]').textContent).toMatch(/busy · main-desk/)
     })
 
     it('the subtitle counts every machine when all are in the list, "K of N" when some are not', async () => {
         const snap = contract()
         snap.panels.agents = { ...snap.panels.agents, machines: [
-            { host: 'aylmo', state: 'ok', live: 2, self: true }, { host: 'r-di', state: 'ok', live: 0, shown: 0 }, { host: 'studio-mac', state: 'ok', live: 60, shown: 50, capped: true }
+            { host: 'main-desk', state: 'ok', live: 2, self: true }, { host: 'test-pi', state: 'ok', live: 0, shown: 0 }, { host: 'studio-laptop', state: 'ok', live: 60, shown: 50, capped: true }
         ] }
         getMonitor.mockResolvedValue(snap)
         const { unmount } = render(<MonitorSection />)
@@ -398,7 +398,7 @@ describe('MonitorSection', () => {
         expect(document.querySelector('[data-panel="agents"]').textContent).toMatch(/2 live of 9 sessions · 3 machines · accounts: /)
         unmount()
         const part = contract()
-        part.panels.agents = { ...part.panels.agents, machines: [{ host: 'aylmo', state: 'ok', live: 2, self: true }, { host: 'di-server', state: 'stale', reportedAt: null }] }
+        part.panels.agents = { ...part.panels.agents, machines: [{ host: 'main-desk', state: 'ok', live: 2, self: true }, { host: 'studio-server', state: 'stale', reportedAt: null }] }
         getMonitor.mockResolvedValue(part)
         render(<MonitorSection />)
         await waitFor(() => screen.getByLabelText('Tiers overview'))
@@ -408,7 +408,7 @@ describe('MonitorSection', () => {
     // the row's flash looks the agent up by its row id (`a:<session id>`): a signature that names the machine would never match it
     it('flashes an agent row that names its machine', async () => {
         vi.useFakeTimers({ shouldAdvanceTime: true })
-        const named = () => { const s = snapshot(); s.panels.agents.rows.forEach((r) => { r.machine = 'studio-mac' }); return s }
+        const named = () => { const s = snapshot(); s.panels.agents.rows.forEach((r) => { r.machine = 'studio-laptop' }); return s }
         getMonitor.mockResolvedValueOnce(named())
         render(<MonitorSection />)
         await waitFor(() => screen.getByText('Build the monitor'))
@@ -424,10 +424,10 @@ describe('MonitorSection', () => {
     it('this machine\'s own agents list that cannot be read is named like any other machine\'s, and the other machines\' agents are still listed', async () => {
         const snap = contract()
         snap.panels.agents = { ok: true, at: 1, live: 1, busy: 1, total: 12, accounts: ['.claude-di'], remotes: [], rows: [
-            { account: '.claude-di', machine: 'studio-mac', sessionId: 'cccccccc-3', title: 'Studio chat', status: 'busy', kind: 'interactive', branch: null, cwd: '/w', model: 'm', lastActivity: null }
+            { account: '.claude-di', machine: 'studio-laptop', sessionId: 'cccccccc-3', title: 'Studio chat', status: 'busy', kind: 'interactive', branch: null, cwd: '/w', model: 'm', lastActivity: null }
         ], machines: [
-            { host: 'aylmo', state: 'failed', error: 'timed out after 9000 ms', self: true },
-            { host: 'studio-mac', state: 'ok', live: 1, shown: 1 }
+            { host: 'main-desk', state: 'failed', error: 'timed out after 9000 ms', self: true },
+            { host: 'studio-laptop', state: 'ok', live: 1, shown: 1 }
         ] }
         getMonitor.mockResolvedValue(snap)
         render(<MonitorSection />)
@@ -435,14 +435,14 @@ describe('MonitorSection', () => {
         const panel = document.querySelector('[data-panel="agents"]')
         expect(panel.textContent).toMatch(/1 live of 12 sessions · 1 of 2 machines · accounts: \.claude-di/)
         expect([...panel.querySelectorAll('[data-agents]')].map((n) => [n.getAttribute('data-agents'), n.textContent, n.className])).toEqual([
-            ['failed', 'aylmo: its agents list could not be read (timed out after 9000 ms).', 'monitor-note is-down']
+            ['failed', 'main-desk: its agents list could not be read (timed out after 9000 ms).', 'monitor-note is-down']
         ])
-        expect([...panel.querySelectorAll('.monitor-group-title')].map((n) => n.firstChild.textContent.trim())).toEqual(['studio-mac / .claude-di'])
+        expect([...panel.querySelectorAll('.monitor-group-title')].map((n) => n.firstChild.textContent.trim())).toEqual(['studio-laptop / .claude-di'])
     })
 
     it('with one machine only there is no machines count and no note', async () => {
         const snap = contract()
-        snap.panels.agents = { ...snap.panels.agents, machines: [{ host: 'aylmo', state: 'ok', live: 2, self: true }] }
+        snap.panels.agents = { ...snap.panels.agents, machines: [{ host: 'main-desk', state: 'ok', live: 2, self: true }] }
         getMonitor.mockResolvedValue(snap)
         render(<MonitorSection />)
         await waitFor(() => screen.getByLabelText('Tiers overview'))
@@ -490,7 +490,7 @@ describe('MonitorSection', () => {
 
     it('two machines with the same host name both show and select on their own', async () => {
         const snap = snapshot()
-        snap.panels.machines.rows.push({ id: '100.1.1.9', name: 'r-di', os: 'windows', ip: '100.1.1.9', online: false, lastSeen: null, tx: 0, rx: 0 })
+        snap.panels.machines.rows.push({ id: '100.1.1.9', name: 'test-pi', os: 'windows', ip: '100.1.1.9', online: false, lastSeen: null, tx: 0, rx: 0 })
         getMonitor.mockResolvedValue(snap)
         const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
         render(<MonitorSection />)
@@ -512,9 +512,9 @@ describe('MonitorSection', () => {
         expect(screen.getByText('People now · 1 place')).toBeTruthy()
         expect(screen.getByText('3')).toBeTruthy()
         expect(screen.getByText(/0\/6 cubes connected/)).toBeTruthy()
-        fireEvent.click(screen.getByText('space platina'))
-        expect(screen.getByText('Emilya')).toBeTruthy()
-        expect(screen.getByText('Kiara')).toBeTruthy()
+        fireEvent.click(screen.getByText('space venue-b'))
+        expect(screen.getByText('Sample User B')).toBeTruthy()
+        expect(screen.getByText('Sample User K')).toBeTruthy()
     })
 
     it('says plainly when the server refuses (not local, not admin)', async () => {
@@ -566,8 +566,8 @@ describe('MonitorSection overview, map, workspace and live', () => {
         const tone = (id) => document.querySelector(`[data-tier-id="${id}"]`).getAttribute('data-tier-tone')
         expect(tone('prod')).toBe('warning') // 12 behind dev
         expect(tone('dev')).toBe('success')
-        expect(tone('local:aylmo')).toBe('warning') // not on dev's commit
-        expect(tone('local:r-di')).toBe('success')
+        expect(tone('local:main-desk')).toBe('warning') // not on dev's commit
+        expect(tone('local:test-pi')).toBe('success')
         expect(screen.getByText('12 behind dev')).toBeTruthy()
         expect(screen.getByText('bbbbbbb', { selector: '[data-tier-id="dev"] *' })).toBeTruthy()
         expect(document.querySelector('[data-tier-id="dev"]').textContent).toMatch(/2 spaces/)
@@ -593,8 +593,8 @@ describe('MonitorSection overview, map, workspace and live', () => {
         expect(document.querySelector('[data-monitor-map="graph"]')).toBeTruthy()
         expect(document.querySelectorAll('[data-map-node]').length).toBe(6)
         expect(document.querySelectorAll('.monitor-edge').length).toBe(4)
-        fireEvent.click(document.querySelector('[data-map-node="space:platina"]'))
-        expect(document.querySelector('.monitor-drawer-title').textContent).toBe('platina')
+        fireEvent.click(document.querySelector('[data-map-node="space:venue-b"]'))
+        expect(document.querySelector('.monitor-drawer-title').textContent).toBe('venue-b')
         expect(within(document.querySelector('.monitor-drawer')).getAllByText('warn').length).toBeGreaterThan(0)
         expect(within(document.querySelector('.monitor-inspector')).getByText('MUTH')).toBeTruthy() // its neighbour, from the edges
     })
@@ -607,8 +607,8 @@ describe('MonitorSection overview, map, workspace and live', () => {
         fireEvent.click(document.querySelector('[data-monitor-tab="map"]'))
         expect(document.querySelector('[data-monitor-map="list"]')).toBeTruthy()
         expect(document.querySelector('svg')).toBeNull()
-        fireEvent.click(document.querySelector('[data-map-node="machine:asuz"]'))
-        expect(document.querySelector('.monitor-drawer-title').textContent).toBe('asuz')
+        fireEvent.click(document.querySelector('[data-map-node="machine:team-laptop"]'))
+        expect(document.querySelector('.monitor-drawer-title').textContent).toBe('team-laptop')
     })
 
     it('workspace lists asks newest first, lanes and reports', async () => {
@@ -620,7 +620,7 @@ describe('MonitorSection overview, map, workspace and live', () => {
         expect(ids).toEqual(['N2', 'N1'])
         const lanes = [...document.querySelectorAll('[data-lane-id]')].map((n) => n.getAttribute('data-lane-id'))
         expect(lanes[0]).toBe('aaaaaaaa-1') // busy first
-        expect(document.querySelector('[data-report-host="asuz"]').textContent).toMatch(/stale/)
+        expect(document.querySelector('[data-report-host="team-laptop"]').textContent).toMatch(/stale/)
     })
 
     it('the Work tab lists the open pull requests, read-only', async () => {
@@ -856,8 +856,8 @@ describe('tierState', () => {
     })
 
     it('never says "with dev" for a tier whose commit is unknown', () => {
-        expect(tierState({ id: 'local:studio-mac', status: 200, commit: null, behindDev: null }, 'abc')).toEqual({ tone: 'warning', note: 'commit unknown', quiet: true })
-        expect(tierState({ id: 'local:aylmo', status: 200, commit: 'abc', behindDev: 0 }, 'abc').note).toBe('with dev')
+        expect(tierState({ id: 'local:studio-laptop', status: 200, commit: null, behindDev: null }, 'abc')).toEqual({ tone: 'warning', note: 'commit unknown', quiet: true })
+        expect(tierState({ id: 'local:main-desk', status: 200, commit: 'abc', behindDev: 0 }, 'abc').note).toBe('with dev')
         expect(tierState({ id: 'dev', status: 200, commit: 'abc', behindDev: 0 }, 'abc').note).toBe('the reference')
     })
 })
@@ -929,7 +929,7 @@ describe('MonitorSection look: full screen, status line, tiles, feed, drawer, ke
 
     it('All well when tiers agree and nothing failed', async () => {
         const calm = contract()
-        calm.tiers.rows = calm.tiers.rows.filter((r) => r.id !== 'prod' && r.id !== 'local:aylmo')
+        calm.tiers.rows = calm.tiers.rows.filter((r) => r.id !== 'prod' && r.id !== 'local:main-desk')
         calm.panels.services.failed = 0
         await open(calm)
         expect(document.querySelector('.monitor-hero-text').textContent).toBe('All well')
@@ -990,8 +990,8 @@ describe('MonitorSection look: full screen, status line, tiles, feed, drawer, ke
     it('reports show a freshness bar', async () => {
         await open()
         fireEvent.click(document.querySelector('[data-monitor-tab="workspace"]'))
-        expect(document.querySelector('[data-report-host="r-di"] .monitor-fresh i').style.width).not.toBe('0%')
-        expect(document.querySelector('[data-report-host="asuz"] .monitor-fresh i').style.width).toBe('0%')
+        expect(document.querySelector('[data-report-host="test-pi"] .monitor-fresh i').style.width).not.toBe('0%')
+        expect(document.querySelector('[data-report-host="team-laptop"] .monitor-fresh i').style.width).toBe('0%')
     })
 })
 
@@ -1010,7 +1010,7 @@ describe('heroState', () => {
         const snap = { tiers: { rows: [
             { id: 'dev', status: 'ok', commit: 'b' },
             { id: 'prod', status: 'ok', commit: 'a', behindDev: 12 },
-            { id: 'local:studio-mac', status: 200, commit: null, behindDev: null }
+            { id: 'local:studio-laptop', status: 200, commit: null, behindDev: null }
         ] }, panels: {} }
         const state = heroState(snap)
         expect(state.headline).toBe('1 thing needs you: prod is 12 behind dev')
@@ -1024,7 +1024,7 @@ describe('heroState', () => {
 
 describe('feedsSubtitle: whose tasks and shows the box holds', () => {
     it('names the machines rows were lent from, else the local feed file', () => {
-        expect(feedsSubtitle({ tasks: { lentFrom: ['aylmo'] }, shows: { lentFrom: ['aylmo', 'r-di'] } })).toBe("This machine's feeds and your account's from aylmo, r-di")
+        expect(feedsSubtitle({ tasks: { lentFrom: ['main-desk'] }, shows: { lentFrom: ['main-desk', 'test-pi'] } })).toBe("This machine's feeds and your account's from main-desk, test-pi")
         expect(feedsSubtitle({ tasks: { rows: [] } })).toBe('Your feeds from ~/.di/monitor.json')
         expect(feedsSubtitle(undefined)).toBe('Your feeds from ~/.di/monitor.json')
     })
@@ -1032,7 +1032,7 @@ describe('feedsSubtitle: whose tasks and shows the box holds', () => {
 
 describe('machinesSubtitle', () => {
     it('names the other machines when the list holds theirs, else keeps the text', () => {
-        expect(machinesSubtitle({ lentFrom: ['aylmo', 'r-di'] }, 'Tiers')).toBe('Tiers · this machine and aylmo, r-di')
+        expect(machinesSubtitle({ lentFrom: ['main-desk', 'test-pi'] }, 'Tiers')).toBe('Tiers · this machine and main-desk, test-pi')
         expect(machinesSubtitle({ rows: [] }, 'Tiers')).toBe('Tiers')
         expect(machinesSubtitle(undefined, 'Tiers')).toBe('Tiers')
     })

@@ -32,6 +32,8 @@ vi.mock('../services/projectSyncService.js', () => ({
 vi.mock('../services/projectsApi.js', () => ({
     getProjectDocument: (...args) => getProjectDocumentMock(...args),
     listProjectOps: (...args) => listProjectOpsMock(...args),
+    // a code page keeping a value (components/codePageStoreBridge.js); these cases never write
+    submitProjectOps: vi.fn(async () => ({ newVersion: 1 })),
     buildProjectEventsUrl: (...args) => buildProjectEventsUrlMock(...args),
     // The viewer asks how many things are on show in this space, to decide
     // whether there is a rest of the space worth offering a way to. One room
@@ -104,13 +106,13 @@ describe('PublicProjectViewer', () => {
     it('opens the plain project view, not an empty 3D room, for a project with no scene and no code', async () => {
         getProjectDocumentMock.mockResolvedValue({
             version: 1,
-            document: { projectMeta: { id: 'cinema', title: 'Cinema House' }, entities: [] }
+            document: { projectMeta: { id: 'cinema', title: 'Sample Hall' }, entities: [] }
         })
         listProjectOpsMock.mockResolvedValue({ ops: [], latestVersion: 1 })
 
-        render(<PublicProjectViewer spaceId="cinema-house" projectId="cinema" spaceLabel="Cinema House" />)
+        render(<PublicProjectViewer spaceId="sample-hall" projectId="cinema" spaceLabel="Sample Hall" />)
 
-        expect(await screen.findByTestId('project-plain-view')).toHaveTextContent('Cinema House')
+        expect(await screen.findByTestId('project-plain-view')).toHaveTextContent('Sample Hall')
         expect(screen.queryByText(/viewer-scene/)).toBeNull()
     })
 
@@ -123,7 +125,7 @@ describe('PublicProjectViewer', () => {
             })
             listProjectOpsMock.mockResolvedValue({ ops: [], latestVersion: 1 })
 
-            render(<PublicProjectViewer spaceId="cinema-house" projectId="only" spaceLabel="Cinema House" />)
+            render(<PublicProjectViewer spaceId="sample-hall" projectId="only" spaceLabel="Sample Hall" />)
 
             expect(await screen.findByTestId('project-plain-view')).toBeInTheDocument()
             const choices = screen.getByTestId('project-choices')
@@ -223,7 +225,7 @@ describe('PublicProjectViewer', () => {
         expect(screen.queryByText(/^viewer-scene:/)).toBeNull()
     })
 
-    // One name per space (owner, 2026-09-14). /dilijan announced itself as
+    // One name per space (owner, 2026-09-14). /camp announced itself as
     // "Welcome", /network as "who makes di.iiii", /br-id-ge as "the landing —
     // the door": the door project's title, in the heading a screen reader and a
     // crawler read and in the page frame's accessible name, while the tab, the
@@ -930,7 +932,7 @@ describe('PublicProjectViewer', () => {
             getProjectDocumentMock.mockResolvedValue(graphDocument)
             listProjectOpsMock.mockResolvedValue({ ops: [], latestVersion: 1 })
 
-            render(<PublicProjectViewer spaceId="dilijan" projectId="live-project" spaceLabel="Dilijan" />)
+            render(<PublicProjectViewer spaceId="camp" projectId="live-project" spaceLabel="Camp" />)
 
             expect(await screen.findByText('viewer-graph')).toBeInTheDocument()
             expect(screen.queryByText(/^viewer-scene:/)).toBeNull()
@@ -950,7 +952,7 @@ describe('PublicProjectViewer', () => {
             getProjectDocumentMock.mockResolvedValue(graphDocument)
             listProjectOpsMock.mockResolvedValue({ ops: [], latestVersion: 1 })
 
-            render(<PublicProjectViewer spaceId="dilijan" projectId="live-project" spaceLabel="Dilijan" />)
+            render(<PublicProjectViewer spaceId="camp" projectId="live-project" spaceLabel="Camp" />)
 
             // the visitor IS looking at work — that is what makes the swap a loss
             expect(await screen.findByText('viewer-graph')).toBeInTheDocument()
@@ -976,7 +978,7 @@ describe('PublicProjectViewer', () => {
             })
             listProjectOpsMock.mockResolvedValue({ ops: [], latestVersion: 1 })
 
-            render(<PublicProjectViewer spaceId="dilijan" projectId="live-project" spaceLabel="Dilijan" />)
+            render(<PublicProjectViewer spaceId="camp" projectId="live-project" spaceLabel="Camp" />)
 
             // orbit still shows the renderer that can hold both lanes
             expect(await screen.findByText('viewer-graph')).toBeInTheDocument()
@@ -1002,7 +1004,7 @@ describe('PublicProjectViewer', () => {
             })
             listProjectOpsMock.mockResolvedValue({ ops: [], latestVersion: 1 })
 
-            render(<PublicProjectViewer spaceId="dilijan" projectId="live-project" spaceLabel="Dilijan" />)
+            render(<PublicProjectViewer spaceId="camp" projectId="live-project" spaceLabel="Camp" />)
 
             expect(await screen.findByText('viewer-graph')).toBeInTheDocument()
             expect(screen.queryByRole('button', { name: /Walk \/ Fly/i })).toBeNull()
@@ -1087,7 +1089,7 @@ describe('PublicProjectViewer', () => {
         }))
         listProjectOpsMock.mockResolvedValue({ ops: [], latestVersion: 7 })
 
-        render(<PublicProjectViewer spaceId="dilijan" projectId="the-yard" spaceLabel="dilijan" />)
+        render(<PublicProjectViewer spaceId="camp" projectId="the-yard" spaceLabel="camp" />)
 
         await waitFor(() => {
             expect(syncState.connectArgs?.onReady).toEqual(expect.any(Function))
@@ -1141,7 +1143,7 @@ describe('PublicProjectViewer', () => {
         getProjectDocumentMock.mockRejectedValue(new Error('offline'))
         listProjectOpsMock.mockResolvedValue({ ops: [], latestVersion: 7 })
 
-        render(<PublicProjectViewer spaceId="dilijan" projectId="the-yard" spaceLabel="dilijan" />)
+        render(<PublicProjectViewer spaceId="camp" projectId="the-yard" spaceLabel="camp" />)
 
         await waitFor(() => {
             expect(syncState.connectArgs?.onReady).toEqual(expect.any(Function))
@@ -1181,7 +1183,7 @@ describe('arrive walking', () => {
         })
         listProjectOpsMock.mockResolvedValue({ ops: [], latestVersion: 1 })
 
-        render(<PublicProjectViewer spaceId="dilijan" projectId="room-3" spaceLabel="dilijan" />)
+        render(<PublicProjectViewer spaceId="camp" projectId="room-3" spaceLabel="camp" />)
 
         await waitFor(() => {
             expect(screen.getByText('← View mode')).toBeInTheDocument()
@@ -1214,9 +1216,9 @@ describe('document title', () => {
         })
         listProjectOpsMock.mockResolvedValue({ ops: [], latestVersion: 1 })
 
-        render(<PublicProjectViewer spaceId="dilijan" projectId="front-page" spaceLabel="Dilijan Camp" />)
+        render(<PublicProjectViewer spaceId="camp" projectId="front-page" spaceLabel="Sample Camp" />)
 
-        await waitFor(() => expect(document.title).toBe('Dilijan Camp — di.iiii'))
+        await waitFor(() => expect(document.title).toBe('Sample Camp — di.iiii'))
         // the project's own title never leaks into the tab on this branch
         expect(document.title).not.toContain('Front Page')
     })
@@ -1225,7 +1227,7 @@ describe('document title', () => {
         getProjectDocumentMock.mockResolvedValue({
             version: 1,
             document: {
-                projectMeta: { id: 'mery-petrosyan', title: 'Mery Petrosyan' },
+                projectMeta: { id: 'sample-user-b2', title: 'Sample User B2' },
                 presentationState: { mode: 'scene', entryView: 'scene', codeHtml: '' },
                 entities: [{ id: 'e1', type: 'cube' }]
             }
@@ -1235,13 +1237,13 @@ describe('document title', () => {
         render(
             <PublicProjectViewer
                 spaceId="wcc"
-                projectId="mery-petrosyan"
+                projectId="sample-user-b2"
                 spaceLabel="WCC Exhibition"
                 showProjectInTitle
             />
         )
 
-        await waitFor(() => expect(document.title).toBe('Mery Petrosyan — WCC Exhibition — di.iiii'))
+        await waitFor(() => expect(document.title).toBe('Sample User B2 — WCC Exhibition — di.iiii'))
     })
 
     it('leaves the tab title alone for the platform’s own space', async () => {

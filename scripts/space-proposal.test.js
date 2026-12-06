@@ -16,7 +16,7 @@ const reply = (status, body) => ({ ok: status >= 200 && status < 300, status, js
 
 beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'di-propose-parts-'))
-    file = path.join(dir, 'platina.diiii')
+    file = path.join(dir, 'venue-b.diiii')
     fs.writeFileSync(file, 'bundle-bytes')
     saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]))
     process.env.LIVE_API_TOKEN = 'secret-token'
@@ -49,17 +49,17 @@ const fakeServer = ({ kind = 'proposal', final = { state: 'done', httpStatus: 20
 describe('propose over the threshold, in parts', () => {
     it('sends every part and finishes, then prints the proposal like the one-POST path', async () => {
         const server = fakeServer()
-        const code = await proposeBundle([file, '--space', 'platina', '--from', 'Emilya', '--overwrite-newer'])
+        const code = await proposeBundle([file, '--space', 'venue-b', '--from', 'Sample User B', '--overwrite-newer'])
         expect(code).toBe(0)
         expect(server.calls).toEqual(['POST ', 'PUT /u1/parts/1', 'PUT /u1/parts/2', 'PUT /u1/parts/3', 'POST /u1/finish', 'GET /u1', 'DELETE /u1'])
-        expect(server.startBody()).toMatchObject({ kind: 'proposal', name: 'platina.diiii', size: 12, proposal: { spaceId: 'platina', mode: 'propose', from: 'Emilya', dryRun: false, overwriteNewer: true } })
+        expect(server.startBody()).toMatchObject({ kind: 'proposal', name: 'venue-b.diiii', size: 12, proposal: { spaceId: 'venue-b', mode: 'propose', from: 'Sample User B', dryRun: false, overwriteNewer: true } })
         expect(out.join('\n')).toContain('proposal ap1 is waiting for Apply / Reject')
         expect(out.join('\n')).not.toContain('secret-token')
     })
 
     it('dry run: asks for it, prints the dry run, creates nothing', async () => {
         const server = fakeServer({ final: { state: 'done', httpStatus: 200, status: 'dry_run', text: 'summary' } })
-        const code = await proposeBundle([file, '--space', 'platina', '--dry-run'])
+        const code = await proposeBundle([file, '--space', 'venue-b', '--dry-run'])
         expect(code).toBe(0)
         expect(server.startBody().proposal.dryRun).toBe(true)
         expect(out.join('\n')).toContain('dry run: nothing was created')
@@ -67,13 +67,13 @@ describe('propose over the threshold, in parts', () => {
 
     it('--direct and --accept-loss go to the server as the one-POST path sends them', async () => {
         const server = fakeServer()
-        await proposeBundle([file, '--space', 'platina', '--direct', '--accept-loss', '3'])
+        await proposeBundle([file, '--space', 'venue-b', '--direct', '--accept-loss', '3'])
         expect(server.startBody().proposal).toMatchObject({ mode: 'auto', acceptLoss: '3' })
     })
 
     it('a refusal from the server surfaces with its status and code, exit 1', async () => {
         fakeServer({ final: { state: 'failed', httpStatus: 409, error: 'The file removes 2 media items.', code: 'media_loss' } })
-        const code = await proposeBundle([file, '--space', 'platina'])
+        const code = await proposeBundle([file, '--space', 'venue-b'])
         expect(code).toBe(1)
         expect(out.join('\n')).toContain('refused (409): The file removes 2 media items. [media_loss]')
     })
@@ -81,7 +81,7 @@ describe('propose over the threshold, in parts', () => {
     it('a refusal at start (not signed in) surfaces and nothing is sent', async () => {
         const calls = []
         vi.stubGlobal('fetch', vi.fn(async (url, init = {}) => { calls.push(init.method || 'GET'); return reply(403, { error: 'Sign in with an account to send a file for this space.', code: 'auth_required' }) }))
-        const code = await proposeBundle([file, '--space', 'platina'])
+        const code = await proposeBundle([file, '--space', 'venue-b'])
         expect(code).toBe(1)
         expect(calls).toEqual(['POST'])
         expect(out.join('\n')).toContain('[auth_required]')
@@ -89,7 +89,7 @@ describe('propose over the threshold, in parts', () => {
 
     it('a server that does not echo the kind is an older one: cancelled, no part sent, exit 1', async () => {
         const server = fakeServer({ kind: null })
-        const code = await proposeBundle([file, '--space', 'platina'])
+        const code = await proposeBundle([file, '--space', 'venue-b'])
         expect(code).toBe(1)
         expect(server.calls).toEqual(['POST ', 'DELETE /u1'])
         expect(out.join('\n')).toContain('older version')
@@ -99,8 +99,8 @@ describe('propose over the threshold, in parts', () => {
         process.env.DI_PROPOSE_SINGLE_MAX_BYTES = '1000'
         const calls = []
         vi.stubGlobal('fetch', vi.fn(async (url, init) => { calls.push(`${init.method} ${url.replace(BASE, '')}`); return reply(202, { status: 'pending_approval', approvalId: 'ap2', expiresAt: 1 }) }))
-        const code = await proposeBundle([file, '--space', 'platina'])
+        const code = await proposeBundle([file, '--space', 'venue-b'])
         expect(code).toBe(0)
-        expect(calls).toEqual(['POST /api/spaces/platina/proposals'])
+        expect(calls).toEqual(['POST /api/spaces/venue-b/proposals'])
     })
 })

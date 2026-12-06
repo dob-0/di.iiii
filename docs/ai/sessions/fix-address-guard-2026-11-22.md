@@ -5,7 +5,7 @@ Base `origin/dev`. Made on studio-laptop (`~/work/di.iiii-address-guard`), pushe
 ## Why
 
 2026-11-22: di-studio.xyz pages were forwarded to diiii.xyz with a Cloudflare 301 while GitHub/Google sign-in still returned to
-di-studio.xyz/serverXR. The session cookie is host-only, so sign-in ended as Guest and Taron's push got 401. The forward was removed,
+di-studio.xyz/serverXR. The session cookie is host-only, so sign-in ended as Guest and Sample User D's push got 401. The forward was removed,
 but his browser kept the cached 301. Owner: "make that we change something and nothing will broke from back".
 
 ## What

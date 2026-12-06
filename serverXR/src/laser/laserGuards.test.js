@@ -838,7 +838,7 @@ describe('round 2: the review\'s findings (reproduced first with the reviewer\'s
             rig.tick(20)
             ticks.push(performance.now() - t1)
         }
-        // Wall-clock on a shared CI/di-work box swings 5x (106.7 ms seen against 100 on a load of 10-16), so the bounds are
+        // Wall-clock on a shared CI/work-laptop box swings 5x (106.7 ms seen against 100 on a load of 10-16), so the bounds are
         // 5x the measured quiet-machine figures (about 20 ms per tick, 100 ms per post of six frames): they still catch an
         // algorithmic regression (O(n^2) is 10-100x), not a busy neighbour.
         expect(Math.max(...ticks), `ticks ${ticks.map((t) => t.toFixed(1)).join(', ')} ms`).toBeLessThan(100)

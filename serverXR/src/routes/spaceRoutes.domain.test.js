@@ -39,7 +39,7 @@ const setup = ({ spaces, withHosts = true }) => {
 }
 
 const spaces = [
-  { id: 'taronx', label: 'Taron', isPublic: true, kind: 'normal' },
+  { id: 'taronx', label: 'Sample User D', isPublic: true, kind: 'normal' },
   { id: 'secret', label: 'Secret', isPublic: false, kind: 'normal' },
   { id: 'plain', label: 'Plain', isPublic: true, kind: 'normal' }
 ]
