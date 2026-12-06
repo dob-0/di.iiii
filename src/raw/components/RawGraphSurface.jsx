@@ -41,6 +41,7 @@ import { OPENING_NARROW_WIDTH, OPENING_PAD, frameAllFloor, openingView, readable
 import { wireLook } from '../utils/wireLook.js'
 import { readView, writeView } from '../utils/canvasView.js'
 import { reopenView, withPortDots } from '../utils/keptView.js'
+import { followFloatBar } from '../utils/floatBarFollow.js'
 import { isFlowingCard } from '../utils/installationFlow.js'
 import {
     arePortsCompatible,
@@ -835,7 +836,7 @@ export default function RawGraphSurface({
         const strip = containerRef.current?.querySelector?.('.raw-graph-foot-strip')
         const stripTop = strip && getComputedStyle(strip).display !== 'none' ? strip.getBoundingClientRect().top - rect.top : Infinity
         const awayBottom = Math.min(stripTop, rect.height, (globalThis.innerHeight || rect.bottom) - rect.top)
-        const out = reopenView({ kept: open.kept, cards, box: { ...box, width: rect.width, height: rect.height, awayBottom }, minZoom: GRAPH_MIN_ZOOM })
+        const out = reopenView({ kept: open.kept, cards, box: { ...box, width: rect.width, height: rect.height, awayBottom }, minZoom: GRAPH_MIN_ZOOM, floorZoom: installationFloor(containerRef.current) })
         setOpenNudge(out.reason)
         if (out.refit) {
             keptOpenRef.current = null
@@ -918,35 +919,12 @@ export default function RawGraphSurface({
     // frame is ever painted with a card under the grown bar (round 7b of #1430,
     // part 3b: the check measured in that frame, "card 24,64 ... bar 0-163").
     const [floatBarHeight, setFloatBarHeight] = useState(0)
-    // The bar may mount after the canvas: until it is there the document is
-    // watched for it, and it is followed from the moment it comes (review #6 of
-    // #1430, S4: a bar looked up once at mount was never followed if it came later).
-    useEffect(() => {
-        if (typeof ResizeObserver !== 'function') return undefined
-        const doc = globalThis.document
-        const find = () => doc?.querySelector?.('.sbar--float')
-        let observer = null
-        let finder = null
-        const follow = (bar) => {
-            const height = () => Math.round(bar.getBoundingClientRect().height)
-            setFloatBarHeight(height())
-            observer = new ResizeObserver(() => { const next = height(); flushSync(() => setFloatBarHeight(next)) })
-            observer.observe(bar)
-        }
-        const bar = find()
-        if (bar) follow(bar)
-        else if (typeof MutationObserver === 'function' && doc?.body) {
-            finder = new MutationObserver(() => {
-                const late = find()
-                if (!late) return
-                finder.disconnect()
-                finder = null
-                follow(late)
-            })
-            finder.observe(doc.body, { childList: true, subtree: true })
-        }
-        return () => { observer?.disconnect(); finder?.disconnect() }
-    }, [])
+    // The bar may mount after the canvas, or be replaced: it is followed from
+    // wherever it is, never on a detached node (floatBarFollow.js; review #6 of
+    // #1430, S4; review #7, S1).
+    useEffect(() => followFloatBar({
+        onHeight: (next, { sync }) => (sync ? flushSync(() => setFloatBarHeight(next)) : setFloatBarHeight(next))
+    }), [])
     const insetKey = `${contentInsets?.left || 0}:${contentInsets?.right || 0}:${contentInsets?.top || 0}:${contentInsets?.bottom || 0}:${Math.round(bottomInset || 0)}:${floatBarHeight}`
     useEffect(() => {
         if (initialZoom !== null) return
