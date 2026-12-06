@@ -431,3 +431,52 @@ describe('the daily share', () => {
     expect(fetchCalls).toHaveLength(1)
   })
 })
+
+describe('the real kinds (services/create-gpu/kinds.d) through the server', () => {
+  const realDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../services/create-gpu/kinds.d')
+  const SAMPLE = { picture: ['image/png', PNG], sound: ['audio/wav', Buffer.from('RIFF0000WAVE')], video: ['video/mp4', Buffer.from('mp4')] }
+
+  it('every kind makes, its answer type is kept, and its own time limit is used', async () => {
+    const kinds = []
+    for (const f of (await readdir(realDir)).filter((n) => n.endsWith('.json'))) kinds.push(JSON.parse(await readFile(path.join(realDir, f), 'utf8')))
+    expect(kinds.length).toBeGreaterThanOrEqual(11)
+    await start({ kinds, dailyMax: 100 })
+    const assetsDir = path.join(spacesDir, 'hall', 'assets')
+    await mkdir(assetsDir, { recursive: true })
+    for (const [family, [mime, bytes]] of Object.entries(SAMPLE)) {
+      await writeFile(path.join(assetsDir, `in-${family}`), bytes)
+      await writeFile(path.join(assetsDir, `in-${family}.json`), JSON.stringify({ id: `in-${family}`, name: `in.${family}`, mimeType: mime }))
+    }
+    const timeouts = []
+    const spy = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => { timeouts.push(ms); return new AbortController().signal })
+    try {
+      for (const kind of kinds) {
+        gpuAnswer = () => new Response(Buffer.from(`made by ${kind.key}`), { status: 200, headers: { 'Content-Type': kind.output, 'X-Di-Seconds': '1.0' } })
+        const body = { kind: kind.key, prompt: kind.prompt === 'none' ? '' : 'a test', consent: true }
+        if (kind.input && kind.input !== 'none') body.input = { assetId: `in-${kind.input}` }
+        const res = await post('hall', signedIn(), body)
+        expect([kind.key, res.status, res.status === 201 ? '' : (await res.json()).error]).toEqual([kind.key, 201, ''])
+        expect(timeouts.at(-1)).toBe((kind.timeout_s + 60) * 1000)
+      }
+    } finally {
+      spy.mockRestore()
+    }
+  })
+})
+
+describe('the spending cap', () => {
+  it('tries that reach the GPU count even when they fail: per person twice the share, and for the whole server', async () => {
+    await start({ dailyMax: 1, env: { DI_CREATE_DAILY_GPU_TRIES: '3' } })
+    gpuAnswer = () => new Response('boom', { status: 500 })
+    expect((await post('hall', signedIn(), { kind: 'image', prompt: 'a' })).status).toBe(502)
+    expect((await post('hall', signedIn(), { kind: 'image', prompt: 'a' })).status).toBe(502)
+    const third = await post('hall', signedIn(), { kind: 'image', prompt: 'a' })
+    expect(third.status).toBe(429)
+    expect((await third.json()).error).toMatch(/did not work/)
+    const other = signedIn('user-2')
+    expect((await post('hall', other, { kind: 'image', prompt: 'a' })).status).toBe(502)
+    const capped = await post('hall', other, { kind: 'image', prompt: 'a' })
+    expect(capped.status).toBe(429)
+    expect((await capped.json()).error).toMatch(/limit for today/)
+  })
+})

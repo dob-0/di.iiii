@@ -34,8 +34,8 @@ LAYOUT = {"base_color": slice(0, 3), "metallic": slice(3, 4), "roughness": slice
 def test_kind_entry_pinned_and_checked():
     kind = load_kind("model3d")
     m = kind["model"]
-    assert kind["key"] == "model3d" and re.fullmatch(r"[A-Za-z0-9]+", kind["label"])
-    assert m["id"] == "microsoft/TRELLIS.2-4B" and m["licence"] == "mit" and m["checked"] == "2026-12-07"
+    assert kind["key"] == "model3d" and re.fullmatch(r"[A-Z0-9][A-Za-z0-9 ]{0,11}", kind["label"])
+    assert m["id"] == "microsoft/TRELLIS.2-4B" and m["licence"].startswith("mit") and "DINOv3" in m["licence"] and m["checked"] == "2026-12-07"
     for entry in [m, *m["parts"]]:
         assert re.fullmatch(r"[0-9a-f]{40}", entry["revision"]), entry["id"]
     assert kind["input"] == "picture" and kind["prompt"] == "none" and kind["options"] == {}

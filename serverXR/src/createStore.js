@@ -23,9 +23,9 @@ const readyHandles = new WeakSet()
 
 const dayOf = (timestamp) => new Date(timestamp).toISOString().slice(0, 10)
 
-const parseDailyMax = (value) => {
+const parseDailyMax = (value, fallback = DEFAULT_DAILY_MAX) => {
     const n = Number.parseInt(String(value ?? '').trim(), 10)
-    return Number.isFinite(n) && n >= 0 ? n : DEFAULT_DAILY_MAX
+    return Number.isFinite(n) && n >= 0 ? n : fallback
 }
 
 function createCreateStore({ getDb, now = Date.now, defaultMax = DEFAULT_DAILY_MAX } = {}) {
@@ -39,7 +39,12 @@ function createCreateStore({ getDb, now = Date.now, defaultMax = DEFAULT_DAILY_M
                 account TEXT NOT NULL,
                 day TEXT NOT NULL,
                 used INTEGER NOT NULL DEFAULT 0,
+                tries INTEGER NOT NULL DEFAULT 0,
                 PRIMARY KEY (account, day)
+              );
+              CREATE TABLE IF NOT EXISTS create_gpu_days (
+                day TEXT PRIMARY KEY,
+                tries INTEGER NOT NULL DEFAULT 0
               );
               CREATE TABLE IF NOT EXISTS create_share_limits (
                 account TEXT PRIMARY KEY,
@@ -138,7 +143,22 @@ function createCreateStore({ getDb, now = Date.now, defaultMax = DEFAULT_DAILY_M
         }))
     }
 
-    return { getShare, countOne, setMax, recordMade, listMade, maxFor }
+    // Every call that reaches the GPU costs money, made or not: counted per person and for the whole
+    // server per UTC day, so failures, timeouts and refusals cannot be retried without end.
+    const triesToday = (account) => {
+        const day = dayOf(now())
+        const mine = db().prepare('SELECT tries FROM create_share_days WHERE account = ? AND day = ?').get(String(account), day)
+        const all = db().prepare('SELECT tries FROM create_gpu_days WHERE day = ?').get(day)
+        return { mine: Number(mine?.tries) || 0, all: Number(all?.tries) || 0 }
+    }
+    const addTry = (account) => {
+        const day = dayOf(now())
+        const handle = db()
+        handle.prepare('INSERT INTO create_share_days (account, day, used, tries) VALUES (?, ?, 0, 1) ON CONFLICT(account, day) DO UPDATE SET tries = tries + 1').run(String(account), day)
+        handle.prepare('INSERT INTO create_gpu_days (day, tries) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET tries = tries + 1').run(day)
+    }
+
+    return { getShare, countOne, setMax, recordMade, listMade, maxFor, triesToday, addTry }
 }
 
 module.exports = { createCreateStore, parseDailyMax, DEFAULT_DAILY_MAX, dayOf }

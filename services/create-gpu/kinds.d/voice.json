@@ -54,5 +54,7 @@
   ],
   "consent": "The voice sample is mine, or its owner said yes to copying it.",
   "order": 8,
-  "group": "Sound"
+  "group": "Sound",
+  "placeholder": "Welcome to the hall. Doors open at eight.",
+  "rules": "Do not make or change pictures, videos or voices of a real person without their yes."
 }

@@ -29,3 +29,12 @@ checked on the model card the same day (the entry says the date).
 - ComfyUI (pinned commit) where it supports the model natively (owner's method); otherwise the model's own reference code, pinned.
 - Each kind file has a pure, GPU-free part (request check, option mapping, answer headers) with tests in tests/ (pytest, no GPU, no network).
 - Nothing runs or is stored on the owner's own computer (aylmo). Deploy: `modal deploy app.py` from di-work after the owner's Modal sign-up.
+
+## Deploy (after the owner's Modal sign-up), from di-work
+1. Modal secret `di-create-hf` = HF_TOKEN of a Hugging Face account approved for the gated
+   facebook/dinov3-vitl16-pretrain-lvd1689m (used inside the 3D kind). Without it the deploy of app.py fails for every kind.
+2. `modal deploy app.py` (never a single kinds/<key>.py: that would replace the whole app).
+3. A Modal proxy auth token → di's secrets as DI_CREATE_MODAL_KEY / DI_CREATE_MODAL_SECRET, and
+   DI_CREATE_MODAL_URL = https://<workspace>--{endpoint}.modal.run ; optional DI_CREATE_DAILY_MAX (per person, 20)
+   and DI_CREATE_DAILY_GPU_TRIES (whole server, 300 GPU calls per UTC day, made or failed).
+4. First run per kind: one make each from a test account, measured (seconds, cost); a kind that fails is set "ready": false.

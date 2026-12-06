@@ -47,5 +47,7 @@
   "endpoint": "di-create-edit",
   "timeout_s": 120,
   "order": 2,
-  "group": "Pictures"
+  "group": "Pictures",
+  "placeholder": "make the sky stormy, keep the people",
+  "rules": "Do not make or change pictures, videos or voices of a real person without their yes."
 }

@@ -309,7 +309,8 @@ if modal is not None:
 
     @app.cls(image=model3d_image(modal), gpu=KIND["gpu"], volumes={MODELS_DIR: volume},
              secrets=[modal.Secret.from_name(HF_SECRET)], timeout=KIND["timeout_s"],
-             startup_timeout=STARTUP_S, scaledown_window=SCALEDOWN_S)
+             startup_timeout=STARTUP_S, scaledown_window=SCALEDOWN_S,
+             max_containers=int(KIND.get("max_containers", 2)))
     class Model3d:
         @modal.enter()
         def start(self):

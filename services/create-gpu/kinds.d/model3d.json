@@ -4,7 +4,7 @@
   "model": {
     "id": "microsoft/TRELLIS.2-4B",
     "revision": "af44b45f2e35a493886929c6d786e563ec68364d",
-    "licence": "mit",
+    "licence": "mit (TRELLIS.2) + DINOv3 licence",
     "use": "public and commercial use allowed",
     "card_url": "https://huggingface.co/microsoft/TRELLIS.2-4B",
     "checked": "2026-12-07",
@@ -64,5 +64,6 @@
   "endpoint": "di-create-model3d",
   "timeout_s": 600,
   "order": 6,
-  "group": "3D and video"
+  "group": "3D and video",
+  "rules": "Uses Meta's DINOv3 inside: not for military, weapons or ITAR-controlled use."
 }

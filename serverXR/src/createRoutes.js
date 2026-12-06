@@ -33,9 +33,10 @@ const MAX_REDIRECTS = 40
 const INPUT_FAMILY = { picture: 'image/', image: 'image/', sound: 'audio/', audio: 'audio/', video: 'video/' }
 // What a made file may be. Not text/html or SVG: a file that can carry script
 // never comes out of a GPU answer into a space.
-const OUTPUT_PREFIXES = ['image/', 'audio/', 'video/', 'model/']
+const OUTPUT_PREFIXES = ['image/', 'audio/', 'video/', 'model/', 'text/plain', 'application/x-subrip']
 const OUTPUT_REFUSED = new Set(['image/svg+xml'])
 const EXT_BY_MIME = {
+    'text/plain': 'txt', 'application/x-subrip': 'srt',
     'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif',
     'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/wave': 'wav', 'audio/mpeg': 'mp3', 'audio/flac': 'flac', 'audio/ogg': 'ogg',
     'video/mp4': 'mp4', 'video/webm': 'webm',
@@ -73,6 +74,8 @@ const readCreateConfig = (env = process.env) => {
         key,
         secret,
         dailyMax: parseDailyMax(env.DI_CREATE_DAILY_MAX),
+        // all GPU calls of this server per UTC day, made or failed (the spending cap)
+        dailyGpuTries: parseDailyMax(env.DI_CREATE_DAILY_GPU_TRIES, 300),
         kindsDir: String(env.DI_CREATE_KINDS_DIR || '').trim() || DEFAULT_KINDS_DIR
     }
 }
@@ -137,6 +140,8 @@ const publicKind = (kind, on) => ({
     ready: Boolean(on && kind.ready !== false),
     input: kind.input || 'none',
     prompt: ['optional', 'none'].includes(kind.prompt) ? kind.prompt : 'required',
+    placeholder: typeof kind.placeholder === 'string' ? kind.placeholder : null,
+    rules: typeof kind.rules === 'string' ? kind.rules : null,
     inputOptional: Boolean(kind.input_optional),
     consent: typeof kind.consent === 'string' ? kind.consent : null,
     output: kind.output || null,
@@ -419,6 +424,14 @@ function registerCreateRoutes(router, {
             if (inFlight >= MAX_RUNNING_PER_PERSON) {
                 return res.status(429).json({ error: `You already have ${inFlight} things being made; wait for one to finish.` })
             }
+            const tries = store.triesToday(account)
+            if (tries.mine >= share.max * 2) {
+                return res.status(429).json({ error: 'Too many tries today that did not work. It starts again at midnight UTC.' })
+            }
+            if (tries.all >= createConfig.dailyGpuTries) {
+                return res.status(429).json({ error: 'Create has reached its limit for today. It starts again at midnight UTC.' })
+            }
+            store.addTry(account)
             running.set(account, inFlight + 1)
             holding = true
 
@@ -428,7 +441,8 @@ function registerCreateRoutes(router, {
                 url: endpointUrl(createConfig, kind.endpoint || kind.key),
                 headers: { 'Modal-Key': createConfig.key, 'Modal-Secret': createConfig.secret, Accept: '*/*' },
                 body: JSON.stringify({ prompt, input, options }),
-                timeoutMs: (Number(kind.timeout) > 0 ? Number(kind.timeout) + 60 : DEFAULT_TIMEOUT_SECONDS) * 1000,
+                // the kind's own limit (kinds.d timeout_s) plus a minute for the cold start's answer
+                timeoutMs: (Number(kind.timeout_s || kind.timeout) > 0 ? Number(kind.timeout_s || kind.timeout) + 60 : DEFAULT_TIMEOUT_SECONDS) * 1000,
                 maxAnswerBytes
             })
             const mime = answer.mime || String(kind.output || '').toLowerCase()
@@ -446,10 +460,15 @@ function registerCreateRoutes(router, {
             const at = now()
             const name = `${kind.key}-${stamp(at)}.${extFor(mime)}`
             const tmp = path.join(assetsDir, `.create-${assetId}-${process.pid}-${at}`)
-            await fsp.writeFile(tmp, answer.bytes)
-            await fsp.rename(tmp, path.join(assetsDir, assetId))
             const record = { kind: kind.key, prompt, model, gpuSeconds, wallSeconds: Math.round(wallSeconds * 10) / 10, by: who.label, at }
-            await writeJson(path.join(assetsDir, `${assetId}.json`), {
+            // the same bytes already in the space (content-addressed): keep that file and its details
+            const existing = await readJsonSafe(path.join(assetsDir, `${assetId}.json`))
+            if (!existing) {
+                await fsp.writeFile(tmp, answer.bytes)
+                await fsp.rename(tmp, path.join(assetsDir, assetId))
+            }
+            const savedName = existing?.name || name
+            if (!existing) await writeJson(path.join(assetsDir, `${assetId}.json`), {
                 id: assetId,
                 name,
                 mimeType: mime,
@@ -458,11 +477,11 @@ function registerCreateRoutes(router, {
                 made: record
             })
             await upsertSpaceMeta(spaceId, { touch: true })
-            store.recordMade({ spaceId, assetId, name, mime, size: answer.bytes.length, kind: kind.key, model, prompt, gpuSeconds, account, byLabel: who.label, at })
+            store.recordMade({ spaceId, assetId, name: savedName, mime, size: answer.bytes.length, kind: kind.key, model, prompt, gpuSeconds, account, byLabel: who.label, at })
             const after = store.countOne(account)
             log.info?.(`[create] made ${JSON.stringify({ space: spaceId, kind: kind.key, bytes: answer.bytes.length, gpuSeconds, wallSeconds: record.wallSeconds })}`)
             res.status(201).json({
-                made: madeItem(req, { spaceId, assetId, name, mime, size: answer.bytes.length, kind: kind.key, model, prompt, by: who.label, at, gpuSeconds }),
+                made: madeItem(req, { spaceId, assetId, name: savedName, mime, size: answer.bytes.length, kind: kind.key, model, prompt, by: who.label, at, gpuSeconds }),
                 share: { used: after.used, max: after.max },
                 note: answer.note || null
             })

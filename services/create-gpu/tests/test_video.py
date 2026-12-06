@@ -20,7 +20,7 @@ def picture(mime="image/png", raw=PNG):
 
 def test_kind_entry_pinned_and_checked():
     kind = load_kind("video")
-    assert kind["key"] == "video" and re.fullmatch(r"[A-Za-z0-9]+", kind["label"])
+    assert kind["key"] == "video" and re.fullmatch(r"[A-Z0-9][A-Za-z0-9 ]{0,11}", kind["label"])
     m = kind["model"]
     assert m["id"] == "Wan-AI/Wan2.2-TI2V-5B" and re.fullmatch(r"[0-9a-f]{40}", m["revision"])
     assert m["licence"] == "apache-2.0" and m["checked"] == "2026-12-07" and m["card_url"].endswith(m["id"])

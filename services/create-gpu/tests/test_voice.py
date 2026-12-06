@@ -23,7 +23,7 @@ def snd(mime="audio/mpeg", data=b"ID3fake"):
 def check_entry(kind, key):
     """The contract's kinds.json fields, as every sound kind writes them."""
     assert kind["key"] == key and kind["endpoint"] == f"di-create-{key}"
-    assert re.fullmatch(r"[A-Z][a-z]+", kind["label"])
+    assert re.fullmatch(r"[A-Z0-9][A-Za-z0-9 ]{0,11}", kind["label"])  # plain words, short enough for the page's row
     m = kind["model"]
     assert re.fullmatch(r"[0-9a-f]{40}", m["revision"]) and m["licence"] in {"apache-2.0", "mit"}
     assert m["checked"] == "2026-12-07" and m["card_url"] == f"https://huggingface.co/{m['id']}" and "commercial" in m["use"]

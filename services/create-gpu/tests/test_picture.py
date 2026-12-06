@@ -1,3 +1,4 @@
+import re
 """picture kind + the shared ComfyUI layer in kinds/picture.py (no GPU, no network)."""
 import base64
 import json
@@ -63,7 +64,7 @@ def assert_graph_ok(g):
 
 def assert_kind_entry(kind, key):
     """The kinds.d entry follows CONTRACT.md and the brief."""
-    assert kind["key"] == key and " " not in kind["label"] and kind["label"]
+    assert kind["key"] == key and re.fullmatch(r"[A-Z0-9][A-Za-z0-9 ]{0,11}", kind["label"])
     m = kind["model"]
     assert len(m["revision"]) == 40 and set(m["revision"]) <= SHA40
     assert m["licence"] in ("apache-2.0", "mit") and m["checked"] == "2026-12-07"

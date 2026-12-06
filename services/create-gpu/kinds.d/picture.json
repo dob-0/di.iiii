@@ -70,5 +70,7 @@
   "endpoint": "di-create-picture",
   "timeout_s": 120,
   "order": 1,
-  "group": "Pictures"
+  "group": "Pictures",
+  "placeholder": "a dark hall, one cyan beam through the haze",
+  "rules": "Do not make or change pictures, videos or voices of a real person without their yes."
 }

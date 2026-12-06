@@ -63,5 +63,6 @@
   "endpoint": "di-create-music",
   "timeout_s": 300,
   "order": 9,
-  "group": "Sound"
+  "group": "Sound",
+  "placeholder": "warm analog synth, slow build, night drive\n\n(lyrics after an empty line, or none for music only)"
 }

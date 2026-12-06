@@ -258,6 +258,8 @@ def comfy_cls_options(modal, kind, volume):
         "timeout": kind["timeout_s"],
         "startup_timeout": STARTUP_S,
         "scaledown_window": SCALEDOWN_S,
+        # a cap on copies running at once: the bill can never run away (serverXR also caps tries per day)
+        "max_containers": int(kind.get("max_containers", 2)),
     }
 
 

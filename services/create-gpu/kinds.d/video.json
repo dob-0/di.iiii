@@ -61,5 +61,7 @@
   "endpoint": "di-create-video",
   "timeout_s": 1200,
   "order": 7,
-  "group": "3D and video"
+  "group": "3D and video",
+  "placeholder": "slow camera move through a hall full of haze and one cyan beam",
+  "rules": "Do not make or change pictures, videos or voices of a real person without their yes."
 }

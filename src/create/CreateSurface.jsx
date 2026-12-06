@@ -44,7 +44,7 @@ export default function CreateSurface({ spaceId }) {
     const [shape, setShape] = useState('square')
     const [seconds, setSeconds] = useState(null)
     const [extra, setExtra] = useState({}) // the kind's other options, by name
-    const [start, setStart] = useState(null) // { assetName, label } or { file, label }
+    const [start, setStart] = useState(null) // { assetId, label } or { file, label }
     const [agreed, setAgreed] = useState(false)
     const [making, setMaking] = useState(null)
 
@@ -75,6 +75,7 @@ export default function CreateSurface({ spaceId }) {
     const needsStart = current && current.input && current.input !== 'none' && !current.inputOptional
     const takesStart = current && current.input && current.input !== 'none'
     const hasShape = Boolean(current?.options?.shape)
+    const shapeNow = hasShape && current.options.shape.choices?.includes(shape) ? shape : (current?.options?.shape?.default || shape)
     const extraOptions = Object.entries(current?.options || {}).filter(([name, spec]) => name !== 'shape' && name !== 'seconds' && Array.isArray(spec?.choices))
     const secondsSpec = current?.options?.seconds || null
     const needsYes = Boolean(current?.consent && start)
@@ -87,11 +88,11 @@ export default function CreateSurface({ spaceId }) {
         setState((prev) => ({ ...prev, makeError: null }))
         try {
             const options = {}
-            if (hasShape) options.shape = shape
+            if (hasShape) options.shape = shapeNow
             if (secondsSpec) options.seconds = seconds ?? secondsSpec.default
             for (const [name, spec] of extraOptions) options[name] = extra[name] ?? spec.default
             let input = null
-            if (start?.assetName) input = { assetName: start.assetName }
+            if (start?.assetId) input = { assetId: start.assetId }
             else if (start?.file) input = { file: start.file }
             await makeOne(spaceId, { kind, prompt: prompt.trim(), options, input, consent: needsYes && agreed })
             setPrompt('')
@@ -102,7 +103,7 @@ export default function CreateSurface({ spaceId }) {
         } finally {
             setMaking(null)
         }
-    }, [canMake, spaceId, kind, prompt, shape, seconds, secondsSpec, hasShape, extraOptions, extra, start, needsYes, agreed, reload])
+    }, [canMake, spaceId, kind, prompt, shapeNow, seconds, secondsSpec, hasShape, extraOptions, extra, start, needsYes, agreed, reload])
 
     const made = state.made || []
     return (
@@ -127,7 +128,7 @@ export default function CreateSurface({ spaceId }) {
                                             className="cr-kind"
                                             aria-selected={k.key === kind}
                                             disabled={!k.ready}
-                                            onClick={() => { setKind(k.key); setStart(null); setSeconds(null); setExtra({}); setAgreed(false); if (k.options?.shape && !k.options.shape.choices?.includes(shape)) setShape(k.options.shape.default) }}
+                                            onClick={() => { setKind(k.key); setStart(null); setSeconds(null); setExtra({}); setAgreed(false) }}
                                         >
                                             <span>{k.label}</span>
                                         </button>
@@ -146,9 +147,9 @@ export default function CreateSurface({ spaceId }) {
                                     <input type="file" hidden accept={ACCEPT[current.input] || ''} onChange={(e) => { const f = e.target.files?.[0]; if (f) setStart({ file: f, label: f.name }) }} />
                                 </label>
                                 {startChoices.length ? (
-                                    <select className="cr-select" aria-label="Or one made here" value={start?.assetName || ''} onChange={(e) => setStart(e.target.value ? { assetName: e.target.value, label: e.target.value } : null)}>
+                                    <select className="cr-select" aria-label="Or one made here" value={start?.assetId || ''} onChange={(e) => { const m = startChoices.find((x) => x.id === e.target.value); setStart(m ? { assetId: m.id, label: m.prompt ? m.prompt.slice(0, 48) : m.name } : null) }}>
                                         <option value="">or one made here…</option>
-                                        {startChoices.map((m) => <option key={m.name} value={m.name}>{m.prompt ? m.prompt.slice(0, 48) : m.name}</option>)}
+                                        {startChoices.map((m) => <option key={m.id} value={m.id}>{m.prompt ? m.prompt.slice(0, 48) : m.name}</option>)}
                                     </select>
                                 ) : null}
                             </div>
@@ -167,7 +168,7 @@ export default function CreateSurface({ spaceId }) {
                             <textarea
                                 id="cr-prompt"
                                 className="cr-prompt"
-                                placeholder={current?.placeholder || 'a dark hall, one cyan beam through the haze'}
+                                placeholder={current?.placeholder || ''}
                                 value={prompt}
                                 onChange={(e) => setPrompt(e.target.value)}
                                 onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) make() }}
@@ -179,7 +180,7 @@ export default function CreateSurface({ spaceId }) {
                             <span className="cr-eyebrow">Shape</span>
                             <div className="cr-seg" role="radiogroup" aria-label="Shape">
                                 {current.options.shape.choices.map((key) => (
-                                    <button key={key} type="button" role="radio" aria-checked={shape === key} className="cr-seg-btn" onClick={() => setShape(key)}>
+                                    <button key={key} type="button" role="radio" aria-checked={shapeNow === key} className="cr-seg-btn" onClick={() => setShape(key)}>
                                         {SHAPE_LABEL[key] || key}{current.options.shape.sizes?.[key] ? <span className="cr-dim"> {current.options.shape.sizes[key].join('×')}</span> : null}
                                     </button>
                                 ))}
@@ -220,6 +221,7 @@ export default function CreateSurface({ spaceId }) {
                             <dt>Licence</dt><dd>{current.model.licence} · {current.model.use}</dd>
                             <dt>Runs on</dt><dd>{current.model.runsOn}</dd>
                             <dt>Kept in</dt><dd>this space&apos;s files, with your words</dd>
+                            {current.rules ? <><dt>Rules</dt><dd>{current.rules}</dd></> : null}
                         </dl>
                     ) : null}
                 </section>
