@@ -48,11 +48,11 @@ export const OPENING_PHONE_FLOOR = 11 / 13
 // brought whole into view by a smaller zoom, never under the floor; the next
 // card then starts below the foot (round 7a of #1430). Without room above the
 // floor the zoom stays and the card is cut by the bottom edge: a pan down away.
-// `frameAll` (an installation where cards di placed and cards a person placed
-// mix, round 7b of #1430, part 2): a desk or laptop opens framing EVERY card
-// whole, width and height, as a node editor's Frame All, but never under the
-// floor (12 px text); what still does not fit is cut and the check names it.
-// The person's cards are never moved for it.
+// `frameAll` (an installation's FIRST open on a desk or laptop screen, round 7b
+// of #1430, part 3): every card whole, width and height, as a node editor's
+// Frame All. Under the 12 px floor if it must: only this first frame may go
+// there (the run log names the zoom); after it the screen keeps its own view
+// (canvasView.js). The person's cards are never moved for it.
 export const openingView = ({ bounds, box, everything = false, frameAll = false, surfaceWidth, minZoom = 0.1, maxZoom = 4, floorZoom = 0, cards = [] }) => {
     const bandWidth = Math.max(1, (box.freeRight - box.freeLeft) - OPENING_PAD * 2)
     const bandHeight = Math.max(1, (box.freeBottom - box.freeTop) - OPENING_PAD * 2)
@@ -65,10 +65,10 @@ export const openingView = ({ bounds, box, everything = false, frameAll = false,
     const wanted = everything
         ? Math.min(widthFit, heightFit, OPENING_MAX_ZOOM)
         : frameAll && !narrow
-            ? Math.max(Math.min(widthFit, heightFit, OPENING_MAX_ZOOM), floorZoom)
+            ? Math.min(widthFit, heightFit, OPENING_MAX_ZOOM)
             : Math.max(narrow ? Math.max(widthView, OPENING_PHONE_FLOOR) : widthView, floorZoom)
     let zoom = Math.min(Math.max(wanted, minZoom), maxZoom)
-    if (!everything && cards.length) {
+    if (!everything && !(frameAll && !narrow) && cards.length) {
         const lowest = Math.max(floorZoom, minZoom, narrow ? OPENING_PHONE_FLOOR : 0)
         const top = box.freeTop + OPENING_PAD
         for (let guard = 0; guard < cards.length; guard += 1) {
@@ -79,9 +79,13 @@ export const openingView = ({ bounds, box, everything = false, frameAll = false,
             zoom = whole
         }
     }
+    // Frame All centres what it frames across the band (Blender, Nuke, React
+    // Flow fitView): a layout the height bounds leaves no empty band on one side
+    // only (round 7b of #1430, part 3: six machines on a laptop, 87 px on the right).
+    const spare = frameAll && (everything || !narrow) ? Math.max(0, (bandWidth - bounds.width * zoom) / 2) : 0
     return {
         zoom,
-        panX: box.freeLeft + OPENING_PAD - bounds.minX * zoom,
+        panX: box.freeLeft + OPENING_PAD + spare - bounds.minX * zoom,
         panY: box.freeTop + OPENING_PAD - bounds.minY * zoom
     }
 }

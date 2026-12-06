@@ -36,6 +36,7 @@ import { isTypingTarget, keyHint, matchesKeyId } from '../input/keymap.js'
 import ContextMenu from './ContextMenu.jsx'
 import { useLongPress } from '../utils/useLongPress.js'
 import { OPENING_NARROW_WIDTH, OPENING_PAD, openingView, readableFloor } from '../utils/openingView.js'
+import { readView, writeView } from '../utils/canvasView.js'
 import { isFlowingCard } from '../utils/installationFlow.js'
 import {
     arePortsCompatible,
@@ -345,6 +346,9 @@ export default function RawGraphSurface({
     // resize; origin is this surface's box in the page. Optional: Studio's
     // read-only wrapper passes nothing.
     onViewportChange = null,
+    // This screen's own view of the space (canvasView.js): local storage only,
+    // never the shared space. Null: every open fits.
+    viewKey = null,
     // Graph-space rectangles that count as content for fit-all, so a world
     // window parked away from the cards is framed too. [{ x, y, width, height }]
     extraBounds = []
@@ -708,11 +712,30 @@ export default function RawGraphSurface({
             // Cards di placed and cards a person placed together: Frame All, down
             // to the 12 px floor (round 7b of #1430, part 2: the laptop opened at
             // 100 % with Demo picture past the bottom edge).
-            frameAll: onInstallation && cardsInView.some(isFlowingCard) && cardsInView.some((node) => !isFlowingCard(node)),
+            // An installation's first open on a desk or laptop frames every card
+            // whole (round 7b of #1430, part 3, N8642); a phone keeps its own rule.
+            frameAll: onInstallation,
             cards: onInstallation ? cardsInView.map((node) => ({ top: node.graphY ?? 0, bottom: (node.graphY ?? 0) + cardHeight(node, portScopeNodes) })) : [] })
         applyViewport(view.panX, view.panY, view.zoom)
         lastFitViewportRef.current = { ...viewportRef.current }
         lastBoxRef.current = box
+    }
+
+    // The open of a scope: this screen's own kept view if it has one (it is
+    // never re-fitted under the person: no last fit to match), else Fit.
+    const [openedFrom, setOpenedFrom] = useState('')
+    const openScope = () => {
+        const kept = viewKey ? readView(viewKey) : null
+        if (!kept) {
+            fitGraph()
+            const narrow = (containerRef.current?.getBoundingClientRect?.().width || 0) < OPENING_NARROW_WIDTH
+            setOpenedFrom(onInstallation && !narrow ? 'frame-all' : 'fit')
+            return
+        }
+        applyViewport(kept.panX, kept.panY, kept.zoom)
+        lastFitViewportRef.current = null
+        lastBoxRef.current = visibleBox()
+        setOpenedFrom('kept view')
     }
 
     // Zoom to the selected node. Unlike fit-all this is ALLOWED to magnify —
@@ -791,7 +814,7 @@ export default function RawGraphSurface({
         // different zoom than the next load (audit B7: 141 / 115 / 105 / 105 %).
         // The fonts effect below runs this fit once they are in.
         if (document.fonts?.status === 'loading') return
-        fitGraph()
+        openScope()
         hasFitRef.current = scopeKey
         lastFitInsetsRef.current = insetKey
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -807,7 +830,7 @@ export default function RawGraphSurface({
             if (!alive || !cardsInView.length || !containerRef.current) return
             if (hasFitRef.current !== scopeKey) {
                 if (!scopeKey || !visibleBox()) return
-                fitGraphRef.current()
+                openScopeRef.current()
                 hasFitRef.current = scopeKey
                 lastFitInsetsRef.current = insetKey
             } else if (isViewAtLastFit()) {
@@ -886,6 +909,16 @@ export default function RawGraphSurface({
 
     const fitGraphRef = useRef(fitGraph)
     useEffect(() => { fitGraphRef.current = fitGraph })
+    const openScopeRef = useRef(null)
+    useEffect(() => { openScopeRef.current = openScope })
+    // This screen's view, kept locally once a person moves it (zoom, pan, F);
+    // a view back where Fit left it is forgotten, so the next open frames all.
+    useEffect(() => {
+        if (!viewKey || hasFitRef.current !== scopeKey || initialZoom !== null) return undefined
+        const timer = setTimeout(() => writeView(viewKey, isViewAtLastFit() ? null : viewportRef.current), 250)
+        return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [panX, panY, zoom, viewKey, scopeKey])
     useEffect(() => {
         const element = containerRef.current
         if (!element || typeof ResizeObserver === 'undefined' || initialZoom !== null) return undefined
@@ -2051,6 +2084,7 @@ export default function RawGraphSurface({
             <div
                 className="raw-graph-stage"
                 ref={stageRef}
+                data-open-view={openedFrom || undefined}
                 style={{ '--raw-zoom': zoom, transform: `translate(${viewportRef.current.panX}px,${viewportRef.current.panY}px) scale(${zoom})`, transformOrigin: '0 0' }}
             >
                     <svg

@@ -392,7 +392,7 @@ const measureFit = (page) => page.evaluate(() => {
             const hit = sample(r, bar)
             if (hit) problems.push(`a card shows through the top bar (${rowName}): ${cardName(hit)}`)
         }
-        for (const { el, r } of framedRects) if (meet(shrink(r), barRect)) problems.push(`card under the top bar: ${cardName(el)}`)
+        for (const { el, r } of framedRects) if (meet(shrink(r), barRect)) problems.push(`card under the top bar: ${cardName(el)} (card ${Math.round(r.left)},${Math.round(r.top)}-${Math.round(r.bottom)}, bar ${String(bar.className).split(' ').join('.')} ${Math.round(barRect.top)}-${Math.round(barRect.bottom)}, ${el.className.includes('is-selected') ? 'selected' : 'not selected'})`)
     }
     const zoomBar = document.querySelector('.raw-graph-zoom-controls')
     const zoomRect = zoomBar?.getBoundingClientRect()
@@ -741,7 +741,12 @@ const run = async () => {
                 console.log(`open ${size.name}: zoom ${Math.round(openZoom * 100)} %; whole in view: ${openCards.length} (${openCards.join(', ')}); cut by any edge: ${problems.filter((p) => / past the /.test(p)).length}; cut by the BOTTOM edge (phone only, a pan down away): ${bottomCut.length}${bottomCut.length ? ` — ${bottomCut.join('; ')}` : ''}; person-placed cards drawn ${await page.evaluate(() => document.querySelector('[data-layout-fit]')?.getAttribute('data-layout-fit') || 'unknown')}${await page.evaluate(() => /squeezed|wrapped/.test(document.querySelector('[data-layout-fit]')?.getAttribute('data-layout-fit') || '')) ? ' (NOT where stored: the screen holds them whole at 12 px only so)' : ''}`)
                 console.log(`cards ${size.name}: ${counts.cardLine}`)
                 if (problems.length) shotFailures.push(`${size.name}: ${problems.length} fit problems`)
-                if (!(counts.textPx >= 12)) shotFailures.push(`${size.name}: smallest text ${counts.textPx} px < 12 ("${counts.textWhat}")`)
+                // Under 12 px only for the first open's frame-all on a desk or laptop (round 7b
+                // of #1430, part 3, N8642): every card whole; after it the screen keeps its own view.
+                const openedFrom = await shot.evaluate(() => document.querySelector('.raw-graph-stage')?.getAttribute('data-open-view') || '')
+                if (!(counts.textPx >= 12) && openedFrom === 'frame-all' && size.width >= 720) console.log(`open ${size.name}: smallest text ${counts.textPx} px under the 12 px floor at zoom ${Math.round(openZoom * 100)} %: allowed only for this first open's frame-all (every card whole)`)
+                else if (!(counts.textPx >= 12)) shotFailures.push(`${size.name}: smallest text ${counts.textPx} px < 12 ("${counts.textWhat}")`)
+                console.log(`open ${size.name}: opened from ${openedFrom || 'unknown'}`)
                 await rightClickCanvas(shot)
                 await shot.waitForTimeout(300)
                 if (!(await shot.locator('[role="menu"]').count())) fail(`${size.name}: the right-click menu did not open`)

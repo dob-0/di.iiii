@@ -81,7 +81,7 @@ describe('openingView: whole cards at the foot', () => {
         const cards = [{ top: 0, bottom: 700 }]
         expect(openingView({ bounds, box, surfaceWidth: 390, floorZoom: 0.93, cards }).zoom).toBe(1)
     })
-    it('frameAll (di\'s and a person\'s cards mixed): a laptop frames every card whole, down to the floor, never under it (round 7b of #1430, part 2)', () => {
+    it('frameAll (the first open of an installation on a desk or laptop): every card whole, under the floor if it must (round 7b of #1430, part 3)', () => {
         const band = (width, height) => ({ freeLeft: 0, freeTop: 0, freeRight: width, freeBottom: height })
         const tall = { minX: 0, minY: 0, width: 1100, height: 720 }
         // width alone opens at 100 % with the lowest card past the foot; Frame All brings it in
@@ -89,8 +89,13 @@ describe('openingView: whole cards at the foot', () => {
         const framed = openingView({ bounds: tall, box: band(1280, 740), frameAll: true, floorZoom: 0.93 })
         expect(framed.zoom).toBeCloseTo((740 - 2 * OPENING_PAD) / 720, 6)
         expect(framed.panY + 720 * framed.zoom).toBeLessThanOrEqual(740 - OPENING_PAD + 1e-6)
-        // too tall even at the floor: the floor holds (the check names the cut card)
-        expect(openingView({ bounds: { ...tall, height: 1400 }, box: band(1280, 740), frameAll: true, floorZoom: 0.93 }).zoom).toBe(0.93)
+        // too tall for the floor: the first frame goes under it, every card whole (N8642)
+        expect(openingView({ bounds: { ...tall, height: 1400 }, box: band(1280, 740), frameAll: true, floorZoom: 0.93 }).zoom).toBeCloseTo((740 - 2 * OPENING_PAD) / 1400, 6)
+        // centred across the band when the height bounds it: no empty band on one side only
+        const tallest = openingView({ bounds: { ...tall, height: 1400 }, box: band(1280, 740), frameAll: true })
+        const left = tallest.panX
+        const right = 1280 - (tallest.panX + 1100 * tallest.zoom)
+        expect(Math.abs(left - right)).toBeLessThan(1e-6)
         // a phone keeps its own rule
         expect(openingView({ bounds: tall, box: band(390, 700), frameAll: true }).zoom).toBe(openingView({ bounds: tall, box: band(390, 700) }).zoom)
     })

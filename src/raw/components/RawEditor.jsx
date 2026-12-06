@@ -126,7 +126,8 @@ import { settleCardStacks } from '../utils/cardStacks.js'
 import { placeNewCard } from '../utils/cardPlacement.js'
 import { pushBelowOpenFolds } from '../utils/foldPush.js'
 import { FLOW_MIN_GAP, FLOW_ROW_GAP, fitLayoutToWidth, flowColumns, flowInstallation, holdsSince, isFlowingCard, pinFlowOps } from '../utils/installationFlow.js'
-import { OPENING_PAD, OPENING_TEXT_FLOOR } from '../utils/openingView.js'
+import { OPENING_NARROW_WIDTH, OPENING_PAD, OPENING_TEXT_FLOOR } from '../utils/openingView.js'
+import { viewStoreKey } from '../utils/canvasView.js'
 import { isPaletteSummons, readChosenZen, resolveZenPreference, writeZenPreference, liftAutoZen, isAutoZen } from '../utils/zenMode.js'
 import {
     clearLocalWorkspaceDocument,
@@ -651,12 +652,19 @@ export default function RawEditor({
         // and where it is stored do not change; the canvas names the fit
         // (data-layout-fit) so the run log says when a person's card is drawn
         // away from its place (round 7b, review #4 S1).
+        // On a desk or a laptop a person's card is never drawn elsewhere (round
+        // 7b of #1430, part 3, N8642 "desk is desk look is look"): the screen
+        // frames the shared layout by its view (zoom), not by moving cards. Only
+        // a phone (under OPENING_NARROW_WIDTH) still draws one column.
         const personPlaced = folded.some((card) => !isFlowingCard(card))
-        const fitted = hasInstallation && personPlaced
+        const fitted = hasInstallation && personPlaced && canvasWidth < OPENING_NARROW_WIDTH
             ? fitLayoutToWidth(flowed, { ...measure, pad: OPENING_PAD, floor: OPENING_TEXT_FLOOR })
             : flowed
-        const fit = fitted === flowed ? 'as placed'
-            : fitted.every((card, i) => card.graphY === flowed[i].graphY) ? 'squeezed' : 'wrapped'
+        // Named from what is drawn: every person-placed card at its stored place or not.
+        const storedAt = new Map(inScope.map((node) => [node.id, node]))
+        const moved = fitted.filter((card) => !isFlowingCard(card) && (card.graphX !== storedAt.get(card.id)?.graphX || card.graphY !== storedAt.get(card.id)?.graphY))
+        const fit = !moved.length ? 'as placed'
+            : `${fitted.every((card, i) => card.graphY === flowed[i].graphY) ? 'squeezed' : 'wrapped'} (phone: ${moved.length} of ${folded.filter((card) => !isFlowingCard(card)).length} away from their place: ${moved.map((card) => card.label || card.id).join(', ')})`
         return { wired, inScope, drawn: fitted, fit, flowing: inScope.filter(isFlowingCard) }
     }, [nodes, currentScopeId, document.edges, openCards, lookedAt, canvasWidth, hasInstallation])
     useEffect(() => { flowedRef.current = graphFlow.flowing }, [graphFlow])
@@ -3811,6 +3819,7 @@ export default function RawEditor({
                     portScopeNodes={authoredNodes}
                     onClearSelection={clearSelection}
                     fitSignal={fitSignal}
+                    viewKey={hasInstallation ? viewStoreKey(projectId || localStorageKey, currentScopeId) : null}
                     onEditMainValue={handleEditMainValue}
                     onPromotePort={handlePromotePort}
                     // Only at the ROOT of a truly blank desk. Inside a
