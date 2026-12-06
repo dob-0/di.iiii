@@ -190,6 +190,12 @@ const fit = async (page) => {
 // top bar cell, measured in the page.
 // The cards wholly off the screen (a pan away): measureFit skips them, so they
 // are named here (review #5 of #1430, S1d).
+// The port dots the last measureFit looked at (review #6 of #1430, S2f).
+const dotsLine = async (page, name) => {
+    const d = await page.evaluate(() => window.__portDots || { measured: 0, bad: 0 })
+    console.log(`port dots ${name}: ${d.measured} measured, past or on an edge ${d.bad}`)
+    return d
+}
 const offScreenCards = (page) => page.evaluate(() => {
     const strip = document.querySelector('.raw-graph-foot-strip')
     const foot = strip && getComputedStyle(strip).display !== 'none' ? strip.getBoundingClientRect().top : window.innerHeight
@@ -252,6 +258,9 @@ const hiddenWireLabels = (page) => page.evaluate(() => {
     probe.style.color = 'var(--di-danger)'
     document.body.appendChild(probe)
     const alarm = getComputedStyle(probe).color
+    // The notice tone a starting wire carries besides its moving dash (review #6 of #1430, S3).
+    probe.style.color = 'var(--di-warning)'
+    const notice = getComputedStyle(probe).color
     probe.remove()
     const lineSays = (line) => {
         const cs = getComputedStyle(line)
@@ -259,6 +268,7 @@ const hiddenWireLabels = (page) => page.evaluate(() => {
         const moving = cs.animationName && cs.animationName !== 'none' && cs.animationPlayState !== 'paused'
         if (cs.stroke === 'rgb(85, 85, 92)') return { look: 'gone', words: 'grey line' }
         if (!dash) return { look: 'live', words: 'solid line' }
+        if (cs.stroke === notice) return { look: 'starting', words: moving ? 'notice-tone moving dash' : 'notice-tone dash (motion reduced)' }
         if (moving) return { look: 'starting', words: 'moving dash' }
         if (cs.stroke === alarm) return { look: 'failed', words: 'alarm-colour dash' }
         return { look: 'saved', words: 'quiet dash' }
@@ -313,6 +323,26 @@ const measureFit = (page) => page.evaluate(() => {
     const phone = vw < 720 && document.querySelector('.raw-graph-node-card.is-selected, .raw-graph-node-card[aria-pressed="true"]')
     const framed = phone ? '.raw-graph-node-card:is(.is-selected, [aria-pressed="true"])' : '.raw-graph-node-card'
     look(framed, 'card')
+    // Port dots (review #6 of #1430, B1 / S2f): a card's dots sit over its edge,
+    // so a card whole on screen can still have dots past the screen's edge. Any
+    // dot drawn past or ON an edge (within 1 px) fails; a dot wholly off screen
+    // is a pan away. Counted for the log in window.__portDots.
+    {
+        let measured = 0
+        let bad = 0
+        for (const dot of document.querySelectorAll(`${framed} .raw-graph-port-dot`)) {
+            const r = dot.getBoundingClientRect()
+            if (!r.width || r.right < 0 || r.bottom < 0 || r.left > vw || r.top > vh) continue
+            measured += 1
+            const side = r.left < 1 ? 'left' : r.right > vw - 1 ? 'right' : r.top < 1 ? 'top' : r.bottom > vh - 1 ? 'bottom' : ''
+            if (!side) continue
+            bad += 1
+            const owner = (dot.closest('.raw-graph-node-card')?.querySelector('.raw-graph-node-label')?.textContent || '').trim()
+            const thing = (dot.closest('.raw-install-thing')?.querySelector('.raw-install-thing-label')?.textContent || dot.getAttribute('data-port-id') || '').trim()
+            problems.push(`port dot past ${side === 'bottom' ? 'the bottom edge' : `or on the ${side} edge`}: ${owner} · ${thing} (dot ${Math.round(r.left)}-${Math.round(r.right)} x ${Math.round(r.top)}-${Math.round(r.bottom)}, screen ${vw}x${Math.round(vh)})`)
+        }
+        window.__portDots = { measured, bad }
+    }
     // Elided anywhere on screen, framed or peeking.
     look('.raw-graph-node-card .raw-graph-node-label, .raw-graph-node-card .raw-graph-node-category', 'card head', { inside: false })
     // Cut: a card's text that runs past its own card.
@@ -740,7 +770,8 @@ const run = async () => {
         console.log(`wire demo picture → "picture in": out at ${await at(pictureOut)}, in at ${await at(effectsIn)}; drawn ${JSON.stringify((await drawnCards(page)).map((c) => [c.id.slice(0, 14), c.x, c.y, c.w, c.h]))}`)
         if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, 'before-picture-wire.png') }) }
         await dragWire(page, pictureOut, effectsIn)
-        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'after-picture-wire.png') })
+        // When the wire is dropped: the picture's time to light is measured from here.
+        const wiredAt = Date.now()
         await until('the demo picture did not wire into the visual\'s "picture in"', async () => {
             const doc = await get(`/api/projects/${projectId}/document`)
             return (doc.document?.edges || doc.snapshot?.edges || doc.edges || []).filter((edge) => edge.toNodeId === 'demo-effects').length === 2
@@ -753,10 +784,20 @@ const run = async () => {
             for (let i = 0; i < data.length; i += 4) { const v = data[i] + data[i + 1] + data[i + 2]; sum += v; if (v > 48) lit += 1 }
             return { lit: lit / (data.length / 4), sum }
         })
+        // How long the visual's picture stays black after the wire (review #6 of
+        // #1430, S1): read every 100 ms, up to 10 s.
+        let litMs = -1
+        while (Date.now() - wiredAt < 10000) {
+            if ((await frame()).lit > 0.05) { litMs = Date.now() - wiredAt; break }
+            await page.waitForTimeout(100)
+        }
+        console.log(`picture wire: lit after ${litMs < 0 ? 'more than 10000 ms (never)' : `${litMs} ms`}`)
         await page.waitForTimeout(1500)
         const one = await frame()
         await page.waitForTimeout(1000)
         const two = await frame()
+        // Pictured AFTER the lit read, so the picture shows what the log says (S1).
+        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'after-picture-wire.png') })
         const visualLine = `eyebrow "${visualEyebrow}", ports ${visualPortsSeen.join(' · ')}, picture ${Math.round(one.lit * 100)} % lit, ${one.sum === two.sum ? 'still' : 'moving'}`
         console.log(`visual: ${visualLine}`)
         // "reacts to sound" is stored, not run: the port says so (never a control that silently does nothing).
@@ -820,7 +861,7 @@ const run = async () => {
                 // A phone's one column goes on below its foot strip: there, and only
                 // there, a card cut by the BOTTOM edge is let through, and named.
                 const all = await measureFit(shot)
-                const bottomOk = (problem) => size.width < 720 && /^(card|thing|heading|detail) past the bottom edge: /.test(problem)
+                const bottomOk = (problem) => size.width < 720 && /^(card|thing|heading|detail|port dot) past the bottom edge: /.test(problem)
                 const problems = all.filter((problem) => !bottomOk(problem))
                 const bottomCut = all.filter(bottomOk)
                 const openCards = await shot.evaluate(() => [...document.querySelectorAll('.raw-graph-node-card')].filter((el) => {
@@ -840,6 +881,7 @@ const run = async () => {
                 await shot.screenshot({ path: file })
                 const counts = await shot.evaluate(() => window.__fitCounts)
                 console.log(`shot ${size.name} ${size.width}x${size.height}@${size.scale}: cut, overlapping or past the edge: ${problems.length}${problems.length ? ` — ${problems.join('; ')}` : ''} (measured: smallest text ${counts.textPx} px "${counts.textWhat}", count "${counts.countText}", add "${counts.addText}", ${counts.shortened.length} shortened wire labels${counts.shortened.length ? ` ${counts.shortened.join(', ')}` : ''}, ${counts.cards} cards, ${counts.wiresUnder} wires under a card, ${counts.labels} wire labels vs ${counts.wires} wires, ${counts.newMarks} "new" marks, intro ${counts.intro ? 'shown' : 'hidden'})`)
+                await dotsLine(shot, `open ${size.name}`)
                 console.log(`open ${size.name}: zoom ${Math.round(openZoom * 100)} %; whole in view: ${openCards.length} (${openCards.join(', ')}); cut by any edge: ${problems.filter((p) => / past the /.test(p)).length}; cut by the BOTTOM edge (phone only, a pan down away): ${bottomCut.length}${bottomCut.length ? ` — ${bottomCut.join('; ')}` : ''}; person-placed cards drawn ${layoutFit}; wholly off screen at open: ${offAtOpen.length}${offAtOpen.length ? ` (${offAtOpen.join(', ')}: a pan away)` : ''}`)
                 // Read from the page it pictures, never another (review #5 of #1430, B2): a
                 // person's card drawn away from its stored place fails, on any size.
@@ -943,7 +985,8 @@ const run = async () => {
         if (SHOTS) {
             const reopenFailures = []
             const keptOnes = []
-            for (const size of SIZES.filter((one) => one.name !== 'studio-laptop')) {
+            // Every size, the laptop too (review #6 of #1430, S2e).
+            for (const size of SIZES) {
                 const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.scale })
                 await demoSelf(ctx)
                 await watchBar(ctx)
@@ -995,6 +1038,8 @@ const run = async () => {
                 await again.screenshot({ path: path.join(SHOTS, `reopen-${size.name}.png`) })
                 const drift = kept ? Math.abs(zoomNow - kept.zoom) / kept.zoom : 1
                 console.log(`reopen ${size.name}: opened from ${opened || 'unknown'}; zoom ${Math.round(zoomNow * 100)} % (kept ${kept ? Math.round(kept.zoom * 100) : '-'} %, ${(drift * 100).toFixed(1)} % apart); nudge: ${nudge || 'none'}; cut, covered or past any edge: ${problems.length}${problems.length ? ` — ${problems.join('; ')}` : ''}; whole in view: ${whole.length} (${whole.join(', ')}); a pan away: ${away.length ? away.join(', ') : 0}`)
+                const reopenDots = await dotsLine(again, `reopen ${size.name}`)
+                if (!reopenDots.measured) reopenFailures.push(`${size.name}: no port dot measured at the reopen`)
                 await barFrameLine(again, `reopen-${size.name}`, reopenFailures)
                 if (opened !== 'kept view') reopenFailures.push(`${size.name}: reopened from "${opened}", not the kept view`)
                 if (problems.length) reopenFailures.push(`${size.name}: ${problems.length} cut at the reopen`)
@@ -1044,7 +1089,7 @@ const run = async () => {
                 // Only a phone's six may end with a card cut by the BOTTOM edge (the
                 // strip's top): the column goes on a pan down away. Any other edge,
                 // any size wider than a phone: fails (review #4 of #1430, S3).
-                const edgeCut = /^(card|thing|heading|detail) past the bottom edge: /
+                const edgeCut = /^(card|thing|heading|detail|port dot) past the bottom edge: /
                 const bottomOk = (problem) => size.width < 700 && edgeCut.test(problem)
                 const sixProblems = sixAll.filter((problem) => !bottomOk(problem))
                 const sixEdge = sixAll.filter(bottomOk)
