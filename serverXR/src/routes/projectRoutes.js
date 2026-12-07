@@ -3,6 +3,7 @@ const { findSimilar, newAnywayReason } = require('../../../shared/continueStem.c
 const fsp = require('node:fs/promises')
 const crypto = require('node:crypto')
 const { hashFileSha256, isSha256AssetId } = require('../assetHash')
+const { withTextCharset } = require('../assetCharset')
 const { UNSCRUBBABLE_IMAGE_ERROR, scrubImageMetadata } = require('../assetScrub')
 const { getSpaceBlobPaths, hasBlob, storeBlobFromFile } = require('../blobStore')
 const { receiveBodyToTempFile } = require('../verbatimAsset')
@@ -1606,7 +1607,8 @@ function registerProjectRoutes(router, {
       // (security audit 2026-09-29, C1). ENOENT answers 404 below.
       const served = await fsp.lstat(servePath)
       if (!served.isFile()) throw Object.assign(new Error('not a regular file'), { code: 'ENOENT' })
-      res.setHeader('Content-Type', meta?.mimeType || 'application/octet-stream')
+      // A UTF-8 text asset names its charset (../assetCharset.js).
+      res.setHeader('Content-Type', withTextCharset(meta?.mimeType, servePath) || 'application/octet-stream')
       if (isHtmlAssetMime(meta?.mimeType)) applyHtmlAssetHeaders(res)
       else applyAssetSafetyHeaders(res, meta?.mimeType)
       // A private project's bytes are never stored by a shared cache.
