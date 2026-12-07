@@ -104,7 +104,7 @@ export const takeUpdateLock = async ({ home, now = () => Date.now(), pid = proce
  * `{ ok: true, release, waited, waitedMs }` or `{ ok: false, holder, file, waited, waitedMs }` after timeoutMs.
  */
 export const waitForUpdateLock = async ({
-    home, timeoutMs = 20 * 60 * 1000, pollMs = 2000, onWait = () => {},
+    home, timeoutMs = 20 * 60 * 1000, pollMs = 2000, onWait = () => {}, onTick = () => {},
     now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), take = takeUpdateLock
 }) => {
     const start = now()
@@ -115,5 +115,6 @@ export const waitForUpdateLock = async ({
         if (!told) { onWait(lock.holder || null); told = true }
         if (now() - start >= timeoutMs) return { ...lock, waited: told, waitedMs: now() - start }
         await sleep(pollMs)
+        onTick(now() - start)
     }
 }

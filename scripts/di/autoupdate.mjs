@@ -156,15 +156,19 @@ export const deskLit = (summary) => {
     if (!summary || typeof summary !== 'object') return { lit: false, why: '' }
     const cues = summary.cues || {}
     const cueName = cues.name ? ` (cue ${cues.name})` : ''
-    if (cues.running && cues.autoplay) return { lit: true, why: `the light desk is playing its cue list by itself${cueName}` }
     const out = summary.output || {}
+    const answering = Number(out.answering) || 0
+    const routes = out.bus?.routes || []
+    const enttec = routes.some((r) => r && r.driver === 'enttec' && r.status === 'ok')
+    // sACN is multicast: no node ever answers, so an sACN route that is sending counts as a rig (cautious).
+    const sacn = routes.some((r) => r && r.driver === 'sacn' && r.status === 'ok')
+    const rig = [answering ? `${answering} Art-Net node${answering === 1 ? '' : 's'} answering` : '', enttec ? 'an ENTTEC open' : '', sacn ? 'sACN sending' : ''].filter(Boolean).join(', ')
+    // A cue list playing by itself holds only with a rig: the desk resumes a saved running list at every
+    // start, so a list left on autoplay at home would hold updates forever (review 2026-12-07).
+    if (cues.running && cues.autoplay && rig) return { lit: true, why: `the light desk is playing its cue list by itself on the rig (${rig})${cueName}` }
     const lightOn = out.enabled !== false && !summary.blackout && Number(summary.master) > 0 &&
         ((summary.layers || []).some((l) => l && l.on && Number(l.level) > 0) || Boolean(summary.activeScene) || Boolean(summary.chase?.enabled))
-    if (!lightOn) return { lit: false, why: '' }
-    const answering = Number(out.answering) || 0
-    const enttec = (out.bus?.routes || []).some((r) => r && r.driver === 'enttec' && r.status === 'ok')
-    if (!answering && !enttec) return { lit: false, why: '' }
-    const rig = [answering ? `${answering} Art-Net node${answering === 1 ? '' : 's'} answering` : '', enttec ? 'an ENTTEC open' : ''].filter(Boolean).join(', ')
+    if (!lightOn || !rig) return { lit: false, why: '' }
     return { lit: true, why: `the light desk is lighting the rig (${rig})${cueName}` }
 }
 
@@ -221,10 +225,13 @@ export const runAutoUpdate = async ({
             outcome = 'held-live'
             hubDownRuns = savedHubDownRuns(state)
             heatSkipRuns = savedHeatSkipRuns(state)
-            detail = `channel=${channel} ${live.why} — not updating now; it installs at the first tick after the desk goes dark or is blacked out`
+            const liveRuns = (Number(state.autoupdate?.liveHeldRuns) || 0) + 1
+            const hours = Math.floor(liveRuns * EVERY_MINUTES / 60)
+            // No cap (never darken a room in use), but never quiet either: past 6 hours every line says how long.
+            detail = `channel=${channel} ${live.why} — not updating now; it installs at the first tick after the desk goes dark or is blacked out${hours >= 6 ? ` (HELD ${hours} h — blackout or di update installs it)` : ''}`
             await fsp.mkdir(p.logs, { recursive: true })
             await fsp.appendFile(logFile(home), line(at, outcome, detail))
-            await writeState(home, { autoupdate: { ...(state.autoupdate || {}), lastCheck: at.toISOString(), lastOutcome: outcome, hubDownRuns, heatSkipRuns } })
+            await writeState(home, { autoupdate: { ...(state.autoupdate || {}), lastCheck: at.toISOString(), lastOutcome: outcome, hubDownRuns, heatSkipRuns, liveHeldRuns: liveRuns } })
             return { outcome, detail, failed: false }
         }
         const degrees = temp()

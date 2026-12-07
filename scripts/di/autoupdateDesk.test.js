@@ -47,9 +47,17 @@ describe('deskLit — is the light desk lighting a rig', () => {
         expect(r.lit).toBe(true)
         expect(r.why).toContain('an ENTTEC open')
     })
-    it('a cue list playing by itself is lit, rig or not (a show runs)', () => {
-        const r = deskLit(summary({ cues: { name: '3 Wake', autoplay: true, running: true } }))
-        expect(r).toEqual({ lit: true, why: 'the light desk is playing its cue list by itself (cue 3 Wake)' })
+    it('a cue list playing by itself on a rig is lit, even with every layer off', () => {
+        const r = deskLit(summary({ layers: [], cues: { name: '3 Wake', autoplay: true, running: true }, output: { ...summary().output, answering: 1 } }))
+        expect(r).toEqual({ lit: true, why: 'the light desk is playing its cue list by itself on the rig (1 Art-Net node answering) (cue 3 Wake)' })
+    })
+    it('a cue list on autoplay with NO rig is not lit (resumed at every start; it would hold updates forever at home)', () => {
+        expect(deskLit(summary({ cues: { name: '3 Wake', autoplay: true, running: true } })).lit).toBe(false)
+    })
+    it('an sACN route that is sending counts as a rig (multicast: nothing ever answers)', () => {
+        const r = deskLit(summary({ output: { enabled: true, answering: 0, bus: { routes: [{ driver: 'sacn', status: 'ok' }] } } }))
+        expect(r.lit).toBe(true)
+        expect(r.why).toContain('sACN sending')
     })
     it('blackout, master at 0, output off, or every layer off is dark even with a rig', () => {
         const rig = { ...summary().output, answering: 3 }
@@ -98,6 +106,15 @@ describe('the tick waits while the desk is lit', () => {
         const a = readState(home).autoupdate
         expect([a.lastOutcome, a.hubDownRuns, a.heatSkipRuns, a.lastUpdate]).toEqual(['held-live', 2, 1, 'x'])
     })
+    it('held for 6 hours or more: every line says HELD and how long (never quiet), and a real run resets the count', async () => {
+        const home = await makeHome({ channel: 'dev', version: 'v1', autoupdate: { liveHeldRuns: 71 } })
+        const lit = async () => summary({ output: { ...summary().output, answering: 1 } })
+        await runAutoUpdate({ home, now: () => at, temp: () => 50, desk: lit, update: async () => ({ code: 0, output: 'x' }) })
+        expect(fs.readFileSync(logFile(home), 'utf8')).toContain('(HELD 6 h — blackout or di update installs it)')
+        expect(readState(home).autoupdate.liveHeldRuns).toBe(72)
+        await runAutoUpdate({ home, now: () => at, temp: () => 50, desk: async () => summary(), update: async () => ({ code: 0, output: 'v1 → v2' }) })
+        expect(readState(home).autoupdate.liveHeldRuns ?? 0).toBe(0)
+    })
     it('dark: the update runs as before', async () => {
         const home = await makeHome({ channel: 'dev', version: 'v1' })
         const out = await runAutoUpdate({ home, now: () => at, temp: () => 50, desk: async () => summary(),
@@ -128,13 +145,15 @@ describe('one install queue: a hand update waits, never fails at once', () => {
         const said = []
         let t = 0
         const sleeps = []
+        const ticks = []
         const lock = await waitForUpdateLock({ home, pollMs: 2000, now: () => t,
-            onWait: (holder) => said.push(holder?.pid),
+            onWait: (holder) => said.push(holder?.pid), onTick: (ms) => ticks.push(ms),
             sleep: async (ms) => { sleeps.push(ms); t += ms; if (sleeps.length === 3) await other.release() } })
         expect(lock.ok).toBe(true)
         expect(lock.waited).toBe(true)
         expect(said).toEqual([process.pid])
         expect(sleeps).toEqual([2000, 2000, 2000])
+        expect(ticks).toEqual([2000, 4000, 6000])
         expect(fs.existsSync(lockFile(home))).toBe(true)
         await lock.release()
     })

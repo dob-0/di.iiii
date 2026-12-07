@@ -1029,7 +1029,8 @@ const cmdUpdate = async (args) => {
     const before = installedVersion(home)
     const lock = args.flags.auto ? await takeUpdateLock({ home }) : await waitForUpdateLock({
         home,
-        onWait: (holder) => say(`another install is running (pid ${holder?.pid ?? '?'} since ${holder?.at ?? '?'}) — waiting for it to finish, then this one goes on`)
+        onWait: (holder) => say(`another install is running (pid ${holder?.pid ?? '?'} since ${holder?.at ?? '?'}) — waiting for it to finish (at most 20 min), then this one goes on`),
+        onTick: (waitedMs) => { if (waitedMs > 0 && waitedMs % 60000 < 2000) say(`still waiting for the other install (${Math.round(waitedMs / 60000)} of 20 min)`) }
     })
     if (!lock.ok) {
         const text = `another install is running (pid ${lock.holder?.pid ?? '?'} since ${lock.holder?.at ?? '?'}; lock file ${lock.file})`
@@ -1037,7 +1038,7 @@ const cmdUpdate = async (args) => {
         else { fail(`${text} — still running after ${Math.round((lock.waitedMs || 0) / 60000)} min; nothing was changed by this one`); process.exitCode = 1 }
         return
     }
-    if (lock.waited && installedVersion(home) !== before) say(`joined: the install that was running moved ${before} to ${installedVersion(home)}; now checking for anything newer`)
+    if (lock.waited && installedVersion(home) !== before) say(`joined: the install that was running moved ${before} to ${installedVersion(home)}${args.flags.rollback ? '; --rollback now goes back from that one' : args.flags.from ? '; now installing your file over it' : '; now checking for anything newer'}`)
     else if (lock.waited) say('the other install is done; this one goes on')
     try { await cmdUpdateLocked(args, home) } finally { await lock.release() }
 }
@@ -1167,6 +1168,16 @@ const cmdUpdateLocked = async (args, home) => {
         fail(`another install changed ${from} to ${installedVersion(home)} while this update was staging — nothing has been changed`)
         process.exitCode = 1
         return
+    }
+    // The timer read the desk at the start of its tick; staging takes minutes. Look again right before the
+    // stop: a desk that lit up meanwhile keeps its light (review 2026-12-07, topic 12).
+    if (args.flags.auto) {
+        const live = autoupdate.deskLit(await autoupdate.readDeskSummary({ port: resolvePort(home) }))
+        if (live.lit) {
+            await fsp.rm(staged.partialDir, { recursive: true, force: true }).catch(() => {})
+            say(`held: ${live.why} — it lit up while this update was staging; nothing has been changed, trying again next tick`)
+            return
+        }
     }
     const runner = runnerFor(home)
     const wasRunning = await ownAlive(home, resolvePort(home))
