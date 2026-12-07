@@ -14,7 +14,14 @@ import { effectChain } from './visualEffects.js'
 import { clipMotion, clipParams } from './paramLfo.js'
 
 // The rack key's owner for a clip with its own settings (mediaRack.js rackKeyFor).
-const paramsOwner = (visual) => (visual && clipParams(visual) ? visual.id : '')
+// Every stored visual carries params ({} when it has none), so "has settings"
+// means at least one: a clip with none keeps sharing one page. A clip that
+// announces its settings for the first time changes key once (one reload).
+export const paramsOwner = (visual) => {
+    if (!visual) return ''
+    const params = clipParams(visual)
+    return params && Object.keys(params).length > 0 ? visual.id : ''
+}
 
 // Every surface, pinned, at a given pixel size. The desk and the output route
 // both render exactly this — the desk at whatever size its frame ended up,
@@ -281,7 +288,7 @@ export default function MapStage({
                     phase={phase}
                     effects={chainFor(visual, scope)}
                     opacity={visual ? (visual.opacity ?? 1) : 1}
-                    fxKey={visual ? `${stageKey}|${rackKeyFor(source, frame)}|${visual.id}|${scope}` : ''}
+                    fxKey={visual ? `${stageKey}|${rackKeyFor(source, frame, paramsOwner(visual))}|${visual.id}|${scope}` : ''}
                     fxScale={fxScale}
                     params={visual ? (clipParts.get(visual.id)?.params ?? null) : null}
                     paramsOwner={paramsOwner(visual)}

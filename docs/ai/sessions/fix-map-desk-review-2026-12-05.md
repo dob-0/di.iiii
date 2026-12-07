@@ -30,7 +30,7 @@ Fresh review of the PR (owner: "yes fix it first then the merges") found two sho
 
 ## Review 4 fixes (2026-12-07)
 - Preview thumbnails for clip pages: taken from the canvas that is shown (`shownCanvas`): under the one-canvas painter the slice canvas stays blank.
-- Shared rack: a clip page takes one set of settings, so a visual with its own settings gets its own page (`rackKeyFor(source, frame, owner)`); the same visual on Output, Preview and the Mapping window still shares one.
+- Shared rack: a clip page takes one set of settings, so a visual with its own settings gets its own page (`rackKeyFor(source, frame, owner)`); the same visual on Output, Preview and the Mapping window still shares one. "Has settings" = at least one (stored visuals carry `params: {}`), so clips without settings still share; review 5: a clip announcing its settings for the first time changes key once (one page reload).
 - A surface's own opacity fade (CSS, the mapping's fade) holds the slices for fade + 60 ms (`createFadeHold`), so it no longer jumps at the end.
 - Private production name taken out of comments and this note.
-- Tests: `src/map/reviewFour.test.jsx`; `vitest src/map` 641/641.
+- Tests: `src/map/reviewFour.test.jsx`; `vitest src/map` 642/642.

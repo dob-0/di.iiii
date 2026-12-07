@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { rackKeyFor } from './mediaRack.js'
 import { createFadeHold, FADE_HOLD_EXTRA_MS } from './stageBatch.js'
 import { shownCanvas } from './MapDeskDock.jsx'
+import { paramsOwner } from './MapStage.jsx'
 
 // Review 4 of the mapping desk branch (2026-12-06): four places where the
 // one-canvas painter and the shared rack changed what the desk shows.
@@ -16,6 +17,11 @@ describe('a clip page with its own settings is its own page', () => {
     })
     it('the same visual on two monitors keeps one key', () => {
         expect(rackKeyFor(clip, frame, 'v1')).toBe(rackKeyFor(clip, { ...frame }, 'v1'))
+    })
+    it('a stored visual with no settings (params {}) shares; one with settings owns its page', () => {
+        expect(paramsOwner({ id: 'a', source: clip, params: {} })).toBe('')
+        expect(paramsOwner({ id: 'b', source: clip, params: { speed: 2 } })).toBe('b')
+        expect(paramsOwner(null)).toBe('')
     })
     it('only clip pages take an owner', () => {
         expect(rackKeyFor({ kind: 'video', ref: 'x.mp4' }, frame, 'v1')).toBe('video|x.mp4')
