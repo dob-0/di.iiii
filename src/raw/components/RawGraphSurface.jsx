@@ -83,8 +83,11 @@ const FRAME_MAX_ZOOM = 1.6
 const LOD_FULL = LEGIBLE_SCREEN_PX / CARD_BODY_FONT_PX  // below: the summary (title, rows one line each at 11px on screen)
 const LOD_SUMMARY = 0.5   // below: no ports; title and rows counter-scaled to stay 11px
 // Under LOD_SUMMARY a card keeps its rows only while it is at least this wide
-// on screen (about 10 characters at 11px); narrower, the title alone reads.
-const SUMMARY_MIN_SCREEN_WIDTH = 80
+// on screen (about 9 characters at 11px); narrower, the title alone reads.
+const SUMMARY_MIN_SCREEN_WIDTH = 64
+// The counter-scaled title's largest size in graph units: it stays 11px on screen
+// down to 11/36 ≈ 0.31 and fills the 44-unit header without clipping (was 28).
+const HEADER_TITLE_MAX_PX = 36
 const LOD_BLOCK = 0.18    // below: a solid block, no text at all
 // Stops the markup flickering when a pinch hovers exactly on a threshold.
 const LOD_HYSTERESIS = 0.02
@@ -2077,7 +2080,7 @@ export default function RawGraphSurface({
                                             className="raw-graph-node-label"
                                             // Zoomed out, the title is counter-scaled to stay 11px on
                                             // screen: alone in the header tier, over the rows in summary.
-                                            style={tier === 'header' || tier === 'summary' ? { fontSize: `${Math.min(LEGIBLE_SCREEN_PX / zoom, 28)}px` } : undefined}
+                                            style={tier === 'header' || tier === 'summary' ? { fontSize: `${Math.min(LEGIBLE_SCREEN_PX / zoom, HEADER_TITLE_MAX_PX)}px` } : undefined}
                                         >{getNodeCardTitle(node)}</span>
                                     ) : null}
                                     {onOpenInStudio && node.typeId === 'geom.geo' && tier !== 'block' ? (

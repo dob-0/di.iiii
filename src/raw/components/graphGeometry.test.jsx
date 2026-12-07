@@ -233,7 +233,7 @@ describe('semantic zoom by on-screen size', () => {
 
     // Owner 2026-12-07 N8813: further out (the title tier, under 1/2) the cards went
     // empty. The rows stay while the card is wide enough on screen to read a line.
-    it('keeps the rows below 1/2 while the card is at least 80px wide on screen', () => {
+    it('keeps the rows below 1/2 while the card is at least 64px wide on screen', () => {
         const list = { ...createNode('view.list', { graphX: 0, graphY: 0, values: { groups: ['Bar'], items: [{ text: 'ice', group: 'Bar' }, { text: 'limes', group: 'Bar' }] } }), id: 'l2' }
         const wide = render(<RawGraphSurface nodes={[list]} edges={[]} initialZoom={0.45} />)
         expect(wide.container.querySelector('.raw-graph-node-card.is-lod-header')).toBeTruthy()
