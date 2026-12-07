@@ -240,6 +240,25 @@ test('app on a fixture page and on an unreachable address', async (t) => {
             await bar.locator('.tab.on .x').click()
             assert.ok(await waitFor(async () => (await tabCount()) === 4), 'close button closed the tab')
 
+            // A person's click holds the button 100-200 ms. Pressing a tab opened it and
+            // redrew the bar under the pointer, so the release met a new × and no click
+            // came (N8716: "why still i can't close tabs"). Held clicks, as a hand does them,
+            // at the laptop's width so every tab is in the row:
+            await setSize(app, 1536, 832)
+            await openTab('/spaces', 'Spaces')
+            await bar.locator('.tab.on .x').click({ delay: 180 })
+            assert.ok(await waitFor(async () => (await tabCount()) === 4), 'a held click on the open tab\'s × closed it')
+            await openTab('/spaces', 'Spaces')
+            await activate('di.iiii — public spaces on the open web')
+            await bar.locator('.tab').last().locator('.x').click({ delay: 180 })
+            assert.ok(await waitFor(async () => (await tabCount()) === 4), 'a held click on a tab behind closed it')
+            assert.equal(await bar.locator('.tab.on .t').textContent(), 'di.iiii — public spaces on the open web', 'pressing × on a tab behind does not open it')
+            // a new state (here: another tab opened) keeps the same tab node: the bar draws in place
+            const kept = await bar.locator('.tab').nth(1).elementHandle()
+            await activate('Spaces')
+            assert.equal(await kept.evaluate((n) => n.isConnected), true, 'a redraw keeps the tab node')
+            await kept.dispose()
+
             // An address that is not di goes to the system browser (the stub), not into a tab.
             await activate('Spaces')
             await go('https://example.com/elsewhere')

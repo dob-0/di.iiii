@@ -30,14 +30,26 @@ describe('MapCrossfade', () => {
         expect(layers(container)[0].style.opacity).toBe('0')
 
         act(() => ready.A())
-        expect(layers(container)[0].dataset.phase).toBe('shown')
+        // Fading in: 'entering' (the stage's one-canvas painter waits), then 'shown'.
+        expect(layers(container)[0].dataset.phase).toBe('entering')
         expect(layers(container)[0].style.opacity).toBe('1')
+        advance(1059)
+        expect(layers(container)[0].dataset.phase).toBe('entering')
+        advance(1)
+        expect(layers(container)[0].dataset.phase).toBe('shown')
+    })
+
+    it('with no fade a ready layer is shown at once', () => {
+        const { container } = render(view({ key: 'a', name: 'A' }, 0))
+        act(() => ready.A())
+        expect(layers(container)[0].dataset.phase).toBe('shown')
     })
 
     it('keeps the old layer up while the new one loads, and removes it after the fade', () => {
         const { container, rerender } = render(view({ key: 'a', name: 'A' }, 2))
         act(() => ready.A())
 
+        advance(2060)
         rerender(view({ key: 'b', name: 'B' }, 2))
         let now = layers(container)
         expect(now).toHaveLength(2)
@@ -49,7 +61,7 @@ describe('MapCrossfade', () => {
         act(() => ready.B())
         now = layers(container)
         expect(now).toHaveLength(2)
-        expect(now[1].dataset.phase).toBe('shown')
+        expect(now[1].dataset.phase).toBe('entering')
 
         advance(2059)
         expect(layers(container)).toHaveLength(2)
@@ -64,7 +76,7 @@ describe('MapCrossfade', () => {
         advance(3999)
         expect(layers(container)[0].dataset.phase).toBe('loading')
         advance(1)
-        expect(layers(container)[0].dataset.phase).toBe('shown')
+        expect(layers(container)[0].dataset.phase).toBe('entering')
         expect(layers(container)[0].style.opacity).toBe('1')
     })
 
@@ -86,7 +98,7 @@ describe('MapCrossfade', () => {
         act(() => ready.A())
         rerender(view({ key: 'a', name: 'Renamed' }))
         expect(layers(container)).toHaveLength(1)
-        expect(layers(container)[0].dataset.phase).toBe('shown')
+        expect(layers(container)[0].dataset.phase).toBe('entering')
         expect(layers(container)[0].textContent).toBe('Renamed')
     })
 })
