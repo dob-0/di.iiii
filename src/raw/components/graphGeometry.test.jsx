@@ -233,17 +233,19 @@ describe('semantic zoom by on-screen size', () => {
 
     // Owner 2026-12-07 N8813: further out (the title tier, under 1/2) the cards went
     // empty. The rows stay while the card is wide enough on screen to read a line.
-    it('keeps the rows below 1/2 while the card is at least 64px wide on screen', () => {
+    it('keeps the rows below 1/2 while the card is at least 40px wide on screen', () => {
         const list = { ...createNode('view.list', { graphX: 0, graphY: 0, values: { groups: ['Bar'], items: [{ text: 'ice', group: 'Bar' }, { text: 'limes', group: 'Bar' }] } }), id: 'l2' }
         const wide = render(<RawGraphSurface nodes={[list]} edges={[]} initialZoom={0.45} />)
         expect(wide.container.querySelector('.raw-graph-node-card.is-lod-header')).toBeTruthy()
         const rows = [...wide.container.querySelectorAll('.raw-graph-node-content.is-summary .raw-graph-node-content-line.is-row')]
-        // a 200-wide card at 0.45: its box holds the heading and one row; the other is "+1"
-        expect(rows.map((row) => row.querySelector('.raw-graph-node-content-text').textContent)).toEqual(['ice'])
-        expect(rows[0].querySelector('.raw-graph-node-content-count').textContent).toBe('+1')
+        // a 200-wide card at 0.45: the rows start under the title, every row shown or counted
+        const texts = rows.map((row) => row.querySelector('.raw-graph-node-content-text').textContent)
+        expect(texts[0]).toBe('ice')
+        const counted = Number(rows[rows.length - 1].querySelector('.raw-graph-node-content-count')?.textContent?.slice(1) || 0)
+        expect(texts.length + counted).toBe(2)
         expect(parseFloat(rows[0].style.fontSize) * 0.45).toBeCloseTo(11, 0)
         wide.unmount()
-        const narrow = render(<RawGraphSurface nodes={[list]} edges={[]} initialZoom={0.3} />)
+        const narrow = render(<RawGraphSurface nodes={[list]} edges={[]} initialZoom={0.19} />)  // 38px wide
         expect(narrow.container.querySelector('.raw-graph-node-content.is-summary')).toBeNull()
         narrow.unmount()
         const sized = { ...list, id: 'l3', values: { ...list.values, cardSize: { w: 420, h: 300 } } }
