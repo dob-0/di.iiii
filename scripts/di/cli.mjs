@@ -1173,7 +1173,7 @@ const cmdUpdateLocked = async (args, home) => {
     // The timer read the desk at the start of its tick; staging takes minutes. Look again right before the
     // stop: a desk that lit up meanwhile keeps its light (review 2026-12-07, topic 12).
     if (args.flags.auto) {
-        const live = autoupdate.deskLit(await autoupdate.readDeskSummary({ port: resolvePort(home) }))
+        const live = autoupdate.deskLit(await autoupdate.readDeskSummary({ port: resolvePort(home), name: readCert(home)?.name || null }))
         if (live.lit) {
             await fsp.rm(staged.partialDir, { recursive: true, force: true }).catch(() => {})
             say(`held-live: ${live.why} — it lit up while this update was staging; nothing has been changed, trying again next tick`)
@@ -1918,7 +1918,7 @@ const cmdAutoupdate = async (args) => {
         const { outcome, detail, failed } = await autoupdate.runAutoUpdate({
             home,
             // the light desk on this install: a tick waits while it lights a rig (autoupdate.mjs deskLit)
-            desk: () => autoupdate.readDeskSummary({ port: resolvePort(home) }),
+            desk: () => autoupdate.readDeskSummary({ port: resolvePort(home), name: readCert(home)?.name || null }),
             update: ({ channel }) => new Promise((resolve) => {
                 const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'update', '--channel', channel, '--auto'], { stdio: ['ignore', 'pipe', 'pipe'] })
                 let output = ''

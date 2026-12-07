@@ -78,15 +78,23 @@ describe('deskLit — is the light desk lighting a rig', () => {
 })
 
 describe('readDeskSummary', () => {
-    it('asks the loopback desk and returns its JSON', async () => {
+    const desk = { master: 1, output: { enabled: true } }
+    it('asks diiii.localhost on loopback port 80 first (the one link every machine answers; on aylmo a proxy holds 80 and 443)', async () => {
         let asked
-        const got = await readDeskSummary({ port: 80, fetchImpl: async (url) => { asked = url; return { ok: true, json: async () => ({ master: 1 }) } } })
-        expect(asked).toBe('http://127.0.0.1:80/light/api/summary')
-        expect(got).toEqual({ master: 1 })
+        const got = await readDeskSummary({ port: 443, name: 'x.l.diiii.xyz', getLocal: async (o) => { asked = o; return desk }, fetchImpl: async () => { throw new Error('not reached') } })
+        expect([asked.host, asked.port, asked.path]).toEqual(['diiii.localhost', 80, '/light/api/summary'])
+        expect(got).toEqual(desk)
     })
-    it('a refused connection or a non-2xx is null, never a throw', async () => {
-        expect(await readDeskSummary({ port: 1, fetchImpl: async () => { throw new Error('ECONNREFUSED') } })).toBe(null)
-        expect(await readDeskSummary({ port: 1, fetchImpl: async () => ({ ok: false }) })).toBe(null)
+    it('then the install\'s https name, then loopback on its port; a page that is not a desk summary does not count', async () => {
+        const asked = []
+        const got = await readDeskSummary({ port: 443, name: 'x.l.diiii.xyz', getLocal: async () => ({ title: 'dev stacks' }),
+            fetchImpl: async (url) => { asked.push(url); return url.startsWith('http://127.0.0.1') ? { ok: true, json: async () => desk } : { ok: true, json: async () => ({ html: 1 }) } } })
+        expect(asked).toEqual(['https://x.l.diiii.xyz/light/api/summary', 'http://127.0.0.1:443/light/api/summary'])
+        expect(got).toEqual(desk)
+    })
+    it('nothing answers: null, never a throw', async () => {
+        expect(await readDeskSummary({ port: 1, getLocal: async () => { throw new Error('ECONNREFUSED') }, fetchImpl: async () => { throw new Error('ECONNREFUSED') } })).toBe(null)
+        expect(await readDeskSummary({ port: 1, getLocal: async () => null, fetchImpl: async () => ({ ok: false }) })).toBe(null)
     })
 })
 

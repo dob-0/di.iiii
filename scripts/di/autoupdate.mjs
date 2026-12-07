@@ -19,6 +19,7 @@
  */
 
 import { spawnSync } from 'node:child_process'
+import http from 'node:http'
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import os from 'node:os'
@@ -172,16 +173,40 @@ export const deskLit = (summary) => {
     return { lit: true, why: `the light desk is lighting the rig (${rig})${cueName}` }
 }
 
-/** The local desk's summary, or null (not running, no desk, or slow). Two seconds, loopback only. */
-export const readDeskSummary = async ({ port, fetchImpl = globalThis.fetch, timeoutMs = 2000 } = {}) => {
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), timeoutMs)
-    try {
-        const response = await fetchImpl(`http://127.0.0.1:${port}/light/api/summary`, { signal: controller.signal })
-        if (!response.ok) return null
-        return await response.json()
-    } catch { return null } finally { clearTimeout(timer) }
+/**
+ * The local desk's summary, or null (not running, no desk, or slow). Tries, in order, the addresses a local
+ * di answers on: http://diiii.localhost (asked on loopback port 80 with that Host — the one link that works on
+ * every machine, and the only one on aylmo, where a proxy holds 80 and 443), the install's own https name,
+ * then loopback on its port. The first answer that is a desk summary wins. 2 s each, loopback only.
+ * (Review 2026-12-07: 127.0.0.1:<port> alone never reached the desk on aylmo — PORT=443 is https behind a proxy.)
+ */
+export const readDeskSummary = async ({ port, name = null, fetchImpl = globalThis.fetch, getLocal = getViaLoopback, timeoutMs = 2000 } = {}) => {
+    const isDesk = (j) => (j && typeof j === 'object' && j.output && typeof j.output === 'object') ? j : null
+    try { const j = isDesk(await getLocal({ host: 'diiii.localhost', port: 80, path: '/light/api/summary', timeoutMs })); if (j) return j } catch { /* next */ }
+    const urls = [name ? `https://${name}${port === 443 ? '' : `:${port}`}/light/api/summary` : null, `http://127.0.0.1:${port}/light/api/summary`].filter(Boolean)
+    for (const url of urls) {
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), timeoutMs)
+        try {
+            const response = await fetchImpl(url, { signal: controller.signal })
+            if (response.ok) { const j = isDesk(await response.json()); if (j) return j }
+        } catch { /* next */ } finally { clearTimeout(timer) }
+    }
+    return null
 }
+
+/** GET over loopback with a chosen Host header (fetch may not set Host). Resolves the parsed JSON, or throws. */
+export const getViaLoopback = ({ host, port, path: urlPath, timeoutMs = 2000 }) => new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, path: urlPath, headers: { Host: host }, timeout: timeoutMs }, (res) => {
+        let body = ''
+        res.setEncoding('utf8')
+        res.on('data', (d) => { body += d; if (body.length > 1e6) req.destroy(new Error('too big')) })
+        res.on('end', () => { try { resolve(res.statusCode === 200 ? JSON.parse(body) : null) } catch (e) { reject(e) } })
+    })
+    req.on('timeout', () => req.destroy(new Error('timeout')))
+    req.on('error', reject)
+    req.end()
+})
 
 /** One extra line in the autoupdate log (an allowed downgrade is written here, never silent). */
 export const logLine = async ({ home, outcome, detail, now = () => new Date() }) => {
