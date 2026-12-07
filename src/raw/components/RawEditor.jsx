@@ -301,7 +301,7 @@ export default function RawEditor({
     })
     const { frameOf, setLocalFrame: setLayoutFrame, forgetNodes: forgetWindowFrames } = workspaceLayout
     // The windows the person opened or raised in this session, oldest first —
-    // the ones Escape may close, front-most first (NOPA audit F8). A window
+    // the ones Escape may close, front-most first (Nodes audit F8). A window
     // the project opened with is its arrangement; Escape leaves it alone.
     const touchedWindowIdsRef = useRef([])
     const setLocalFrame = useCallback((nodeId, patch = {}) => {
@@ -409,7 +409,7 @@ export default function RawEditor({
     })
     // Which card is selected is this viewer's, never the project's: the
     // selection half of every batch is held here and only the rest is synced
-    // (see utils/localSelection.js — NOPA audit F4). Wrapped BELOW the history,
+    // (see utils/localSelection.js — Nodes audit F4). Wrapped BELOW the history,
     // so an undo's inverse ops are split the same way.
     const [localSelectedNodeId, setLocalSelectedNodeId] = useState(null)
     const applySharedOps = useCallback((ops = [], options = {}) => {
@@ -840,7 +840,7 @@ export default function RawEditor({
             // Depth 1 IS the root ([null]) — the old `> 0` guard was always
             // true, so Back at root navigated to stack index -1 and rendered
             // a false-empty canvas that read as total data loss on a phone
-            // (the document was intact all along; measured on the S24).
+            // (the document was intact all along; measured on the phone).
             if (scopeDepthRef.current > 1) {
                 navigateUpRef.current()
                 window.history.pushState({ rawScope: true }, '')
@@ -2630,7 +2630,7 @@ export default function RawEditor({
         return () => window.removeEventListener('keydown', handler)
     }, [])
 
-    // Escape closes the front window the person opened (NOPA audit F8) —
+    // Escape closes the front window the person opened (Nodes audit F8) —
     // before it clears a selection or leaves a level. Capture phase with
     // preventDefault, and it yields to anything that already took the key (an
     // open menu, the help sheet, a marked wire), so it slots into the one
@@ -2840,7 +2840,7 @@ export default function RawEditor({
     const windowSpaceFor = (frame) => panelWindowSpace(frame, graphViewport)
     // Windows that would open exactly on top of another are cascaded down and
     // right, in document order, so the one that keeps its spot never changes
-    // when a click reorders the pile (NOPA audit F8: four Lists, one spot).
+    // when a click reorders the pile (Nodes audit F8: four Lists, one spot).
     const windowCascade = cascadeCoincidentWindows(
         visibleViewNodes.map((node, index) => {
             const frame = frameOf(node)
@@ -3289,7 +3289,7 @@ export default function RawEditor({
         </>
     ) : null
     // In the one bar the place continues where the project's name ends
-    // (audit §3.3): "Hayfilm · MOCT club night › To do", then ← Back.
+    // (audit §3.3): "Sample Venue · Club Night › To do", then ← Back.
     const insideTrail = navStack.length > 1 ? (
         <span className="raw-bar-trail">
             {navStack.slice(1).map((scopeId, i) => {

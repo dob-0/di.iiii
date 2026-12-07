@@ -269,7 +269,7 @@ describe('a project the URL itself names', () => {
   const { registerOgRoutes } = createRequire(import.meta.url)('./ogRoutes')
 
   const PROJECTS = {
-    'wcc:mery-petrosyan': { title: 'Mery Petrosyan', spaceId: 'wcc', state: 'live' },
+    'wcc:sample-user-b2': { title: 'Sample User B2', spaceId: 'wcc', state: 'live' },
     'wcc:draft-work': { title: 'Draft Work', spaceId: 'wcc', state: 'draft' },
   }
 
@@ -300,14 +300,14 @@ describe('a project the URL itself names', () => {
   })
 
   it('names the project, then the space, on the explicit /p/ shape', async () => {
-    const r = await hit('/serverXR/og/wcc/p/mery-petrosyan')
-    expect(r.body).toContain('<meta property="og:title" content="Mery Petrosyan — WCC Exhibition">')
-    expect(r.body).toContain('content="https://diiii.xyz/wcc/p/mery-petrosyan"')
+    const r = await hit('/serverXR/og/wcc/p/sample-user-b2')
+    expect(r.body).toContain('<meta property="og:title" content="Sample User B2 — WCC Exhibition">')
+    expect(r.body).toContain('content="https://diiii.xyz/wcc/p/sample-user-b2"')
   })
 
   it('names the project on the vanity /{space}/{projectSlug} shape too', async () => {
-    const r = await hit('/serverXR/og/wcc/mery-petrosyan')
-    expect(r.body).toContain('<meta property="og:title" content="Mery Petrosyan — WCC Exhibition">')
+    const r = await hit('/serverXR/og/wcc/sample-user-b2')
+    expect(r.body).toContain('<meta property="og:title" content="Sample User B2 — WCC Exhibition">')
   })
 
   it('never previews a draft — falls back to the space card instead', async () => {
@@ -339,7 +339,7 @@ describe('a card for a space on its own domain', () => {
     const a = express()
     const router = express.Router()
     registerOgRoutes(router, {
-      loadSpaceMeta: async (h) => (h === 'taronx' ? { id: 'taronx', label: 'Taron', isPublic: true } : null),
+      loadSpaceMeta: async (h) => (h === 'taronx' ? { id: 'taronx', label: 'Sample User D', isPublic: true } : null),
       resolveProject: async (spaceId, slug) => (spaceId === 'taronx' && slug === 'instruments' ? { title: 'Instruments' } : null),
       siteOrigin: 'https://diiii.xyz',
       spaceIdForHost: (host) => (host === 'yokozo.xyz' ? 'taronx' : null),
@@ -360,14 +360,14 @@ describe('a card for a space on its own domain', () => {
 
   it('previews the bare domain as the space, at the domain', async () => {
     const r = await hit('/serverXR/og/', 'yokozo.xyz')
-    expect(r.body).toContain('<meta property="og:title" content="Taron">')
+    expect(r.body).toContain('<meta property="og:title" content="Sample User D">')
     expect(r.body).toContain('rel="canonical" href="https://yokozo.xyz/"')
     expect(r.body).not.toContain('diiii.xyz')
   })
 
   it('previews a project on the domain as that project', async () => {
     const r = await hit('/serverXR/og/instruments', 'yokozo.xyz')
-    expect(r.body).toContain('<meta property="og:title" content="Instruments — Taron">')
+    expect(r.body).toContain('<meta property="og:title" content="Instruments — Sample User D">')
     expect(r.body).toContain('rel="canonical" href="https://yokozo.xyz/instruments"')
   })
 

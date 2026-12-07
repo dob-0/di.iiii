@@ -212,7 +212,7 @@ describe('/privacy', () => {
         const maxOps = Number(index.match(/const MAX_OP_HISTORY = (\d+)/)[1])
         expect(retention).toContain(`the last ${maxOps} changes of each space and each project.`)
         // Review of #1141: the server keeps the newest 14 by count
-        // (scripts/standby/backup-data.sh); the live pull to aylmo held 58 and
+        // (scripts/standby/backup-data.sh); the live pull to main-desk held 58 and
         // its copy on Google Drive (rclone copy) never deletes.
         const standby = readFileSync(join(here, '../../scripts/standby/backup-data.sh'), 'utf8')
         const keepOnServer = Number(standby.match(/\[keep \(default (\d+)\)\]/)[1])

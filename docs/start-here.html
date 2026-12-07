@@ -68,11 +68,11 @@ footer .k{display:inline-block;margin-right:14px}
       <h2>Use di.iiii</h2>
       <p class="sub">Needs only a terminal and curl.</p>
       <ol>
-        <li><p>Install (goes into ~/.di).</p><div class="cmd"><code>curl -fsSL https://diiii.xyz/get | sh</code><button>Copy</button></div><span class="tag">walked on r-di</span></li>
-        <li><p>Open a NEW terminal so di is on your PATH, then check.</p><div class="cmd"><code>di --version</code><button>Copy</button></div><span class="tag">walked on r-di</span></li>
-        <li><p>Start it. It opens <b>http://diiii.localhost/</b> (if port 80 is taken it prints another address).</p><div class="cmd"><code>di up</code><button>Copy</button></div><span class="tag">walked on r-di</span></li>
+        <li><p>Install (goes into ~/.di).</p><div class="cmd"><code>curl -fsSL https://diiii.xyz/get | sh</code><button>Copy</button></div><span class="tag">walked on test-pi</span></li>
+        <li><p>Open a NEW terminal so di is on your PATH, then check.</p><div class="cmd"><code>di --version</code><button>Copy</button></div><span class="tag">walked on test-pi</span></li>
+        <li><p>Start it. It opens <b>http://diiii.localhost/</b> (if port 80 is taken it prints another address).</p><div class="cmd"><code>di up</code><button>Copy</button></div><span class="tag">walked on test-pi</span></li>
         <li><p>Make a space, then save it as one file.</p><div class="cmd"><code>di new my-space
-di save my-space</code><button>Copy</button></div><span class="tag">walked on r-di</span></li>
+di save my-space</code><button>Copy</button></div><span class="tag">walked on test-pi</span></li>
       </ol>
       <div class="note"><b>Says "port 4000 is held by another program"?</b>Something else uses that port. Run <code>di up --port 4171</code> and add <code>--port 4171</code> to <code>di new</code>, <code>di save</code>, <code>di status</code> and <code>di down</code>. No screen? add <code>--no-open</code>.</div>
       <p class="more">Stop <code>di down</code> · what runs <code>di status</code> · what this machine can do <code>di doctor</code> · update <code>di update</code></p>
@@ -86,11 +86,11 @@ di save my-space</code><button>Copy</button></div><span class="tag">walked on r-
         <li><p>Get the code.</p><div class="cmd"><code>git clone https://github.com/dob-0/di.iiii
 cd di.iiii</code><button>Copy</button></div><span class="tag">walked · 87 s</span></li>
         <li><p>Install the app and the server. Also switches the git hooks on.</p><div class="cmd"><code>npm ci
-npm --prefix serverXR ci</code><button>Copy</button></div><span class="tag">walked · 19 s + 2 s on di-work (3 min on a Pi)</span></li>
+npm --prefix serverXR ci</code><button>Copy</button></div><span class="tag">walked · 19 s + 2 s on work-laptop (3 min on a Pi)</span></li>
         <li><p>Check the machine, before you start and before every push.</p><div class="cmd"><code>npm run start-check</code><button>Copy</button></div><span class="tag">walked</span></li>
         <li><p>Start your own branch. Never commit on dev or main.</p><div class="cmd"><code>git switch -c feat/&lt;what&gt;-&lt;date&gt;</code><button>Copy</button></div><span class="tag no">not walked</span></li>
         <li><p>See it. Frontend 5173, backend 4000.</p><div class="cmd"><code>npm run dev</code><button>Copy</button></div><span class="tag no">not walked</span></li>
-        <li><p>Before you push. Lint ~2 min, tests ~19 min on a 4-core laptop.</p><div class="cmd"><code>npm run lint &amp;&amp; npm run test -- --run</code><button>Copy</button></div><span class="tag">walked on di-work · all pass</span></li>
+        <li><p>Before you push. Lint ~2 min, tests ~19 min on a 4-core laptop.</p><div class="cmd"><code>npm run lint &amp;&amp; npm run test -- --run</code><button>Copy</button></div><span class="tag">walked on work-laptop · all pass</span></li>
         <li><p>Push. A PR to dev opens by itself (needs push rights, or use a fork).</p><div class="cmd"><code>git push -u origin HEAD</code><button>Copy</button></div><span class="tag no">not walked</span></li>
       </ol>
       <div class="note"><b>Skip the second install and ~220 tests fail</b>The tests need serverXR's own packages (<code>Cannot find module 'dotenv'</code>).</div>
@@ -117,7 +117,7 @@ npm --prefix serverXR ci</code><button>Copy</button></div><span class="tag">walk
       <ol>
         <li><p>Ask for a sign-in. The terminal shows a short code and opens the browser.</p><div class="cmd"><code>di login</code><button>Copy</button></div><span class="tag no">not walked on a new PC</span></li>
         <li><p>In the browser, sign in as yourself (GitHub, Google or Telegram), open the page it shows, and type the code.</p><span class="tag no">needs you</span></li>
-        <li><p>Check. It names you, this machine, and when the sign-in ends.</p><div class="cmd"><code>di whoami</code><button>Copy</button></div><span class="tag">walked on aylmo</span></li>
+        <li><p>Check. It names you, this machine, and when the sign-in ends.</p><div class="cmd"><code>di whoami</code><button>Copy</button></div><span class="tag">walked on main-desk</span></li>
         <li><p>Admin work stays in the browser: Admin page on dev.diiii.xyz/admin.</p><span class="tag no">not walked</span></li>
       </ol>
       <div class="note"><b>What the terminal can and cannot do</b>It can read and edit your spaces and projects. It cannot publish or delete a space, or change who owns or edits one. Those stay in the browser.</div>

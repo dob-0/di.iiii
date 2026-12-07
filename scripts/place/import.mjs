@@ -101,7 +101,7 @@ const ensureSpace = async (client, spaceId, label, newAnyway = '') => {
 
 /**
  * Continue, never recreate (N1880): a place is ONE space. When `name` is not a space
- * yet but another space shares its stem (cinema-house-3d beside cinema-house), the
+ * yet but another space shares its stem (sample-hall-3d beside sample-hall), the
  * import goes INTO that space as a project instead of making a sibling. Returns the
  * existing space or null. Pure over the list so the test needs no server.
  */

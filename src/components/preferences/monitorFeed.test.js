@@ -3,20 +3,20 @@ import { diffSnapshots, pushEvents } from './monitorFeed.js'
 
 const base = () => ({
     panels: {
-        machines: { rows: [{ id: 'm1', name: 'aylmo', online: true }] },
+        machines: { rows: [{ id: 'm1', name: 'main-desk', online: true }] },
         network: { rows: [{ id: 'n1', name: 'dev tier', ok: true }] },
-        agents: { rows: [{ machine: 'aylmo', sessionId: 's1', title: 'PC performance', status: 'busy' }] },
-        services: { rows: [{ unit: 'di-server.service', active: 'active' }] },
+        agents: { rows: [{ machine: 'main-desk', sessionId: 's1', title: 'PC performance', status: 'busy' }] },
+        services: { rows: [{ unit: 'sample-app.service', active: 'active' }] },
         connected: { rows: [{ id: 'osc', title: 'OSC', state: 'ok' }] },
         presence: { rows: [{ id: 'space:a', target: 'a', people: [{ name: 'x' }] }] },
         pullRequests: { rows: [{ number: 1, draft: true }] }
     },
     tiers: { rows: [
         { id: 'prod', status: 'ok', commit: 'aaaaaaa1', behindDev: 0 },
-        { id: 'local:studio-mac', status: 'ok', commit: 'bbbbbbb1', behindDev: 0 }
+        { id: 'local:studio-laptop', status: 'ok', commit: 'bbbbbbb1', behindDev: 0 }
     ] },
     asks: { rows: [{ id: 'N1', text: 'first' }] },
-    reports: [{ host: 'r-di', stale: false }]
+    reports: [{ host: 'test-pi', stale: false }]
 })
 const clone = (o) => JSON.parse(JSON.stringify(o))
 
@@ -33,14 +33,14 @@ describe('diffSnapshots', () => {
         next.tiers.rows[1].behindDev = 3
         const text = diffSnapshots(base(), next, 5).map((e) => e.text)
         expect(text).toContain('prod stopped answering')
-        expect(text).toContain('local studio-mac moved to ccccccc')
-        expect(text).toContain('local studio-mac fell 3 behind dev')
+        expect(text).toContain('local studio-laptop moved to ccccccc')
+        expect(text).toContain('local studio-laptop fell 3 behind dev')
         expect(diffSnapshots(base(), next, 5)[0]).toMatchObject({ tone: 'danger', at: 5 })
     })
 
     it('agent busy to idle, a new agent, one that left', () => {
         const next = clone(base())
-        next.panels.agents.rows = [{ machine: 'aylmo', sessionId: 's1', title: 'PC performance', status: 'idle' }, { machine: 'r-di', sessionId: 's2', title: 'Lights', status: 'busy' }]
+        next.panels.agents.rows = [{ machine: 'main-desk', sessionId: 's1', title: 'PC performance', status: 'idle' }, { machine: 'test-pi', sessionId: 's2', title: 'Lights', status: 'busy' }]
         const text = diffSnapshots(base(), next).map((e) => e.text)
         expect(text).toContain("agent 'PC performance' busy → idle")
         expect(text).toContain("agent 'Lights' started")
@@ -50,16 +50,16 @@ describe('diffSnapshots', () => {
 
     it('a report, a new ask, a machine going offline, a failed service', () => {
         const next = clone(base())
-        next.reports.push({ host: 'studio-mac', stale: false })
+        next.reports.push({ host: 'studio-laptop', stale: false })
         next.asks.rows.push({ id: 'N2', text: 'light the hall' })
         next.panels.machines.rows[0].online = false
         next.panels.services.rows[0].active = 'failed'
         const e = diffSnapshots(base(), next)
         const text = e.map((x) => x.text)
-        expect(text).toContain('studio-mac reported')
+        expect(text).toContain('studio-laptop reported')
         expect(text).toContain('new ask: light the hall')
-        expect(text).toContain('machine aylmo went offline')
-        expect(text).toContain('service di-server active → failed')
+        expect(text).toContain('machine main-desk went offline')
+        expect(text).toContain('service sample-app active → failed')
         expect(e.find((x) => x.text.startsWith('service')).tone).toBe('danger')
     })
 
@@ -80,22 +80,22 @@ describe('diffSnapshots: the agents of every machine', () => {
     const said = (prev, next) => diffSnapshots(prev, next).filter((e) => e.key.startsWith('agent:')).map((e) => e.text)
 
     it('an agent of another machine does not end when that machine\'s report goes stale, nor start when it comes back', () => {
-        const fresh = snap([row('studio', 's1', 'mine', 'busy'), row('studio-mac', 'm1', 'credits')], [home, { host: 'studio-mac', state: 'ok' }])
-        const quiet = snap([row('studio', 's1', 'mine', 'busy')], [home, { host: 'studio-mac', state: 'stale' }])
+        const fresh = snap([row('studio', 's1', 'mine', 'busy'), row('studio-laptop', 'm1', 'credits')], [home, { host: 'studio-laptop', state: 'ok' }])
+        const quiet = snap([row('studio', 's1', 'mine', 'busy')], [home, { host: 'studio-laptop', state: 'stale' }])
         expect(said(fresh, quiet)).toEqual([])
         expect(said(quiet, fresh)).toEqual([])
     })
 
     it('a change of what an agent does is said even in a poll where no start and no end is', () => {
-        const fresh = snap([row('studio', 's1', 'mine', 'busy'), row('studio-mac', 'm1', 'credits')], [home, { host: 'studio-mac', state: 'ok' }])
-        const quiet = snap([row('studio', 's1', 'mine', 'idle')], [home, { host: 'studio-mac', state: 'stale' }])
+        const fresh = snap([row('studio', 's1', 'mine', 'busy'), row('studio-laptop', 'm1', 'credits')], [home, { host: 'studio-laptop', state: 'ok' }])
+        const quiet = snap([row('studio', 's1', 'mine', 'idle')], [home, { host: 'studio-laptop', state: 'stale' }])
         expect(said(fresh, quiet)).toEqual(["agent 'mine' busy → idle"])
     })
 
     it('a start, an end and a change of what an agent does are still said when the machines stay as they were', () => {
-        const machines = [home, { host: 'studio-mac', state: 'ok' }]
-        const before = snap([row('studio', 's1', 'mine', 'busy'), row('studio-mac', 'm1', 'credits', 'busy'), row('studio-mac', 'm2', 'probe')], machines)
-        const after = snap([row('studio', 's1', 'mine', 'idle'), row('studio-mac', 'm1', 'credits', 'idle'), row('studio-mac', 'm3', 'review')], machines)
+        const machines = [home, { host: 'studio-laptop', state: 'ok' }]
+        const before = snap([row('studio', 's1', 'mine', 'busy'), row('studio-laptop', 'm1', 'credits', 'busy'), row('studio-laptop', 'm2', 'probe')], machines)
+        const after = snap([row('studio', 's1', 'mine', 'idle'), row('studio-laptop', 'm1', 'credits', 'idle'), row('studio-laptop', 'm3', 'review')], machines)
         expect(said(before, after)).toEqual(["agent 'mine' busy → idle", "agent 'credits' busy → idle", "agent 'review' started", "agent 'probe' ended"])
     })
 
@@ -107,28 +107,28 @@ describe('diffSnapshots: the agents of every machine', () => {
     })
 
     it('this machine\'s own agents do not end when its own list cannot be read for a moment, nor start when it can be read again', () => {
-        const readable = snap([row('studio', 's1', 'mine', 'busy'), row('studio-mac', 'm1', 'credits')], [home, { host: 'studio-mac', state: 'ok' }])
-        const unreadable = snap([row('studio-mac', 'm1', 'credits')], [{ host: 'studio', state: 'failed', error: 'timed out after 9000 ms', self: true }, { host: 'studio-mac', state: 'ok' }])
+        const readable = snap([row('studio', 's1', 'mine', 'busy'), row('studio-laptop', 'm1', 'credits')], [home, { host: 'studio-laptop', state: 'ok' }])
+        const unreadable = snap([row('studio-laptop', 'm1', 'credits')], [{ host: 'studio', state: 'failed', error: 'timed out after 9000 ms', self: true }, { host: 'studio-laptop', state: 'ok' }])
         expect(said(readable, unreadable)).toEqual([])
         expect(said(unreadable, readable)).toEqual([])
         // no other machine has a list either: the hub returns this machine's own panel as it was, with no machines list at all
-        const alone = snap([row('studio', 's1', 'mine'), row('r-di', 'r1', 'remote chat')], [home])
+        const alone = snap([row('studio', 's1', 'mine'), row('test-pi', 'r1', 'remote chat')], [home])
         const nothing = { panels: { agents: { ok: false, error: 'timed out after 9000 ms' } } }
         expect(said(alone, nothing)).toEqual([])
         expect(said(nothing, alone)).toEqual([])
     })
 
     it('a row that names another machine than the one that supplied it goes and comes with its supplier, not with the name', () => {
-        // studio lends aylmo's rows and one of them names di-jet (a machine aylmo reads by ssh): when aylmo goes stale that row goes too
-        const fresh = snap([row('studio', 's1', 'mine'), row('aylmo', 'a1', 'one'), row('di-jet', 'j1', 'jet chat')], [home, { host: 'aylmo', state: 'ok' }])
-        const quiet = snap([row('studio', 's1', 'mine')], [home, { host: 'aylmo', state: 'stale' }])
+        // studio lends main-desk's rows and one of them names bot-box (a machine main-desk reads by ssh): when main-desk goes stale that row goes too
+        const fresh = snap([row('studio', 's1', 'mine'), row('main-desk', 'a1', 'one'), row('bot-box', 'j1', 'jet chat')], [home, { host: 'main-desk', state: 'ok' }])
+        const quiet = snap([row('studio', 's1', 'mine')], [home, { host: 'main-desk', state: 'stale' }])
         expect(said(fresh, quiet)).toEqual([])
         expect(said(quiet, fresh)).toEqual([])
     })
 
     it('a real start in the same poll as a change of the machines list is not said (the price of not matching a row to its machine)', () => {
-        const before = snap([row('aylmo', 'a1', 'one')], [home, { host: 'aylmo', state: 'ok' }, { host: 'di-jet', state: 'ok' }])
-        const after = snap([row('aylmo', 'a1', 'one'), row('aylmo', 'a2', 'two')], [home, { host: 'aylmo', state: 'ok' }, { host: 'di-jet', state: 'stale' }])
+        const before = snap([row('main-desk', 'a1', 'one')], [home, { host: 'main-desk', state: 'ok' }, { host: 'bot-box', state: 'ok' }])
+        const after = snap([row('main-desk', 'a1', 'one'), row('main-desk', 'a2', 'two')], [home, { host: 'main-desk', state: 'ok' }, { host: 'bot-box', state: 'stale' }])
         expect(said(before, after)).toEqual([])
     })
 
@@ -169,15 +169,15 @@ describe('diffSnapshots: the agents of every machine', () => {
 
     it('a machines list that is not a list, or has an empty entry, does not break the feed', () => {
         // not a list: the same as no list, every change counts
-        expect(said(snap([row('aylmo', 's1', 'old one')], 'oops'), snap([row('aylmo', 's2', 'new one')], 'oops'))).toEqual(["agent 'new one' started", "agent 'old one' ended"])
+        expect(said(snap([row('main-desk', 's1', 'old one')], 'oops'), snap([row('main-desk', 's2', 'new one')], 'oops'))).toEqual(["agent 'new one' started", "agent 'old one' ended"])
         // an empty entry is one more machine with no name and no state, the same in both snapshots
         const machines = [null, home]
         expect(said(snap([row('studio', 's1', 'old one')], machines), snap([row('studio', 's2', 'new one')], machines))).toEqual(["agent 'new one' started", "agent 'old one' ended"])
     })
 
     it('a snapshot from a server that sends no machines list counts every start and end, as before', () => {
-        const before = snap([row('aylmo', 's1', 'old one')], undefined)
-        const after = snap([row('aylmo', 's2', 'new one')], undefined)
+        const before = snap([row('main-desk', 's1', 'old one')], undefined)
+        const after = snap([row('main-desk', 's2', 'new one')], undefined)
         expect(said(before, after)).toEqual(["agent 'new one' started", "agent 'old one' ended"])
     })
 })

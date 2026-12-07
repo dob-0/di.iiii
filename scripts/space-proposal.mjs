@@ -17,7 +17,7 @@
  *                            API_TOKEN / LIVE_API_TOKEN / PROD_API_TOKEN.
  *   --space <id>             Target space (default: the id inside the file)
  *   --from "<name>"          Whose work this is, when you send it for someone
- *                            ("Emilya"). Shown to the approver.
+ *                            ("Sample User B"). Shown to the approver.
  *   --dry-run                Show the summary; create nothing.
  *   --direct                 Apply now if the server says you are trusted
  *                            (owner/admin/trusted list) instead of proposing.

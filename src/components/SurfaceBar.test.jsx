@@ -70,12 +70,12 @@ describe('SurfaceBar', () => {
     })
 
     it('keeps the space you are standing in — Studio and Nodes mean THIS space', () => {
-        render(<SurfaceBar space="dilijan" spaceLabel="Dilijan" here="studio" />)
-        expect(hrefFor('Studio')).toBe('/dilijan/studio')
-        expect(hrefFor('Nodes')).toBe('/dilijan/raw/projects')
+        render(<SurfaceBar space="camp" spaceLabel="Camp" here="studio" />)
+        expect(hrefFor('Studio')).toBe('/camp/studio')
+        expect(hrefFor('Nodes')).toBe('/camp/raw/projects')
         const where = document.querySelector('.sbar-where')
-        expect(where.textContent).toBe('Dilijan')
-        expect(where.getAttribute('href')).toBe('/dilijan')
+        expect(where.textContent).toBe('Camp')
+        expect(where.getAttribute('href')).toBe('/camp')
     })
 
     it('falls back to the space id when a space was never named', () => {
@@ -112,10 +112,10 @@ describe('SurfaceBar', () => {
         })
 
         it('says a named space\'s name and links to its address, whichever address was typed', () => {
-            for (const typed of ['dilijan', 'dilijan-camp']) {
-                const { unmount } = render(<SurfaceBar space={typed} spaceLabel="Dilijan As A Screen" spaceAddress="dilijan-camp" here="studio" />)
-                expect(barLeft()).toBe('di.iiii · Dilijan As A Screen')
-                expect(spaceWord().getAttribute('href')).toBe('/dilijan-camp')
+            for (const typed of ['camp', 'sample-camp']) {
+                const { unmount } = render(<SurfaceBar space={typed} spaceLabel="Sample Camp As A Screen" spaceAddress="sample-camp" here="studio" />)
+                expect(barLeft()).toBe('di.iiii · Sample Camp As A Screen')
+                expect(spaceWord().getAttribute('href')).toBe('/sample-camp')
                 // only the space link moved: the tools still open from the space as the surface was reached
                 expect(hrefFor('Studio')).toBe(`/${typed}/studio`)
                 unmount()
@@ -255,9 +255,14 @@ describe('SurfaceBar', () => {
             expect(links()).toEqual(['Spaces', 'Studio', 'Nodes', 'Projection', 'Tools', 'Light', 'Wiki'])
         })
 
-        it('outside a project every name stays, whatever it is handed', () => {
+        it('outside a project every name stays, whatever it is handed, and a space adds Create', () => {
             render(<SurfaceBar space="lab" here="studio" layers={at({})} />)
-            expect(links()).toEqual(['Spaces', 'Studio', 'Nodes', 'Tools', 'Light', 'Wiki'])
+            expect(links()).toEqual(['Spaces', 'Studio', 'Create', 'Nodes', 'Tools', 'Light', 'Wiki'])
+        })
+
+        it('Create opens the space\'s own create page', () => {
+            render(<SurfaceBar space="lab" here="studio" />)
+            expect(screen.getByRole('link', { name: 'Create' }).getAttribute('href')).toBe('/lab/create')
         })
 
         it('"All tools" brings every name back, and reaches a bar already on screen', () => {

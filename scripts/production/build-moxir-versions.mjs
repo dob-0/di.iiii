@@ -11,7 +11,7 @@
  * Every project of the space is read (GET only). A project carrying a version mark of this production
  * becomes an entry (derive.mjs): `archived` when its own row says archived, `kept-copy` when its mark is a
  * copy of another project (the six `*-oldhall-0929`), `candidate` otherwise — including the two brought
- * from PONYO under their own id (their mark is a copy of itself). NOTHING is for the show: owner,
+ * from SHOW-LAPTOP under their own id (their mark is a copy of itself). NOTHING is for the show: owner,
  * 2026-10-04, "I want to see all first"; he chooses with `versions.mjs set-status <id> for-the-show`.
  * Projects without a mark (moxir-sources, moxir-brief, moxir-truss) are named and left out.
  *

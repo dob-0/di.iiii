@@ -64,7 +64,7 @@ const boot = async ({ globalParser = true, trustProxy = false, ...deps } = {}) =
   const sinks = fakeSinks()
   const router = express.Router()
   registerRigRoutes(router, {
-    identity: { id: 'self-id', name: 'aylmo' },
+    identity: { id: 'self-id', name: 'main-desk' },
     release: '0.5.0',
     part: () => 'studio',
     room: null,
@@ -90,7 +90,7 @@ const boot = async ({ globalParser = true, trustProxy = false, ...deps } = {}) =
   return { base, post, members, sinks, tick: (ms) => { clock += ms } }
 }
 
-const HELLO = { rig: 1, kind: 'hello', release: '0.6.0', machine: { id: 'peer-1', name: 'asuz' }, part: 'stage', room: null, http: { port: 4000, base: '/serverXR' }, features: { card: 2, cue: 1, pictures: 3 }, sentAt: 5 }
+const HELLO = { rig: 1, kind: 'hello', release: '0.6.0', machine: { id: 'peer-1', name: 'team-laptop' }, part: 'stage', room: null, http: { port: 4000, base: '/serverXR' }, features: { card: 2, cue: 1, pictures: 3 }, sentAt: 5 }
 
 describe('POST /api/rig/hello', () => {
   it('answers with our own hello plus agreed, and records the sender as a member', async () => {
@@ -98,11 +98,11 @@ describe('POST /api/rig/hello', () => {
     const res = await post('hello', HELLO)
     expect(res.status).toBe(200)
     const body = await res.json()
-    expect(body).toMatchObject({ rig: 1, kind: 'hello', release: '0.5.0', machine: { id: 'self-id', name: 'aylmo' }, part: 'studio', room: null, http: { port: 4000, base: '/serverXR' }, features: LOCAL_FEATURES })
+    expect(body).toMatchObject({ rig: 1, kind: 'hello', release: '0.5.0', machine: { id: 'self-id', name: 'main-desk' }, part: 'studio', room: null, http: { port: 4000, base: '/serverXR' }, features: LOCAL_FEATURES })
     expect(body.agreed).toEqual({ card: 1, cue: 1 })
     expect(members.upserts).toHaveLength(1)
     expect(members.upserts[0].meta).toEqual({ address: '127.0.0.1', via: 'hello' })
-    expect(members.upserts[0].hello).toMatchObject({ machine: { id: 'peer-1', name: 'asuz' }, agreed: { card: 1, cue: 1 } })
+    expect(members.upserts[0].hello).toMatchObject({ machine: { id: 'peer-1', name: 'team-laptop' }, agreed: { card: 1, cue: 1 } })
     // §4 rule 2: unknown features kept for display
     expect(members.upserts[0].hello.features.pictures).toBe(3)
   })
@@ -160,7 +160,7 @@ describe('POST /api/rig/hello', () => {
 
   it('answers our own echo but never lists ourselves', async () => {
     const { post, members } = await boot()
-    const res = await post('hello', { ...HELLO, machine: { id: 'self-id', name: 'aylmo' } })
+    const res = await post('hello', { ...HELLO, machine: { id: 'self-id', name: 'main-desk' } })
     expect(res.status).toBe(200)
     expect(members.upserts).toHaveLength(0)
   })
@@ -241,10 +241,10 @@ describe('room key (§5)', () => {
 describe('POST /api/rig/cue', () => {
   it('runs a known cue', async () => {
     const { post, sinks } = await boot()
-    const res = await post('cue', { rig: 1, kind: 'cue', id: 'c1', name: 'ping', args: {}, from: { id: 'peer-1', name: 'asuz' } })
+    const res = await post('cue', { rig: 1, kind: 'cue', id: 'c1', name: 'ping', args: {}, from: { id: 'peer-1', name: 'team-laptop' } })
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ rig: 1, accepted: true, result: { at: 1 } })
-    expect(sinks.calls[0]).toEqual({ id: 'c1', name: 'ping', args: {}, from: { id: 'peer-1', name: 'asuz' } })
+    expect(sinks.calls[0]).toEqual({ id: 'c1', name: 'ping', args: {}, from: { id: 'peer-1', name: 'team-laptop' } })
   })
 
   it('an unknown cue name is 200 accepted:false unknown-cue, not an error', async () => {
@@ -328,7 +328,7 @@ describe('GET /api/rig/card', () => {
     const { base, post } = await boot()
     await post('blackout', { rig: 1, on: true })
     const card = await (await fetch(`${base}/card`)).json()
-    expect(card).toMatchObject({ rig: 1, kind: 'card', release: '0.5.0', machine: { id: 'self-id', name: 'aylmo' }, part: 'stage', partReason: '2 cores', mode: 'jam', caller: null, blackout: true, ports: { screens: [] }, health: { tempC: 40 }, shows: [], features: LOCAL_FEATURES })
+    expect(card).toMatchObject({ rig: 1, kind: 'card', release: '0.5.0', machine: { id: 'self-id', name: 'main-desk' }, part: 'stage', partReason: '2 cores', mode: 'jam', caller: null, blackout: true, ports: { screens: [] }, health: { tempC: 40 }, shows: [], features: LOCAL_FEATURES })
     expect(typeof card.sentAt).toBe('number')
   })
 

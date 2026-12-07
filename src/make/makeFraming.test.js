@@ -9,7 +9,7 @@ const LAPTOP = 1280 / 700
 // Gor's actual room, as the camp scaffold leaves it: a name at the back, a
 // picture standing under it, a cube in the middle and two blocks in front.
 const room = () => ({
-    projectMeta: { id: 'team-3', spaceId: 'dilijan', title: 'ԳՈՌ · Gor' },
+    projectMeta: { id: 'team-3', spaceId: 'camp', title: 'ԱՆՈՒՆ · Name' },
     nodes: [
         { id: 'n-cube', type: 'geo.box', values: { size: [0.8, 0.8, 0.8], position: [0, 0.4, 0.35] } },
         { id: 'n-pic', type: 'geo.plane', values: { width: 2.2, height: 1.4, position: [0, 1, -2] } }
@@ -18,7 +18,7 @@ const room = () => ({
         {
             id: 'e-title',
             type: 'text',
-            components: { transform: { position: [0, 2.25, -2.6], scale: [0.3, 0.3, 0.3] }, text: { value: 'ԳՈՌ' } }
+            components: { transform: { position: [0, 2.25, -2.6], scale: [0.3, 0.3, 0.3] }, text: { value: 'ԱՆՈՒՆ' } }
         },
         {
             id: 'e-block-l',

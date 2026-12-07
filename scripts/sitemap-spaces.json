@@ -1,5 +1,5 @@
 {
-  "note": "Public spaces the sitemap lists (scripts/sitemap.mjs). Kept by hand: the build has no server to ask, and a space here must be public on diiii.xyz, or a search engine is sent to a sign-in wall. Moved here unchanged from public/sitemap.xml on 2026-10-21. 2026-11-29: cascade and the-light-put-back taken out (private: a stranger got a sign-in wall, and the sitemap named them).",
+  "note": "Public spaces the sitemap lists (scripts/sitemap.mjs). Kept by hand: the build has no server to ask, and a space here must be public on diiii.xyz, or a search engine is sent to a sign-in wall. Moved here unchanged from public/sitemap.xml on 2026-10-21. 2026-11-29: cascade and the-light-put-back taken out (private: a stranger got a sign-in wall, and the sitemap named them). 2026-12-06: the camp space taken out too (a sign-in wall on diiii.xyz).",
   "spaces": [
     "open",
     "network",
@@ -7,7 +7,6 @@
     "br_id_ge",
     "beyond-form",
     "algovrithm",
-    "dilijan",
     "azd",
     "platform-recordar"
   ]

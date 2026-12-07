@@ -2,7 +2,7 @@
 
 // The defect these guard: a receiver that had resolved a source and then never got a
 // frame reported `state: "connecting", detail: ""` for ever. Met 2026-09-20 on the
-// two-machine rig — di.iiii on `win` discovered both of aylmo's TouchDesigner senders
+// two-machine rig — di.iiii on `win` discovered both of main-desk's TouchDesigner senders
 // across the network, `/ndi/api/still` answered 504 every time, and `stats` said
 // nothing at all about why. No number of retries could tell the operator whether the
 // sender was unreachable or simply silent.
@@ -13,7 +13,7 @@
 import { describe, expect, it } from 'vitest'
 import { noPictureDetail, stalledDetail, NO_PICTURE_AFTER_MS } from './diagnose.js'
 
-const SOURCE = 'AYLMO (td_out_windows)'
+const SOURCE = 'MAIN-DESK (td_out_windows)'
 const ADDRESS = '192.168.15.53:5961'
 
 describe('what a silent NDI receiver says about itself', () => {

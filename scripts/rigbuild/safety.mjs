@@ -1,4 +1,4 @@
-// The pure safety geometry the MOXIR checks share (moved out of the tests of PR #772, Emilya,
+// The pure safety geometry the Sample Show checks share (moved out of the tests of PR #772, Sample User B,
 // audit 2026-10-05, so the build and the tests use ONE copy). Geometry only: no load, no rating,
 // no sign-off. A rigger signs the rigging; a laser safety officer signs the lasers.
 //

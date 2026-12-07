@@ -101,7 +101,7 @@ describe('F19: unfollow drops the follower\'s saved place', () => {
 describe('F20: a key does not travel in clear to a public host', () => {
     it('classifies addresses', () => {
         for (const ok of ['https://example.com', 'http://localhost:4000', 'http://127.0.0.1:4000', 'http://192.168.1.4:4000',
-            'http://10.0.0.2', 'http://172.20.1.1', 'http://100.87.4.12:4000', 'http://aylmo.local', 'http://[::1]:4000']) {
+            'http://10.0.0.2', 'http://172.20.1.1', 'http://100.87.4.12:4000', 'http://main-desk.local', 'http://[::1]:4000']) {
             expect(isTrustedCleartext(ok), ok).toBe(true)
         }
         for (const bad of ['http://example.com', 'http://8.8.8.8', 'http://172.32.0.1', 'http://100.128.0.1', 'ftp://x']) {

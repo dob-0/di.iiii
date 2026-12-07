@@ -28,7 +28,7 @@ const SYNC_EVERY_MS = 3000
 const BACKOFF_CEILING_MS = 30_000
 // The host answered and REFUSED this machine's key (401/403): asking again in 30 s
 // will not change its mind. Each loop waits 30 s, then 1, 2, 4 … at most 10 min,
-// and it is said once, in the log and in this link's state (DSC-9, aylmo
+// and it is said once, in the log and in this link's state (DSC-9, main-desk
 // 2026-10-26: a 401 said 40 times in 10 min, the two loops each asking).
 const REFUSED_CEILING_MS = 10 * 60_000
 const REFUSED = new Set([401, 403])
@@ -73,7 +73,7 @@ const startMachineLink = ({ spaceId, link, hub, machine, log = console, syncEver
     const via = viaLink(link.base)
     const spacePath = `/api/spaces/${encodeURIComponent(link.spaceId)}`
     // `host` is who answered: the host's own id and name, which it sends back
-    // on every sync — the sync light says "PONYO", not an address.
+    // on every sync — the sync light says "SHOW-LAPTOP", not an address.
     // `refused`: the host refuses this machine's key — { status, since }, said once.
     const state = { synced: 0, delivered: 0, lastError: null, host: null, refused: null }
     // Each loop's own last failure. One shared field made the two loops' messages

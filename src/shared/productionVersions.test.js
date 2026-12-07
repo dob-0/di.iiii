@@ -11,8 +11,8 @@ const server = createRequire(import.meta.url)('../../shared/projectSchema.cjs')
 const FP = `sha256:${'a'.repeat(64)}`
 const entry = (id, status = 'candidate', extra = {}) => ({
     id, projectId: `moxir-hall-${id}`, title: `${id} — title`, status, madeFrom: null,
-    madeBy: { machine: 'aylmo', install: 'dev.diiii.xyz', tool: 'load-version.mjs', commit: 'abc123' },
-    madeAt: '2026-10-04T20:00:00.000Z', fingerprint: FP, listed: { at: '2026-10-04T20:00:00.000Z', by: { machine: 'aylmo', install: 'dev.diiii.xyz', tool: 'x', commit: null } }, note: '', ...extra
+    madeBy: { machine: 'main-desk', install: 'dev.diiii.xyz', tool: 'load-version.mjs', commit: 'abc123' },
+    madeAt: '2026-10-04T20:00:00.000Z', fingerprint: FP, listed: { at: '2026-10-04T20:00:00.000Z', by: { machine: 'main-desk', install: 'dev.diiii.xyz', tool: 'x', commit: null } }, note: '', ...extra
 })
 const META = { id: 'moxir-2026-10-17', title: 'MOXIR 17.10', space: 'moxir', codeList: 'scripts/place/rigs/moxir-versions-2026-10-17.json' }
 /** A list document built the way the tools build it: ops, applied by a schema. */

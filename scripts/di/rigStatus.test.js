@@ -57,10 +57,10 @@ describe('ui.rigVisibility', () => {
     it('private: says so, says what it heard, and names the command', () => {
         const text = plain(ui.rigVisibility({
             visible: false, reason: 'devices-closed', discovery: 'listening', members: 0,
-            nearby: [{ id: 'a', name: 'aylmo', address: '192.168.88.231', open: true }, { id: 'w', name: 'DESKTOP-MGGLB2C', address: '192.168.88.140', open: true }]
+            nearby: [{ id: 'a', name: 'main-desk', address: '192.168.88.231', open: true }, { id: 'w', name: 'DESKTOP-MGGLB2C', address: '192.168.88.140', open: true }]
         }))
         expect(text).toMatch(/^rig: private — other di\.iiii on this network cannot see this one/)
-        expect(text).toMatch(/discovery listening · heard 2 other di\.iiii on this network: 192\.168\.88\.231 \(aylmo\), 192\.168\.88\.140 \(DESKTOP-MGGLB2C\)/)
+        expect(text).toMatch(/discovery listening · heard 2 other di\.iiii on this network: 192\.168\.88\.231 \(main-desk\), 192\.168\.88\.140 \(DESKTOP-MGGLB2C\)/)
         expect(text).toContain(`to change: ${CMD} down, then ${CMD} up --lan`)
     })
 
@@ -73,11 +73,11 @@ describe('ui.rigVisibility', () => {
     it('visible: discovery, the member count, the way back, and every private copy it heard by address', () => {
         const text = plain(ui.rigVisibility({
             visible: true, reason: 'open', discovery: 'on', members: 1,
-            nearby: [{ id: 'p', name: 'ponyo', address: '192.168.88.125', open: false, via: 'beacon' }]
+            nearby: [{ id: 'p', name: 'show-laptop', address: '192.168.88.125', open: false, via: 'beacon' }]
         }))
         expect(text).toMatch(/^rig: visible on this network · discovery on · 1 member/)
         expect(text).toContain(`to make it private: ${CMD} down, then ${CMD} up`)
-        expect(text).toContain('a di.iiii at 192.168.88.125 (ponyo) is on this network but private')
+        expect(text).toContain('a di.iiii at 192.168.88.125 (show-laptop) is on this network but private')
     })
 
     it('no answer is said, not skipped', () => {

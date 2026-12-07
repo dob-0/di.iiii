@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * measure-raw-lag.mjs: frame times and long tasks on the Raw canvas, real pointer input.
- *   Chromium (Playwright), 1568x882, DPR 1.25, the MOCT-like project from raw-preview-seed.mjs.
+ *   Chromium (Playwright), 1568x882, DPR 1.25, the club-night-like project from raw-preview-seed.mjs.
  *   Per run: requestAnimationFrame deltas (p50 / p95 / max, ms), PerformanceObserver 'longtask'
  *   (count, total ms, longest ms), CPU package temperature at start / max / end and the mean
  *   scaling_cur_freq of all cores, sampled every 250 ms. Waits for <= 80 C before a run if the

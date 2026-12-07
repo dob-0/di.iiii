@@ -11,9 +11,9 @@ const DEFAULT_TITLE = 'di.iiii — public spaces on the open web'
 describe('pageTitle: route -> tab title (F125)', () => {
     const table = [
         ['studio-spaces', {}, 'Spaces — Studio — di.iiii'],
-        ['studio-hub', { space: 'hayfilm' }, 'Projects — hayfilm — Studio — di.iiii'],
-        ['studio-project', { project: 'Manifesto', space: 'hayfilm' }, 'Manifesto — Studio — hayfilm — di.iiii'],
-        ['studio-project', { space: 'hayfilm' }, 'Project — Studio — hayfilm — di.iiii'],
+        ['studio-hub', { space: 'sample-venue' }, 'Projects — sample-venue — Studio — di.iiii'],
+        ['studio-project', { project: 'Manifesto', space: 'sample-venue' }, 'Manifesto — Studio — sample-venue — di.iiii'],
+        ['studio-project', { space: 'sample-venue' }, 'Project — Studio — sample-venue — di.iiii'],
         ['studio-director', { space: 'main' }, 'Director — main — Studio — di.iiii'],
         ['chat', {}, 'Chat — di.iiii'],
         ['tools', {}, 'Tools — di.iiii'],

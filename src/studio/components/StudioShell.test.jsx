@@ -403,7 +403,7 @@ describe('StudioShell transform shortcuts and a locked selection', () => {
     })
 })
 
-// Owner 2026-10-28 (cinema-house): a project that is a web page opened Studio on the empty 3D grid with Create
+// Owner 2026-10-28 (sample-hall): a project that is a web page opened Studio on the empty 3D grid with Create
 // (primitives, lights) open on top. Studio now opens the page and leaves Create to the person.
 describe('StudioShell — a code project does not open Create by itself', () => {
     const OPEN = { space: true, things: true, connections: false, wall: false, lamps: false, handover: false }

@@ -80,7 +80,7 @@ phase gets its own doc and its own review.
 - Any change to auth, publish state ownership, or the op-log format in Phases 1–2
 - Token/secret material in bundles or pinned content (already stripped by design)
 
-## Decision points (Gevorg)
+## Decision points (product owner)
 
 1. Green-light Phase 1? (script + `published_cid` column, zero runtime risk)
 2. Pinning backend: local kubo (sovereign, needs a box) vs pinning service

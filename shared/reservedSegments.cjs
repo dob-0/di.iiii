@@ -42,6 +42,8 @@ const APP_SEGMENTS = [
     // `/{space}/scan` — the phone collecting a place. Checked on all three
     // tiers before reserving (2026-09-22): nothing answers to the word.
     'scan',
+    // `/{space}/create` — making with open models (src/create/).
+    'create',
     // `/{space}/perform/{project}` — the Perform line. Checked on all three
     // tiers before reserving (2026-09-24): nothing answers to the word.
     'perform',

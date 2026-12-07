@@ -9,7 +9,7 @@ describe('buildStudioPreviewPath', () => {
         expect(buildStudioPreviewPath({ spaceSlug: 'moxir', spaceId: 'moxir', projectSlug: 'v2-9', projectId: 'moxir-v2-9' })).toBe('/moxir/v2-9')
     })
     it('names the space by its slug when it has one, by its id when it has not', () => {
-        expect(buildStudioPreviewPath({ spaceSlug: 'taron', spaceId: 'sp_1a2b', projectSlug: 'instruments', projectId: 'p1' })).toBe('/taron/instruments')
+        expect(buildStudioPreviewPath({ spaceSlug: 'sample-user-d', spaceId: 'sp_1a2b', projectSlug: 'instruments', projectId: 'p1' })).toBe('/sample-user-d/instruments')
         expect(buildStudioPreviewPath({ spaceId: 'sp_1a2b', projectSlug: 'instruments', projectId: 'p1' })).toBe('/sp_1a2b/instruments')
     })
     it('falls back to the permanent /{space}/p/{id} when the project has no handle (or it is not known yet)', () => {

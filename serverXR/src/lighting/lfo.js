@@ -53,6 +53,13 @@ function sanitizeLfo(raw) {
     channel: typeof src.channel === 'string' && src.channel ? src.channel.slice(0, 24) : 'dimmer',
     bipolar: !!src.bipolar,
     targets: { profiles: strings(t.profiles, 20, 40), ids: strings(t.ids, 128, 40) },
+    // Timing for sequences inside one scene (2026-11-27, her "dialogue" scenes: bulbs, then
+    // dark, then the beams one by one). phase 0..1 shifts the whole LFO along its cycle
+    // (spread still fans the targets out from there); duty 0.02..0.98 is how much of the
+    // cycle a square is ON (other waves lean the same way, waves.js biasCycle). Written
+    // only when set, so every LFO saved before this keeps exactly its old shape.
+    ...(clampNum(src.phase, 0, 1, 0) ? { phase: clampNum(src.phase, 0, 1, 0) } : {}),
+    ...(src.duty != null && clampNum(src.duty, 0.02, 0.98, 0.5) !== 0.5 ? { duty: clampNum(src.duty, 0.02, 0.98, 0.5) } : {}),
   };
 }
 
@@ -70,12 +77,12 @@ function sanitizeLfos(list) {
 // square and random are stepped, so their clock is quantised to the 25ms frame grid the
 // same way fx.js does it — an edge that falls between two frames never reaches the wire.
 // The shapes themselves are waves.js's waveUnit, shared with the Nodes Oscillator.
-function lfoWave(wave, now, periodMs, phaseOffset, seed) {
+function lfoWave(wave, now, periodMs, phaseOffset, seed, bias) {
   const period = Math.max(1, periodMs);
   const t = wave === 'square' || wave === 'random'
     ? Math.floor(Math.floor(now) / FRAME_MS) * FRAME_MS
     : now;
-  return waveUnit(LFO_WAVES.includes(wave) ? wave : 'sine', t / period + (phaseOffset || 0), seed);
+  return waveUnit(LFO_WAVES.includes(wave) ? wave : 'sine', t / period + (phaseOffset || 0), seed, bias || 0);
 }
 
 // Which fixtures an LFO drives, in patch order (that order is what `spread` fans across).
@@ -127,10 +134,13 @@ function lfoApply(lfos, fixtures, bpm, now, channelsOf) {
     const depth = Math.max(0, Math.min(255, lfo.depth | 0));
     const spread = clampNum(lfo.spread, 0, 1, 0);
     const seed = seedOf(lfo.id);
+    const phase = clampNum(lfo.phase, 0, 1, 0);
+    const duty = clampNum(lfo.duty, 0.02, 0.98, 0.5);
+    const bias = duty === 0.5 ? 0 : duty * 2 - 1;   // waves.js: a square's ON share is (1 + bias) / 2
 
     for (let k = 0; k < m; k++) {
       const f = targets[k];
-      const w = lfoWave(lfo.wave, now, periodMs, (spread * k) / m, seed);
+      const w = lfoWave(lfo.wave, now, periodMs, phase + (spread * k) / m, seed, bias);
       if (!map) map = new Map();
       let vals = map.get(f.id);
       if (!vals) { vals = {}; map.set(f.id, vals); }

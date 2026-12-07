@@ -2,7 +2,7 @@
 
 // One writer per project across every server on a data folder — the store half.
 //
-// The state these tests build is the one found on aylmo on 2026-10-02: project
+// The state these tests build is the one found on main-desk on 2026-10-02: project
 // `test` at document_version 809 with project_ops rows up to 819, written by two
 // serverXR processes on one data folder. Every write after that was a 500
 // (UNIQUE constraint failed: project_ops.project_id, project_ops.version).
@@ -32,7 +32,7 @@ const makeSpacesDir = async () => {
     return dir
 }
 
-// Project `test` at v809 with ops 805–819: the exact state on aylmo.
+// Project `test` at v809 with ops 805–819: the exact state on main-desk.
 const seedOrphanState = async (spacesDir) => {
     await store.ensureProject(spacesDir, SPACE, PROJECT, { title: 'test' })
     getDb().prepare('UPDATE projects SET document_version = 809 WHERE id = ?').run(PROJECT)

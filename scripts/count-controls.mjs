@@ -25,7 +25,7 @@
  *   node scripts/count-controls.mjs --url <url> --phone --shot .verify/phone.png
  *   node scripts/count-controls.mjs --url <url> --wait 8000 --json
  *
- *   --phone   390×844 at DPR 3, touch, mobile (the S24 this is opened on)
+ *   --phone   390×844 at DPR 3, touch, mobile (the phone this is opened on)
  *             default: 1440×900 at DPR 1.5 (his laptop at 150%)
  *   --wait    ms to let the editor load before counting (default 7000)
  *   --shot    write a screenshot of what was counted

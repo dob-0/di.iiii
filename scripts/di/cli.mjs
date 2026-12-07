@@ -1447,7 +1447,7 @@ const cmdFollow = async (args) => {
     // `--take-mine` / `--take-host` alone may name a space already followed:
     // followSpace takes that follow's remote. Anything else needs --from.
     if (!spaceId || (!from && !takeHost && !takeMine)) {
-        fail(`which space, and where from? — ${CMD} follow their-space --from https://local.thedi.studio --key dii_sync_… (or --from ponyo-k7q2, a network name)`)
+        fail(`which space, and where from? — ${CMD} follow their-space --from https://local.thedi.studio --key dii_sync_… (or --from show-laptop-k7q2, a network name)`)
         process.exitCode = 1
         return
     }

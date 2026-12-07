@@ -10,6 +10,9 @@
 //          (defaults to her pair red ↔ cyan; the page offers her four pairs)
 //   swap   each light flips between its look colour and that colour's complement, on the
 //          beat, neighbours in turn
+//   range  like hue, but only BETWEEN colour a and colour b and back again (2026-11-27, her
+//          ask: "like hue turn fade but only red pink violet blue cyan"). Red ↔ cyan the
+//          green-free way is red → pink → violet → blue → cyan → back, never orange or gold.
 //
 // NO GREEN — her rule. The wheel here skips the green band: hue rotation travels the other
 // 225° of it (cyan → blue → purple → pink → red → orange → gold), and a complement that
@@ -26,7 +29,7 @@
 
 const { fxPhase, fxBounds, fxOrder } = require('./fx');
 
-const COLORFX_MODES = ['none', 'hue', 'chase', 'swap'];
+const COLORFX_MODES = ['none', 'hue', 'chase', 'swap', 'range'];
 const DEFAULT_COLORFX = { mode: 'none', beats: 4, spread: 0.5, amount: 255, a: '#ff0000', b: '#00d2ff' };
 
 // The green band the wheel skips, in degrees: [GREEN_LO, GREEN_HI). Was 68–172 until
@@ -150,6 +153,18 @@ function colorFxRgb(fr, id, rgb) {
     const w = smooth(0.8, 1, frac(s));
     const x = at(seg), y = at(seg + 1);
     return [0, 1, 2].map((i) => mix(x[i], y[i], w) * v);
+  }
+  if (c.mode === 'range') {
+    // There and back between a and b along the green-free arc, each light further along the
+    // cycle than the one before it (spread). Saturation and brightness come from the look;
+    // a white look is coloured at full saturation rather than left white.
+    const [, s, v] = rgbToHsv(r, g, bl);
+    if (v <= 0) return rgb;
+    const pa = arcPos(rgbToHsv(fr.a[0], fr.a[1], fr.a[2])[0]);
+    const pb = arcPos(rgbToHsv(fr.b[0], fr.b[1], fr.b[2])[0]);
+    const p = frac(now / (c.beats * beatMs) + (count > 1 ? (k / count) * c.spread : 0));
+    const q = p < 0.5 ? p * 2 : 2 - p * 2;
+    return hsvToRgb(arcHue(pa + (pb - pa) * q), s < 0.04 ? 1 : s, v);
   }
   if (c.mode === 'swap') {
     const [h, s, v] = rgbToHsv(r, g, bl);

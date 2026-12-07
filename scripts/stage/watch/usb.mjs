@@ -19,7 +19,7 @@
 //         under a lock file, so a cut made by one process is never lost by the other.
 //
 // UNVALIDATED until the bench (G12): what an interface cut does to a stalling MIDI endpoint, and whether the sound card
-// keeps its MIDI when only its streaming interfaces go. The bench is owed with the real hub and controller at aylmo.
+// keeps its MIDI when only its streaming interfaces go. The bench is owed with the real hub and controller at main-desk.
 import fs from 'node:fs'
 import path from 'node:path'
 

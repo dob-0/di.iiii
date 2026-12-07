@@ -42,7 +42,7 @@ turn it into the owner.
 So it can do what the person can do in their own browser, in their own
 spaces, and nothing outside them — and, below root, less.
 
-### Tiers (the owner, 2026-10-07: "make me root, Emilya admin, and make the right privileges")
+### Tiers (the owner, 2026-10-07: "make me root, Sample User B admin, and make the right privileges")
 
 `serverXR/src/actTokenTier.js`. di.iiii decides the tier from the token's
 Telegram id, on every request, from server env. di.bo has no say, and a tier
@@ -51,7 +51,7 @@ only ever takes reach away from the account:
 | Tier | Who | Reach |
 |---|---|---|
 | root | `ACT_TOKEN_ROOT_TELEGRAM_IDS` (the owner) | the account's own reach, minus the refusals below |
-| admin | `ACT_TOKEN_ADMIN_TELEGRAM_IDS` (Emilya) | the account's own reach, minus the refusals below, minus the platform settings (`REFUSED_BELOW_ROOT`) |
+| admin | `ACT_TOKEN_ADMIN_TELEGRAM_IDS` (Sample User B) | the account's own reach, minus the refusals below, minus the platform settings (`REFUSED_BELOW_ROOT`) |
 | member | everyone else, and everyone when both are unset | role capped at `editor`, unrestricted off: own and scoped spaces only, even for an admin account; the same platform refusals as admin |
 
 `REFUSED_BELOW_ROOT` (`actTokenGate.js`), judged after the token resolves, so

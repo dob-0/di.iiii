@@ -148,7 +148,7 @@ describe('bundle parts: kind proposal', () => {
     const DISK = { statfs: async () => ({ bavail: 1e12, bsize: 1 }) }
     const FINISH = 'post /api/spaces/bundle/uploads/:id/finish'
     const text = '0123456789'
-    const proposalBody = (proposal = {}) => ({ size: 10, sha256: sha(text), name: 'platina.diiii', kind: 'proposal', proposal: { spaceId: 'platina', mode: 'propose', ...proposal } })
+    const proposalBody = (proposal = {}) => ({ size: 10, sha256: sha(text), name: 'venue-b.diiii', kind: 'proposal', proposal: { spaceId: 'venue-b', mode: 'propose', ...proposal } })
     const fakeProposals = () => {
         const state = { created: [], calls: [] }
         state.proposals = {
@@ -187,11 +187,11 @@ describe('bundle parts: kind proposal', () => {
         const fake = fakeProposals()
         let imports = 0
         const { handlers, root } = setup({ ...DISK, proposals: fake.proposals }, async () => { imports += 1 })
-        const out = await sendAll(handlers, root, 'u1', proposalBody({ from: 'Emilya', overwriteNewer: true }))
+        const out = await sendAll(handlers, root, 'u1', proposalBody({ from: 'Sample User B', overwriteNewer: true }))
         expect(out.finish.code).toBe(202)
         expect(out.status).toMatchObject({ state: 'done', httpStatus: 202, status: 'pending_approval', approvalId: 'ap1' })
-        expect(fake.calls).toEqual([{ spaceId: 'platina', content: text, fields: { mode: 'propose', from: 'Emilya', overwriteNewer: true, dryRun: false, acceptLoss: null } }])
-        expect(fake.created).toEqual(['platina'])
+        expect(fake.calls).toEqual([{ spaceId: 'venue-b', content: text, fields: { mode: 'propose', from: 'Sample User B', overwriteNewer: true, dryRun: false, acceptLoss: null } }])
+        expect(fake.created).toEqual(['venue-b'])
         expect(imports).toBe(0)
     })
 
