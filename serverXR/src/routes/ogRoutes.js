@@ -96,6 +96,10 @@ const STATIC_PAGES = {
     title: 'For apps — di.iiii',
     description: 'Programs are welcome to read what di.iiii shows the public. Say who you are, and you get more room.',
   },
+  start: {
+    title: 'Start — di.iiii',
+    description: 'Install di.iiii on your own computer: one line by hand, with a helper beside you that knows what goes wrong.',
+  },
   spaces: {
     title: 'Spaces — di.iiii',
     description: 'Every space on di.iiii — make one, hand out the address, or step into someone else’s.',
