@@ -7,7 +7,7 @@ import { createRequire } from 'node:module'
 import { describe, expect, it, vi } from 'vitest'
 
 const require = createRequire(import.meta.url)
-const { createCliTokenGate, reachRefusalFor, isOwnRoute } = require('./cliTokenGate.js')
+const { createCliTokenGate, reachRefusalFor, ownerDoorFor, isOwnRoute } = require('./cliTokenGate.js')
 const { matchEntries, patternOf } = require('./catalogue/match.js')
 const { load } = require('./catalogue')
 
@@ -133,7 +133,8 @@ describe('the gate', () => {
 
     it('refuses a forbidden route BEFORE it looks at the token, so a probe learns nothing about the token', () => {
         const { gate, resolveState } = make(null) // a dead token
-        const { res, next } = run(gate, { method: 'DELETE', path: '/api/spaces/mine', token: 'dii_cli_dead.dead' })
+        // purge, not trash: trashing one's own space is an owner door since 2026-12-07 (see the owner doors below)
+        const { res, next } = run(gate, { method: 'DELETE', path: '/api/spaces/mine/purge', token: 'dii_cli_dead.dead' })
         expect(res.status).toHaveBeenCalledWith(403)
         expect(res.body).toMatchObject({ error: 'not_through_cli' })
         expect(next).not.toHaveBeenCalled()
@@ -192,5 +193,51 @@ describe('the gate', () => {
         // a read is not logged
         const read = run(gate, { method: 'GET', path: '/api/spaces', token: 'dii_cli_ok.SECRETSECRET' })
         expect(read.res.on).not.toHaveBeenCalled()
+    })
+})
+
+// Owner 2026-12-07 (N8781, N8783, N8798): his own agent invites, renames and trashes his spaces without his hand.
+describe('the owner doors: four moves on a space a terminal may pass, the handler still checks ownership', () => {
+    const on = { DI_CLI_OWNER_DOORS: '' }
+
+    it('lets an invite, a rename and a trash through', () => {
+        expect(ownerDoorFor('POST', '/api/spaces/x1/invites', {}, on)).toBe('invite')
+        expect(ownerDoorFor('PATCH', '/api/spaces/x1', { label: 'Team room' }, on)).toBe('rename')
+        expect(ownerDoorFor('PATCH', '/api/spaces/x1', { label: 'a', blurb: 'b' }, on)).toBe('rename')
+        expect(ownerDoorFor('DELETE', '/api/spaces/x1', undefined, on)).toBe('trash')
+        expect(ownerDoorFor('PATCH', '/api/spaces/x1', { permanent: false }, on)).toBe('unkeep')
+    })
+
+    it('never lets a space be made public, handed over, kept forever or emptied for good', () => {
+        expect(ownerDoorFor('PATCH', '/api/spaces/x1', { isPublic: true }, on)).toBeNull()
+        expect(ownerDoorFor('PATCH', '/api/spaces/x1', { label: 'a', isPublic: true }, on)).toBeNull()
+        expect(ownerDoorFor('PATCH', '/api/spaces/x1', { ownerUserId: 'u2' }, on)).toBeNull()
+        expect(ownerDoorFor('PATCH', '/api/spaces/x1', { permanent: true }, on)).toBeNull()
+        expect(ownerDoorFor('PATCH', '/api/spaces/x1', { permanent: false, isPublic: true }, on)).toBeNull()
+        expect(ownerDoorFor('PATCH', '/api/spaces/x1', {}, on)).toBeNull()
+        expect(ownerDoorFor('DELETE', '/api/spaces/x1/purge', undefined, on)).toBeNull()
+        expect(ownerDoorFor('DELETE', '/api/projects/p1', undefined, on)).toBeNull()
+        expect(ownerDoorFor('POST', '/api/spaces/x1/sync-keys', {}, on)).toBeNull()
+    })
+
+    it('is shut again by one switch', () => {
+        expect(ownerDoorFor('POST', '/api/spaces/x1/invites', {}, { DI_CLI_OWNER_DOORS: 'off' })).toBeNull()
+    })
+
+    it('the gate passes an invite to the handler and still refuses a purge', () => {
+        const logger = { info: vi.fn(), warn: vi.fn() }
+        const gate = createCliTokenGate({ readToken: () => 'dii_cli_a.b', resolveState: () => ({ subject: 'u1' }), cookieName: 'c', logger })
+        const run = (method, path, body) => {
+            const res = { statusCode: 200, status (c) { this.statusCode = c; return this }, json: vi.fn(function () { return this }), on: vi.fn(), setHeader: vi.fn(), getHeader: vi.fn(), writeHead: vi.fn() }
+            const next = vi.fn()
+            gate({ method, path, body, headers: {} }, res, next)
+            return { next, res }
+        }
+        const invite = run('POST', '/api/spaces/x1/invites', { label: 'a friend' })
+        expect(invite.next).toHaveBeenCalled()
+        expect(logger.warn.mock.calls.some(([line]) => line.includes('owner-door'))).toBe(true)
+        const purge = run('DELETE', '/api/spaces/x1/purge')
+        expect(purge.next).not.toHaveBeenCalled()
+        expect(purge.res.statusCode).toBe(403)
     })
 })

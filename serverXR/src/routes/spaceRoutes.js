@@ -475,7 +475,9 @@ function registerSpaceRoutes(router, {
       // Owners self-serve label/visibility/publish target; kind and permanent
       // change platform behavior (guest entry, retention) and stay admin-only.
       const isAdminCaller = !config.requireAuth || (req.authState?.role === 'admin')
-      if (!isAdminCaller && (kind !== undefined || permanent !== undefined)) {
+      // The owner may let go of his own space's keep (permanent -> false; owner 2026-12-07, N8799 "clear all test scan"),
+      // so it can go to the trash; after creation only an admin makes a space permanent.
+      if (!isAdminCaller && (kind !== undefined || (permanent !== undefined && permanent !== false))) {
         return res.status(403).json({ error: 'Only an admin can change kind or permanent.' })
       }
       // Ownership was write-once: set from the session that created the space
