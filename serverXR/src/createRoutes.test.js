@@ -8,6 +8,7 @@ import { createRequire } from 'node:module'
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const require = createRequire(import.meta.url)
@@ -433,7 +434,7 @@ describe('the daily share', () => {
 })
 
 describe('the real kinds (services/create-gpu/kinds.d) through the server', () => {
-  const realDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../services/create-gpu/kinds.d')
+  const realDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../services/create-gpu/kinds.d')
   const SAMPLE = { picture: ['image/png', PNG], sound: ['audio/wav', Buffer.from('RIFF0000WAVE')], video: ['video/mp4', Buffer.from('mp4')] }
 
   it('every kind makes, its answer type is kept, and its own time limit is used', async () => {
