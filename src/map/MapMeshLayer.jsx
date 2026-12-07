@@ -36,6 +36,8 @@ export const StageBatchContext = createContext(null)
  * flip         'none' | 'h' | 'v' | 'hv'
  * effects      the visual's running effect chain (visualEffects.js effectChain)
  * opacity      the visual's own opacity
+ * paramsOwner  the visual's id when the clip has its own settings, so its page
+ *              is its own (mediaRack.js rackKeyFor); '' shares the page
  * fxKey        names this chain's textures in the renderer: one per stage,
  *              source and visual, shared by every slice that shows it
  * fxScale      how big the effect pass draws, as a fraction of the frame
@@ -48,13 +50,13 @@ const NO_EFFECTS = []
 export default function MapMeshLayer({
     corners, warp, source, frame, input = [0, 0, 1, 1], rotation = 0, flip = 'none',
     blackBg = true, softEdge = null, stageWidth, stageHeight, onReady = null,
-    effects = NO_EFFECTS, opacity = 1, fxKey = '', fxScale = 1, params = null, motion = null,
+    effects = NO_EFFECTS, opacity = 1, fxKey = '', fxScale = 1, params = null, paramsOwner = '', motion = null,
     order = 0, phase = 'shown'
 }) {
     const rack = useRack()
     const batch = useContext(StageBatchContext)
     const canvasRef = useRef(null)
-    const key = rackKeyFor(source, frame)
+    const key = rackKeyFor(source, frame, paramsOwner)
     const readyRef = useRef(onReady)
     useEffect(() => { readyRef.current = onReady })
 

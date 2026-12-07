@@ -7,11 +7,14 @@ import { isScreenKind, rectsToClipPath, screenInput, sharesWallLayer, visualKey 
 import { colourTransfer, isWarpActive, softEdgeMask } from './sliceGeometry.js'
 import { createMediaRack, rackKeyFor } from './mediaRack.js'
 import { getMeshRenderer } from './meshRenderer.js'
-import { createStageBatch } from './stageBatch.js'
+import { createFadeHold, createStageBatch } from './stageBatch.js'
 import { SharedRackContext } from './MapRackHost.jsx'
 import MapFxDom from './MapFxDom.jsx'
 import { effectChain } from './visualEffects.js'
 import { clipMotion, clipParams } from './paramLfo.js'
+
+// The rack key's owner for a clip with its own settings (mediaRack.js rackKeyFor).
+const paramsOwner = (visual) => (visual && clipParams(visual) ? visual.id : '')
 
 // Every surface, pinned, at a given pixel size. The desk and the output route
 // both render exactly this — the desk at whatever size its frame ended up,
@@ -120,6 +123,7 @@ export default function MapStage({
 
     // The stage's one-canvas painter: every plain slice in one picture.
     const batch = useMemo(() => createStageBatch({ renderer: getMeshRenderer() }), [])
+    const fadeHold = useMemo(() => createFadeHold(), [])
     useEffect(() => getMeshRenderer()?.add(batch.layer), [batch])
     const stageCanvasRef = useRef(null)
     useLayoutEffect(() => { batch.setCanvas(stageCanvasRef.current) }, [batch])
@@ -127,9 +131,9 @@ export default function MapStage({
 
     // Can the mesh draw this source at this size? A page whose relay gave up
     // (no canvas, an old server) cannot, and goes back to an iframe.
-    const meshable = (source, frame) => Boolean(source) && (
+    const meshable = (source, frame, owner = '') => Boolean(source) && (
         (MESH_KINDS.has(source.kind) && (source.kind === 'colour' || source.kind === 'camera' || source.kind === 'test' || Boolean(source.ref)))
-        || (source.kind === 'html' && Boolean(source.ref) && rack.status(rackKeyFor(source, frame)) !== 'none')
+        || (source.kind === 'html' && Boolean(source.ref) && rack.status(rackKeyFor(source, frame, owner)) !== 'none')
     )
 
     const surfaces = useMemo(() => {
@@ -153,7 +157,7 @@ export default function MapStage({
     }, [mapping, width, height, soloSurfaceId, wallWidth, wallHeight])
 
     const wallFrame = { width: wallWidth, height: wallHeight }
-    const wallMeshed = meshable(playing?.source, wallFrame)
+    const wallMeshed = meshable(playing?.source, wallFrame, paramsOwner(playing))
 
     // The shared iframe layer, for a wall visual the mesh cannot draw: every
     // visible unwarped wall screen, one copy, painted where the first of them
@@ -237,7 +241,7 @@ export default function MapStage({
         // Screens always go through the mesh when they can — bent or
         // not — so a point edit never swaps the drawing. An old-style
         // surface keeps its corner-pin until it is actually bent.
-        const meshed = screen ? meshable(showing, frame) : (warped && meshable(showing, frame))
+        const meshed = screen ? meshable(showing, frame, paramsOwner(item?.visual)) : (warped && meshable(showing, frame))
 
         if (!meshed) allPlain = false
 
@@ -280,6 +284,7 @@ export default function MapStage({
                     fxKey={visual ? `${stageKey}|${rackKeyFor(source, frame)}|${visual.id}|${scope}` : ''}
                     fxScale={fxScale}
                     params={visual ? (clipParts.get(visual.id)?.params ?? null) : null}
+                    paramsOwner={paramsOwner(visual)}
                     motion={motionFor(visual)}
                     corners={corners}
                     warp={surface.warp}
@@ -346,7 +351,14 @@ export default function MapStage({
             </div>
         )
     })
-    useLayoutEffect(() => { batch.setEligible(allPlain) })
+    // While a surface's opacity is still fading by CSS the slices draw (createFadeHold).
+    useLayoutEffect(() => {
+        const wait = fadeHold.update(mapping?.surfaces, fade, performance.now())
+        batch.setEligible(allPlain && wait === 0)
+        if (!allPlain || wait === 0) return undefined
+        const timer = setTimeout(() => batch.setEligible(true), wait)
+        return () => clearTimeout(timer)
+    })
 
     return (
         <RackContext.Provider value={rack}>

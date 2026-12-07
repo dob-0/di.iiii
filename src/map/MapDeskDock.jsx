@@ -1181,6 +1181,16 @@ const snapshotCanvas = (canvas) => new Promise((resolve) => {
     }
 })
 
+// The canvas a monitor shows right now: under the one-canvas painter
+// (stageBatch.js) a plain stage draws only into the stage canvas and hides the
+// slice canvases, so a thumbnail taken from a slice would stay black.
+export const shownCanvas = (holder) => {
+    if (!holder) return null
+    const stage = holder.querySelector('.map-stage-canvas')
+    if (stage && stage.style.visibility === 'visible') return stage
+    return holder.querySelector('.map-mesh-canvas')
+}
+
 const DEFAULT_OUTPUT = { width: 1920, height: 1080 }
 
 export function MapPreviewMonitor({ mapping, visual, playing, enabled, onEnabled, stageProps, onPlay, onDropEffect, onThumb }) {
@@ -1224,7 +1234,7 @@ export function MapPreviewMonitor({ mapping, visual, playing, enabled, onEnabled
         const attempt = async () => {
             if (cancelled) return
             tries += 1
-            const blob = await snapshotCanvas(holderRef.current?.querySelector('.map-mesh-canvas'))
+            const blob = await snapshotCanvas(shownCanvas(holderRef.current))
             if (cancelled) return
             if (blob) { onThumb(visualId, blob); return }
             if (tries < 12) timer = setTimeout(attempt, 2500)
@@ -1239,7 +1249,7 @@ export function MapPreviewMonitor({ mapping, visual, playing, enabled, onEnabled
                 <h2>Preview</h2>
                 <span className="map-monitor-name">{visual ? clipName(visual) : '—'}</span>
                 <button type="button" className={`map-mini${enabled ? ' is-on' : ''}`} onClick={() => onEnabled(!enabled)}
-                    title="Preview runs its own copy of the visual. Turn it off to give the wall every frame.">{enabled ? 'On' : 'Off'}</button>
+                    title="Preview draws the visual a second time. Turn it off to give the wall every frame.">{enabled ? 'On' : 'Off'}</button>
                 <button type="button" className="map-mini" disabled={!visual || visual.id === playing} onClick={() => visual && onPlay(visual.id)}
                     title="Send this visual to the wall">{visual && visual.id === playing ? 'Playing' : 'Play ▶'}</button>
             </div>

@@ -58,6 +58,32 @@ export const batchable = (members) => {
     return true
 }
 
+// A surface's own opacity fades by CSS (MapStage: transitionDuration = the
+// mapping's fade). The painter draws the slice at its stored opacity, so the
+// moment a surface reaches 1 it would jump the rest of that fade. A change of
+// any surface's opacity therefore holds the slices for the fade + 60 ms (as
+// MapCrossfade's 'entering'). update() takes the surfaces as they are now and
+// says how many ms the hold still has to run (0 = none).
+export const FADE_HOLD_EXTRA_MS = 60
+export function createFadeHold() {
+    let seen = null
+    let until = 0
+    return {
+        update(surfaces, fade, now) {
+            const next = new Map()
+            ;(surfaces || []).forEach((surface) => {
+                const value = surface.opacity ?? 1
+                if (seen && seen.has(surface.id) && seen.get(surface.id) !== value && fade > 0) {
+                    until = Math.max(until, now + (fade * 1000) + FADE_HOLD_EXTRA_MS)
+                }
+                next.set(surface.id, value)
+            })
+            seen = next
+            return Math.max(0, until - now)
+        }
+    }
+}
+
 export function createStageBatch({ renderer, off = readOff(), pixelRatio = () => Math.min(2, globalThis.devicePixelRatio || 1) } = {}) {
     const members = new Set()
     let seq = 0

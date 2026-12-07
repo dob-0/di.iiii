@@ -1274,13 +1274,13 @@ vec4 effect(vec2 uv) {
 }`
     },
     {
-        // The Platina concert's "Depth scan" (VJ deck top.depthscan, 2026-11), brought to the desk for the
+        // The VJ deck's "Depth scan" (top.depthscan, 2026-11), brought to the desk for the
         // studio (2026-12-04). A picture has no depth, so it is read out of the light: brightness smoothed
         // over a wide disc with an edge-keeping weight (skin and cloth go smooth like clay, outlines stay
         // sharp), the slope of that field lights the edge of every volume (the x-ray rim) and shades it like
         // a relief, Bands reads it in steps, Haze is the milk in the air, and the scanner bar travels down
         // the picture, trembles what is under it and leaves a glow behind. Same maths as the deck; left
-        // out: the camera frame, sensor blur and window grid (she turned those looks down at Platina) and
+        // out: the camera frame, sensor blur and window grid (looks the artist turned down at that show) and
         // the green palettes (the studio has no green). Flash is capped at 3 a second.
         type: 'depthScan',
         label: 'Depth Scan',
@@ -1302,7 +1302,7 @@ vec4 effect(vec2 uv) {
         ],
         animated: (p) => p.scan > 0 || p.grain > 0 || p.flash > 0,
         uniforms: (p, t, beat = 0) => {
-            // free: one sweep every 8 s at speed 0.5 (as at Platina); with the beat: speed 1 = one sweep a bar
+            // free: one sweep every 8 s at speed 0.5 (as on the deck); with the beat: speed 1 = one sweep a bar
             const sweep = frac((p.sync === 'beat' ? beat : t) * p.speed * 0.25)
             const flip = p.flash > 0.05 && frac(t * p.flash) >= 0.5 ? 1 : 0
             const neg = Math.abs((p.film === 'negative' ? 1 : 0) - flip)
