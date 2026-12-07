@@ -211,6 +211,11 @@ describe('FilesSurface — editors', () => {
         // the page is read only while an old version is shown: Save waits, the viewed card says so
         expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(true)
         expect(within(screen.getByRole('complementary', { name: 'History' })).getByText(/· viewing$/)).toBeTruthy()
+        // the keyboard does not get past the greyed Save either
+        api.saveFileText.mockClear()
+        fireEvent.keyDown(window, { key: 's', ctrlKey: true })
+        await new Promise((r) => setTimeout(r, 0))
+        expect(api.saveFileText).not.toHaveBeenCalled()
         fireEvent.click(screen.getByRole('button', { name: '← Files' }))
         expect(await screen.findByText('Leave without saving?')).toBeTruthy()
     })

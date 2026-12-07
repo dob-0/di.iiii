@@ -33,6 +33,8 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
     const [message, setMessage] = useState(null)
     const [historyOpen, setHistoryOpen] = useState(false)
     const [viewing, setViewing] = useState(null)
+    // the viewed card is found by what it is (id + time), not by object: a list read again makes new objects
+    const isViewed = (version) => viewing?.version?.assetId === version.assetId && viewing?.version?.savedAt === version.savedAt
     // set after a 409 on SAVE (never on a restore): the newest version someone else
     // saved, to save on top of on purpose
     const [conflict, setConflict] = useState(null)
@@ -94,7 +96,7 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
 
     // `over`: save on top of this version (the newest someone else saved), on purpose.
     const save = useCallback(async ({ over = null } = {}) => {
-        if (busy || !editorRef.current || readOnly) return
+        if (busy || viewing || !editorRef.current || readOnly) return
         const text = editorRef.current.getText()
         // a refused data save is said once, in the editor's own check line
         if (editorRef.current.check?.(text)) return
@@ -130,7 +132,7 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
         } finally {
             setBusy(false)
         }
-    }, [busy, readOnly, spaceId, file.name, base, onChanged, refreshAfterConflict])
+    }, [busy, viewing, readOnly, spaceId, file.name, base, onChanged, refreshAfterConflict])
 
     // "Save mine on top of theirs": first say which version that is, and ask once.
     const saveOnTop = async () => {
@@ -285,8 +287,8 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
                             {versions.map((version, i) => (
                                 // one entry is the open one (the newest with these bytes); an older entry
                                 // with the same bytes says so and has nothing to restore
-                                <div key={`${version.assetId}-${i}`} className="fe-version" aria-current={viewing ? viewing.version === version : i === openIndex}>
-                                    <span className={`fe-eyebrow${i === openIndex ? ' fe-eyebrow--live' : ''}`}>{i === openIndex ? 'Open now' : i === 0 ? 'Newest' : `Version ${versions.length - i}`}{` · ${formatSize(version.size)}`}{i !== openIndex && version.assetId === base ? ' · same as open' : ''}{viewing?.version === version ? ' · viewing' : ''}</span>
+                                <div key={`${version.assetId}-${i}`} className="fe-version" aria-current={viewing ? isViewed(version) : i === openIndex}>
+                                    <span className={`fe-eyebrow${i === openIndex ? ' fe-eyebrow--live' : ''}`}>{i === openIndex ? 'Open now' : i === 0 ? 'Newest' : `Version ${versions.length - i}`}{` · ${formatSize(version.size)}`}{i !== openIndex && version.assetId === base ? ' · same as open' : ''}{viewing && isViewed(version) ? ' · viewing' : ''}</span>
                                     {version.by ? <span className="fe-note">{version.by}</span> : null}
                                     <div className="fe-version-row">
                                         <span className="fe-fact">{formatWhen(version.savedAt)}</span>
