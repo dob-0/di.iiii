@@ -40,6 +40,12 @@ COPY shared/ /shared/
 # ../../docs/ai/public resolves to /docs/ai/public here as it does in the repo.
 COPY docs/ai/public/context.md /docs/ai/public/context.md
 
+# di Create's kinds (serverXR/src/createRoutes.js reads kinds.d, or a merged
+# kinds.json beside it). /app/src is serverXR/src, so ../../services/create-gpu/kinds.d
+# resolves here as in the repo. Only the JSON: the Modal app's Python stays out.
+# kinds.d must hold at least one committed file, or this COPY fails the build.
+COPY services/create-gpu/kinds.d/ /services/create-gpu/kinds.d/
+
 # The wiki's articles, read by the og route for the card of each /wiki/{id}
 # (serverXR/src/wikiIndex.js). Same relative path as in the repo: /app/src is
 # serverXR/src, so ../../src/wiki resolves to /src/wiki here as it does there.

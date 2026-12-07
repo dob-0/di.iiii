@@ -630,17 +630,18 @@ export default function RawGraphSurface({
     }
 
     /**
-     * Fit the graph: everything in view, top-left aligned, 24px in, never
-     * magnified past 100% (openingView.js). There is no floor and no "showing N
-     * of M": what is too small to read answers with fewer words, not with a
-     * partial view (semantic zoom, lodTierForZoom).
+     * Fit the graph, top-left aligned, 24px in, never magnified past 100%
+     * (openingView.js). The opening fits the width but never below the legible
+     * zoom (11/13, since 2026-12-07); `everything` is the overview, where what is
+     * too small to read answers with fewer words (lodTierForZoom), never
+     * "showing N of M".
      */
     const fitGraph = ({ everything = false } = {}) => {
         if (!cardsInView.length) return
         const box = visibleBox()
         if (!box) return
         const all = withExtraBounds(boundsOf(cardsInView))
-        const view = openingView({ bounds: all, box, everything, surfaceWidth: containerRef.current?.getBoundingClientRect?.().width, minZoom: GRAPH_MIN_ZOOM, maxZoom: GRAPH_MAX_ZOOM })
+        const view = openingView({ bounds: all, box, everything, minZoom: GRAPH_MIN_ZOOM, maxZoom: GRAPH_MAX_ZOOM })
         applyViewport(view.panX, view.panY, view.zoom)
         lastFitViewportRef.current = { ...viewportRef.current }
         lastBoxRef.current = box
