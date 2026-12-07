@@ -17,13 +17,15 @@
  * advanced by the time since the answer arrived).
  */
 
+import { NOT_ANSWERING_MS, notAnsweringMachines, silentFor } from './answering.js'
+
 // A follower's read parks on the host for up to 20 s (follower.js), so the
 // follower itself reports "silent" only when a request truly failed. This is
 // the net under that: nothing heard for a minute means the loop is not turning.
 export const STALE_MS = 60_000
-// The host hears a follower every ~3 s (machines/link.js), and a healthy one
-// stays under 30 s even when backing off. Past this it is not answering.
-export const FOLLOWER_STALE_MS = 20_000
+// One rule for "not answering", shared with the machine cards and the count
+// (answering.js, round 7h of #1430).
+export const FOLLOWER_STALE_MS = NOT_ANSWERING_MS
 
 const NAME_MAX = 24
 
@@ -122,9 +124,10 @@ const followerLight = (follows, now) => {
 // clash happened — only the follower can — so the host never says "synced". It
 // says what it can know: who is calling in, and whether they still are.
 const hostLight = (followers, now) => {
+    const quiet = notAnsweringMachines({ followers }, now)
     const silent = followers
-        .map((one) => ({ ...one, silentFor: now - one.seenAt }))
-        .filter((one) => one.silentFor > FOLLOWER_STALE_MS)
+        .filter((one) => quiet.has(one.machineId))
+        .map((one) => ({ ...one, silentFor: quiet.get(one.machineId) }))
         .sort((a, b) => b.silentFor - a.silentFor)
     if (silent.length === 1) {
         return { tone: 'warn', state: 'silent', text: `${displayName(silent[0].name)} NOT ANSWERING · ${formatSince(silent[0].silentFor)}`, short: `1 NOT ANSWERING · ${formatSince(silent[0].silentFor)}` }
@@ -186,10 +189,9 @@ export const syncPanel = (status, now) => {
     }
     for (const one of followers) {
         const name = displayName(one.name).toLowerCase()
-        const silentFor = now - one.seenAt
         rows.push([
             `${name} — follows this space`,
-            silentFor > FOLLOWER_STALE_MS ? `not answering · seen ${formatAgo(silentFor)}` : `live · seen ${formatAgo(silentFor)}`
+            silentFor(one.seenAt, now) !== null ? `not answering · seen ${formatAgo(now - one.seenAt)}` : `live · seen ${formatAgo(now - one.seenAt)}`
         ])
     }
     return { title: 'THIS SPACE IS ALSO ON', note, rows, canStopFollowing: Boolean(follows) }

@@ -1,4 +1,5 @@
 import { nextRaiseOf } from '../utils/cardOrder.js'
+import { useNotAnswering } from '../../sync/useSyncStatus.js'
 import { HEADER_HEIGHT as CARD_HEADER_HEIGHT, PORT_ROW_HEIGHT as CARD_ROW_HEIGHT } from '../utils/cardGeometry.js'
 import {
     DEVICE_TYPE, INSTALLATION_INTRO, INTRO_INSET, KIND_CARD_WIDTH, KIND_TYPE, FIRST_ARRANGEMENT, arrangementName, deviceNodeValues, edgeInArrangement, installationCount, installationCountText,
@@ -1197,6 +1198,9 @@ export default function RawEditor({
     // Presence only on a desk that uses it: picture operators or a Desk panel.
     const usesDesk = installationWanted || hasInstallation || nodes.some((node) => isPictureType(node.typeId) || node.typeId === 'view.desk')
     const { machines: knownMachines, link: machineLink, ready: presenceReady } = useMachinePresence(usesDesk ? resolvedSpaceId : '')
+    // The machines the sync light says are not answering: the same answer, clock
+    // and rule as the light, so card, count and light agree (round 7h of #1430).
+    const notAnswering = useNotAnswering(hasInstallation ? resolvedSpaceId : '')
     // ONE page writes the machines into the shared document (S2 of the review
     // of #1430): every page with the installation open says so in its presence,
     // the smallest peer id writes (isInstallationWriter).
@@ -2130,7 +2134,7 @@ export default function RawEditor({
     }, [addInstallationNode, hasInstallation, kindBook])
     const arrangementIds = useMemo(() => listArrangements(document.edges || [], newArrangements), [document.edges, newArrangements])
     const selfMachineId = knownMachines.find((machine) => machine.self)?.id || null
-    const installationTotals = useMemo(() => installationCount(nodes, selfMachineId), [nodes, selfMachineId])
+    const installationTotals = useMemo(() => installationCount(nodes, selfMachineId, notAnswering), [nodes, selfMachineId, notAnswering])
     // Put an interior port on the container's face: place the doorway node and
     // its wire in ONE op batch, so a single undo takes both away and no
     // intermediate state exists where a door sits there wired to nothing.
@@ -3806,6 +3810,7 @@ export default function RawEditor({
                 <GraphWrap {...(insideKind === 'spatial' ? { className: 'raw-inside-split' } : {})}>
                 <GraphWrap {...(insideKind === 'spatial' ? { className: 'raw-inside-split-graph' } : {})}>
                 <RawGraphSurface
+                    notAnswering={notAnswering}
                     extraCanvasMenuItems={installationMenuOn ? installationMenuItems : null}
                     kindFound={kindFound}
                     onFoldClick={toggleCardFold}

@@ -379,7 +379,7 @@ const ago = (ms) => {
 }
 
 // The pink line above a card's name.
-export const installationEyebrow = (node, now = Date.now()) => {
+export const installationEyebrow = (node, now = Date.now(), notAnswering = null) => {
     if (node?.typeId === NETWORK_TYPE) return 'network · no di on it'
     if (node?.typeId === DEVICE_TYPE) {
         const address = String(node.values?.address || '').trim()
@@ -388,13 +388,18 @@ export const installationEyebrow = (node, now = Date.now()) => {
     }
     if (node?.typeId === KIND_TYPE) return String(node.values?.name || '').trim() ? 'kind add-on' : 'kind add-on · type its name'
     if (node?.typeId !== MACHINE_TYPE) return null
+    // The sync light's rule first (answering.js, round 7h of #1430): the card
+    // says "not answering" at the moment the light does, and keeps saying it
+    // while the light does, after the presence let go of the machine too.
+    if (notAnswering?.has?.(node.values?.machineId)) return 'machine · not answering'
     if (node.values?.online === false) return 'machine · not linked now'
     const joinedAt = Number(node.values?.joinedAt) || 0
     if (joinedAt && now - joinedAt < JOINED_FOR_MS) return `machine · joined ${ago(now - joinedAt)}`
     return 'machine'
 }
-export const isJoinedRecently = (node, now = Date.now()) => node?.typeId === MACHINE_TYPE
+export const isJoinedRecently = (node, now = Date.now(), notAnswering = null) => node?.typeId === MACHINE_TYPE
     && node.values?.online !== false
+    && !notAnswering?.has?.(node.values?.machineId)
     && Number(node.values?.joinedAt) > 0
     && now - Number(node.values.joinedAt) < JOINED_FOR_MS
 
@@ -480,10 +485,12 @@ export const edgeInArrangement = (edge, nodesById, active = FIRST_ARRANGEMENT) =
 }
 
 // "3 machines · 15 things" for the top bar.
-export const installationCount = (nodes = [], selfMachineId = null) => {
+// `notAnswering`: machine ids the sync light says are not answering (one rule,
+// answering.js): not counted, so the count agrees with the light and the card.
+export const installationCount = (nodes = [], selfMachineId = null, notAnswering = null) => {
     // Machines linked now. `others`: all but this one, the number the SHARED
     // badge counts (the machines linked to this one), so the two agree (N6).
-    const machines = nodes.filter((node) => node.typeId === MACHINE_TYPE && node.values?.online !== false)
+    const machines = nodes.filter((node) => node.typeId === MACHINE_TYPE && node.values?.online !== false && !notAnswering?.has?.(node.values?.machineId))
     const self = selfMachineId ? machines.some((node) => node.id === machineNodeId(selfMachineId)) : false
     const things = nodes
         .filter(isInstallationNode)

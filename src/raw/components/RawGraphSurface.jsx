@@ -247,6 +247,8 @@ const EMPTY_PREVIEW_EDGES = []
 const VISUAL_WIRE_COLOR = 'rgb(80, 250, 123)'
 const EMPTY_PREVIEW_NODES = []
 export default function RawGraphSurface({
+    // Machine ids the sync light says are not answering (round 7h of #1430).
+    notAnswering = null,
     // Zen: the zoom controls stop being resident. They are NOT removed — on a
     // touch screen there is no wheel, so they are the only way to zoom, and the
     // double-tap-vs-zoom-button guard exists because of a real bug. They fade
@@ -2367,7 +2369,7 @@ export default function RawGraphSurface({
                         return (
                             <div
                                 key={node.id}
-                                className={`raw-graph-node-card is-lod-${tier}${isSelected ? ' is-selected' : ''}${draggingNodeId === node.id ? ' is-held' : ''}${isInstallationCard ? ` is-installation is-${node.typeId.replace('.', '-')}` : ''}${isVisualCard ? ' is-visual' : ''}${isJoinedRecently(node) ? ' is-joined' : ''}`}
+                                className={`raw-graph-node-card is-lod-${tier}${isSelected ? ' is-selected' : ''}${draggingNodeId === node.id ? ' is-held' : ''}${isInstallationCard ? ` is-installation is-${node.typeId.replace('.', '-')}` : ''}${isVisualCard ? ' is-visual' : ''}${isJoinedRecently(node, undefined, notAnswering) ? ' is-joined' : ''}`}
                                 data-card-id={node.id}
                                 style={{
                                     position: 'absolute',
@@ -2495,7 +2497,7 @@ export default function RawGraphSurface({
                                             data-family-tag=""
                                             style={{ color: getNodeFamily(isVisualCard ? 'machine.node' : node.typeId)?.color || undefined }}
                                         >
-                                            {installationEyebrow(node) || (isVisualCard ? VISUAL_EYEBROW : '') || getNodeFamily(node.typeId)?.label || typeDef?.category || ''}
+                                            {installationEyebrow(node, undefined, notAnswering) || (isVisualCard ? VISUAL_EYEBROW : '') || getNodeFamily(node.typeId)?.label || typeDef?.category || ''}
                                         </span>
                                     ) : null}
                                     {/* One way in: double-click, Enter, or Open in the
