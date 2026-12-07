@@ -5,7 +5,6 @@ import { createTapTracker } from '../utils/useDoubleTap.js'
 import { dragClamp, edgePanVelocity } from '../utils/dragClamp.js'
 import {
     CARD_BODY_FONT_PX,
-    CARD_CONTENT_GROUP_HEIGHT,
     CARD_CONTENT_LINE_HEIGHT,
     CARD_WIDTH,
     HEADER_HEIGHT,
