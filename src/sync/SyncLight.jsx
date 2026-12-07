@@ -4,7 +4,7 @@ import './syncLight.css'
 import useSyncStatus from './useSyncStatus.js'
 import InviteAMachine from './InviteAMachine.jsx'
 import { stopFollowing } from './syncApi.js'
-import { displayName, syncLight, syncPanel } from './syncLight.js'
+import { displayName, syncLight, syncMark, syncPanel } from './syncLight.js'
 
 /**
  * The sync light in a space's bar, and the panel behind it.
@@ -52,16 +52,27 @@ const elided = (el) => Boolean(el) && el.clientWidth > 0 && el.scrollWidth > el.
  * as soon as they fit.
  */
 function useGiveWay(chipRef, text, short) {
-    const [compact, setCompact] = useState(false)
+    // 0: the full words, 1: the short form, 2: the lamp and its count only
+    // (round 7h of #1430, review #8 S3: the last step, when the short form or
+    // a place name is still cut — a very long place name on a narrow bar).
+    const [level, setLevel] = useState(0)
     useLayoutEffect(() => {
         const chip = chipRef.current
         const bar = chip?.closest?.('.sbar')
-        if (!chip || !bar || !short || short === text) { setCompact(false); return undefined }
+        if (!chip || !bar) { setLevel(0); return undefined }
+        const hasShort = Boolean(short) && short !== text
         const fit = () => {
-            chip.classList.remove('slight--compact')
-            const cut = elided(chip.querySelector('.slight-text--long')) || [...bar.querySelectorAll('.sbar-where')].some(elided)
-            chip.classList.toggle('slight--compact', cut)
-            setCompact(cut)
+            chip.classList.remove('slight--compact', 'slight--mark')
+            const placesCut = () => [...bar.querySelectorAll('.sbar-where')].some(elided)
+            let next = 0
+            if (elided(chip.querySelector('.slight-text--long')) || placesCut()) {
+                next = 1
+                if (hasShort) chip.classList.add('slight--compact')
+                if (!hasShort || elided(chip.querySelector('.slight-text--short')) || placesCut()) next = 2
+            }
+            chip.classList.toggle('slight--compact', next === 1 && hasShort)
+            chip.classList.toggle('slight--mark', next === 2)
+            setLevel(next)
         }
         fit()
         if (typeof ResizeObserver !== 'function') return undefined
@@ -70,7 +81,7 @@ function useGiveWay(chipRef, text, short) {
         bar.querySelectorAll('.sbar-where').forEach((el) => observer.observe(el))
         return () => observer.disconnect()
     }, [chipRef, text, short])
-    return compact
+    return level
 }
 
 export default function SyncLight({ space, onShown = () => {} }) {
@@ -83,7 +94,8 @@ export default function SyncLight({ space, onShown = () => {} }) {
     const { status, now, refresh } = useSyncStatus(space, { fast: open && view === CODE_VIEW })
     const light = syncLight(status, now)
     const rect = useRect(chipRef, open && Boolean(light))
-    const compact = useGiveWay(chipRef, light?.text, light?.short)
+    const level = useGiveWay(chipRef, light?.text, light?.short)
+    const mark = syncMark(status, now)
     const short = light?.short && light.short !== light.text ? light.short : null
 
     const shown = Boolean(light)
@@ -124,7 +136,7 @@ export default function SyncLight({ space, onShown = () => {} }) {
             <button
                 type="button"
                 ref={chipRef}
-                className={`slight slight--${light.tone}${short && compact ? ' slight--compact' : ''}`}
+                className={`slight slight--${light.tone}${short && level === 1 ? ' slight--compact' : ''}${level === 2 ? ' slight--mark' : ''}`}
                 aria-haspopup="dialog"
                 aria-expanded={open}
                 aria-label={light.text}
@@ -135,6 +147,7 @@ export default function SyncLight({ space, onShown = () => {} }) {
                 <span className="slight-lamp" aria-hidden="true" />
                 <span className="slight-text slight-text--long">{light.text}</span>
                 {short ? <span className="slight-text slight-text--short" aria-hidden="true">{short}</span> : null}
+                <span className="slight-text slight-text--mark" aria-hidden="true">{mark}</span>
             </button>
             {open && rect && typeof document !== 'undefined' && createPortal(
                 <div

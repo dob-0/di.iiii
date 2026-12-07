@@ -146,6 +146,29 @@ const hostLight = (followers, now) => {
     return { tone: 'ok', state: 'shared', text: words, short: `LIVE · +${plural(followers.length, 'MACHINE', 'MACHINES')}` }
 }
 
+/**
+ * The light's last step (round 7h of #1430, review #8 S3): when even its short
+ * form, or a place name beside it, would still be cut, the bar shows only its
+ * coloured lamp and this count. The full words stay in its title, its
+ * accessible name and its panel. Host: how many machines are not answering,
+ * else "+N" linked. Follower: files failed, else files coming, else nothing
+ * (the lamp's colour alone).
+ */
+export const syncMark = (status, now) => {
+    if (!status) return ''
+    const follows = status.follows
+    if (follows) {
+        const files = follows.files || {}
+        if ((files.failed || 0) > 0) return String(files.failed)
+        if ((files.pending || 0) > 0) return String(files.pending)
+        return ''
+    }
+    const followers = Array.isArray(status.followers) ? status.followers : []
+    if (!followers.length) return ''
+    const quiet = notAnsweringMachines({ followers }, now).size
+    return quiet > 0 ? String(quiet) : `+${followers.length}`
+}
+
 /** Clashes (host's version kept) that happened on the viewer's calendar day of `now`. */
 export const clashesToday = (clashTimes, now) => {
     const start = new Date(now)

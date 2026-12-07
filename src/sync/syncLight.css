@@ -248,3 +248,8 @@
 .slight-text--short { display: none; }
 .slight--compact .slight-text--long { display: none; }
 .slight--compact .slight-text--short { display: inline; }
+/* The last step (round 7h): the coloured lamp and a count only. */
+.slight-text--mark { display: none; }
+.slight--mark .slight-text--long,
+.slight--mark .slight-text--short { display: none; }
+.slight--mark .slight-text--mark { display: inline; }
