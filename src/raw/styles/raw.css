@@ -5627,6 +5627,28 @@
     padding-bottom: var(--di-space-1); /* = CARD_CONTENT_ROW_GAP (cardGeometry.js) */
 }
 .raw-graph-node-content-line.is-more { color: var(--di-text-muted) }
+/* Zoomed out (summary tier, N8725): each row, heading and Text line is ONE
+   line, drawn larger in graph units so it stays 11px on screen; the full row
+   reads on zoom-in or in its window. Height and size are set inline from
+   summaryPreviewLayout (cardGeometry.js). */
+/* Each line is a row: the text takes what is left and ends in an ellipsis, the
+   "+N" of what did not fit stays whole at its end. */
+.raw-graph-node-content.is-summary .raw-graph-node-content-line {
+    display: flex;
+    gap: var(--di-space-2);
+    white-space: nowrap;
+    padding-bottom: 0;
+}
+.raw-graph-node-content.is-summary .raw-graph-node-content-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.raw-graph-node-content.is-summary .raw-graph-node-content-count {
+    flex: none;
+    color: var(--di-text-muted);
+}
 
 /* The Raw topbar overflowed a 390px phone BEFORE the room count was added:
    measured at 433px of content in a 390px bar, which pushed the ⋯ button clean
