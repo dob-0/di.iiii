@@ -270,6 +270,13 @@ describe('semantic zoom by on-screen size', () => {
         expect(label).toBeTruthy()
         expect(label.textContent.trim().length).toBeGreaterThan(0)
         block.unmount()
+        // a thing in the room (an object card) is titled the same way (review N8821 M3)
+        const thing = { id: 'obj-1', entityId: 'e1', label: 'Chair', typeLabel: 'Cube', graphX: 0, graphY: 0, height: 120 }
+        const far = render(<RawGraphSurface nodes={[]} edges={[]} objectCards={[thing]} initialZoom={0.12} />)
+        const objLabel = far.container.querySelector('.raw-graph-object-card .raw-graph-node-label')
+        expect(objLabel?.textContent).toBe('Chair')
+        expect(parseFloat(objLabel.style.fontSize) * 0.12).toBeCloseTo(11, 0)
+        far.unmount()
     })
 
     it('draws the summary tier with the rows, counter-scaled', () => {
