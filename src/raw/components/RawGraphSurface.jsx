@@ -145,37 +145,26 @@ function CardContentLines({ content, top }) {
 }
 
 // The summary tier's body: the card's own rows, one line each, counter-scaled
-// so they stay LEGIBLE_SCREEN_PX on screen, as many as the box holds, then
-// "+ N more" (summaryPreviewLayout). It sits in the same box CardContentLines
-// would fill, so nothing moves.
+// so they stay LEGIBLE_SCREEN_PX on screen, as many as the box holds; what did
+// not fit is counted at the end of the last line (summaryPreviewLayout). It
+// sits in the same box CardContentLines would fill, so nothing moves.
 function CardSummaryLines({ content, room, top, zoom }) {
     const preview = summaryPreviewLayout(content, LEGIBLE_SCREEN_PX / (CARD_BODY_FONT_PX * zoom), room)
     if (!preview) return null
-    const { scale } = preview
+    const fontSize = `${CARD_BODY_FONT_PX * preview.scale}px`
     return (
         <ul className="raw-graph-node-content is-summary" style={{ top }}>
             {preview.lines.map((line, i) => (
                 <li
                     key={i}
                     className={`raw-graph-node-content-line is-${line.kind}`}
-                    style={{
-                        height: line.height,
-                        lineHeight: `${line.height}px`,
-                        fontSize: `${(line.kind === 'group' ? 11 : CARD_BODY_FONT_PX) * scale}px`
-                    }}
+                    style={{ height: line.height, lineHeight: `${line.height}px`, fontSize }}
                     title={line.text}
                 >
-                    {line.text}
+                    <span className="raw-graph-node-content-text">{line.text}</span>
+                    {line.more ? <span className="raw-graph-node-content-count">+{line.more}</span> : null}
                 </li>
             ))}
-            {preview.more > 0 ? (
-                <li
-                    className="raw-graph-node-content-line is-more"
-                    style={{ height: preview.moreHeight, lineHeight: `${preview.moreHeight}px`, fontSize: `${11 * scale}px` }}
-                >
-                    + {preview.more} more
-                </li>
-            ) : null}
         </ul>
     )
 }

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { render } from '@testing-library/react'
 import RawGraphSurface, { LOD_TIERS, lodTierForZoom } from './RawGraphSurface.jsx'
-import { CARD_BODY_FONT_PX, CARD_CONTENT_LINE_HEIGHT, CARD_WIDTH, summaryPreviewLayout } from '../utils/cardGeometry.js'
-import { createNode, getNodeType } from '../../project/nodeRegistry.js'
+import { CARD_BODY_FONT_PX, CARD_CONTENT_LINE_HEIGHT, CARD_WIDTH, cardHeight, cardMinHeight, summaryPreviewLayout } from '../utils/cardGeometry.js'
+import { createNode, getNodeCardLines, getNodeType } from '../../project/nodeRegistry.js'
 
 // THE invariant behind semantic zoom.
 //
@@ -46,7 +46,10 @@ describe('graph geometry is invariant across detail tiers', () => {
     const colorNode = makeNode('value.color', { id: 'color-1', graphX: 0, graphY: 0 })
     const cubeNode = makeNode('geom.cube', { id: 'cube-1', graphX: 320, graphY: 40 })
     const sinNode = makeNode('math.op', { id: 'sin-1', graphX: 660, graphY: 200, values: { operation: 'sin' } })
-    const nodes = [colorNode, cubeNode, sinNode]
+    // A List and a Text: the summary tier draws their rows (N8725), their box must not move either.
+    const listNode = makeNode('view.list', { id: 'list-1', graphX: 1000, graphY: 0, values: { groups: ['Bar'], items: [{ text: 'ice', group: 'Bar' }, { text: 'limes', group: 'Bar' }] } })
+    const textNode = makeNode('view.text', { id: 'text-1', graphX: 1000, graphY: 300, values: { content: 'one\ntwo' } })
+    const nodes = [colorNode, cubeNode, sinNode, listNode, textNode]
     const edges = [
         { id: 'e1', fromNodeId: 'color-1', fromPort: 'out', toNodeId: 'cube-1', toPort: 'color' }
     ]
@@ -181,24 +184,48 @@ describe('semantic zoom by on-screen size', () => {
         expect(text.lines.map((line) => line.text)).toEqual(['a', 'b'])
     })
 
-    it('draws the summary rows big enough to stay 11px on screen, and counts what did not fit', () => {
-        const zoom = 0.6
-        const scale = 11 / (CARD_BODY_FONT_PX * zoom)
-        const preview = summaryPreviewLayout({ lines, more: 0 }, scale, roomFor(lines))
-        expect(preview.scale * CARD_BODY_FONT_PX * zoom).toBeCloseTo(11)
-        const used = preview.lines.reduce((sum, line) => sum + line.height, 0) + preview.moreHeight
-        expect(used).toBeLessThanOrEqual(roomFor(lines) - 8)
+    it('counts what did not fit on the last line, never on a line of its own', () => {
+        const preview = summaryPreviewLayout({ lines, more: 2 }, 1.5, roomFor(lines))
         const shown = preview.lines.filter((line) => line.kind !== 'group').length
         expect(shown).toBeGreaterThan(0)
-        expect(shown + preview.more).toBe(3)
+        expect(shown + preview.more).toBe(5)
+        expect(preview.lines[preview.lines.length - 1].more).toBe(preview.more)
         expect(preview.lines[preview.lines.length - 1].kind).not.toBe('group')
-    })
-
-    it('never draws below 1x and passes on the rows the card already left out', () => {
         expect(summaryPreviewLayout({ lines, more: 0 }, 0.5, roomFor(lines)).scale).toBe(1)
-        expect(summaryPreviewLayout({ lines: lines.slice(0, 3), more: 4 }, 1, 1000).more).toBe(4)
         expect(summaryPreviewLayout(null, 1)).toBeNull()
     })
+
+    // Review 2026-12-07 M1/M2: a SMALL card must show text too, at every zoom of
+    // the summary tier, and never draw past its own edge. Real cards, real boxes.
+    const smallCards = {
+        'List, one group, one row': createNode('view.list', { values: { groups: ['Bar'], items: [{ text: 'ice', group: 'Bar' }] } }),
+        'List, two rows, no group': createNode('view.list', { values: { items: [{ text: 'ice' }, { text: 'limes' }] } }),
+        'Text, one line': createNode('view.text', { values: { text: 'one line' } }),
+        'Text, two lines': createNode('view.text', { values: { text: 'one\ntwo' } }),
+        'List resized to its smallest': (() => {
+            const node = createNode('view.list', { values: { groups: ['Bar'], items: [{ text: 'ice', group: 'Bar' }, { text: 'limes', group: 'Bar' }] } })
+            return { ...node, values: { ...node.values, cardSize: { w: 200, h: 1 } } }
+        })()
+    }
+    for (const [name, node] of Object.entries(smallCards)) {
+        it(`shows text on a small card at every summary zoom: ${name}`, () => {
+            const content = getNodeCardLines(node, { unlimited: true })
+            expect(content).toBeTruthy()
+            const room = cardHeight(node) - cardMinHeight(node)
+            const rows = content.lines.filter((line) => line.kind !== 'group').length + (content.more || 0)
+            for (let zoom = 0.48; zoom < 11 / 13; zoom += 0.01) {
+                const preview = summaryPreviewLayout(content, 11 / (CARD_BODY_FONT_PX * zoom), room)
+                const shown = preview.lines.filter((line) => line.kind !== 'group')
+                // a card resized to its smallest has no box for text at any zoom
+                if (room - 4 + 8 >= CARD_BODY_FONT_PX * preview.scale) expect(shown.length, `${name} at ${zoom.toFixed(2)}`).toBeGreaterThan(0)
+                else expect(preview.lines).toEqual([])
+                expect(shown.length + preview.more).toBe(rows)
+                const used = preview.lines.reduce((sum, line) => sum + line.height, 0)
+                // inside the card: the list's 4 inset, down to the card's edge
+                expect(used, `${name} at ${zoom.toFixed(2)}`).toBeLessThanOrEqual(room - 4 + 8 + 0.001)
+            }
+        })
+    }
 
     it('draws the summary tier with the rows, counter-scaled', () => {
         const list = { ...createNode('view.list', { graphX: 0, graphY: 0, values: { groups: ['Bar'], items: [{ text: 'ice', group: 'Bar' }, { text: 'limes', group: 'Bar' }] } }), id: 'l1' }
