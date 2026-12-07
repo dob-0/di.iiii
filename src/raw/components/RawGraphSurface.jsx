@@ -81,7 +81,10 @@ const FRAME_MAX_ZOOM = 1.6
 // Keyed to ON-SCREEN size (audit §3.7): a card's text is CARD_BODY_FONT_PX units
 // tall, so it is 11 screen px — the floor — at 11 / 13 of a zoom.
 const LOD_FULL = LEGIBLE_SCREEN_PX / CARD_BODY_FONT_PX  // below: the summary (title, rows one line each at 11px on screen)
-const LOD_SUMMARY = 0.5   // below: the title alone, counter-scaled to stay 11px
+const LOD_SUMMARY = 0.5   // below: no ports; title and rows counter-scaled to stay 11px
+// Under LOD_SUMMARY a card keeps its rows only while it is at least this wide
+// on screen (about 10 characters at 11px); narrower, the title alone reads.
+const SUMMARY_MIN_SCREEN_WIDTH = 80
 const LOD_BLOCK = 0.18    // below: a solid block, no text at all
 // Stops the markup flickering when a pinch hovers exactly on a threshold.
 const LOD_HYSTERESIS = 0.02
@@ -2130,7 +2133,11 @@ export default function RawGraphSurface({
                                     {/* What the card holds — a List's rows under their
                                         groups, a Text's first lines. Below the ports and any
                                         picture, inside the height cardHeight already gave it. */}
-                                    {tier === 'summary' && !isEditing && getNodeCardLines(node) ? (
+                                    {/* Zoomed out (summary and header tiers) the rows stay, one
+                                        line each at 11px on screen, while the card is wide enough
+                                        on screen for a readable line (owner N8813). */}
+                                    {(tier === 'summary' || (tier === 'header' && cardWidth(node) * zoom >= SUMMARY_MIN_SCREEN_WIDTH))
+                                        && !isEditing && getNodeCardLines(node) ? (
                                         <CardSummaryLines
                                             content={getNodeCardLines(node, { unlimited: true })}
                                             room={cardHeight(node, portScopeNodes) - cardMinHeight(node, portScopeNodes)}

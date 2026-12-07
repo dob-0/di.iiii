@@ -231,6 +231,25 @@ describe('semantic zoom by on-screen size', () => {
         })
     }
 
+    // Owner 2026-12-07 N8813: further out (the title tier, under 1/2) the cards went
+    // empty. The rows stay while the card is wide enough on screen to read a line.
+    it('keeps the rows below 1/2 while the card is at least 80px wide on screen', () => {
+        const list = { ...createNode('view.list', { graphX: 0, graphY: 0, values: { groups: ['Bar'], items: [{ text: 'ice', group: 'Bar' }, { text: 'limes', group: 'Bar' }] } }), id: 'l2' }
+        const wide = render(<RawGraphSurface nodes={[list]} edges={[]} initialZoom={0.45} />)
+        expect(wide.container.querySelector('.raw-graph-node-card.is-lod-header')).toBeTruthy()
+        const rows = [...wide.container.querySelectorAll('.raw-graph-node-content.is-summary .raw-graph-node-content-line.is-row')]
+        expect(rows.map((row) => row.textContent)).toEqual(['ice', 'limes'])
+        expect(parseFloat(rows[0].style.fontSize) * 0.45).toBeCloseTo(11, 0)
+        wide.unmount()
+        const narrow = render(<RawGraphSurface nodes={[list]} edges={[]} initialZoom={0.3} />)
+        expect(narrow.container.querySelector('.raw-graph-node-content.is-summary')).toBeNull()
+        narrow.unmount()
+        const sized = { ...list, id: 'l3', values: { ...list.values, cardSize: { w: 420, h: 300 } } }
+        const far = render(<RawGraphSurface nodes={[sized]} edges={[]} initialZoom={0.3} />)
+        expect(far.container.querySelectorAll('.raw-graph-node-content.is-summary .raw-graph-node-content-line.is-row').length).toBeGreaterThan(0)
+        far.unmount()
+    })
+
     it('draws the summary tier with the rows, counter-scaled', () => {
         const list = { ...createNode('view.list', { graphX: 0, graphY: 0, values: { groups: ['Bar'], items: [{ text: 'ice', group: 'Bar' }, { text: 'limes', group: 'Bar' }] } }), id: 'l1' }
         const full = render(<RawGraphSurface nodes={[list]} edges={[]} initialZoom={1} />)
