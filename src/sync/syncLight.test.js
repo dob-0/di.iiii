@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-    syncMark,
     FOLLOWER_STALE_MS, STALE_MS, clashesToday, displayName, formatAgo, formatLatency, formatSince, syncLight, syncPanel
 } from './syncLight.js'
 
@@ -224,18 +223,5 @@ describe('the short form: what the light says when the bar is too full (round 7g
         for (const one of [live({}, { pending: 1 }), live({}, { failed: 1 }), live({ hostAnswering: false }), live({ lastError: 'x' })]) {
             expect(syncLight(one, NOW).short).not.toMatch(/SYNCED/)
         }
-    })
-})
-
-describe('the mark: the light\'s last step (round 7h of #1430, review #8 S3)', () => {
-    const NOW2 = 1_800_000_000_000
-    const hostedAt = (followers) => ({ now: NOW2, follows: null, code: null, followers })
-    it('counts the machines not answering, else +N linked; a follower counts its files', () => {
-        expect(syncMark(hostedAt([{ machineId: 'd', name: 'x'.repeat(200), seenAt: NOW2 - 31_000 }, { machineId: 'b', seenAt: NOW2 }]), NOW2)).toBe('1')
-        expect(syncMark(hostedAt([{ machineId: 'b', seenAt: NOW2 }, { machineId: 'c', seenAt: NOW2 }]), NOW2)).toBe('+2')
-        expect(syncMark({ follows: { files: { failed: 2, pending: 5 } } }, NOW2)).toBe('2')
-        expect(syncMark({ follows: { files: { pending: 5 } } }, NOW2)).toBe('5')
-        expect(syncMark({ follows: { files: {} } }, NOW2)).toBe('')
-        expect(syncMark(null, NOW2)).toBe('')
     })
 })

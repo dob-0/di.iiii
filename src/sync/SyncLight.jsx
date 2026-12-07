@@ -4,7 +4,7 @@ import './syncLight.css'
 import useSyncStatus from './useSyncStatus.js'
 import InviteAMachine from './InviteAMachine.jsx'
 import { stopFollowing } from './syncApi.js'
-import { displayName, syncLight, syncMark, syncPanel } from './syncLight.js'
+import { displayName, syncLight, syncPanel } from './syncLight.js'
 
 /**
  * The sync light in a space's bar, and the panel behind it.
@@ -40,18 +40,6 @@ function useRect(ref, active) {
 
 // An element that shows only part of its words (a hidden one measures 0 wide).
 const elided = (el) => Boolean(el) && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1
-// How many px an element still needs to show all its words.
-const needs = (el) => (el && el.clientWidth > 0 ? Math.max(0, el.scrollWidth - el.clientWidth) : 0)
-// What the bar's destinations row can still give up: it moves links behind
-// "More" down to its floor (SurfaceBar.jsx min-width), so a short form that is
-// cut by less than that is whole once the row has given way (run1 of round 7h:
-// the lamp alone on a 1536 px desk while "Studio" kept its place).
-const linksSlack = (bar) => {
-    const links = bar.querySelector('.sbar-links')
-    if (!links || !links.clientWidth) return 0
-    const floor = parseFloat(globalThis.getComputedStyle?.(links)?.minWidth) || 0
-    return Math.max(0, links.clientWidth - floor)
-}
 
 /**
  * The light gives way first (round 7g of #1430). A long light ("MACHINE D NOT
@@ -64,30 +52,16 @@ const linksSlack = (bar) => {
  * as soon as they fit.
  */
 function useGiveWay(chipRef, text, short) {
-    // 0: the full words, 1: the short form, 2: the lamp and its count only
-    // (round 7h of #1430, review #8 S3: the last step, when the short form or
-    // a place name is still cut — a very long place name on a narrow bar).
-    const [level, setLevel] = useState(0)
+    const [compact, setCompact] = useState(false)
     useLayoutEffect(() => {
         const chip = chipRef.current
         const bar = chip?.closest?.('.sbar')
-        if (!chip || !bar) { setLevel(0); return undefined }
-        const hasShort = Boolean(short) && short !== text
+        if (!chip || !bar || !short || short === text) { setCompact(false); return undefined }
         const fit = () => {
-            chip.classList.remove('slight--compact', 'slight--mark')
-            const placesCut = () => [...bar.querySelectorAll('.sbar-where')].some(elided)
-            let next = 0
-            if (elided(chip.querySelector('.slight-text--long')) || placesCut()) {
-                next = 1
-                if (hasShort) chip.classList.add('slight--compact')
-                // The last step only when the destinations row cannot make the room.
-                const short = chip.querySelector('.slight-text--short')
-                const wanted = needs(short) + [...bar.querySelectorAll('.sbar-where')].reduce((sum, el) => sum + needs(el), 0)
-                if (!hasShort || (wanted > 1 && wanted > linksSlack(bar))) next = 2
-            }
-            chip.classList.toggle('slight--compact', next === 1 && hasShort)
-            chip.classList.toggle('slight--mark', next === 2)
-            setLevel(next)
+            chip.classList.remove('slight--compact')
+            const cut = elided(chip.querySelector('.slight-text--long')) || [...bar.querySelectorAll('.sbar-where')].some(elided)
+            chip.classList.toggle('slight--compact', cut)
+            setCompact(cut)
         }
         fit()
         if (typeof ResizeObserver !== 'function') return undefined
@@ -96,7 +70,7 @@ function useGiveWay(chipRef, text, short) {
         bar.querySelectorAll('.sbar-where').forEach((el) => observer.observe(el))
         return () => observer.disconnect()
     }, [chipRef, text, short])
-    return level
+    return compact
 }
 
 export default function SyncLight({ space, onShown = () => {} }) {
@@ -109,8 +83,7 @@ export default function SyncLight({ space, onShown = () => {} }) {
     const { status, now, refresh } = useSyncStatus(space, { fast: open && view === CODE_VIEW })
     const light = syncLight(status, now)
     const rect = useRect(chipRef, open && Boolean(light))
-    const level = useGiveWay(chipRef, light?.text, light?.short)
-    const mark = syncMark(status, now)
+    const compact = useGiveWay(chipRef, light?.text, light?.short)
     const short = light?.short && light.short !== light.text ? light.short : null
 
     const shown = Boolean(light)
@@ -151,7 +124,7 @@ export default function SyncLight({ space, onShown = () => {} }) {
             <button
                 type="button"
                 ref={chipRef}
-                className={`slight slight--${light.tone}${short && level === 1 ? ' slight--compact' : ''}${level === 2 ? ' slight--mark' : ''}`}
+                className={`slight slight--${light.tone}${short && compact ? ' slight--compact' : ''}`}
                 aria-haspopup="dialog"
                 aria-expanded={open}
                 aria-label={light.text}
@@ -162,7 +135,6 @@ export default function SyncLight({ space, onShown = () => {} }) {
                 <span className="slight-lamp" aria-hidden="true" />
                 <span className="slight-text slight-text--long">{light.text}</span>
                 {short ? <span className="slight-text slight-text--short" aria-hidden="true">{short}</span> : null}
-                <span className="slight-text slight-text--mark" aria-hidden="true">{mark}</span>
             </button>
             {open && rect && typeof document !== 'undefined' && createPortal(
                 <div

@@ -196,57 +196,6 @@ describe('the light gives way before the place names', () => {
         } finally { undo() }
     })
 
-    it('drops to its lamp and count only when even the short form would cut (a very long name, a narrow bar)', () => {
-        const long = 'Machine D in the far rehearsal room behind the stage'
-        show(hosted([{ machineId: 'd', name: long, seenAt: NOW - 31_000 }, { machineId: 'b', name: 'Machine B', seenAt: NOW }]))
-        const sw = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth')
-        const cw = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
-        Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get() { return 100 } })
-        // A narrow bar: every place name and both word forms cut, until the light shows only its mark.
-        Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, get() {
-            const marked = Boolean(this.closest('.sbar')?.querySelector('.slight--mark'))
-            if (this.classList.contains('sbar-where')) return marked ? 100 : 160
-            if (this.classList.contains('slight-text--long') || this.classList.contains('slight-text--short')) return 180
-            return 100
-        } })
-        try {
-            render(<nav className="sbar"><a className="sbar-where" href="/x">A very long space name for the rehearsal week</a><a className="sbar-where" href="/y">Installation of the whole house</a><SyncLight space="demo-space" /></nav>)
-            const chip = document.querySelector('.slight')
-            expect(chip.className).toContain('slight--mark')
-            expect(chip.className).not.toContain('slight--compact')
-            expect(chip.querySelector('.slight-lamp')).not.toBeNull()
-            expect(chip.querySelector('.slight-text--mark').textContent).toBe('1')
-            expect(chip.getAttribute('title')).toBe('MACHINE D IN THE FAR RE… NOT ANSWERING · 31 S')
-            expect(chip.getAttribute('aria-label')).toBe(chip.getAttribute('title'))
-            for (const el of document.querySelectorAll('.sbar-where')) expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth)
-        } finally {
-            if (sw) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', sw); else delete HTMLElement.prototype.scrollWidth
-            if (cw) Object.defineProperty(HTMLElement.prototype, 'clientWidth', cw); else delete HTMLElement.prototype.clientWidth
-        }
-    })
-
-    it('keeps the short form when the destinations row can give the room (links go behind More), not the lamp alone', () => {
-        show(silentD())
-        const sw = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth')
-        const cw = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
-        Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get() { return this.classList.contains('sbar-links') ? 300 : 100 } })
-        Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, get() {
-            if (this.classList.contains('slight-text--long')) return 180
-            if (this.classList.contains('slight-text--short')) return 140
-            return this.classList.contains('sbar-links') ? 300 : 100
-        } })
-        try {
-            render(<nav className="sbar"><a className="sbar-where" href="/x">Install Check</a><div className="sbar-links" style={{ minWidth: 120 }} /><SyncLight space="demo-space" /></nav>)
-            const chip = document.querySelector('.slight')
-            expect(chip.className).toContain('slight--compact')
-            expect(chip.className).not.toContain('slight--mark')
-            expect(chip.querySelector('.slight-text--short').textContent).toBe('1 MACHINE NOT ANSWERING · 21 S')
-        } finally {
-            if (sw) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', sw); else delete HTMLElement.prototype.scrollWidth
-            if (cw) Object.defineProperty(HTMLElement.prototype, 'clientWidth', cw); else delete HTMLElement.prototype.clientWidth
-        }
-    })
-
     it('keeps the full words while everything fits', () => {
         show(silentD())
         const undo = widths(true)
