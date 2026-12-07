@@ -46,7 +46,7 @@ const elided = (el) => Boolean(el) && el.clientWidth > 0 && el.scrollWidth > el.
  * ANSWERING · 21 S") on a full bar cut the place names (di.iiii · space ·
  * project) and itself. Before each paint the bar is tried with the full words:
  * if they, or any place name, would be cut, the light says its short form
- * ("1 MACHINE NOT ANSWERING · 21 S"), which still says what is wrong; the full words
+ * ("1 NOT ANSWERING · 21 S"), which still says what is wrong; the full words
  * stay in its tooltip, its accessible name and its panel. Tried again whenever
  * the bar, a place name or the words change, so it goes back to the full words
  * as soon as they fit.

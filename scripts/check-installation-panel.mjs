@@ -1185,29 +1185,12 @@ const run = async () => {
                 await until(`${size.name}: the light never said not answering`, async () => (await pg.locator('.slight[data-sync-state="silent"]').count()) === 1, 30000)
                 await pg.evaluate(() => document.fonts.ready.then(() => true))
                 await pg.waitForTimeout(800)
-                // Light, card and count read in ONE evaluate: the same moment (round 7h, S1).
-                const bar = await pg.evaluate((dId) => {
+                const bar = await pg.evaluate(() => {
                     const chip = document.querySelector('.slight')
-                    const eyebrowOf = (el) => (el.querySelector('.raw-graph-node-category')?.textContent || '').trim()
-                    const machineCards = [...document.querySelectorAll('.raw-graph-node-card[data-card-id]')].map(eyebrowOf).filter((e) => /^machine\b/.test(e))
-                    const agree = {
-                        card: eyebrowOf(document.querySelector(`[data-card-id="machine-${dId}"]`) || document.createElement('i')),
-                        count: (document.querySelector('.raw-installation-count')?.textContent || '').trim(),
-                        quietCards: machineCards.filter((e) => /not answering/.test(e)).length,
-                        linkedCards: machineCards.filter((e) => !/not answering|not linked now/.test(e)).length
-                    }
                     const words = [...document.querySelectorAll('.sbar-home, .sbar-where, .slight-text')].filter((el) => el.getBoundingClientRect().width > 0)
                         .map((el) => ({ text: el.textContent.trim(), sw: el.scrollWidth, cw: el.clientWidth, light: el.classList.contains('slight-text') }))
-                    return { words, agree, title: chip?.getAttribute('title') || '', compact: Boolean(chip?.classList.contains('slight--compact')), barW: Math.round(document.querySelector('.sbar')?.getBoundingClientRect().width || 0) }
-                }, machineD.id)
-                {
-                    const { card: dCard, count, quietCards, linkedCards } = bar.agree
-                    const lightQuiet = /^1 MACHINE|^MACHINE D NOT ANSWERING/.test(bar.title) ? 1 : Number((bar.title.match(/^(\d+) MACHINES NOT ANSWERING/) || [])[1] || 0)
-                    console.log(`agree ${size.name}: light "${bar.title}", card "${dCard}", count "${count}" (machine cards: ${linkedCards} answering, ${quietCards} not answering)`)
-                    if (!/not answering/.test(dCard)) barFailures.push(`${size.name}: the light says "${bar.title}" but Machine D's card says "${dCard}"`)
-                    if (count !== `${linkedCards} machine${linkedCards === 1 ? '' : 's'}`) barFailures.push(`${size.name}: the count says "${count}" but ${linkedCards} machine cards answer`)
-                    if (lightQuiet !== quietCards) barFailures.push(`${size.name}: the light counts ${lightQuiet} not answering, the cards ${quietCards}`)
-                }
+                    return { words, title: chip?.getAttribute('title') || '', compact: Boolean(chip?.classList.contains('slight--compact')), barW: Math.round(document.querySelector('.sbar')?.getBoundingClientRect().width || 0) }
+                })
                 await pg.screenshot({ path: path.join(SHOTS || '.', `bar-not-answering-${size.name}.png`) })
                 const cut = bar.words.filter((w) => w.sw > w.cw + 1)
                 const shown = bar.words.filter((w) => w.light).map((w) => w.text).join(' ')

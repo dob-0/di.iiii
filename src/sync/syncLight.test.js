@@ -124,7 +124,7 @@ describe('the host’s light — it cannot know about files or clashes, so it ne
 
     it('NAME NOT ANSWERING · 2 MIN once a follower has not called in for longer than it ever waits', () => {
         const light = syncLight(hosted([{ machineId: 'm', name: 'team-laptop', seenAt: NOW - 120_000 }]), NOW)
-        expect(light).toEqual({ tone: 'warn', state: 'silent', text: 'TEAM-LAPTOP NOT ANSWERING · 2 MIN', short: '1 MACHINE NOT ANSWERING · 2 MIN' })
+        expect(light).toEqual({ tone: 'warn', state: 'silent', text: 'TEAM-LAPTOP NOT ANSWERING · 2 MIN', short: '1 NOT ANSWERING · 2 MIN' })
         expect(syncLight(hosted([{ machineId: 'm', name: 'team-laptop', seenAt: NOW - FOLLOWER_STALE_MS + 1 }]), NOW).tone).toBe('ok')
         expect(syncLight(hosted([
             { machineId: 'a', name: 'team-laptop', seenAt: NOW - 90_000 }, { machineId: 'b', name: 'win', seenAt: NOW - 60_000 }
@@ -188,14 +188,14 @@ describe('the short form: what the light says when the bar is too full (round 7g
     const hosted = (followers) => ({ follows: null, followers })
     const long = 'machine d in the far back room of the hall'
 
-    it('1 MACHINE NOT ANSWERING · 21 S: the name gives way, what is wrong and for how long stay', () => {
+    it('1 NOT ANSWERING · 21 S: the name gives way, what is wrong and for how long stay', () => {
         const light = syncLight(hosted([{ machineId: 'd', name: 'Machine D', seenAt: NOW - 21_000 }, { machineId: 'b', name: 'Machine B', seenAt: NOW }]), NOW)
         expect(light.text).toBe('MACHINE D NOT ANSWERING · 21 S')
-        expect(light.short).toBe('1 MACHINE NOT ANSWERING · 21 S')
-        expect(syncLight(hosted([{ machineId: 'd', name: long, seenAt: NOW - 21_000 }]), NOW).short).toBe('1 MACHINE NOT ANSWERING · 21 S')
+        expect(light.short).toBe('1 NOT ANSWERING · 21 S')
+        expect(syncLight(hosted([{ machineId: 'd', name: long, seenAt: NOW - 21_000 }]), NOW).short).toBe('1 NOT ANSWERING · 21 S')
         const two = syncLight(hosted([{ machineId: 'a', name: long, seenAt: NOW - 90_000 }, { machineId: 'b', name: 'win', seenAt: NOW - 60_000 }]), NOW)
         expect(two.text).toBe('2 MACHINES NOT ANSWERING')
-        expect(two.short).toBe('2 MACHINES NOT ANSWERING')
+        expect(two.short).toBe('2 NOT ANSWERING')
     })
 
     it('every state has a short form, no longer than the full words and never with the name in it', () => {

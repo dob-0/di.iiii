@@ -17,15 +17,13 @@
  * advanced by the time since the answer arrived).
  */
 
-import { NOT_ANSWERING_MS, notAnsweringMachines, silentFor } from './answering.js'
-
 // A follower's read parks on the host for up to 20 s (follower.js), so the
 // follower itself reports "silent" only when a request truly failed. This is
 // the net under that: nothing heard for a minute means the loop is not turning.
 export const STALE_MS = 60_000
-// One rule for "not answering", shared with the machine cards and the count
-// (answering.js, round 7h of #1430).
-export const FOLLOWER_STALE_MS = NOT_ANSWERING_MS
+// The host hears a follower every ~3 s (machines/link.js), and a healthy one
+// stays under 30 s even when backing off. Past this it is not answering.
+export const FOLLOWER_STALE_MS = 20_000
 
 const NAME_MAX = 24
 
@@ -65,7 +63,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
  * Every light has a `short` form too (round 7g of #1430): what the bar says when
  * the full words, or the place names beside them, would be cut (SyncLight.jsx
  * tries the full words first). It drops the machine's name, never what is
- * wrong: "1 MACHINE NOT ANSWERING · 21 S", "2 FILES COMING". The full words stay in
+ * wrong: "1 NOT ANSWERING · 21 S", "2 FILES COMING". The full words stay in
  * the light's tooltip and its panel.
  *
  * @typedef {{tone: 'ok'|'warn', text: string, short: string, state: string}} Light
@@ -124,16 +122,15 @@ const followerLight = (follows, now) => {
 // clash happened — only the follower can — so the host never says "synced". It
 // says what it can know: who is calling in, and whether they still are.
 const hostLight = (followers, now) => {
-    const quiet = notAnsweringMachines({ followers }, now)
     const silent = followers
-        .filter((one) => quiet.has(one.machineId))
-        .map((one) => ({ ...one, silentFor: quiet.get(one.machineId) }))
+        .map((one) => ({ ...one, silentFor: now - one.seenAt }))
+        .filter((one) => one.silentFor > FOLLOWER_STALE_MS)
         .sort((a, b) => b.silentFor - a.silentFor)
     if (silent.length === 1) {
-        return { tone: 'warn', state: 'silent', text: `${displayName(silent[0].name)} NOT ANSWERING · ${formatSince(silent[0].silentFor)}`, short: `1 MACHINE NOT ANSWERING · ${formatSince(silent[0].silentFor)}` }
+        return { tone: 'warn', state: 'silent', text: `${displayName(silent[0].name)} NOT ANSWERING · ${formatSince(silent[0].silentFor)}`, short: `1 NOT ANSWERING · ${formatSince(silent[0].silentFor)}` }
     }
     if (silent.length > 1) {
-        return { tone: 'warn', state: 'silent', text: `${plural(silent.length, 'MACHINE', 'MACHINES')} NOT ANSWERING`, short: `${plural(silent.length, 'MACHINE', 'MACHINES')} NOT ANSWERING` }
+        return { tone: 'warn', state: 'silent', text: `${plural(silent.length, 'MACHINE', 'MACHINES')} NOT ANSWERING`, short: `${silent.length} NOT ANSWERING` }
     }
     const who = followers.length === 1 ? displayName(followers[0].name) : plural(followers.length, 'MACHINE', 'MACHINES')
     // LIVE first, then +: the machines linked to this one (followers), never
@@ -189,9 +186,10 @@ export const syncPanel = (status, now) => {
     }
     for (const one of followers) {
         const name = displayName(one.name).toLowerCase()
+        const silentFor = now - one.seenAt
         rows.push([
             `${name} — follows this space`,
-            silentFor(one.seenAt, now) !== null ? `not answering · seen ${formatAgo(now - one.seenAt)}` : `live · seen ${formatAgo(now - one.seenAt)}`
+            silentFor > FOLLOWER_STALE_MS ? `not answering · seen ${formatAgo(silentFor)}` : `live · seen ${formatAgo(silentFor)}`
         ])
     }
     return { title: 'THIS SPACE IS ALSO ON', note, rows, canStopFollowing: Boolean(follows) }
