@@ -193,19 +193,37 @@ describe('machine hub routing', () => {
 })
 
 describe('what a machine has', () => {
-    it('keeps a plain, capped device list and drops anything it does not know', () => {
+    it('keeps a plain, capped device list and drops anything that is not a kind', () => {
         const { cleanDevices } = require('./hub')
         const devices = cleanDevices([
             { kind: 'camera', id: 'abc', label: 'USB2.0 HD UVC WebCam', secret: 'x' },
             { kind: 'screen', id: 'screen-0', label: 'Screen', width: 1366.4, height: 768 },
-            { kind: 'toaster', id: 'nope' },
+            // A kind is an add-on (src/project/installation/kinds.js): a
+            // well-formed one the hub has never heard of is kept for the panel.
+            { kind: 'glow-wall', id: 'wall-1' },
+            { kind: 'Not a kind!', id: 'nope' },
+            { kind: '__proto__', id: 'nope' },
             null
         ])
         expect(devices).toEqual([
             { kind: 'camera', id: 'abc', label: 'USB2.0 HD UVC WebCam' },
-            { kind: 'screen', id: 'screen-0', label: 'Screen', width: 1366, height: 768 }
+            { kind: 'screen', id: 'screen-0', label: 'Screen', width: 1366, height: 768 },
+            { kind: 'glow-wall', id: 'wall-1', label: '' }
         ])
         expect(cleanDevices(Array.from({ length: 50 }, (_, i) => ({ kind: 'mic', id: `m${i}` })))).toHaveLength(32)
+    })
+
+    it('keeps the side and carrier a machine says for a thing (a kind no code knows can be wired)', () => {
+        const { cleanDevices } = require('./hub')
+        expect(cleanDevices([
+            { kind: 'glow-ring', id: 'r1', label: 'Demo ring', side: 'in', carries: 'light' },
+            { kind: 'odd-box', id: 'b1', side: 'sideways', carries: 'Not A Carrier!' },
+            { kind: 'odd-box', id: 'b2', side: 'none', carries: '__proto__' }
+        ])).toEqual([
+            { kind: 'glow-ring', id: 'r1', label: 'Demo ring', side: 'in', carries: 'light' },
+            { kind: 'odd-box', id: 'b1', label: '' },
+            { kind: 'odd-box', id: 'b2', label: '', side: 'none' }
+        ])
     })
 
     it('caps each KIND on its own, so thirty NDI sources cannot push out the screens', () => {

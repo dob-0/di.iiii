@@ -143,6 +143,17 @@
     .raw-bar-tools .raw-topbar-word { display: none; }
 }
 
+/* A phone with the sync light: the bar wraps into rows (syncLight.css), and
+   each row stands on the bar's own ground; a fixed 40 px bar let the canvas
+   show through the second row (review #3 of #1430, B2). The canvas's fit
+   frames below the bar's real height (RawGraphSurface visibleBox). */
+@media (max-width: 720px) {
+    .raw-editor-shell > .sbar.sbar--sync {
+        height: auto;
+        padding-bottom: var(--raw-s-1);
+    }
+}
+
 /* A phone: Scene and Chat live in ⋯ (their copies there are narrow-only). */
 .raw-topbar-overflow-menu .raw-overflow-narrow-only { display: none; }
 
@@ -173,17 +184,46 @@
    and the cells are 44. */
 .raw-graph-zoom-controls {
     position: absolute;
-    bottom: calc(var(--raw-s-3) + var(--raw-bottom-chrome) + env(safe-area-inset-bottom));
+    /* Above the 44 px strip every page keeps for the mode chip (ModeMark,
+       --di-mode-mark-clearance, as studio.css's Scenes picker): the chip
+       covered the strip for 4 s on every load (review #3 of #1430, S2). The
+       clearance carries the safe area. */
+    bottom: calc(var(--raw-s-3) + var(--raw-bottom-chrome) + var(--di-mode-mark-clearance, 44px));
     left: calc(var(--raw-s-3) + env(safe-area-inset-left));
     transition: bottom 0.18s ease;
-    /* Behind the cards (.raw-graph-stage is z 1): a card dragged to the corner
-       covers the strip instead of the strip covering the card. */
-    z-index: 0;
+    /* Over the cards (.raw-graph-stage is z 1), as every bar is: on a phone a
+       card that peeks in below the framed one covered the strip (review #3 of
+       #1430, B2). The fit keeps the framed cards clear of it. */
+    z-index: 2;
     width: fit-content;
     display: flex;
     align-items: center;
     gap: 0;
-    background: var(--di-scrim-strong);
+    /* Solid, never see-through: a card under it (on purpose, B2) must not read
+       through it (round 5 of #1430: "Projector" read through the bar). */
+    background: var(--di-surface-2);
+}
+
+/* A phone's installation (round 7a of #1430, B2): the foot of the canvas, from
+   8 px above the zoom bar down, is a solid strip like the top bar, so a card
+   below the open view is cut by the strip's edge, never shown under the bar. */
+.raw-graph-foot-strip {
+    display: none;
+}
+
+@media (max-width: 699px) {
+    .raw-graph-foot-strip {
+        display: block;
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: calc(var(--raw-s-3) + var(--raw-bottom-chrome) + var(--di-mode-mark-clearance, 44px) + var(--raw-cell) + 8px);
+        z-index: 2;
+        background: var(--di-bg);
+        border-top: 1px solid var(--di-line);
+        pointer-events: none;
+    }
 }
 
 .raw-graph-zoom-controls button.raw-zoom-cell {

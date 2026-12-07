@@ -1,5 +1,9 @@
 import { paintOrder } from '../utils/cardOrder.js'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { VISUAL_EYEBROW, VISUAL_STORED_ONLY, installationEyebrow, installationTitle, isInstallationCardNode, isInstallationNode, isJoinedRecently, isNewThing, kindCardRows, visualPorts } from '../../project/installation/installation.js'
+import { isTopType } from '../../project/tops/topOperators.js'
+import { LINE_STEP, buildWirePath, bundleWires, placeWireLabel, routeWire, sampleWire, twoLines, isShortened, wholeTexts } from '../utils/wireLabel.js'
+import { useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react'
+import { flushSync } from 'react-dom'
 import useDeleteConfirm from '../../hooks/useDeleteConfirm.jsx'
 import { createTapTracker } from '../utils/useDoubleTap.js'
 import { dragClamp, edgePanVelocity } from '../utils/dragClamp.js'
@@ -22,6 +26,7 @@ import {
     cardSizeOf,
     cardWidth,
     hasCardPicture,
+    PORT_DOT_RADIUS,
     summarizeCardContent
 } from '../utils/cardGeometry.js'
 import { isPictureType, pictureIdOf } from '../../project/tops/vjDeck.js'
@@ -32,7 +37,12 @@ import { cardEmptyHint } from '../utils/cardEmptyHint.js'
 import { isTypingTarget, keyHint, matchesKeyId } from '../input/keymap.js'
 import ContextMenu from './ContextMenu.jsx'
 import { useLongPress } from '../utils/useLongPress.js'
-import { openingView } from '../utils/openingView.js'
+import { OPENING_NARROW_WIDTH, OPENING_PAD, frameAllFloor, openingView, readableFloor } from '../utils/openingView.js'
+import { wireLook } from '../utils/wireLook.js'
+import { readView, writeView } from '../utils/canvasView.js'
+import { reopenView, withPortDots } from '../utils/keptView.js'
+import { followFloatBar } from '../utils/floatBarFollow.js'
+import { isFlowingCard } from '../utils/installationFlow.js'
 import {
     arePortsCompatible,
     getNodeCardLines,
@@ -46,7 +56,6 @@ import {
     getPortType
 } from '../../project/nodeRegistry.js'
 
-const PORT_DOT_RADIUS = 5
 const GRAPH_MIN_ZOOM = 0.05
 const GRAPH_MAX_ZOOM = 8
 const GRAPH_ZOOM_STEP = 0.1
@@ -106,6 +115,42 @@ export const lodTierForZoom = (zoom, previous = null) => {
     if (zoom < bump(LOD_SUMMARY)) return 'header'
     if (zoom < bump(LOD_FULL)) return 'summary'
     return 'full'
+}
+
+// Where a dev copy's chip starts, in the container's own px (Infinity: none).
+const devChipTop = (rect) => {
+    const chip = globalThis.document?.querySelector?.('.tree-chip:not(.tree-chip--inline)')?.getBoundingClientRect?.()
+    if (!chip?.height || chip.bottom < rect.top + rect.height / 2 || chip.left > rect.right || chip.right < rect.left) return Infinity
+    return chip.top - rect.top
+}
+
+// The one bar floats over the canvas's top edge (SurfaceBar, sbar--float);
+// on a phone with the sync light it wraps to three rows. The fit frames the
+// cards below its real bottom (review #3 of #1430, B2).
+const floatBarBottom = (rect) => {
+    const bar = globalThis.document?.querySelector?.('.sbar--float')?.getBoundingClientRect?.()
+    if (!bar?.height || bar.bottom <= rect.top || bar.top > rect.top + rect.height / 2) return 0
+    return bar.bottom - rect.top
+}
+
+// An installation canvas opens no smaller than the zoom where its body text
+// (a thing's row) reads 12 px (openingView.js readableFloor; review #3, S3).
+// The smallest text on an installation's cards at 100 %, CSS px (Infinity: none).
+const installationTextPx = (container) => {
+    if (!container?.querySelector?.('.raw-graph-node-card.is-installation')) return Infinity
+    // Every card on an installation's canvas, a visual's port words too (round 6
+    // of #1430: the visual's "out" read 11.9 px at the laptop's open).
+    const rows = container.querySelectorAll('.raw-graph-node-card :is(.raw-install-thing-label, .raw-install-thing-detail, .raw-install-heading, .raw-graph-node-label, .raw-graph-node-category, .raw-graph-port-label, .raw-graph-port-state)')
+    if (!rows?.length) return Infinity
+    let px = Infinity
+    for (const row of rows) px = Math.min(px, parseFloat(globalThis.getComputedStyle(row).fontSize) || Infinity)
+    return px
+}
+const installationFloor = (container) => {
+    const px = installationTextPx(container)
+    if (!Number.isFinite(px)) return 0
+    // Up to the next whole percent: 12 px is the floor, not a rounding of it.
+    return Math.ceil(readableFloor(px) * 100) / 100
 }
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
@@ -177,9 +222,11 @@ const inputPortCenter = (node, portId, scopeNodes = null) => {
     const inputs = getNodeInputs(node, scopeNodes)
     const idx = inputs.findIndex((p) => p.id === portId)
     if (idx < 0) return { x: node.graphX, y: node.graphY + HEADER_HEIGHT }
+    // An installation card places each port on its own row (under headings).
+    const row = Number.isFinite(inputs[idx].row) ? inputs[idx].row : idx
     return {
         x: node.graphX,
-        y: node.graphY + HEADER_HEIGHT + idx * PORT_ROW_HEIGHT + PORT_ROW_HEIGHT / 2
+        y: node.graphY + HEADER_HEIGHT + row * PORT_ROW_HEIGHT + PORT_ROW_HEIGHT / 2
     }
 }
 
@@ -187,18 +234,17 @@ const outputPortCenter = (node, portId, scopeNodes = null) => {
     const outputs = getNodeOutputs(node, scopeNodes)
     const idx = outputs.findIndex((p) => p.id === portId)
     if (idx < 0) return { x: node.graphX + cardWidth(node), y: node.graphY + HEADER_HEIGHT }
+    const row = Number.isFinite(outputs[idx].row) ? outputs[idx].row : idx
     return {
         x: node.graphX + cardWidth(node),
-        y: node.graphY + HEADER_HEIGHT + idx * PORT_ROW_HEIGHT + PORT_ROW_HEIGHT / 2
+        y: node.graphY + HEADER_HEIGHT + row * PORT_ROW_HEIGHT + PORT_ROW_HEIGHT / 2
     }
 }
 
-const buildWirePath = (from, to) => {
-    const dx = Math.max(30, Math.abs(to.x - from.x) * 0.4)
-    return `M ${from.x} ${from.y} C ${from.x + dx} ${from.y}, ${to.x - dx} ${to.y}, ${to.x} ${to.y}`
-}
 
 const EMPTY_PREVIEW_EDGES = []
+// --di-live-rgb (base.css): the green of a live installation wire.
+const VISUAL_WIRE_COLOR = 'rgb(80, 250, 123)'
 const EMPTY_PREVIEW_NODES = []
 export default function RawGraphSurface({
     // Zen: the zoom controls stop being resident. They are NOT removed — on a
@@ -262,6 +308,16 @@ export default function RawGraphSurface({
     onLeaveScope = null,
     onRenameNode = null,
     onShowKeys = null,
+    // The installation (src/project/installation/): more right-click items for
+    // the canvas, a wire's status, and when this canvas was last looked at.
+    extraCanvasMenuItems = null,
+    wireStatusOf = null,
+    lookedAt = 0,
+    intro = null,
+    // How many things each kind add-on's rule found (its card says so).
+    kindFound = null,
+    // A long installation card's "N more" row: open or fold it.
+    onFoldClick = null,
     // Middle-click a card: what it reads and gives (the reading sheet).
     onShowReading = null,
     // Right-click a card: Duplicate (RawEditor's handleDuplicateNode).
@@ -300,6 +356,9 @@ export default function RawGraphSurface({
     // resize; origin is this surface's box in the page. Optional: Studio's
     // read-only wrapper passes nothing.
     onViewportChange = null,
+    // This screen's own view of the space (canvasView.js): local storage only,
+    // never the shared space. Null: every open fits.
+    viewKey = null,
     // Graph-space rectangles that count as content for fit-all, so a world
     // window parked away from the cards is framed too. [{ x, y, width, height }]
     extraBounds = []
@@ -395,6 +454,14 @@ export default function RawGraphSurface({
     const panStartRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 })
     const hasFitRef = useRef(false)
     const lastFitViewportRef = useRef(null)
+    const [openedFrom, setOpenedFrom] = useState('')
+    const [panAway, setPanAway] = useState('')
+    // A reopen at this screen's kept view (review #5 of #1430, S2): the kept view
+    // and where the last nudge left it, so bars, size or cards that change while
+    // nobody has touched the view nudge it again from the kept view; and what the
+    // nudge did, said on the canvas (data-open-nudge) for the check.
+    const keptOpenRef = useRef(null)
+    const [openNudge, setOpenNudge] = useState('')
     const lastFitInsetsRef = useRef(null)
     // The visible box at the last fit or resize, so a resize knows what it was
     // before and which graph point sat in the middle of it.
@@ -424,6 +491,8 @@ export default function RawGraphSurface({
             return node
         })
     }, [nodesProp, dragPos, resizePos])
+    // A picture operator on a canvas with an installation is drawn as a visual.
+    const onInstallation = useMemo(() => nodes.some(isInstallationNode), [nodes])
     // While a card is held, only that card changes. The other cards' elements
     // are built once when the drag starts and handed back as the SAME element
     // objects every frame, so React skips their whole subtrees instead of
@@ -492,7 +561,11 @@ export default function RawGraphSurface({
         const publish = () => {
             const rect = containerRef.current?.getBoundingClientRect?.() || { left: 0, top: 0 }
             const vp = viewportRef.current
-            const next = { panX: vp.panX, panY: vp.panY, zoom: vp.zoom, originLeft: rect.left, originTop: rect.top }
+            // `width`: the canvas's own free band in px (docked windows and
+            // the settings column left out): what the installation flow spreads over.
+            const band = visibleBox()
+            const width = Math.round(band ? band.freeRight - band.freeLeft : (rect.width || 0))
+            const next = { panX: vp.panX, panY: vp.panY, zoom: vp.zoom, originLeft: rect.left, originTop: rect.top, width }
             if (last && Object.keys(next).every((key) => last[key] === next[key])) return
             last = next
             onViewportChange(next)
@@ -508,7 +581,7 @@ export default function RawGraphSurface({
             if (observer) observer.disconnect()
             if (frame !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame)
         }
-    }, [onViewportChange, panX, panY, zoom])
+    }, [onViewportChange, panX, panY, zoom, contentInsets?.left, contentInsets?.right])
 
     const updateZoom = (nextZoom) => {
         const vp = viewportRef.current
@@ -524,17 +597,19 @@ export default function RawGraphSurface({
     // Bounding box of a set of nodes, in graph coordinates.
     const boundsOf = (subset) => {
         if (!subset.length) return null
-        const minX = Math.min(...subset.map((n) => (n.graphX ?? 0)))
+        // A card's port dots reach PORT_DOT_RADIUS past its sides: a frame keeps
+        // them in view too (review #6 of #1430, B1).
+        const minX = Math.min(...subset.map((n) => (n.graphX ?? 0))) - PORT_DOT_RADIUS
         const minY = Math.min(...subset.map((n) => n.graphY ?? 0))
-        const maxX = Math.max(...subset.map((n) => (n.graphX ?? 0) + cardWidth(n)))
+        const maxX = Math.max(...subset.map((n) => (n.graphX ?? 0) + cardWidth(n))) + PORT_DOT_RADIUS
         const maxY = Math.max(...subset.map((n) => (n.graphY ?? 0) + cardHeight(n, portScopeNodes)))
         return { minX, minY, maxX, maxY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) }
     }
 
     // Widen a bounds box to include the world windows, so fit-all frames the
     // whole desk and not just the cards.
-    const withExtraBounds = (bounds) => {
-        const rects = (extraBounds || []).filter((r) => r && Number.isFinite(r.x) && Number.isFinite(r.y))
+    const withExtraBounds = (bounds, more = []) => {
+        const rects = [...(extraBounds || []), ...more].filter((r) => r && Number.isFinite(r.x) && Number.isFinite(r.y))
         if (!bounds || !rects.length) return bounds
         const minX = Math.min(bounds.minX, ...rects.map((r) => r.x))
         const minY = Math.min(bounds.minY, ...rects.map((r) => r.y))
@@ -561,8 +636,14 @@ export default function RawGraphSurface({
         // is parked against its edges.
         const dockLeft = Math.max(0, contentInsets?.left || 0)
         const dockRight = Math.max(0, contentInsets?.right || 0)
-        const dockTop = Math.max(0, contentInsets?.top || 0)
-        const bottom = Math.max(0, bottomInset) + Math.max(0, contentInsets?.bottom || 0)
+        const dockTop = Math.max(0, contentInsets?.top || 0, floatBarBottom(rect))
+        // The zoom bar's strip is padding on every size: the open view ends the
+        // cards above it, never under it (review #4 of #1430, B2; a phone's
+        // installation draws the strip solid, .raw-graph-foot-strip).
+        const zoomBar = containerRef.current?.querySelector?.('.raw-graph-zoom-controls')?.getBoundingClientRect?.()
+        // Only a bar at the foot counts (a box as tall as the canvas is no foot bar).
+        const zoomReserve = zoomBar?.height && zoomBar.height < rect.height / 2 ? Math.max(0, rect.bottom - zoomBar.top + 8) : 0
+        const bottom = Math.max(Math.max(0, bottomInset) + Math.max(0, contentInsets?.bottom || 0), zoomReserve)
         return {
             width: rect.width,
             height: rect.height,
@@ -570,7 +651,10 @@ export default function RawGraphSurface({
             freeLeft: dockLeft,
             freeRight: rect.width - dockRight,
             freeTop: dockTop,
-            freeBottom: rect.height - bottom,
+            // A dev copy's chip (TreeChip, fixed bottom right) is chrome too: the
+            // fit ends the cards above it, its 24 px pad taking most of the chip
+            // (review of #1430, N9: it covered a card).
+            freeBottom: Math.min(rect.height - bottom, devChipTop(rect) + OPENING_PAD - 4),
             usableWidth: Math.max(1, rect.width - dockLeft - dockRight - GRAPH_FIT_PADDING_PX * 2),
             usableHeight: Math.max(1, rect.height - dockTop - bottom - GRAPH_FIT_PADDING_PX * 2),
             centerX: dockLeft + (rect.width - dockLeft - dockRight) / 2,
@@ -639,11 +723,137 @@ export default function RawGraphSurface({
         if (!cardsInView.length) return
         const box = visibleBox()
         if (!box) return
-        const all = withExtraBounds(boundsOf(cardsInView))
-        const view = openingView({ bounds: all, box, everything, surfaceWidth: containerRef.current?.getBoundingClientRect?.().width, minZoom: GRAPH_MIN_ZOOM, maxZoom: GRAPH_MAX_ZOOM })
+        // A wire's status label is part of what is shown: a label over a wire
+        // that goes round the top row sat in the intro band (round 3b of #1430).
+        const labelRects = (wires || []).filter((wire) => wire.label?.box).map(({ label: { box: b } }) => ({ x: b.x, y: b.y, width: b.w, height: b.h }))
+        const all = withExtraBounds(boundsOf(cardsInView), labelRects)
+        const view = openingView({ bounds: all, box, everything, surfaceWidth: containerRef.current?.getBoundingClientRect?.().width, minZoom: GRAPH_MIN_ZOOM, maxZoom: GRAPH_MAX_ZOOM, floorZoom: everything ? 0 : installationFloor(containerRef.current),
+            // An installation opens with no card across the band's foot (round 7a of #1430).
+            // Cards di placed and cards a person placed together: Frame All, down
+            // to the 12 px floor (round 7b of #1430, part 2: the laptop opened at
+            // 100 % with Demo picture past the bottom edge).
+            // An installation's first open on a desk or laptop frames every card
+            // whole (round 7b of #1430, part 3, N8642); a phone keeps its own rule.
+            frameAll: onInstallation,
+            // Frame All goes under 12 px only down to 9 px; under that it frames
+            // the cards it can, the machine that joined most recently first, then
+            // reading order (round 7c of #1430, part 2, S1c).
+            frameFloor: onInstallation && !everything ? frameAllFloor(installationTextPx(containerRef.current)) : 0,
+            frameCards: onInstallation && !everything ? [...cardsInView]
+                .sort((a, b) => (Number(isJoinedRecently(b)) - Number(isJoinedRecently(a)))
+                    || (isJoinedRecently(a) && isJoinedRecently(b) ? Number(b.values?.joinedAt) - Number(a.values?.joinedAt) : 0)
+                    || (a.graphY ?? 0) - (b.graphY ?? 0) || (a.graphX ?? 0) - (b.graphX ?? 0))
+                .map((node) => withPortDots({ id: node.id, minX: node.graphX ?? 0, minY: node.graphY ?? 0, maxX: (node.graphX ?? 0) + cardWidth(node), maxY: (node.graphY ?? 0) + cardHeight(node, portScopeNodes) })) : [],
+            cards: onInstallation ? cardsInView.map((node) => ({ top: node.graphY ?? 0, bottom: (node.graphY ?? 0) + cardHeight(node, portScopeNodes) })) : [] })
         applyViewport(view.panX, view.panY, view.zoom)
         lastFitViewportRef.current = { ...viewportRef.current }
         lastBoxRef.current = box
+        // Named on the canvas (data-open-pan-away), so the check says them.
+        const names = new Map(cardsInView.map((node) => [node.id, node.label || node.id]))
+        setPanAway(view.panAway ? view.panAway.map((id) => names.get(id)).join(', ') : '')
+    }
+
+    // A wire's status words the canvas edge (or the bar over it, or the sheet)
+    // would cut are not drawn until the view shows them whole, as a map drops a
+    // label it cannot place (round 7b of #1430, part 3: a phone framed on one
+    // machine cut "saved · not running yet" at its right edge). The wire stays.
+    // The part of the canvas this screen shows, in graph units (null: unknown).
+    const shownRect = () => {
+        const rect = containerRef.current?.getBoundingClientRect?.()
+        if (!rect?.width || !rect?.height) return null
+        const vp = viewportRef.current
+        const foot = Math.min(rect.height - Math.max(0, bottomInset || 0), (globalThis.innerHeight || rect.bottom) - rect.top)
+        const top = floatBarBottom(rect)
+        return { x: -vp.panX / vp.zoom, y: (top - vp.panY) / vp.zoom, w: rect.width / vp.zoom, h: Math.max(0, foot - top) / vp.zoom }
+    }
+    const labelInView = (box) => {
+        const view = shownRect()
+        if (!box || !view) return true
+        return box.x >= view.x - 0.5 && box.y >= view.y - 0.5 && box.x + box.w <= view.x + view.w + 0.5 && box.y + box.h <= view.y + view.h + 0.5
+    }
+    // A label its spot does not show whole is placed again on the wire's shown
+    // part, clear of cards and every other label; only where the wire shows no
+    // room for it is it held back (review #5 of #1430, S1e).
+    // The intro words over the canvas's top-left, in graph units (null: not shown).
+    // A label is never drawn on them: a nudged reopen moved a wire's words onto
+    // the intro (round 7d of #1430, the laptop reopen at 81 %).
+    const introBox = () => {
+        const root = containerRef.current
+        const el = root?.querySelector?.('.raw-installation-intro')
+        const rect = root?.getBoundingClientRect?.()
+        const r = el?.getBoundingClientRect?.()
+        if (!rect || !r?.width || !r?.height) return null
+        const vp = viewportRef.current
+        return { x: (r.left - rect.left - vp.panX) / vp.zoom, y: (r.top - rect.top - vp.panY) / vp.zoom, w: r.width / vp.zoom, h: r.height / vp.zoom }
+    }
+    const labelShown = (wire, all) => {
+        if (!wire.status || !wire.label) return null
+        const intro = introBox()
+        const b = wire.label.box
+        const onIntro = Boolean(intro && b && b.x < intro.x + intro.w && b.x + b.w > intro.x && b.y < intro.y + intro.h && b.y + b.h > intro.y)
+        if (labelInView(b) && !onIntro && !isShortened(wire.label.text)) return wire.label
+        const view = shownRect()
+        if (!view || !wire.labelInput) return null
+        const others = all.filter((other) => other !== wire && other.label?.box).map((other) => other.label.box)
+        return placeWireLabel({ from: wire.from, to: wire.to, ...wire.labelInput, texts: wholeTexts(wire.labelInput.texts), boxes: [...wire.labelInput.boxes, ...others, ...(intro ? [intro] : [])], points: wire.points || null, view })
+    }
+
+    // The open of a scope: this screen's own kept view if it has one (it is
+    // never re-fitted under the person: no last fit to match), else Fit.
+    const openScope = () => {
+        const kept = viewKey ? readView(viewKey) : null
+        keptOpenRef.current = null
+        setOpenNudge('')
+        if (!kept) {
+            fitGraph()
+            const narrow = (containerRef.current?.getBoundingClientRect?.().width || 0) < OPENING_NARROW_WIDTH
+            setOpenedFrom(onInstallation && !narrow ? 'frame-all' : 'fit')
+            return
+        }
+        applyViewport(kept.panX, kept.panY, kept.zoom)
+        lastFitViewportRef.current = null
+        keptOpenRef.current = { kept, view: { ...viewportRef.current }, live: true }
+        settleKeptView()
+        lastBoxRef.current = visibleBox()
+        setOpenedFrom('kept view')
+    }
+
+    // The kept view comes back as it was left, then moves only as much as it must
+    // (keptView.js): no card cut by an edge or under a bar, a machine that joined
+    // since this screen kept its view whole in view, the newest first. Always from
+    // the KEPT view, so a nudge never adds up on an earlier one.
+    const settleKeptView = () => {
+        const open = keptOpenRef.current
+        const box = visibleBox()
+        const rect = containerRef.current?.getBoundingClientRect?.()
+        if (!open || !box || !rect?.width) return
+        const cards = cardsInView.map((node) => ({ id: node.id, label: node.label || node.id,
+            minX: node.graphX ?? 0, minY: node.graphY ?? 0, maxX: (node.graphX ?? 0) + cardWidth(node), maxY: (node.graphY ?? 0) + cardHeight(node, portScopeNodes),
+            joinedAt: isJoinedRecently(node) ? Number(node.values?.joinedAt) || 0 : 0 }))
+        // Where the canvas stops drawing at its foot: a phone's solid foot strip
+        // hides what is under it (a card wholly there is a pan away, not cut); else
+        // the canvas's own bottom or the window's, whichever comes first.
+        const strip = containerRef.current?.querySelector?.('.raw-graph-foot-strip')
+        const stripTop = strip && getComputedStyle(strip).display !== 'none' ? strip.getBoundingClientRect().top - rect.top : Infinity
+        const awayBottom = Math.min(stripTop, rect.height, (globalThis.innerHeight || rect.bottom) - rect.top)
+        const out = reopenView({ kept: open.kept, cards, box: { ...box, width: rect.width, height: rect.height, awayBottom }, minZoom: GRAPH_MIN_ZOOM, floorZoom: installationFloor(containerRef.current) })
+        setOpenNudge(out.reason)
+        if (out.refit) {
+            keptOpenRef.current = null
+            fitGraph()
+            return
+        }
+        applyViewport(out.view.panX, out.view.panY, out.view.zoom)
+        open.view = { ...viewportRef.current }
+    }
+    // Still exactly where the last nudge left it, and no hand on the canvas since.
+    const isViewAtKeptOpen = () => {
+        const open = keptOpenRef.current
+        const now = viewportRef.current
+        return Boolean(open?.live && open.view)
+            && Math.abs(open.view.panX - now.panX) < 0.5
+            && Math.abs(open.view.panY - now.panY) < 0.5
+            && Math.abs(open.view.zoom - now.zoom) < 0.001
     }
 
     // Zoom to the selected node. Unlike fit-all this is ALLOWED to magnify —
@@ -659,7 +869,35 @@ export default function RawGraphSurface({
             FRAME_MAX_ZOOM
         )
         applyFitTo(bounds, nextZoom)
+        if (bottomInset > 0) clearSheetEdge()
     }
+
+    // With the phone sheet open, no card's name is left half under its top edge
+    // (the Kind card read "Light wa" over the sheet, round 4b of #1430): the
+    // view moves the least that puts each such name wholly above or below it,
+    // never pushing the selected card out of the free band.
+    const clearSheetEdge = () => requestAnimationFrame(() => {
+        const root = containerRef.current
+        const box = visibleBox()
+        if (!root || !box || !(bottomInset > 0)) return
+        const surface = root.getBoundingClientRect()
+        const edge = (globalThis.innerHeight || surface.bottom) - bottomInset
+        const selected = root.querySelector('.raw-graph-node-card.is-selected')?.getBoundingClientRect()
+        const keeps = (dy) => !selected || (selected.top + dy >= surface.top + box.freeTop && selected.top + dy < edge)
+        let dy = 0
+        for (const header of root.querySelectorAll('.raw-graph-node-card:not(.is-selected) .raw-graph-node-header')) {
+            const r = header.getBoundingClientRect()
+            if (!(r.height && r.top + dy < edge && r.bottom + dy > edge)) continue
+            const up = edge - (r.bottom + dy)
+            const down = edge - (r.top + dy)
+            const pick = [up, down].filter((d) => keeps(dy + d)).sort((a, b) => Math.abs(a) - Math.abs(b))[0]
+            if (pick !== undefined) dy += pick
+        }
+        if (dy) {
+            const vp = viewportRef.current
+            applyViewport(vp.panX, vp.panY + dy, vp.zoom)
+        }
+    })
 
     // Fit once per scope. Keyed on the scope's node identity rather than a
     // count: entering a container node is the event worth re-fitting for, and
@@ -672,7 +910,22 @@ export default function RawGraphSurface({
     // The bottom sheet (phone) is part of the key: opening it takes a band off the
     // canvas, and an untouched view re-fits into what is left, the same rule as
     // the desktop column giving its width up.
-    const insetKey = `${contentInsets?.left || 0}:${contentInsets?.right || 0}:${contentInsets?.top || 0}:${contentInsets?.bottom || 0}:${Math.round(bottomInset || 0)}`
+    // The floating bar's height too: on a phone it grows a row when the sync
+    // light comes, and an untouched view re-fits below it (review #3, B2).
+    // The bar grows AFTER the first fit when the sync light comes a beat later
+    // (six machines on a phone: fit at a one-row bar, the light ~300 ms after):
+    // its new height is rendered at once (flushSync in the observer, which runs
+    // before the browser paints) and the re-fit below is a layout effect, so no
+    // frame is ever painted with a card under the grown bar (round 7b of #1430,
+    // part 3b: the check measured in that frame, "card 24,64 ... bar 0-163").
+    const [floatBarHeight, setFloatBarHeight] = useState(0)
+    // The bar may mount after the canvas, or be replaced: it is followed from
+    // wherever it is, never on a detached node (floatBarFollow.js; review #6 of
+    // #1430, S4; review #7, S1).
+    useEffect(() => followFloatBar({
+        onHeight: (next, { sync }) => (sync ? flushSync(() => setFloatBarHeight(next)) : setFloatBarHeight(next))
+    }), [])
+    const insetKey = `${contentInsets?.left || 0}:${contentInsets?.right || 0}:${contentInsets?.top || 0}:${contentInsets?.bottom || 0}:${Math.round(bottomInset || 0)}:${floatBarHeight}`
     useEffect(() => {
         if (initialZoom !== null) return
         if (hasFitRef.current === scopeKey || !containerRef.current || cardsInView.length === 0) return
@@ -682,7 +935,7 @@ export default function RawGraphSurface({
         // different zoom than the next load (audit B7: 141 / 115 / 105 / 105 %).
         // The fonts effect below runs this fit once they are in.
         if (document.fonts?.status === 'loading') return
-        fitGraph()
+        openScope()
         hasFitRef.current = scopeKey
         lastFitInsetsRef.current = insetKey
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -698,11 +951,13 @@ export default function RawGraphSurface({
             if (!alive || !cardsInView.length || !containerRef.current) return
             if (hasFitRef.current !== scopeKey) {
                 if (!scopeKey || !visibleBox()) return
-                fitGraphRef.current()
+                openScopeRef.current()
                 hasFitRef.current = scopeKey
                 lastFitInsetsRef.current = insetKey
             } else if (isViewAtLastFit()) {
                 fitGraphRef.current()
+            } else if (isViewAtKeptOpenRef.current()) {
+                settleKeptViewRef.current()
             }
         }
         fonts.ready?.then?.(settle)
@@ -717,8 +972,9 @@ export default function RawGraphSurface({
     // about to occupy. Re-fit when the docked edges change, but ONLY while the
     // view is still exactly where that fit left it: once a person has panned or
     // zoomed, moving the graph under them is the yank the single-fit guard
-    // above exists to prevent.
-    useEffect(() => {
+    // above exists to prevent. A layout effect: the re-fit lands in the same
+    // frame as the inset change, before paint.
+    useLayoutEffect(() => {
         if (initialZoom !== null) return
         if (hasFitRef.current !== scopeKey) return
         if (lastFitInsetsRef.current === insetKey) return
@@ -728,6 +984,9 @@ export default function RawGraphSurface({
         // it (an overview), not a legible window onto part of it: a card the
         // sheet took the room of is never "somewhere else on the canvas".
         if (untouched) fitGraph(bottomInset > 0 ? { everything: true } : {})
+        // A kept view nobody has touched since the open: the grown bar or a docked
+        // window nudges it again, in this same frame (review #5 of #1430, S2/S4).
+        else if (isViewAtKeptOpen()) settleKeptView()
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [insetKey])
 
@@ -753,6 +1012,7 @@ export default function RawGraphSurface({
                 const vp = viewportRef.current
                 applyViewport(vp.panX, vp.panY + dy, vp.zoom)
             }
+            clearSheetEdge()
         })
         return () => cancelAnimationFrame(frame)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -764,8 +1024,48 @@ export default function RawGraphSurface({
     // Same rule as the docked edges: re-fit only while the view is exactly
     // where the last fit left it. Also covers a first fit skipped because the
     // surface had no size yet.
+    // A card's family tag is whole or not drawn (review #3 of #1430, B1:
+    // "Camera effects pictu…"): where the name leaves no room for it, it
+    // gives way; the name's tooltip says it, the icon's colour carries it.
+    useLayoutEffect(() => {
+        const tags = [...(containerRef.current?.querySelectorAll?.('[data-family-tag]') || [])]
+        tags.forEach((tag) => tag.removeAttribute('data-no-room'))
+        const cut = tags.filter((tag) => tag.scrollWidth > tag.clientWidth + 1)
+        cut.forEach((tag) => tag.setAttribute('data-no-room', ''))
+    }, [nodes, cardsInView])
+
     const fitGraphRef = useRef(fitGraph)
     useEffect(() => { fitGraphRef.current = fitGraph })
+    const openScopeRef = useRef(null)
+    useEffect(() => { openScopeRef.current = openScope })
+    const settleKeptViewRef = useRef(() => {})
+    const isViewAtKeptOpenRef = useRef(() => false)
+    useEffect(() => { settleKeptViewRef.current = settleKeptView; isViewAtKeptOpenRef.current = isViewAtKeptOpen })
+    // Cards that arrive or change size after a reopen (a machine joining, its
+    // things coming in) nudge an untouched kept view again; a hand on the canvas
+    // ends that (a card a person adds or moves is never chased).
+    // Not while a card is held: a drag builds only the held card (dragCost test).
+    const keptCardsKey = draggingNodeId ? '' : cardsInView.map((node) => `${node.id}:${Math.round(cardHeight(node, portScopeNodes))}:${isJoinedRecently(node) ? 1 : 0}`).join('|')
+    useLayoutEffect(() => {
+        if (keptCardsKey && isViewAtKeptOpen()) settleKeptView()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [keptCardsKey])
+    useEffect(() => {
+        const element = containerRef.current
+        if (!element) return undefined
+        const hand = () => { if (keptOpenRef.current) keptOpenRef.current.live = false }
+        const events = ['pointerdown', 'wheel', 'keydown']
+        events.forEach((type) => element.addEventListener(type, hand, { capture: true, passive: true }))
+        return () => events.forEach((type) => element.removeEventListener(type, hand, { capture: true }))
+    }, [])
+    // This screen's view, kept locally once a person moves it (zoom, pan, F);
+    // a view back where Fit left it is forgotten, so the next open frames all.
+    useEffect(() => {
+        if (!viewKey || hasFitRef.current !== scopeKey || initialZoom !== null) return undefined
+        const timer = setTimeout(() => writeView(viewKey, isViewAtLastFit() ? null : viewportRef.current), 250)
+        return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [panX, panY, zoom, viewKey, scopeKey])
     useEffect(() => {
         const element = containerRef.current
         if (!element || typeof ResizeObserver === 'undefined' || initialZoom !== null) return undefined
@@ -794,6 +1094,7 @@ export default function RawGraphSurface({
                     && Math.abs(settled.panY - now.panY) < 0.5
                     && Math.abs(settled.zoom - now.zoom) < 0.001
                 if (untouched) fitGraphRef.current()
+                else if (isViewAtKeptOpenRef.current()) settleKeptViewRef.current()
             })
         })
         observer.observe(element)
@@ -1529,11 +1830,61 @@ export default function RawGraphSurface({
             const from = outputPortCenter(fromNode, edge.fromPort, portScopeNodes)
             const to = inputPortCenter(toNode, edge.toPort, portScopeNodes)
             const fromPort = getNodeOutputs(fromNode, portScopeNodes).find((p) => p.id === edge.fromPort)
-            const color = fromPort ? getPortType(fromPort.type).color : '#999'
-            out.push({ id: edge.id, from, to, color })
+            // On an installation a visual's wires are the live green of its ports
+            // (the approved sketch), not the texture red of a show's canvas.
+            const visualWire = onInstallation && (isTopType(fromNode.typeId) || isTopType(toNode.typeId))
+            const color = visualWire ? VISUAL_WIRE_COLOR : (fromPort ? getPortType(fromPort.type).color : '#999')
+            const status = wireStatusOf ? wireStatusOf(edge) : null
+            out.push({ id: edge.id, fromNodeId: edge.fromNodeId, toNodeId: edge.toNodeId, from, to, color, status })
+        }
+        // A status label sits beside its wire, never across it, a card, another
+        // wire or another label (src/raw/utils/wireLabel.js).
+        if (out.some((wire) => wire.status)) {
+            const boxes = []
+            const cardBoxes = []
+            for (const node of nodeById.values()) {
+                if (!Number.isFinite(node.graphX) || !Number.isFinite(node.graphY)) continue
+                const box = { x: node.graphX - 4, y: node.graphY - 4, w: cardWidth(node) + 8, h: cardHeight(node, portScopeNodes) + 8 }
+                boxes.push(box)
+                cardBoxes.push({ id: node.id, box })
+            }
+            // An installation wire goes round a card it would pass under (routeWire).
+            for (const wire of out) {
+                if (!wire.status) continue
+                const others = cardBoxes.filter(({ id }) => id !== wire.fromNodeId && id !== wire.toNodeId).map(({ box }) => box)
+                const own = cardBoxes.filter(({ id }) => id === wire.fromNodeId || id === wire.toNodeId).map(({ box }) => box)
+                const route = routeWire(wire.from, wire.to, others, own)
+                if (route.routed) Object.assign(wire, { d: route.d, points: route.points, lane: route.lane })
+            }
+            // Wires side by side on one lane with the same words say them once
+            // (round 6 of #1430: two stacked "saved · not running yet").
+            const bundles = bundleWires(out.filter((wire) => wire.status).map((wire) => ({
+                id: wire.id, lane: wire.lane, text: `${wire.status.state}${wire.status.reason ? ` · ${wire.status.reason}` : ''}`
+            })))
+            const samples = out.map((wire) => wire.points || sampleWire(wire.from, wire.to))
+            out.forEach((wire, index) => {
+                if (!wire.status) return
+                const bundle = bundles.get(wire.id)
+                if (bundle) wire.bundle = bundle
+                if (bundle && bundle.lead !== wire.id) return
+                const { state, reason } = wire.status
+                // Short of room the state stays with a mark that more is said
+                // (its tooltip holds the whole status): never words dropped
+                // silently (review #3 of #1430, S1).
+                const many = bundle ? ` · ${bundle.count} wires` : ''
+                // The whole words on one line, else whole on two lines (round 7b
+                // of #1430, review #4 S4), and only then shortened.
+                const whole = reason ? `${state} · ${reason}${many}` : `${state}${many}`
+                const texts = [whole, twoLines(whole), ...(reason ? [`${state}${many} …`, `${state} …`] : [state])].filter(Boolean)
+                const otherWires = samples.filter((_, other) => other !== index)
+                // What it was placed against, kept for a re-place inside a view (labelShown).
+                wire.labelInput = { texts, boxes: [...boxes], otherWires }
+                wire.label = placeWireLabel({ from: wire.from, to: wire.to, texts, boxes, otherWires, points: wire.points || null })
+                boxes.push(wire.label.box)
+            })
         }
         return out
-    }, [edges, nodeById, portScopeNodes])
+    }, [edges, nodeById, portScopeNodes, wireStatusOf, onInstallation])
 
     const pendingFromPos = pendingWire ? outputPortCenter(nodeById.get(pendingWire.fromNodeId) || {}, pendingWire.fromPort, portScopeNodes) : null
 
@@ -1613,6 +1964,7 @@ export default function RawGraphSurface({
     const doubleTap = useMemo(() => createTapTracker(), [])
 
     const canvasMenuItems = (clientX, clientY) => [
+        ...(extraCanvasMenuItems ? extraCanvasMenuItems(clientPointToGraphPoint(clientX, clientY)) : []),
         onDoubleClick ? { id: 'add', label: 'Add a node here', kb: keyHint('add'), run: () => onDoubleClick({ clientX, clientY }) } : null,
         { sep: true },
         { id: 'fitAll', label: 'Fit everything', kb: keyHint('fitAll'), run: () => fitGraph({ everything: true }) },
@@ -1841,6 +2193,11 @@ export default function RawGraphSurface({
                     {wireNotice.text}
                 </div>
             ) : null}
+            {intro ? <p className="raw-installation-intro" data-installation-intro="">{intro}</p> : null}
+            {/* A phone's installation: the zoom bar stands in a solid strip at the
+                canvas's foot, as the top bar does at its head, so no card runs
+                under the bar (review #4 of #1430, B2). */}
+            {onInstallation ? <div className="raw-graph-foot-strip" aria-hidden="true" /> : null}
             <div className={`raw-graph-zoom-controls${chromeless ? ' is-chromeless' : ''}`}>
                 <button type="button" className="raw-zoom-cell raw-zoom-step" aria-label="Zoom out" onClick={() => updateZoom(zoom - GRAPH_ZOOM_STEP)}>−</button>
                 <button type="button" className="raw-zoom-cell raw-graph-zoom-value" aria-label="Reset zoom to 100%" title="Reset to 100%" onClick={() => updateZoom(1)}>{Math.round(zoom * 100)}%</button>
@@ -1878,6 +2235,9 @@ export default function RawGraphSurface({
             <div
                 className="raw-graph-stage"
                 ref={stageRef}
+                data-open-view={openedFrom || undefined}
+                data-open-pan-away={panAway || undefined}
+                data-open-nudge={openNudge || undefined}
                 style={{ '--raw-zoom': zoom, transform: `translate(${viewportRef.current.panX}px,${viewportRef.current.panY}px) scale(${zoom})`, transformOrigin: '0 0' }}
             >
                     <svg
@@ -1888,7 +2248,9 @@ export default function RawGraphSurface({
                     >
                         {wires.map((wire) => {
                             const isHovered = hoveredWireId === wire.id || armedWire?.id === wire.id
-                            const path = buildWirePath(wire.from, wire.to)
+                            const look = wireLook(wire.status)
+                            const label = labelShown(wire, wires)
+                            const path = wire.d || buildWirePath(wire.from, wire.to)
                             return (
                                 <g key={wire.id}>
                                     {/* Invisible fat stroke carries the hit test. The visible
@@ -1910,13 +2272,47 @@ export default function RawGraphSurface({
                                             setArmedWire({ id: wire.id, x: e.clientX, y: e.clientY })
                                         }}
                                     />
+                                    {label ? (
+                                        <text
+                                            className={`raw-wire-status is-${wire.status.state}${wire.status.gone ? ' is-gone' : ''}`}
+                                            data-wire-status={wire.status.state}
+                                            data-wire-label-for={wire.id}
+                                            x={label.x}
+                                            y={label.y}
+                                            textAnchor="middle"
+                                            dominantBaseline="central"
+                                        >
+                                            {/* The reason only where there is room for it beside the wire; two lines where one has none. */}
+                                            {label.lines?.length > 1
+                                                ? label.lines.map((line, i) => (
+                                                    <tspan key={i} x={label.x} dy={i === 0 ? -((label.lines.length - 1) * LINE_STEP) / 2 : LINE_STEP}>{line}</tspan>
+                                                ))
+                                                : label.text}
+                                            <title>{`${wire.status.state}${wire.status.reason ? ` · ${wire.status.reason}` : ''}${wire.bundle ? ` · ${wire.bundle.count} wires` : ''}`}</title>
+                                        </text>
+                                    ) : null}
                                     <path
                                         d={path}
-                                        stroke={isHovered ? '#ff5555' : wire.color}
+                                        data-wire-line={wire.id}
+                                        // Every wire's own status, also one whose words its bundle says (round 6 of #1430).
+                                        data-wire-state={wire.status?.state}
+                                        // Its status words are held back (labelInView): the check names
+                                        // it, and fails when the words are its state's only sign (review #5 of #1430, S1e).
+                                        data-wire-label-hidden={wire.status && wire.label && !label ? 'true' : undefined}
+                                        data-wire-says={wire.status ? `${wire.status.state}${wire.status.reason ? ` · ${wire.status.reason}` : ''}` : undefined}
+                                        data-wire-from={wire.fromNodeId}
+                                        data-wire-to={wire.toNodeId}
+                                        // The line itself says the state (wireLook.js): live solid, starting a
+                                        // moving dash, failed the alarm colour dashed, saved the quiet dash
+                                        // (round 7c of #1430, part 2).
+                                        data-wire-look={look.look}
+                                        className={`raw-wire-line is-${look.look}`}
+                                        stroke={isHovered ? '#ff5555' : look.stroke && !look.stroke.startsWith('var(') ? look.stroke : wire.color}
                                         strokeWidth={isHovered ? 4 : 2}
+                                        strokeDasharray={look.dash}
                                         fill="none"
                                         opacity={0.85}
-                                        style={{ pointerEvents: 'none' }}
+                                        style={{ pointerEvents: 'none', ...(look.stroke?.startsWith('var(') && !isHovered ? { stroke: look.stroke } : {}) }}
                                     />
                                 </g>
                             )
@@ -1932,8 +2328,9 @@ export default function RawGraphSurface({
                         ) : null}
                     </svg>
                     {paintOrder(nodes).map((node) => frozenCardOr(node, () => {
-                        const inputs = getNodeInputs(node, portScopeNodes)
-                        const outputs = getNodeOutputs(node, portScopeNodes)
+                        const isVisualCard = onInstallation && isTopType(node.typeId)
+                        const inputs = isVisualCard ? visualPorts(getNodeInputs(node, portScopeNodes)) : getNodeInputs(node, portScopeNodes)
+                        const outputs = isVisualCard ? visualPorts(getNodeOutputs(node, portScopeNodes)) : getNodeOutputs(node, portScopeNodes)
                         const childCount = childCounts?.get(node.id) || 0
                         // `h` and the card's left/top/width come from the same
                         // geometry the wires use, at EVERY tier. The tier below
@@ -1963,11 +2360,14 @@ export default function RawGraphSurface({
                         const isSelected = node.id === selectedNodeId
                         const typeDef = getNodeType(node.typeId)
                         const showPorts = tier === 'full' || tier === 'summary'
-                        const showPortLabels = tier === 'full'
+                        // A visual on an installation reads its ports at the summary tier too,
+                        // as the installation cards beside it do (the approved sketch).
+                        const showPortLabels = tier === 'full' || (isVisualCard && tier === 'summary')
+                        const isInstallationCard = isInstallationCardNode(node)
                         return (
                             <div
                                 key={node.id}
-                                className={`raw-graph-node-card is-lod-${tier}${isSelected ? ' is-selected' : ''}${draggingNodeId === node.id ? ' is-held' : ''}`}
+                                className={`raw-graph-node-card is-lod-${tier}${isSelected ? ' is-selected' : ''}${draggingNodeId === node.id ? ' is-held' : ''}${isInstallationCard ? ` is-installation is-${node.typeId.replace('.', '-')}` : ''}${isVisualCard ? ' is-visual' : ''}${isJoinedRecently(node) ? ' is-joined' : ''}`}
                                 data-card-id={node.id}
                                 style={{
                                     position: 'absolute',
@@ -2068,7 +2468,8 @@ export default function RawGraphSurface({
                                             // Under the summary tier the title is all that is left, so it
                                             // is counter-scaled to stay 11px on screen.
                                             style={tier === 'header' ? { fontSize: `${Math.min(LEGIBLE_SCREEN_PX / zoom, 28)}px` } : undefined}
-                                        >{getNodeCardTitle(node)}</span>
+                                            title={isInstallationCard ? undefined : [getNodeCardTitle(node), getNodeFamily(node.typeId)?.label || typeDef?.category || ''].filter(Boolean).join(' · ')}
+                                        >{installationTitle(node) || getNodeCardTitle(node)}</span>
                                     ) : null}
                                     {onOpenInStudio && node.typeId === 'geom.geo' && tier !== 'block' ? (
                                         // The header's own small glyph button (the ● toggle's
@@ -2085,15 +2486,16 @@ export default function RawGraphSurface({
                                             ↗
                                         </button>
                                     ) : null}
-                                    {tier === 'full' ? (
+                                    {tier === 'full' || ((isInstallationCard || isVisualCard) && tier === 'summary') ? (
                                         // The family, not the category: a studio card used to
                                         // say "universe" here — the raw code taxonomy leaking
                                         // onto the canvas. One vocabulary with the palette.
                                         <span
                                             className="raw-graph-node-category"
-                                            style={{ color: getNodeFamily(node.typeId)?.color || undefined }}
+                                            data-family-tag=""
+                                            style={{ color: getNodeFamily(isVisualCard ? 'machine.node' : node.typeId)?.color || undefined }}
                                         >
-                                            {getNodeFamily(node.typeId)?.label || typeDef?.category || ''}
+                                            {installationEyebrow(node) || (isVisualCard ? VISUAL_EYEBROW : '') || getNodeFamily(node.typeId)?.label || typeDef?.category || ''}
                                         </span>
                                     ) : null}
                                     {/* One way in: double-click, Enter, or Open in the
@@ -2203,16 +2605,71 @@ export default function RawGraphSurface({
                                                     key={`tick-${side}-${port.id}`}
                                                     className={`raw-graph-port-tick raw-graph-port-tick--${side}`}
                                                     style={{
-                                                        top: idx * PORT_ROW_HEIGHT + PORT_ROW_HEIGHT / 2 - 1,
+                                                        top: (Number.isFinite(port.row) ? port.row : idx) * PORT_ROW_HEIGHT + PORT_ROW_HEIGHT / 2 - 1,
                                                         background: getPortType(port.type).color
                                                     }}
                                                 />
                                             ))
                                     ) : null}
-                                    {showPorts ? inputs.map((port, idx) => (
+                                    {showPorts && isInstallationCard ? (
+                                        <>
+                                            {(node.values?.headings || []).map((heading) => (
+                                                <div key={`h-${heading.row}`} className="raw-install-heading" style={{ top: heading.row * PORT_ROW_HEIGHT }}>
+                                                    {heading.label}
+                                                </div>
+                                            ))}
+                                            {(kindCardRows(node, kindFound) || node.values?.portDefs || []).map((port) => {
+                                                const fresh = isNewThing(port, lookedAt)
+                                                const compat = pendingWire && port.dir === 'in'
+                                                    ? (arePortsCompatible(pendingWire.fromPortType, port.type) ? ' is-compatible' : ' is-incompatible')
+                                                    : ''
+                                                return (
+                                                    <div
+                                                        key={`thing-${port.id}`}
+                                                        className={`raw-install-thing${port.gone ? ' is-gone' : ''}${fresh ? ' is-new' : ''}${port.fold ? ' is-fold' : ''}`}
+
+                                                        data-thing-id={port.id}
+                                                        data-thing-kind={port.kind}
+                                                        style={{ top: port.row * PORT_ROW_HEIGHT }}
+                                                    >
+                                                        {port.fold ? (
+                                                            <button
+                                                                type="button"
+                                                                className="raw-install-thing-label raw-install-fold"
+                                                                data-fold-row=""
+                                                                onPointerDown={(event) => event.stopPropagation()}
+                                                                onClick={(event) => { event.stopPropagation(); onFoldClick?.(node.id) }}
+                                                            >
+                                                                {port.label}
+                                                            </button>
+                                                        ) : (
+                                                        <span className="raw-install-thing-label">
+                                                            {port.label}
+                                                            {fresh ? <em className="raw-install-mark">new</em> : null}
+                                                            {port.gone ? <em className="raw-install-mark is-gone">unplugged</em> : null}
+                                                        </span>
+                                                        )}
+                                                        {port.detail && showPorts ? <small className="raw-install-thing-detail">{port.detail}</small> : null}
+                                                        {port.dir === 'in' || port.dir === 'out' ? (
+                                                            <span
+                                                                className={`raw-graph-port-dot raw-graph-port-dot--${port.dir}${compat}`}
+                                                                data-node-id={node.id}
+                                                                data-port-id={port.id}
+                                                                aria-hidden="true"
+                                                                onPointerDown={port.dir === 'out' ? (event) => handleOutputPointerDown(event, node, port) : undefined}
+                                                                style={port.dir === 'out' ? { right: -PORT_DOT_RADIUS } : { left: -PORT_DOT_RADIUS }}
+                                                                title={`${port.label} (${port.type})`}
+                                                            />
+                                                        ) : null}
+                                                    </div>
+                                                )
+                                            })}
+                                        </>
+                                    ) : null}
+                                    {showPorts && !isInstallationCard ? inputs.map((port, idx) => (
                                         <div
                                             key={`in-${port.id}`}
-                                            className="raw-graph-port-row raw-graph-port-row--in"
+                                            className={`raw-graph-port-row raw-graph-port-row--in${isVisualCard && !outputs[idx] ? ' is-alone' : ''}`}
                                             style={{ top: idx * PORT_ROW_HEIGHT }}
                                         >
                                             <span
@@ -2242,9 +2699,14 @@ export default function RawGraphSurface({
                                             {showPortLabels ? (
                                                 <span className="raw-graph-port-label">{port.label || port.id}</span>
                                             ) : null}
+                                            {showPortLabels && isVisualCard && VISUAL_STORED_ONLY.has(port.id) ? (
+                                                // Honest: the wire is stored, the picture engine does not
+                                                // read sound yet (useTopNetwork wires pictures only).
+                                                <span className="raw-graph-port-state" data-port-state="not-running" title="saved · not running yet: the picture does not react to sound yet">not yet</span>
+                                            ) : null}
                                         </div>
                                     )) : null}
-                                    {showPorts ? outputs.map((port, idx) => (
+                                    {showPorts && !isInstallationCard ? outputs.map((port, idx) => (
                                         <div
                                             key={`out-${port.id}`}
                                             className="raw-graph-port-row raw-graph-port-row--out"

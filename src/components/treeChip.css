@@ -34,3 +34,45 @@
     max-width: 14rem;
     border-radius: 2px;
 }
+
+.tree-chip-short {
+    display: none;
+}
+/* The bar's own copy (SurfaceBar.jsx): shown on a phone only. */
+.tree-chip--bar {
+    display: none;
+}
+
+/* A phone: the chip at the bottom covered the settings sheet's last rows
+   (review of #1430, N9). It moves to the free right end of the top row; on a
+   page with the bar it is a cell OF that row (round 5 of #1430: fixed over the
+   row it sat on the space's name, "Six machi|panel"), the name giving way. */
+@media (max-width: 720px) {
+    .tree-chip--bar {
+        display: inline-block;
+        flex-shrink: 0;
+        max-width: none;
+        margin: 0 0 0 var(--di-space-2);
+    }
+    .tree-chip--bar .tree-chip-full {
+        display: none;
+    }
+    .tree-chip--bar .tree-chip-short {
+        display: inline;
+    }
+    body:has(.tree-chip--bar) .tree-chip:not(.tree-chip--inline) {
+        display: none;
+    }
+    .tree-chip:not(.tree-chip--inline) {
+        top: calc(4px + env(safe-area-inset-top, 0px));
+        bottom: auto;
+        right: calc(6px + env(safe-area-inset-right, 0px));
+        max-width: 45vw;
+    }
+    .tree-chip:not(.tree-chip--inline) .tree-chip-full {
+        display: none;
+    }
+    .tree-chip:not(.tree-chip--inline) .tree-chip-short {
+        display: inline;
+    }
+}

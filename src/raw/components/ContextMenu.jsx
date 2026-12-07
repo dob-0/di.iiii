@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 
 // One right-click menu for the Nodes editor, built per target by the caller
 // (di.desk's buildCtx/openCtx shape, with its keys shown on every row).
-// items: { id, label, kb?, run, disabled?, danger?, hint? }
+// items: { id, label, kb?, run, disabled?, danger?, hint?, note? } (note: a short muted line beside the label)
 //      | { sep: true } | { heading } | { id, label, items: [...] } (one submenu level)
 const MARGIN = 8;
 const isRow = (it) => Boolean(it) && !it.sep && !it.heading && !it.disabled;
@@ -42,6 +42,7 @@ function MenuList({ items, activeIndex, setRef, onRowEnter, onRowClick, subOpen,
                     onClick={(e) => { e.stopPropagation(); onRowClick(i); }}
                 >
                     <span className="raw-ctx-label">{it.label}</span>
+                    {it.note ? <span className="raw-ctx-note">{it.note}</span> : null}
                     {sub ? <span className="raw-ctx-kb" aria-hidden="true">{'▸'}</span>
                         : it.kb ? <span className="raw-ctx-kb">{it.kb}</span> : null}
                 </button>

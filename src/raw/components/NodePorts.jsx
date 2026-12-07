@@ -19,14 +19,20 @@ const fromLine = (row) => {
 function PortRow({ row, wiredTo = null }) {
     const { text, swatch, empty } = formatPortValue(row.value, row.port.type)
     const where = wiredTo ?? fromLine(row)
+    // A wired row with nothing in it yet says where it comes from (or goes),
+    // not "nothing" above that: read together they said the wire was empty
+    // (review of #1430, S5d — a machine's wired thing on the phone sheet).
+    const wired = Boolean(where) && row.origin !== 'typed'
     return (
         <li className="raw-port-row" data-port-id={row.port.id}>
             <span className="raw-port-name">{row.port.label || row.port.id}</span>
             <span className="raw-port-type">{typeLabel(row.port.type)}</span>
-            <span className={`raw-port-value${empty ? ' is-empty' : ''}`}>
-                {swatch ? <i className="raw-port-swatch" style={{ background: swatch }} aria-hidden="true" /> : null}
-                {text}
-            </span>
+            {empty && wired ? null : (
+                <span className={`raw-port-value${empty ? ' is-empty' : ''}`}>
+                    {swatch ? <i className="raw-port-swatch" style={{ background: swatch }} aria-hidden="true" /> : null}
+                    {text}
+                </span>
+            )}
             {where ? <span className="raw-port-where">{where}</span> : null}
         </li>
     )

@@ -42,6 +42,8 @@ const cleanText = (value, max) => (typeof value === 'string' && value.trim() ? v
 // other machines on the desk, so it is capped and plain — a label and an id,
 // never whatever a browser happened to put in the object.
 // The last five are read by the machine's own serverXR (things.js), never by a page.
+const KIND_ID = /^[a-z][a-z0-9-]{0,47}$/
+const THING_SIDES = new Set(['out', 'in', 'none'])
 const DEVICE_KINDS = new Set(['camera', 'mic', 'speaker', 'screen', 'midi-in', 'midi-out', 'ndi', 'usb', 'gpu', 'keyboard', 'mouse', 'clipboard'])
 
 // THE CAP IS PER KIND, not for the list as a whole (changed 2026-09-20, when
@@ -78,7 +80,9 @@ const cleanDevices = (list) => {
     const perKind = new Map()
     const out = []
     for (const device of Array.isArray(list) ? list : []) {
-        if (!device || !DEVICE_KINDS.has(device.kind)) continue
+        // A kind is an add-on (src/project/installation/kinds.js): the hub keeps
+        // any well-formed kind, the panel draws the ones it has registered.
+        if (!device || !(DEVICE_KINDS.has(device.kind) || KIND_ID.test(device.kind))) continue
         const kept = perKind.get(device.kind) || 0
         if (kept >= MAX_DEVICES) continue
         perKind.set(device.kind, kept + 1)
@@ -87,6 +91,11 @@ const cleanDevices = (list) => {
             id: cleanText(device.id, 200) || '',
             label: cleanText(device.label, 80) || '',
             ...(cleanText(device.detail, 40) ? { detail: cleanText(device.detail, 40) } : {}),
+            // A machine may say, per thing, which side it is on and what it
+            // carries: how the panel wires a kind no code knows (kinds.js
+            // unknownKind; the panel falls back to a data port out).
+            ...(THING_SIDES.has(device.side) ? { side: device.side } : {}),
+            ...(device.side !== 'none' && KIND_ID.test(device.carries) && device.carries !== 'any' ? { carries: device.carries } : {}),
             // Read by the machine's own di.iiii (things.js), not by a page: kept so a
             // guest's copy can leave the machine's hardware out (routes.js).
             ...(device.from === 'machine' ? { from: 'machine' } : {}),

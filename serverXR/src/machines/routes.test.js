@@ -153,7 +153,7 @@ describe('machine routes', () => {
             peers: [{ peerId: 'wall', role: 'runner', scripts: true, devices: [
                 { kind: 'camera', id: 'c1', label: 'OBS Virtual Camera', secret: 'dropped' },
                 { kind: 'screen', id: 's1', label: 'Screen', width: 1920, height: 1080 },
-                { kind: 'toaster', id: 't1', label: 'not a device kind' }
+                { kind: 'Not a kind', id: 't1', label: 'not a device kind' }
             ] }]
         })
         const wall = (await call('GET', `/api/spaces/${SPACE}/machines`)).body.peers.find(peer => peer.peerId === 'wall')

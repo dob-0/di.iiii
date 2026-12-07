@@ -1,4 +1,12 @@
 import { nextRaiseOf } from '../utils/cardOrder.js'
+import { HEADER_HEIGHT as CARD_HEADER_HEIGHT, PORT_ROW_HEIGHT as CARD_ROW_HEIGHT } from '../utils/cardGeometry.js'
+import {
+    DEVICE_TYPE, INSTALLATION_INTRO, INTRO_INSET, KIND_CARD_WIDTH, KIND_TYPE, FIRST_ARRANGEMENT, arrangementName, deviceNodeValues, edgeInArrangement, installationCount, installationCountText,
+    installationSyncOps, installationWireStatus, isInstallationNode, isJoinedRecently, listArrangements, nextArrangementId,
+    foundByKind, foldThings, installationMarker, isInstallationWriter, showsInstallationMenu, machineNodeId, NETWORK_NODE_ID
+} from '../../project/installation/installation.js'
+import { THING_GROUPS, createKindBook, documentKinds } from '../../project/installation/kinds.js'
+import { OPENING_NARROW_WIDTH } from '../utils/openingView.js'
 import { Fragment, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import PropertyInspector from './PropertyInspector.jsx'
 import { useCueNodeFiring } from './useCueNodeFiring.js'
@@ -117,6 +125,9 @@ import { RAW_NARROW_VIEWPORT, RAW_WINDOW_MINIMIZED_HEIGHT, RAW_WINDOW_PADDING, c
 import { CARD_WIDTH, cardHeight, getCardBox } from '../utils/cardGeometry.js'
 import { settleCardStacks } from '../utils/cardStacks.js'
 import { placeNewCard } from '../utils/cardPlacement.js'
+import { pushBelowOpenFolds } from '../utils/foldPush.js'
+import { FLOW_MIN_GAP, FLOW_ROW_GAP, flowColumns, flowInstallation, holdsSince, isFlowingCard, pinFlowOps, storedMoveTo } from '../utils/installationFlow.js'
+import { readView, viewStoreKey } from '../utils/canvasView.js'
 import { isPaletteSummons, readChosenZen, resolveZenPreference, writeZenPreference, liftAutoZen, isAutoZen } from '../utils/zenMode.js'
 import {
     clearLocalWorkspaceDocument,
@@ -418,12 +429,17 @@ export default function RawEditor({
         if (!shared.length) return undefined
         return _applyLocalOps(shared, options)
     }, [_applyLocalOps])
-    const { applyLocalOps, undo, redo } = useOpHistory({
+    const { applyLocalOps: applyHistoryOps, undo, redo } = useOpHistory({
         projectId,
         document: state.document,
         applyLocalOps: applySharedOps,
         ignoreTypes: ['setWorkspaceState', 'setShowState']
     })
+    // The cards as the installation flow draws them now (null when nothing
+    // flows). A batch that places a card first stores where every other card
+    // is drawn, so nothing jumps (round 6 of #1430, installationFlow.js).
+    const flowedRef = useRef(null)
+    const applyLocalOps = useCallback((ops, options) => applyHistoryOps(pinFlowOps(ops, flowedRef.current), options), [applyHistoryOps])
 
     const document = state.document
     const isLocalWorkspace = !projectId
@@ -444,6 +460,36 @@ export default function RawEditor({
     // from it, and a fresh `[]` every render rebuilt both every render.
     const entities = useMemo(() => document.entities || [], [document.entities])
     const nodes = useMemo(() => document.nodes || [], [document.nodes])
+    // The installation (src/project/installation/): this document's kinds (the
+    // built-in ones and its own add-ons, read, never registered globally), and
+    // the machines of the space kept in line with what each one lists.
+    const kindBook = useMemo(() => createKindBook(documentKinds(nodes)), [nodes])
+    const kindFound = useMemo(() => foundByKind(nodes), [nodes])
+    const hasInstallation = useMemo(() => nodes.some(isInstallationNode), [nodes])
+    const [installationWanted, setInstallationWanted] = useState(false)
+    const [arrangement, setArrangement] = useState(FIRST_ARRANGEMENT)
+    const [newArrangements, setNewArrangements] = useState([])
+    // "new" marks what was plugged in since this canvas was last looked at.
+    // Read when the canvas opens; written when it is LEFT (closed, hidden or
+    // another project opened), so what arrived while it was in view is not
+    // "new" on the next visit.
+    const lookedKey = `di.installation.looked.${projectId || 'local'}`
+    const [lookedAt] = useState(() => {
+        let before
+        try { before = Number(window.localStorage.getItem(lookedKey)) || 0 } catch { before = 0 }
+        return before || Date.now()
+    })
+    useEffect(() => {
+        const leave = () => { try { window.localStorage.setItem(lookedKey, String(Date.now())) } catch { /* private mode */ } }
+        const onHide = () => { if (window.document.visibilityState === 'hidden') leave() }
+        window.addEventListener('pagehide', leave)
+        window.document.addEventListener('visibilitychange', onHide)
+        return () => {
+            window.removeEventListener('pagehide', leave)
+            window.document.removeEventListener('visibilitychange', onHide)
+            leave()
+        }
+    }, [lookedKey])
     const selectedEntity = entities.find((entity) => entity.id === state.selectedEntityId) || null
     // A selection whose node is gone (deleted here or by someone else) is no
     // selection — the document used to clear this inside deleteNodes.
@@ -555,16 +601,105 @@ export default function RawEditor({
         return counts
     }, [authoredNodes])
 
-    const graphCardNodes = useMemo(
-        () => nodes.filter((node) => (node.parentId || null) === currentScopeId),
-        [nodes, currentScopeId]
-    )
+    // A machine with a long list folds to its wired and new things and "N more"
+    // (drawing only: the document keeps every row); a click on that row opens it.
+    const [openCards, setOpenCards] = useState(() => new Set())
+    const toggleCardFold = useCallback((nodeId) => setOpenCards((open) => {
+        const next = new Set(open)
+        if (next.has(nodeId)) next.delete(nodeId)
+        else next.add(nodeId)
+        return next
+    }), [])
+    // The flow spreads over the canvas's own width (its free band: a docked or
+    // settings column narrows it), not the window's (round 6 of #1430).
+    const canvasWidth = graphViewport?.width > 0 ? graphViewport.width : viewportWidth
+    // The cards a person had placed when this canvas opened at this width: a
+    // card moved since keeps its old slot held (nothing jumps under the hand,
+    // here or on another screen); the next open or a resize closes the hole
+    // (installationFlow.js holdsSince, round 7b of #1430, part 2).
+    const flowOpenRef = useRef({ width: null, scope: undefined, holds: null })
+    const graphFlow = useMemo(() => {
+        const wired = new Map()
+        for (const edge of document.edges || []) {
+            for (const [nodeId, portId] of [[edge.fromNodeId, edge.fromPort], [edge.toNodeId, edge.toPort]]) {
+                if (!wired.has(nodeId)) wired.set(nodeId, new Set())
+                wired.get(nodeId).add(portId)
+            }
+        }
+        const inScope = nodes.filter((node) => (node.parentId || null) === currentScopeId)
+        const folded = inScope.map((node) => foldThings(node, wired.get(node.id), { open: openCards.has(node.id), lookedAt }))
+        // The machines di laid out fill this screen's width in reading order
+        // (round 5 of #1430), drawn only; the stored layout stays.
+        // The flow places by each card's FOLDED height: an opened fold pushes the
+        // cards under it (pushBelowOpenFolds, drawn only) and never sends its own
+        // card to another slot round a person's card (round 7b of #1430).
+        const closed = new Map(inScope.filter((node) => openCards.has(node.id))
+            .map((node) => [node.id, foldThings(node, wired.get(node.id), { open: false, lookedAt })]))
+        if (flowOpenRef.current.width !== canvasWidth || flowOpenRef.current.scope !== currentScopeId) {
+            // When this screen kept its view of the scope, read once per open: a
+            // machine that joined since does not take the first slot (below).
+            const keptAt = readView(viewStoreKey(projectId || localStorageKey, currentScopeId))?.at || 0
+            flowOpenRef.current = { width: canvasWidth, scope: currentScopeId, holds: holdsSince(inScope), keptAt }
+        }
+        // A phone opens with the machine that joined most recently first in its
+        // column, so it is whole in view under the top bars at the open; the
+        // others follow in reading order, a pan down away (round 7c of #1430,
+        // part 2, S3). Only cards di placed flow; a person's card never moves.
+        // A reopen at a kept view keeps the column the person kept: a machine
+        // that joined SINCE does not take the first slot (it would push the cards
+        // they were looking at down: review #7 of #1430, S2, "Machine C" lost on
+        // the phone); it follows in reading order, a pan away with its mark.
+        const keptAt = flowOpenRef.current.keptAt || 0
+        const newest = canvasWidth < OPENING_NARROW_WIDTH
+            ? folded.filter((card) => isFlowingCard(card) && isJoinedRecently(card) && (!keptAt || Number(card.values?.joinedAt) <= keptAt))
+                .sort((a, b) => Number(b.values?.joinedAt) - Number(a.values?.joinedAt))[0]
+            : null
+        const measure = {
+            first: newest?.id || null,
+            holds: flowOpenRef.current.holds,
+            width: canvasWidth,
+            heightOf: (card) => cardHeight(closed.get(card.id) || card, nodes),
+            widthOf: (card) => getCardBox(card).width
+        }
+        const flowed = flowInstallation(folded, measure)
+        // A person's card is drawn where it is stored on EVERY screen, a phone
+        // too (review #5 of #1430, B1; N8564 "yes", N8642 "desk is desk look is
+        // look"): a screen too narrow for the layout frames it by its own view
+        // (zoom, pan), never by moving the card. Only the cards di placed flow
+        // (round 5). fitLayoutToWidth (squeeze, wrap) stays in
+        // installationFlow.js, no longer drawn here. The canvas names what is
+        // drawn (data-layout-fit), so the check fails if a card is ever away.
+        const fitted = flowed
+        // Named from what is drawn: every person-placed card at its stored place or not.
+        const storedAt = new Map(inScope.map((node) => [node.id, node]))
+        const moved = fitted.filter((card) => !isFlowingCard(card) && (card.graphX !== storedAt.get(card.id)?.graphX || card.graphY !== storedAt.get(card.id)?.graphY))
+        const fit = !moved.length ? 'as placed'
+            : `away (${moved.length} of ${folded.filter((card) => !isFlowingCard(card)).length} away from their place: ${moved.map((card) => card.label || card.id).join(', ')})`
+        return { wired, inScope, drawn: fitted, fit, flowing: inScope.filter(isFlowingCard) }
+    }, [nodes, currentScopeId, document.edges, openCards, lookedAt, canvasWidth, hasInstallation])
+    useEffect(() => { flowedRef.current = graphFlow.flowing }, [graphFlow])
+    const graphCardNodes = useMemo(() => {
+        const { wired, inScope, drawn } = graphFlow
+        // An opened fold pushes the cards under it down, drawn only (round 3c of #1430).
+        if (!openCards.size) return drawn
+        const stored = new Map(inScope.map((node) => [node.id, node]))
+        return pushBelowOpenFolds(drawn, (card) => ({
+            width: getCardBox(card).width,
+            height: cardHeight(card, nodes),
+            storedHeight: openCards.has(card.id)
+                ? cardHeight(foldThings(stored.get(card.id), wired.get(card.id), { open: false, lookedAt }), nodes)
+                : undefined
+        }))
+    }, [graphFlow, nodes, openCards, lookedAt])
     // Edges are scoped along with nodes — an edge whose endpoints aren't both
     // in the current scope's card set has no business rendering here.
     const graphCardEdges = useMemo(() => {
         const cardIds = new Set(graphCardNodes.map((node) => node.id))
-        return (document.edges || []).filter((edge) => cardIds.has(edge.fromNodeId) && cardIds.has(edge.toNodeId))
-    }, [document.edges, graphCardNodes])
+        const byId = new Map(graphCardNodes.map((node) => [node.id, node]))
+        return (document.edges || []).filter((edge) => cardIds.has(edge.fromNodeId) && cardIds.has(edge.toNodeId)
+            // An installation wire shows in its own arrangement only.
+            && edgeInArrangement(edge, byId, arrangement))
+    }, [document.edges, graphCardNodes, arrangement])
     // Every thing in the room, as a card below the nodes and a row in the
     // outliner — grouped things under their group (objectCards.js). Things
     // stand in the top room only, so they are drawn and counted there alone.
@@ -1060,8 +1195,81 @@ export default function RawEditor({
     // A picture operator's Runs on lists the machines this space can see right
     // now; the registry only knows "where the page is open".
     // Presence only on a desk that uses it: picture operators or a Desk panel.
-    const usesDesk = nodes.some((node) => isPictureType(node.typeId) || node.typeId === 'view.desk')
-    const { machines: knownMachines } = useMachinePresence(usesDesk ? resolvedSpaceId : '')
+    const usesDesk = installationWanted || hasInstallation || nodes.some((node) => isPictureType(node.typeId) || node.typeId === 'view.desk')
+    const { machines: knownMachines, link: machineLink, ready: presenceReady } = useMachinePresence(usesDesk ? resolvedSpaceId : '')
+    // ONE page writes the machines into the shared document (S2 of the review
+    // of #1430): every page with the installation open says so in its presence,
+    // the smallest peer id writes (isInstallationWriter).
+    const installationOpen = hasInstallation || installationWanted
+    const writerMarker = installationMarker(projectId)
+    useEffect(() => {
+        if (!installationOpen || !machineLink?.runProject) return undefined
+        return machineLink.runProject(writerMarker)
+    }, [installationOpen, machineLink, writerMarker])
+    // New cards fill a grid in reading order (round 5 of #1430): as many
+    // columns as this screen's width holds (installationFlow.js), each row
+    // under the tallest card of the row before as drawn (a folded machine is
+    // short), the first free slot taken. The old rule put a card under the
+    // shortest column and measured a folded card at its full height: six
+    // machines left a hole under the first and the sixth far below it. A card
+    // a person placed is never covered: its slot is skipped.
+    const placeInColumns = (left, existing = []) => {
+        const MARGIN = 20
+        const boxes = existing.map((node) => ({
+            x: node.graphX ?? 0,
+            y: node.graphY ?? 0,
+            w: Math.max(node.values?.cardSize?.w || 0, CARD_WIDTH),
+            h: cardHeight(foldThings(node))
+        }))
+        const meets = (a) => boxes.some((b) => a.x < b.x + b.w + MARGIN && b.x < a.x + a.w + MARGIN && a.y < b.y + b.h + MARGIN && b.y < a.y + a.h + MARGIN)
+        return (slot, { width = 300, probe = null } = {}) => {
+            const w = Math.max(width, CARD_WIDTH)
+            const h = probe ? cardHeight(foldThings(probe)) : CARD_HEADER_HEIGHT + CARD_ROW_HEIGHT
+            const { count } = flowColumns(canvasWidth, w, { left })
+            let top = 40
+            for (let guard = 0; guard < 400; guard += 1) {
+                for (let column = 0; column < count; column += 1) {
+                    const at = { x: left + column * (w + FLOW_MIN_GAP), y: top, w, h }
+                    if (!meets(at)) {
+                        boxes.push(at)
+                        return { x: at.x, y: at.y }
+                    }
+                }
+                // The next row: under the tallest card that reaches into this one.
+                const reach = boxes.filter((b) => b.y <= top + h && b.y + b.h + FLOW_ROW_GAP > top).map((b) => b.y + b.h + FLOW_ROW_GAP)
+                top = reach.length ? Math.max(...reach) : top + h + FLOW_ROW_GAP
+            }
+            return { x: left, y: top }
+        }
+    }
+    useEffect(() => {
+        if (!hasInstallation && !installationWanted) return
+        // Nobody writes from a partial view (its own devices not read yet, the
+        // server not answered): S6 of #1430.
+        if (!presenceReady) return
+        // "Every machine" waits for the first answer of the presence it just started.
+        if (installationWanted && !knownMachines.length) return
+        // The person who asked for "Every machine" makes the first nodes; after
+        // that only the elected page writes (a machine leaving included).
+        if (!installationWanted && !isInstallationWriter(machineLink?.peers, machineLink?.peerId, writerMarker)) return
+        const rootNodes = nodes.filter((node) => !node.parentId)
+        // A machine joining goes before the network node di placed (machines
+        // first in reading order); that node is placed again after it.
+        const joining = knownMachines.some((machine) => machine?.id && !nodes.some((node) => node.id === machineNodeId(machine.id)))
+        const placeAmong = rootNodes.filter((node) => !(joining && node.id === NETWORK_NODE_ID && node.values?.autoPlaced))
+        const ops = installationSyncOps({
+            nodes,
+            machines: knownMachines,
+            edges: document.edges || [],
+            kinds: kindBook,
+            start: installationWanted && !hasInstallation,
+            createNode,
+            place: placeInColumns(40, placeAmong),
+            relocateNetwork: joining
+        })
+        if (installationWanted) setInstallationWanted(false)
+        if (ops.length) applySharedOps(ops)
+    }, [knownMachines, nodes, document.edges, hasInstallation, installationWanted, applySharedOps, kindBook, machineLink, writerMarker, presenceReady])
     const withMachines = (sections) => (isTopType(scopedSelectedNode?.typeId)
         ? sections.map((section) => ({
             ...section,
@@ -1871,10 +2079,58 @@ export default function RawEditor({
     // server's findIdlessCreateOp (serverXR/src/opValidation.js) rejected
     // the whole op batch with op_missing_id. Mint the id here, at the one
     // place a raw wire-drop payload becomes an edge op.
-    const handleCreateEdge = useCallback((payload) => applyLocalOps({
-        type: 'createEdge',
-        payload: { edge: createEdge(payload.fromNodeId, payload.fromPort, payload.toNodeId, payload.toPort) }
-    }), [applyLocalOps])
+    const handleCreateEdge = useCallback((payload) => {
+        const edge = createEdge(payload.fromNodeId, payload.fromPort, payload.toNodeId, payload.toPort)
+        const touches = [payload.fromNodeId, payload.toNodeId].some((id) => isInstallationNode(nodes.find((node) => node.id === id)))
+        return applyLocalOps({
+            type: 'createEdge',
+            payload: { edge: touches && arrangement ? { ...edge, arrangement } : edge }
+        })
+    }, [applyLocalOps, nodes, arrangement])
+    // Right-click on the canvas: every machine, a device by kind or by its
+    // address, and "+ a new kind" (one add-on: a Kind node to fill in).
+    const nodesById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes])
+    const wireStatusOf = useCallback((edge) => installationWireStatus(edge, nodesById), [nodesById])
+    const addInstallationNode = useCallback((typeId, values, label, point) => {
+        const node = createNode(typeId, {
+            values,
+            graphX: point.x,
+            graphY: point.y,
+            parentId: currentScopeId || null,
+            createdBy: currentAuthor(displayName)
+        })
+        if (!node) return
+        applyLocalOps([
+            { type: 'createNode', payload: { node: { ...node, label } } },
+            { type: 'setWorkspaceState', payload: { patch: { selectedNodeId: node.id } } }
+        ], { activityMessage: `Added ${label}.` })
+    }, [applyLocalOps, currentScopeId, displayName])
+    // Only on a canvas that holds the installation or is still empty: a show's
+    // canvas keeps its own menu (S4 of the review of #1430).
+    const installationMenuOn = useMemo(() => showsInstallationMenu(nodes), [nodes])
+    const installationMenuItems = useCallback((point) => {
+        const kindItems = (kinds, prefix) => kinds.map((kind) => ({
+            id: `${prefix}-${kind.id}`,
+            label: kind.label,
+            hint: kind.find || undefined,
+            run: () => addInstallationNode(DEVICE_TYPE, deviceNodeValues(kind.id, '', kindBook), kind.label, point)
+        }))
+        const groups = THING_GROUPS
+            .map((group) => ({ group, kinds: kindBook.inGroup(group.id).filter((kind) => kind.side !== 'none') }))
+            .filter(({ kinds }) => kinds.length)
+        return [
+            { heading: 'installation' },
+            hasInstallation ? null : { id: 'every-machine', label: 'Every machine in this space', run: () => setInstallationWanted(true) },
+            // Each group says what it holds, from its kinds' examples (an add-on's too).
+            ...groups.map(({ group, kinds }) => ({ id: `group-${group.id}`, label: group.label, note: kindBook.examples(group.id), items: kindItems(kinds, 'kind') })),
+            { id: 'by-address', label: 'By address', note: 'saved · not looked for yet', hint: 'a device di cannot find: its address is saved with the space; no machine looks for it yet', items: kindItems(kindBook.list().filter((kind) => kind.side !== 'none'), 'address') },
+            { id: 'new-kind', label: '+ a new kind', note: 'one add-on', hint: 'one add-on: its name, what it fits, and a rule a machine\'s list is checked against (e.g. usb 1209:*)', run: () => addInstallationNode(KIND_TYPE, { cardSize: { w: KIND_CARD_WIDTH, h: 1 } }, 'New kind', point) },
+            { sep: true }
+        ].filter(Boolean)
+    }, [addInstallationNode, hasInstallation, kindBook])
+    const arrangementIds = useMemo(() => listArrangements(document.edges || [], newArrangements), [document.edges, newArrangements])
+    const selfMachineId = knownMachines.find((machine) => machine.self)?.id || null
+    const installationTotals = useMemo(() => installationCount(nodes, selfMachineId), [nodes, selfMachineId])
     // Put an interior port on the container's face: place the doorway node and
     // its wire in ONE op batch, so a single undo takes both away and no
     // intermediate state exists where a door sits there wired to nothing.
@@ -1951,10 +2207,19 @@ export default function RawEditor({
     }, [projectId, resolvedSpaceId])
     // One op per drag: the new place AND the raise (graphZ one above the
     // highest in the project), so a moved card stays on top after a reload.
-    const handleMoveNode = useCallback((nodeId, nextX, nextY) => applyLocalOps({
-        type: 'updateNode',
-        payload: { nodeId, patch: { graphX: nextX, graphY: nextY, graphZ: nextRaiseOf(nodes, nodeId) } }
-    }), [applyLocalOps, nodes])
+    // A machine card di placed that a person moves is theirs from then on: it
+    // leaves the flow (installationFlow.js) and stays where it is put.
+    // A drag or a nudge gives the DRAWN place plus the move; a person's card
+    // stores its stored place plus that move, never a drawn place (review #5
+    // of #1430, B1: storedMoveTo).
+    const handleMoveNode = useCallback((nodeId, drawnX, drawnY) => {
+        const { x: nextX, y: nextY } = storedMoveTo(nodes.find((node) => node.id === nodeId), graphCardNodes.find((node) => node.id === nodeId), drawnX, drawnY)
+        return applyLocalOps({
+            type: 'updateNode',
+            payload: { nodeId, patch: { graphX: nextX, graphY: nextY, graphZ: nextRaiseOf(nodes, nodeId), ...(nodes.find((node) => node.id === nodeId)?.values?.autoPlaced ? { values: { autoPlaced: false } } : {}) } }
+            // applyLocalOps marks this card alone as the person's and holds its old slot (pinFlowOps).
+        })
+    }, [applyLocalOps, nodes, graphCardNodes])
 
     // The card's own size (values.cardSize, graph units) — one op per resize,
     // and null gives the automatic size back.
@@ -2858,6 +3123,7 @@ export default function RawEditor({
                 const state = buildWindowStateFromNode(node, 0, graphContext, frameOf(node))
                 return { x: state.x, y: state.y, width: state.width, height: state.minimized ? RAW_WINDOW_MINIMIZED_HEIGHT : state.height }
             })
+    const showInstallationIntro = hasInstallation && !narrowViewport
     const graphContentInsets = getGraphEdgeInsets({
         frames: [
             // Only PINNED windows dock against the graph's edges now. An
@@ -3320,9 +3586,56 @@ export default function RawEditor({
             </button>
         </span>
     ) : null
+    // The installation's arrangements and its count: in whichever bar is up.
+    const arrangementCells = (
+        hasInstallation ? (
+        <div className={`raw-arrangements${arrangementIds.length === 1 ? ' is-only' : ''}`} role="tablist" aria-label="Arrangements">
+            {arrangementIds.map((id, index) => (
+                <button
+                    key={id || 'first'}
+                    type="button"
+                    role="tab"
+                    aria-selected={arrangement === id}
+                    className={`raw-arrangement${arrangement === id ? ' is-on' : ''}`}
+                    onClick={() => setArrangement(id)}
+                >
+                    {arrangementName(id, index)}
+                </button>
+            ))}
+            <button
+                type="button"
+                className="raw-arrangement is-add"
+                aria-label="Add an arrangement"
+                title="+ arrangement"
+                onClick={() => {
+                    const id = nextArrangementId(arrangementIds)
+                    setNewArrangements((list) => [...list, id])
+                    setArrangement(id)
+                }}
+            >
+                <span aria-hidden="true">+</span><span className="raw-topbar-word"> arrangement</span>
+            </button>
+        </div>
+    ) : null
+    )
+    const installationCountCell = (
+        hasInstallation ? (
+        <span
+            className="raw-cell raw-cell--wide-only raw-installation-count"
+            data-installation-count=""
+            data-layout-fit={graphFlow.fit}
+            title={installationTotals.self ? `${installationCountText(installationTotals)} on this canvas: this one and ${installationTotals.others} linked to it (the LIVE light says +${installationTotals.others}: the ones linked)` : undefined}
+        >
+            {installationCountText(installationTotals)}
+            <span className="raw-installation-things">{` · ${installationTotals.things} thing${installationTotals.things === 1 ? '' : 's'}`}</span>
+        </span>
+    ) : null
+    )
     const barTools = (
         <span className="raw-bar-tools">
             {sceneCell}
+            {arrangementCells}
+            {installationCountCell}
             {countCell}
             {chatCell}
             {helpCell}
@@ -3434,8 +3747,10 @@ export default function RawEditor({
                                 <span className="raw-topbar-location" aria-live="polite">{topbarLocationText}</span>
                             ) : null}
                             <div className="raw-topbar-windows">{sceneCell}</div>
+                            {arrangementCells}
                         </div>
                         <div className="raw-topbar-right">
+                            {installationCountCell}
                             {countCell}
                             {chatCell}
                             {helpCell}
@@ -3491,11 +3806,19 @@ export default function RawEditor({
                 <GraphWrap {...(insideKind === 'spatial' ? { className: 'raw-inside-split' } : {})}>
                 <GraphWrap {...(insideKind === 'spatial' ? { className: 'raw-inside-split-graph' } : {})}>
                 <RawGraphSurface
+                    extraCanvasMenuItems={installationMenuOn ? installationMenuItems : null}
+                    kindFound={kindFound}
+                    onFoldClick={toggleCardFold}
+                    wireStatusOf={wireStatusOf}
+                    lookedAt={lookedAt}
                     key={currentScopeId || 'root'}
                     chromeless={!chromeVisible}
                     topInset={graphTopInset}
                     bottomInset={graphBottomInset}
-                    contentInsets={graphContentInsets}
+                    // The installation's intro line sits at the canvas's top left;
+                    // a fit leaves its band free (not on a phone: no room there).
+                    intro={showInstallationIntro ? INSTALLATION_INTRO : null}
+                    contentInsets={showInstallationIntro ? { ...graphContentInsets, top: Math.max(graphContentInsets?.top || 0, INTRO_INSET) } : graphContentInsets}
                     nodes={graphCardNodes}
                     // The room's things, on the same canvas. Selecting one
                     // reaches the same selection the room and the inspector
@@ -3512,6 +3835,7 @@ export default function RawEditor({
                     portScopeNodes={authoredNodes}
                     onClearSelection={clearSelection}
                     fitSignal={fitSignal}
+                    viewKey={hasInstallation ? viewStoreKey(projectId || localStorageKey, currentScopeId) : null}
                     onEditMainValue={handleEditMainValue}
                     onPromotePort={handlePromotePort}
                     // Only at the ROOT of a truly blank desk. Inside a

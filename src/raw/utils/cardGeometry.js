@@ -11,6 +11,10 @@ import { countWrappedLines } from './textWrap.js'
 export const CARD_WIDTH = 200
 export const HEADER_HEIGHT = 44
 export const PORT_ROW_HEIGHT = 22
+// A port dot sits over its card edge, centred on it: it reaches this far past
+// the card on the left (in) and the right (out). Every frame and pan counts it
+// as part of the card (review #6 of #1430, B1: dots half past the left edge).
+export const PORT_DOT_RADIUS = 5
 const CARD_FOOT = 8
 // A picture operator's card carries its live picture under the port rows —
 // BELOW them, so no port moves and no wire lands anywhere new.
@@ -33,6 +37,9 @@ export const hasCardPicture = (typeId) => isPictureType(typeId) || hasCardPrevie
 // which then start right under the header (the Gear list's card opened with a
 // blank 22px row above its rows).
 export const cardPortRows = (node, scopeNodes = null) => {
+    // A card that places its own rows (an installation card: headings and
+    // things, src/project/installation/installation.js) says how many it has.
+    if (Number.isFinite(node?.values?.rowCount) && Array.isArray(node?.values?.portDefs)) return Math.max(1, node.values.rowCount)
     const ports = Math.max(getNodeInputs(node, scopeNodes).length, getNodeOutputs(node, scopeNodes).length)
     if (ports > 0) return ports
     return getNodeCardLines(node) ? 0 : 1
