@@ -1,6 +1,6 @@
 """di-create: the ONE Modal app holding every kind (CONTRACT.md).
 
-Deploy only this file: `modal deploy app.py` (from di-work, after the owner's Modal sign-up).
+Deploy only this file: `modal deploy app.py` (from the team's worker machine, after the Modal sign-up).
 Each kinds/<key>.py builds its own App("di-create"); deploying one of those alone would
 replace the whole app with that one kind, so this file includes them all.
 A kind is listed here AND has kinds.d/<key>.json; tests/test_app.py checks both lists match.

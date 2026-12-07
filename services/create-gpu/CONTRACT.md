@@ -28,9 +28,9 @@ checked on the model card the same day (the entry says the date).
 - Scale to zero (no min containers); `scaledown_window` small (60-120 s); timeout per kind stated.
 - ComfyUI (pinned commit) where it supports the model natively (owner's method); otherwise the model's own reference code, pinned.
 - Each kind file has a pure, GPU-free part (request check, option mapping, answer headers) with tests in tests/ (pytest, no GPU, no network).
-- Nothing runs or is stored on the owner's own computer (aylmo). Deploy: `modal deploy app.py` from di-work after the owner's Modal sign-up.
+- Nothing runs or is stored on anyone's personal computer. Deploy: `modal deploy app.py` from the team's worker machine after the Modal sign-up.
 
-## Deploy (after the owner's Modal sign-up), from di-work
+## Deploy (after the Modal sign-up), from the team's worker machine
 1. Modal secret `di-create-hf` = HF_TOKEN of a Hugging Face account approved for the gated
    facebook/dinov3-vitl16-pretrain-lvd1689m (used inside the 3D kind). Without it the deploy of app.py fails for every kind.
 2. `modal deploy app.py` (never a single kinds/<key>.py: that would replace the whole app).
