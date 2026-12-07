@@ -2938,6 +2938,16 @@
     border-bottom: none;
 }
 
+/* Far out (farTitleLayout, RawGraphSurface.jsx): the title keeps 11px on screen by
+   lying over the card's top, one line, cut with an ellipsis (owner N8821). */
+.raw-graph-node-card.raw-graph-node-card .raw-graph-node-label.is-far {
+    position: absolute;
+    top: 2px;
+    left: var(--di-space-2);
+    right: var(--di-space-2);
+    z-index: 1;
+    text-overflow: ellipsis;
+}
 .raw-graph-node-card.is-lod-header .raw-graph-node-label,
 .raw-graph-node-card.is-lod-summary .raw-graph-node-label {
     overflow: hidden;
