@@ -40,6 +40,18 @@ function useRect(ref, active) {
 
 // An element that shows only part of its words (a hidden one measures 0 wide).
 const elided = (el) => Boolean(el) && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1
+// How many px an element still needs to show all its words.
+const needs = (el) => (el && el.clientWidth > 0 ? Math.max(0, el.scrollWidth - el.clientWidth) : 0)
+// What the bar's destinations row can still give up: it moves links behind
+// "More" down to its floor (SurfaceBar.jsx min-width), so a short form that is
+// cut by less than that is whole once the row has given way (run1 of round 7h:
+// the lamp alone on a 1536 px desk while "Studio" kept its place).
+const linksSlack = (bar) => {
+    const links = bar.querySelector('.sbar-links')
+    if (!links || !links.clientWidth) return 0
+    const floor = parseFloat(globalThis.getComputedStyle?.(links)?.minWidth) || 0
+    return Math.max(0, links.clientWidth - floor)
+}
 
 /**
  * The light gives way first (round 7g of #1430). A long light ("MACHINE D NOT
@@ -68,7 +80,10 @@ function useGiveWay(chipRef, text, short) {
             if (elided(chip.querySelector('.slight-text--long')) || placesCut()) {
                 next = 1
                 if (hasShort) chip.classList.add('slight--compact')
-                if (!hasShort || elided(chip.querySelector('.slight-text--short')) || placesCut()) next = 2
+                // The last step only when the destinations row cannot make the room.
+                const short = chip.querySelector('.slight-text--short')
+                const wanted = needs(short) + [...bar.querySelectorAll('.sbar-where')].reduce((sum, el) => sum + needs(el), 0)
+                if (!hasShort || (wanted > 1 && wanted > linksSlack(bar))) next = 2
             }
             chip.classList.toggle('slight--compact', next === 1 && hasShort)
             chip.classList.toggle('slight--mark', next === 2)

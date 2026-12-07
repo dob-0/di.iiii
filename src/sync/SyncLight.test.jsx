@@ -225,6 +225,28 @@ describe('the light gives way before the place names', () => {
         }
     })
 
+    it('keeps the short form when the destinations row can give the room (links go behind More), not the lamp alone', () => {
+        show(silentD())
+        const sw = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth')
+        const cw = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
+        Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get() { return this.classList.contains('sbar-links') ? 300 : 100 } })
+        Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, get() {
+            if (this.classList.contains('slight-text--long')) return 180
+            if (this.classList.contains('slight-text--short')) return 140
+            return this.classList.contains('sbar-links') ? 300 : 100
+        } })
+        try {
+            render(<nav className="sbar"><a className="sbar-where" href="/x">Install Check</a><div className="sbar-links" style={{ minWidth: 120 }} /><SyncLight space="demo-space" /></nav>)
+            const chip = document.querySelector('.slight')
+            expect(chip.className).toContain('slight--compact')
+            expect(chip.className).not.toContain('slight--mark')
+            expect(chip.querySelector('.slight-text--short').textContent).toBe('1 MACHINE NOT ANSWERING · 21 S')
+        } finally {
+            if (sw) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', sw); else delete HTMLElement.prototype.scrollWidth
+            if (cw) Object.defineProperty(HTMLElement.prototype, 'clientWidth', cw); else delete HTMLElement.prototype.clientWidth
+        }
+    })
+
     it('keeps the full words while everything fits', () => {
         show(silentD())
         const undo = widths(true)

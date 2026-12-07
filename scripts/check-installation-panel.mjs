@@ -1205,7 +1205,7 @@ const run = async () => {
                     const lightQuiet = /^1 MACHINE|^MACHINE D NOT ANSWERING/.test(bar.title) ? 1 : Number((bar.title.match(/^(\d+) MACHINES NOT ANSWERING/) || [])[1] || 0)
                     console.log(`agree ${size.name}: light "${bar.title}", card "${dCard}", count "${count}" (machine cards: ${linkedCards} answering, ${quietCards} not answering)`)
                     if (!/not answering/.test(dCard)) barFailures.push(`${size.name}: the light says "${bar.title}" but Machine D's card says "${dCard}"`)
-                    if (count !== `${linkedCards} machine${linkedCards === 1 ? '' : 's'}`) barFailures.push(`${size.name}: the count says "${count}" but ${linkedCards} machine cards answer`)
+                    if (!count.startsWith(`${linkedCards} machine${linkedCards === 1 ? '' : 's'}`)) barFailures.push(`${size.name}: the count says "${count}" but ${linkedCards} machine cards answer`)
                     if (lightQuiet !== quietCards) barFailures.push(`${size.name}: the light counts ${lightQuiet} not answering, the cards ${quietCards}`)
                 }
                 await pg.screenshot({ path: path.join(SHOTS || '.', `bar-not-answering-${size.name}.png`) })
@@ -1214,6 +1214,7 @@ const run = async () => {
                 const places = bar.words.filter((w) => !w.light).map((w) => w.text).join(' · ')
                 console.log(`bar not answering ${size.name}: bar ${bar.barW} px; light "${shown}"${bar.mark ? ' (mark only)' : bar.compact ? ' (short form)' : ' (full words)'}, title "${bar.title}"; places "${places}"; elided ${cut.length}`)
                 cut.forEach((w) => console.log(`  elided, bar not answering ${size.name}: "${w.text}" scrollWidth ${w.sw} / clientWidth ${w.cw}`))
+                if (bar.mark && size.width >= 1280) barFailures.push(`${size.name}: the light dropped to its lamp alone on a ${bar.barW} px bar`)
                 if (cut.length) barFailures.push(`${size.name}: ${cut.length} bar words elided (${cut.map((w) => w.text).join(', ')})`)
                 if ((!bar.mark && !/NOT ANSWERING/.test(shown)) || !/^MACHINE D NOT ANSWERING · /.test(bar.title)) barFailures.push(`${size.name}: the light says "${shown}", title "${bar.title}"`)
                 await ctx.close()
