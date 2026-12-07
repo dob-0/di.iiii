@@ -5635,7 +5635,7 @@
    "+N" of what did not fit stays whole at its end. */
 .raw-graph-node-content.is-summary .raw-graph-node-content-line {
     display: flex;
-    gap: 0.5em;
+    gap: var(--di-space-2);
     white-space: nowrap;
     padding-bottom: 0;
 }
