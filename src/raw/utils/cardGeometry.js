@@ -122,8 +122,10 @@ export const cardContentLayout = (node) => {
 // and lines, never headings). A group heading carries its row count. It lives
 // inside the same box, so nothing moves (owner 2026-12-07 N8725: zoomed out,
 // the cards showed only their counts and no text).
-// `content` is cardContentLayout(node); scale below 1 is read as 1.
-export const summaryPreviewLayout = (content, scale = 1) => {
+// `content` is { lines, more } — getNodeCardLines(node, { unlimited: true }),
+// so heading counts are whole; `room` is the box the card gives its content
+// (cardHeight − cardMinHeight, pad included). A scale below 1 is read as 1.
+export const summaryPreviewLayout = (content, scale = 1, room = 0) => {
     if (!content) return null
     const s = Math.max(1, Number(scale) || 1)
     const groupHeight = CARD_CONTENT_GROUP_HEIGHT * s
@@ -136,13 +138,14 @@ export const summaryPreviewLayout = (content, scale = 1) => {
     const all = content.lines.map((line, i) => (line.kind === 'group'
         ? { kind: 'group', text: `${line.text} · ${counts.get(i)}`, height: groupHeight }
         : { kind: line.kind, text: line.text, height: lineHeight }))
-    const room = Math.max(0, content.height - CARD_CONTENT_PAD)
+    const space = Math.max(0, room - CARD_CONTENT_PAD)
+    const more0 = content.more || 0
     const lines = []
     let used = 0
     for (let i = 0; i < all.length; i += 1) {
         const last = i === all.length - 1
-        const reserve = last && !content.more ? 0 : groupHeight
-        if (used + all[i].height + reserve > room) break
+        const reserve = last && !more0 ? 0 : groupHeight
+        if (used + all[i].height + reserve > space) break
         lines.push(all[i])
         used += all[i].height
     }
@@ -151,7 +154,7 @@ export const summaryPreviewLayout = (content, scale = 1) => {
         used -= lines.pop().height
     }
     const shownLines = lines.filter((line) => line.kind !== 'group').length
-    const more = content.more + all.filter((line) => line.kind !== 'group').length - shownLines
+    const more = more0 + all.filter((line) => line.kind !== 'group').length - shownLines
     return { lines, more, moreHeight: more > 0 ? groupHeight : 0, scale: s }
 }
 

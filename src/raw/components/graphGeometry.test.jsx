@@ -171,23 +171,23 @@ describe('semantic zoom by on-screen size', () => {
         { kind: 'group', text: 'Bar' }, { kind: 'row', text: 'ice' }, { kind: 'row', text: 'limes' },
         { kind: 'group', text: 'Studio' }, { kind: 'row', text: 'cables' }
     ]
-    const layoutOf = (rows, more = 0) => ({ lines: rows, more, height: rows.length * 22 + 8 })
+    const roomFor = (rows) => rows.length * 22 + 8
 
     it('keeps a List\'s rows in the summary, headings carrying their counts', () => {
-        const preview = summaryPreviewLayout(layoutOf(lines), 1)
+        const preview = summaryPreviewLayout({ lines, more: 0 }, 1, roomFor(lines))
         expect(preview.lines.map((line) => line.text)).toEqual(['Bar · 2', 'ice', 'limes', 'Studio · 1', 'cables'])
         expect(preview.more).toBe(0)
-        const text = summaryPreviewLayout(layoutOf([{ kind: 'line', text: 'a' }, { kind: 'line', text: 'b' }]), 1)
+        const text = summaryPreviewLayout({ lines: [{ kind: 'line', text: 'a' }, { kind: 'line', text: 'b' }], more: 0 }, 1, 2 * 22 + 8)
         expect(text.lines.map((line) => line.text)).toEqual(['a', 'b'])
     })
 
     it('draws the summary rows big enough to stay 11px on screen, and counts what did not fit', () => {
         const zoom = 0.6
         const scale = 11 / (CARD_BODY_FONT_PX * zoom)
-        const preview = summaryPreviewLayout(layoutOf(lines), scale)
+        const preview = summaryPreviewLayout({ lines, more: 0 }, scale, roomFor(lines))
         expect(preview.scale * CARD_BODY_FONT_PX * zoom).toBeCloseTo(11)
         const used = preview.lines.reduce((sum, line) => sum + line.height, 0) + preview.moreHeight
-        expect(used).toBeLessThanOrEqual(layoutOf(lines).height - 8)
+        expect(used).toBeLessThanOrEqual(roomFor(lines) - 8)
         const shown = preview.lines.filter((line) => line.kind !== 'group').length
         expect(shown).toBeGreaterThan(0)
         expect(shown + preview.more).toBe(3)
@@ -195,8 +195,8 @@ describe('semantic zoom by on-screen size', () => {
     })
 
     it('never draws below 1x and passes on the rows the card already left out', () => {
-        expect(summaryPreviewLayout(layoutOf(lines), 0.5).scale).toBe(1)
-        expect(summaryPreviewLayout(layoutOf(lines.slice(0, 3), 4), 1).more).toBe(4)
+        expect(summaryPreviewLayout({ lines, more: 0 }, 0.5, roomFor(lines)).scale).toBe(1)
+        expect(summaryPreviewLayout({ lines: lines.slice(0, 3), more: 4 }, 1, 1000).more).toBe(4)
         expect(summaryPreviewLayout(null, 1)).toBeNull()
     })
 

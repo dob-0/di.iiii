@@ -148,8 +148,8 @@ function CardContentLines({ content, top }) {
 // so they stay LEGIBLE_SCREEN_PX on screen, as many as the box holds, then
 // "+ N more" (summaryPreviewLayout). It sits in the same box CardContentLines
 // would fill, so nothing moves.
-function CardSummaryLines({ content, top, zoom }) {
-    const preview = summaryPreviewLayout(content, LEGIBLE_SCREEN_PX / (CARD_BODY_FONT_PX * zoom))
+function CardSummaryLines({ content, room, top, zoom }) {
+    const preview = summaryPreviewLayout(content, LEGIBLE_SCREEN_PX / (CARD_BODY_FONT_PX * zoom), room)
     if (!preview) return null
     const { scale } = preview
     return (
@@ -2142,7 +2142,8 @@ export default function RawGraphSurface({
                                         picture, inside the height cardHeight already gave it. */}
                                     {tier === 'summary' && !isEditing && getNodeCardLines(node) ? (
                                         <CardSummaryLines
-                                            content={cardContentLayout(node)}
+                                            content={getNodeCardLines(node, { unlimited: true })}
+                                            room={cardHeight(node, portScopeNodes) - cardMinHeight(node, portScopeNodes)}
                                             zoom={zoom}
                                             top={cardPortRows(node, portScopeNodes) * PORT_ROW_HEIGHT
                                                 + (hasCardPicture(node.typeId) ? TOP_PICTURE_HEIGHT + 4 : 0)}
