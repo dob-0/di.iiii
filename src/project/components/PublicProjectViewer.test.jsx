@@ -32,6 +32,8 @@ vi.mock('../services/projectSyncService.js', () => ({
 vi.mock('../services/projectsApi.js', () => ({
     getProjectDocument: (...args) => getProjectDocumentMock(...args),
     listProjectOps: (...args) => listProjectOpsMock(...args),
+    // a code page keeping a value (components/codePageStoreBridge.js); these cases never write
+    submitProjectOps: vi.fn(async () => ({ newVersion: 1 })),
     buildProjectEventsUrl: (...args) => buildProjectEventsUrlMock(...args),
     // The viewer asks how many things are on show in this space, to decide
     // whether there is a rest of the space worth offering a way to. One room

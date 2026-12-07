@@ -93,6 +93,8 @@ const { registerTrackRoutes } = require('./routes/trackRoutes')
 const { registerShootRoutes } = require('./routes/shootRoutes')
 const { registerShowRoutes } = require('./routes/showRoutes')
 const { registerAppVisitorRoutes } = require('./routes/appVisitorRoutes')
+const { registerCreateRoutes, readCreateConfig } = require('./createRoutes')
+const { createCreateStore } = require('./createStore')
 const { createVisitorRecorder, createVisitorBouncer } = require('./appVisitors')
 const { createGuestBook } = require('./appVisitorStore')
 const openCallStore = require('./openCallStore')
@@ -2801,6 +2803,28 @@ registerFileRoutes(router, {
   upload,
   writeJson,
   upsertSpaceMeta
+})
+
+// di Create (/{space}/create, createRoutes.js): a member who may edit the space
+// makes things with open models on a rented GPU. Off (GET says so, POST 503)
+// until DI_CREATE_MODAL_URL/KEY/SECRET are set; the key never leaves this server.
+const createConfig = readCreateConfig(process.env)
+registerCreateRoutes(router, {
+  config: createConfig,
+  store: createCreateStore({ getDb, defaultMax: createConfig.dailyMax }),
+  requireAuth: () => config.requireAuth,
+  getAuthState: (req) => req.authState || getPublicAuthState(req),
+  hasRequiredAuthRole,
+  canAccessSpace,
+  normalizeSpaceId,
+  loadSpaceMeta,
+  ensureSpaceWritable,
+  getSpacePaths,
+  upsertSpaceMeta,
+  writeJson,
+  isValidAssetId,
+  maxAnswerBytes: config.maxUploadBytes,
+  log: logger
 })
 
 // Browser tabs on two machines that share a space (serverXR/src/machines):

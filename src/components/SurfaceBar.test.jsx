@@ -255,9 +255,14 @@ describe('SurfaceBar', () => {
             expect(links()).toEqual(['Spaces', 'Studio', 'Nodes', 'Projection', 'Tools', 'Light', 'Wiki'])
         })
 
-        it('outside a project every name stays, whatever it is handed', () => {
+        it('outside a project every name stays, whatever it is handed, and a space adds Create', () => {
             render(<SurfaceBar space="lab" here="studio" layers={at({})} />)
-            expect(links()).toEqual(['Spaces', 'Studio', 'Nodes', 'Tools', 'Light', 'Wiki'])
+            expect(links()).toEqual(['Spaces', 'Studio', 'Create', 'Nodes', 'Tools', 'Light', 'Wiki'])
+        })
+
+        it('Create opens the space\'s own create page', () => {
+            render(<SurfaceBar space="lab" here="studio" />)
+            expect(screen.getByRole('link', { name: 'Create' }).getAttribute('href')).toBe('/lab/create')
         })
 
         it('"All tools" brings every name back, and reaches a bar already on screen', () => {

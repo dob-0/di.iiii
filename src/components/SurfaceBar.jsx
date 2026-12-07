@@ -5,7 +5,7 @@ import { appNavigate } from '../utils/appNavigate.js'
 import { buildStudioHubPath, buildStudioProjectPath } from '../studio/utils/studioRouting.js'
 import { buildRawProjectPath, buildRawProjectsPath } from '../raw/utils/rawRouting.js'
 import { buildMapPath } from '../map/mapRouting.js'
-import { buildFilesPath } from '../utils/spaceRouting.js'
+import { buildCreatePath, buildFilesPath } from '../utils/spaceRouting.js'
 import { useAllTools } from '../studio/utils/jamMode.js'
 import SyncLight from '../sync/SyncLight.jsx'
 import { spaceWordFor } from '../utils/oneNamePerSpace.js'
@@ -39,6 +39,9 @@ import { readLastProjectOf, rememberProject } from './lastProject.js'
 const DESTINATIONS = [
     { key: 'spaces', label: 'Spaces', href: '/spaces' },
     { key: 'studio', label: 'Studio', href: '/studio' },
+    // `space: true` — at space level only (not inside a project, whose bar grows with what it holds):
+    // making with open models (src/create/)
+    { key: 'create', label: 'Create', space: true },
     { key: 'raw', label: 'Nodes', href: '/raw' },
     { key: 'map', label: 'Projection', project: true },
     // The space's files by kind, each with its editor (src/files/). Opt-in: only a
@@ -102,6 +105,7 @@ export const surfaceDestinations = ({ isLocalInstall = false, space = null, proj
     return DESTINATIONS
         .filter(d => !d.project || inProject)
         .filter(d => !d.files || (files && space))
+        .filter(d => !d.space || (space && !inProject) || d.key === here)
         // `layers` is null until the project has loaded (nothing hides before
         // that), and null under "All tools". The surface you stand on is never
         // taken off the bar, whatever the project holds.
@@ -112,6 +116,7 @@ export const surfaceDestinations = ({ isLocalInstall = false, space = null, proj
             }
             if (d.key === 'map') return { ...d, href: buildMapPath(space, project) }
             if (d.key === 'files') return { ...d, href: buildFilesPath(space) }
+            if (d.key === 'create') return { ...d, href: buildCreatePath(space) }
             if (!space || (d.key !== 'studio' && d.key !== 'raw')) return d
             // Inside a project, Studio and Nodes open THAT project. Inside a
             // space, they mean THIS space's — landing on the global hub instead

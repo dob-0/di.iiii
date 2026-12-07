@@ -7,6 +7,7 @@ const entries = {
   agents: require("./agents"),
   assets: require("./assets"),
   chat: require("./chat"),
+  create: require("./create"),
   integrations: require("./integrations"),
   laser: require("./laser"),
   ndi: require("./ndi"),

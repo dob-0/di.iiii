@@ -45,6 +45,8 @@ const APP_SEGMENTS = [
     // `/{space}/files` — the space's files by kind, with editors. Checked on all
     // three tiers before reserving (2026-12-06): nothing answers to the word.
     'files',
+    // `/{space}/create` — making with open models (src/create/).
+    'create',
     // `/{space}/perform/{project}` — the Perform line. Checked on all three
     // tiers before reserving (2026-09-24): nothing answers to the word.
     'perform',

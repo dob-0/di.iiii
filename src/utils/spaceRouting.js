@@ -30,6 +30,11 @@ export const SCAN_SEGMENT = 'scan'
 // (src/files/FilesSurface.jsx); `?file=<name>` opens one in its editor.
 export const APP_PAGE_FILES = 'files'
 export const FILES_SEGMENT = 'files'
+// `/{space}/create` — anyone signed in to the space makes pictures (later 3D,
+// video, voice) with open models on a rented GPU (src/create/CreateSurface.jsx).
+// Owner 2026-12-06: "di open tools and everyone can login and create".
+export const APP_PAGE_CREATE = 'create'
+export const CREATE_SEGMENT = 'create'
 export const APP_PAGE_PRIVACY = 'privacy'
 export const APP_PAGE_TERMS = 'terms'
 // The workshop — /tools (src/tools/ToolsRoom.jsx). The one address that leads to
@@ -115,6 +120,10 @@ export const RESERVED_APP_SEGMENTS = [
     // /serverXR/api/projects/files answer 404 on diiii.xyz, dev.diiii.xyz and
     // the local install; no local space has a project with the slug "files".
     FILES_SEGMENT,
+    // `/{space}/create` — making with open models (src/create/). Reserved for the
+    // same reason 'scan' is. Checked before reserving, 2026-12-07: /serverXR/api/spaces/create
+    // and /serverXR/api/projects/create answer 404 on diiii.xyz, dev.diiii.xyz and the local install.
+    CREATE_SEGMENT,
     // `/{space}/perform/{projectId}` — the Perform line (src/perform/). Reserved
     // for the same reason 'make' and 'scan' are. Checked before reserving,
     // 2026-09-24: /serverXR/api/spaces/perform and /serverXR/api/projects/perform
@@ -230,7 +239,7 @@ export const getPlatformRedirect = (locationLike = null) => {
     const first = segments[0].toLowerCase()
     // The space's own list of projects is a visitor's page: served here.
     if (first === SPACE_CONTENTS_SEGMENT) return null
-    if (isPreferencesPageSegment(first) || first === SCAN_SEGMENT || first === FILES_SEGMENT) return spacePath(segments)
+    if (isPreferencesPageSegment(first) || first === SCAN_SEGMENT || first === FILES_SEGMENT || first === CREATE_SEGMENT) return spacePath(segments)
     if (isReservedAppSegment(first)) return `${origin}/${segments.join('/')}${search}`
     if (segments.length >= 2 && isProjectToolSegment(segments[segments.length - 1])) return spacePath(segments)
     return null
@@ -347,6 +356,7 @@ export const isAiPageSegment = (value = '') => (value || '').trim().toLowerCase(
 export const isSpaceContentsSegment = (value = '') => (value || '').trim().toLowerCase() === SPACE_CONTENTS_SEGMENT
 export const isScanSegment = (value = '') => (value || '').trim().toLowerCase() === SCAN_SEGMENT
 export const isFilesSegment = (value = '') => (value || '').trim().toLowerCase() === FILES_SEGMENT
+export const isCreateSegment = (value = '') => (value || '').trim().toLowerCase() === CREATE_SEGMENT
 
 export const buildSpaceContentsPath = (spaceId) => {
     const prefix = getAppBasePrefix()
@@ -361,6 +371,14 @@ export const buildFilesPath = (spaceId, { file } = {}) => {
     if (!spaceId) return prefix ? `${prefix}/` : '/'
     const path = `${prefix}/${spaceId}/${FILES_SEGMENT}`.replace(/\/{2,}/g, '/')
     return file ? `${path}?file=${encodeURIComponent(file)}` : path
+}
+
+// `/{space}/create` — making with open models, always inside one space: what is
+// made is kept in that space's files.
+export const buildCreatePath = (spaceId) => {
+    const prefix = getAppBasePrefix()
+    if (!spaceId) return prefix ? `${prefix}/` : '/'
+    return `${prefix}/${spaceId}/${CREATE_SEGMENT}`.replace(/\/{2,}/g, '/')
 }
 
 // `/{space}/scan` — one shape and no default space. A scan is always of ONE
@@ -501,6 +519,12 @@ export const getAppLocationState = (locationLike = null) => {
             // rule below would otherwise read "scan" as the name of a project.
             // The first segment has to be a space and not a lane word, so
             // `/raw/scan` and `/studio/scan` are not somebody's place.
+            if (segments.length === 2 && !isReservedAppSegment(segment) && isCreateSegment(segments[1])) {
+                return {
+                    page: APP_PAGE_CREATE,
+                    spaceId: segment
+                }
+            }
             if (segments.length === 2 && !isReservedAppSegment(segment) && isScanSegment(segments[1])) {
                 return {
                     page: APP_PAGE_SCAN,
