@@ -138,6 +138,47 @@ export const readPackageTemp = ({
     return null
 }
 
+/**
+ * Is the light desk lighting a rig right now? An update restarts the server, and the desk goes
+ * dark for about 30 s, so a tick waits while it is (owner rule "do not disturb what he is using",
+ * 2026-11-24; topic 12, 2026-12-07). Pure over the desk's own GET /light/api/summary.
+ *
+ * Lit = light is going out (output on, not blacked out, master up, a layer, scene or chase on)
+ * AND a rig takes it (an Art-Net node answered a poll in the last minute, or an ENTTEC is open),
+ * OR the cue list is playing by itself (a show runs, rig or not). A desk that is only holding
+ * its last cue with nothing plugged in (it resumes that cue at every start) is not lit, or no
+ * update would ever install on a laptop that left a look up.
+ * Limit, said: an Art-Net node that never answers a poll is not seen; ArtPoll replies are the
+ * only rig signal the desk has (artnet.js nodeList, outputStatus.js header).
+ * Returns { lit: boolean, why: string }; an unreadable desk is { lit: false, why: 'light desk not read: …' }.
+ */
+export const deskLit = (summary) => {
+    if (!summary || typeof summary !== 'object') return { lit: false, why: '' }
+    const cues = summary.cues || {}
+    const cueName = cues.name ? ` (cue ${cues.name})` : ''
+    if (cues.running && cues.autoplay) return { lit: true, why: `the light desk is playing its cue list by itself${cueName}` }
+    const out = summary.output || {}
+    const lightOn = out.enabled !== false && !summary.blackout && Number(summary.master) > 0 &&
+        ((summary.layers || []).some((l) => l && l.on && Number(l.level) > 0) || Boolean(summary.activeScene) || Boolean(summary.chase?.enabled))
+    if (!lightOn) return { lit: false, why: '' }
+    const answering = Number(out.answering) || 0
+    const enttec = (out.bus?.routes || []).some((r) => r && r.driver === 'enttec' && r.status === 'ok')
+    if (!answering && !enttec) return { lit: false, why: '' }
+    const rig = [answering ? `${answering} Art-Net node${answering === 1 ? '' : 's'} answering` : '', enttec ? 'an ENTTEC open' : ''].filter(Boolean).join(', ')
+    return { lit: true, why: `the light desk is lighting the rig (${rig})${cueName}` }
+}
+
+/** The local desk's summary, or null (not running, no desk, or slow). Two seconds, loopback only. */
+export const readDeskSummary = async ({ port, fetchImpl = globalThis.fetch, timeoutMs = 2000 } = {}) => {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), timeoutMs)
+    try {
+        const response = await fetchImpl(`http://127.0.0.1:${port}/light/api/summary`, { signal: controller.signal })
+        if (!response.ok) return null
+        return await response.json()
+    } catch { return null } finally { clearTimeout(timer) }
+}
+
 /** One extra line in the autoupdate log (an allowed downgrade is written here, never silent). */
 export const logLine = async ({ home, outcome, detail, now = () => new Date() }) => {
     await fsp.mkdir(paths(home).logs, { recursive: true })
@@ -150,7 +191,7 @@ const line = (now, outcome, detail) => `${now.toISOString()} ${outcome}${detail 
  * One run of the job. Always appends exactly one line to the log and records
  * the same in state.json — a failure is a line that says why, never silence.
  *
- *   skipped-heat · up-to-date · pending · held (would step back) · updated · failed
+ *   skipped-heat · held-live (the light desk is lighting a rig) · up-to-date · pending · held (would step back) · updated · failed
  */
 export const runAutoUpdate = async ({
     home,
@@ -158,7 +199,8 @@ export const runAutoUpdate = async ({
     temp = () => readPackageTemp(),
     update = async () => ({ code: 1, output: 'no update runner' }),
     heatLimit = HEAT_LIMIT_C,
-    heatWaitMaxRuns = HEAT_WAIT_MAX_RUNS
+    heatWaitMaxRuns = HEAT_WAIT_MAX_RUNS,
+    desk = async () => null
 }) => {
     const p = paths(home)
     const at = now()
@@ -173,6 +215,18 @@ export const runAutoUpdate = async ({
     let hotNote = ''
 
     try {
+        const live = deskLit(await desk())
+        if (live.lit) {
+            // Never darken a room in use: wait, with no cap (a show can run for hours), and say so.
+            outcome = 'held-live'
+            hubDownRuns = savedHubDownRuns(state)
+            heatSkipRuns = savedHeatSkipRuns(state)
+            detail = `channel=${channel} ${live.why} — not updating now; it installs at the first tick after the desk goes dark or is blacked out`
+            await fsp.mkdir(p.logs, { recursive: true })
+            await fsp.appendFile(logFile(home), line(at, outcome, detail))
+            await writeState(home, { autoupdate: { ...(state.autoupdate || {}), lastCheck: at.toISOString(), lastOutcome: outcome, hubDownRuns, heatSkipRuns } })
+            return { outcome, detail, failed: false }
+        }
         const degrees = temp()
         const hot = degrees !== null && degrees > heatLimit
         const waited = savedHeatSkipRuns(state)

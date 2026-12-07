@@ -2181,3 +2181,10 @@ Guard: `serverXR/src/lighting/ui/studioPortUi.test.js` "a refresh never re-frame
 **Cause:** `ui/aimpanel.js` folded them by default on any window under 1200 px tall (#1372) — every laptop — and the only way back was the small Patch ▾ button in the Aim panel.
 **Fix:** they open by default; Patch ▾ still folds them, and a fold is still remembered per browser (`aimPatchHidden`).
 Guard: `serverXR/src/lighting/ui/studioPortUi.test.js` "Setup opens with the library and the patch list showing".
+
+### 2026-12-07 — A merged change did not reach the laptop for days, and two installs at once failed his window
+
+**Symptom:** five merged pull requests were missing from the laptop's di; a board fix merged at 13:41 UTC still showed its bug hours later. An install window that day failed with "another install is running" because another install had started 24 s earlier.
+**Cause:** `di autoupdate` was switched off for a show on 2026-11-26 (it had stepped back to a stale hub build) and never switched on again: nothing in the tick could tell a room in use, so off was the only safe setting. A hand `di update` failed at once on the update lock.
+**Fix:** the tick reads the desk's own `GET /light/api/summary` and holds (`held-live`, logged, no cap) while the desk lights a rig (`output.answering`, new: Art-Net nodes that answered a poll in the last minute, or an open ENTTEC) or plays its cue list by itself (`deskLit`, `scripts/di/autoupdate.mjs`); a held last cue with no rig answering does not hold it. A hand `di update` waits for the running one (`waitForUpdateLock`, `scripts/di/updateLock.mjs`) and says "joined" or "goes on".
+Guard: `scripts/di/autoupdateDesk.test.js`.

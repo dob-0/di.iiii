@@ -79,7 +79,7 @@ import { parseArgs } from './args.mjs'
 import { CHANNELS, DEFAULT_CHANNEL, devRelease, hubCommit, hubUrl, isChannel } from './channels.mjs'
 import * as autoupdate from './autoupdate.mjs'
 import { cachedOrder, decideDevUpdate, fileUpdateWarning, runningCommitOf } from './updateGuard.mjs'
-import { takeUpdateLock } from './updateLock.mjs'
+import { takeUpdateLock, waitForUpdateLock } from './updateLock.mjs'
 import { versionLabel } from './overlays.mjs'
 import { mcpArgs, moveToken, resolveTarget, askEnter, runLogin, runLogout, runWhoami } from './login.mjs'
 import { CMD, fail, say, style, ui, warn } from './ui.mjs'
@@ -1024,13 +1024,21 @@ const cmdUninstall = async (args) => {
 const cmdUpdate = async (args) => {
     const home = HOME()
     if (!requireInstalled(home)) return
-    const lock = await takeUpdateLock({ home })
+    // The timer never waits (its next tick comes in 5 minutes); a hand update queues behind the
+    // running one (one install queue, 2026-12-07) and says what happened, instead of failing.
+    const before = installedVersion(home)
+    const lock = args.flags.auto ? await takeUpdateLock({ home }) : await waitForUpdateLock({
+        home,
+        onWait: (holder) => say(`another install is running (pid ${holder?.pid ?? '?'} since ${holder?.at ?? '?'}) — waiting for it to finish, then this one goes on`)
+    })
     if (!lock.ok) {
         const text = `another install is running (pid ${lock.holder?.pid ?? '?'} since ${lock.holder?.at ?? '?'}; lock file ${lock.file})`
         if (args.flags.auto) say(`held: ${text} — trying again next tick`)
-        else { fail(`${text} — try again in a minute; if no install is running, remove that file`); process.exitCode = 1 }
+        else { fail(`${text} — still running after ${Math.round((lock.waitedMs || 0) / 60000)} min; nothing was changed by this one`); process.exitCode = 1 }
         return
     }
+    if (lock.waited && installedVersion(home) !== before) say(`joined: the install that was running moved ${before} to ${installedVersion(home)}; now checking for anything newer`)
+    else if (lock.waited) say('the other install is done; this one goes on')
     try { await cmdUpdateLocked(args, home) } finally { await lock.release() }
 }
 
@@ -1897,6 +1905,8 @@ const cmdAutoupdate = async (args) => {
         // The timer's job. One log line, always; exit 1 only when it failed (a hub that is down is `hub-down`, exit 0, for the first hour).
         const { outcome, detail, failed } = await autoupdate.runAutoUpdate({
             home,
+            // the light desk on this install: a tick waits while it lights a rig (autoupdate.mjs deskLit)
+            desk: () => autoupdate.readDeskSummary({ port: resolvePort(home) }),
             update: ({ channel }) => new Promise((resolve) => {
                 const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'update', '--channel', channel, '--auto'], { stdio: ['ignore', 'pipe', 'pipe'] })
                 let output = ''

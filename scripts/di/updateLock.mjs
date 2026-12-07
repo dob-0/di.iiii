@@ -95,3 +95,25 @@ export const takeUpdateLock = async ({ home, now = () => Date.now(), pid = proce
     }
     return { ok: false, holder: readHolder(file), file }
 }
+
+/**
+ * One install queue (2026-12-07, topic 12): a hand `di update` that finds another install running
+ * WAITS for it instead of failing in the owner's window (17:52 that day: his window failed 24 s
+ * after another chat's update began). Polls the lock until it is free and taken, or the wait ends.
+ * `onWait(holder)` is called once, so the window says plainly whom it waits for.
+ * `{ ok: true, release, waited, waitedMs }` or `{ ok: false, holder, file, waited, waitedMs }` after timeoutMs.
+ */
+export const waitForUpdateLock = async ({
+    home, timeoutMs = 20 * 60 * 1000, pollMs = 2000, onWait = () => {},
+    now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), take = takeUpdateLock
+}) => {
+    const start = now()
+    let told = false
+    for (;;) {
+        const lock = await take({ home, now })
+        if (lock.ok) return { ...lock, waited: told, waitedMs: now() - start }
+        if (!told) { onWait(lock.holder || null); told = true }
+        if (now() - start >= timeoutMs) return { ...lock, waited: told, waitedMs: now() - start }
+        await sleep(pollMs)
+    }
+}
