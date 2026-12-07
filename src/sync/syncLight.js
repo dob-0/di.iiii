@@ -65,7 +65,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
  * Every light has a `short` form too (round 7g of #1430): what the bar says when
  * the full words, or the place names beside them, would be cut (SyncLight.jsx
  * tries the full words first). It drops the machine's name, never what is
- * wrong: "1 NOT ANSWERING · 21 S", "2 FILES COMING". The full words stay in
+ * wrong: "1 MACHINE NOT ANSWERING · 21 S", "2 FILES COMING". The full words stay in
  * the light's tooltip and its panel.
  *
  * @typedef {{tone: 'ok'|'warn', text: string, short: string, state: string}} Light
@@ -130,10 +130,10 @@ const hostLight = (followers, now) => {
         .map((one) => ({ ...one, silentFor: quiet.get(one.machineId) }))
         .sort((a, b) => b.silentFor - a.silentFor)
     if (silent.length === 1) {
-        return { tone: 'warn', state: 'silent', text: `${displayName(silent[0].name)} NOT ANSWERING · ${formatSince(silent[0].silentFor)}`, short: `1 NOT ANSWERING · ${formatSince(silent[0].silentFor)}` }
+        return { tone: 'warn', state: 'silent', text: `${displayName(silent[0].name)} NOT ANSWERING · ${formatSince(silent[0].silentFor)}`, short: `1 MACHINE NOT ANSWERING · ${formatSince(silent[0].silentFor)}` }
     }
     if (silent.length > 1) {
-        return { tone: 'warn', state: 'silent', text: `${plural(silent.length, 'MACHINE', 'MACHINES')} NOT ANSWERING`, short: `${silent.length} NOT ANSWERING` }
+        return { tone: 'warn', state: 'silent', text: `${plural(silent.length, 'MACHINE', 'MACHINES')} NOT ANSWERING`, short: `${plural(silent.length, 'MACHINE', 'MACHINES')} NOT ANSWERING` }
     }
     const who = followers.length === 1 ? displayName(followers[0].name) : plural(followers.length, 'MACHINE', 'MACHINES')
     // LIVE first, then +: the machines linked to this one (followers), never

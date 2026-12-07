@@ -182,14 +182,14 @@ describe('the light gives way before the place names', () => {
         <nav className="sbar"><a className="sbar-where" href="/x">Install Check</a><a className="sbar-where" href="/y">Installation</a><SyncLight space="demo-space" /></nav>
     )
 
-    it('says 1 NOT ANSWERING · 21 S when the full words would cut a place name; the full words stay its title and name', () => {
+    it('says 1 MACHINE NOT ANSWERING · 21 S when the full words would cut a place name; the full words stay its title and name', () => {
         show(silentD())
         const undo = widths(false)
         try {
             bar()
             const chip = document.querySelector('.slight')
             expect(chip.className).toContain('slight--compact')
-            expect(chip.querySelector('.slight-text--short').textContent).toBe('1 NOT ANSWERING · 21 S')
+            expect(chip.querySelector('.slight-text--short').textContent).toBe('1 MACHINE NOT ANSWERING · 21 S')
             expect(chip.getAttribute('title')).toBe('MACHINE D NOT ANSWERING · 21 S')
             expect(chip.getAttribute('aria-label')).toBe('MACHINE D NOT ANSWERING · 21 S')
             for (const el of document.querySelectorAll('.sbar-where')) expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth)
