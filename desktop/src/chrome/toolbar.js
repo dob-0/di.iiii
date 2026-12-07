@@ -222,30 +222,68 @@ const showTabMenu = (tab, x, y) => {
 }
 
 // ---- the bar ----
+// A tab's parts, kept in place while they stay: lock, copy tag, title, close.
+// A node that is swapped between a person's press and release gets no click,
+// so a redraw never replaces a tab or its close button (N8696, N8716).
+const part = (node, cls, wanted, make, before) => {
+    let child = node.querySelector(`:scope > .${cls}`)
+    if (!wanted) { if (child) child.remove(); return null }
+    if (!child) {
+        child = make()
+        node.insertBefore(child, before === 'first' ? node.firstChild : before ? node.querySelector(`:scope > .${before}`) : null)
+    }
+    return child
+}
+
+const closeButton = (node) => {
+    const x = document.createElement('button')
+    x.className = 'x'
+    x.setAttribute('aria-label', 'Close tab')
+    x.title = 'Close tab'
+    x.appendChild(icon('i-close'))
+    // the press on × is the close's own: it does not open the tab first (which redrew the bar under the pointer)
+    x.addEventListener('mousedown', (event) => event.stopPropagation())
+    x.addEventListener('click', (event) => { event.stopPropagation(); if (!node.tab.locked) bar.send('closeTab', node.tab.id) })
+    return x
+}
+
+const fillTab = (node, tab) => {
+    node.tab = tab
+    node.className = `tab${tab.active ? ' on' : ''}${tab.live ? ' live' : ''}`
+    node.setAttribute('aria-selected', String(tab.active))
+    node.title = tab.hover
+    part(node, 'lk', tab.locked, () => icon('i-lock', 'lk'), 'first')
+    part(node, 'cp', tab.copy, () => text('cp', 'copy'), 't')
+    const title = part(node, 't', true, () => text('t', ''), 'x')
+    if (title.textContent !== tab.title) title.textContent = tab.title
+    // A locked live desk has no close on its tab.
+    part(node, 'x', !tab.locked, () => closeButton(node))
+    return node
+}
+
 const tabNode = (tab) => {
     const node = document.createElement('div')
-    node.className = `tab${tab.active ? ' on' : ''}${tab.live ? ' live' : ''}`
     node.setAttribute('role', 'tab')
-    node.setAttribute('aria-selected', String(tab.active))
     node.dataset.id = String(tab.id)
-    node.title = tab.hover
-    if (tab.locked) node.appendChild(icon('i-lock', 'lk'))
-    if (tab.copy) node.appendChild(text('cp', 'copy'))
-    node.appendChild(text('t', tab.title))
-    // A locked live desk has no close on its tab.
-    if (!tab.locked) {
-        const x = document.createElement('button')
-        x.className = 'x'
-        x.setAttribute('aria-label', 'Close tab')
-        x.title = 'Close tab'
-        x.appendChild(icon('i-close'))
-        x.addEventListener('click', (event) => { event.stopPropagation(); bar.send('closeTab', tab.id) })
-        node.appendChild(x)
+    node.addEventListener('mousedown', (event) => { if (event.button === 0) bar.send('activate', node.tab.id) })
+    node.addEventListener('auxclick', (event) => { if (event.button === 1 && !node.tab.locked) bar.send('closeTab', node.tab.id) })
+    node.addEventListener('contextmenu', (event) => { event.preventDefault(); showTabMenu(node.tab, event.clientX, event.clientY) })
+    return fillTab(node, tab)
+}
+
+// The strip follows the state by tab id: a tab that stays keeps its node.
+const drawTabs = (strip, more) => {
+    const have = new Map([...strip.querySelectorAll('.tab')].map((n) => [n.dataset.id, n]))
+    let at = strip.firstElementChild
+    for (const tab of state.tabs) {
+        const key = String(tab.id)
+        const node = have.get(key)
+        have.delete(key)
+        const next = node ? fillTab(node, tab) : tabNode(tab)
+        if (next !== at) strip.insertBefore(next, at && at.classList.contains('tab') ? at : more)
+        else at = at.nextElementSibling
     }
-    node.addEventListener('mousedown', (event) => { if (event.button === 0) bar.send('activate', tab.id) })
-    node.addEventListener('auxclick', (event) => { if (event.button === 1 && !tab.locked) bar.send('closeTab', tab.id) })
-    node.addEventListener('contextmenu', (event) => { event.preventDefault(); showTabMenu(tab, event.clientX, event.clientY) })
-    return node
+    for (const gone of have.values()) gone.remove()
 }
 
 // Rule 3: tabs that do not fit go into "N more"; the live tab and the open tab always stay.
@@ -321,9 +359,7 @@ const draw = () => {
     }
 
     const strip = $('tabs')
-    strip.querySelectorAll('.tab').forEach((node) => node.remove())
-    const more = $('more')
-    for (const tab of state.tabs) strip.insertBefore(tabNode(tab), more)
+    drawTabs(strip, $('more'))
 
     const open = state.open
     $('back').disabled = !(open && open.canBack)
