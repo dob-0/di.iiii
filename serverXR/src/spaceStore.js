@@ -8,6 +8,7 @@ const { getDb } = require('./db')
 const commonsStore = require('./commonsStore')
 const logger = require('./logger')
 const { isValidAssetId } = require('./assetHash')
+const { withTextCharset } = require('./assetCharset')
 const { serverActor } = require('./opActor')
 const {
   ensureProject,
@@ -1210,7 +1211,9 @@ function createSpaceStore({
     const size = stat.size
     const isHead = req?.method === 'HEAD'
 
-    res.setHeader('Content-Type', contentType || 'application/octet-stream')
+    // A UTF-8 text asset names its charset (./assetCharset.js), or a browser
+    // shows its letters as windows-1252 mojibake.
+    res.setHeader('Content-Type', withTextCharset(contentType, filePath) || 'application/octet-stream')
     applyAssetSafetyHeaders(res, contentType)
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
     // Advertised unconditionally — even a HEAD or a plain 200 response tells
