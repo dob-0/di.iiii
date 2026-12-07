@@ -22,7 +22,7 @@ import {
     cardSizeOf,
     cardWidth,
     hasCardPicture,
-    summarizeCardContent
+    summaryPreviewLayout
 } from '../utils/cardGeometry.js'
 import { isPictureType, pictureIdOf } from '../../project/tops/vjDeck.js'
 import TopThumbnail from './TopThumbnail.jsx'
@@ -81,7 +81,7 @@ const FRAME_MAX_ZOOM = 1.6
 // asserts this and must not be deleted.
 // Keyed to ON-SCREEN size (audit §3.7): a card's text is CARD_BODY_FONT_PX units
 // tall, so it is 11 screen px — the floor — at 11 / 13 of a zoom.
-const LOD_FULL = LEGIBLE_SCREEN_PX / CARD_BODY_FONT_PX  // below: the summary (title, group names, counts)
+const LOD_FULL = LEGIBLE_SCREEN_PX / CARD_BODY_FONT_PX  // below: the summary (title, rows one line each at 11px on screen)
 const LOD_SUMMARY = 0.5   // below: the title alone, counter-scaled to stay 11px
 const LOD_BLOCK = 0.18    // below: a solid block, no text at all
 // Stops the markup flickering when a pinch hovers exactly on a threshold.
@@ -145,20 +145,38 @@ function CardContentLines({ content, top }) {
     )
 }
 
-// The summary tier's body: group names with their row counts, never the rows.
-// It sits in the same box CardContentLines would fill, so nothing moves.
-function CardSummaryLines({ content, top }) {
+// The summary tier's body: the card's own rows, one line each, counter-scaled
+// so they stay LEGIBLE_SCREEN_PX on screen, as many as the box holds, then
+// "+ N more" (summaryPreviewLayout). It sits in the same box CardContentLines
+// would fill, so nothing moves.
+function CardSummaryLines({ content, top, zoom }) {
+    const preview = summaryPreviewLayout(content, LEGIBLE_SCREEN_PX / (CARD_BODY_FONT_PX * zoom))
+    if (!preview) return null
+    const { scale } = preview
     return (
         <ul className="raw-graph-node-content is-summary" style={{ top }}>
-            {summarizeCardContent(content.lines, content.more).map((line, i) => (
+            {preview.lines.map((line, i) => (
                 <li
                     key={i}
-                    className="raw-graph-node-content-line is-group"
-                    style={{ height: CARD_CONTENT_GROUP_HEIGHT, lineHeight: `${CARD_CONTENT_GROUP_HEIGHT}px` }}
+                    className={`raw-graph-node-content-line is-${line.kind}`}
+                    style={{
+                        height: line.height,
+                        lineHeight: `${line.height}px`,
+                        fontSize: `${(line.kind === 'group' ? 11 : CARD_BODY_FONT_PX) * scale}px`
+                    }}
+                    title={line.text}
                 >
-                    {line}
+                    {line.text}
                 </li>
             ))}
+            {preview.more > 0 ? (
+                <li
+                    className="raw-graph-node-content-line is-more"
+                    style={{ height: preview.moreHeight, lineHeight: `${preview.moreHeight}px`, fontSize: `${11 * scale}px` }}
+                >
+                    + {preview.more} more
+                </li>
+            ) : null}
         </ul>
     )
 }
@@ -2065,9 +2083,9 @@ export default function RawGraphSurface({
                                     {tier !== 'block' ? (
                                         <span
                                             className="raw-graph-node-label"
-                                            // Under the summary tier the title is all that is left, so it
-                                            // is counter-scaled to stay 11px on screen.
-                                            style={tier === 'header' ? { fontSize: `${Math.min(LEGIBLE_SCREEN_PX / zoom, 28)}px` } : undefined}
+                                            // Zoomed out, the title is counter-scaled to stay 11px on
+                                            // screen: alone in the header tier, over the rows in summary.
+                                            style={tier === 'header' || tier === 'summary' ? { fontSize: `${Math.min(LEGIBLE_SCREEN_PX / zoom, 28)}px` } : undefined}
                                         >{getNodeCardTitle(node)}</span>
                                     ) : null}
                                     {onOpenInStudio && node.typeId === 'geom.geo' && tier !== 'block' ? (
@@ -2126,6 +2144,7 @@ export default function RawGraphSurface({
                                     {tier === 'summary' && !isEditing && getNodeCardLines(node) ? (
                                         <CardSummaryLines
                                             content={cardContentLayout(node)}
+                                            zoom={zoom}
                                             top={cardPortRows(node, portScopeNodes) * PORT_ROW_HEIGHT
                                                 + (hasCardPicture(node.typeId) ? TOP_PICTURE_HEIGHT + 4 : 0)}
                                         />

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { render } from '@testing-library/react'
 import RawGraphSurface, { LOD_TIERS, lodTierForZoom } from './RawGraphSurface.jsx'
-import { CARD_BODY_FONT_PX, CARD_CONTENT_LINE_HEIGHT, CARD_WIDTH, summarizeCardContent } from '../utils/cardGeometry.js'
+import { CARD_BODY_FONT_PX, CARD_CONTENT_LINE_HEIGHT, CARD_WIDTH, summaryPreviewLayout } from '../utils/cardGeometry.js'
 import { createNode, getNodeType } from '../../project/nodeRegistry.js'
 
 // THE invariant behind semantic zoom.
@@ -165,23 +165,51 @@ describe('semantic zoom by on-screen size', () => {
         expect(CARD_CONTENT_LINE_HEIGHT).toBe(18)
     })
 
-    it('summarises a List as group names with counts, never its rows', () => {
-        const lines = [
-            { kind: 'group', text: 'Bar' }, { kind: 'row', text: 'ice' }, { kind: 'row', text: 'limes' },
-            { kind: 'group', text: 'Studio' }, { kind: 'row', text: 'cables' }
-        ]
-        expect(summarizeCardContent(lines)).toEqual(['Bar · 2', 'Studio · 1'])
-        expect(summarizeCardContent([{ kind: 'row', text: 'a' }, { kind: 'row', text: 'b' }])).toEqual(['2 rows'])
-        expect(summarizeCardContent([{ kind: 'line', text: 'a' }, { kind: 'line', text: 'b' }, { kind: 'line', text: 'c' }])).toEqual(['3 lines'])
+    // Owner 2026-12-07 N8725: zoomed out, every card showed only "HOLDS · 5"
+    // and no text. The summary now keeps the rows, one line each, legible.
+    const lines = [
+        { kind: 'group', text: 'Bar' }, { kind: 'row', text: 'ice' }, { kind: 'row', text: 'limes' },
+        { kind: 'group', text: 'Studio' }, { kind: 'row', text: 'cables' }
+    ]
+    const layoutOf = (rows, more = 0) => ({ lines: rows, more, height: rows.length * 22 + 8 })
+
+    it('keeps a List\'s rows in the summary, headings carrying their counts', () => {
+        const preview = summaryPreviewLayout(layoutOf(lines), 1)
+        expect(preview.lines.map((line) => line.text)).toEqual(['Bar · 2', 'ice', 'limes', 'Studio · 1', 'cables'])
+        expect(preview.more).toBe(0)
+        const text = summaryPreviewLayout(layoutOf([{ kind: 'line', text: 'a' }, { kind: 'line', text: 'b' }]), 1)
+        expect(text.lines.map((line) => line.text)).toEqual(['a', 'b'])
     })
 
-    it('draws the summary tier without the rows', () => {
+    it('draws the summary rows big enough to stay 11px on screen, and counts what did not fit', () => {
+        const zoom = 0.6
+        const scale = 11 / (CARD_BODY_FONT_PX * zoom)
+        const preview = summaryPreviewLayout(layoutOf(lines), scale)
+        expect(preview.scale * CARD_BODY_FONT_PX * zoom).toBeCloseTo(11)
+        const used = preview.lines.reduce((sum, line) => sum + line.height, 0) + preview.moreHeight
+        expect(used).toBeLessThanOrEqual(layoutOf(lines).height - 8)
+        const shown = preview.lines.filter((line) => line.kind !== 'group').length
+        expect(shown).toBeGreaterThan(0)
+        expect(shown + preview.more).toBe(3)
+        expect(preview.lines[preview.lines.length - 1].kind).not.toBe('group')
+    })
+
+    it('never draws below 1x and passes on the rows the card already left out', () => {
+        expect(summaryPreviewLayout(layoutOf(lines), 0.5).scale).toBe(1)
+        expect(summaryPreviewLayout(layoutOf(lines.slice(0, 3), 4), 1).more).toBe(4)
+        expect(summaryPreviewLayout(null, 1)).toBeNull()
+    })
+
+    it('draws the summary tier with the rows, counter-scaled', () => {
         const list = { ...createNode('view.list', { graphX: 0, graphY: 0, values: { groups: ['Bar'], items: [{ text: 'ice', group: 'Bar' }, { text: 'limes', group: 'Bar' }] } }), id: 'l1' }
         const full = render(<RawGraphSurface nodes={[list]} edges={[]} initialZoom={1} />)
         expect(full.container.querySelectorAll('.raw-graph-node-content-line.is-row').length).toBeGreaterThan(0)
         full.unmount()
         const summary = render(<RawGraphSurface nodes={[list]} edges={[]} initialZoom={0.65} />)
         expect(summary.container.querySelector('.raw-graph-node-content.is-summary')).toBeTruthy()
-        expect(summary.container.querySelectorAll('.raw-graph-node-content-line.is-row').length).toBe(0)
+        const rows = [...summary.container.querySelectorAll('.raw-graph-node-content.is-summary .raw-graph-node-content-line.is-row')]
+        expect(rows.length).toBeGreaterThan(0)
+        expect(rows[0].textContent).toBe('ice')
+        expect(parseFloat(rows[0].style.fontSize) * 0.65).toBeCloseTo(11, 0)
     })
 })

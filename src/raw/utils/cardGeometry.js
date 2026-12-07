@@ -115,25 +115,44 @@ export const cardContentLayout = (node) => {
     return { lines, more: content.more, moreHeight, height }
 }
 
-// The summary tier's lines: each group's name with its row count, or one line
-// for rows with no group and for a Text. Rows themselves are never drawn.
-export const summarizeCardContent = (lines = [], more = 0) => {
-    const out = []
-    let current = null
-    let loose = 0
-    for (const line of lines) {
-        if (line.kind === 'group') {
-            current = { name: line.text, count: 0 }
-            out.push(current)
-        } else if (current) {
-            current.count += 1
-        } else {
-            loose += 1
-        }
+// The summary tier (zoomed out below the legible floor, 11/13 down to 1/2):
+// the card's OWN lines, one line each and cut with an ellipsis, drawn `scale`
+// times larger in graph units so they stay LEGIBLE_SCREEN_PX on screen — as
+// many as the box the full tier reserved holds, then "+ N more" (N counts rows
+// and lines, never headings). A group heading carries its row count. It lives
+// inside the same box, so nothing moves (owner 2026-12-07 N8725: zoomed out,
+// the cards showed only their counts and no text).
+// `content` is cardContentLayout(node); scale below 1 is read as 1.
+export const summaryPreviewLayout = (content, scale = 1) => {
+    if (!content) return null
+    const s = Math.max(1, Number(scale) || 1)
+    const groupHeight = CARD_CONTENT_GROUP_HEIGHT * s
+    const lineHeight = CARD_CONTENT_LINE_HEIGHT * s
+    const counts = new Map()
+    let current = -1
+    content.lines.forEach((line, i) => {
+        if (line.kind === 'group') { current = i; counts.set(i, 0) } else if (current >= 0) counts.set(current, counts.get(current) + 1)
+    })
+    const all = content.lines.map((line, i) => (line.kind === 'group'
+        ? { kind: 'group', text: `${line.text} · ${counts.get(i)}`, height: groupHeight }
+        : { kind: line.kind, text: line.text, height: lineHeight }))
+    const room = Math.max(0, content.height - CARD_CONTENT_PAD)
+    const lines = []
+    let used = 0
+    for (let i = 0; i < all.length; i += 1) {
+        const last = i === all.length - 1
+        const reserve = last && !content.more ? 0 : groupHeight
+        if (used + all[i].height + reserve > room) break
+        lines.push(all[i])
+        used += all[i].height
     }
-    const summary = out.map((g) => `${g.name} · ${g.count}`)
-    if (loose + more > 0 && !out.length) summary.push(`${loose + more} ${lines.some((l) => l.kind === 'line') ? 'lines' : 'rows'}`)
-    return summary
+    // never end on a heading whose rows did not fit
+    while (lines.length && lines[lines.length - 1].kind === 'group' && lines.length < all.length) {
+        used -= lines.pop().height
+    }
+    const shownLines = lines.filter((line) => line.kind !== 'group').length
+    const more = content.more + all.filter((line) => line.kind !== 'group').length - shownLines
+    return { lines, more, moreHeight: more > 0 ? groupHeight : 0, scale: s }
 }
 
 // A resized card draws as many of its lines as the room it was given holds,

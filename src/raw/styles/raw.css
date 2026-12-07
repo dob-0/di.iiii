@@ -5627,6 +5627,16 @@
     padding-bottom: var(--di-space-1); /* = CARD_CONTENT_ROW_GAP (cardGeometry.js) */
 }
 .raw-graph-node-content-line.is-more { color: var(--di-text-muted) }
+/* Zoomed out (summary tier, N8725): each row is ONE line with an ellipsis,
+   drawn larger in graph units so it stays 11px on screen; the full row reads
+   on zoom-in or in its window. Height and size are set inline from
+   summaryPreviewLayout (cardGeometry.js). */
+.raw-graph-node-content.is-summary .raw-graph-node-content-line.is-row,
+.raw-graph-node-content.is-summary .raw-graph-node-content-line.is-line {
+    display: block;
+    white-space: nowrap;
+    padding-bottom: 0;
+}
 
 /* The Raw topbar overflowed a 390px phone BEFORE the room count was added:
    measured at 433px of content in a 390px bar, which pushed the ⋯ button clean
