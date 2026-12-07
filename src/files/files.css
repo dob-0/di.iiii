@@ -448,6 +448,6 @@ video.fe-media { width: 100%; }
 /* When the kinds fold into the select (window and phone): the search takes its own full row and the
    two selects share the next one half and half — no select left alone beside an empty band. */
 @media (max-width: 1180px) {
-    .fe-tools .fe-input { order: -1; flex: 1 1 100%; }
+    .fe-tools .fe-input { flex: 1 1 100%; } /* first in the markup too: seen order = Tab order */
     .fe-tools .fe-select { flex: 1 1 0; min-width: 0; }
 }

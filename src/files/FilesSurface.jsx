@@ -124,11 +124,11 @@ export default function FilesSurface({ spaceId, initialFiles = null }) {
                 </nav>
                 <section className="fe-col fe-col--list" aria-label="Files">
                     <div className="fe-tools">
+                        <input className="fe-input" type="search" placeholder="Find by name" aria-label="Find by name" value={query} onChange={(e) => setQuery(e.target.value)} />
                         <select className="fe-select fe-kind-select" aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)}>
                             <option value="all">All · {matching.length}</option>
                             {kindsShown.map((k) => <option key={k.key} value={k.key}>{k.label} · {counts[k.key] || 0}</option>)}
                         </select>
-                        <input className="fe-input" type="search" placeholder="Find by name" aria-label="Find by name" value={query} onChange={(e) => setQuery(e.target.value)} />
                         <select className="fe-select" aria-label="Order" value={sort} onChange={(e) => setSort(e.target.value)}>
                             {Object.entries(SORTS).map(([key, s]) => <option key={key} value={key}>{s.label}</option>)}
                         </select>

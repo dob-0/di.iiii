@@ -235,6 +235,11 @@ describe('FilesSurface — editors', () => {
         expect(within(history).getByText(/^Newest( ·|$)/)).toBeTruthy()
         // the editor keeps the text; a save on top is deliberate
         expect(within(grid).getByLabelText('Row 1, column 2').value).toBe('4')
+        // while an older version is viewed, Save on top waits like Save does
+        fireEvent.click(within(history).getAllByRole('button', { name: 'View' })[0])
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Save mine on top of theirs' }).disabled).toBe(true))
+        fireEvent.click(screen.getByRole('button', { name: 'Back to editing' }))
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Save mine on top of theirs' }).disabled).toBe(false))
         api.saveFileText.mockResolvedValueOnce({ saved: true, file: { name: 'counts.tsv', versions: [{ assetId: 'c1', savedAt: 9500, size: 41 }, { assetId: 'b9', savedAt: 9000, size: 44 }, { assetId: 'a2', savedAt: 2000, size: 40 }] } })
         fireEvent.click(screen.getByRole('button', { name: 'Save mine on top of theirs' }))
         // first it names the newest version (time, size) and asks once; nothing is written yet

@@ -232,7 +232,7 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
                 {statusLine.text ? <span className={`fe-status${statusLine.tone ? ` fe-status--${statusLine.tone}` : ''}`} role="status">{statusLine.text}</span> : null}
                 {/* Save first: on a phone the tools take the second row, Save first */}
                 <div className="fe-bar-tools">
-                    <button type="button" className={`fe-btn fe-btn--save${dirty ? ' fe-btn--live' : ''}`} onClick={() => save()} disabled={busy || readOnly || load.status !== 'ready' || Boolean(viewing)}>{busy ? 'Saving' : 'Save'}</button>
+                    <button type="button" className={`fe-btn fe-btn--save${dirty && !viewing ? ' fe-btn--live' : ''}`} onClick={() => save()} disabled={busy || readOnly || load.status !== 'ready' || Boolean(viewing)}>{busy ? 'Saving' : 'Save'}</button>
                     <button type="button" className="fe-btn" onClick={() => editorRef.current?.undo()} disabled={load.status !== 'ready' || readOnly || Boolean(viewing)}>Undo</button>
                     <button type="button" className="fe-btn" onClick={() => editorRef.current?.redo()} disabled={load.status !== 'ready' || readOnly || Boolean(viewing)}>Redo</button>
                     <button type="button" className="fe-btn" aria-pressed={historyOpen} onClick={() => setHistoryOpen((o) => !o)}>History · {versions.length}</button>
@@ -241,7 +241,7 @@ export default function FileEditor({ spaceId, file, onBack, onChanged }) {
             {message ? (
                 <div className="fe-message">
                     <p className={`fe-note${message.tone === 'danger' ? ' fe-note--danger' : ''}`} role="alert">{message.text}</p>
-                    {conflict?.assetId ? <button type="button" className="fe-btn" onClick={saveOnTop} disabled={busy}>Save mine on top of theirs</button> : null}
+                    {conflict?.assetId ? <button type="button" className="fe-btn" onClick={saveOnTop} disabled={busy || Boolean(viewing)}>Save mine on top of theirs</button> : null}
                 </div>
             ) : null}
             <div className={`fe-work${historyOpen ? ' fe-work--history' : ''}`}>
