@@ -264,6 +264,10 @@ export const runAutoUpdate = async ({
             } else if (/already the newest|up to date|nothing to update to/i.test(text)) {
                 outcome = 'up-to-date'
                 detail = `channel=${channel} ${text}`
+            } else if (/^held-live: /i.test(text)) {
+                // the desk lit up while the update staged (cli.mjs re-check before the stop): the same wait as above
+                outcome = 'held-live'
+                detail = `channel=${channel} ${text}`
             } else if (/^held: /i.test(text)) {
                 outcome = 'held'
                 detail = `channel=${channel} ${text}`

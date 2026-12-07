@@ -1027,10 +1027,11 @@ const cmdUpdate = async (args) => {
     // The timer never waits (its next tick comes in 5 minutes); a hand update queues behind the
     // running one (one install queue, 2026-12-07) and says what happened, instead of failing.
     const before = installedVersion(home)
+    let saidMinute = 0
     const lock = args.flags.auto ? await takeUpdateLock({ home }) : await waitForUpdateLock({
         home,
         onWait: (holder) => say(`another install is running (pid ${holder?.pid ?? '?'} since ${holder?.at ?? '?'}) — waiting for it to finish (at most 20 min), then this one goes on`),
-        onTick: (waitedMs) => { if (waitedMs > 0 && waitedMs % 60000 < 2000) say(`still waiting for the other install (${Math.round(waitedMs / 60000)} of 20 min)`) }
+        onTick: (waitedMs) => { const m = Math.floor(waitedMs / 60000); if (m > saidMinute) { saidMinute = m; say(`still waiting for the other install (${m} of 20 min)`) } }
     })
     if (!lock.ok) {
         const text = `another install is running (pid ${lock.holder?.pid ?? '?'} since ${lock.holder?.at ?? '?'}; lock file ${lock.file})`
@@ -1175,7 +1176,7 @@ const cmdUpdateLocked = async (args, home) => {
         const live = autoupdate.deskLit(await autoupdate.readDeskSummary({ port: resolvePort(home) }))
         if (live.lit) {
             await fsp.rm(staged.partialDir, { recursive: true, force: true }).catch(() => {})
-            say(`held: ${live.why} — it lit up while this update was staging; nothing has been changed, trying again next tick`)
+            say(`held-live: ${live.why} — it lit up while this update was staging; nothing has been changed, trying again next tick`)
             return
         }
     }

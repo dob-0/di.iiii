@@ -115,6 +115,12 @@ describe('the tick waits while the desk is lit', () => {
         await runAutoUpdate({ home, now: () => at, temp: () => 50, desk: async () => summary(), update: async () => ({ code: 0, output: 'v1 → v2' }) })
         expect(readState(home).autoupdate.liveHeldRuns ?? 0).toBe(0)
     })
+    it('the desk lit up while the update staged (held-live: from di update --auto): logged as held-live, not as a step-back hold', async () => {
+        const home = await makeHome({ channel: 'dev', version: 'v1' })
+        const out = await runAutoUpdate({ home, now: () => at, temp: () => 50, desk: async () => summary(),
+            update: async () => ({ code: 0, output: 'staging\nheld-live: the light desk is lighting the rig (1 Art-Net node answering) — it lit up while this update was staging' }) })
+        expect(out.outcome).toBe('held-live')
+    })
     it('dark: the update runs as before', async () => {
         const home = await makeHome({ channel: 'dev', version: 'v1' })
         const out = await runAutoUpdate({ home, now: () => at, temp: () => 50, desk: async () => summary(),
