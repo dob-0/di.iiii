@@ -46,12 +46,43 @@ test('screen share: denied for a foreign origin without asking for sources', asy
     assert.equal(asked, false)
 })
 
-test('screen share: the person picks among several, one source is granted directly, cancel and errors deny', async () => {
+test('screen share: always asked, even for one source; cancel and errors deny', async () => {
     assert.deepEqual(await display({ securityOrigin: 'https://diiii.xyz' }), { video: sources[1] })
-    assert.deepEqual(await display({ securityOrigin: 'https://diiii.xyz' }, { getSources: async () => [sources[0]], choose: async () => { throw new Error('must not ask') } }), { video: sources[0] })
+    // one screen: still a question, never shared without one (review r5)
+    let asked = 0
+    assert.deepEqual(await display({ securityOrigin: 'https://diiii.xyz' }, { getSources: async () => [sources[0]], choose: async (list) => { asked += 1; return list[0] } }), { video: sources[0] })
+    assert.equal(asked, 1, 'one source: asked once')
+    assert.equal(await display({ securityOrigin: 'https://diiii.xyz' }, { getSources: async () => [sources[0]], choose: async () => null }), null, 'one source, cancelled: nothing shared')
     assert.equal(await display({ securityOrigin: 'https://diiii.xyz' }, { choose: async () => null }), null)
     assert.equal(await display({ securityOrigin: 'https://diiii.xyz' }, { getSources: async () => { throw new Error('picker closed') } }), null)
     assert.equal(await display({ securityOrigin: 'https://diiii.xyz' }, { getSources: async () => [] }), null)
+})
+
+test('screen share: a show window or an unknown window is refused with no question; a normal window is asked, even with one screen', async () => {
+    const normal = { isShow: () => false }
+    const show = { isShow: () => true }
+    // the route (main.js routeShare uses it): fail closed
+    assert.equal(h.shareRoute({ from: normal }), 'ask', 'a normal di window: asked')
+    assert.equal(h.shareRoute({ from: show }), 'refuse', 'a show screen: refused')
+    assert.equal(h.shareRoute({ from: null }), 'refuse', 'the window that asked cannot be told: refused, like a show')
+    assert.equal(h.shareRoute({}), 'refuse')
+    assert.equal(h.shareRoute({ from: {} }), 'refuse', 'not a di window')
+    assert.equal(h.shareRoute({ from: { isShow: () => { throw new Error('gone') } } }), 'refuse', 'a window that throws: refused')
+    assert.equal(h.shareRoute({ plain: true, from: null }), 'ask', '--plain: its one window is asked')
+    // the handler: one screen, through both paths
+    const one = (route) => {
+        const seen = { sources: 0, asked: 0 }
+        return display({ securityOrigin: 'https://diiii.xyz' }, {
+            route,
+            getSources: async () => { seen.sources += 1; return [sources[0]] },
+            choose: async (list) => { seen.asked += 1; return list[0] }
+        }).then((result) => ({ result, ...seen }))
+    }
+    assert.deepEqual(await one(() => h.shareRoute({ from: null })), { result: null, sources: 0, asked: 0 }, 'unknown window, one screen: refused, no question, no sources read')
+    assert.deepEqual(await one(() => h.shareRoute({ from: show })), { result: null, sources: 0, asked: 0 }, 'show window, one screen: refused, no question')
+    assert.deepEqual(await one(() => h.shareRoute({ from: normal })), { result: { video: sources[0] }, sources: 1, asked: 1 }, 'normal window, one screen: asked first')
+    assert.deepEqual(await one(() => 'normal'), { result: null, sources: 0, asked: 0 }, 'any route but ask is refused')
+    assert.deepEqual(await one(() => { throw new Error('boom') }), { result: null, sources: 0, asked: 0 }, 'a route that throws is refused')
 })
 
 const fakeContents = () => {
@@ -238,6 +269,46 @@ test('media: two calls at once show one dialog; a throwing dialog is a no and is
     fs.rmSync(m.dir, { recursive: true, force: true })
 })
 
+test('media: a show page is refused with no question and nothing kept, even when its address is already allowed', async () => {
+    const m = mediaSetup()
+    // the address is allowed from a normal window first
+    assert.equal(await m.request({ requestingUrl: 'https://diiii.xyz/', mediaTypes: ['video', 'audio'] }), true)
+    assert.deepEqual(m.asked, ['https://diiii.xyz camera+microphone'])
+    const before = fs.readFileSync(m.file, 'utf8')
+    const showPage = { getURL: () => 'https://diiii.xyz/t/show' }
+    const why = []
+    const handlers = h.createPermissionHandlers(allowed, {
+        mediaStore: m.store,
+        askMedia: async () => { throw new Error('a show page is never asked') },
+        refuse: (contents, kind) => { why.push(kind); return contents === showPage }
+    })
+    const ask = (contents, types) => new Promise((resolve) => handlers.request(contents, 'media', resolve, { requestingUrl: 'https://diiii.xyz/t/show', mediaTypes: types }))
+    assert.equal(await ask(showPage, ['video']), false, 'camera refused for the show page')
+    assert.equal(await ask(showPage, ['audio']), false, 'microphone refused for the show page')
+    assert.equal(handlers.check(showPage, 'media', 'https://diiii.xyz', { securityOrigin: 'https://diiii.xyz', mediaType: 'video' }), false, 'the check is a no for the show page')
+    assert.equal(handlers.check({ getURL: () => 'https://diiii.xyz/' }, 'media', 'https://diiii.xyz', { securityOrigin: 'https://diiii.xyz', mediaType: 'video' }), true, 'a normal page keeps its yes')
+    assert.equal(fs.readFileSync(m.file, 'utf8'), before, 'nothing kept for the show page')
+    assert.deepEqual(why, ['request', 'request', 'check', 'check'])
+    // a refuse that throws refuses
+    const broken = h.createPermissionHandlers(allowed, { mediaStore: m.store, askMedia: async () => true, refuse: () => { throw new Error('gone') } })
+    assert.equal(await new Promise((resolve) => broken.request({ getURL: () => 'https://diiii.xyz/' }, 'media', resolve, { requestingUrl: 'https://diiii.xyz/', mediaTypes: ['video'] })), false)
+    assert.equal(broken.check(null, 'media', 'https://diiii.xyz', { securityOrigin: 'https://diiii.xyz', mediaType: 'video' }), false)
+    fs.rmSync(m.dir, { recursive: true, force: true })
+})
+
+test('media refusal (main.js refuseMedia): an unknown window and a show window are refused; a normal di window and --plain are asked', () => {
+    const win = (show) => ({ isShow: () => show })
+    assert.equal(h.mediaRefusedFor(null), true, 'not a di window (a pop-out, an output, unknown): refused, fails closed')
+    assert.equal(h.mediaRefusedFor(undefined), true, 'unknown')
+    assert.equal(h.mediaRefusedFor(win(true)), true, 'a show window: refused')
+    assert.equal(h.mediaRefusedFor(win(false)), false, 'a normal di window: asked')
+    assert.equal(h.mediaRefusedFor(null, { plain: true }), false, '--plain: one window, asked')
+    assert.equal(h.mediaRefusedFor(win(true), { plain: true }), false, '--plain has no show mode')
+    // main.js decides through this rule (not a copy of it)
+    const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf8')
+    assert.match(main, /const refuseMedia = \(contents, why\) => \{\s+const from = plain \? null : ofContents\(contents\)\s+if \(!mediaRefusedFor\(from, \{ plain \}\)\) return false/)
+})
+
 test('media: the check handler answers only from a stored yes; forgetting the answers makes it a no again', async () => {
     const m = mediaSetup({ microphone: false })
     const check = (type, origin = 'https://diiii.xyz') => m.handlers.check(null, 'media', origin, { securityOrigin: origin, mediaType: type, isMainFrame: true })
@@ -299,15 +370,27 @@ test('offline page: served through the app scheme (not file://), only its two fi
     for (const name of ['offline.html', 'offline.js']) assert.ok(fs.existsSync(path.join(__dirname, '../src', name)), name)
 })
 
-test('media dialog: the detail names the real menu place on each system', () => {
+test('media dialog: the detail names a place the person can see (drawn tab menu in the di window, File in --plain)', () => {
     const { mediaDialogDetail, buildMenuTemplate } = require('../src/menu')
     for (const isMac of [true, false]) {
+        // the di window has no menu row (review r3): the drawn tab menu
+        assert.equal(mediaDialogDetail(isMac, { drawn: true }), 'Your answer is remembered for this address. To be asked again: right-click a tab, then Forget camera & mic answers.', `drawn, isMac ${isMac}`)
+        assert.ok(!/File >|View >|Go >/.test(mediaDialogDetail(isMac, { drawn: true })))
         assert.equal(mediaDialogDetail(isMac), 'Your answer is remembered for this address. To be asked again: File > Forget camera and microphone answers.', `isMac ${isMac}`)
         const file = buildMenuTemplate({ isMac }).find((top) => top.label === 'File')
         assert.ok(file.submenu.some((item) => item.label === 'Forget camera and microphone answers'), `the item is in File, isMac ${isMac}`)
     }
     const src = fs.readFileSync(path.join(__dirname, '../src/main.js'), 'utf8')
-    assert.ok(src.includes('detail: mediaDialogDetail('), 'main.js uses it')
+    assert.ok(src.includes("detail: mediaDialogDetail(process.platform === 'darwin', { drawn: !plain })"), 'main.js uses it, drawn unless --plain')
+    // the drawn item exists: the toolbar's tab menu sends forgetMedia, the window clears the store
+    const bar = fs.readFileSync(path.join(__dirname, '../src/chrome/toolbar.js'), 'utf8')
+    assert.ok(bar.includes("label: 'Forget camera & mic answers'") && bar.includes("hover: 'Forget camera and microphone answers: each address asks again next time'") && bar.includes("bar.send('forgetMedia')"), 'toolbar.js: the drawn row')
+    assert.ok(fs.readFileSync(path.join(__dirname, '../src/diWindow.js'), 'utf8').includes("case 'forgetMedia': onForgetMedia()"), 'diWindow.js acts on it')
+    // no words anywhere a person reads point into the hidden menu row
+    for (const rel of ['../README.md', '../src/chrome/toolbar.js', '../src/chrome/toolbar.html', '../src/offline.html', '../src/offline.js']) {
+        const words = fs.readFileSync(path.join(__dirname, rel), 'utf8')
+        assert.ok(!/\b(File|View|Go|Edit|Window) > /.test(words), `${rel} names no hidden-menu path`)
+    }
 })
 
 test('offline page: brand tokens, display weight 700, no raw colours, no font fetch', () => {
