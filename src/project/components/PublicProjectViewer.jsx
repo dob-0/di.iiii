@@ -19,7 +19,8 @@ import {
     DEFAULT_PROJECT_SPACE_ID,
     buildProjectEventsUrl,
     getProjectDocument,
-    listProjectOps
+    listProjectOps,
+    submitProjectOps
 } from '../services/projectsApi.js'
 import { applyProjectOps, normalizeProjectDocument } from '../../shared/projectSchema.js'
 import { resolveOpeningView } from '../../shared/openingView.js'
@@ -33,7 +34,7 @@ import { bundleCodeFiles } from '../../utils/codeFilesBundle.js'
 import { overlayButtonStyle, overlayCardStyle, quietPreviewFallbackStyle } from './publicViewerStyles.js'
 import { consumeArriveWalking } from '../../components/arriveWalking.js'
 import { buildAppSpacePath, buildSpaceContentsPath } from '../../utils/spaceRouting.js'
-import { isEmbedRequest } from '../../utils/previewMode.js'
+import { isEmbedRequest, isFramedByOthers } from '../../utils/previewMode.js'
 import { hasRig } from '../../rigbuild/hasRigLamps.js'
 import RigVersionSwitch from '../../rigbuild/RigVersionSwitch.jsx'
 import SceneBar, { EditInStudio, barButtonStyle, studioHref } from '../../rigbuild/SceneBar.jsx'
@@ -49,6 +50,10 @@ import useOutputMode from '../viewport/useOutputMode.js'
 import { renderPlan } from '../../shared/renderPlan.js'
 import useRenderMode from '../viewport/useRenderMode.js'
 import { useGraphMakesRoom } from './graphRoom.js'
+import { pageAllow } from '../../utils/pageFramePermissions.js'
+import { createCodePageReadBridge } from '../../components/codePageReadBridge.js'
+import { createCodePageStoreBridge, createDirectStoreCommitter } from '../../components/codePageStoreBridge.js'
+import { createBridgeSecret, pageUsesBridgeSecret } from '../../components/codePageFrameSecret.js'
 
 // A code-mode published page is an <iframe srcDoc> and nothing else -- it never
 // mounts a canvas. Everything that touches three (both scene renderers, the XR
@@ -165,6 +170,13 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
     // the shared body and the visitor's own mark hidden behind it. A window
     // the host cannot see through is a box; only the viewer itself can open it.
     const [isEmbed] = useState(() => isEmbedRequest())
+    // Shown inside another site's frame without ?embed=1 (review of #1432, S3): a code page
+    // here keeps nothing. di's own frames (the hub's live card) are on our origin and may.
+    const [isFramed] = useState(() => isFramedByOthers())
+    // The secret the code page shows its bridges (components/codePageFrameSecret.js): one per mount.
+    const [bridgeSecret] = useState(() => createBridgeSecret())
+    // a page whose code uses the secret gets no secretless status reads (set below, once its code is known)
+    const readStrictRef = useRef(false)
     // The DOCUMENT, not just this component's own shell: html/body/#root carry
     // --di-black from base.css, which sat under a "transparent" viewer and left
     // an embedded page a black box when viewed on its own. Toggled rather than
@@ -380,11 +392,16 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
     const rawHtml = hasFiles ? bundleCodeFiles(presentationState.codeFiles) : (presentationState.codeHtml || '')
     // the shell's query belongs to the page it is showing — a published page
     // hands over to a sibling with ?param=…, and srcdoc would otherwise drop it
+    const readStrict = pageUsesBridgeSecret(rawHtml)
+    useEffect(() => {
+        readStrictRef.current = readStrict
+    }, [readStrict])
     const previewDocument = buildPresentationPreviewDocument(
         rawHtml,
         typeof window !== 'undefined' ? window.location.search : '',
         typeof window !== 'undefined' ? window.location.origin : '',
-        typeof window !== 'undefined' ? window.location.hash : ''
+        typeof window !== 'undefined' ? window.location.hash : '',
+        bridgeSecret
     )
     const xrDefaultMode = publishState.xrDefaultMode || 'none'
     const codeUrl = presentationState.codeSourceType === 'url' ? presentationState.codeUrl?.trim() : ''
@@ -436,6 +453,56 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
         if (consumeArriveWalking() && walkGateOpen) setNavMode('walk')
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [state.status, projectId])
+
+    // page -> host read-only status reads (allowlisted GETs), see components/codePageReadBridge.js
+    useEffect(() => {
+        if (!showCodeView) return undefined
+        const bridge = createCodePageReadBridge({
+            getFrameWindow: () => iframeRef.current?.contentWindow,
+            getSecret: () => bridgeSecret,
+            requireSecret: () => readStrictRef.current
+        })
+        window.addEventListener('message', bridge)
+        return () => window.removeEventListener('message', bridge)
+    }, [showCodeView, bridgeSecret])
+
+    // page -> host kept values, in the project document (components/codePageStoreBridge.js):
+    // ops to the project, so a reload, `di follow` and every machine see them. Only someone who
+    // may edit the project writes; a card thumbnail or an embedded page never does.
+    const storeCanWriteRef = useRef(() => false)
+    useEffect(() => {
+        storeCanWriteRef.current = () => {
+            if (isPreview || isEmbed) return { ok: false, reason: 'a preview or an embedded page keeps nothing' }
+            if (isFramed) return { ok: false, reason: 'a page shown inside another site keeps nothing' }
+            if (session.loading) return { ok: false, reason: 'still checking who is signed in' }
+            return canEdit ? true : { ok: false, reason: 'you may not edit this project' }
+        }
+    })
+    useEffect(() => {
+        if (!showCodeView || !projectId) return undefined
+        const bridge = createCodePageStoreBridge({
+            getFrameWindow: () => iframeRef.current?.contentWindow,
+            getSecret: () => bridgeSecret,
+            getDocument: () => documentRef.current,
+            canWrite: () => storeCanWriteRef.current(),
+            commit: createDirectStoreCommitter({
+                projectId,
+                getVersion: () => versionRef.current,
+                submit: submitProjectOps,
+                // shown at once — unless the stream already brought it (and maybe a later
+                // write to the same key from another machine, which must stay on top)
+                // versionRef is NOT advanced here (null): the stream's catch-up must still replay
+                // what came before this write. The next write may start from a stale version and
+                // cost one 409 round trip; that is the price, on purpose.
+                applyLocal: (ops, version) => {
+                    if (Number.isFinite(version) && versionRef.current >= version) return
+                    applyIncomingOps(ops, null)
+                }
+            })
+        })
+        window.addEventListener('message', bridge)
+        return () => window.removeEventListener('message', bridge)
+    }, [showCodeView, projectId, applyIncomingOps, bridgeSecret])
 
     useEffect(() => {
         if (!showCodeView) return undefined
@@ -742,7 +809,7 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                         src={codeUrl}
                         loading="lazy"
                         sandbox={presentationState.deviceAccess ? `${PAGE_SANDBOX} allow-same-origin` : PAGE_SANDBOX}
-                        allow="camera; microphone; fullscreen; xr-spatial-tracking; accelerometer; gyroscope; magnetometer"
+                        allow={pageAllow(presentationState.deviceAccess)}
                         referrerPolicy="strict-origin-when-cross-origin"
                         style={{
                             border: 0,
@@ -760,7 +827,7 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                         title={viewerTitle}
                         srcDoc={previewDocument}
                         sandbox={presentationState.deviceAccess ? `${PAGE_SANDBOX} allow-same-origin` : PAGE_SANDBOX}
-                        allow="camera; microphone; fullscreen; xr-spatial-tracking; accelerometer; gyroscope; magnetometer"
+                        allow={pageAllow(presentationState.deviceAccess)}
                         style={{
                             border: 0,
                             width: '100%',

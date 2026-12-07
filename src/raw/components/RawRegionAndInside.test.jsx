@@ -34,7 +34,7 @@ vi.mock('./RawGraphSurface.jsx', () => ({
                 </button>
             )}
             {/* A plain click on a card. Selection is the viewer's own now
-                (NOPA audit F4), so a test selects the way a person does
+                (Nodes audit F4), so a test selects the way a person does
                 rather than seeding it into the document. */}
             {props.nodes?.map((node) => (
                 <button key={`select-${node.id}`} type="button" onClick={() => props.onSelectNode?.(node.id)}>
@@ -156,7 +156,7 @@ afterEach(() => {
 // document (or this device) remembers those windows as open.
 describe('opening view: nothing covers the canvas on first load', () => {
     const remembered = { visible: true, x: 120, y: 164, width: 660, height: 560, zIndex: 7 }
-    const MOCT = [
+    const CLUB_NIGHT = [
         { id: 'night', typeId: 'view.text', label: 'The night', values: { content: 'Doors at ten.', frame: remembered } },
         { id: 'todo', typeId: 'view.list', label: 'To do', values: { title: 'To do', groups: ['This night'], items: [{ id: 't1', text: 'Sound check', group: 'This night' }], frame: remembered } },
         { id: 'contacts', typeId: 'view.list', label: 'Contacts', values: { title: 'Contacts', groups: ['People'], items: [{ id: 'c1', text: 'Venue', group: 'People' }], frame: remembered } },
@@ -165,7 +165,7 @@ describe('opening view: nothing covers the canvas on first load', () => {
     it('first load: no window, no column, no Help sheet over the canvas — at 1440 and 390', () => {
         for (const width of [1440, 390]) {
             setWidth(width)
-            seed(MOCT)
+            seed(CLUB_NIGHT)
             render(<RawEditor localStorageKey={KEY} />)
             expect(screen.getByTestId('mock-graph'), `${width}`).toBeTruthy()
             expect(graphMountProps.at(-1).nodes.map((n) => n.id).sort(), `${width}`).toEqual(['bar', 'contacts', 'night', 'todo'])

@@ -3,7 +3,7 @@
 The situation the owner named: a festival, power only, no internet, one laptop, and
 everything we built on hand — with the AI parts talking to the model on the box.
 
-This is the inventory. Eleven testers each took one surface of the `di` install on aylmo
+This is the inventory. Eleven testers each took one surface of the `di` install on main-desk
 (0.4.2-offline.6, built from `feat/offline-local-model`, data = the shared local tier of
 17 spaces) with **every request that would leave the machine refused** (headless
 Chromium, `page.route` abort). Every claim below was seen in a screenshot that was read,

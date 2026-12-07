@@ -57,14 +57,29 @@ export const createMachineLink = ({ spaceId, role = 'runner' }) => {
             // (serverXR machines/onThisMachine.js) — it must not act as it.
             if (answer?.machine) machine = { ...answer.machine, away: answer.away === true }
             setPeers(answer?.peers)
+            if (!stopped && othersLinked()) listen()
         } catch {
             // The server may be restarting, or older than this page. Try again
             // on the next beat; a page that cannot link still runs locally.
         }
     }
 
+    // The long poll holds one of the six connections a browser gives a site,
+    // for as long as the page lives. Two pages of one show (stage and tool),
+    // each with its event streams, filled all six and every click, save and
+    // clip then waited in a queue (measured 2026-11-10). Messages only ever
+    // come from ANOTHER machine, so the poll runs only while one is linked;
+    // the hello beat (5 s) notices one arriving, and its messages wait in this
+    // page's mailbox on the server until then.
+    const othersLinked = () => peers.some((peer) => peer?.peerId !== peerId && peer?.machineId && peer.machineId !== machine?.id)
+    let listening = false
     const listen = async () => {
-        while (!stopped) {
+        if (listening) return
+        listening = true
+        try { await poll() } finally { listening = false }
+    }
+    const poll = async () => {
+        while (!stopped && othersLinked()) {
             controller = new AbortController()
             try {
                 const answer = await apiFetch(`${base}/signal?peer=${encodeURIComponent(peerId)}&wait=${WAIT_SECONDS}`, { signal: controller.signal })
@@ -80,7 +95,7 @@ export const createMachineLink = ({ spaceId, role = 'runner' }) => {
 
     // A page that just opened on the other machine is not known here until its
     // server's next sync (every few seconds), and the answer to its first
-    // message is usually faster than that. Found 2026-09-14: asuz answered a
+    // message is usually faster than that. Found 2026-09-14: team-laptop answered a
     // new page's first request in 0.1s with its WebRTC offer, got "no such
     // peer", and the offer was never sent again — the picture stayed dark
     // forever while every later, smaller message arrived. So a 404 waits and
@@ -97,7 +112,7 @@ export const createMachineLink = ({ spaceId, role = 'runner' }) => {
         }
     }
 
-    hello().then(() => { if (!stopped) listen() })
+    hello()
     helloTimer = setInterval(hello, HELLO_EVERY_MS)
 
     return {
@@ -174,7 +189,7 @@ export const canCapture = (scope = globalThis) => (
  * The page on `machineId` to ask for pictures.
  *
  * Until 2026-10-02 this was simply that machine's newest runner page — and a
- * machine often has two: asuz's projector kiosk showed project `wall` while a
+ * machine often has two: team-laptop's projector kiosk showed project `wall` while a
  * viewer wanted project `test`'s Camera In, the kiosk was asked, and it had
  * nothing to send. So, among the machine's runners:
  *   - a page that says it runs `projectId` comes first; a page that says it
@@ -206,13 +221,15 @@ export const machinesIn = (peers, self, selfDevices = []) => {
     const byId = new Map()
     // An away page (its browser on another computer) is not that machine: no
     // "this machine" card, and away pages add no devices and count as no page.
-    if (self?.id && !self.away) byId.set(self.id, { id: self.id, name: self.name || 'this machine', self: true, scripts: self.scripts === true, devices: selfDevices, pages: 1 })
+    if (self?.id && !self.away) byId.set(self.id, { id: self.id, name: self.name || 'this machine', self: true, scripts: self.scripts === true, devices: [...selfDevices], pages: 1 })
     for (const peer of peers || []) {
         if (!peer.machineId || peer.away === true) continue
         const known = byId.get(peer.machineId)
         if (known) {
-            if (known.self) continue
-            known.pages += 1
+            // This machine's own card takes what its server read (screens by
+            // monitor name, capture cards, MIDI, USB, graphics — things.js) from
+            // this page's own echo; other pages of it are not counted as pages.
+            if (!known.self) known.pages += 1
             // Two pages on one machine may see different things (a camera
             // unplugged between them); the union is what the machine has.
             for (const device of peer.devices || []) {
@@ -222,5 +239,14 @@ export const machinesIn = (peers, self, selfDevices = []) => {
         }
         byId.set(peer.machineId, { id: peer.machineId, name: peer.machineName || peer.machineId.slice(0, 8), self: false, scripts: peer.scripts === true, devices: [...(peer.devices || [])], pages: 1 })
     }
+    // Once the machine itself named its screens, the page's "screen-0" (the
+    // one screen a browser may know) is the same screen twice.
+    for (const entry of byId.values()) {
+        if (entry.devices.some((d) => d.kind === 'screen' && !PAGE_SCREEN.test(d.id))) {
+            entry.devices = entry.devices.filter((d) => !(d.kind === 'screen' && PAGE_SCREEN.test(d.id)))
+        }
+    }
     return [...byId.values()]
 }
+
+const PAGE_SCREEN = /^screen-\d+$/

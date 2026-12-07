@@ -5,9 +5,9 @@
 // grep -q exits at the first match, and the snapshot is the FIRST member, so tar dies of SIGPIPE
 // writing the rest of the listing and the pipeline returns 141: "no .backup-snapshot.db", on an
 // archive that has one. Prod's 2026-09-24 archive (1,436 members, a 106,678-byte listing) failed
-// 3 of 3 on aylmo; on macOS it passed, which is why nobody saw it.
+// 3 of 3 on main-desk; on macOS it passed, which is why nobody saw it.
 //
-// A tiny archive hides it. Measured on aylmo (GNU tar 1.35, GNU grep 3.12), 300 runs each: a
+// A tiny archive hides it. Measured on main-desk (GNU tar 1.35, GNU grep 3.12), 300 runs each: a
 // 453-byte listing failed 0 times, 4 KB once, 17 KB 298 times, 33 KB and up every time. So the
 // fixture here lists ~250 KB, more than two 64 KiB pipe buffers: grep can have read at most the
 // first two when it quits, and tar still has listing left to write. The first test proves that

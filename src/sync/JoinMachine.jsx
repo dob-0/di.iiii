@@ -9,7 +9,7 @@ import { joinWithCode, previewJoin } from './syncApi.js'
  * `di follow` does (serverXR/src/follow/join.js). Two steps, so nothing is
  * spent before the person has seen what they are joining:
  *
- *   Find  → "found · ponyo · space MOXIR · 16 projects"   (the code is NOT spent)
+ *   Find  → "found · show-laptop · space SAMPLE SHOW · 16 projects"   (the code is NOT spent)
  *   Join  → copies the space here and keeps it in step    (the code is spent)
  *
  * A same-named space already here is somebody's work: it is only merged into

@@ -70,12 +70,12 @@ describe('SurfaceBar', () => {
     })
 
     it('keeps the space you are standing in — Studio and Nodes mean THIS space', () => {
-        render(<SurfaceBar space="dilijan" spaceLabel="Dilijan" here="studio" />)
-        expect(hrefFor('Studio')).toBe('/dilijan/studio')
-        expect(hrefFor('Nodes')).toBe('/dilijan/raw/projects')
+        render(<SurfaceBar space="camp" spaceLabel="Camp" here="studio" />)
+        expect(hrefFor('Studio')).toBe('/camp/studio')
+        expect(hrefFor('Nodes')).toBe('/camp/raw/projects')
         const where = document.querySelector('.sbar-where')
-        expect(where.textContent).toBe('Dilijan')
-        expect(where.getAttribute('href')).toBe('/dilijan')
+        expect(where.textContent).toBe('Camp')
+        expect(where.getAttribute('href')).toBe('/camp')
     })
 
     it('falls back to the space id when a space was never named', () => {
@@ -112,10 +112,10 @@ describe('SurfaceBar', () => {
         })
 
         it('says a named space\'s name and links to its address, whichever address was typed', () => {
-            for (const typed of ['dilijan', 'dilijan-camp']) {
-                const { unmount } = render(<SurfaceBar space={typed} spaceLabel="Dilijan As A Screen" spaceAddress="dilijan-camp" here="studio" />)
-                expect(barLeft()).toBe('di.iiii · Dilijan As A Screen')
-                expect(spaceWord().getAttribute('href')).toBe('/dilijan-camp')
+            for (const typed of ['camp', 'sample-camp']) {
+                const { unmount } = render(<SurfaceBar space={typed} spaceLabel="Sample Camp As A Screen" spaceAddress="sample-camp" here="studio" />)
+                expect(barLeft()).toBe('di.iiii · Sample Camp As A Screen')
+                expect(spaceWord().getAttribute('href')).toBe('/sample-camp')
                 // only the space link moved: the tools still open from the space as the surface was reached
                 expect(hrefFor('Studio')).toBe(`/${typed}/studio`)
                 unmount()
@@ -255,9 +255,14 @@ describe('SurfaceBar', () => {
             expect(links()).toEqual(['Spaces', 'Studio', 'Nodes', 'Projection', 'Tools', 'Light', 'Wiki'])
         })
 
-        it('outside a project every name stays, whatever it is handed', () => {
+        it('outside a project every name stays, whatever it is handed, and a space adds Create', () => {
             render(<SurfaceBar space="lab" here="studio" layers={at({})} />)
-            expect(links()).toEqual(['Spaces', 'Studio', 'Nodes', 'Tools', 'Light', 'Wiki'])
+            expect(links()).toEqual(['Spaces', 'Studio', 'Create', 'Nodes', 'Tools', 'Light', 'Wiki'])
+        })
+
+        it('Create opens the space\'s own create page', () => {
+            render(<SurfaceBar space="lab" here="studio" />)
+            expect(screen.getByRole('link', { name: 'Create' }).getAttribute('href')).toBe('/lab/create')
         })
 
         it('"All tools" brings every name back, and reaches a bar already on screen', () => {
@@ -345,6 +350,51 @@ describe('SurfaceBar on a narrow window', () => {
         it('lights More when the surface you stand on is behind it', () => {
             render(<SurfaceBar here="wiki" />)
             expect(screen.getByRole('button', { name: 'More' }).className).toContain('is-here')
+        })
+    })
+    describe('Nodes at space level opens the space\'s last project', () => {
+        const nodes = (args) => surfaceDestinations({ space: 'lab', ...args }).find(d => d.key === 'raw').href
+
+        it('opens it when the last project belongs to this space', () => {
+            expect(nodes({ lastProject: 'alpha' })).toBe('/lab/raw/projects/alpha')
+        })
+        it('goes to the list when nothing is remembered for this space (another space\'s memory is not passed in)', () => {
+            expect(nodes({ lastProject: null })).toBe('/lab/raw/projects')
+            expect(nodes({})).toBe('/lab/raw/projects')
+        })
+        it('goes to the list when the page knows the space\'s projects and the remembered one is gone', () => {
+            expect(nodes({ lastProject: 'alpha', knownProjects: ['beta'] })).toBe('/lab/raw/projects')
+            expect(nodes({ lastProject: 'alpha', knownProjects: [] })).toBe('/lab/raw/projects')
+        })
+        it('opens it when the page knows the projects and it is one of them, or does not know them yet', () => {
+            expect(nodes({ lastProject: 'alpha', knownProjects: ['alpha', 'beta'] })).toBe('/lab/raw/projects/alpha')
+            expect(nodes({ lastProject: 'alpha', knownProjects: null })).toBe('/lab/raw/projects/alpha')
+        })
+        it('stays on the list when you are on the Nodes surface itself', () => {
+            expect(nodes({ lastProject: 'alpha', here: 'raw' })).toBe('/lab/raw/projects')
+        })
+        it('does not change inside a project, and never changes Studio', () => {
+            expect(nodes({ project: 'p1', lastProject: 'alpha' })).toBe('/lab/raw/projects/p1')
+            expect(surfaceDestinations({ space: 'lab', lastProject: 'alpha' }).find(d => d.key === 'studio').href).toBe('/lab/studio')
+        })
+        it('reads this device\'s memory for the bar\'s own space, and for no other', () => {
+            window.localStorage.setItem('dii.lastProjectBySpace', JSON.stringify({ lab: 'alpha', other: 'zed' }))
+            try {
+                render(<SurfaceBar space="lab" />)
+                expect(hrefFor('Nodes')).toBe('/lab/raw/projects/alpha')
+                document.body.innerHTML = ''
+                render(<SurfaceBar space="fresh" />)
+                expect(hrefFor('Nodes')).toBe('/fresh/raw/projects')
+                document.body.innerHTML = ''
+                render(<SurfaceBar space="lab" knownProjects={['beta']} />)
+                expect(hrefFor('Nodes')).toBe('/lab/raw/projects')
+            } finally {
+                window.localStorage.removeItem('dii.lastProjectBySpace')
+            }
+        })
+        it('leaves Tools and Wiki as they were: they hold a project in the tab, so their Nodes opens it', () => {
+            render(<SurfaceBar here="wiki" space="lab" project="p1" />)
+            expect(hrefFor('Nodes')).toBe('/lab/raw/projects/p1')
         })
     })
 })

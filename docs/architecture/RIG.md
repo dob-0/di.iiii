@@ -29,7 +29,7 @@ the pieces each one needs are data in [`rig/cases.json`](rig/cases.json).
 
 | | runs di.iiii (a **member**) | **speaks** (keeps its own software) |
 |---|---|---|
-| examples | aylmo, the Mac, asuz, r-di (Pi) | di.jet (ROS), vizzz ESP32, projectors, TouchDesigner, Resolume, QLab |
+| examples | main-desk, the Mac, team-laptop, test-pi (Pi) | di.jet (ROS), vizzz ESP32, projectors, TouchDesigner, Resolume, QLab |
 | how it connects | joins the mesh itself; nothing to type | a **driver node** on any member speaks its protocol |
 | what is installed on it | di | nothing |
 | safety | blackout from anyone | stays on the device: robot arm switch, dead-man, firmware blackout |
@@ -39,8 +39,8 @@ the machine can carry. It can always be overridden.
 
 | part | runs | typical machine |
 |---|---|---|
-| **Studio** | everything: editor, Raw, 3D, server | aylmo, Mac |
-| **Stage** | server + a screen that draws only what is shown | asuz, an old laptop, a TV box |
+| **Studio** | everything: editor, Raw, 3D, server | main-desk, Mac |
+| **Stage** | server + a screen that draws only what is shown | team-laptop, an old laptop, a TV box |
 | **Hands** | server with no browser; its ports are nodes in the patch | Pi, VPS |
 
 **People are not machines.** Visitors join from a browser through a **door**
@@ -223,13 +223,13 @@ Checked by grep on `origin/dev` and the open branches that day.
 4. **Show mode.** Pre-flight, caller, lock, snapshot, blackout from anyone,
    handover, and a show-wide cue list with GO.
 5. **Parts and appliance.** Stage and Hands, draw-only-what-is-shown and redraw
-   only on new frames (measured on asuz: the picture network holds ~55% CPU),
+   only on new frames (measured on team-laptop: the picture network holds ~55% CPU),
    boot into the job, restart, and health from afar.
 6. **Drivers.** OSC made real, the robot merged, PJLink, and sound-reactive
    nodes in the patch.
 7. **Big groups and distance.** Lanes and turns, and a jam between two cities
    (never a show).
 
-Test machines are the owner's own: aylmo (Studio), asuz (Stage, Ivy Bridge,
-boots into a kiosk since 2026-09-16), r-di (Hands, Pi 3 B+, 0.9 GB), di.jet
+Test machines are the owner's own: main-desk (Studio), team-laptop (Stage, Ivy Bridge,
+boots into a kiosk since 2026-09-16), test-pi (Hands, Pi 3 B+, 0.9 GB), di.jet
 (speaks; Ubuntu 18.04 can't run Node 22), a phone, and the Mac.

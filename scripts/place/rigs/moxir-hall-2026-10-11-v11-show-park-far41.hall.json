@@ -1197,7 +1197,7 @@
           1000,
           1000
         ],
-        "photo": "024-file_69.jpg (the owner's 1c3956d1), Galaxy S24 ultra-wide, EXIF 13 mm-eq -> f 1498 px on 2992 px",
+        "photo": "024-file_69.jpg (the owner's 1c3956d1), phone ultra-wide, EXIF 13 mm-eq -> f 1498 px on 2992 px",
         "note": "REFIT 2026-09-28 (hall fix): OpenCV solvePnP (SQPnP then iterative LM) on 6 picked points \u2014 the nave lantern's near and far deck-opening corners (x \u00b16, y 13.7, z -7.25 / -45.75) and the far gate's top corners (x \u00b12.4, y 5.4, z -54.5) \u2014 with the EXIF intrinsics (f 1498 px, centred principal point, no distortion term). rms 37 px on 2992 (was ~90 px from the 5-point fixed-height fit). Height came out 1.0 m (VGGT 1.54): a low hand or the ultra-wide's uncorrected distortion; roll ~ -6 deg is not modelled by the renderer's camera. Script: session scratchpad hallfix/fit024.py. Still APPROXIMATE: good to ~1 m and ~2 deg."
       }
     },
@@ -5498,7 +5498,7 @@
           1000,
           1000
         ],
-        "photo": "024-file_69.jpg (the owner's 1c3956d1), Galaxy S24 ultra-wide, EXIF 13 mm-eq -> f 1498 px on 2992 px",
+        "photo": "024-file_69.jpg (the owner's 1c3956d1), phone ultra-wide, EXIF 13 mm-eq -> f 1498 px on 2992 px",
         "note": "REFIT 2026-09-28 (hall fix): OpenCV solvePnP (SQPnP then iterative LM) on 6 picked points \u2014 the nave lantern's near and far deck-opening corners (x \u00b16, y 13.7, z -7.25 / -45.75) and the far gate's top corners (x \u00b12.4, y 5.4, z -54.5) \u2014 with the EXIF intrinsics (f 1498 px, centred principal point, no distortion term). rms 37 px on 2992 (was ~90 px from the 5-point fixed-height fit). Height came out 1.0 m (VGGT 1.54): a low hand or the ultra-wide's uncorrected distortion; roll ~ -6 deg is not modelled by the renderer's camera. Script: session scratchpad hallfix/fit024.py. Still APPROXIMATE: good to ~1 m and ~2 deg."
       }
     }

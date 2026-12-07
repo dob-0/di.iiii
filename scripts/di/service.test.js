@@ -6,7 +6,7 @@
 //
 // systemctl is replaced by a fake that records what it was asked and keeps a
 // tiny unit state, so these run on any machine (and in CI) without touching a
-// real systemd. The real thing was proved on aylmo with a throwaway install —
+// real systemd. The real thing was proved on main-desk with a throwaway install —
 // see docs/ai/known-fixes.md.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { spawnSync } from 'node:child_process'
@@ -115,6 +115,13 @@ describe('the unit: systemd watches the server itself', () => {
         expect(text).toMatch(/^TimeoutStopSec=10$/m)
     })
 
+    it('wins the CPU under contention: CPUWeight=1000 in [Service], no IOWeight, no Nice', () => {
+        const service = text.slice(text.indexOf('[Service]'), text.indexOf('[Install]'))
+        expect(service).toMatch(/^CPUWeight=1000$/m)
+        expect(text).not.toMatch(/^IOWeight=/m)
+        expect(text).not.toMatch(/^Nice=/m)
+    })
+
     it('gives up on a server that cannot start, with the limit in [Unit] where systemd reads it', () => {
         const unitSection = text.slice(text.indexOf('[Unit]'), text.indexOf('[Service]'))
         expect(unitSection).toMatch(/^StartLimitIntervalSec=300$/m)
@@ -134,7 +141,7 @@ describe('the unit: systemd watches the server itself', () => {
 
     it('refuses unit names that are not one plain unit', () => {
         for (const bad of ['', 'a/b', 'di@x', 'di.service', '-x', 'x y']) expect(validUnitName(bad)).toBe(false)
-        for (const good of ['di-server', 'di-up-test', 'di_2.local']) expect(validUnitName(good)).toBe(true)
+        for (const good of ['studio-server', 'di-up-test', 'di_2.local']) expect(validUnitName(good)).toBe(true)
     })
 })
 
@@ -314,7 +321,7 @@ describe('`di update` swaps the version under the unit', () => {
 
     it('cmdUpdate still stops through the runner before the flip and starts after it', () => {
         const source = fs.readFileSync(path.join(HERE, 'cli.mjs'), 'utf8')
-        const body = source.slice(source.indexOf('const cmdUpdate = async'), source.indexOf('\n}\n', source.indexOf('const cmdUpdate = async')))
+        const body = source.slice(source.indexOf('const cmdUpdateLocked = async'), source.indexOf('\n}\n', source.indexOf('const cmdUpdateLocked = async')))
         const stopAt = body.indexOf('await runner.stop({ home })')
         const flipAt = body.indexOf('await activate(')
         const startAt = body.lastIndexOf('await cmdUp(')

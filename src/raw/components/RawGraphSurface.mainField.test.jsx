@@ -78,7 +78,9 @@ describe('in-card editing of the main field', () => {
 // The column takes width from the canvas: an untouched view re-fits to what is left.
 describe('re-fit when the settings column takes width', () => {
     it('re-fits an untouched view when the surface narrows, and again when it widens back', () => {
-        let size = { width: 1440, height: 800 }
+        // 2000 wide: the 1800-unit row fits at 100 %; minus the 320 px column it fits
+        // at ~91 %, still above the legible floor (11/13) every opening keeps (N8712).
+        let size = { width: 2000, height: 800 }
         const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => ({
             x: 0, y: 0, left: 0, top: 0, right: size.width, bottom: size.height, ...size, toJSON: () => ({})
         }))
@@ -92,11 +94,11 @@ describe('re-fit when the settings column takes width', () => {
             const { container } = render(<RawGraphSurface nodes={row} edges={[]} />)
             const wide = zoomOf(container)
             act(() => observers.forEach((o) => o.cb([])))
-            size = { width: 1440 - 320, height: 800 }
+            size = { width: 2000 - 320, height: 800 }
             act(() => observers.forEach((o) => o.cb([])))
             const narrow = zoomOf(container)
             expect(narrow).toBeLessThan(wide)
-            size = { width: 1440, height: 800 }
+            size = { width: 2000, height: 800 }
             act(() => observers.forEach((o) => o.cb([])))
             expect(zoomOf(container)).toBeGreaterThan(narrow)
         } finally {

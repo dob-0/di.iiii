@@ -8,6 +8,7 @@ const { getDb } = require('./db')
 const commonsStore = require('./commonsStore')
 const logger = require('./logger')
 const { isValidAssetId } = require('./assetHash')
+const { withTextCharset } = require('./assetCharset')
 const { serverActor } = require('./opActor')
 const {
   ensureProject,
@@ -68,6 +69,22 @@ const applyAssetSafetyHeaders = (res, mimeType) => {
   if (mime === 'image/svg+xml') {
     res.setHeader('Content-Disposition', 'attachment')
   }
+}
+
+// Project assets that are single-file HTML pages (a map "visual") are the one
+// document type served inline. The protection is the CSP `sandbox` directive
+// WITHOUT allow-same-origin: even opened directly in a tab the page gets an
+// opaque origin, so it cannot read this origin's cookies/storage or make
+// credentialed API calls. No default-src etc. — visuals load fonts, CDNs and
+// talk to local tools on loopback.
+const isHtmlAssetMime = (mimeType) =>
+  String(mimeType || '').toLowerCase().split(';')[0].trim() === 'text/html'
+const applyHtmlAssetHeaders = (res) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8')
+  res.setHeader('Content-Disposition', 'inline')
+  res.setHeader('Content-Security-Policy', 'sandbox allow-scripts allow-pointer-lock')
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('Referrer-Policy', 'no-referrer')
 }
 
 // Parses a `Range` header for a single byte range against a known file size.
@@ -1194,7 +1211,9 @@ function createSpaceStore({
     const size = stat.size
     const isHead = req?.method === 'HEAD'
 
-    res.setHeader('Content-Type', contentType || 'application/octet-stream')
+    // A UTF-8 text asset names its charset (./assetCharset.js), or a browser
+    // shows its letters as windows-1252 mojibake.
+    res.setHeader('Content-Type', withTextCharset(contentType, filePath) || 'application/octet-stream')
     applyAssetSafetyHeaders(res, contentType)
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
     // Advertised unconditionally — even a HEAD or a plain 200 response tells
@@ -1370,4 +1389,4 @@ function createSpaceStore({
   }
 }
 
-module.exports = { createSpaceStore, applyAssetSafetyHeaders, parseByteRange }
+module.exports = { createSpaceStore, applyAssetSafetyHeaders, applyHtmlAssetHeaders, isHtmlAssetMime, parseByteRange }

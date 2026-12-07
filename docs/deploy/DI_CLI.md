@@ -27,6 +27,7 @@ di status      what is running, where, whether the room can reach it, how big,
 di new NAME    start a new space
 di save SPACE  save it as one file you can carry anywhere
 di open FILE   open a file someone saved
+di open FILE --to URL   open it on another di.iiii with your login there (--as ID names it; --token - reads a token from stdin)
 di spaces      what is in this di.iiii
 
 di backup      write your whole di.iiii to one file
@@ -36,7 +37,7 @@ di autoupdate  on | off | status — keep it on its channel every 5 minutes (Lin
 di doctor      what this machine can and cannot do
 di keeper get  a small model on this machine — works with no internet
 di ndi get     video in and out over the network — OBS, Resolume, a projector
-di login       sign in once from the terminal — then di and Claude act as you
+di login       sign in once from the terminal — then di and Claude act as you (needs a di newer than 0.4.3)
 di whoami      who this terminal is signed in as · di logout ends it
 di help        the rest
 ```
@@ -354,7 +355,7 @@ What it does and does not change:
 
 Without it, `di up` starts the server detached and walks away: if the process
 dies — a crash, an out-of-memory kill, a `pkill -f` aimed at some other dev
-server (that killed the installed di on aylmo three times in September 2026) —
+server (that killed the installed di on main-desk three times in September 2026) —
 nothing notices and nothing starts it again. `di service install` hands the
 server to systemd:
 
@@ -374,10 +375,10 @@ di service remove             # undo exactly that; a running server comes back u
 - **The unit names `~/.di/current`, never a version.** `di update` stops the
   unit, flips `current`, starts it: the same unit runs the new build.
 - **`di up / down / status / logs / update` drive the unit** once it is
-  installed. `di logs` reads the journal (`journalctl --user -u di-server`).
+  installed. `di logs` reads the journal (`journalctl --user -u di-server.service`).
 - **The environment is the same one the detached start uses** (one
   `serverEnv()`), written to `~/.di/run/server.env` (0600). `--lan` and
-  `--guests` go to `$XDG_RUNTIME_DIR/di-server.start.env`: a crash-restart keeps
+  `--guests` go to `$XDG_RUNTIME_DIR/<unit>.start.env` (`<unit>` = the unit file's name without `.service`): a crash-restart keeps
   them, a reboot forgets them — `--lan` is still per start.
 - **A user unit runs while you are logged in**, like any login item. To have it
   from boot without a login: `loginctl enable-linger $USER`.
@@ -597,6 +598,11 @@ looked nothing like a real install — see below.
   `.zshenv` for zsh, `.bash_profile` before `.bashrc` on macOS.
 
 ## Signing in from the terminal
+
+`di login` needs a di newer than 0.4.3: the released 0.4.3 answers
+`no such command: login`, and no stable release has it yet. `di --version` shows
+which you have. On 0.4.3, everything above works without signing in; see
+`docs/ai/public/join.md`.
 
 `di login` signs this machine in once, so `di` and the agents started from it
 (`di mcp`, Claude) act as the person in their own spaces — no trip to the

@@ -1,0 +1,69 @@
+{
+  "key": "model3d",
+  "label": "3D",
+  "model": {
+    "id": "microsoft/TRELLIS.2-4B",
+    "revision": "af44b45f2e35a493886929c6d786e563ec68364d",
+    "licence": "mit (TRELLIS.2) + DINOv3 licence",
+    "use": "public and commercial use allowed",
+    "card_url": "https://huggingface.co/microsoft/TRELLIS.2-4B",
+    "checked": "2026-12-07",
+    "runtime": "reference code microsoft/TRELLIS.2@75fbf0183001ed9876c8dbb35de6b68552ee08bd (no native ComfyUI node)",
+    "files": [
+      "pipeline.json",
+      "ckpts/ss_flow_img_dit_1_3B_64_bf16.json",
+      "ckpts/ss_flow_img_dit_1_3B_64_bf16.safetensors",
+      "ckpts/shape_dec_next_dc_f16c32_fp16.json",
+      "ckpts/shape_dec_next_dc_f16c32_fp16.safetensors",
+      "ckpts/slat_flow_img2shape_dit_1_3B_512_bf16.json",
+      "ckpts/slat_flow_img2shape_dit_1_3B_512_bf16.safetensors",
+      "ckpts/slat_flow_img2shape_dit_1_3B_1024_bf16.json",
+      "ckpts/slat_flow_img2shape_dit_1_3B_1024_bf16.safetensors",
+      "ckpts/tex_dec_next_dc_f16c32_fp16.json",
+      "ckpts/tex_dec_next_dc_f16c32_fp16.safetensors",
+      "ckpts/slat_flow_imgshape2tex_dit_1_3B_512_bf16.json",
+      "ckpts/slat_flow_imgshape2tex_dit_1_3B_512_bf16.safetensors",
+      "ckpts/slat_flow_imgshape2tex_dit_1_3B_1024_bf16.json",
+      "ckpts/slat_flow_imgshape2tex_dit_1_3B_1024_bf16.safetensors"
+    ],
+    "parts": [
+      {
+        "id": "microsoft/TRELLIS-image-large",
+        "revision": "25e0d31ffbebe4b5a97464dd851910efc3002d96",
+        "licence": "mit",
+        "use": "sparse-structure decoder named in pipeline.json",
+        "card_url": "https://huggingface.co/microsoft/TRELLIS-image-large",
+        "files": [
+          "ckpts/ss_dec_conv3d_16l8_fp16.json",
+          "ckpts/ss_dec_conv3d_16l8_fp16.safetensors"
+        ]
+      },
+      {
+        "id": "facebook/dinov3-vitl16-pretrain-lvd1689m",
+        "revision": "ea8dc2863c51be0a264bab82070e3e8836b02d51",
+        "licence": "dinov3-license",
+        "use": "picture features named in pipeline.json; licence grants use incl. commercial, bars ITAR/military end uses; gated (manual): needs an approved HF token; its licence says \"You agree not to use, or permit others to use, DINO Materials for any activities subject to the International Traffic in Arms Regulations (ITAR) or end uses prohibited by Trade Controls\": the Create page terms must pass this on",
+        "card_url": "https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m",
+        "licence_url": "https://github.com/facebookresearch/dinov3/blob/6876159a11b4df116f30f667f8c9888617df0751/LICENSE.md"
+      },
+      {
+        "id": "ZhengPeng7/BiRefNet",
+        "revision": "e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4",
+        "licence": "mit",
+        "use": "background cut; replaces briaai/RMBG-2.0 named in pipeline.json (CC BY-NC 4.0 = refused)",
+        "card_url": "https://huggingface.co/ZhengPeng7/BiRefNet"
+      }
+    ],
+    "use_source": "public and commercial (card: \"This model is released under the MIT License.\"; repo LICENSE: MIT)"
+  },
+  "gpu": "L4",
+  "input": "picture",
+  "output": "model/gltf-binary",
+  "prompt": "none",
+  "options": {},
+  "endpoint": "di-create-model3d",
+  "timeout_s": 600,
+  "order": 6,
+  "group": "3D and video",
+  "rules": "Uses Meta's DINOv3 inside: not for military, weapons or ITAR-controlled use."
+}

@@ -11,6 +11,8 @@ import StudioProjectsPanel from './StudioProjectsPanel.jsx'
 import StudioQuickInsert from './StudioQuickInsert.jsx'
 import { useStudioPanelState, panelFromAddress } from '../hooks/useStudioPanelState.js'
 import useAuthSession from '../../hooks/useAuthSession.js'
+import { canEditSession } from '../../shared/visitorChrome.js'
+import { isSpaceInSessionScope } from '../../utils/sessionScope.js'
 import StudioCoachMarks from './StudioCoachMarks.jsx'
 import RigMirrorHint from './RigMirrorHint.jsx'
 import SurfaceBar, { layerReached } from '../../components/SurfaceBar.jsx'
@@ -45,6 +47,8 @@ import {
 } from './StudioShellPanels.jsx'
 import LoadingScreen from '../../components/LoadingScreen.jsx'
 import ViewEditSwitch from './ViewEditSwitch.jsx'
+import { PlayButton, PlayHost, usePlay } from '../../project/components/PlayButton.jsx'
+import { isPlaying } from '../../project/play/playingFlag.js'
 
 // Raycast a viewport double-click into the scene's ground plane (y=0) so a
 // quick-inserted entity lands where the cursor pointed, not at a fixed default.
@@ -103,6 +107,8 @@ const migratePanelIds = (ids) => (Array.isArray(ids) ? ids.map((id) => PANEL_ID_
 export default function StudioShell({
     walkBuild = null,
     document,
+    // the space this project is opened in, as StudioEditor resolves it (route first, then projectMeta)
+    spaceId = null,
     // What each layer of the project holds and which are open, from
     // src/project/useProjectLayers.js — null until the real document is here.
     layers = null,
@@ -198,6 +204,8 @@ export default function StudioShell({
     // The scene editor's two doors (ScenePicker): changes as ops through the Studio's own history, and the desk's GO on a scene.
     onSceneOps = null,
     onPlayScene = null,
+    // A code page's kept values (components/codePageStoreBridge.js), outside the undo history.
+    onPageStoreOps = null,
     // Nodes' things in the room, and which room Studio stands in — the whole
     // room, or the inside of a Geo (StudioEditor; null on the open jam).
     // geoSwitcher: { geos, currentGeoId, onOpenGeo, onNewGeo }
@@ -217,6 +225,8 @@ export default function StudioShell({
     const [viewportSelectTool, setViewportSelectTool] = useState(false)
     // Walk / Fly in the cluster (owner, 2026-10-13): the controller lives in the canvas, the buttons only ask it.
     const walkMode = useWalkMode()
+    // Play ▸ / Stop ■ (project/components/PlayButton.jsx): the walk over the editor, on a copy of the document. The editor stays mounted.
+    const play = usePlay()
     useEffect(() => {
         const toggle = () => setUiHidden((v) => !v)
         globalThis.document.addEventListener(UI_TOGGLE_EVENT, toggle)
@@ -331,7 +341,15 @@ export default function StudioShell({
         setSelectTicks((ticks) => ticks + 1)
         onSelectEntity?.(...args)
     }, [onSelectEntity])
-    const { type: authType } = useAuthSession()
+    const authSession = useAuthSession()
+    const { type: authType } = authSession
+    // Who may keep a code page's values (components/codePageStoreBridge.js): someone who may edit
+    // this project; the server's editor gate on the ops stays the final word.
+    const pageStoreAccess = authSession.loading
+        ? { ok: false, reason: 'still checking who is signed in' }
+        : canEditSession(authSession, spaceId || document?.projectMeta?.spaceId || 'main', isSpaceInSessionScope)
+            ? true
+            : { ok: false, reason: 'you may not edit this project' }
 
     // Minimal jam mode (see utils/jamMode.js): at the communal open-jam
     // project, strip the editor down to the common tools — unless this device
@@ -341,6 +359,7 @@ export default function StudioShell({
     const rigSpaceId = liveProjectState?.spaceId
     const rigProjectId = document?.projectMeta?.id
     const projectHasRig = useMemo(() => hasRig(document?.entities || []), [document?.entities])
+    const hasDeckNode = Boolean(document?.nodes?.some?.((node) => node?.typeId === 'vj.deck'))
     const rigHref = projectHasRig && rigSpaceId && rigProjectId ? rigEntryPath(rigSpaceId, rigProjectId, 'plot') : null
     const [jamAllTools, setJamAllTools] = useState(loadJamAllTools)
     const jamMinimal = isJam && !jamAllTools
@@ -500,6 +519,7 @@ export default function StudioShell({
 
     useEffect(() => {
         const handler = (e) => {
+            if (isPlaying()) return
             // A text field keeps every key (typing never fires a shortcut). A checkbox, radio, range or button is not typing: Esc still works there.
             const NON_TEXT = ['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'color', 'file']
             const inText = e.target.isContentEditable
@@ -742,6 +762,8 @@ export default function StudioShell({
         graphRoom,
         onSceneOps,
         onPlayScene,
+        onPageStoreOps,
+        pageStoreAccess,
     }
 
     // One source of truth for each window's content, shared by the desktop
@@ -886,7 +908,7 @@ export default function StudioShell({
                     a connection (a deck, a picture) or a wall. A bare project
                     opens bare (the layers decision, 2026-09-23); "All tools"
                     and a project still loading show it, as they show every name. */}
-                {!isJam && (allTools || !layers?.open || layers.open.connections || layers.open.wall) ? (
+                {!isJam && (allTools || !layers?.open || layers.open.connections || layers.open.wall || hasDeckNode) ? (
                     <DeskPerformSwitch current="desk" space={liveProjectState?.spaceId} project={document?.projectMeta?.id} from="studio" />
                 ) : null}
                 {/* Rig, when the project holds one (a typed lamp or a rental list): the
@@ -895,6 +917,7 @@ export default function StudioShell({
                 {!isJam && rigHref ? (
                     <a className="sbar-link studio-rig-link" href={rigHref} title="The rig of this project: equipment, build, plot, cards, patch sheet, crew link">Rig</a>
                 ) : null}
+                {!isJam && document?.projectMeta?.id ? <PlayButton onPlay={play.start} /> : null}
             </SurfaceBar>
 
             {!uiHidden && !isMobile && (
@@ -1063,7 +1086,7 @@ export default function StudioShell({
                         )}
                     </div>
                     {mobileSheet && (
-                        <div className="smb-sheet">
+                        <div className="smb-sheet" data-sheet={mobileSheet}>
                             <div className="smb-sheet-head">
                                 <span>{mobilePanels.find(([id]) => id === mobileSheet)?.[1]}</span>
                                 <button type="button" onClick={() => setMobileSheet(null)} aria-label="Close panel">×</button>
@@ -1103,6 +1126,8 @@ export default function StudioShell({
             )}
 
             {walkBuild ? walkBuild(uiHidden) : null}
+
+            <PlayHost playing={play.playing} document={document} onStop={play.stop} />
 
             {uiHidden && !walkMode && (
                 <button className="sfp-show-ui-btn" onClick={() => setUiHidden(false)} title="Show UI (H)">

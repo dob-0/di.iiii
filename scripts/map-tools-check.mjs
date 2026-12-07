@@ -45,7 +45,7 @@ console.log(`cue 2 (The work):  fade=${s.fade} opacities=${s.surfaces.map((x) =>
 await page.locator('.map-surface-row').nth(2).locator('.map-surface-name').click()
 await page.waitForTimeout(400)
 const before = (await state()).surfaces[2].corners[0]
-// Drag ԳՈՌ's top-left toward ԺԱՆԱ's top-left, which is at a known x.
+// Drag ԱՆՈՒՆ's top-left toward ԱՆՈՒՆ Բ's top-left, which is at a known x.
 const neighbourX = (await state()).surfaces[1].corners[0][0]
 const stage = await page.locator('.map-stage').boundingBox()
 const handle = await page.locator('.map-overlay-handle circle').first().boundingBox()

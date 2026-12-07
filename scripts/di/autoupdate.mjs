@@ -36,7 +36,28 @@ import { readState, writeState } from './state.mjs'
 // checksums.txt is a release download, not the 60/h GitHub API.
 export const EVERY_MINUTES = 5
 export const HEAT_LIMIT_C = 85
+// A machine that is ALWAYS hot (studio-laptop sits at 91-105 C, main-desk at 91 C on 11-24) skipped every tick and never followed dev
+// (owner 11-24: "why it not update the main-desk why it not synced"). After this many heat skips in a row (6 x 5 min = 30 min)
+// the update runs anyway: an update is one download and a swap, and a machine that never updates is the bigger harm.
+export const HEAT_WAIT_MAX_RUNS = 6
+export const savedHeatSkipRuns = (state) => {
+    const n = state?.autoupdate?.heatSkipRuns
+    return Number.isInteger(n) && n > 0 ? n : 0
+}
 export const UNIT = 'di-autoupdate'
+// The hub (dev.diiii.xyz / the release host) answering 5xx or not at all is the hub's state, not a fault of this install
+// (measured on main-desk: 132 "failed" ticks in 7 days, all 502/503/fetch failed, in two outages 11-03 and 11-09). It is logged as
+// `hub-down`, exit 0; after this many ticks in a row (12 x 5 min = 1 hour) it is a `failed` again, so a long outage stays loud.
+export const HUB_DOWN_LOUD_AFTER = 12
+export const isHubDown = (reason) =>
+    /could not read the hub's health \([^)]*: (?:429|5\d\d)[;)]/.test(reason) || /fetch failed|ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN/.test(reason)
+
+// The stored count is read back from a file anyone can edit: only a positive integer counts, anything else is 0
+// (a string would concatenate, NaN/an object never reach the limit, and the alert would stay silent for ever).
+export const savedHubDownRuns = (state) => {
+    const n = state?.autoupdate?.hubDownRuns
+    return Number.isInteger(n) && n > 0 ? n : 0
+}
 
 export const logFile = (home) => path.join(paths(home).logs, 'autoupdate.log')
 
@@ -45,7 +66,7 @@ export const unitDir = (env = process.env, homedir = os.homedir()) =>
 
 /** The service and the timer, as the text that lands on disk. */
 // The service runs under systemd's user PATH, where /usr/bin comes first: the
-// shim then picked the system's node (v26 on aylmo, no cap_net_bind_service),
+// shim then picked the system's node (v26 on main-desk, no cap_net_bind_service),
 // the restarted server could not bind 443 and di stayed down after every
 // update, silently (measured 2026-10-05: EACCES 127.0.0.1:443, then a pkexec
 // prompt nobody was there to answer). The node that ran `di autoupdate on` goes
@@ -94,7 +115,7 @@ export const parsePackageTemp = (text) => {
 
 /**
  * The CPU package temperature. `sensors` first (what the owner reads on
- * aylmo), then the kernel's x86_pkg_temp thermal zone. null = unreadable,
+ * main-desk), then the kernel's x86_pkg_temp thermal zone. null = unreadable,
  * and the caller says so rather than assuming it is cool.
  */
 export const readPackageTemp = ({
@@ -117,20 +138,27 @@ export const readPackageTemp = ({
     return null
 }
 
+/** One extra line in the autoupdate log (an allowed downgrade is written here, never silent). */
+export const logLine = async ({ home, outcome, detail, now = () => new Date() }) => {
+    await fsp.mkdir(paths(home).logs, { recursive: true })
+    await fsp.appendFile(logFile(home), line(now(), outcome, detail))
+}
+
 const line = (now, outcome, detail) => `${now.toISOString()} ${outcome}${detail ? ` ${detail}` : ''}\n`
 
 /**
  * One run of the job. Always appends exactly one line to the log and records
  * the same in state.json — a failure is a line that says why, never silence.
  *
- *   skipped-heat · up-to-date · pending · updated · failed
+ *   skipped-heat · up-to-date · pending · held (would step back) · updated · failed
  */
 export const runAutoUpdate = async ({
     home,
     now = () => new Date(),
     temp = () => readPackageTemp(),
     update = async () => ({ code: 1, output: 'no update runner' }),
-    heatLimit = HEAT_LIMIT_C
+    heatLimit = HEAT_LIMIT_C,
+    heatWaitMaxRuns = HEAT_WAIT_MAX_RUNS
 }) => {
     const p = paths(home)
     const at = now()
@@ -140,13 +168,21 @@ export const runAutoUpdate = async ({
     let detail = ''
     let error = null
     let updated = null
+    let hubDownRuns = 0
+    let heatSkipRuns = 0
+    let hotNote = ''
 
     try {
         const degrees = temp()
-        if (degrees !== null && degrees > heatLimit) {
+        const hot = degrees !== null && degrees > heatLimit
+        const waited = savedHeatSkipRuns(state)
+        if (hot && waited + 1 < heatWaitMaxRuns) {
+            heatSkipRuns = waited + 1
             outcome = 'skipped-heat'
-            detail = `cpu package ${degrees} C > ${heatLimit} C — not updating while hot`
+            hubDownRuns = savedHubDownRuns(state) // a run that did not talk to the hub says nothing about it: keep the count
+            detail = `cpu package ${degrees} C > ${heatLimit} C — not updating while hot (${heatSkipRuns} of ${heatWaitMaxRuns})`
         } else {
+            if (hot) hotNote = ` (cpu package ${degrees} C, hot for ${waited + 1} runs: updating anyway)`
             const before = state.version || null
             const result = await update({ channel })
             // eslint-disable-next-line no-control-regex -- strips the colour codes `fail()` wraps a reason in
@@ -159,8 +195,16 @@ export const runAutoUpdate = async ({
                 const reason = [text, ...lines.reverse()].find(l => !/^update failed, still on /.test(l))
                 error = reason || text || `di update exited ${result.code}`
                 detail = `channel=${channel} ${error}`
+                if (isHubDown(error)) {
+                    hubDownRuns = savedHubDownRuns(state) + 1
+                    if (hubDownRuns >= HUB_DOWN_LOUD_AFTER) detail = `channel=${channel} hub unreachable for ${hubDownRuns} runs: ${error}`
+                    else outcome = 'hub-down'
+                }
             } else if (/already the newest|up to date|nothing to update to/i.test(text)) {
                 outcome = 'up-to-date'
+                detail = `channel=${channel} ${text}`
+            } else if (/^held: /i.test(text)) {
+                outcome = 'held'
                 detail = `channel=${channel} ${text}`
             } else if (/no dev build|try again/i.test(text)) {
                 outcome = 'pending'
@@ -171,6 +215,7 @@ export const runAutoUpdate = async ({
                 detail = `channel=${channel} ${text}`
             }
             if (degrees === null) detail += ' (cpu temperature unreadable, heat guard not applied)'
+            detail += hotNote
         }
     } catch (caught) {
         outcome = 'failed'
@@ -184,11 +229,13 @@ export const runAutoUpdate = async ({
         autoupdate: {
             lastCheck: at.toISOString(),
             lastOutcome: outcome,
+            hubDownRuns,
+            heatSkipRuns,
             lastUpdate: updated ? updated.at : (state.autoupdate?.lastUpdate || null),
             lastError: error ? { at: at.toISOString(), message: error } : (state.autoupdate?.lastError || null)
         }
     })
-    return { outcome, detail }
+    return { outcome, detail, failed: outcome === 'failed' }
 }
 
 const systemctl = (args) => {
@@ -260,6 +307,7 @@ export const statusOf = ({ home, run = systemctl, dir = unitDir() }) => {
         channel: state.channel || 'stable',
         lastCheck: auto.lastCheck || null,
         lastOutcome: auto.lastOutcome || null,
+        hubDownRuns: savedHubDownRuns(state),
         lastUpdate: state.lastUpdate?.at ? `${state.lastUpdate.at} (${state.lastUpdate.from} -> ${state.lastUpdate.to}, ${state.lastUpdate.channel})` : (auto.lastUpdate || null),
         lastError: auto.lastError || null,
         log: logFile(home)
@@ -268,7 +316,7 @@ export const statusOf = ({ home, run = systemctl, dir = unitDir() }) => {
 
 export const statusLines = (s) => [
     `automatic updates  ${s.installed ? (s.active ? 'on' : 'installed, timer not active') : 'off'} · channel ${s.channel}`,
-    `  last check   ${s.lastCheck ? `${s.lastCheck} (${s.lastOutcome})` : 'never'}`,
+    `  last check   ${s.lastCheck ? `${s.lastCheck} (${s.lastOutcome}${s.hubDownRuns ? `, ${s.hubDownRuns} of ${HUB_DOWN_LOUD_AFTER} runs` : ''})` : 'never'}`,
     `  last update  ${s.lastUpdate || 'never'}`,
     `  last error   ${s.lastError ? `${s.lastError.at} ${s.lastError.message}` : 'none'}`,
     `  log          ${s.log}`

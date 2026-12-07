@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-// NOPA audit F5 (2026-10-02): the List window's scroll pane ran 24–32px past
+// Nodes audit F5 (2026-10-02): the List window's scroll pane ran 24–32px past
 // the window body, whose overflow is hidden, so the last row was cut off
 // however far you scrolled. Cause: `.raw-window-stack` is `height: 100%` with
 // padding, and this sheet sets box-sizing per rule — content-box made the pane

@@ -20,6 +20,16 @@ export function useWebglContextGuard() {
         const canvas = gl?.domElement
         if (!canvas?.addEventListener) return
         canvas.addEventListener('webglcontextlost', () => {
+            // A canvas React has already removed (a key remount, an unmount)
+            // loses its context on purpose: react-three-fiber calls
+            // forceContextLoss() 500 ms after unmount. That is not the live
+            // view losing the GPU, so it must not raise the overlay. Before
+            // this check one resize across SpaceConstellation's aspect bucket
+            // (its Canvas is keyed by aspect) left the map behind this overlay
+            // for good: the auto-remount itself dropped the next canvas, so the
+            // second, "repeated" loss waited for the button (measured
+            // 2026-12-05 in the di desktop app and in plain Chromium).
+            if (!canvas.isConnected) return
             setContextLost(true)
             // One automatic remount per mount; repeated losses (GPU under
             // real pressure) would otherwise remount-loop, so they wait for

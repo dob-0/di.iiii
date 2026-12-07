@@ -87,7 +87,7 @@ export const setTxt = (d, ctx, value) => signedCall(d, { ...ctx, method: 'PUT', 
 export const deleteTxt = (d, ctx) => signedCall(d, { ...ctx, method: 'DELETE', path: `/v1/labels/${ctx.label}/txt`, payload: { name: '_acme-challenge' } })
 
 // ── claim ───────────────────────────────────────────────────────────────────────────────────────────────────────
-/** `Taron Aylmo` → `taron-aylmo`: a handle for a DNS label (Certificate Transparency publishes it, so a handle, never a full name). */
+/** `Ana Example` → `ana-example`: a handle for a DNS label (Certificate Transparency publishes it, so a handle, never a full name). */
 export const handleOf = (user) => String(user?.name || user?.id || '')
     .normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 20)
 

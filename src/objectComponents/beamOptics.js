@@ -159,7 +159,7 @@ const part = (qx, qy, R, p) => beamProfileAt(Math.hypot(qx, qy) / Math.max(R, 1e
  * The parts of a split beam drawn at a point: the nearest two of the prism's ring, and
  * round each the honeycomb's centre and nearest three — eight candidates, a flat loop
  * (a GPU compiler unrolls nested loops into a program too large to build: ANGLE's
- * Direct3D back end lost the context on ponyo when this was nested). The gobo is cut
+ * Direct3D back end lost the context on show-laptop when this was nested). The gobo is cut
  * once, on the nearest part. Where the parts still overlap (near the lens) the beam is
  * drawn as one wider beam carrying the same light (MERGE_FROM … MERGE_TO beam radii).
  */

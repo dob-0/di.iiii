@@ -37,9 +37,9 @@ const PENDING = { status: 400, body: { error: 'authorization_pending' } }
 const DENIED = { status: 400, body: { error: 'access_denied' } }
 const EXPIRED = { status: 400, body: { error: 'expired_token' } }
 const SLOW = (interval) => ({ status: 400, body: { error: 'slow_down', ...(interval ? { interval } : {}) } })
-const approved = (extra = {}) => ({ status: 200, body: { token: TOKEN, expiresAt: 1799999999999, user: { id: 'u1', name: 'Taron' }, ...extra } })
+const approved = (extra = {}) => ({ status: 200, body: { token: TOKEN, expiresAt: 1799999999999, user: { id: 'u1', name: 'Sample User D' }, ...extra } })
 const T0 = 1_800_000_000_000
-const WHOAMI = { user: { id: 'u1', name: 'Taron' }, token: { id: 'abcd', label: 'taron-laptop (di 0.4.17)', expiresAt: Date.UTC(2027, 0, 5, 10) } }
+const WHOAMI = { user: { id: 'u1', name: 'Sample User D' }, token: { id: 'abcd', label: 'sample-user-d-laptop (di 0.4.17)', expiresAt: Date.UTC(2027, 0, 5, 10) } }
 
 let server
 let ORIGIN
@@ -109,7 +109,7 @@ const mode = (target) => fs.statSync(target).mode & 0o777
 const rewrite = (url) => String(url).replace(/^(https:\/\/(dev\.diiii\.xyz|diiii\.xyz|di-studio\.xyz)|http:\/\/localhost:4000)/, ORIGIN)
 
 /** One command, in process: real HTTP to the stub, everything else fake. */
-const run = async (command, argv, { env = { DISPLAY: ':0' }, platform = 'linux', fetchImpl = null, signal = null, onSleep = null, hostname = 'taron-laptop', version = '0.4.17' } = {}) => {
+const run = async (command, argv, { env = { DISPLAY: ':0' }, platform = 'linux', fetchImpl = null, signal = null, onSleep = null, hostname = 'sample-user-d-laptop', version = '0.4.17', extraDeps = {} } = {}) => {
     const out = []
     const err = []
     const sleeps = []
@@ -124,7 +124,7 @@ const run = async (command, argv, { env = { DISPLAY: ':0' }, platform = 'linux',
         fail: (text) => { err.push(String(text)) },
         warn: (text) => { err.push(String(text)) },
         open: (url) => { opened.push(url) },
-        home, env, hostname, version, platform, signal
+        home, env, hostname, version, platform, signal, ...extraDeps
     }
     const code = await command(parseArgs(argv), deps)
     const outText = out.join('\n')
@@ -135,7 +135,7 @@ const run = async (command, argv, { env = { DISPLAY: ':0' }, platform = 'linux',
 const login = (extra = [], options) => run(cmdLogin, ['login', '--to', ORIGIN, ...extra], options)
 
 const storeStub = (token = 'dii_cli_old0000000000.old', key = ORIGIN) => writeLogin({
-    home, key, entry: { token, base: `${ORIGIN}/serverXR`, site: ORIGIN, user: { id: 'u1', name: 'Taron' }, expiresAt: 1, savedAt: '2026-10-01T00:00:00.000Z' }
+    home, key, entry: { token, base: `${ORIGIN}/serverXR`, site: ORIGIN, user: { id: 'u1', name: 'Sample User D' }, expiresAt: 1, savedAt: '2026-10-01T00:00:00.000Z' }
 })
 
 describe('di login — the flow', () => {
@@ -155,11 +155,11 @@ describe('di login — the flow', () => {
             token: TOKEN,
             base: `${ORIGIN}/serverXR`,
             site: ORIGIN,
-            user: { id: 'u1', name: 'Taron' },
+            user: { id: 'u1', name: 'Sample User D' },
             expiresAt: 1799999999999,
             savedAt: new Date(T0 + 15_000).toISOString()
         })
-        expect(r.out).toContain(`signed in as Taron on ${HOST}`)
+        expect(r.out).toContain(`signed in as Sample User D on ${HOST}`)
         // the one line on what a terminal login does not do
         expect(r.out).toMatch(/cannot publish or delete a space, or change who owns or edits one/)
         expect(r.all).not.toContain(SECRET)
@@ -345,13 +345,36 @@ describe('di login — the flow', () => {
     })
 })
 
+describe('di login — offers to connect', () => {
+    it('one Enter runs connect against the same host; "no" and --no-connect never do; no terminal never asks', async () => {
+        const calls = []
+        const extraDeps = (answer) => ({ confirm: async () => answer, offerConnect: async (a) => { calls.push(a); return 0 } })
+        S.polls = [approved()]
+        const yes = await login(['--no-open'], { extraDeps: extraDeps(true) })
+        expect(yes.code).toBe(0)
+        expect(yes.out).toContain('di connect')
+        expect(calls).toHaveLength(1)
+        expect(calls[0].flags.from).toBe(ORIGIN)
+        expect(JSON.stringify(calls)).not.toContain(TOKEN)
+
+        calls.length = 0
+        S.polls = [approved()]
+        await login(['--no-open'], { extraDeps: extraDeps(false) })
+        S.polls = [approved()]
+        await login(['--no-open', '--no-connect'], { extraDeps: extraDeps(true) })
+        S.polls = [approved()]
+        await login(['--no-open'])
+        expect(calls).toEqual([])
+    })
+})
+
 describe('di login — who it signs in as, and what it keeps', () => {
     it('already signed in (the stored login answers 200): says who, exits 0, changes nothing; --force signs in again', async () => {
         storeStub(TOKEN)
         const before = fs.readFileSync(credentialsFile(home), 'utf8')
         const r = await login(['--no-open'])
         expect(r.code).toBe(0)
-        expect(r.out).toContain(`already signed in to ${HOST} as Taron`)
+        expect(r.out).toContain(`already signed in to ${HOST} as Sample User D`)
         expect(S.seen.filter(isStart)).toHaveLength(0)
         expect(S.seen.find((x) => x.path.endsWith('/cli/whoami')).auth).toBe(`Bearer ${TOKEN}`)
         expect(fs.readFileSync(credentialsFile(home), 'utf8')).toBe(before)
@@ -360,7 +383,7 @@ describe('di login — who it signs in as, and what it keeps', () => {
         const forced = await login(['--no-open', '--force'])
         expect(forced.code).toBe(0)
         expect(S.seen.filter(isStart)).toHaveLength(1)
-        expect(forced.out).toContain('signed in as Taron')
+        expect(forced.out).toContain('signed in as Sample User D')
     })
 
     it('a stored login that answers 401: says it ended, and goes on to sign in again', async () => {
@@ -450,7 +473,7 @@ describe('di login — who it signs in as, and what it keeps', () => {
     it('labels the terminal with its machine and version, or with --label — cleaned, one line, cut to 80', async () => {
         S.polls = [approved()]
         await login(['--no-open'])
-        expect(S.seen.find(isStart).body).toEqual({ label: 'taron-laptop (di 0.4.17)' })
+        expect(S.seen.find(isStart).body).toEqual({ label: 'sample-user-d-laptop (di 0.4.17)' })
         S.seen.length = 0
         S.pollIndex = 0
         await login(['--no-open', '--force', '--label', 'work laptop'])
@@ -513,8 +536,8 @@ describe('di whoami', () => {
         storeStub(TOKEN)
         const r = await run(cmdWhoami, ['whoami', '--to', ORIGIN])
         expect(r.code).toBe(0)
-        expect(r.out).toContain(`signed in as Taron on ${HOST}`)
-        expect(r.out).toContain('this terminal: taron-laptop (di 0.4.17)')
+        expect(r.out).toContain(`signed in as Sample User D on ${HOST}`)
+        expect(r.out).toContain('this terminal: sample-user-d-laptop (di 0.4.17)')
         expect(r.out).toContain('ends 2027-01-05')
         expect(S.seen[0].auth).toBe(`Bearer ${TOKEN}`)
         expect(r.all).not.toContain(SECRET)
@@ -734,7 +757,7 @@ describe('the real `di login`, spawned against the stub', () => {
         expect(code).toBe(0)
         expect(screenAtFirstPoll).toContain(`${ORIGIN}/device`)
         expect(screenAtFirstPoll).toContain('BDFG-HJKL')
-        expect(cli.seen.out).toContain('signed in as Taron')
+        expect(cli.seen.out).toContain('signed in as Sample User D')
         expect(readLogin({ home, key: ORIGIN }).token).toBe(TOKEN)
         if (posix) {
             expect(mode(credentialsFile(home))).toBe(0o600)
@@ -744,7 +767,7 @@ describe('the real `di login`, spawned against the stub', () => {
         // and the other two commands, through the same registration
         const who = spawnCli(['whoami', '--to', ORIGIN])
         expect((await who.done).code).toBe(0)
-        expect(who.seen.out).toContain(`signed in as Taron on ${HOST}`)
+        expect(who.seen.out).toContain(`signed in as Sample User D on ${HOST}`)
         const out = spawnCli(['logout', '--to', ORIGIN])
         expect((await out.done).code).toBe(0)
         expect(readLogin({ home, key: ORIGIN })).toBeNull()

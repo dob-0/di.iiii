@@ -1,5 +1,5 @@
 // How far a di.bo act token reaches, by tier. The owner, 2026-10-07: "make me
-// root, Emilya admin, and make the right privileges."
+// root, Sample User B admin, and make the right privileges."
 //
 // The tier is decided HERE, by di.iiii, from server env — never by di.bo — and
 // it can only take reach away from the account, never add it:

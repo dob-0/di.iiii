@@ -33,8 +33,8 @@ Full company guide: [docs/ai/roles/README.md](docs/ai/roles/README.md).
 
 ```text
 Haiku  → single-file edits, lint fixes, small tests, lookups
-Sonnet → feature work, layout bugs, multi-file changes   ← DEFAULT
-Opus   → architecture, auth/security, non-negotiables review
+Sonnet → feature work, layout bugs, multi-file changes
+Opus   → all chats and helpers; owner choice 2026-11-29   ← DEFAULT
 ```
 
 Routing guide: [docs/ai/roles/model-routing.md](docs/ai/roles/model-routing.md). Every tool round re-reads the whole chat, so cost = rounds × context: batch independent commands into one tool call, cap command output (~40 lines), prefer targeted grep over directory scans. More than 10 file reads before an edit means the search is too broad; narrow or ask.
@@ -53,7 +53,7 @@ Compressed; the full version is the operating contract.
 - Fixed a bug? The same change ships a `docs/ai/known-fixes.md` entry AND a regression guard (test or executable contract). The fix alone is not "done".
 - Verified it? Not until you looked at it in a real browser, desktop **and** phone (see Validation). A screenshot you never opened is not verification.
 
-## Local Run (aylmo)
+## Local Run (main-desk)
 
 - Start a dev server ONLY with `di-dev up <tree>` (`--api scratch` for a throwaway serverXR); `di-dev ls` shows every tree, port and owner; `di-dev doctor` explains a broken one; `di-dev down <tree>` stops it. Never `npm run dev`, `npx vite`, `nohup`, `systemd-run` or `pkill`.
 - Addresses are always `diiii.localhost`: own installed di `http://diiii.localhost/<space>/<slug>`, a tree `http://<tree>.diiii.localhost/`, index `http://stacks.diiii.localhost/`. Never a bare port.

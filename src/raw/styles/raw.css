@@ -230,7 +230,7 @@
     overflow-y: auto;
     /* The graph surface behind the palette claims touch-action: none; the
        list is its own scroller, so it must SAY pan-y or a fingertip can't
-       scroll the results while the phone keyboard is up (S24 audit). */
+       scroll the results while the phone keyboard is up (phone audit). */
     touch-action: pan-y;
 }
 
@@ -1308,6 +1308,10 @@
 }
 
 .raw-window-actions {
+    /* Above the resize handles (z 12): the top-right corner handle is 14px square
+       and used to lie over the Close button, so Close could not be clicked. */
+    position: relative;
+    z-index: 13;
     display: flex;
     flex-wrap: wrap;
     gap: var(--di-space-2);
@@ -1855,7 +1859,7 @@
 .raw-window-stack {
     /* height 100% WITH padding: content-box made the pane 32px taller than
        the body (overflow hidden), and a List's last row could never be
-       scrolled into view (NOPA audit F5). */
+       scrolled into view (Nodes audit F5). */
     box-sizing: border-box;
     height: 100%;
     overflow: auto;
@@ -4443,7 +4447,7 @@
     letter-spacing: -0.02em;
     color: var(--di-text-muted);
     user-select: none;
-    /* Chrome sits BEHIND the cards (the owner's screenshot, hayfilm MOCT: the
+    /* Chrome sits BEHIND the cards (the owner's screenshot of a production project: the
        mark drew over a card). 0 = above the canvas ground, below .raw-graph-stage
        (z 1). The windows and bars keep their own, higher layers. */
     z-index: 0;
@@ -5035,11 +5039,36 @@
     display: grid;
     gap: var(--di-space-3);
     align-content: start;
-    /* One column that may shrink: a long device name must ellipsise, not
-       widen the grid past its window and push the buttons out of sight. */
+    /* One column that may shrink: a long device name wraps, it never widens
+       the grid past its window or pushes the buttons out of sight. */
     grid-template-columns: minmax(0, 1fr);
     background: var(--di-surface);
     box-sizing: border-box;
+}
+
+.raw-desk-hint {
+    margin: 0;
+}
+
+/* One card per machine, side by side while each keeps 280 px, one under the
+   other below that; inside a card the kinds of things flow into as many
+   columns as its width holds, so a wide window is used, not left empty. */
+.raw-desk-machines {
+    display: grid;
+    gap: var(--di-space-3);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    /* Not stretched: a card made taller than its content by its neighbour
+       spills its columns sideways, out of the window (seen 2026-12-04). */
+    align-items: start;
+}
+
+.raw-desk-groups {
+    columns: 240px auto;
+    column-gap: var(--di-space-4);
+}
+
+.raw-desk-groups .raw-desk-group {
+    break-inside: avoid;
 }
 
 .raw-desk-panel.is-empty,
@@ -5089,6 +5118,19 @@
     margin-top: var(--di-space-2);
 }
 
+/* A heading that carries the machine's one Picture Out button. */
+.raw-desk-group h4 {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--di-space-2);
+}
+
+.raw-desk-group h4 button {
+    font-size: var(--di-text-3);
+    color: var(--di-text);
+}
+
 .raw-desk-group ul {
     list-style: none;
     margin: var(--di-space-1) 0 0;
@@ -5107,9 +5149,7 @@
 
 .raw-desk-group li span {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .raw-desk-group button {
@@ -5143,7 +5183,7 @@
 }
 
 /* The view owns its gestures. R3F writes an inline touch-action: auto on
-   the canvas element itself (measured on the S24, 2026-08-20 — a class
+   the canvas element itself (measured on the phone, 2026-08-20 — a class
    rule loses to it, hence !important), while its wrapper div carries an
    inline none. Effective touch-action is the intersection down the
    ancestor chain, so browser pan/zoom is already blocked; this rule makes
@@ -5587,6 +5627,28 @@
     padding-bottom: var(--di-space-1); /* = CARD_CONTENT_ROW_GAP (cardGeometry.js) */
 }
 .raw-graph-node-content-line.is-more { color: var(--di-text-muted) }
+/* Zoomed out (summary tier, N8725): each row, heading and Text line is ONE
+   line, drawn larger in graph units so it stays 11px on screen; the full row
+   reads on zoom-in or in its window. Height and size are set inline from
+   summaryPreviewLayout (cardGeometry.js). */
+/* Each line is a row: the text takes what is left and ends in an ellipsis, the
+   "+N" of what did not fit stays whole at its end. */
+.raw-graph-node-content.is-summary .raw-graph-node-content-line {
+    display: flex;
+    gap: var(--di-space-2);
+    white-space: nowrap;
+    padding-bottom: 0;
+}
+.raw-graph-node-content.is-summary .raw-graph-node-content-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.raw-graph-node-content.is-summary .raw-graph-node-content-count {
+    flex: none;
+    color: var(--di-text-muted);
+}
 
 /* The Raw topbar overflowed a 390px phone BEFORE the room count was added:
    measured at 433px of content in a 390px bar, which pushed the ⋯ button clean

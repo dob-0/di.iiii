@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-// Two serverXR processes on ONE data folder — the owner's setup on aylmo: the
+// Two serverXR processes on ONE data folder — the owner's setup on main-desk: the
 // installed di and a dev stack sharing ~/.local/share/di.iiii/data. On
 // 2026-10-02 both ran a follower for space `test-desk` into the same di.db and
 // left project `test` at document_version 809 with ops up to 819; every write
@@ -123,7 +123,7 @@ describe('two servers on one data folder', () => {
         const host = await startServer(await tempDir('dii-one-folder-host-'))
         await createSpace(host, SPACE)
 
-        // The shared folder already follows the host — the state on aylmo.
+        // The shared folder already follows the host — the state on main-desk.
         const shared = await tempDir('dii-one-folder-shared-')
         await writeFile(path.join(shared, 'follows.json'), JSON.stringify({
             format: 'di.follows', version: 1,
@@ -195,7 +195,7 @@ describe('a project already broken this way', () => {
         await createProject(before, 'main', 'test')
         await before.stop()
 
-        // The state found on aylmo: document_version 809, ops 805–819.
+        // The state found on main-desk: document_version 809, ops 805–819.
         const db = new DatabaseSync(path.join(dataRoot, 'di.db'))
         db.prepare('UPDATE projects SET document_version = 809 WHERE id = ?').run('test')
         const insert = db.prepare('INSERT INTO project_ops (project_id, version, data, created_at) VALUES (?, ?, ?, ?)')

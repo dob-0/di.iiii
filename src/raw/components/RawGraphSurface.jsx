@@ -5,7 +5,6 @@ import { createTapTracker } from '../utils/useDoubleTap.js'
 import { dragClamp, edgePanVelocity } from '../utils/dragClamp.js'
 import {
     CARD_BODY_FONT_PX,
-    CARD_CONTENT_GROUP_HEIGHT,
     CARD_CONTENT_LINE_HEIGHT,
     CARD_WIDTH,
     HEADER_HEIGHT,
@@ -22,7 +21,7 @@ import {
     cardSizeOf,
     cardWidth,
     hasCardPicture,
-    summarizeCardContent
+    summaryPreviewLayout
 } from '../utils/cardGeometry.js'
 import { isPictureType, pictureIdOf } from '../../project/tops/vjDeck.js'
 import TopThumbnail from './TopThumbnail.jsx'
@@ -81,7 +80,7 @@ const FRAME_MAX_ZOOM = 1.6
 // asserts this and must not be deleted.
 // Keyed to ON-SCREEN size (audit §3.7): a card's text is CARD_BODY_FONT_PX units
 // tall, so it is 11 screen px — the floor — at 11 / 13 of a zoom.
-const LOD_FULL = LEGIBLE_SCREEN_PX / CARD_BODY_FONT_PX  // below: the summary (title, group names, counts)
+const LOD_FULL = LEGIBLE_SCREEN_PX / CARD_BODY_FONT_PX  // below: the summary (title, rows one line each at 11px on screen)
 const LOD_SUMMARY = 0.5   // below: the title alone, counter-scaled to stay 11px
 const LOD_BLOCK = 0.18    // below: a solid block, no text at all
 // Stops the markup flickering when a pinch hovers exactly on a threshold.
@@ -145,18 +144,25 @@ function CardContentLines({ content, top }) {
     )
 }
 
-// The summary tier's body: group names with their row counts, never the rows.
-// It sits in the same box CardContentLines would fill, so nothing moves.
-function CardSummaryLines({ content, top }) {
+// The summary tier's body: the card's own rows, one line each, counter-scaled
+// so they stay LEGIBLE_SCREEN_PX on screen, as many as the box holds; what did
+// not fit is counted at the end of the last line (summaryPreviewLayout). It
+// sits in the same box CardContentLines would fill, so nothing moves.
+function CardSummaryLines({ content, room, top, zoom }) {
+    const preview = summaryPreviewLayout(content, LEGIBLE_SCREEN_PX / (CARD_BODY_FONT_PX * zoom), room)
+    if (!preview) return null
+    const fontSize = `${CARD_BODY_FONT_PX * preview.scale}px`
     return (
         <ul className="raw-graph-node-content is-summary" style={{ top }}>
-            {summarizeCardContent(content.lines, content.more).map((line, i) => (
+            {preview.lines.map((line, i) => (
                 <li
                     key={i}
-                    className="raw-graph-node-content-line is-group"
-                    style={{ height: CARD_CONTENT_GROUP_HEIGHT, lineHeight: `${CARD_CONTENT_GROUP_HEIGHT}px` }}
+                    className={`raw-graph-node-content-line is-${line.kind}`}
+                    style={{ height: line.height, lineHeight: `${line.height}px`, fontSize }}
+                    title={line.text}
                 >
-                    {line}
+                    <span className="raw-graph-node-content-text">{line.text}</span>
+                    {line.more ? <span className="raw-graph-node-content-count">+{line.more}</span> : null}
                 </li>
             ))}
         </ul>
@@ -630,17 +636,18 @@ export default function RawGraphSurface({
     }
 
     /**
-     * Fit the graph: everything in view, top-left aligned, 24px in, never
-     * magnified past 100% (openingView.js). There is no floor and no "showing N
-     * of M": what is too small to read answers with fewer words, not with a
-     * partial view (semantic zoom, lodTierForZoom).
+     * Fit the graph, top-left aligned, 24px in, never magnified past 100%
+     * (openingView.js). The opening fits the width but never below the legible
+     * zoom (11/13, since 2026-12-07); `everything` is the overview, where what is
+     * too small to read answers with fewer words (lodTierForZoom), never
+     * "showing N of M".
      */
     const fitGraph = ({ everything = false } = {}) => {
         if (!cardsInView.length) return
         const box = visibleBox()
         if (!box) return
         const all = withExtraBounds(boundsOf(cardsInView))
-        const view = openingView({ bounds: all, box, everything, surfaceWidth: containerRef.current?.getBoundingClientRect?.().width, minZoom: GRAPH_MIN_ZOOM, maxZoom: GRAPH_MAX_ZOOM })
+        const view = openingView({ bounds: all, box, everything, minZoom: GRAPH_MIN_ZOOM, maxZoom: GRAPH_MAX_ZOOM })
         applyViewport(view.panX, view.panY, view.zoom)
         lastFitViewportRef.current = { ...viewportRef.current }
         lastBoxRef.current = box
@@ -815,7 +822,7 @@ export default function RawGraphSurface({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [fitSignal])
 
-    // A window that changes size keeps its cards (NOPA audit F1, 2026-10-02:
+    // A window that changes size keeps its cards (Nodes audit F1, 2026-10-02:
     // 2560 -> 1200 left 2 of 8 cards on screen). Untouched since the last fit,
     // the view fits again — it was a fit, and the fit is what the person saw.
     // Moved by hand, it keeps the zoom and keeps the same graph point in the
@@ -1103,7 +1110,7 @@ export default function RawGraphSurface({
         if (!wire) return null
         const point = clientPointToGraphPoint(clientX, clientY)
         // A fingertip is not a cursor: double the snap for touch releases
-        // (the S24 audit's "flick fails silently" was largely endpoint
+        // (the phone audit's "flick fails silently" was largely endpoint
         // accuracy against a 36px radius and ~19-physical-px dots).
         const radius = (PORT_DROP_RADIUS_PX * (touch ? 2 : 1)) / viewportRef.current.zoom
         let best = null
@@ -1566,7 +1573,7 @@ export default function RawGraphSurface({
             // On a coarse pointer the docked inspector is ABOUT to appear
             // (creating selects the new card), covering the lower band of the
             // canvas — reserve that band now or the card lands occluded (3 of
-            // 3 creations on the S24 audit: cube invisible, ports behind the
+            // 3 creations on the phone audit: cube invisible, ports behind the
             // zoom bar, door behind the zoom bar).
             const coarsePointer = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches
             const reservedBottom = Math.max(Math.max(0, bottomInset), coarsePointer ? rect.height * 0.45 : 0)
@@ -2065,9 +2072,9 @@ export default function RawGraphSurface({
                                     {tier !== 'block' ? (
                                         <span
                                             className="raw-graph-node-label"
-                                            // Under the summary tier the title is all that is left, so it
-                                            // is counter-scaled to stay 11px on screen.
-                                            style={tier === 'header' ? { fontSize: `${Math.min(LEGIBLE_SCREEN_PX / zoom, 28)}px` } : undefined}
+                                            // Zoomed out, the title is counter-scaled to stay 11px on
+                                            // screen: alone in the header tier, over the rows in summary.
+                                            style={tier === 'header' || tier === 'summary' ? { fontSize: `${Math.min(LEGIBLE_SCREEN_PX / zoom, 28)}px` } : undefined}
                                         >{getNodeCardTitle(node)}</span>
                                     ) : null}
                                     {onOpenInStudio && node.typeId === 'geom.geo' && tier !== 'block' ? (
@@ -2125,7 +2132,9 @@ export default function RawGraphSurface({
                                         picture, inside the height cardHeight already gave it. */}
                                     {tier === 'summary' && !isEditing && getNodeCardLines(node) ? (
                                         <CardSummaryLines
-                                            content={cardContentLayout(node)}
+                                            content={getNodeCardLines(node, { unlimited: true })}
+                                            room={cardHeight(node, portScopeNodes) - cardMinHeight(node, portScopeNodes)}
+                                            zoom={zoom}
                                             top={cardPortRows(node, portScopeNodes) * PORT_ROW_HEIGHT
                                                 + (hasCardPicture(node.typeId) ? TOP_PICTURE_HEIGHT + 4 : 0)}
                                         />

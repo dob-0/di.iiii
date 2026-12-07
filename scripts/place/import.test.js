@@ -138,3 +138,18 @@ describe('import --replace keeps the rig\'s night and opening shot', async () =>
         expect(ops.some((o) => o.type === 'createEntity')).toBe(true)
     })
 })
+
+describe('continue, never recreate (N1880)', async () => {
+    const { continueTarget, continueAdvice } = await import('./import.mjs')
+    const spaces = [{ id: 'sample-hall', label: 'Sample Hall' }, { id: 'sample-show', label: 'Sample Show' }]
+    it('a sibling name finds the existing space; an exact id or an unrelated name does not', () => {
+        expect(continueTarget(spaces, 'sample-hall-3d', 'Sample Hall 3D')?.id).toBe('sample-hall')
+        expect(continueTarget(spaces, 'sample-hall', 'Sample Hall')).toBeNull()
+        expect(continueTarget(spaces, 'sample-venue', 'Sample Venue')).toBeNull()
+    })
+    it('the advice names the space and the project command', () => {
+        const line = continueAdvice(spaces[0], { work: '/w', hallProject: 'sample-hall-plan' })
+        expect(line).toContain('continue: sample-hall (Sample Hall) — use it; to add this work as a project:')
+        expect(line).toContain('--name sample-hall --project sample-hall-plan')
+    })
+})

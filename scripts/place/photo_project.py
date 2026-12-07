@@ -7,7 +7,7 @@ cameras), and writes: overlays (model drawn on the photos), a floor occupancy gr
 Cameras (hall frame, metres; x across, +x house right; y up; z along, +z toward the entry):
   photo 032: the level-camera perspective fit stored in the hall json (f 555 px, principal point = vanishing
              point u 624 / horizon v 262, camera (-1.7, 6.88, 50.2), optical axis along -z).
-  photo 024: the solvePnP fit (position, yaw, pitch, vfov 90 on the square S24 frame; roll not fitted).
+  photo 024: the solvePnP fit (position, yaw, pitch, vfov 90 on the square phone frame; roll not fitted).
 """
 import json
 from pathlib import Path

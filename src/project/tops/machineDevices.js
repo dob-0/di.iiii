@@ -83,7 +83,7 @@ export const readMachineDevices = async () => {
 /**
  * One line per real device. Linux lists every ALSA route of one sound chip as
  * its own input — "HDA Intel PCH, ALC269VB Analog-Direct hardware device…",
- * "…-Default Audio Device", five times over on asuz. The part before the dash is
+ * "…-Default Audio Device", five times over on team-laptop. The part before the dash is
  * the device; the rest is plumbing a person does not choose between.
  */
 export const tidyDevices = (devices) => {
