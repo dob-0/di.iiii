@@ -25,6 +25,7 @@ import { MapAutopilot, MapDeck, MapEffectsBrowser, MapEffectsPanel, MapOutputMon
 import { MapSplit, useDeskSplits } from './MapSplit.jsx'
 import { paramSpecSignature, subscribeVisualParams } from './visualParams.js'
 import MapAdvancedOutput from './MapAdvancedOutput.jsx'
+import MapRackHost from './MapRackHost.jsx'
 import { isScreenKind, presetScreens } from './wallScreens.js'
 import { generateId } from '../shared/projectSchema.js'
 import './mapSurface.css'
@@ -638,6 +639,7 @@ export default function MapSurface({ projectId, spaceId }) {
     )
 
     return (
+        <MapRackHost>
         <div className="map-desk map-desk-dock" role="region" aria-label="Projection desk" onDragOver={onDeskDragOver} onDrop={onDeskDrop}>
             <SurfaceBar
                 here="map"
@@ -769,6 +771,7 @@ export default function MapSurface({ projectId, spaceId }) {
                 />
             ) : null}
         </div>
+        </MapRackHost>
     )
 }
 

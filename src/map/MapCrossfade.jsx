@@ -39,8 +39,19 @@ export default function MapCrossfade({ item, fade = 0, renderItem }) {
     const reveal = (id) => setLayers((current) => {
         const index = current.findIndex((layer) => layer.id === id)
         if (index === -1 || current[index].phase !== 'loading') return current
-        return current.map((layer, at) => (at === index ? { ...layer, phase: 'shown' } : layer))
+        return current.map((layer, at) => (at === index ? { ...layer, phase: fade > 0 ? 'entering' : 'shown' } : layer))
     })
+
+    // A layer is 'entering' while its CSS fade-in runs, so the stage's
+    // one-canvas painter (stageBatch) leaves the fade to the slices.
+    const enteringId = layers.find((layer) => layer.phase === 'entering')?.id
+    useEffect(() => {
+        if (enteringId === undefined) return undefined
+        const timer = setTimeout(() => setLayers((current) => current.map((layer) => (
+            layer.id === enteringId && layer.phase === 'entering' ? { ...layer, phase: 'shown' } : layer
+        ))), (Math.max(0, fade) * 1000) + 60)
+        return () => clearTimeout(timer)
+    }, [enteringId, fade])
 
     // Give up waiting on a source that never reports in.
     const loadingId = layers.find((layer) => layer.phase === 'loading')?.id
@@ -52,7 +63,7 @@ export default function MapCrossfade({ item, fade = 0, renderItem }) {
 
     // Once the newest shown layer has finished fading in — or the last one has
     // finished fading out — everything under it goes.
-    const shownIds = layers.filter((layer) => layer.phase === 'shown').map((layer) => layer.id)
+    const shownIds = layers.filter((layer) => layer.phase === 'shown' || layer.phase === 'entering').map((layer) => layer.id)
     const newestShown = shownIds[shownIds.length - 1]
     const leavingCount = layers.filter((layer) => layer.phase === 'leaving').length
     useEffect(() => {
@@ -73,11 +84,11 @@ export default function MapCrossfade({ item, fade = 0, renderItem }) {
             style={{
                 // Loading waits unseen; leaving only ever happens on a fade to
                 // nothing, so it goes down to 0 rather than staying up.
-                opacity: layer.phase === 'shown' ? 1 : 0,
+                opacity: layer.phase === 'shown' || layer.phase === 'entering' ? 1 : 0,
                 transitionDuration: `${Math.max(0, fade)}s`
             }}
         >
-            {renderItem(layer.item, () => reveal(layer.id))}
+            {renderItem(layer.item, () => reveal(layer.id), layer.phase)}
         </div>
     ))
 }
