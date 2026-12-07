@@ -57,7 +57,7 @@
   position: absolute; pointer-events: none;
   outline: 1px dashed #ffffff30; background: #ffffff05;
 }
-.video-layer.live { outline-color: #35d2dd66; }
+.video-layer.live { outline-color: rgba(var(--accent-rgb), .4); }
 .video-layer.layeroff .video-canvas { opacity: .35; }
 .video-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: .9; image-rendering: pixelated; }
 .video-tag {

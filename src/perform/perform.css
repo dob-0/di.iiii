@@ -203,9 +203,10 @@
 .perform-strip-button {
     min-height: var(--perform-control);
     padding: 0 var(--di-space-2);
+    font-family: var(--di-sans);
     font-size: var(--di-text-1);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+    text-transform: none;
+    letter-spacing: 0;
 }
 
 .perform-menu-item {
@@ -271,13 +272,13 @@ body:has(.perform-shell) .tree-chip {
     margin: 0;
     overflow: hidden;
     color: var(--di-dim);
-    font-family: var(--di-mono);
+    font-family: var(--di-sans);
     font-size: var(--di-text-1);
     font-weight: 400;
-    letter-spacing: 0.14em;
+    letter-spacing: 0;
     line-height: var(--perform-head);
     text-overflow: ellipsis;
-    text-transform: uppercase;
+    text-transform: none;
     white-space: nowrap;
 }
 
@@ -406,12 +407,12 @@ body:has(.perform-shell) .tree-chip {
     min-width: 0;
     margin: 0;
     overflow: hidden;
-    color: var(--di-dim);
-    font-family: var(--di-mono);
-    font-size: var(--di-text-1);
-    letter-spacing: 0.08em;
+    color: var(--di-front-sub);
+    font-family: var(--di-sans);
+    font-size: var(--di-text-2);
+    letter-spacing: 0;
     text-overflow: ellipsis;
-    text-transform: uppercase;
+    text-transform: none;
     white-space: nowrap;
 }
 
@@ -427,11 +428,11 @@ body:has(.perform-shell) .tree-chip {
 .perform-shell .perform-link,
 .perform-shell .perform-link:visited {
     color: var(--di-ink);
-    font-family: var(--di-mono);
+    font-family: var(--di-sans);
     font-size: var(--di-text-1);
-    letter-spacing: 0.08em;
+    letter-spacing: 0;
     text-decoration: underline;
-    text-transform: uppercase;
+    text-transform: none;
     text-underline-offset: 3px;
     white-space: nowrap;
 }
@@ -458,9 +459,10 @@ body:has(.perform-shell) .tree-chip {
 .perform-coming-tag {
     align-self: flex-start;
     color: var(--di-dim);
+    font-family: var(--di-sans);
     font-size: var(--di-text-1);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    letter-spacing: 0;
+    text-transform: none;
 }
 
 /* The picture of a Picture Out: the block's full width at 16:9. It gives up height only
@@ -575,11 +577,11 @@ body:has(.perform-shell) .tree-chip {
     border: 1px solid var(--di-line);
     border-radius: 0;
     color: var(--di-ink);
-    font-family: var(--di-mono);
+    font-family: var(--di-sans);
     font-size: var(--di-text-1);
-    letter-spacing: 0.08em;
+    letter-spacing: 0;
     line-height: 1;
-    text-transform: uppercase;
+    text-transform: none;
     cursor: pointer;
 }
 
@@ -827,12 +829,12 @@ body:has(.perform-shell) .tree-chip {
     border: 1px solid var(--di-line);
     border-radius: 0;
     color: var(--di-ink);
-    font-family: var(--di-mono);
+    font-family: var(--di-sans);
     font-size: var(--di-text-1);
-    letter-spacing: 0.04em;
+    letter-spacing: 0;
     text-align: left;
     text-overflow: ellipsis;
-    text-transform: uppercase;
+    text-transform: none;
     white-space: nowrap;
     cursor: pointer;
 }
@@ -870,9 +872,10 @@ body:has(.perform-shell) .tree-chip {
 
 .perform-shell .vj-deck--perform .vj-deck-hint,
 .perform-shell .vj-deck--perform .vj-deck-dim {
+    font-family: var(--di-sans);
     font-size: var(--di-text-1);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    letter-spacing: 0;
+    text-transform: none;
 }
 
 /* The empty desk, under every window (windows start at z-index 10): it only exists to take a right-click. */
@@ -890,3 +893,82 @@ body:has(.perform-shell) .tree-chip {
    did (one nowrap row, family word and "pinned" gone, no shadow, title ends in
    an ellipsis) with a fixed --perform-head height. Its min 28px / wrap-on-touch
    overrides would break that fixed height and the one-control-size rule. */
+
+/* --- new look (2026-11-29): an empty slot is a plain 1px line, not dashed; a state is a
+   square mark and a plain word with no box, so it never reads as a button. ------------ */
+.perform-shell .vj-deck-tile--empty {
+    border-style: solid;
+    border-color: var(--di-front-rule);
+}
+
+.perform-shell .vj-deck--perform :is(.vj-deck-leader, .vj-deck-midi-state) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--di-space-1);
+    white-space: nowrap;
+}
+
+/* the same square as .perform-mark: filled cyan = on, ink edge = waiting, dim edge = absent */
+.perform-shell .vj-deck--perform :is(.vj-deck-leader, .vj-deck-midi-state)::before {
+    content: '';
+    flex: none;
+    box-sizing: border-box;
+    width: 8px;
+    height: 8px;
+    border: 1px solid var(--di-faint);
+}
+
+.perform-shell .vj-deck--perform :is(.vj-deck-leader, .vj-deck-midi-state[data-state='k2'])::before {
+    border-color: var(--di-cyan);
+    background: var(--di-cyan);
+}
+
+.perform-shell .vj-deck--perform .vj-deck-midi-state:is([data-state='listening'], [data-state='learn'])::before {
+    border-color: var(--di-ink);
+}
+
+/* The file button is a <label> styled as a deck button: words in sentence case like every other button here. */
+:root:not([data-look="classic"]) .perform-shell .vj-deck--perform .vj-deck-upload {
+    font-family: var(--di-sans);
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+/* The empty deck window: its one first action ("Add a deck") is the strongest thing in it, in
+   the middle, a filled cyan button; "No deck" is the quiet line above it. Classic keeps the corner. */
+:root:not([data-look="classic"]) .perform-shell .perform-pane--first {
+    flex: 1 1 auto;
+    min-height: 100%;
+    justify-content: center;
+    align-items: center;
+    gap: var(--di-space-3);
+    text-align: center;
+}
+:root:not([data-look="classic"]) .perform-shell .raw-window-body .perform-action--first:not(:disabled) {
+    align-self: center;
+    min-height: 48px;
+    padding: 0 var(--di-space-6);
+    border: 1px solid var(--di-cyan);
+    background: var(--di-cyan);
+    color: var(--di-black);
+    font-family: var(--di-sans);
+    font-size: var(--di-text-3);
+    font-weight: 600;
+}
+:root:not([data-look="classic"]) .perform-shell .raw-window-body .perform-action--first:not(:disabled):hover { background: var(--di-ink); border-color: var(--di-ink); }
+:root[data-look="classic"] .perform-look-new-only { display: none; }
+
+/* --- classic: Perform exactly as it was (mono capitals, dashed empty slots, no state marks) --- */
+:root[data-look="classic"] .perform-strip-button { font-family: inherit; text-transform: uppercase; letter-spacing: 0.08em; }
+:root[data-look="classic"] .perform-shell .raw-window-header h3 { font-family: var(--di-mono); letter-spacing: 0.14em; text-transform: uppercase; }
+:root[data-look="classic"] .perform-status { color: var(--di-dim); font-family: var(--di-mono); font-size: var(--di-text-1); letter-spacing: 0.08em; text-transform: uppercase; }
+:root[data-look="classic"] .perform-shell .perform-link,
+:root[data-look="classic"] .perform-shell .perform-link:visited { font-family: var(--di-mono); letter-spacing: 0.08em; text-transform: uppercase; }
+:root[data-look="classic"] .perform-coming-tag { font-family: inherit; letter-spacing: 0.08em; text-transform: uppercase; }
+:root[data-look="classic"] .perform-shell .raw-window-body :is(button, select, input:not([type='range'], [type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='hidden'])):not(.vj-deck-tile, .vj-deck-column, .perform-tile, .map-cue-fire, .map-surface-name) { font-family: var(--di-mono); letter-spacing: 0.08em; text-transform: uppercase; }
+:root[data-look="classic"] .perform-shell .perform-tile { font-family: var(--di-mono); letter-spacing: 0.04em; text-transform: uppercase; }
+:root[data-look="classic"] .perform-shell .vj-deck--perform .vj-deck-hint,
+:root[data-look="classic"] .perform-shell .vj-deck--perform .vj-deck-dim { font-family: inherit; letter-spacing: 0.08em; text-transform: uppercase; }
+:root[data-look="classic"] .perform-shell .vj-deck-tile--empty { border-style: dashed; border-color: rgba(255, 255, 255, 0.12); }
+:root[data-look="classic"] .perform-shell .vj-deck--perform :is(.vj-deck-leader, .vj-deck-midi-state) { display: inline; }
+:root[data-look="classic"] .perform-shell .vj-deck--perform :is(.vj-deck-leader, .vj-deck-midi-state)::before { content: none; }

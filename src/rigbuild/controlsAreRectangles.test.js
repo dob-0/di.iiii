@@ -40,7 +40,8 @@ export const offences = (file, text) => {
         for (const m of line.matchAll(RADIUS)) {
             const value = m[1].replace(/[,'"`]+\s*$/, '').replace(/^['"`]/, '').trim()
             const parts = value.split(/[\s/]+/).filter(Boolean)
-            const ok = value === 'var(--di-radius)' || parts.every((p) => /^0(px)?$/.test(p) || (/^\d+(\.\d+)?px$/.test(p) && parseFloat(p) <= MAX_PX) || /^[0-2]$/.test(p))
+            // --sheet-radius: the rig sheets' corner, 0 in the new look and 2px in classic/print (plot.css, equipment.css).
+            const ok = value === 'var(--di-radius)' || value === 'var(--sheet-radius)' || parts.every((p) => /^0(px)?$/.test(p) || (/^\d+(\.\d+)?px$/.test(p) && parseFloat(p) <= MAX_PX) || /^[0-2]$/.test(p))
             if (ok) continue
             if (ALLOW.some((a) => a.file === file && line.includes(a.snippet))) continue
             found.push(`${file}:${i + 1} border-radius ${value}`)

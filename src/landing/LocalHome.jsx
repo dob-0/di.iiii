@@ -6,6 +6,8 @@ import JoinMachine from '../sync/JoinMachine.jsx'
 import StudioThemeProvider from '../studio/StudioThemeProvider.jsx'
 import { listServerSpaces } from '../services/serverSpaces.js'
 import WifiPanel from './WifiPanel.jsx'
+import SiteBar from '../components/siteBar/SiteBar.jsx'
+import { useLookPreference } from '../styles/look.js'
 
 // `#join` opens the Wifi panel straight away, so the address can
 // be handed to a screen (di-show http://diiii.localhost/#join) or a wiki link.
@@ -30,6 +32,7 @@ export default function LocalHome() {
     const [count, setCount] = useState(null)
     const [joining, setJoining] = useState(false)
     const [joinOpen, setJoinOpen] = useState(() => typeof window !== 'undefined' && window.location.hash === JOIN_HASH)
+    const { look } = useLookPreference()
 
     useEffect(() => {
         let alive = true
@@ -41,37 +44,56 @@ export default function LocalHome() {
 
     return (
         <StudioThemeProvider>
-            <div className="lh-bar">
-                <span><strong>di.iiii</strong> v{__APP_VERSION__}</span>
-                <span className="lh-sep">·</span>
-                <span className="lh-here">on this machine</span>
-                <span className="lh-sep">·</span>
-                <span>{window.location.host}</span>
-                {count !== null && (
-                    <>
-                        <span className="lh-sep">·</span>
-                        <span>{count} {count === 1 ? 'space' : 'spaces'}</span>
-                    </>
-                )}
-                <span className="lh-doors">
-                    <button
-                        type="button"
-                        className="lh-door-button"
-                        aria-expanded={joinOpen}
-                        aria-controls="lh-guest"
-                        onClick={() => setJoinOpen((open) => !open)}
-                    >
-                        Wifi
-                    </button>
-                    <a href="/tools">Tools</a>
-                    <a href="/studio">Studio</a>
-                    <a href="/raw">Nodes</a>
-                    <a href="/wiki">Wiki</a>
-                    {/* The other half of "Invite a machine": four words from another di.iiii. */}
-                    <button type="button" className="lh-join" aria-expanded={joining} onClick={() => setJoining((open) => !open)}>Join</button>
-                    <a href="/?tour=1">What is di.iiii?</a>
-                </span>
-            </div>
+            {look === 'classic' ? (
+                <div className="lh-bar">
+                    <span><strong>di.iiii</strong> v{__APP_VERSION__}</span>
+                    <span className="lh-sep">·</span>
+                    <span className="lh-here">on this machine</span>
+                    <span className="lh-sep">·</span>
+                    <span>{window.location.host}</span>
+                    {count !== null && (
+                        <>
+                            <span className="lh-sep">·</span>
+                            <span>{count} {count === 1 ? 'space' : 'spaces'}</span>
+                        </>
+                    )}
+                    <span className="lh-doors">
+                        <button
+                            type="button"
+                            className="lh-door-button"
+                            aria-expanded={joinOpen}
+                            aria-controls="lh-guest"
+                            onClick={() => setJoinOpen((open) => !open)}
+                        >
+                            Wifi
+                        </button>
+                        <a href="/tools">Tools</a>
+                        <a href="/studio">Studio</a>
+                        <a href="/raw">Nodes</a>
+                        <a href="/wiki">Wiki</a>
+                        {/* The other half of "Invite a machine": four words from another di.iiii. */}
+                        <button type="button" className="lh-join" aria-expanded={joining} onClick={() => setJoining((open) => !open)}>Join</button>
+                        <a href="/?tour=1">What is di.iiii?</a>
+                    </span>
+                </div>
+            ) : (
+                // The new look (review-2 S9): ONE bar on the front page of a local
+                // install. The machine's facts sit dim beside the mark, its doors
+                // are words on the right; the spaces list below draws no bar of its own.
+                <SiteBar
+                    wrap
+                    meta={<>v{__APP_VERSION__} · on this machine · {window.location.host}{count !== null ? ` · ${count} ${count === 1 ? 'space' : 'spaces'}` : ''}</>}
+                    links={<>
+                        <button type="button" className="di-site-link" aria-expanded={joinOpen} aria-controls="lh-guest" onClick={() => setJoinOpen((open) => !open)}>Wifi</button>
+                        <a href="/tools" className="di-site-link">Tools</a>
+                        <a href="/studio" className="di-site-link">Studio</a>
+                        <a href="/raw" className="di-site-link">Nodes</a>
+                        <a href="/wiki" className="di-site-link">Wiki</a>
+                        <button type="button" className="di-site-link" aria-expanded={joining} onClick={() => setJoining((open) => !open)}>Join</button>
+                        <a href="/?tour=1" className="di-site-link">What is di.iiii?</a>
+                    </>}
+                />
+            )}
             {joining && (
                 <div className="sjoin-wrap">
                     <JoinMachine onClose={() => setJoining(false)} />
@@ -82,7 +104,7 @@ export default function LocalHome() {
                     <WifiPanel onClose={() => setJoinOpen(false)} />
                 </div>
             )}
-            <SpaceHub />
+            <SpaceHub siteBar={look === 'classic'} />
         </StudioThemeProvider>
     )
 }

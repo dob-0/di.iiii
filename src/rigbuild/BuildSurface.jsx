@@ -542,7 +542,9 @@ export default function BuildSurface({ spaceId, projectId, crew = false, library
             ) : null}
             {!crew ? (
                 <button type="button" className={`rigbuild-mode${building ? ' is-on' : ''}`} onClick={() => setBuilding((b) => !b)} aria-pressed={building}>
-                    {building ? 'walk' : 'build'}
+                    {/* The label says what a press does (new look, 2026-11-29); classic keeps its one word. */}
+                    <span className="rigbuild-mode__now">{building ? 'Done building' : 'Build'}</span>
+                    <span className="rigbuild-mode__classic">{building ? 'walk' : 'build'}</span>
                 </button>
             ) : null}
 

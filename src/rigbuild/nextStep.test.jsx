@@ -186,7 +186,7 @@ describe('the next step is a button on every rig page that shows it', () => {
     }
     const css = (f) => read(f).replace(/\/\*[\s\S]*?\*\//g, '')
     const reads = [...new Set([...css('src/rigbuild/nextStep.css').matchAll(/var\(\s*(--[\w-]+)\s*[,)]/g)].map((m) => m[1]))]
-        .filter((name) => !name.startsWith('--di-'))
+        .filter((name) => !name.startsWith('--di-') && !name.startsWith('--ui-')) // --di-/--ui- are root tokens (base.css)
     it('knows every page that mounts it', () => {
         const mounts = fs.readdirSync(path.join(ROOT, 'src/rigbuild'))
             .filter((f) => /\.jsx$/.test(f) && !/\.test\.jsx$/.test(f) && f !== 'NextStep.jsx')

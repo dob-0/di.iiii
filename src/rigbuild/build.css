@@ -224,3 +224,22 @@
 .rigbuild-legend dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--di-space-1) var(--di-space-3); margin: 0; }
 .rigbuild-legend dt { color: var(--di-ink); font-weight: 700; }
 .rigbuild-legend dd { margin: 0; color: var(--di-dim); }
+
+/* ── New look (2026-11-29): the build switch is a cyan line (not danger red), filled cyan
+   while building, and its label says what a press does. Classic below keeps the old. ── */
+.rigbuild-mode:not(.rigbuild-mode--items) {
+    color: var(--di-cyan); background: var(--di-black); border: 1px solid var(--di-cyan); border-radius: 0;
+    font: 600 var(--di-text-3) var(--di-sans); letter-spacing: 0; text-transform: none;
+}
+.rigbuild-mode.is-on { color: var(--di-black); background: var(--di-cyan); border-color: var(--di-cyan); }
+.rigbuild-mode__classic { display: none; }
+:root[data-look="classic"] .rigbuild-mode:not(.rigbuild-mode--items) {
+    font: 700 12px var(--di-mono, monospace); letter-spacing: 0.12em; text-transform: uppercase;
+    color: #fff; background: rgba(0, 0, 0, 0.45); border: 1.5px solid rgba(var(--di-danger-rgb, 255, 80, 80), 0.6); border-radius: 2px;
+}
+:root[data-look="classic"] .rigbuild-mode.is-on { background: rgba(var(--di-danger-rgb, 255, 80, 80), 0.22); border-color: var(--di-danger, #f55); }
+:root[data-look="classic"] .rigbuild-mode__now { display: none; }
+:root[data-look="classic"] .rigbuild-mode__classic { display: inline; }
+/* the wider words push Undo/Redo along (desktop; on a phone they have their own row) */
+.rigbuild:not(.is-phone) .rigbuild-undo { left: 172px; }
+:root[data-look="classic"] .rigbuild:not(.is-phone) .rigbuild-undo { left: 112px; }

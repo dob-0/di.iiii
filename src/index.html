@@ -44,6 +44,28 @@
         })()
     </script>
 
+    <!-- The look, before the first paint (2026-11-29, N8230): the new look is the
+         default; data-look="classic" brings the old one back (src/styles/look-classic.css).
+         ?look=classic or ?look=new in the address sets it and is remembered in
+         localStorage di.look. src/styles/look.js is the same logic for the
+         Preferences row; src/styles/lookSwitch.test.js runs this script. -->
+    <script data-di-look>
+        (function () {
+            var look = null
+            try {
+                var asked = new URLSearchParams(location.search).get('look')
+                if (asked === 'classic' || asked === 'new') {
+                    look = asked
+                    try { localStorage.setItem('di.look', asked) } catch (e) { /* blocked storage: this page only */ }
+                }
+            } catch (e) { /* no URLSearchParams: the stored look */ }
+            if (!look) {
+                try { look = localStorage.getItem('di.look') } catch (e) { look = null }
+            }
+            if (look === 'classic') document.documentElement.setAttribute('data-look', 'classic')
+        })()
+    </script>
+
     <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
 

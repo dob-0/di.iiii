@@ -34,6 +34,9 @@ export default function MadeWithBadge({ variant = 'floating', spaceId = null, ho
             aria-label="Made with di.iiii — build your own space"
         >
             <span className="made-with-di-mark" aria-hidden="true">◈</span>
+            {/* The new look names the corner with a word instead of the glyph
+                (finding public.md B space 6); madeWithBadge.css picks one. */}
+            <span className="made-with-di-word" aria-hidden="true">di.iiii</span>
             <span className="made-with-di-text">Made with di.iiii</span>
             <span className="made-with-di-cta">— build yours</span>
         </a>
