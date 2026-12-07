@@ -2951,7 +2951,7 @@
 .raw-graph-node-card.is-lod-header .raw-graph-node-label,
 .raw-graph-node-card.is-lod-summary .raw-graph-node-label {
     overflow: hidden;
-    text-overflow: clip;
+    text-overflow: ellipsis; /* a cut title says so (was clip; review N8821 S5) */
     white-space: nowrap;
 }
 
