@@ -273,17 +273,17 @@ const tabNode = (tab) => {
 
 // The strip follows the state by tab id: a tab that stays keeps its node.
 const drawTabs = (strip, more) => {
-    const have = new Map([...strip.querySelectorAll('.tab')].map((n) => [n.dataset.id, n]))
+    const keep = new Set(state.tabs.map((tab) => String(tab.id)))
+    const have = new Map()
+    // closed tabs go first, so a tab that stays is never moved past them (a moved node loses a held click too)
+    for (const n of strip.querySelectorAll('.tab')) { if (keep.has(n.dataset.id)) have.set(n.dataset.id, n); else n.remove() }
     let at = strip.firstElementChild
     for (const tab of state.tabs) {
-        const key = String(tab.id)
-        const node = have.get(key)
-        have.delete(key)
+        const node = have.get(String(tab.id))
         const next = node ? fillTab(node, tab) : tabNode(tab)
         if (next !== at) strip.insertBefore(next, at && at.classList.contains('tab') ? at : more)
         else at = at.nextElementSibling
     }
-    for (const gone of have.values()) gone.remove()
 }
 
 // Rule 3: tabs that do not fit go into "N more"; the live tab and the open tab always stay.
