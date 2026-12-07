@@ -325,9 +325,10 @@ describe('RawGraphSurface', () => {
     })
 
     // F7, 2026-10-02: a List docking on the right re-fit eight cards to 50 % at
-    // 1200 x 760. The fit now keeps EVERY card in the free band, and says so with
-    // a smaller card (the summary tier), not with "showing 3 of 8".
-    it('keeps every card in view beside a docked window, with no "showing N of M"', () => {
+    // 1200 x 760. Since 2026-12-07 (owner, N8712: cards with no text are no view) the
+    // re-fit keeps the legible zoom: the first card stands top-left in the free band,
+    // the rest continue to the right, and nothing says "showing 3 of 8".
+    it('re-fits beside a docked window at the legible zoom, first card in the free band, no "showing N of M"', () => {
         withRect(1200, 760, () => {
             const grid = [0, 400, 800].flatMap((x, col) => [0, 260].map((y, row) => (
                 makeNode('value.number', { id: `n${col}${row}`, graphX: x, graphY: y })
@@ -336,8 +337,11 @@ describe('RawGraphSurface', () => {
             rerender(<RawGraphSurface nodes={grid} edges={[]} selectedNodeId="n00" contentInsets={{ left: 0, right: 520, top: 0, bottom: 0 }} />)
             const { panX, zoom } = transformOf(container)
             expect(container.textContent).not.toMatch(/showing \d+ of \d+/)
-            // the right-most card ends inside the free band (1200 - 520)
-            expect((800 + 200) * zoom + panX).toBeLessThanOrEqual(680)
+            // the dock re-fits: 1200 wide opened at 100 %, the 680 px band at the floor
+            expect(zoom).toBeCloseTo(11 / 13, 6)
+            // the first card stands inside the free band (1200 - 520), top-left
+            expect(0 * zoom + panX).toBeCloseTo(24, 5)
+            expect((0 + 200) * zoom + panX).toBeLessThanOrEqual(680)
         })
     })
 
@@ -377,9 +381,12 @@ describe('RawGraphSurface', () => {
             const { container } = render(<RawGraphSurface nodes={row} edges={[]} />)
             const small = zoomOf(container)
             act(() => observers.forEach((o) => o.cb([]))) // the observer's first report
-            size = { width: 1290, height: 1300 }
+            // 800 wide opens at the legible floor (11/13); grown to 2560 the
+            // 1400-unit row fits its width at 100 % (N8712: the floor, then width).
+            size = { width: 2560, height: 1300 }
             act(() => observers.forEach((o) => o.cb([])))
-            expect(zoomOf(container)).toBeGreaterThan(small * 1.4)
+            expect(small).toBeCloseTo(11 / 13, 6)
+            expect(zoomOf(container)).toBeGreaterThan(small * 1.15)
         } finally {
             rect.mockRestore()
             globalThis.ResizeObserver = realObserver
