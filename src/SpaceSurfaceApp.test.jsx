@@ -112,28 +112,28 @@ describe('SpaceSurfaceApp', () => {
     })
 
     describe('a space with no front door opens what it holds, never the 3D editor', () => {
-        const noDoor = { id: 'cinema-house', label: 'Cinema House', publishedProjectId: null }
+        const noDoor = { id: 'sample-hall', label: 'Sample Hall', publishedProjectId: null }
 
         it('opens its only project', async () => {
             getServerSpace.mockResolvedValue(noDoor)
             listSpaceContents.mockResolvedValue([{ id: 'only' }])
-            render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'cinema-house' }} />)
-            expect(await screen.findByText(/public-project-viewer:cinema-house:only/)).toBeInTheDocument()
+            render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'sample-hall' }} />)
+            expect(await screen.findByText(/public-project-viewer:sample-hall:only/)).toBeInTheDocument()
             expect(screen.queryByText('legacy-app')).toBeNull()
         })
 
         it('lists its projects when it holds several', async () => {
             getServerSpace.mockResolvedValue(noDoor)
             listSpaceContents.mockResolvedValue([{ id: 'a' }, { id: 'b' }])
-            render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'cinema-house' }} />)
-            expect(await screen.findByText('space-contents-page:cinema-house')).toBeInTheDocument()
+            render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'sample-hall' }} />)
+            expect(await screen.findByText('space-contents-page:sample-hall')).toBeInTheDocument()
         })
 
         it('does not swap in the editor when a later poll of the space fails', async () => {
             vi.useFakeTimers()
             getServerSpace.mockResolvedValueOnce(noDoor).mockRejectedValue(new Error('network down'))
             listSpaceContents.mockResolvedValue([])
-            render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'cinema-house' }} />)
+            render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'sample-hall' }} />)
             await act(async () => { await vi.advanceTimersByTimeAsync(100) })
             expect(screen.getByText(/empty-space-view/)).toBeInTheDocument()
             await act(async () => { await vi.advanceTimersByTimeAsync(2100) })
@@ -144,7 +144,7 @@ describe('SpaceSurfaceApp', () => {
         it('shows the empty-space view, not the editor, when the contents cannot be read', async () => {
             getServerSpace.mockResolvedValue(noDoor)
             listSpaceContents.mockRejectedValue(new Error('boom'))
-            render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'cinema-house' }} />)
+            render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'sample-hall' }} />)
             expect(await screen.findByText(/empty-space-view/)).toBeInTheDocument()
             expect(screen.queryByText('legacy-app')).toBeNull()
         })
@@ -152,8 +152,8 @@ describe('SpaceSurfaceApp', () => {
         it('shows the plain empty-space view when it holds no project', async () => {
             getServerSpace.mockResolvedValue(noDoor)
             listSpaceContents.mockResolvedValue([])
-            render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'cinema-house' }} />)
-            expect(await screen.findByText('empty-space-view:cinema-house')).toBeInTheDocument()
+            render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'sample-hall' }} />)
+            expect(await screen.findByText('empty-space-view:sample-hall')).toBeInTheDocument()
             expect(screen.queryByText('legacy-app')).toBeNull()
         })
     })
@@ -214,7 +214,7 @@ describe('SpaceSurfaceApp', () => {
     it('tells the viewer the URL itself named the project only on the direct-link route', async () => {
         getServerSpace.mockResolvedValue({ id: 'wcc', label: 'WCC Exhibition', publishedProjectId: 'live-project' })
 
-        render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'wcc', projectId: 'mery-petrosyan' }} />)
+        render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'wcc', projectId: 'sample-user-b2' }} />)
         expect(await screen.findByText(/:title-carries-project/)).toBeInTheDocument()
 
         render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'wcc' }} />)
@@ -232,12 +232,12 @@ describe('SpaceSurfaceApp', () => {
 
         it('names a non-platform space once it is ready', async () => {
             document.title = 'di.iiii — public spaces on the open web'
-            getServerSpace.mockResolvedValue({ id: 'dilijan', label: 'Dilijan Camp', publishedProjectId: null })
+            getServerSpace.mockResolvedValue({ id: 'camp', label: 'Sample Camp', publishedProjectId: null })
 
-            render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'dilijan' }} />)
+            render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'camp' }} />)
 
             await screen.findByText(/empty-space-view/)
-            await waitFor(() => expect(document.title).toBe('Dilijan Camp — di.iiii'))
+            await waitFor(() => expect(document.title).toBe('Sample Camp — di.iiii'))
         })
 
         it('leaves the tab title alone for the platform’s own space', async () => {

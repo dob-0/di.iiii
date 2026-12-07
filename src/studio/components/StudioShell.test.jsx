@@ -295,6 +295,15 @@ describe('StudioShell — a new project opens bare', () => {
         expect([...document.querySelectorAll('.sbar-switch .sbar-link')].map((a) => a.textContent)).toEqual(['Desk', 'Perform'])
     })
 
+    it('a bare project that holds a VJ deck still shows Desk | Perform', () => {
+        renderShell({
+            ...inProject,
+            document: { ...inProject.document, nodes: [{ id: 'd1', typeId: 'vj.deck', label: 'VJ Deck', values: {} }] },
+            layers: NEW
+        })
+        expect(hasPerformSwitch()).toBe(true)
+    })
+
     it('"All tools" gives a new project everything, bar included', () => {
         saveAllTools(true)
         renderShell({ ...inProject, layers: NEW })
@@ -394,7 +403,7 @@ describe('StudioShell transform shortcuts and a locked selection', () => {
     })
 })
 
-// Owner 2026-10-28 (cinema-house): a project that is a web page opened Studio on the empty 3D grid with Create
+// Owner 2026-10-28 (sample-hall): a project that is a web page opened Studio on the empty 3D grid with Create
 // (primitives, lights) open on top. Studio now opens the page and leaves Create to the person.
 describe('StudioShell — a code project does not open Create by itself', () => {
     const OPEN = { space: true, things: true, connections: false, wall: false, lamps: false, handover: false }

@@ -17,6 +17,10 @@ export const WORDS = {
     colour: say('ԳՈՒՅՆ', 'colour'),
     photo: say('ՆԿԱՐ', 'photo'),
     talk: say('ԽՈՍԵԼ', 'talk'),
+    // play / stop: UNCHECKED by an Armenian speaker (machine draft, 2026-10-29) — correct here, one place
+    play: say('ԽԱՂԱԼ', 'play'),
+    playing: say('ԽԱՂՈՒՄ ԵՍ', 'playing'),
+    stop: say('ԿԱՆԳՆԵՑՆԵԼ', 'stop'),
     nameQuestion: say('ի՞նչ է քո անունը', 'what is your name?'),
     nameDone: say('պատրաստ է', 'done'),
     nameSkip: say('հետո', 'later'),
@@ -40,8 +44,8 @@ export const WORDS = {
 
 // WHOSE ROOM THIS IS.
 //
-// The camp's projects are titled with the child's own name — `ՄԱՐԳԱՐԻՏԱ ·
-// Margarita`, `ԺԱՆԱ · Zhana`. Same separator this file uses everywhere else, so
+// The camp's projects are titled with the child's own name — `ԱՆՈՒՆ Ա ·
+// Name A`, `ԱՆՈՒՆ Բ · Name B`. Same separator this file uses everywhere else, so
 // a title splits into the same two lines every other word on this surface has.
 // A title with no separator is shown whole on the Armenian line rather than
 // guessed at: a room belonging to somebody called `Team 3` should say `Team 3`

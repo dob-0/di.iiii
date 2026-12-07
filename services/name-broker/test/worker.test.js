@@ -5,8 +5,8 @@ import { LIMITS, privateAddressType, whoFrom } from '../src/worker.js'
 
 const accounts = {
   'tok-dob': { id: 'u-dob', name: 'dob' },
-  'tok-ponyo': { id: 'u-ponyo', name: 'Ponyo Fish' },
-  'tok-mail': { id: 'u-mail', name: 'kiara.r@example.com' }
+  'tok-show-laptop': { id: 'u-show-laptop', name: 'Show-laptop Fish' },
+  'tok-mail': { id: 'u-mail', name: 'sample-user-k.r@example.com' }
 }
 
 let world
@@ -55,10 +55,10 @@ describe('claim', () => {
     expect(stored).toEqual({ account: 'u-dob', pubkey: key.pubkey, createdAt: expect.any(String) })
   })
   it('uses only the first word of a display name or email, never the whole name', async () => {
-    const a = await claimOne(world, key, { token: 'tok-ponyo' })
-    expect(a.data.label).toMatch(/^ponyo-[a-z2-7]{4}$/)
+    const a = await claimOne(world, key, { token: 'tok-show-laptop' })
+    expect(a.data.label).toMatch(/^show-laptop-[a-z2-7]{4}$/)
     const b = await claimOne(world, key, { token: 'tok-mail' })
-    expect(b.data.label).toMatch(/^kiara-[a-z2-7]{4}$/)
+    expect(b.data.label).toMatch(/^sample-user-k-[a-z2-7]{4}$/)
   })
   it('takes a labelHint as the handle, cleaned to [a-z0-9-]', async () => {
     const { data } = await claimOne(world, key, { labelHint: 'Studio_Laptop!' })
@@ -96,7 +96,7 @@ describe('claim', () => {
     expect(fourth.res.status).toBe(409)
     expect(fourth.data.error).toMatch(/at most 3/)
     expect(world.records).toHaveLength(3)
-    expect((await claimOne(world, key, { token: 'tok-ponyo' })).res.status).toBe(201)
+    expect((await claimOne(world, key, { token: 'tok-show-laptop' })).res.status).toBe(201)
   })
   it('stores nothing when the DNS write fails', async () => {
     world = fakeWorld({ accounts, failDns: true })
@@ -137,9 +137,11 @@ describe('signatures', () => {
   })
   it('refuses a timestamp outside ±120 s', async () => {
     const body = JSON.stringify({ name: '_acme-challenge', value: 'a' })
-    const old = await signHeaders(key, label, 'PUT', txtPath(), body, Math.floor(Date.now() / 1000) - 121)
+    // 125, not 121: the worker reads the clock a moment later; across a second boundary
+    // "+121" became 120 inside the window and a slow CI runner got 204 (2026-11-23).
+    const old = await signHeaders(key, label, 'PUT', txtPath(), body, Math.floor(Date.now() / 1000) - 125)
     expect((await world.send('PUT', txtPath(), { headers: old, body })).status).toBe(401)
-    const ahead = await signHeaders(key, label, 'PUT', txtPath(), body, Math.floor(Date.now() / 1000) + 121)
+    const ahead = await signHeaders(key, label, 'PUT', txtPath(), body, Math.floor(Date.now() / 1000) + 125)
     expect((await world.send('PUT', txtPath(), { headers: ahead, body })).status).toBe(401)
   })
   it('refuses a replayed signature with 401', async () => {
@@ -149,7 +151,7 @@ describe('signatures', () => {
     expect((await world.send('PUT', txtPath(), { headers, body })).status).toBe(401)
   })
   it('refuses a call under another label with 403, and an unknown label with 401', async () => {
-    const other = (await claimOne(world, key, { token: 'tok-ponyo' })).data.label
+    const other = (await claimOne(world, key, { token: 'tok-show-laptop' })).data.label
     const headers = await signHeaders(key, label, 'DELETE', `/v1/labels/${other}/txt`)
     expect((await world.send('DELETE', `/v1/labels/${other}/txt`, { headers })).status).toBe(403)
     const ghost = await signed(world, key, 'ghost-aaaa', 'DELETE', '/v1/labels/ghost-aaaa/txt')

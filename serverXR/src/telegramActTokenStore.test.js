@@ -21,11 +21,11 @@ afterEach(() => { closeDb() })
 
 describe('telegramActTokenStore', () => {
     it('carries the account it was minted for, and the version it was minted at', () => {
-        const { token, id, expiresAt } = mintActToken({ userId: 'u-1', telegramId: '207260649', label: 'Emilya', tokenVersion: 3 })
+        const { token, id, expiresAt } = mintActToken({ userId: 'u-1', telegramId: '207260649', label: 'Sample User B', tokenVersion: 3 })
         expect(token.startsWith(PREFIX)).toBe(true)
         expect(idOf(token)).toBe(id)
         const claim = resolveActToken(token)
-        expect(claim).toMatchObject({ tokenId: id, userId: 'u-1', telegramId: '207260649', label: 'Emilya', tokenVersion: 3, expiresAt })
+        expect(claim).toMatchObject({ tokenId: id, userId: 'u-1', telegramId: '207260649', label: 'Sample User B', tokenVersion: 3, expiresAt })
     })
 
     it('lives 15 minutes by default', () => {

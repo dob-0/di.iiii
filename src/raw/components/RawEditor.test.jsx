@@ -35,7 +35,7 @@ vi.mock('./RawGraphSurface.jsx', () => ({
                 </button>
             )}
             {/* A plain click on a card. Selection is the viewer's own now
-                (NOPA audit F4), so a test selects the way a person does
+                (Nodes audit F4), so a test selects the way a person does
                 rather than seeding it into the document. */}
             {props.nodes?.map((node) => (
                 <button key={`select-${node.id}`} type="button" onClick={() => props.onSelectNode?.(node.id)}>
@@ -617,7 +617,7 @@ describe('RawEditor scope-clamped selection (the surface axis is retired)', () =
         window.localStorage.removeItem(KEY)
     })
 
-    // Selection is the viewer's own (NOPA audit F4, 2026-10-02): a click
+    // Selection is the viewer's own (Nodes audit F4, 2026-10-02): a click
     // selects locally and nothing about it reaches the sync layer, so no
     // POST /ops and no documentVersion bump for everybody else.
     const selectionOpsSent = () => mockApplyLocalOps.mock.calls
@@ -1828,12 +1828,30 @@ describe('RawEditor — the Scene button counts what stands in the room', () => 
     })
 })
 
-// NOPA audit F9 (2026-10-02): below 1200px the toolbar under the bar said only
-// "hayfilm" — the space — while the bar right above already names the space.
+// Nodes audit F9 (2026-10-02): below 1200px the toolbar under the bar said only
+// "sample-venue" — the space — while the bar right above already names the space.
 // The toolbar names the PROJECT; the space is the bar's job.
 describe('RawEditor toolbar names the project, not the space', () => {
     afterEach(() => {
         mockLoadOnMount = null
+    })
+
+    it('a window hidden with the x comes back from the visible Windows button, shown again', async () => {
+        mockLoadOnMount = {
+            document: {
+                nodes: [{ id: 'deck-1', typeId: 'vj.deck', label: 'VJ Deck', values: { frame: { visible: false, x: 40, y: 80, width: 400, height: 300 } } }],
+                edges: [],
+                projectMeta: { title: 'Show', spaceId: 'lab' }
+            },
+            version: 1
+        }
+        render(<RawEditor projectId="p-win" spaceId="lab" />)
+        fireEvent.click(await screen.findByRole('button', { name: /Windows · 1 hidden/ }))
+        const item = screen.getByRole('menuitemcheckbox', { name: /VJ Deck/ })
+        expect(item.getAttribute('aria-checked')).toBe('false')
+        fireEvent.click(item)
+        // The window is shown again: nothing is hidden any more.
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Windows' })).toBeTruthy())
     })
 
     it('names the project once: the bar says it, there is no second bar', async () => {
@@ -1841,21 +1859,21 @@ describe('RawEditor toolbar names the project, not the space', () => {
             document: {
                 nodes: [{ id: 'n1', typeId: 'geom.geo', label: 'Geo', values: {} }],
                 edges: [],
-                projectMeta: { title: 'NOPA x MOCT · 3 Oct', spaceId: 'hayfilm' }
+                projectMeta: { title: 'Night x Club · 3 Oct', spaceId: 'sample-venue' }
             },
             version: 3
         }
-        const { container } = render(<RawEditor projectId="p-title" spaceId="hayfilm" />)
-        await waitFor(() => expect(container.querySelector('.sbar-where--project')?.textContent).toBe('NOPA x MOCT · 3 Oct'))
+        const { container } = render(<RawEditor projectId="p-title" spaceId="sample-venue" />)
+        await waitFor(() => expect(container.querySelector('.sbar-where--project')?.textContent).toBe('Night x Club · 3 Oct'))
         // One bar (the surface bar); the second 49px header and its copy of the name are gone.
         expect(container.querySelector('.raw-topbar')).toBeNull()
         expect(container.querySelector('.raw-topbar-name')).toBeNull()
-        expect(container.textContent.split('NOPA x MOCT · 3 Oct').length - 1).toBe(1)
+        expect(container.textContent.split('Night x Club · 3 Oct').length - 1).toBe(1)
     })
 
 })
 
-// NOPA audit F8 (2026-10-02): every List opened on its saved spot, one over
+// Nodes audit F8 (2026-10-02): every List opened on its saved spot, one over
 // the next, and Escape did nothing. A second window on the same spot is
 // cascaded; Escape closes the front window the person opened. (Tool windows:
 // List and Text have none on desktop since audit 2026-10-05 §3.5.)
@@ -1952,11 +1970,11 @@ describe('RawEditor: one bar (audit row 5)', () => {
             document: {
                 nodes: [{ id: 'n1', typeId: 'view.text', label: 'The night', values: {} }],
                 edges: [],
-                projectMeta: { title: 'MOCT club night', spaceId: 'hayfilm' }
+                projectMeta: { title: 'Club Night', spaceId: 'sample-venue' }
             },
             version: 1
         }
-        const view = render(<RawEditor projectId="p-bar" spaceId="hayfilm" />)
+        const view = render(<RawEditor projectId="p-bar" spaceId="sample-venue" />)
         await waitFor(() => expect(view.container.querySelector('.sbar')).toBeTruthy())
         return view
     }

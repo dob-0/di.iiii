@@ -91,14 +91,14 @@ Objects meant to feel interactive should be placed 1.5–3 m from the user's ini
 
 **Zone design (gallery/exhibition pattern):**
 - Zone radius 10 m (ZONE_LABEL_DIST = 10): correct for intimate solo exhibition. A 10 m radius means you can see artwork from the zone edge without walking to center. 16 m was too large — felt like an empty warehouse, not a gallery room.
-- Zone detection distance (same as radius): entering within 10 m triggers the "you are in Alla Virabyan's space" label — this is the right trigger distance for contextual UI.
+- Zone detection distance (same as radius): entering within 10 m triggers the "you are in Sample User E3's space" label — this is the right trigger distance for contextual UI.
 
 ### Locomotion Architecture — di.iiii Specific
 
 The Walker component in both WccExhibition and LiveProjectScene implements the recommended smooth locomotion pattern:
 - **Joystick axis → forward/strafe** — standard FPS mapping
 - **Look via pointer lock (desktop) or right-half touch drag (mobile)** — consistent with every WebXR platform's 2D fallback pattern
-- **Fly mode** — pitch-based altitude when `fly=true`, Q/Space=up, C/E=down. Useful for exhibitions with tall or aerial artwork. Toggle with F key.
+- **Fly mode** — pitch-based altitude when `fly=true`, E/Space=up, Q/C=down. Useful for exhibitions with tall or aerial artwork. Toggle with F key.
 - **WALK_ACCEL = 14, WALK_FRICTION = 10** — gives responsive start (14 m/s² accel) and a quick stop (10 m/s² friction). These are tuned — do not reduce friction below 6 or the scene feels "slippery."
 - **Bounds** — `BOUNDS_HALF = RING_RADIUS + 50 = 88 m` for the ring exhibition (lets visitors walk beyond the ring perimeter); `local-floor` bounds should match so XR teleport targets stay inside.
 

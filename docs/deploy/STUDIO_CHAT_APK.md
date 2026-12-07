@@ -47,7 +47,7 @@ the fingerprint in `assetlinks.json`.
   and the change has to be deployed before the new APK will run without an
   address bar.
 
-### Toolchain (aylmo, 2026-09-10)
+### Toolchain (main-desk, 2026-09-10)
 
 The box had a headless JRE and no JDK, and no Android SDK at all:
 

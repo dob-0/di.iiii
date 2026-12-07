@@ -58,6 +58,7 @@ import DirectorPanelWindow from './DirectorPanelWindow.jsx'
 import VjDeckView from './vjDeck/VjDeckView.jsx'
 import PerformDesk from '../../perform/PerformDesk.jsx'
 import DeskPerformSwitch from '../../perform/DeskPerformSwitch.jsx'
+import WindowsMenu from './WindowsMenu.jsx'
 import useShowClock, { ShowClockContext } from '../../perform/useShowClock.js'
 import RawHelpDialog from './RawHelpDialog.jsx'
 
@@ -112,7 +113,7 @@ import { buildObjectCards, buildScopeItems, thingBandBounds } from '../utils/obj
 import { DEFAULT_PROJECT_SPACE_ID, createProject, updateProjectDocument, uploadProjectAsset } from '../../project/services/projectsApi.js'
 import { saveAssetFromFile } from '../../storage/assetStore.js'
 import { describeRejectedFiles, partitionDroppedFiles, resolveDropScopeId } from '../utils/dropAsset.js'
-import { RAW_NARROW_VIEWPORT, RAW_WINDOW_MINIMIZED_HEIGHT, RAW_WINDOW_PADDING, clampWindowFrame, getBottomReserve, getGraphEdgeInsets, getScopeMarkerTop, getWorkspaceTopInset, placeNewWindowFrame, selectMountedPanelNodes } from '../utils/windowLayout.js'
+import { RAW_NARROW_VIEWPORT, RAW_WINDOW_MINIMIZED_HEIGHT, RAW_WINDOW_PADDING, clampWindowFrame, getBottomReserve, getGraphEdgeInsets, getScopeMarkerTop, getWorkspaceTopInset, centreWindowFrame, placeNewWindowFrame, selectMountedPanelNodes } from '../utils/windowLayout.js'
 import { CARD_WIDTH, cardHeight, getCardBox } from '../utils/cardGeometry.js'
 import { settleCardStacks } from '../utils/cardStacks.js'
 import { placeNewCard } from '../utils/cardPlacement.js'
@@ -300,7 +301,7 @@ export default function RawEditor({
     })
     const { frameOf, setLocalFrame: setLayoutFrame, forgetNodes: forgetWindowFrames } = workspaceLayout
     // The windows the person opened or raised in this session, oldest first —
-    // the ones Escape may close, front-most first (NOPA audit F8). A window
+    // the ones Escape may close, front-most first (Nodes audit F8). A window
     // the project opened with is its arrangement; Escape leaves it alone.
     const touchedWindowIdsRef = useRef([])
     const setLocalFrame = useCallback((nodeId, patch = {}) => {
@@ -408,7 +409,7 @@ export default function RawEditor({
     })
     // Which card is selected is this viewer's, never the project's: the
     // selection half of every batch is held here and only the rest is synced
-    // (see utils/localSelection.js — NOPA audit F4). Wrapped BELOW the history,
+    // (see utils/localSelection.js — Nodes audit F4). Wrapped BELOW the history,
     // so an undo's inverse ops are split the same way.
     const [localSelectedNodeId, setLocalSelectedNodeId] = useState(null)
     const applySharedOps = useCallback((ops = [], options = {}) => {
@@ -839,7 +840,7 @@ export default function RawEditor({
             // Depth 1 IS the root ([null]) — the old `> 0` guard was always
             // true, so Back at root navigated to stack index -1 and rendered
             // a false-empty canvas that read as total data loss on a phone
-            // (the document was intact all along; measured on the S24).
+            // (the document was intact all along; measured on the phone).
             if (scopeDepthRef.current > 1) {
                 navigateUpRef.current()
                 window.history.pushState({ rawScope: true }, '')
@@ -2629,7 +2630,7 @@ export default function RawEditor({
         return () => window.removeEventListener('keydown', handler)
     }, [])
 
-    // Escape closes the front window the person opened (NOPA audit F8) —
+    // Escape closes the front window the person opened (Nodes audit F8) —
     // before it clears a selection or leaves a level. Capture phase with
     // preventDefault, and it yields to anything that already took the key (an
     // open menu, the help sheet, a marked wire), so it slots into the one
@@ -2758,6 +2759,47 @@ export default function RawEditor({
             || (narrowWindows && (node.parentId || null) === (currentScopeId || null) && !mountedPanelIds.has(node.id))
         )
     )
+    // The Windows button's list: every window of this level, open ones ticked.
+    // Choosing one shows it AND centres it where the person is looking (a
+    // window panned away, or clamped nowhere, is found the same way).
+    const levelWindows = [
+        ...visibleViewNodes,
+        ...hiddenPanelNodes.filter((node) => (node.parentId || null) === (currentScopeId || null))
+    ]
+    const windowItems = levelWindows.map((node) => ({
+        id: node.id,
+        label: frameOf(node).title || node.label || getNodeType(node.typeId)?.label || 'Panel',
+        open: frameOf(node).visible !== false && mountedPanelIds.has(node.id)
+    }))
+    const bringWindowHere = (nodeId, index = 0) => {
+        const node = authoredNodes.find((item) => item.id === nodeId)
+        if (!node) return
+        const frame = frameOf(node)
+        const centred = centreWindowFrame({
+            frame,
+            space: panelWindowSpace(frame, graphViewport),
+            viewport: graphViewport,
+            viewportWidth: typeof window === 'undefined' ? undefined : window.innerWidth,
+            viewportHeight: typeof window === 'undefined' ? undefined : window.innerHeight,
+            workspaceTop: chromeVisible ? workspaceTop : RAW_WINDOW_PADDING,
+            index
+        })
+        setLocalFrame(nodeId, {
+            visible: true,
+            minimized: false,
+            zIndex: topZIndex + 1 + index,
+            x: centred.x,
+            y: centred.y,
+            // A window that never had a stored size keeps its own default one:
+            // writing the fallback minimum here brought the deck back tiny.
+            ...(Number(frame.width) > 0 && Number(frame.height) > 0
+                ? { width: centred.width, height: centred.height }
+                : {})
+        })
+    }
+    const showAllWindows = () => {
+        windowItems.filter((item) => !item.open).forEach((item, index) => bringWindowHere(item.id, index))
+    }
     const paletteCommands = [
         {
             id: 'chrome',
@@ -2798,7 +2840,7 @@ export default function RawEditor({
     const windowSpaceFor = (frame) => panelWindowSpace(frame, graphViewport)
     // Windows that would open exactly on top of another are cascaded down and
     // right, in document order, so the one that keeps its spot never changes
-    // when a click reorders the pile (NOPA audit F8: four Lists, one spot).
+    // when a click reorders the pile (Nodes audit F8: four Lists, one spot).
     const windowCascade = cascadeCoincidentWindows(
         visibleViewNodes.map((node, index) => {
             const frame = frameOf(node)
@@ -3247,7 +3289,7 @@ export default function RawEditor({
         </>
     ) : null
     // In the one bar the place continues where the project's name ends
-    // (audit §3.3): "Hayfilm · MOCT club night › To do", then ← Back.
+    // (audit §3.3): "Sample Venue · Club Night › To do", then ← Back.
     const insideTrail = navStack.length > 1 ? (
         <span className="raw-bar-trail">
             {navStack.slice(1).map((scopeId, i) => {
@@ -3356,6 +3398,7 @@ export default function RawEditor({
             >
                 {barTools}
                 <DeskPerformSwitch current="desk" space={resolvedSpaceId} project={projectId} from="raw" />
+                <WindowsMenu items={windowItems} onChoose={(id) => bringWindowHere(id)} onShowAll={showAllWindows} />
             </SurfaceBar>
             {state.pendingSyncError && (
                 <div className="raw-sync-alert" role="alert">

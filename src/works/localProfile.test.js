@@ -175,6 +175,7 @@ const LEFT_OUT_OF_A_LOCAL_PACK = {
     'clear-default-scene.php': 'a cPanel php shim',
     'upload-default-scene.php': 'a cPanel php shim',
     og: 'link-preview cards that serverXR/src/routes/ogRoutes.js hands to crawlers of the hosted domain',
+    'landing-room.webp': 'the still of the public front page (phone and reduced motion); a local install opens its own home at /',
     // robots.txt is linked from /for-apps (src/pages/ForAppsPage.jsx), so on an
     // install that link answers 404. Left as is: hiding it there is a change to
     // that page, which nobody asked for. (llms.txt left public/ on 2026-10-27:

@@ -51,14 +51,19 @@
     "optional": {
       "top": [
         "activeScene",
+        "onAir",
         "rawOwners",
         "looks",
         "sets",
+        "banks",
+        "bankColors",
+        "colors",
         "audioCfg",
         "audio",
         "caps",
         "show",
         "roleKinds",
+        "fineNames",
         "fxModes",
         "fxSpatial",
         "now",
@@ -70,10 +75,20 @@
         "fanStyles",
         "lfoWaves",
         "audioModes",
-        "blackoutBlind"
+        "blackoutBlind",
+        "cue",
+        "colorFx",
+        "colorFxModes",
+        "objects",
+        "objectKinds",
+        "markers",
+        "serverNow",
+        "video",
+        "videoLive"
       ],
       "status": [
         "identifying",
+        "testMoving",
         "extra",
         "listen",
         "lanAllowed",
@@ -116,6 +131,25 @@
       "class": "a",
       "reply": {
         "dmx": "object"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "api/onair",
+      "class": "c",
+      "reply": {
+        "lookId": "string",
+        "layerId": "string",
+        "blackout": "boolean",
+        "rev": "number"
+      },
+      "note": "The look on air (top layer that is on, above 0, holding a look), polled every 150 ms by the ARMED MIDI tab only. A desk without it answers 404 and the page falls back to state.onAir / the layers.",
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
       }
     },
     {
@@ -335,6 +369,24 @@
     },
     {
       "method": "POST",
+      "path": "api/fixtures/testmove",
+      "class": "a",
+      "reply": {
+        "ok": "boolean",
+        "moving": "array"
+      },
+      "probe": {
+        "body": {
+          "ids": [
+            "$fixtureId"
+          ],
+          "axis": "pan",
+          "seconds": 1
+        }
+      }
+    },
+    {
+      "method": "POST",
       "path": "api/groups/add",
       "class": "a",
       "reply": {
@@ -520,6 +572,22 @@
       }
     },
     {
+      "method": "POST",
+      "path": "api/cues/autoplay",
+      "class": "b",
+      "reply": {
+        "cues": "object"
+      },
+      "node": {
+        "status": 200,
+        "body": {
+          "error": "string",
+          "cues": "object"
+        },
+        "text": "{error:'not on this node', cues: empty list}"
+      }
+    },
+    {
       "method": "GET",
       "path": "api/show",
       "class": "b",
@@ -674,6 +742,36 @@
     {
       "method": "POST",
       "path": "api/sets",
+      "class": "b",
+      "reply": {
+        "error": "string"
+      },
+      "node": {
+        "status": 200,
+        "body": {
+          "error": "string"
+        },
+        "text": "{error:'not on this node'}"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/banks",
+      "class": "b",
+      "reply": {
+        "error": "string"
+      },
+      "node": {
+        "status": 200,
+        "body": {
+          "error": "string"
+        },
+        "text": "{error:'not on this node'}"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/colors",
       "class": "b",
       "reply": {
         "error": "string"
@@ -957,6 +1055,85 @@
       }
     },
     {
+      "method": "GET",
+      "path": "api/midi/padorder",
+      "class": "c",
+      "reply": {
+        "padOrder": "array|null",
+        "pads": "array"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/midi/padorder",
+      "class": "c",
+      "reply": {
+        "ok": "boolean"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/submasters",
+      "class": "c",
+      "reply": {
+        "ok": "boolean",
+        "submasters": "array"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/submaster",
+      "class": "c",
+      "reply": {
+        "ok": "boolean",
+        "submaster": "object"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/live",
+      "class": "c",
+      "reply": {
+        "ok": "boolean",
+        "live": "object"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
       "method": "POST",
       "path": "api/show/open",
       "class": "c",
@@ -984,6 +1161,299 @@
           "error": "string"
         },
         "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/colorfx",
+      "class": "c",
+      "reply": {
+        "ok": "boolean",
+        "colorFx": "object"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/scenes/follow",
+      "class": "c",
+      "reply": {
+        "ok": "boolean",
+        "scene": "object"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/cue",
+      "class": "c",
+      "reply": {
+        "ok": "boolean",
+        "cue": "object|null"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/video",
+      "class": "c",
+      "reply": {
+        "ok": "boolean",
+        "video": "object"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/pixels",
+      "class": "c",
+      "reply": {
+        "ok": "boolean"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/objects",
+      "class": "c",
+      "reply": {
+        "ok": "boolean",
+        "objects": "array"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/markers",
+      "class": "c",
+      "reply": {
+        "ok": "boolean",
+        "markers": "array"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "api/show/export",
+      "class": "c",
+      "reply": {
+        "format": "string",
+        "show": "object",
+        "name": "string"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/show/import",
+      "class": "c",
+      "reply": {
+        "ok": "boolean",
+        "summary": "string",
+        "undo": "object"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "api/snapshots",
+      "class": "c",
+      "reply": {
+        "ok": "boolean",
+        "dir": "string",
+        "snapshots": "array"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/snapshots",
+      "class": "c",
+      "reply": {
+        "ok": "boolean",
+        "snapshot": "object",
+        "snapshots": "array"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/snapshots/restore",
+      "class": "c",
+      "reply": {
+        "ok": "boolean",
+        "summary": "string",
+        "undo": "object"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/snapshots/delete",
+      "class": "c",
+      "reply": {
+        "ok": "boolean",
+        "snapshots": "array"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "api/snapshots/download",
+      "class": "c",
+      "reply": {
+        "format": "string",
+        "show": "object"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "api/camera",
+      "class": "c",
+      "reply": {
+        "configured": "boolean",
+        "cameras": "array",
+        "active": "boolean"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/camera/config",
+      "class": "c",
+      "reply": {
+        "configured": "boolean",
+        "cameras": "array"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "api/camera/frame",
+      "class": "c",
+      "reply": {},
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/scenes/replace",
+      "class": "a",
+      "reply": {
+        "ok": "boolean"
+      },
+      "probe": {
+        "body": {
+          "scenes": [
+            {
+              "id": "probe-replace",
+              "name": "probe",
+              "fixtures": []
+            }
+          ]
+        }
       }
     }
   ],

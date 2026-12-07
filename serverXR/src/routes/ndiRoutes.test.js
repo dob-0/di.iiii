@@ -166,9 +166,9 @@ describe('/ndi — the source list and the pictures', () => {
     delete process.env.NODE_ENV
     const ctx = await boot()
     const pending = fetch(`${ctx.base}/ndi/api/sources`)
-    await readyWhenForked(ctx, { sources: [{ name: 'AYLMO (td_out_windows)', address: '10.10.10.2:5961' }] })
+    await readyWhenForked(ctx, { sources: [{ name: 'MAIN-DESK (td_out_windows)', address: '10.10.10.2:5961' }] })
     const body = await (await pending).json()
-    expect(body.sources).toEqual([{ name: 'AYLMO (td_out_windows)', address: '10.10.10.2:5961' }])
+    expect(body.sources).toEqual([{ name: 'MAIN-DESK (td_out_windows)', address: '10.10.10.2:5961' }])
   })
 
   it('serves a still as one JPEG, and asks the child for the name and width given', async () => {
@@ -440,10 +440,10 @@ describe('/ndi/api/scan — which sources are on the network now', () => {
     delete process.env.NODE_ENV
     const ctx = await boot()
     const pending = fetch(`${ctx.base}/ndi/api/scan?wait=1000`)
-    await readyWhenForked(ctx, { sources: [{ name: 'AYLMO (td_out)', address: '10.0.0.2:5961' }] })
+    await readyWhenForked(ctx, { sources: [{ name: 'MAIN-DESK (td_out)', address: '10.0.0.2:5961' }] })
     const body = await (await pending).json()
     expect(body).toMatchObject({ state: 'running', count: 1 })
-    expect(body.sources[0]).toMatchObject({ name: 'AYLMO (td_out)', address: '10.0.0.2:5961', present: true, goneSince: null })
+    expect(body.sources[0]).toMatchObject({ name: 'MAIN-DESK (td_out)', address: '10.0.0.2:5961', present: true, goneSince: null })
     expect(typeof body.sources[0].firstSeen).toBe('number')
   })
 

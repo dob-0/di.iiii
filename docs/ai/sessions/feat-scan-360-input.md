@@ -1,6 +1,6 @@
 ## 2026-10-23 — 360 footage (Insta360) accepted as scan input
 
-Owner: "i want to full also i have 360 insta, so start with the android ..." — he owns an Insta360; its footage should feed the scan of a place (Hayfilm next).
+Owner: "i want to full also i have 360 insta, so start with the android ..." — he owns an Insta360; its footage should feed the scan of a place (a venue next).
 
 What changed: `scripts/place/frames.mjs` now recognises 360 pictures and clips by content (XMP GPano, ffprobe spherical data, 2:1 shape), cuts each sphere into 9 pinhole views (8 round the horizon at 90 degrees + 1 up, photographer masked), and mixes them with phone frames. `place.mjs --from` and `--from-space` pass the 360 flags through. New: `pano-lib.mjs` (pure), `split360.py`, `pano_synth.py` (synthetic test room), tests `pano-lib.test.js`, `pano.test.js`. README section "360 footage".
 

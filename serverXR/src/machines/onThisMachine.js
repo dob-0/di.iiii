@@ -4,8 +4,8 @@ const os = require('node:os')
 //
 // A page takes its machine from the server that served it. That was right for
 // the kiosk (localhost) and wrong for everybody else: on 2026-10-02 a browser
-// on aylmo opened asuz's di by its tailnet address, became "asuz" on the desk —
-// with aylmo's 2561×1440 screen listed as asuz's — and ran asuz's Camera In
+// on main-desk opened team-laptop's di by its tailnet address, became "team-laptop" on the desk —
+// with main-desk's 2561×1440 screen listed as team-laptop's — and ran team-laptop's Camera In
 // itself, on a page that could not open a camera. A page that is not on the
 // machine is AWAY: it lists none of the machine's devices and runs none of its
 // operators; it receives their pictures like any other machine.

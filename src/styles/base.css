@@ -29,6 +29,13 @@
 
     /* ── canonical design tokens ── */
     --di-cyan: #4df9ff;
+    /* The front page (2026-11-29, owner-approved sketch): its sub line, its
+       quiet mono words, the rule between index rows, and the room's own blue
+       behind the still while it loads. */
+    --di-front-sub: #c9ccd2;
+    --di-front-dim: #8a8f98;
+    --di-front-rule: #1f1f1f;
+    --di-room-blue: #0000a8;
     --di-cyan-dim: rgba(77, 249, 255, 0.1);
     --di-cyan-border: rgba(77, 249, 255, 0.3);
     --di-black: #000;

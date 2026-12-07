@@ -27,7 +27,7 @@ afterEach(() => { vi.restoreAllMocks(); closeDb() })
 
 describe('a terminal asking to be signed in', () => {
     it('is given a secret it keeps and a short code a person types, with the life and pace the doc states', () => {
-        const started = startDeviceLogin({ label: 'taron-laptop (di 0.4.17)', from: '203.0.x.x', now: T0 })
+        const started = startDeviceLogin({ label: 'sample-user-d-laptop (di 0.4.17)', from: '203.0.x.x', now: T0 })
         expect(started.deviceCode.length).toBeGreaterThanOrEqual(43) // 32 random bytes, base64url
         expect(started.userCode).toMatch(/^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$/)
         expect(started.expiresIn).toBe(600)
@@ -98,9 +98,9 @@ describe('what a person types', () => {
     })
 
     it('shows the page only what the machine said about itself — never a code', () => {
-        const { userCode, deviceCode } = startDeviceLogin({ label: 'taron-laptop', from: '203.0.x.x', now: T0 })
+        const { userCode, deviceCode } = startDeviceLogin({ label: 'sample-user-d-laptop', from: '203.0.x.x', now: T0 })
         const seen = describePending(userCode.toLowerCase(), T0 + 1000)
-        expect(seen).toEqual({ label: 'taron-laptop', requestedAt: T0, expiresAt: T0 + DEVICE_TTL_MS, from: '203.0.x.x' })
+        expect(seen).toEqual({ label: 'sample-user-d-laptop', requestedAt: T0, expiresAt: T0 + DEVICE_TTL_MS, from: '203.0.x.x', scope: 'login' })
         expect(JSON.stringify(seen)).not.toContain(deviceCode)
         expect(describePending('BBBB-BBBB', T0)).toBeNull()
         expect(describePending(userCode, T0 + DEVICE_TTL_MS + 1)).toBeNull()
@@ -201,11 +201,11 @@ describe('the terminal\'s poll', () => {
 
 describe('a terminal token', () => {
     it('carries the account it was made for, and keeps only a hash of its secret', () => {
-        const { token, id, expiresAt } = mintCliToken({ userId: 'u-1', label: 'taron-laptop', now: T0 })
+        const { token, id, expiresAt } = mintCliToken({ userId: 'u-1', label: 'sample-user-d-laptop', now: T0 })
         expect(token.startsWith('dii_cli_')).toBe(true)
         expect(idOf(token)).toBe(id)
         expect(expiresAt).toBe(T0 + 90 * 24 * 60 * 60 * 1000)
-        expect(resolveCliToken(token, T0 + 1000)).toMatchObject({ tokenId: id, userId: 'u-1', label: 'taron-laptop' })
+        expect(resolveCliToken(token, T0 + 1000)).toMatchObject({ tokenId: id, userId: 'u-1', label: 'sample-user-d-laptop' })
         const row = getDb().prepare('SELECT * FROM cli_tokens WHERE id = ?').get(id)
         expect(row.secret_hash).toBe(sha(secretOf(token)))
         expect(JSON.stringify(row)).not.toContain(secretOf(token))

@@ -180,6 +180,60 @@ check('master is not applied twice to a fixture with a dimmer channel', async ()
   await POST('/api/master', { master: 255 });
 });
 
+check('a raw channel rides the master; the Fader stores 255 and shows what leaves', async () => {
+  // Deliberate (engine.js): raw holds ride the master so the panic path reaches the Fader.
+  // So 255 held at master 50% leaves at 128, and the state the page draws from says both.
+  await POST('/api/master', { master: 128 });
+  await POST('/api/raw', { universe: 14, channel: 3, value: 255 });
+  await settle();
+  assert.strictEqual(await wire(14, 3), 128, 'held 255 leaves at master 128');
+  const { body } = await GET('/api/state');
+  assert.strictEqual(body.raw['14:3'], 255, 'the hold stores 255, pre-master');
+  assert.strictEqual(body.master, 128, 'and the page can see the master that scales it');
+  await POST('/api/master', { master: 255 });
+  await settle();
+  assert.strictEqual(await wire(14, 3), 255, 'at full master the held 255 leaves as 255');
+  await POST('/api/raw', { clear: true });
+});
+
+check('broadcastAll is a way back and the status names the broadcast networks', async () => {
+  const on = await POST('/api/output', { broadcastAll: true });
+  assert.strictEqual(on.body.output.broadcastAll, true);
+  const { body } = await GET('/api/state');
+  assert.ok(Array.isArray(body.status.broadcast) && body.status.broadcast.includes('255.255.255.255'));
+  assert.ok(Array.isArray(body.status.broadcastExcluded) && body.status.broadcastExcluded.length === 0, 'nothing excluded with broadcastAll');
+  const off = await POST('/api/output', { broadcastAll: false });
+  assert.strictEqual(off.body.output.broadcastAll, false);
+});
+
+check('the broadcastAll checkbox is in the page and posts only its own key', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../ui/index.html'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '../ui/app.js'), 'utf8');
+  assert.ok(/id="broadcastAll"/.test(html) && /also onto a laser network/.test(html));
+  assert.ok(js.includes("post('api/output', { broadcastAll: e.target.checked })"), 'posts the one changed key');
+  assert.ok(js.includes("S.output.driver === 'artnet' && S.output.mode === 'broadcast'"), 'shown only for Art-Net broadcast');
+});
+
+check('the Strobe limit checkbox is in the page, off by default, and posts only its own key (N7618)', async () => {
+  const html = fs.readFileSync(path.join(__dirname, '../ui/index.html'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '../ui/app.js'), 'utf8');
+  assert.ok(/id="strobeLimit"/.test(html) && /Strobe limit \(3 Hz\)/.test(html));
+  assert.ok(js.includes("post('api/output', { strobeLimit: e.target.checked })"), 'posts the one changed key');
+  assert.ok(!(await GET('/api/state')).body.output.strobeLimit, 'off by default');
+  assert.strictEqual((await POST('/api/output', { strobeLimit: true })).body.output.strobeLimit, true);
+  assert.strictEqual((await POST('/api/output', { strobeLimit: false })).body.output.strobeLimit, false);
+});
+
+check('broadcastAll reaches the server as a boolean and a lone key leaves the rest alone', async () => {
+  const before = (await GET('/api/state')).body.output;
+  const on = await POST('/api/output', { broadcastAll: 1 });
+  assert.strictEqual(on.body.output.broadcastAll, true);
+  assert.strictEqual(on.body.output.mode, before.mode);
+  const off = await POST('/api/output', { broadcastAll: 0 });
+  assert.strictEqual(off.body.output.broadcastAll, false);
+  assert.strictEqual(off.body.output.mode, before.mode);
+});
+
 check('a raw override outranks the fixtures but not the blackout', async () => {
   await POST('/api/raw', { universe: 13, channel: 7, value: 200 });
   await settle();
@@ -887,6 +941,174 @@ check('dimmer limits squeeze the output and apply across a selection', async () 
   assert.strictEqual(await wire(16, 10), 128, 'both of them');
 });
 
+check('pan/tilt trim is stored clamped to -255..255 and reaches the wire', async () => {
+  const f = await patch('pt', { universe: 74, address: 1 });
+  await POST('/api/fixture', { id: f.id, values: { pan: 128, tilt: 128 } });
+  await POST('/api/fixtures/limits', { ids: [f.id], limits: { panTrim: 64.4, tiltTrim: -999 } });
+  const { body } = await GET('/api/state');
+  const got = body.fixtures.find((x) => x.id === f.id).limits;
+  assert.strictEqual(got.panTrim, 64, 'whole steps');
+  assert.strictEqual(got.tiltTrim, -255, 'clamped');
+  await POST('/api/fixtures/limits', { ids: [f.id], limits: { panTrim: 'x' } });
+  assert.strictEqual((await GET('/api/state')).body.fixtures.find((x) => x.id === f.id).limits.panTrim, 64, 'junk is ignored');
+  await settle();
+  assert.strictEqual(await wire(74, 1), 192, 'pan 128 + 64');
+  assert.strictEqual(await wire(74, 2), 0, 'tilt 128 - 255 stops at 0');
+});
+
+check('a trim keeps two decimals on a head with fine channels and whole steps on one without', async () => {
+  const f = await patch('pptt', { universe: 75, address: 1 });
+  const g = await patch('pt', { universe: 75, address: 11 });
+  await POST('/api/fixture', { id: f.id, values: { pan: 128, panFine: 0, tilt: 100, tiltFine: 0 } });
+  await POST('/api/fixtures/limits', { ids: [f.id, g.id], limits: { panTrim: 0.456, tiltTrim: -1.6 } });
+  const { body } = await GET('/api/state');
+  const lf = body.fixtures.find((x) => x.id === f.id).limits;
+  const lg = body.fixtures.find((x) => x.id === g.id).limits;
+  assert.deepStrictEqual([lf.panTrim, lf.tiltTrim], [0.46, -1.6], 'two decimals where there is a fine byte');
+  assert.deepStrictEqual([lg.panTrim, lg.tiltTrim], [0, -2], 'whole steps where there is none');
+  assert.ok(body.fineNames.pan.includes('pan_fine') && body.fineNames.tilt.includes('tiltFine'), 'the page gets the renderer\'s fine names');
+  await settle();
+  // 128.46 = 32886 = 128 / 118; 98.4 = 25190 = 98 / 102
+  assert.deepStrictEqual([await wire(75, 1), await wire(75, 2), await wire(75, 3), await wire(75, 4)], [128, 118, 98, 102]);
+});
+
+check('a test move swings the lights for a moment, says which, and is never saved', async () => {
+  const f = await patch('pt', { universe: 77, address: 1 });
+  const g = await patch('rgb', { universe: 77, address: 11 });
+  await POST('/api/fixture', { id: f.id, values: { pan: 100, tilt: 100 } });
+  const r = await POST('/api/fixtures/testmove', { ids: [f.id, g.id], axis: 'pan', seconds: 1 });
+  assert.strictEqual(r.status, 200);
+  assert.deepStrictEqual(r.body.moving, [f.id], 'only a light with pan moves; the par is left out, not an error');
+  const { body } = await GET('/api/state');
+  assert.strictEqual(body.status.testMoving[f.id], 'pan', 'the page can paint it');
+  const seen = [];
+  for (let i = 0; i < 6; i++) { seen.push(await wire(77, 1)); await sleep(150); }
+  assert.ok(seen.some((v) => v > 100) && seen.every((v) => v >= 100 && v <= 120), 'pan swings up to 20 steps above home: ' + seen);
+  assert.strictEqual((await POST('/api/fixtures/testmove', { ids: [], axis: 'pan' })).status, 400, 'no light');
+  assert.strictEqual((await POST('/api/fixtures/testmove', { ids: [f.id], axis: 'zoom' })).status, 400, 'no such axis');
+  await POST('/api/fixtures/testmove', { ids: [f.id], axis: 'tilt' });
+  await POST('/api/fixtures/testmove', { off: true });
+  await sleep(2300);   // off lets the swing in progress finish (at most one 2 s swing), then home
+  await settle();
+  assert.deepStrictEqual([await wire(77, 1), await wire(77, 2)], [100, 100], 'off: home after the swing in progress');
+  await sleep(700);   // save() debounces at 400ms
+  const disk = fs.readFileSync(path.join(process.env.DATA_DIR, 'show.json'), 'utf8');
+  assert.ok(!disk.includes('testMove'), 'nothing of it is in the saved show');
+});
+
+check('a test move re-press and the off call: only the asked lights stop, the head never snaps', async () => {
+  const f = await patch('pt', { universe: 78, address: 1 });
+  const g = await patch('pt', { universe: 78, address: 11 });
+  await POST('/api/fixture', { id: f.id, values: { pan: 100, tilt: 100 } });
+  await POST('/api/fixture', { id: g.id, values: { pan: 100, tilt: 100 } });
+  await POST('/api/fixtures/testmove', { ids: [f.id, g.id], axis: 'pan', seconds: 4 });
+  await sleep(1100);
+  const mid = await wire(78, 1);
+  const r1 = await POST('/api/fixtures/testmove', { ids: [f.id], axis: 'pan', seconds: 4 });
+  await settle();
+  const after = await wire(78, 1);
+  assert.ok(Math.abs(after - mid) <= 6, `a re-press does not snap the head back to rest: ${mid} -> ${after}`);
+  assert.ok(r1.body.until > Date.now() + 3000, 'and it runs on');
+  await POST('/api/fixtures/testmove', { ids: [f.id], axis: 'tilt', seconds: 4 });
+  let st = (await GET('/api/state')).body.status.testMoving;
+  assert.strictEqual(st[f.id], 'tilt', 'the new axis is the one shown');
+  await sleep(100);
+  assert.ok((await wire(78, 1)) !== 100 || (await wire(78, 2)) !== 100, 'both axes live, pan not snapped');
+  const beforeOff = [await wire(78, 1), await wire(78, 2)];
+  await POST('/api/fixtures/testmove', { off: true, ids: [f.id] });
+  await settle();
+  const afterOff = [await wire(78, 1), await wire(78, 2)];
+  assert.ok(Math.abs(afterOff[0] - beforeOff[0]) <= 6 && Math.abs(afterOff[1] - beforeOff[1]) <= 6,
+    `off does not snap the head to rest: ${beforeOff} -> ${afterOff}`);
+  await sleep(2300);   // the swing in progress finishes (never a snap), then the light is home
+  await settle();
+  assert.deepStrictEqual([await wire(78, 1), await wire(78, 2)], [100, 100], 'the asked light is home after its swing');
+  st = (await GET('/api/state')).body.status.testMoving;
+  assert.ok(!st[f.id] && st[g.id] === 'pan', 'the other light still swings');
+  await POST('/api/fixtures/testmove', { off: true });
+  await sleep(2300);
+  assert.deepStrictEqual((await GET('/api/state')).body.status.testMoving, {}, 'off with no ids stops every light, after their swing');
+});
+
+check('the Aim page markup exists and is wired to the limits route', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../ui/index.html'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '../ui/app.js'), 'utf8');
+  assert.ok(/<button class="page-tab" data-page="aim"/.test(html), 'tab');
+  assert.ok(/<main class="page" data-page="aim">/.test(html) && /id="aimBank"/.test(html), 'page');
+  assert.ok(js.includes("post('api/fixtures/limits', { ids: [f.id], limits: { [key]: val } })"), 'posts one light, one key');
+  assert.ok(js.includes("'fader', 'aim', 'camera', 'midi'"), 'page is routable');
+  assert.ok(js.includes('min="-128" max="128"'), 'fader range');
+});
+
+check('the desk right-click menu is loaded and every place hands it its items', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../ui/index.html'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '../ui/app.js'), 'utf8');
+  const cm = fs.readFileSync(path.join(__dirname, '../ui/contextmenu.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '../ui/style.css'), 'utf8');
+  assert.ok(/<script src="contextmenu.js">/.test(html) && html.indexOf('contextmenu.js') < html.indexOf('src="app.js"'), 'loaded before app.js');
+  assert.ok(/document\.addEventListener\('contextmenu'/.test(cm) && cm.includes('e.preventDefault()'), 'document-level, prevents the browser menu');
+  assert.ok(cm.includes('isTextTarget') && cm.includes("'input, textarea, [contenteditable"), 'text fields keep the browser menu');
+  for (const key of ['ArrowDown', 'ArrowUp', 'Escape', 'Enter']) assert.ok(cm.includes("'" + key + "'"), 'key ' + key);
+  assert.ok(cm.includes('pointerdown') && cm.includes("'scroll'") && cm.includes("'blur'"), 'closes outside / scroll / blur');
+  assert.ok(/\.dmenu \{[^}]*border-radius: 0/.test(css), 'square corners');
+  for (const sel of ["'.fx-node[data-id]'", "'.stage-inner'", "'.gc[data-id]'", "'.bankrow[data-id]'", "'#touchGrid .tbtn[data-id]'"]) assert.ok(js.includes('deskMenu.register(' + sel), 'registered ' + sel);
+  assert.ok(!js.includes("$('#bankList').addEventListener('contextmenu'") && !js.includes("$('#touchGrid').addEventListener('contextmenu'"), 'old handlers moved into the menu');
+  for (const r of ["post('api/fixtures/identify'", "post('api/fixtures/limits', { ids, limits })", 'unpatchSelection', 'invertPan', 'invertTilt', 'panTrim: 0, tiltTrim: 0']) assert.ok(js.includes(r), r);
+});
+
+check('right-click on the all-selected default targets one light, and bulk trim actions ask first', () => {
+  const js = fs.readFileSync(path.join(__dirname, '../ui/app.js'), 'utf8');
+  assert.ok(js.includes('sel.size >= 2 && sel.size < S.fixtures.length'), 'only a hand-made 2+ selection is kept');
+  assert.ok(js.includes('window.deskAsk.ask(`${what} on ${n} lights?`'), 'bulk asks with the count');
+  for (const w of ["guarded('Set pan/tilt trim to 0'", "guarded('Toggle invert pan'", "guarded('Toggle invert tilt'", "guarded('Paste trims'"]) assert.ok(js.includes(w), w);
+  assert.ok(js.includes('{ head: true, label: menuTarget() }'), 'header names the target');
+  assert.ok(/label: 'Unpatch'[^\n]*action: unpatchSelection/.test(js), 'unpatch keeps its own ask bar');
+});
+
+check('the Setup Aim panel sits beside the map and writes only through api/fixtures/limits', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../ui/index.html'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '../ui/aimpanel.js'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '../ui/app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '../ui/style.css'), 'utf8');
+  assert.ok(/id="aimPane"/.test(html) && /id="apPanVal"/.test(html) && /data-axis="tilt" data-dir="-1"/.test(html) && /data-step="5"/.test(html) && /id="apZero"/.test(html), 'panel markup');
+  assert.ok(html.indexOf('id="aimPane"') > html.indexOf('class="stage-inner"') && html.indexOf('id="aimPane"') < html.indexOf('data-split="setup-sel"'), 'right beside the map');
+  assert.ok(html.indexOf('aimpanel.js') < html.indexOf('src="app.js"'), 'script order');
+  assert.ok(js.includes("h.post('api/fixtures/limits', { ids: j.ids, limits: j.limits })") && js.includes("'api/state'"), 'writes via limits, reads back from state');
+  assert.ok(!/api\/(fixture'|fixtures\/(?!limits|identify))/.test(js), 'no other route');
+  assert.ok(js.includes('+(lim(f)[k]) || 0') && !js.includes('] | 0') && js.includes('* 100) / 100') && js.includes("'trimStep'") && /data-step="0.01"/.test(html), 'fractional trims are read whole and rounded to 2 decimals; step in trimStep');
+  for (const k2 of ["'ArrowLeft'", "'ArrowUp'", "'Tab'"]) assert.ok(js.includes(k2), k2);
+  assert.ok(js.includes('S.fixtures.length') && js.includes('the default: nothing picked'), 'whole-rig default is never a target');
+  assert.ok(js.includes("localStorage.setItem('aimPatchHidden'"), 'collapse remembered');
+  assert.ok(app.includes("label: 'Aim this light'") && app.includes('deskAimPanel.init('), 'hooked in app.js');
+  assert.ok(/\.patch-min > \.top-split \{ display: none/.test(css), 'collapse css');
+});
+
+check('minimap: boxes sized from the plan spacing, short labels, fit on open', () => {
+  const app = fs.readFileSync(path.join(__dirname, '../ui/app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '../ui/style.css'), 'utf8');
+  assert.ok(app.includes('function lightGap()') && app.includes("'--fxw'"), 'box size comes from the neighbour gap');
+  assert.ok(app.includes('Math.max(14, Math.min(want, gapPx * 0.85))'), 'never over the gap, never under 14 px');
+  assert.ok(css.includes('width: var(--fxw,'), 'the box reads --fxw');
+  assert.ok(app.includes('shortLabel(f.name)') && app.includes('node.title = f.name'), 'short label, full name as tooltip');
+  assert.ok(app.includes('setupNeedFit = true'), 'Setup refits when it opens and on resize');
+});
+
+check('aim trims set per light reach the wire for that fixture only', async () => {
+  const a = await patch('pt', { universe: 76, address: 1 });
+  const b = await patch('pt', { universe: 76, address: 11 });
+  for (const f of [a, b]) await POST('/api/fixture', { id: f.id, values: { pan: 100, tilt: 100 } });
+  await POST('/api/fixtures/limits', { ids: [a.id], limits: { panTrim: -20 } });
+  await POST('/api/fixtures/limits', { ids: [a.id], limits: { tiltTrim: 30 } });
+  await settle();
+  assert.strictEqual(await wire(76, 1), 80, 'a pan 100 - 20');
+  assert.strictEqual(await wire(76, 2), 130, 'a tilt 100 + 30');
+  assert.strictEqual(await wire(76, 11), 100, 'b pan untouched');
+  assert.strictEqual(await wire(76, 12), 100, 'b tilt untouched');
+  await POST('/api/fixtures/limits', { ids: [a.id], limits: { panTrim: 0, tiltTrim: 0 } });
+  await settle();
+  assert.strictEqual(await wire(76, 1), 100, 'zero button restores');
+});
+
 check('pan and tilt ignore blackout', async () => {
   const f = await patch('pt', { universe: 17, address: 1 });
   await POST('/api/fixture', { id: f.id, values: { pan: 200, tilt: 60 } });
@@ -1348,6 +1570,22 @@ check('the serial port has to be a serial device', async () => {
   assert.strictEqual(body.output.serialPort, before);
 });
 
+check('a POST that leaves the driver out keeps it; a POST equal to the state saves nothing', async () => {
+  const was = (await GET('/api/state')).body.output;
+  const port = process.platform === 'win32' ? 'COM7' : '/dev/ttyUSB7';
+  await POST('/api/output', { driver: 'enttec', serialPort: port, enabled: false });
+  await POST('/api/output', { enabled: false });
+  assert.strictEqual((await GET('/api/state')).body.output.driver, 'enttec', 'enabled alone never moves the driver');
+  await sleep(700);   // the 400ms coalesced save has landed
+  const file = path.join(process.env.DATA_DIR, 'show.json');
+  const m0 = fs.statSync(file).mtimeMs;
+  await POST('/api/output', { driver: 'enttec', serialPort: port, enabled: false });
+  await POST('/api/output', {});
+  await sleep(700);
+  assert.strictEqual(fs.statSync(file).mtimeMs, m0, 'equal values: no save');
+  await POST('/api/output', { driver: was.driver, serialPort: was.serialPort, enabled: was.enabled });
+});
+
 check('the show file on disk is always a complete show', async () => {
   const dir = process.env.DATA_DIR;
   await POST('/api/master', { master: 254 });
@@ -1355,6 +1593,7 @@ check('the show file on disk is always a complete show', async () => {
   await POST('/api/master', { master: 255 });
   await sleep(500);
   assert.ok(!fs.existsSync(path.join(dir, 'show.json.tmp')), 'no temp file left behind');
+  assert.ok(!fs.existsSync(path.join(dir, 'show.json.async.tmp')), 'no async temp file left behind');
   assert.ok(fs.existsSync(path.join(dir, 'show.prev.json')), 'the previous save is kept');
   JSON.parse(fs.readFileSync(path.join(dir, 'show.json'), 'utf8'));
   JSON.parse(fs.readFileSync(path.join(dir, 'show.prev.json'), 'utf8'));
@@ -1645,7 +1884,7 @@ check('a desk that started empty never quietly replaces a show that turned up', 
 // Inside di.iiii a space owns its own show, beside its scene, and the desk runs one show
 // at a time like a console. The machine's own show stays where it always was.
 
-const spaceDesk = async (known = { lab: 'Lab', hosq: 'Hosq camp' }) => {
+const spaceDesk = async (known = { lab: 'Lab', camp: 'Sample camp' }) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'desk-spaces-'));
   const data = path.join(root, 'lighting');
   const spacesDir = path.join(root, 'spaces');
@@ -1672,7 +1911,7 @@ const spaceDesk = async (known = { lab: 'Lab', hosq: 'Hosq camp' }) => {
   };
   const spaceShow = (id) => path.join(spacesDir, id, 'lighting', 'show.json');
   return {
-    root, data, spacesDir, logs, desk, make, spaceShow,
+    root, data, spacesDir, logs, desk, make, spaceShow, base: at,
     get: (r) => call('GET', r), post: (r, b) => call('POST', r, b || {}),
     machineShow: path.join(data, 'show.json'),
     stop: () => new Promise((r) => { desk.close(); server.close(() => { fs.rmSync(root, { recursive: true, force: true }); r(); }); }),
@@ -1755,7 +1994,7 @@ check('the rig stays with the machine: output survives a change of show and is s
     assert.ok(!('output' in JSON.parse(fs.readFileSync(d.spaceShow('lab'), 'utf8'))));
     const machine = JSON.parse(fs.readFileSync(d.machineShow, 'utf8'));
     assert.deepStrictEqual(machine.output.targets, ['2.0.0.10'], 'the change under OUTPUT went into the machine\'s own file');
-    await d.post('/api/show/open', { space: 'hosq' });
+    await d.post('/api/show/open', { space: 'camp' });
     assert.deepStrictEqual((await d.get('/api/state')).body.output.targets, ['2.0.0.10'], 'and loading another show left it alone');
   } finally { await d.stop(); }
 });
@@ -1789,11 +2028,11 @@ check('a space that is not here, or a name that is not a space, loads nothing', 
 check('a keyed page is refused a write while another show is loaded', async () => {
   const d = await spaceDesk();
   try {
-    await d.post('/api/show/open', { space: 'hosq' });
+    await d.post('/api/show/open', { space: 'camp' });
     const w = await d.post('/space/lab/api/fixtures/add', { profile: 'rgb', count: 1 });
     assert.strictEqual(w.status, 409);
     assert.strictEqual(w.body.code, 'other-show');
-    assert.match(w.body.error, /Hosq camp's show, not lab's/);
+    assert.match(w.body.error, /Sample camp's show, not lab's/);
     assert.strictEqual((await d.get('/api/state')).body.fixtures.length, 0, 'the write landed nowhere');
   } finally { await d.stop(); }
 });
@@ -1871,6 +2110,208 @@ check('the desk\'s own state is read through: a holder of the desk reaches the l
     assert.notStrictEqual(d.desk.state, before);
     d.desk.state.blackout = true;           // what the rig's blackout mirror does
     assert.strictEqual((await d.get('/api/state')).body.blackout, true);
+  } finally { await d.stop(); }
+});
+
+// ---- the show file: export, import, snapshots -------------------------------
+// showfile.js. A file never moves the machine's wiring; every import and restore snapshots
+// first; snapshots live in each show's own folder.
+
+const showFileDesk = async (extra) => {
+  const d = await spaceDesk();
+  await d.post('/api/fixtures/add', { profile: 'rgb', count: 2 });
+  await d.post('/api/scenes/save', { name: 'Warm' });
+  await d.post('/api/scenes/save', { name: 'Cold' });
+  if (extra) await extra(d);
+  return d;
+};
+const exportOf = async (d) => (await d.get('/api/show/export')).body;
+
+check('show file: export is the whole show, without the machine\'s wiring or any secret', async () => {
+  const d = await showFileDesk();
+  try {
+    const r = await d.get('/api/show/export');
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.body.format, 'studio-desk-show');
+    assert.strictEqual(r.body.show.fixtures.length, 2);
+    assert.strictEqual(r.body.show.scenes.length, 2);
+    for (const k of ['output', 'input', 'net']) assert.ok(!(k in r.body.show), k + ' is the machine\'s, not the show\'s');
+    assert.ok(!/"(pin|token|password|secret)"/i.test(r.text), 'no secret in the file');
+    assert.ok(/^light-show-\d{4}-\d{2}-\d{2}-\d{4}\.json$/.test(r.body.name), r.body.name);
+    const dl = await fetch(d.base + '/api/show/export?download=1');
+    assert.ok(/attachment; filename="light-show-/.test(dl.headers.get('content-disposition')));
+    await d.post('/api/show/open', { space: 'lab' });
+    assert.ok(/^lab-show-/.test((await exportOf(d)).name), 'a space\'s export is named for it');
+  } finally { await d.stop(); }
+});
+
+check('show file: a refused file says why and changes nothing', async () => {
+  const d = await showFileDesk();
+  try {
+    for (const bad of [null, [], { hello: 1 }, { format: 'other' }, { format: 'studio-desk-show', version: 9, show: {} },
+      { format: 'studio-desk-show', version: 1, show: { fixtures: [] } }]) {
+      const r = await d.post('/api/show/import', { mode: 'replace', show: bad });
+      assert.strictEqual(r.status, 400, JSON.stringify(bad));
+      assert.ok(typeof r.body.error === 'string' && r.body.error.length > 10);
+    }
+    assert.strictEqual((await d.post('/api/show/import', { mode: 'wrong', show: {} })).status, 400);
+    assert.strictEqual((await d.get('/api/snapshots')).body.snapshots.length, 0, 'a refusal takes no snapshot');
+    assert.strictEqual(d.desk.state.scenes.length, 2);
+  } finally { await d.stop(); }
+});
+
+check('show file: replace takes the file\'s show but never its output, input, network, master or blackout', async () => {
+  const d = await showFileDesk();
+  try {
+    const file = await exportOf(d);
+    await d.post('/api/master', { master: 111, blackout: false });
+    const rigBefore = JSON.stringify(d.desk.state.output);
+    // A file that tries everything: another rig, input, net, a master, a pin, a foreign key.
+    const show = {
+      ...file.show, master: 7, blackout: true, pin: '1234', evil: { a: 1 },
+      scenes: file.show.scenes.slice(0, 1),
+      output: { driver: 'enttec', serialPort: 'COM9', enabled: true, mode: 'unicast', targets: ['10.9.9.9'], input: { enabled: true } },
+      input: { enabled: true }, net: { osc: { enabled: true } },
+    };
+    const pre = await d.post('/api/show/import', { mode: 'preview', show: { ...file, show } });
+    assert.strictEqual(pre.status, 200, pre.text);
+    assert.ok(/belong to this machine/.test(pre.body.machine));
+    assert.strictEqual(pre.body.file.counts.scenes, 1);
+    assert.strictEqual(d.desk.state.scenes.length, 2, 'a preview changes nothing');
+    assert.strictEqual((await d.get('/api/snapshots')).body.snapshots.length, 0, 'a preview takes no snapshot');
+
+    const r = await d.post('/api/show/import', { mode: 'replace', show: { ...file, show } });
+    assert.strictEqual(r.status, 200, r.text);
+    const st = d.desk.state;
+    assert.strictEqual(st.scenes.length, 1);
+    assert.strictEqual(JSON.stringify(st.output), rigBefore, 'output, and the input inside it, are the machine\'s');
+    assert.strictEqual(st.master, 111);
+    assert.strictEqual(st.blackout, false);
+    assert.ok(!('pin' in st) && !('evil' in st) && !('net' in st) && !('input' in st), 'nothing foreign lands on the state');
+    d.desk.writeShow();
+    const disk = JSON.parse(fs.readFileSync(d.machineShow, 'utf8'));
+    assert.ok(!('pin' in disk) && !('evil' in disk));
+    assert.strictEqual(JSON.stringify(disk.output), rigBefore, 'the machine\'s file keeps its rig');
+
+    // The automatic snapshot taken first is the show as it was; Undo = restore it.
+    const snaps = (await d.get('/api/snapshots')).body.snapshots;
+    assert.strictEqual(snaps.length, 1);
+    assert.ok(snaps[0].auto && /Before import/.test(snaps[0].name));
+    assert.strictEqual(snaps[0].counts.scenes, 2);
+    assert.strictEqual(r.body.undo.id, snaps[0].id);
+    const undo = await d.post('/api/snapshots/restore', { id: r.body.undo.id });
+    assert.strictEqual(undo.status, 200, undo.text);
+    assert.strictEqual(d.desk.state.scenes.length, 2, 'Undo brings the scenes back');
+    assert.strictEqual(JSON.stringify(d.desk.state.output), rigBefore);
+    assert.strictEqual((await d.get('/api/snapshots')).body.snapshots.length, 2, 'the restore snapshotted first, too');
+  } finally { await d.stop(); }
+});
+
+check('show file: add joins scenes and containers, new ids on a clash, nothing of yours changes', async () => {
+  const d = await showFileDesk(async (x) => {
+    const ids = x.desk.state.scenes.map((s) => s.id);
+    await x.post('/api/banks', { banks: [{ id: 'b1', name: 'Night', sceneIds: ids }] });
+  });
+  try {
+    const file = await exportOf(d);
+    const before = d.desk.state.scenes.map((s) => s.id);
+    const r = await d.post('/api/show/import', { mode: 'add', show: file });
+    assert.strictEqual(r.status, 200, r.text);
+    const st = d.desk.state;
+    assert.strictEqual(st.scenes.length, 4);
+    assert.deepStrictEqual(st.scenes.slice(0, 2).map((s) => s.id), before, 'yours are untouched and first');
+    assert.strictEqual(new Set(st.scenes.map((s) => s.id)).size, 4, 'clashing ids got new ones');
+    assert.strictEqual(st.banks.length, 2);
+    assert.strictEqual(st.banks[1].name, 'Night (imported)');
+    assert.ok(st.banks[1].sceneIds.every((id) => st.scenes.some((s) => s.id === id) && !before.includes(id)), 'the new container holds the new scenes');
+    assert.strictEqual(st.fixtures.length, 2);
+    const snap = (await d.get('/api/snapshots')).body.snapshots[0];
+    assert.ok(snap.auto && snap.counts.scenes === 2, 'the snapshot is of the show before the import');
+  } finally { await d.stop(); }
+});
+
+check('show file: patch replaces the lights only, and warns about the ones that go', async () => {
+  const d = await showFileDesk();
+  try {
+    const file = await exportOf(d);
+    file.show.fixtures = file.show.fixtures.slice(0, 1);
+    const pre = await d.post('/api/show/import', { mode: 'preview', show: file });
+    assert.ok(pre.body.modes.patch.warnings.some((w) => /will be unpatched/.test(w)), pre.text);
+    assert.ok(pre.body.modes.replace.warnings.some((w) => /will be unpatched/.test(w)));
+    const r = await d.post('/api/show/import', { mode: 'patch', show: file });
+    assert.strictEqual(r.status, 200, r.text);
+    assert.strictEqual(d.desk.state.fixtures.length, 1);
+    assert.strictEqual(d.desk.state.scenes.length, 2, 'scenes stay');
+  } finally { await d.stop(); }
+});
+
+check('show file: a fixture type of the file is registered before its lights', async () => {
+  const d = await showFileDesk(async (x) => {
+    await x.post('/api/profiles/add', { name: 'Show Spot', channels: ['dimmer', 'pan', 'tilt'] });
+    await x.post('/api/fixtures/add', { profile: 'Show Spot', count: 1 });
+  });
+  try {
+    const file = await exportOf(d);
+    await d.post('/api/show/open', { space: 'lab' });          // another show, without that type
+    assert.ok(!d.desk.state.customProfiles.some((p) => p.name === 'Show Spot'));
+    const r = await d.post('/api/show/import', { mode: 'replace', show: file });
+    assert.strictEqual(r.status, 200, r.text);
+    assert.strictEqual(d.desk.state.fixtures.filter((f) => f.profile === 'Show Spot').length, 1);
+    assert.ok(d.desk.state.customProfiles.some((p) => p.name === 'Show Spot'));
+    const spot = (await d.get('/api/state')).body.profiles['Show Spot'];
+    assert.ok(spot && spot.channels.length === 3, 'still a 3-channel fixture, not an rgb fallback');
+  } finally { await d.stop(); }
+});
+
+check('show file: snapshots are kept per show, pruned automatic first, and can be listed, downloaded and deleted', async () => {
+  process.env.SNAPSHOT_MAX = '3';
+  const d = await showFileDesk();
+  delete process.env.SNAPSHOT_MAX;
+  try {
+    const mine = (await d.post('/api/snapshots', { name: 'before the gig' })).body.snapshot;
+    assert.strictEqual(mine.name, 'before the gig');
+    assert.ok(!mine.auto);
+    assert.ok(fs.existsSync(path.join(d.data, 'snapshots', mine.id + '.json')), 'the machine\'s show keeps them beside its show.json');
+    const file = await exportOf(d);
+    for (let i = 0; i < 3; i++) await d.post('/api/show/import', { mode: 'add', show: file });   // three automatic ones
+    const list = (await d.get('/api/snapshots')).body;
+    assert.strictEqual(list.max, 3);
+    assert.strictEqual(list.snapshots.length, 3, 'never more than the cap');
+    assert.ok(list.snapshots.some((s) => s.id === mine.id), 'the named one outlives the automatic ones');
+    assert.strictEqual(list.snapshots.filter((s) => s.auto).length, 2, 'the oldest automatic one went first');
+
+    // Another show has its own folder and its own list.
+    await d.post('/api/show/open', { space: 'lab' });
+    assert.strictEqual((await d.get('/api/snapshots')).body.snapshots.length, 0);
+    const lab = (await d.post('/api/snapshots', { name: 'lab one' })).body.snapshot;
+    assert.ok(fs.existsSync(path.join(d.spacesDir, 'lab', 'lighting', 'snapshots', lab.id + '.json')));
+    assert.strictEqual((await d.post('/api/snapshots/restore', { id: mine.id })).status, 404, 'a snapshot of another show is not reachable');
+    const dl = await d.get('/api/snapshots/download?id=' + lab.id);
+    assert.strictEqual(dl.status, 200);
+    assert.strictEqual(JSON.parse(dl.text).format, 'studio-desk-show');
+    assert.strictEqual((await d.get('/api/snapshots/download?id=../x')).status, 404);
+    assert.strictEqual((await d.post('/api/snapshots/delete', { id: lab.id })).body.snapshots.length, 0);
+    assert.strictEqual((await d.post('/api/snapshots/delete', { id: lab.id })).status, 404);
+    await d.post('/api/show/open', { space: null });
+    assert.strictEqual((await d.get('/api/snapshots')).body.snapshots.length, 3, 'the machine\'s are as they were');
+  } finally { await d.stop(); }
+});
+
+check('show file: replacing the show in a space keeps the rig out of that space\'s file, and a wrong-space page is refused', async () => {
+  const d = await showFileDesk();
+  try {
+    const file = await exportOf(d);
+    await d.post('/space/lab/api/show/open', {});
+    const rig = JSON.stringify(d.desk.state.output);
+    assert.strictEqual((await d.post('/space/lab/api/show/import', { mode: 'replace', show: file })).status, 200);
+    d.desk.writeShow();
+    const lab = JSON.parse(fs.readFileSync(d.spaceShow('lab'), 'utf8'));
+    assert.strictEqual(lab.fixtures.length, 2);
+    assert.ok(!('output' in lab), 'a space\'s show never carries the rig');
+    assert.strictEqual(JSON.stringify(d.desk.state.output), rig);
+    const wrong = await d.post('/space/camp/api/snapshots', { name: 'x' });
+    assert.strictEqual(wrong.status, 409, 'a page for another space cannot snapshot or import into this show');
+    assert.strictEqual(wrong.body.code, 'other-show');
   } finally { await d.stop(); }
 });
 
@@ -1963,6 +2404,359 @@ function contractChecks(cls) {
 }
 
 // ---- harness ----------------------------------------------------------------
+
+// Ported from the studio desk (2026-09-24). A show file that cannot be written (OneDrive
+// or an antivirus holding it, a read-only file) used to throw out of the save timer.
+// The failure is made with a DIRECTORY where the save's temp file goes: every platform
+// refuses that write, root included. A read-only show.json would not do — on Linux a rename
+// over a read-only file succeeds, so the test would pass without the failure ever happening.
+check('a show file that cannot be written does not stop the desk, says so, keeps the edit and recovers', async () => {
+  const file = path.join(process.env.DATA_DIR, 'show.json');
+  const blocker = file + '.async.tmp';   // the timer's save writes through its own temp file
+  await POST('/api/master', { master: 200 });
+  await sleep(700);                                   // the first save lands
+  assert.ok(fs.existsSync(file), 'the show file exists');
+  try {
+    fs.mkdirSync(blocker);                            // the next save cannot write its temp file
+    await POST('/api/master', { master: 111 });
+    await sleep(1500);
+    const st = (await GET('/api/state')).body;        // it answers: the desk is alive
+    assert.strictEqual(st.status.save.ok, false, 'the save is reported as failing');
+    assert.match(st.status.save.lastError, /still running, retrying/);
+    assert.ok(st.status.save.failures >= 1);
+    assert.strictEqual((await GET('/api/dmx')).body.master, 111, 'the change itself is live');
+    assert.strictEqual(JSON.parse(fs.readFileSync(file, 'utf8')).master, 200, 'the old file is intact, not truncated');
+  } finally { fs.rmSync(blocker, { recursive: true, force: true }); }
+  for (let i = 0; i < 60 && !(await GET('/api/state')).body.status.save.ok; i++) await sleep(250);
+  assert.strictEqual((await GET('/api/state')).body.status.save.ok, true, 'the save recovers on its own');
+  assert.strictEqual(JSON.parse(fs.readFileSync(file, 'utf8')).master, 111, 'the retried save wrote the change');
+});
+
+// Ported from the studio desk (2026-09-24): objects, labels, follow times, colour effects.
+check('stage objects, labels, follow times and the colour effect: set, published, validated', async () => {
+  let r = await POST('/api/objects', { objects: [{ kind: 'radar', x: 0.5, y: 0.5 }] });
+  assert.strictEqual(r.status, 200, r.text);
+  r = await POST('/api/markers', { markers: [{ text: 'DJ', x: 0.46, y: 0.06 }, { text: 'Bar', size: 1.6 }, { text: 'Tiny', size: 0 }] });
+  assert.strictEqual(r.status, 200, r.text);
+  r = await POST('/api/colorfx', { mode: 'chase', beats: 2 });
+  assert.strictEqual(r.body.colorFx.mode, 'chase');
+  const st = (await GET('/api/state')).body;
+  assert.deepStrictEqual(st.objects.map((x) => x.kind), ['radar']);
+  assert.deepStrictEqual(st.markers.map((m) => m.text), ['DJ', 'Bar', 'Tiny']);
+  assert.deepStrictEqual(st.markers.map((m) => m.size), [1, 1.6, 0.6], 'label size: default 1, kept, clamped to the floor');
+  assert.ok(!st.fixtures.some((f) => f.name === 'DJ'), 'a label is not a fixture');
+  assert.ok(st.cue && st.cue.running === false, 'the follow status is published');
+  assert.strictEqual((await POST('/api/objects', { objects: 'radar' })).status, 400);
+  assert.strictEqual((await POST('/api/markers', { markers: Array.from({ length: 17 }, () => ({ text: 'x' })) })).status, 400);
+  // Follow: two scenes, the first goes on to the second.
+  const a = (await POST('/api/scenes/save', { name: 'Follow A' })).body.scene;
+  const b = (await POST('/api/scenes/save', { name: 'Follow B' })).body.scene;
+  r = await POST('/api/scenes/follow', { id: a.id, followMs: 100, followId: b.id });
+  assert.strictEqual(r.status, 200, r.text);
+  assert.strictEqual(r.body.next, b.id);
+  r = await POST('/api/scenes/recall', { id: a.id, fadeMs: 0 });
+  assert.strictEqual(r.body.cue, 'started');
+  await sleep(400);
+  assert.strictEqual((await GET('/api/state')).body.activeScene, b.id, 'the sequence stepped on by itself');
+  assert.strictEqual((await POST('/api/scenes/follow', { id: a.id, followMs: 1, followId: 'nope' })).status, 400);
+  // tidy: nothing of this test survives into the next
+  await POST('/api/objects', { objects: [] });
+  await POST('/api/markers', { markers: [] });
+  await POST('/api/colorfx', { mode: 'none' });
+  await POST('/api/scenes/remove', { ids: [a.id, b.id] });
+});
+
+// Video pixel-mapping (from the studio desk, ported 2026-11-06): the page that owns the
+// picture posts colours ~30 a second; the desk blends them over the look and lets go of them
+// a second after they stop. The setting persists; the colours never do.
+check('the video layer: a mapped light takes the posted colour, lets go when the page stops, and the colours never reach the show', async () => {
+  await POST('/api/master', { master: 255, blackout: false });
+  const f = await patch('rgb', { universe: 40, address: 1 });
+  await POST('/api/fixture', { id: f.id, values: { r: 0, g: 0, b: 255 } });
+  let r = await POST('/api/video', { x: -10, y: -10, w: 20, h: 20, mix: 255, on: true });
+  assert.strictEqual(r.status, 200, r.text);
+  assert.strictEqual(r.body.video.on, true);
+  r = await POST('/api/pixels', { colors: { [f.id]: [255, 0, 0], ghost: [1, 2, 3] }, source: 'Test patterns' });
+  assert.strictEqual(r.status, 200, r.text);
+  assert.strictEqual(r.body.count, 1, 'a colour for a fixture that does not exist is dropped');
+  await settle();
+  assert.deepStrictEqual([await wire(40, 1), await wire(40, 2), await wire(40, 3)], [255, 0, 0], 'the video colour is on the wire');
+  const st = (await GET('/api/state')).body;
+  assert.strictEqual(st.videoLive.fresh, true);
+  assert.strictEqual(st.videoLive.count, 1);
+  assert.strictEqual(st.videoLive.source, 'Test patterns');
+  assert.strictEqual(st.video.on, true, 'the setting is in the state');
+  assert.ok(!('pixels' in st), 'the live colours are not');
+  assert.strictEqual(typeof st.serverNow, 'number', 'the desk clock the stage animates on');
+  await sleep(1300);
+  assert.deepStrictEqual([await wire(40, 1), await wire(40, 3)], [0, 255], 'a second after the last colours the look is back by itself');
+  assert.strictEqual((await GET('/api/state')).body.videoLive.fresh, false);
+  // Blackout still takes a pixel-mapped light to black.
+  await POST('/api/pixels', { colors: { [f.id]: [255, 0, 0] } });
+  await POST('/api/master', { blackout: true });
+  await settle();
+  assert.strictEqual(await wire(40, 1), 0, 'blackout wins over the video');
+  await POST('/api/master', { blackout: false });
+  // tidy
+  await POST('/api/video', { on: false });
+  await POST('/api/fixtures/remove', { ids: [f.id] });
+});
+
+check('the video routes follow a show switch: a space keeps its own video setting and gets its own live colours', async () => {
+  const d = await spaceDesk();
+  try {
+    await d.post('/api/video', { x: 0.1, y: 0.1, w: 0.5, h: 0.5, mix: 200, on: true });
+    await d.post('/api/show/open', { space: 'lab' });
+    let st = (await d.get('/api/state')).body;
+    assert.strictEqual(st.video.on, false, 'a space starts with a video setting of its own');
+    const r = await d.post('/api/video', { mix: 77, on: true, w: 1, h: 1 });
+    assert.strictEqual(r.body.video.mix, 77);
+    const added = (await d.post('/api/fixtures/add', { profile: 'rgb', count: 1 })).body.added[0];
+    const px = await d.post('/api/pixels', { colors: { [added.id]: [9, 9, 9] } });
+    assert.strictEqual(px.body.count, 1, 'the colours land on the show that is loaded');
+    st = (await d.get('/api/state')).body;
+    assert.strictEqual(st.video.mix, 77, 'the route edited the show that is loaded, not the one it started with');
+    assert.strictEqual(st.videoLive.count, 1);
+    await d.post('/api/show/open', { space: null });
+    st = (await d.get('/api/state')).body;
+    assert.strictEqual(st.video.mix, 200, 'the machine show kept its own setting');
+    assert.strictEqual(st.videoLive.count, 0, 'and the space\'s live colours did not come along');
+  } finally { await d.stop(); }
+});
+
+// ---- review fixes (2026-09-24): a failed save never loses the guard, the rig or the show
+
+check('a save that failed after an empty boot still keeps aside a show that turned up before the retry', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'desk-found-retry-'));
+  const show = path.join(dir, 'show.json');
+  const d = await deskOn(dir);                        // boots with nothing
+  try {
+    fs.mkdirSync(show + '.async.tmp');                      // the first save fails
+    await d.post('/api/master', { master: 100 });
+    await sleep(700);
+    assert.ok(!fs.existsSync(show), 'nothing was written');
+    fs.rmSync(show + '.async.tmp', { recursive: true, force: true });
+    fs.writeFileSync(show, JSON.stringify({ fixtures: [{ id: 'f1', profile: 'drgb', address: 1 }, { id: 'f2', profile: 'drgb', address: 5 }] }));
+    await sleep(1500);                                // the retry fires
+    const found = fs.readdirSync(dir).filter((f) => f.includes('-found-'));
+    assert.strictEqual(found.length, 1, 'the show that turned up is kept aside: ' + fs.readdirSync(dir).join(', '));
+    assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, found[0]), 'utf8')).fixtures.length, 2);
+    assert.strictEqual(JSON.parse(fs.readFileSync(show, 'utf8')).master, 100, 'then the desk saved its own');
+  } finally { d.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+check("in a space, a machine-rig write that failed is retried and reported until it lands", async () => {
+  const d = await spaceDesk();
+  try {
+    await d.post('/api/master', { master: 10 });
+    d.desk.writeShow();
+    assert.strictEqual((await d.post('/api/show/open', { space: 'lab' })).status, 200);
+    fs.mkdirSync(d.machineShow + '.tmp');             // the machine's file cannot be written
+    await d.post('/api/output', { refreshHz: 30 });
+    await sleep(1600);
+    let st = (await d.get('/api/state')).body.status.save;
+    assert.strictEqual(st.ok, false, 'the failed rig write is reported');
+    assert.ok(st.failures >= 2, 'and it is retried, not dropped: ' + JSON.stringify(st));
+    fs.rmSync(d.machineShow + '.tmp', { recursive: true, force: true });
+    for (let i = 0; i < 40 && !(await d.get('/api/state')).body.status.save.ok; i++) await sleep(250);
+    st = (await d.get('/api/state')).body.status.save;
+    assert.strictEqual(st.ok, true, 'it recovers');
+    assert.strictEqual(JSON.parse(fs.readFileSync(d.machineShow, 'utf8')).output.refreshHz, 30, 'the rig change reached the machine show');
+  } finally { await d.stop(); }
+});
+
+check('a show switch whose save fails is refused, reported and retried — the show is not replaced', async () => {
+  const d = await spaceDesk();
+  try {
+    await d.post('/api/show/open', { space: 'lab' });
+    const labShow = d.spaceShow('lab');
+    fs.mkdirSync(path.dirname(labShow), { recursive: true });
+    fs.mkdirSync(labShow + '.tmp');                   // the lab show cannot be saved
+    await d.post('/api/fixtures/add', { profile: 'drgb', count: 2 });
+    const r = await d.post('/api/show/open', { space: null });
+    assert.strictEqual(r.status, 409, r.text);
+    assert.match(r.body.error, /nothing was switched/);
+    let st = (await d.get('/api/state')).body;
+    assert.strictEqual(st.show.space, 'lab', 'the lab show is still loaded');
+    assert.strictEqual(st.fixtures.length, 2, 'with its unsaved edits');
+    assert.strictEqual(st.status.save.ok, false, 'status.save says so');
+    fs.rmSync(labShow + '.tmp', { recursive: true, force: true });
+    for (let i = 0; i < 40 && !(await d.get('/api/state')).body.status.save.ok; i++) await sleep(250);
+    assert.strictEqual(JSON.parse(fs.readFileSync(labShow, 'utf8')).fixtures.length, 2, 'the retry saved the lab show');
+    assert.strictEqual((await d.post('/api/show/open', { space: null })).status, 200, 'and now it switches');
+  } finally { await d.stop(); }
+});
+
+// ---- review fixes (2026-09-24): follow times and scenes -----------------------------
+
+check('a follow the desk turns down leaves the stored follow as it was', async () => {
+  const sc = (await POST('/api/scenes/save', { name: 'Keeps its follow' })).body.scene;
+  await POST('/api/scenes/follow', { id: sc.id, followMs: 1500 });
+  const bad = await POST('/api/scenes/follow', { id: sc.id, followMs: 500, followId: 'no-such-scene' });
+  assert.strictEqual(bad.status, 400, bad.text);
+  const self = await POST('/api/scenes/follow', { id: sc.id, followMs: 0, followId: sc.id });
+  assert.strictEqual(self.status, 400, self.text);
+  const now = (await GET('/api/state')).body.scenes.find((x) => x.id === sc.id);
+  assert.strictEqual(now.followMs, 1500, 'the follow it had is still there');
+  await POST('/api/scenes/remove', { ids: [sc.id] });
+});
+
+check('replacing the scene library keeps follow times, colour effects, objects and each light\'s own effect', async () => {
+  const f = await patch('drgb');
+  await POST('/api/fx', { mode: 'strobe', ids: [f.id] });
+  await POST('/api/colorfx', { mode: 'chase' });
+  await POST('/api/objects', { objects: [{ kind: 'radar', x: 0.5, y: 0.5 }] });
+  const a = (await POST('/api/scenes/save', { name: 'Round trip A' })).body.scene;
+  const b = (await POST('/api/scenes/save', { name: 'Round trip B' })).body.scene;
+  await POST('/api/scenes/follow', { id: a.id, followMs: 500, followId: b.id });
+  try {
+    const lib = (await GET('/api/state')).body.scenes;
+    const r = await POST('/api/scenes/replace', { scenes: lib });
+    assert.strictEqual(r.status, 200, r.text);
+    const back = (await GET('/api/state')).body.scenes.find((s) => s.id === a.id);
+    assert.deepStrictEqual([back.followMs, back.followId], [500, b.id], 'the follow survives');
+    assert.strictEqual(back.colorFx && back.colorFx.mode, 'chase', 'the colour effect survives');
+    assert.deepStrictEqual((back.objects || []).map((o) => o.kind), ['radar'], 'the objects survive');
+    assert.deepStrictEqual(back.fixtures.find((sf) => sf.id === f.id).fx, { mode: 'strobe' }, 'the light\'s own effect survives');
+    const junk = await POST('/api/scenes/replace', { scenes: [{ ...lib[0], id: '' }] });
+    assert.strictEqual(junk.status, 400, 'a scene with no id is still refused');
+  } finally {
+    await POST('/api/scenes/remove', { ids: [a.id, b.id] });
+    await POST('/api/fx', { mode: 'none', all: true });
+    await POST('/api/colorfx', { mode: 'none' });
+    await POST('/api/objects', { objects: [] });
+    await POST('/api/fixtures/remove', { ids: [f.id] });
+  }
+});
+
+check('loading another show stops a follow sequence started in the one that was left', async () => {
+  const d = await spaceDesk();
+  try {
+    await d.post('/api/fixtures/add', { profile: 'drgb', count: 1 });
+    const a = (await d.post('/api/scenes/save', { name: 'A', fadeMs: 0 })).body.scene;
+    const b = (await d.post('/api/scenes/save', { name: 'B', fadeMs: 0 })).body.scene;
+    await d.post('/api/scenes/follow', { id: a.id, followMs: 400, followId: b.id });
+    d.desk.writeShow();
+    // The space starts as a copy of this machine's show: the very same scene ids.
+    await d.post('/api/show/open', { space: 'lab' });
+    assert.strictEqual((await d.post('/api/show/copy-machine', { space: 'lab' })).status, 200);
+    await d.post('/api/show/open', { space: null });
+    assert.strictEqual((await d.post('/api/scenes/recall', { id: a.id, fadeMs: 0 })).body.cue, 'started');
+    await d.post('/api/show/open', { space: 'lab' });
+    assert.strictEqual((await d.get('/api/state')).body.cue.running, false, 'the sequence ended with its show');
+    await sleep(700);
+    assert.notStrictEqual(d.desk.state.activeScene, b.id, 'and did not step on through the lab show');
+  } finally { await d.stop(); }
+});
+
+// ---- scene containers ("banks", from the studio desk) --------------------------------
+
+check('scene containers are replaced whole, cleaned, kept across a re-read, and their colours published', async () => {
+  const a = (await POST('/api/scenes/save', { name: 'In a container A' })).body.scene;
+  const b = (await POST('/api/scenes/save', { name: 'In a container B' })).body.scene;
+  const before = (await GET('/api/state')).body.banks;
+  try {
+    assert.ok(Array.isArray(before), 'the state carries banks');
+    assert.ok(Array.isArray((await GET('/api/state')).body.bankColors) && (await GET('/api/state')).body.bankColors.length >= 8, 'and the colours the page recolours from');
+    assert.strictEqual((await POST('/api/banks', { banks: 'x' })).status, 400, 'a non-array is refused');
+    const r = await POST('/api/banks', { banks: [
+      { id: 'k1', name: 'x'.repeat(60), color: 'F00', sceneIds: [a.id, a.id, b.id, 7, '', 'ghost'], holdMs: 10, fadeMs: 99999999 },
+      { id: 'k2', name: '', color: 'not a colour', sceneIds: 'nope' },
+      { name: 'No id' },
+    ] });
+    assert.strictEqual(r.status, 200, r.text);
+    const got = (await GET('/api/state')).body.banks;
+    assert.strictEqual(got.length, 3);
+    assert.strictEqual(got[0].name.length, 40, 'names are capped');
+    assert.strictEqual(got[0].color, '#ff0000', 'a short hex is widened and lower-cased');
+    assert.deepStrictEqual(got[0].sceneIds, [a.id, b.id, 'ghost'], 'duplicates and non-ids go; an id for a scene since deleted stays');
+    assert.strictEqual(got[0].holdMs, 50, 'a hold below 50ms is raised to it');
+    assert.strictEqual(got[0].fadeMs, 60000, 'a fade is capped at a minute');
+    assert.strictEqual(got[1].name, 'Bank 2', 'a nameless container gets one');
+    assert.match(got[1].color, /^#[0-9a-f]{6}$/, 'a colour that is not hex becomes one from the palette');
+    assert.deepStrictEqual(got[1].sceneIds, [], 'scene ids that are not a list become none');
+    assert.strictEqual('holdMs' in got[1], false, 'no chase timing stays absent');
+    assert.ok(got[2].id && got[2].id !== 'k1', 'a container with no id is given one');
+    assert.ok((await POST('/api/banks', { banks: [] })).body.banks.length === 0, 'replace-whole: an empty list empties it');
+  } finally {
+    await POST('/api/banks', { banks: before || [] });
+    await POST('/api/scenes/remove', { ids: [a.id, b.id] });
+  }
+});
+
+check('removing scenes takes a whole selection in one call and drops them from the chase', async () => {
+  const a = (await POST('/api/scenes/save', { name: 'Gone A' })).body.scene;
+  const b = (await POST('/api/scenes/save', { name: 'Gone B' })).body.scene;
+  const c = (await POST('/api/scenes/save', { name: 'Stays' })).body.scene;
+  try {
+    await POST('/api/chase', { sceneIds: [a.id, b.id, c.id] });
+    assert.strictEqual((await POST('/api/scenes/remove', { ids: [a.id, b.id] })).status, 200);
+    const st = (await GET('/api/state')).body;
+    assert.deepStrictEqual(st.scenes.filter((s) => [a.id, b.id, c.id].includes(s.id)).map((s) => s.id), [c.id], 'only the one not named is left');
+    assert.deepStrictEqual(st.chase.sceneIds, [c.id], 'and the chase lost the two');
+    // the single-id form still works
+    assert.strictEqual((await POST('/api/scenes/remove', { id: c.id })).status, 200);
+    assert.ok(!(await GET('/api/state')).body.scenes.some((s) => s.id === c.id));
+  } finally {
+    await POST('/api/scenes/remove', { ids: [a.id, b.id, c.id] });
+    await POST('/api/chase', { sceneIds: [], enabled: false });
+  }
+});
+
+check('a show opened from disk has its containers cleaned like a posted list, and the desk reads the other show own list', async () => {
+  const d = await spaceDesk();
+  try {
+    fs.mkdirSync(path.dirname(d.spaceShow('lab')), { recursive: true });
+    fs.writeFileSync(d.spaceShow('lab'), JSON.stringify({
+      fixtures: [], scenes: [],
+      banks: [{ id: 'k', name: 'Hand edited', color: 'javascript:alert(1)', sceneIds: ['s1', 's1', 5] }, 'junk', null],
+    }));
+    await d.post('/api/banks', { banks: [{ id: 'machine', name: 'This machine', sceneIds: [] }] });
+    assert.strictEqual((await d.post('/api/show/open', { space: 'lab' })).status, 200);
+    const banks = (await d.get('/api/state')).body.banks;
+    assert.strictEqual(banks.length, 3, 'the junk entries become containers, never a crash');
+    assert.strictEqual(banks[0].name, 'Hand edited');
+    assert.match(banks[0].color, /^#[0-9a-f]{6}$/, 'a colour that is not hex never reaches the page');
+    assert.deepStrictEqual(banks[0].sceneIds, ['s1'], 'one id, once');
+    // the route reads the CURRENT show, not the one that was open when the desk was made
+    await d.post('/api/banks', { banks: [{ id: 'lab-only', name: 'Lab only', sceneIds: [] }] });
+    assert.deepStrictEqual((await d.get('/api/state')).body.banks.map((b) => b.id), ['lab-only']);
+    await d.post('/api/show/open', { space: null });
+    assert.deepStrictEqual((await d.get('/api/state')).body.banks.map((b) => b.id), ['machine'], 'back on the machine show, its own list');
+  } finally { await d.stop(); }
+});
+
+// ---- colour favourites and palettes (from the studio desk) ---------------------------
+
+check('colours: favourites and palettes are each replaced on their own, hex only, and survive a re-read', async () => {
+  const before = (await GET('/api/state')).body.colors;
+  try {
+    assert.deepStrictEqual(Object.keys(before).sort(), ['favorites', 'palettes'], 'the state carries both lists');
+    const r = await POST('/api/colors', { favorites: ['#FF0000', 'f80', 'red', '#12345', 42, null, ' #00ff00 '] });
+    assert.strictEqual(r.status, 200, r.text);
+    let c = (await GET('/api/state')).body.colors;
+    assert.deepStrictEqual(c.favorites, ['#ff0000', '#ff8800', '#00ff00'], 'lower-case #rrggbb, shorthand widened, anything else dropped');
+    await POST('/api/colors', { palettes: [
+      { id: 'p1', name: 'Mine', colors: ['#112233', 'nope', '#fff'] },
+      { name: '', colors: ['#000000'] },
+      { id: 'empty', name: 'No colours', colors: ['zzz'] },
+    ] });
+    c = (await GET('/api/state')).body.colors;
+    assert.deepStrictEqual(c.favorites, ['#ff0000', '#ff8800', '#00ff00'], 'saving a palette leaves the favourites alone');
+    assert.strictEqual(c.palettes.length, 2, 'a palette with no usable colour is dropped');
+    assert.deepStrictEqual(c.palettes[0], { id: 'p1', name: 'Mine', colors: ['#112233', '#ffffff'] });
+    assert.strictEqual(c.palettes[1].name, 'Palette', 'a nameless palette gets one');
+    assert.ok(c.palettes[1].id, 'and an id');
+    await POST('/api/colors', { favorites: [] });
+    c = (await GET('/api/state')).body.colors;
+    assert.strictEqual(c.favorites.length, 0, 'favourites can be emptied');
+    assert.strictEqual(c.palettes.length, 2, 'without touching the palettes');
+    const big = await POST('/api/colors', { favorites: Array.from({ length: 100 }, (_, i) => '#' + (0x100000 + i).toString(16)) });
+    assert.strictEqual(big.body.colors.favorites.length, 64, 'favourites are capped at 64');
+  } finally {
+    await POST('/api/colors', { favorites: before.favorites, palettes: before.palettes });
+  }
+});
 
 async function main() {
   const argv = process.argv.slice(2);

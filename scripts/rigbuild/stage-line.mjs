@@ -559,7 +559,7 @@ export const stageLineOps = ({ doc, rig, hall, oldRig, oldHall, design, keep = n
     if (onOld) {
         const derived = new Map(slopedLineRigging(rig, now, hall).map((e) => [e.id, e]))
         // the cut moves RIGIDLY by what its re-derived rigging says: Δz from the bridge's move, and a Δy if the copy was
-        // hung at another trim than the git version derives (2026-10-07: the PONYO 10-04 copy hangs 0.2 m high — built on
+        // hung at another trim than the git version derives (2026-10-07: the SHOW-LAPTOP 10-04 copy hangs 0.2 m high — built on
         // the old 8.15 m girder guess, before #772's 7.95 m). The tie-offs are excluded: they change shape, not just place.
         const offsets = entities.filter((e) => isCut(e) && derived.has(e.id) && !/tieoff/.test(e.id))
             .map((e) => derived.get(e.id).components.transform.position.map((v, i) => v - e.components.transform.position[i]))

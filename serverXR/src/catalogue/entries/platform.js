@@ -224,10 +224,18 @@ module.exports = [
   },
   {
     route: "GET /api/health",
-    summary: "server heartbeat: uptime, memory, node version, listen port, release info",
+    summary: "server heartbeat: up or not, database, instance id and release (commit, deploy tier, build times); uptime, memory, node version and listen port for admins and loopback callers only",
     reach: "read",
     role: "guest",
     agent: true
+  },
+  {
+    route: "GET /",
+    summary: "the server's own front door: a stranger gets the bare heartbeat (as GET /api/health); an admin or a loopback caller gets the status page",
+    reach: "read",
+    role: "guest",
+    agent: false,
+    note: "public cleanup 2026-11-29: host, Node version, uptime and memory are no longer shown to strangers."
   },
   {
     route: "GET /api/open-calls/:callId/applications",

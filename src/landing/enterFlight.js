@@ -49,7 +49,13 @@ const LIFTABLE = [
     { selector: '.lp-eyebrow', depth: -110 },
     { selector: '.lp-scroll-hint', depth: -150 },
     { selector: '.lp-section-inner', depth: 60 },
-    { selector: '.lp-nav', depth: -260 }
+    { selector: '.lp-nav', depth: -260 },
+    // The front page of 2026-11-29 (the classic one above is /?landing=classic).
+    { selector: '.lp-sig-h1', depth: 190 },
+    { selector: '.lp-sig-sub', depth: 130 },
+    { selector: '.lp-sig-go', depth: 70 },
+    { selector: '.lp-sig-cap', depth: -30 },
+    { selector: '.lp-sig-bar', depth: -260 }
 ]
 
 const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)

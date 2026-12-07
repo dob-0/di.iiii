@@ -11,8 +11,12 @@ const WORLD = 1000;
 
 const zlib = require('zlib');
 const fs = require('fs');
+const fsp = fs.promises;
 const path = require('path');
-const { ArtNet, broadcastAddresses, localAddresses } = require('./artnet');
+const { ArtNet, broadcastPlan, localAddresses } = require('./artnet');
+const { decideIdentify } = require('./identify');
+const { readTestMove, pressTestMove, stopTestMove, testMoveLive } = require('./testmove');
+const { FINE_NAMES, fineRoleIn, roleKind } = require('./roles');
 const { Enttec, listPorts, describePort, PORT_NAME, DEFAULT_PORT } = require('./enttec');
 const {
   Engine, PROFILES, makeFixture, DEFAULT_LIMITS, roleKinds, ROLE_DEFAULTS,
@@ -20,6 +24,16 @@ const {
   AUDIO_MODES, sanitizeAudioCfg,
 } = require('./engine');
 const { FX_MODES, FX_SPATIAL, DEFAULT_FX, sanitizeFxPatch, fxActive, beatGrid, BEATS_PER_BAR } = require('./fx');
+const { sanitizeFollow } = require('./cues');
+const { sanitizeColorFx, COLORFX_MODES } = require('./colorfx');
+const { defaultLive, applyLivePatch, publicLive, resetLook } = require('./live');
+// The group faders a scene picked by hand puts back to full (her ask 11-28): beams and the LED. The bulbs fader stays
+// where she left it, and so do the pan/tilt offsets.
+const SCENE_FULL_SUBS = ['beams', 'led'];
+const { sanitizeObjects, OBJECT_KINDS, MAX_OBJECTS } = require('./ui/objcore');
+const { sanitizeMarkers, MAX_MARKERS } = require('./markers');
+// Video pixel-mapping (from the studio desk): where the picture sits, and its live colours.
+const { sanitizeVideo, attachPixels, pixelStatus, videoRoutes } = require('./pixelmap');
 const { sanitizeLfos, LFO_WAVES, isGenericChannels } = require('./lfo');
 const { STYLES: FAN_STYLES, fanValues } = require('./fan');
 const { rigPatch, rigList } = require('./rigpatch');
@@ -27,16 +41,19 @@ const library = require('./library');
 const { SACN, cidFor } = require('./sacn');
 const { busStatus } = require('./outputStatus');
 const { backupShowFile } = require('./showBackup');
+const { attachShowfile } = require('./showfile');
 const { DmxInput } = require('./dmxin-net');
 const { sanitizeInputConfig, artNetFromDesk, sacnFromDesk, cidString, inputLevels } = require('./dmxin');
 const {
   sanitizeLook, sanitizeLooks, sanitizeLayer, sanitizeLayers,
-  KINDS: LOOK_KINDS, MERGES: LAYER_MERGES, SCOPES: LOOK_SCOPES, SPATIAL: LOOK_SPATIAL, kindAllows,
+  KINDS: LOOK_KINDS, MERGES: LAYER_MERGES, SCOPES: LOOK_SCOPES, SPATIAL: LOOK_SPATIAL, kindAllows, onAirOf,
 } = require('./looks');
+const { sanitizePadOrder, placeLook, warmBrightness, brightnessOrder, lookBrightness, describePadOrder } = require('./padOrder');
 const { createCueRunner, sanitizeCues } = require('./cuerun');
 const strips = require('./pixelstrip');
 const { createDmxStream } = require('./dmxstream');
 const holds = require('./holds');
+const { createCamera } = require('./camera');
 
 // The desk as a module. `createDesk` builds one lighting desk — state, engine, the 40 Hz
 // output loop, the HTTP routes and the interface files — and hands back `handle`, which
@@ -70,6 +87,14 @@ function createDesk(opts = {}) {
   // The host's own account of its bind ({ lan, addresses }), asked per status read.
   // Null when nobody told the desk — the interface then trusts the interface list.
   const listen = typeof opts.listen === 'function' ? opts.listen : null;
+  // WHOSE HAND A SCENE RECALL IS (2026-10-31, the scene link). The host may give `sceneOrigin(req)`: it says whether the
+  // request is one the lasers would also obey ('page' = di's own page, 'token' = a request with the local token) or null.
+  // The answer rides with the scene event (engine.onScene) so a listener that moves something guarded — the laser's live
+  // look — can refuse a recall that only the light desk would have accepted. Without it every recall is nobody's (null).
+  const sceneOrigin = typeof opts.sceneOrigin === 'function' ? opts.sceneOrigin : null;
+  const originOf = (req) => {
+    try { const o = sceneOrigin ? sceneOrigin(req) : null; return typeof o === 'string' && o ? o : null; } catch (e) { return null; }
+  };
   const log = opts.log || console.log;
   // True when this desk found no show to load. It stays true only until the first write,
   // and it is what stops an empty desk from silently replacing a real one. Set again by
@@ -93,6 +118,10 @@ function createDesk(opts = {}) {
       // every `beats` beats — the desk running on the music instead of beside it.
       sync: 'clock', beats: 4 },
     midi: { maps: [] },
+    // Which look sits on which APC40 pad: look ids (null = empty slot), or null for desk order (padOrder.js). Never reorders `looks`.
+    padOrder: null,
+    // Group faders (2026-11-27, the XONE:K2): [{id, name, fixtureIds, level, pan, tilt}], on top of every scene.
+    submasters: [],
     // The content model: looks are lists of steps, layers are looks under a finger.
     // Both empty means the desk renders exactly as it did before they existed.
     looks: [],
@@ -108,6 +137,12 @@ function createDesk(opts = {}) {
     // waiting to be typed because it is the one address that is always the same — a show
     // with no defaults asks you to remember an IP in the dark. Remove it and it stays gone.
     output: { driver: 'artnet', serialPort: DEFAULT_PORT, mode: 'broadcast', targets: [], enabled: true,
+      // false: broadcast skips every network that carries a LaserCube (broadcastPlan, artnet.js).
+      // true: every network, as before the laser link was kept clean.
+      broadcastAll: false,
+      // true: the old strobe cap (3 flashes a second: api/raw strobe channel <= DMX 14, 3 rises a second, fx strobe slice, APC40 knob
+      // 1-3 Hz). Off by default since the owner's word N7618 (2026-11-27: no limits).
+      strobeLimit: false,
       // sACN's priority, 0..200. Two senders on one universe stop being a coin toss:
       // the higher number wins and the receiver ignores the other, which is the thing
       // Art-Net cannot express at all.
@@ -135,10 +170,26 @@ function createDesk(opts = {}) {
     // which is what keeps them out of every JSON.stringify(state) forever.
     audioCfg: { enabled: false, mode: 'level', amount: 255, release: 300, useBeats: true },
     customProfiles: [],
+    // Stage objects (line, radar, ring, spot) that light the fixtures they pass over; stage
+    // labels (names on the stage, no DMX); the live colour effect. From the studio desk.
+    objects: [],
+    markers: [],
+    colorFx: sanitizeColorFx(null, null),
+    // The video layer's setting (pixelmap.js): off, and placed over the rig the first time a
+    // source starts. Its live colours are never part of a show.
+    video: sanitizeVideo(null, null),
     // Live sets: named, ordered scene playlists for running a planned show from the Touch
     // page. They reference scenes by id and tolerate dead references — the player shows a
     // missing step rather than silently renumbering the operator's set list mid-show.
     sets: [],
+    // Scene containers (called banks in code; Daslight-style, from the studio desk): named,
+    // coloured lists of scenes filled by hand. A scene can sit in any number of them, and a
+    // container tolerates ids of scenes since deleted (the interface skips them).
+    banks: [],
+    // Colour palettes and favourites for the attribute editor's Color tab. The named
+    // palettes she picks FROM are built into the interface; only what she makes herself
+    // lives here, so the show file stays about the show. From the studio desk.
+    colors: { favorites: [], palettes: [] },
     // A project's cue list, played by the desk (cuerun.js): the list, where it is, and
     // whether it runs and loops — saved with the show, so a restart carries on.
     cues: sanitizeCues(null),
@@ -152,6 +203,47 @@ function createDesk(opts = {}) {
       sceneIds: (Array.isArray(s?.sceneIds) ? s.sceneIds : [])
         .filter((id) => typeof id === 'string' && id).slice(0, 1000),
     }));
+  }
+
+  // Every entry has to read as lettering on the near-black ground: #7a1fd6 was 2.7:1 there
+  // (layout audit, 2026-09-05) and became #9a5cff, 4.9:1. Existing containers keep whatever
+  // they were given — the interface lifts any colour toward white before using it as ink.
+  const BANK_COLORS = ['#f5c518', '#f0902f', '#f04ab0', '#a05fd6', '#9a5cff', '#2f9fe0', '#35d2dd', '#2fd93a', '#e0524a'];
+  function sanitizeBanks(list) {
+    if (!Array.isArray(list)) return [];
+    return list.slice(0, 24).map((b, i) => ({
+      id: typeof b?.id === 'string' && b.id ? b.id.slice(0, 40) : 'bank' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      name: String(b?.name || ('Bank ' + (i + 1))).slice(0, 40),
+      color: sanitizeHex(b?.color) || BANK_COLORS[i % BANK_COLORS.length],
+      sceneIds: [...new Set((Array.isArray(b?.sceneIds) ? b.sceneIds : []).filter((id) => typeof id === 'string' && id))].slice(0, 1000),
+      // Optional chase timing for "▶ Chase" on this container (2026-09-19): a smooth wave
+      // wants fade = hold, a strobe sequence wants hard cuts. Absent = use the chase's own.
+      ...(Number.isFinite(+b?.holdMs) && b.holdMs != null ? { holdMs: Math.max(50, Math.min(600000, +b.holdMs | 0)) } : {}),
+      ...(Number.isFinite(+b?.fadeMs) && b.fadeMs != null ? { fadeMs: Math.max(0, Math.min(60000, +b.fadeMs | 0)) } : {}),
+    }));
+  }
+
+  // Hex only, and always the same shape: '#rrggbb' lowercase. The colour row is rendered
+  // straight into a style attribute, so anything that is not a hex triple never gets stored.
+  function sanitizeHex(v) {
+    if (typeof v !== 'string') return null;
+    const m = v.trim().toLowerCase().match(/^#?([0-9a-f]{6}|[0-9a-f]{3})$/);
+    if (!m) return null;
+    const h = m[1];
+    return '#' + (h.length === 3 ? h[0] + h[0] + h[1] + h[1] + h[2] + h[2] : h);
+  }
+
+  function sanitizeColors(c) {
+    const hexes = (list, cap) => (Array.isArray(list) ? list : [])
+      .map(sanitizeHex).filter(Boolean).slice(0, cap);
+    return {
+      favorites: hexes(c?.favorites, 64),
+      palettes: (Array.isArray(c?.palettes) ? c.palettes : []).slice(0, 50).map((p) => ({
+        id: typeof p?.id === 'string' && p.id ? p.id.slice(0, 40) : 'pal' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        name: String(p?.name || 'Palette').slice(0, 40),
+        colors: hexes(p?.colors, 32),
+      })).filter((p) => p.colors.length),
+    };
   }
 
   // AUDIO_MODES and sanitizeAudioCfg live in engine.js now — recallScene applies the same
@@ -171,7 +263,14 @@ function createDesk(opts = {}) {
     Object.defineProperty(s, 'identify', {
       value: {}, enumerable: false, writable: true, configurable: true,
     });
-    return s;
+    // A test move too (testmove.js): fixtureId -> { axis, from, until, prev? }, a swing that ends by itself.
+    delete s.testMove;
+    Object.defineProperty(s, 'testMove', {
+      value: {}, enumerable: false, writable: true, configurable: true,
+    });
+    // The video's live colours ride the same way (pixelmap.js): never in show.json, never in a
+    // scene, gone the moment the page stops sending them.
+    return attachPixels(s);
   }
 
   // Address validation lives in one place because a rejected address has to be rejected the
@@ -206,7 +305,8 @@ function createDesk(opts = {}) {
     if (!s || typeof s !== 'object' || typeof s.id !== 'string' || !s.id) return null;
     const fixtures = (Array.isArray(s.fixtures) ? s.fixtures : [])
       .filter((sf) => sf && typeof sf === 'object' && sf.id != null)
-      .map((sf) => ({ id: String(sf.id), on: sf.on !== false, values: sanitizeValues(sf.values) }));
+      .map((sf) => ({ id: String(sf.id), on: sf.on !== false, values: sanitizeValues(sf.values),
+        ...(sf.fx && FX_MODES.includes(sf.fx.mode) ? { fx: { mode: sf.fx.mode } } : {}) }));
     const out = {
       ...s,
       id: s.id.slice(0, 40),
@@ -220,8 +320,16 @@ function createDesk(opts = {}) {
     if (s.lfos != null) { const l = sanitizeLfos(s.lfos); if (l) out.lfos = l; else delete out.lfos; }
     if (s.audioCfg && typeof s.audioCfg === 'object') out.audioCfg = sanitizeAudioCfg(s.audioCfg);
     else delete out.audioCfg;
+    // Follow times, the colour effect and stage objects, each through its own validator.
+    delete out.followMs; delete out.followId;
+    Object.assign(out, sanitizeFollow(s));
+    if (s.colorFx && typeof s.colorFx === 'object') out.colorFx = sanitizeColorFx(null, s.colorFx); else delete out.colorFx;
+    if (s.objects != null) { const ob = sanitizeObjects(s.objects); if (ob) out.objects = ob; else delete out.objects; }
     return out;
   }
+
+  // The fields a scene is made of, for routes that take scenes from outside.
+  const SCENE_FIELDS = ['id', 'name', 'fixtures', 'raw', 'fx', 'lfos', 'audioCfg', 'followMs', 'followId', 'colorFx', 'objects'];
 
   // sanitizeFxPatch fills a missing exclude from its `current` — for a stored scene that is
   // DEFAULT_FX, i.e. []. Absent stays absent, so recall can tell "no opinion" from "none".
@@ -288,11 +396,20 @@ function createDesk(opts = {}) {
       s.lfos = sanitizeLfos(disk.lfos) || [];
       s.audioCfg = sanitizeAudioCfg({ ...DEFAULT_STATE.audioCfg, ...(disk.audioCfg || {}) });
       s.sets = sanitizeSets(disk.sets);
+      s.banks = sanitizeBanks(disk.banks);
+      s.colors = sanitizeColors(disk.colors);
       s.midi = sanitizeMidi(disk.midi) || { maps: [] };
+      s.submasters = sanitizeSubmasters(disk.submasters);
       s.looks = sanitizeLooks(disk.looks) || [];
+      s.padOrder = sanitizePadOrder(disk.padOrder, s.looks);
+      if (s.padOrder) warmBrightness(s.looks);   // a few looks at a time, so a later looks/add scores only the new look
       s.layers = sanitizeLayers(disk.layers) || [];
       s.cues = sanitizeCues(disk.cues);
       s.strips = strips.sanitizeStrips(disk.strips);
+      s.objects = sanitizeObjects(disk.objects) || [];
+      s.markers = sanitizeMarkers(disk.markers) || [];
+      s.colorFx = sanitizeColorFx(null, disk.colorFx);
+      s.video = sanitizeVideo(null, disk.video);   // where the picture sits; the pixels never persist
 
       // Custom profiles MUST be registered before the fixtures are built. makeFixture falls
       // back to `rgb` for a profile it does not know, so loading them in the other order
@@ -337,8 +454,12 @@ function createDesk(opts = {}) {
   // pointed at it. Everything below reads them at the moment it runs.
   let state = attachAudio(loadState());
   const engine = new Engine(state);
+  // The K2 live layer (live.js) as engine.k2 (engine.live is the DMX output buffer): on the engine, not in `state`, because the whole state is the show file and a held
+  // flash or a muted group must never come back after a restart. It outlives a show switch, like the master would.
+  engine.k2 = defaultLive();
   const artnet = new ArtNet({
     port: state.output.port,
+    plan: () => bcPlan(),
     // Tests bind an ephemeral local port so they never contend for 6454 with a running desk.
     bindPort,
     // ARTNET_OFFLINE=1 keeps a test run off the wire entirely.
@@ -491,6 +612,17 @@ function createDesk(opts = {}) {
   // 'manual' for anything else; `cue` is where the list stands (null with no list), so a
   // hand-fired look can still say where GO resumes. null when nothing is on.
   // (MOXIR UI audit, 2026-10-01)
+  // WHICH LOOK IS ON AIR, from every source (looks.js onAirOf): the one fact a controller's pads
+  // light by. `rev` moves when the look, its layer or the blackout changes. Small on purpose:
+  // GET /api/onair is polled by the armed tab several times a second.
+  let onAirSig = '', onAirRev = 0;
+  function onAirNow() {
+    const a = onAirOf(state) || { lookId: '', layerId: '' };
+    const blackout = !!state.blackout;
+    const sig = a.lookId + '|' + a.layerId + '|' + (blackout ? 1 : 0);
+    if (sig !== onAirSig) { onAirSig = sig; onAirRev++; }
+    return { lookId: a.lookId, layerId: a.layerId, blackout, rev: onAirRev };
+  }
   function nowOnDesk() {
     const layer = state.layers.find((l) => l.id === CUE_LAYER);
     if (!layer || !layer.on || !(layer.level > 0) || !layer.lookId) return null;
@@ -577,15 +709,36 @@ function createDesk(opts = {}) {
   // Ctrl+C then threw the whole drag away. Exit flushes whatever is pending.
   let saveTimer = null;
   let dirty = false;
+  let asyncOwes = false;  // an async save in flight has cleared `dirty` for edits it has not landed yet
+  let showWriteGen = 0;   // bumped by every synchronous save or show change; an async save in flight checks it
+  // Whether the show is safely on disk, for the page (status.save). A save runs from a
+  // timer: before this, a locked or read-only show file (OneDrive, an antivirus, a full
+  // disk) threw out of that timer — inside serverXR nothing catches it, so one failed
+  // write took the whole server down — and `dirty` had already been cleared, so the edit
+  // was never tried again even where the process survived. Now a failure is caught,
+  // kept dirty, retried with backoff, and said out loud.
+  const saveStatus = { ok: true, pending: false, lastOkAt: null, lastError: null, failures: 0 };
+  const LOCKED = new Set(['EPERM', 'EBUSY', 'EACCES']);
+  // The size and time of the last show found on disk after an empty boot and kept aside,
+  // so a save that keeps failing does not make a fresh -found- copy on every retry.
+  let foundKept = null;
 
   // One file, written whole: to a temp file, the previous good copy COPIED aside (never
   // renamed — see writeShow), then renamed over the live path, which is atomic.
-  function writeWhole(file, text) {
+  // `inPlace`: after a rename has failed several times in a row (some lockers refuse a
+  // replace but allow a write), write straight over the file instead — the .prev copy
+  // and the temp file still hold the show if that write is interrupted.
+  function writeWhole(file, text, inPlace = false) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = file + '.tmp';
     fs.writeFileSync(tmp, text);
     try { fs.copyFileSync(file, file.replace(/\.json$/, '.prev.json')); } catch (e) { /* first save ever */ }
-    fs.renameSync(tmp, file);
+    try { fs.renameSync(tmp, file); }
+    catch (e) {
+      if (!inPlace || !LOCKED.has(e.code)) throw e;
+      fs.writeFileSync(file, text);
+      try { fs.unlinkSync(tmp); } catch (e2) { /* it goes with the next save */ }
+    }
   }
 
   // A show as a space keeps it: everything but `output`. A shallow copy of a dozen keys;
@@ -598,6 +751,83 @@ function createDesk(opts = {}) {
 
   // The rig as last written into the machine's own show file, so a space's show being
   // saved rewrites that file only when the rig actually changed.
+  // The looks are the rest of that bulk (80 looks x 64 steps = 42 MB on the live desk) and cannot
+  // be keyed on stateVersion: a fader move calls save() too. So the cache is keyed on the looks
+  // themselves: the same array, the same length, every element the very same object, and looksEdits
+  // unchanged. Every route that changes a look puts a NEW object in the list (putLook, replace-all,
+  // remove, show load all do), so none of them needs to say anything; a change that edits a look
+  // object in place MUST call looksEdited(). There is no such place today (audited 2026-11-27).
+  let looksEdits = 0;
+  // Starts from the clock, so a page holding a rev from before a restart can never match a new one.
+  let looksRev = Date.now();
+  let looksCache = { arr: null, items: [], edits: -1, entries: [], text: null };
+  // One look's JSON text (and its UTF-8 bytes, made when the file is written), kept per look OBJECT: a save serialises
+  // only the looks that are new since the last one. Exact because a look is replaced, never changed in place; the one
+  // way to change one in place is looksEdited(), which throws every entry away.
+  let lookEntries = new WeakMap();
+  function looksEdited() { looksEdits++; lookEntries = new WeakMap(); }
+  function lookEntry(l) {
+    const keyed = l !== null && typeof l === 'object';
+    let e = keyed ? lookEntries.get(l) : undefined;
+    if (!e) {
+      const t = JSON.stringify(l);   // undefined (a function, a symbol) is what JSON.stringify([x]) writes as null
+      e = { text: t === undefined ? 'null' : t, buf: null };
+      if (keyed) lookEntries.set(l, e);
+    }
+    return e;
+  }
+  // The cache is rebuilt (cheaply: per-look entries) whenever the array, its elements or looksEdits differ.
+  function looksEntries() {
+    const arr = state.looks;
+    const c = looksCache;
+    let same = c.arr === arr && c.edits === looksEdits && c.items.length === arr.length;
+    if (same) for (let i = 0; i < arr.length; i++) if (c.items[i] !== arr[i]) { same = false; break; }
+    if (!same) {
+      looksCache = { arr, items: arr.slice(), edits: looksEdits, entries: arr.map(lookEntry), text: null };
+      looksRev++;
+    }
+    return looksCache.entries;
+  }
+  // JSON.stringify(state.looks), byte for byte, joined from the per-look texts (made once per change).
+  function looksJson() {
+    const entries = looksEntries();
+    if (looksCache.text == null) looksCache.text = '[' + entries.map((e) => e.text).join(',') + ']';
+    return looksCache.text;
+  }
+  // Serialises, one per 5 ms timer, every look that has no entry yet (at boot, after a show load or import, after an
+  // edit), so the save's own tick never has to stringify more than it can't avoid and a frame never waits for it.
+  let warming = false;
+  function warmLooks() {
+    if (warming) return;
+    warming = true;
+    const step = () => {
+      const arr = state.looks;
+      if (Array.isArray(arr)) {
+        for (const l of arr) {
+          if (l !== null && typeof l === 'object' && !lookEntries.has(l)) { lookEntry(l); return setTimeout(step, 5); }
+        }
+      }
+      warming = false;
+    };
+    setTimeout(step, 5);   // a timer, not setImmediate: a frame's timer can run between two looks
+  }
+  const LOOKS_PLACEHOLDER = '\u0000looks\u0000';
+  const LOOKS_TOKEN = JSON.stringify(LOOKS_PLACEHOLDER);
+
+  // JSON.stringify(s), byte for byte, with the looks spliced in from the per-look cache instead of walked again: at
+  // 43 MB of looks a save stringified them all, on the DMX loop's thread, 0.4 s after every fire.
+  // Three pieces, so the async write can send the looks as bytes encoded once per look (not one 40+ MB string
+  // flattened and encoded on the loop's thread on every save). `entries` is the looks as they are NOW.
+  function stateParts(s) {
+    if (!Array.isArray(s.looks)) return { whole: JSON.stringify(s) };
+    const entries = looksEntries();
+    const text = JSON.stringify(Object.assign({}, s, { looks: LOOKS_PLACEHOLDER }));
+    const at = text.indexOf(LOOKS_TOKEN);
+    return { head: text.slice(0, at), tail: text.slice(at + LOOKS_TOKEN.length), entries };
+  }
+  const COMMA = Buffer.from(',');
+  const entryBuf = (e) => e.buf || (e.buf = Buffer.from(e.text));
+
   let machineOutputText = JSON.stringify(state.output);
 
   // While a space's show is loaded, the rig is still the machine's: a change under OUTPUT
@@ -623,8 +853,27 @@ function createDesk(opts = {}) {
   function writeShow() {
     clearTimeout(saveTimer);
     saveTimer = null;
-    if (!dirty) return;
-    dirty = false;
+    // The rig still owed to the machine's own show file while a space's show is loaded.
+    // Kept apart from `dirty`: when the space's show saved and the machine's write then
+    // failed, the retry must still write the rig rather than find nothing dirty and stop.
+    const machineOwed = !!show.space && JSON.stringify(state.output) !== machineOutputText;
+    if (!dirty && !machineOwed) {
+      // Nothing unsaved, so an earlier failure has nothing left to lose (a copy that
+      // replaced a failing space show, say). lastOkAt stays when it was.
+      if (!saveStatus.ok || saveStatus.pending) Object.assign(saveStatus, { ok: true, pending: false, lastError: null, failures: 0 });
+      return;
+    }
+    if (dirty) writeShowFile();
+    if (show.space) writeMachineOutput();
+    else machineOutputText = JSON.stringify(state.output);
+    if (!saveStatus.ok) log('  the show saved again after ' + saveStatus.failures + ' failed attempt(s)');
+    Object.assign(saveStatus, { ok: true, pending: false, lastOkAt: Date.now(), lastError: null, failures: 0 });
+  }
+
+  // The loaded show's own file. Throws when it cannot be written; both flags below are
+  // then left as they were, so the retry does exactly what this attempt meant to.
+  // Everything before the bytes go out: the show that appeared under us is kept aside, and the text is made.
+  function prepareShowWrite() {
     const file = showFile();
     fs.mkdirSync(show.dir, { recursive: true });
     // A show that appeared after we booted with nothing belongs to somebody else — a
@@ -632,18 +881,35 @@ function createDesk(opts = {}) {
     // It is preserved and named rather than overwritten, and said out loud. An empty
     // desk quietly replacing a real one is the worst thing this file could do.
     if (bootedWithNothing && fs.existsSync(file)) {
-      const aside = file.replace(/\.json$/, '-found-' + Date.now() + '.json');
-      try {
-        fs.copyFileSync(file, aside);
+      const seen = fs.statSync(file);
+      const sig = seen.size + ':' + seen.mtimeMs;
+      if (sig !== foundKept) {
+        const aside = file.replace(/\.json$/, '-found-' + Date.now() + '.json');
+        try { fs.copyFileSync(file, aside); }
+        catch (e) {
+          // Not kept, so not overwritten: this save fails, and is retried and reported.
+          const err = new Error('a show appeared at ' + file + ' and could not be kept aside: ' + e.message);
+          err.code = e.code;
+          throw err;
+        }
+        foundKept = sig;
         log('A show appeared at ' + file + ' after this desk started empty.');
         log('It has NOT been overwritten blindly — it is kept at ' + aside);
-      } catch (e) { /* if it cannot be preserved, the write below is still refused */ }
+      }
     }
-    bootedWithNothing = false;
     // Compact, not pretty-printed: at 500+ scenes the indented form cost ~29ms to
     // stringify, over the 25ms frame budget at 40Hz. Compact is ~9ms and a third the size.
     // A space's show is written without the rig (normaliseOutput says why).
-    const text = show.space ? JSON.stringify(withoutRig(state)) : JSON.stringify(state);
+    const parts = stateParts(show.space ? withoutRig(state) : state);
+    // The looks are captured HERE (parts.entries), with the head and tail they belong to: a later cache rebuild must not mix in.
+    const text = () => (parts.whole != null ? parts.whole : parts.head + '[' + parts.entries.map((e) => e.text).join(',') + ']' + parts.tail);
+    return { file, text, parts };
+  }
+
+  function writeShowFile() {
+    const { file, text: makeText } = prepareShowWrite();
+    const text = makeText();
+    showWriteGen++;
     // The previous copy is COPIED aside, never renamed. Renaming the live file away
     // first left a window — microseconds, but real — in which show.json did not exist at
     // all, and a second desk booting into that window found no show, started empty, and
@@ -651,9 +917,101 @@ function createDesk(opts = {}) {
     // stack when a restart overlapped a save, and only show.prev.json still held the rig.
     // A rename onto the live path is atomic, so show.json now goes straight from the old
     // contents to the new and is never absent.
-    writeWhole(file, text);
-    if (show.space) writeMachineOutput();
-    else machineOutputText = JSON.stringify(state.output);
+    writeWhole(file, text, saveStatus.failures >= 3);
+    // Only now is the edit safe, and only now has this desk written a show of its own. A
+    // write that threw above leaves both as they were: the show stays dirty, and a show
+    // that turns up before the retry is still kept aside rather than written over.
+    bootedWithNothing = false;
+    dirty = false;
+    asyncOwes = false;   // this synchronous save has written everything an async save in flight owed
+  }
+
+  // The same write for the timer, off the DMX loop's thread: the text is made at once (the looks come from the
+  // cache), the 40-55 MB go out through the async fs into a temp file of its OWN (`.async.tmp`: the synchronous saves of
+  // close(), a show import/restore or a switch use `.tmp`, and must never truncate a file this write still has open).
+  // One save in flight at a time (saveTick waits); show.prev.json works as in writeShowFile.
+  // The commit is one synchronous step: the check "is this still the newest write?" and the rename sit in the same
+  // tick, so no synchronous save can land between them (a rename queued on the thread pool could not be called back).
+  // A show change, adoption or synchronous save while this was in flight bumped showWriteGen: it then drops its own temp
+  // file and returns false, and the caller skips the after-save work (rig file, status) that belongs to the newer write.
+  async function writeShowFileAsync() {
+    const { file, text, parts } = prepareShowWrite();
+    const gen = showWriteGen;
+    const inPlace = saveStatus.failures >= 3;
+    const tmp = file + '.async.tmp';
+    const drop = async () => { await fsp.unlink(tmp).catch(() => {}); return false; };   // awaited: the next async save (it waits for this one) must not open its temp file before this unlink has run, or the unlink would remove it   // asyncOwes stays as the newer write left it
+    dirty = false;
+    asyncOwes = true;
+    try {
+      const fh = await fsp.open(tmp, 'w');
+      try {
+        if (parts.entries) {
+          await fh.writeFile(parts.head + '[');
+          for (let i = 0; i < parts.entries.length; i++) await fh.writeFile(i ? Buffer.concat([COMMA, entryBuf(parts.entries[i])]) : entryBuf(parts.entries[i]));
+          await fh.writeFile(']' + parts.tail);
+        }
+        else await fh.writeFile(parts.whole);
+      } finally { await fh.close(); }
+      if (gen !== showWriteGen) return drop();
+      try { await fsp.copyFile(file, file.replace(/\.json$/, '.prev.json')); } catch (e) { /* first save ever */ }
+      if (gen !== showWriteGen) return drop();
+      try { fs.renameSync(tmp, file); }
+      catch (e) {
+        if (!inPlace || !LOCKED.has(e.code)) throw e;
+        fs.writeFileSync(file, text());
+        try { fs.unlinkSync(tmp); } catch (e2) { /* it goes with the next save */ }
+      }
+      bootedWithNothing = false;
+      asyncOwes = false;
+      return true;
+    } catch (e) { await fsp.unlink(tmp).catch(() => {}); asyncOwes = false; if (gen === showWriteGen) dirty = true; throw e; }
+  }
+
+  // The timer: like saveSoon but the show file goes out asynchronously and a save already in flight makes this one wait.
+  let writing = false;
+  function saveTick() {
+    if (writing) { clearTimeout(saveTimer); saveTimer = setTimeout(saveTick, 25); return; }
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    const machineOwed = !!show.space && JSON.stringify(state.output) !== machineOutputText;
+    if (!dirty && !machineOwed) return saveSoon();   // nothing to write: the sync path only settles the status
+    const fail = (e) => {
+      try { throw e; } catch (err) { failSave(err); }
+    };
+    let p = Promise.resolve();
+    try {
+      if (dirty) { writing = true; p = writeShowFileAsync(); }
+    } catch (e) { writing = false; return fail(e); }
+    p.then((landed) => {
+      if (landed === false) return;   // a newer write (close, import, restore, switch) already stands: not this one's to report
+      if (show.space) writeMachineOutput(); else machineOutputText = JSON.stringify(state.output);
+      if (!saveStatus.ok) log('  the show saved again after ' + saveStatus.failures + ' failed attempt(s)');
+      Object.assign(saveStatus, { ok: true, pending: dirty, lastOkAt: Date.now(), lastError: null, failures: 0 });
+    }).catch(fail).finally(() => { writing = false; });
+  }
+
+  // The timer's way in: never throws. A failure is kept, retried with a growing wait
+  // (0.5 s doubling, at most 15 s) and reported; the desk and the DMX loop run on.
+  function saveSoon() {
+    try { writeShow(); }
+    catch (e) { failSave(e); }
+  }
+  function failSave(e) {
+    {
+      saveStatus.ok = false;
+      saveStatus.pending = true;
+      saveStatus.failures++;
+      saveStatus.lastError = LOCKED.has(e.code)
+        ? 'Could not save the show — the file is locked or read-only (OneDrive or an antivirus?) — still running, retrying'
+        : e.code === 'ENOSPC' ? 'Could not save the show — the disk is full — still running, retrying'
+        : `Could not save the show (${e.code || e.message}) — still running, retrying`;
+      const wait = Math.min(15000, 500 * 2 ** Math.min(5, saveStatus.failures - 1));
+      if (saveStatus.failures === 1 || saveStatus.failures % 10 === 0) {
+        log('  COULD NOT SAVE ' + showFile() + ' (' + (e.code || '') + ' ' + e.message + ') — still running, retrying in ' + wait + 'ms');
+      }
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(saveTick, wait);
+    }
   }
   // The layer an outside caller's cue drives, unless it names another.
   const CUE_LAYER = 'cue';
@@ -663,15 +1021,19 @@ function createDesk(opts = {}) {
   // jump to the end of the list the operator is reading.
   function putLook(look) {
     const at = state.looks.findIndex((l) => l.id === look.id);
-    if (at >= 0) state.looks[at] = look; else state.looks.push(look);
+    if (at >= 0) state.looks[at] = look;
+    else { state.looks.push(look); if (state.padOrder) state.padOrder = placeLook(state.padOrder, state.looks, look); }
   }
 
   let stateVersion = 0;
   function save() {
     dirty = true;
+    saveStatus.pending = true;
     stateVersion++;
-    if (!saveTimer) saveTimer = setTimeout(writeShow, 400);
+    if (!saveTimer) saveTimer = setTimeout(saveTick, 400);
+    warmLooks();
   }
+  warmLooks();   // the looks the show was loaded with, before the first save needs them
 
   // ---- the pushed frame (dmxstream.js): every rendered frame to every room listening ----
   const dmxStream = createDmxStream();
@@ -709,9 +1071,35 @@ function createDesk(opts = {}) {
     return [...manual, ...byIp.values()];
   }
 
+  // The cubes' addresses, read from the file the laser side keeps (<dataDir>/laser/laser.json,
+  // laserEngine.js header). Read here and never imported: the desk does not run the engine.
+  // Re-read at most every 5 s; a missing or broken file is no cubes.
+  let cubeCache = { at: 0, ips: [] };
+  function cubeIps() {
+    const now = Date.now();
+    if (now - cubeCache.at < 5000) return cubeCache.ips;
+    let ips = [];
+    try {
+      const cfg = JSON.parse(fs.readFileSync(path.join(DATA, 'laser', 'laser.json'), 'utf8'));
+      ips = (Array.isArray(cfg && cfg.cubes) ? cfg.cubes : []).map((c) => c && c.ip).filter((x) => typeof x === 'string');
+    } catch (e) { /* no file, no cubes */ }
+    cubeCache = { at: now, ips };
+    return ips;
+  }
+  let loggedPlan = '';
+  function bcPlan() {
+    const plan = broadcastPlan({ cubeIps: cubeIps(), all: !!(state && state.output && state.output.broadcastAll) });
+    const sig = plan.excluded.map((e) => e.broadcast).join();
+    if (sig !== loggedPlan) {
+      loggedPlan = sig;
+      if (plan.excluded.length) log(`[light] Art-Net broadcast skips ${plan.excluded.map((e) => `${e.broadcast} (${e.iface}, laser network)`).join(', ')}; sending to ${plan.use.join(', ')}`);
+    }
+    return plan;
+  }
+
   function targetsFor() {
     if (state.output.mode === 'unicast' && state.output.targets.length) return state.output.targets;
-    return broadcastAddresses();
+    return bcPlan().use;
   }
 
   // Which universes carry anything: the patched fixtures and the manual holds. Every one
@@ -1000,6 +1388,22 @@ function createDesk(opts = {}) {
     for (const k of ['invertPan', 'invertTilt', 'swapPT']) {
       if (l[k] != null) out[k] = !!l[k];
     }
+    // Trims keep two decimals (0.01 of a step): a light with a fine pan/tilt channel can use
+    // them; the limits route rounds them to whole steps for a light without one.
+    for (const k of ['panTrim', 'tiltTrim']) {
+      if (l[k] != null && Number.isFinite(+l[k])) out[k] = Math.max(-255, Math.min(255, Math.round(+l[k] * 100) / 100));
+    }
+    return out;
+  }
+
+  // A trim as one light can use it: whole steps on an axis with no fine channel to carry the rest.
+  function limitsFor(f, lim) {
+    const channels = (PROFILES[f.profile] || PROFILES.rgb).channels;
+    const out = { ...lim };
+    for (const axis of ['pan', 'tilt']) {
+      const k = axis + 'Trim';
+      if (out[k] != null && !fineRoleIn(channels, axis)) out[k] = Math.round(out[k]);
+    }
     return out;
   }
 
@@ -1008,6 +1412,66 @@ function createDesk(opts = {}) {
   // with keys that can never do anything.
   // `owner` is the caller's tag (holds.js): a value takes the channel for it, a release
   // lets go only of a channel it holds. Returns the holder a release was refused for.
+  // THE ROOM'S FLASH RULE FOR THE api/raw HOLDS (PR #1397 round 4, R3-I1; WCAG 2.3.1): no more than 3 flashes a second.
+  // SINCE 2026-11-27 (owner N7618, "i dont want any limits") THIS RULE IS A DESK SETTING, OFF BY DEFAULT: output.strobeLimit
+  // (POST api/output {strobeLimit:true}). Off = no cap on raw strobe, no rise limit; on = everything below, as it was.
+  // SCOPE (R4-I1): ONLY api/raw (the APC40 hits and any raw client). NOT capped here, on purpose (the owner answered N7618, 2026-11-27:
+  // no limits at all, so with the setting off nothing is capped): api/fixture values, scene recall, cue GO, looks/fire.
+  // The page caps its own strobe, but any client can POST api/raw, so the desk holds the line itself, two ways:
+  //  1. a raw write to a `strobe`-role channel is capped like the page's capStrobeDmx: DMX 4-103 (the 1-20 Hz band of the
+  //     BAR1240PIX57) is written as at most 14 (= 2.92 Hz), a value past the band as 0 (open), 0-3 stay open;
+  //  2. a fixture takes at most RAW_RISES_PER_S rising edges a second on its light channels through api/raw (a value
+  //     crossing up through 128); the next one inside the same second is refused as 'rate' and the channel stays as it was.
+  const RAW_STROBE_LO = 4, RAW_STROBE_HI = 103, RAW_STROBE_CAP = 14;
+  const RAW_RISES_PER_S = 3;
+  const RAW_RISE_GAP_MS = 334;
+  const FLASH_LEASE_MS = 3000;       // a software-strobe hit lives this long after its last api/fx call
+  const riseLog = new Map();          // 'universe:address' -> [ms of recent rising edges]
+  function rawFixtureAt(universe, ch) {
+    const u = Math.max(0, Math.min(32767, universe | 0));
+    for (const f of state.fixtures) {
+      if ((f.universe | 0) !== u) continue;
+      const p = PROFILES[f.profile];
+      const i = ch - (f.address | 0);
+      if (p && i >= 0 && i < p.channels.length) return { f, role: p.channels[i] };
+    }
+    return null;
+  }
+  function capRawStrobe(v) {
+    const n = Math.round(Number(v));
+    if (!Number.isFinite(n) || n < 0) return 0;
+    if (!state.output.strobeLimit) return Math.min(255, n);   // N7618: no cap, the lamp's own strobe channel decides
+    if (n < RAW_STROBE_LO) return n;
+    if (n > RAW_STROBE_HI) return 0;
+    return Math.min(n, RAW_STROBE_CAP);
+  }
+  // The channels of one request that would go over the rise limit. A fixture counts once per request (a hit raises its
+  // dimmer and colours together = one flash).
+  function rawRiseRefusals(list, now) {
+    const refuse = new Set();
+    const seen = new Map();            // fixture key -> allowed (true) / refused (false) for this request
+    list.forEach((c, idx) => {
+      const ch = c ? c.channel | 0 : 0;
+      if (ch < 1 || ch > 512 || c.value == null || c.value < 128) return;
+      const hit = rawFixtureAt(c.universe, ch);
+      if (!hit) return;
+      const kind = roleKind(hit.role);
+      if (kind !== 'level' && kind !== 'emitter') return;
+      const prev = state.raw[Math.max(0, Math.min(32767, c.universe | 0)) + ':' + ch];
+      if (prev != null && prev >= 128) return;                   // already up: not a new flash
+      const fk = (hit.f.universe | 0) + ':' + (hit.f.address | 0);
+      if (!seen.has(fk)) {
+        const log = (riseLog.get(fk) || []).filter((t) => now - t < 1000);
+        // at most 3 in any second AND spaced (>= 334 ms apart), so the flashes read as a 3 Hz strobe, not a burst (R4-L5)
+        const ok = log.length < RAW_RISES_PER_S && (!log.length || now - log[log.length - 1] >= RAW_RISE_GAP_MS);
+        if (ok) log.push(now);
+        riseLog.set(fk, log);
+        seen.set(fk, ok);
+      }
+      if (!seen.get(fk)) refuse.add(idx);
+    });
+    return refuse;
+  }
   function setRaw(universe, channel, value, owner, all) {
     const ch = channel | 0;
     if (ch < 1 || ch > 512) return null;
@@ -1016,7 +1480,10 @@ function createDesk(opts = {}) {
       const r = holds.release(state, key, owner, all);
       return r === 'released' || r === 'free' ? null : r;
     }
-    holds.hold(state, key, Math.max(0, Math.min(255, value | 0)), owner);
+    let v = Math.max(0, Math.min(255, value | 0));
+    const hit = rawFixtureAt(universe, ch);
+    if (hit && hit.role === 'strobe') v = capRawStrobe(v);
+    holds.hold(state, key, v, owner);
     return null;
   }
 
@@ -1043,9 +1510,17 @@ function createDesk(opts = {}) {
     sceneJsonCache = { version: stateVersion, text };
     return text;
   }
-  function publicStateJson() {
-    const body = JSON.stringify(Object.assign(publicState(false), { scenes: SCENES_PLACEHOLDER }));
-    return body.replace(SCENES_TOKEN, scenesJson());
+  // GET /api/state. `have` is the looksRev a page already holds: when it is still current the reply
+  // leaves looks out (and does not stringify them); looksRev is always in the reply.
+  function publicStateJson(have) {
+    const text = looksJson();
+    const skip = have != null && have !== '' && Number(have) === looksRev;
+    const parts = Object.assign(publicState(false), { scenes: SCENES_PLACEHOLDER, looks: LOOKS_PLACEHOLDER, looksRev });
+    if (skip) delete parts.looks;
+    let body = JSON.stringify(parts);
+    body = body.replace(SCENES_TOKEN, () => scenesJson());
+    if (!skip) body = body.replace(LOOKS_TOKEN, () => text);
+    return body;
   }
 
   // One answer per route (outputStatus.js): ok | unreachable | off, with the reason in words, for the
@@ -1054,7 +1529,7 @@ function createDesk(opts = {}) {
     const o = state.output;
     const main = o.driver === 'enttec' ? { serial: enttec ? enttec.status() : null, serialPort: o.serialPort }
       : o.driver === 'sacn' ? { ready: offline || !!(sacn && sacn.ready), lastError: sacn && sacn.lastError, lastErrorAt: sacn && sacn.lastErrorAt, targets: o.targets }
-      : { ready: offline || !!artnet.ready, lastError: artnet.lastError, lastErrorAt: artnet.lastErrorAt, targets: o.mode === 'unicast' ? o.targets : [] };
+      : { ready: offline || !!artnet.ready, lastError: artnet.lastError, lastErrorAt: artnet.lastErrorAt, targets: o.mode === 'unicast' ? o.targets : [], networks: o.mode === 'unicast' ? [] : bcPlan().use, excluded: o.mode === 'unicast' ? [] : bcPlan().excluded };
     const routes = [{ id: 'main', name: 'Output', driver: o.driver, enabled: !!o.enabled, ...main }];
     for (const s of allExtras()) {
       const held = extraDrivers.get(s.id);
@@ -1130,6 +1605,27 @@ function createDesk(opts = {}) {
     return { enabled: true, text, level, live: live.length, universes: cfg.universes.length };
   }
 
+  // Group faders: [{id, name, fixtureIds, level 0..255, pan/tilt -255..255}], at most 16. A missing number is the
+  // neutral one (full, no offset), never 0: a fader that came back from disk at 0 would be a group gone dark.
+  function sanitizeSubmasters(list) {
+    if (!Array.isArray(list)) return [];
+    const num = (v, lo, hi, d) => (v != null && v !== '' && Number.isFinite(+v) ? Math.max(lo, Math.min(hi, Math.round(+v))) : d);
+    const out = [];
+    const seen = new Set();
+    for (const s of list.slice(0, 16)) {
+      if (!s || typeof s !== 'object') continue;
+      const id = String(s.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      const ids = (Array.isArray(s.fixtureIds) ? s.fixtureIds : []).filter((x) => typeof x === 'string' && x && x.length <= 64);
+      out.push({
+        id, name: String(s.name || id).slice(0, 40), fixtureIds: [...new Set(ids)].slice(0, 512),
+        level: num(s.level, 0, 255, 255), pan: num(s.pan, -255, 255, 0), tilt: num(s.tilt, -255, 255, 0),
+      });
+    }
+    return out;
+  }
+
   // {maps: [...]} of flat objects — strings, finite numbers, booleans — nothing nested,
   // nothing long. The MIDI page owns the meaning of the fields; the server keeps them.
   function sanitizeMidi(midi) {
@@ -1155,6 +1651,8 @@ function createDesk(opts = {}) {
     const patched = new Set(state.fixtures.map((f) => f.id));
     return Object.assign({}, state, {
       now: nowOnDesk(),
+      onAir: onAirNow(),
+      live: publicLive(engine.k2, Date.now()),
       // Who holds each manual channel (holds.js), filled in for a show that predates tags.
       rawOwners: holds.sanitizeRawOwners(state.rawOwners, state.raw),
       // How much of each scene still exists. Recall skips fixtures that have been unpatched,
@@ -1175,6 +1673,9 @@ function createDesk(opts = {}) {
         [k, { label: v.label, channels: v.channels, cat: v.cat, custom: !!v.custom, labels: v.labels }])),
       // What each channel role IS, so the interface can ask rather than keep its own copy.
       roleKinds: roleKinds(),
+      // The fine partner names of pan and tilt (roles.js), so the page offers fractional trims
+      // exactly where the renderer has a fine byte to put them in.
+      fineNames: FINE_NAMES,
       // Profiles patched on fixtures whose channels are ALL generic (c1, c2, ...): pure
       // mode-switch banks with no dimmer or emitter, which blackout deliberately cannot
       // touch (scaling a mode switch changes the mode). Empty on the current rig — the
@@ -1186,6 +1687,7 @@ function createDesk(opts = {}) {
       // Same rule for the effects: the pads are built from this list, so an effect added to
       // fx.js appears on the page without anyone remembering to add it twice.
       fxModes: FX_MODES,
+      bankColors: BANK_COLORS,
       fxSpatial: FX_SPATIAL,
       fanStyles: FAN_STYLES,
       lfoWaves: LFO_WAVES,
@@ -1198,14 +1700,28 @@ function createDesk(opts = {}) {
         mid: state.audio.mid, high: state.audio.high,
         bpm: state.audio.bpm,
       },
+      cue: engine.cues.status(),          // the running follow sequence: step, total, time left
+      videoLive: pixelStatus(state),      // is a page sending video pixels right now, how many lights, how fast
+      colorFxModes: COLORFX_MODES,
+      objectKinds: OBJECT_KINDS,
+      // The desk's clock, for the stage view's object/video animation and the follow countdown
+      // (a phone's clock can be seconds out). Not `now`: that is what is on the desk (nowOnDesk).
+      serverNow: Date.now(),
       status: {
+        // Whether the show is safely on disk (see saveSoon): the page says "not saved —
+        // retrying" while ok is false.
+        save: { ...saveStatus },
         // Which fixtures are flashing to be found. Live-only, like the audio levels
         // above it — the page paints the row so the desk visibly agrees with what the
         // operator asked for while they are turned round looking at the rig.
         identifying: Object.entries(state.identify || {}).filter(([, t]) => t > Date.now()).map(([id]) => id),
+        // Which lights are swinging for a test move, and on which axis: { id: 'pan' | 'tilt' }.
+        testMoving: ((now) => Object.fromEntries(Object.entries(state.testMove || {})
+          .filter(([, e]) => testMoveLive(e, now)).map(([id, e]) => [id, e.until > now ? e.axis : e.prev.axis])))(Date.now()),
         nodes: nodeList(),
         interfaces: localAddresses(),
-        broadcast: broadcastAddresses(),
+        broadcast: bcPlan().use,
+        broadcastExcluded: bcPlan().excluded,
         // Whichever driver is live owns the counters the interface shows, so a frozen rig
         // reads as a frozen count on the page rather than an Art-Net count ticking happily
         // up while nothing leaves the serial port.
@@ -1243,9 +1759,38 @@ function createDesk(opts = {}) {
     });
   }
 
+  // The camera page: a v4l2 camera named in <data dir>/camera.json, opened only while a page
+  // asks for frames (camera.js). Machine-level, so it is not part of any show.
+  const camera = opts.camera || createCamera({ dataDir: DATA, log });
+
   const routes = {
 
-    'GET /api/state': (req, res) => json(res, publicStateJson(), 200, req),
+    // The camera routes have the SAME access rule as the desk's own read routes (GET /api/state, /api/cues):
+    // none of their own. Who may reach the desk is decided where it is mounted (serverXR requireLocalRuntime,
+    // loopback or DI_ALLOW_LAN_DEVICES, through the proxy chain), so a phone that reaches the desk through the
+    // gateway reaches the camera too. The laser guard (ownPageRefusal) is not used: a camera is not a laser.
+    'GET /api/camera': (req, res) => json(res, camera.status()),
+    'POST /api/camera/config': (req, res, body) => json(res, camera.configure(body)),
+    // One JPEG, the newest. The page asks about twice a second at most while it is open (a viewer
+    // asking faster gets 429, camera.js viewerFps); asking is what keeps the camera open, and a
+    // camera nobody asks of is let go after ~10 s. A frame older than staleMs is a 503 "stalled"
+    // with its age; the headers carry the frame's age and number so a page counts only new frames.
+    'GET /api/camera/frame': async (req, res) => {
+      const f = await camera.frame(req.ip || (req.socket && req.socket.remoteAddress))   // the real client: behind the gateway every socket is 127.0.0.1;
+      if (f.error) {
+        const status = f.code === 'unconfigured' ? 404 : f.code === 'rate' ? 429 : 503;
+        const headers = { 'content-type': 'application/json', 'cache-control': 'no-store' };
+        if (f.code === 'rate') headers['retry-after'] = String(Math.max(1, Math.ceil((f.retryMs || 500) / 1000)));
+        res.writeHead(status, headers);
+        return res.end(JSON.stringify({ error: f.error, code: f.code, ageMs: f.ageMs, retryMs: f.retryMs }));
+      }
+      res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-store', 'content-length': f.buf.length, 'x-frame-age': String(Date.now() - f.at), 'x-frame-seq': String(f.seq) });
+      return res.end(f.buf);
+    },
+
+    'GET /api/onair': (req, res) => json(res, onAirNow(), 200, req),
+
+    'GET /api/state': (req, res) => json(res, publicStateJson(new URL(req.url, 'http://localhost').searchParams.get('looksRev')), 200, req),
 
     // Which show this desk is running, where its file is, and whether the one offer a
     // new space's empty show gets applies. Answered whichever show a page asked for.
@@ -1297,7 +1842,7 @@ function createDesk(opts = {}) {
       let disk;
       try { disk = readShow(DATA); } catch (e) { return json(res, { error: 'This machine has no show of its own to copy.' }, 404); }
       // Whatever the empty space show had pending is dropped: the copy is its first save.
-      clearTimeout(saveTimer); saveTimer = null; dirty = false;
+      clearTimeout(saveTimer); saveTimer = null; dirty = false; showWriteGen++; asyncOwes = false;
       writeWhole(showFile(), JSON.stringify(withoutRig(disk)));
       switchShow({ ...show });   // and loaded back from the file just written
       log('  copied this machine\'s show to ' + showFile() + ' (' + MACHINE_SHOW + ' is unchanged)');
@@ -1345,7 +1890,13 @@ function createDesk(opts = {}) {
     'POST /api/looks': (req, res, body) => {
       const looks = sanitizeLooks(body.looks);
       if (!looks) return json(res, { error: 'looks must be a list, each with an id and at least one step' }, 400);
+      const had = new Set(state.looks.map((l) => l.id));
       state.looks = looks;
+      state.padOrder = sanitizePadOrder(state.padOrder, looks);   // ids that vanished leave an empty slot, nothing moves
+      if (state.padOrder && looks.some((l) => !had.has(l.id))) {
+        const sc = looks.map(lookBrightness);   // once: the looks are heavy
+        looks.forEach((l, i) => { if (!had.has(l.id)) state.padOrder = placeLook(state.padOrder, looks, l, sc); });
+      }
       // No pushFrame: replacing the library is a data change. A layer pointing at a look
       // that just vanished simply stops contributing on the next tick, which is the
       // honest behaviour — nothing snaps and nothing is quietly held.
@@ -1460,6 +2011,7 @@ function createDesk(opts = {}) {
       if (state.looks.length === before) return json(res, { error: 'no such look' }, 404);
       // A layer left pointing at nothing is emptied rather than deleted: the operator
       // put that layer there, and its fader keeps its place in the stack.
+      state.padOrder = sanitizePadOrder(state.padOrder, state.looks);   // its pad goes empty, the others stay
       let emptied = 0;
       for (const layer of state.layers) if (layer.lookId === body.id) { layer.lookId = null; emptied++; }
       save(); pushFrame(); json(res, { ok: true, emptied });
@@ -1479,6 +2031,10 @@ function createDesk(opts = {}) {
     'POST /api/looks/fire': (req, res, body) => {
       const look = state.looks.find((l) => l.id === body.id);
       if (!look) return json(res, { error: 'no such look' }, 404);
+      // `autoplayOff: true`: the press also turns play-in-order off (the owner's rule, cuerun.js 2026-10-09), in this one
+      // call: a pad used to send api/cues/autoplay first, a second request that waited its turn behind the pad queue.
+      // Only when it is on, so a press that leaves it off saves nothing extra.
+      if (body.autoplayOff === true && (cueRunner.brief() || {}).autoplay) cueRunner.setAutoplay(false);
       const wait = quantiseWait(body.quantize);
       if (wait > 0) {
         const at = Date.now() + wait;
@@ -1543,6 +2099,10 @@ function createDesk(opts = {}) {
       if (body.on != null) layer.on = !!body.on;
       if (body.lookId !== undefined) layer.lookId = typeof body.lookId === 'string' && body.lookId ? body.lookId.slice(0, 40) : null;
       if (body.rate != null && Number.isFinite(+body.rate)) layer.rate = Math.max(0.01, Math.min(64, +body.rate));
+      if (body.headScale != null && Number.isFinite(+body.headScale)) {
+        const hs = Math.max(0, Math.min(1, +body.headScale));
+        if (hs < 1) layer.headScale = hs; else delete layer.headScale;
+      }
       if (body.name != null) layer.name = String(body.name).slice(0, 60);
       if (LAYER_MERGES.includes(body.merge)) layer.merge = body.merge;
       if (LOOK_KINDS.includes(body.mask)) layer.mask = body.mask;
@@ -1552,12 +2112,57 @@ function createDesk(opts = {}) {
 
     // MIDI mappings live with the show, not in one browser's storage: every surface on
     // the desk sees the same controller layout. Replace-whole, like sets and LFOs.
+    // Group faders. {submasters:[...]} replaces the list (the K2 preset builds it from the patch); {id, level?, pan?,
+    // tilt?} moves one, which is what a fader or an endless knob sends 25 times a second. Neither touches a fixture,
+    // a scene or the active scene: this is the layer on top, like the master.
+    'POST /api/submasters': (req, res, body) => {
+      if (!Array.isArray(body.submasters)) return json(res, { error: 'submasters must be a list' }, 400);
+      state.submasters = sanitizeSubmasters(body.submasters);
+      save(); pushFrame(); json(res, { ok: true, submasters: state.submasters });
+    },
+    'POST /api/submaster': (req, res, body) => {
+      const s = (state.submasters || []).find((x) => x.id === body.id);
+      if (!s) return json(res, { error: 'no such group fader' }, 404);
+      const next = { ...s };
+      // Only a real number moves a fader: a bad value used to fall back to the default (255 = full UP), with a 200.
+      for (const k of ['level', 'pan', 'tilt']) {
+        if (body[k] == null) continue;
+        if (typeof body[k] !== 'number' || !Number.isFinite(body[k])) return json(res, { error: `${k} must be a number` }, 400);
+        next[k] = body[k];
+      }
+      const clean = sanitizeSubmasters([next])[0];
+      s.level = clean.level; s.pan = clean.pan; s.tilt = clean.tilt;
+      save(); pushFrame(); json(res, { ok: true, submaster: s });
+    },
+
+    // The K2 live layer: {target: room|strobe|bulbs|beams|led, ...fields} (live.js applyLivePatch). Not saved, no
+    // scene dropped: it sits on top of whatever plays. Held buttons send {strobe|flash|hold} again every second while
+    // down and let go by themselves 2.5 s after the last one, so a closed tab cannot leave a strobe running.
+    'POST /api/live': (req, res, body) => {
+      const r = applyLivePatch(engine.k2, body, Date.now());
+      if (r.error) return json(res, { error: r.error }, 400);
+      pushFrame(); json(res, { ok: true, live: publicLive(engine.k2, Date.now()) });
+    },
+
     'GET /api/midi': (req, res) => json(res, { midi: state.midi }),
     'POST /api/midi': (req, res, body) => {
       const midi = sanitizeMidi(body.midi);
       if (!midi) return json(res, { error: 'midi must be {maps: [...]} with at most 400 entries of plain fields' }, 400);
       state.midi = midi;
       save(); json(res, { ok: true, midi: state.midi });
+    },
+
+    // The APC40 pad order (padOrder.js). {mode:'brightness'} sorts the looks dark to bright into 8 columns,
+    // {order:[ids]} sets it by hand, {clear:true} goes back to desk order. `looks` itself is never reordered.
+    'GET /api/midi/padorder': (req, res) => json(res, { padOrder: state.padOrder, pads: describePadOrder(state.looks, state.padOrder, !!state.padOrder) }),   // no scoring while the order is off
+    'POST /api/midi/padorder': (req, res, body) => {
+      if (body && body.clear === true) state.padOrder = null;
+      else if (body && body.mode === 'brightness') {
+        state.padOrder = sanitizePadOrder(brightnessOrder(state.looks, state.looks.map(lookBrightness)), state.looks);
+      } else if (body && Array.isArray(body.order)) {
+        state.padOrder = sanitizePadOrder(body.order, state.looks);
+      } else return json(res, { error: "send {mode:'brightness'}, {order:[look ids]} or {clear:true}" }, 400);
+      save(); json(res, { ok: true, padOrder: state.padOrder, pads: describePadOrder(state.looks, state.padOrder) });
     },
 
     // Just the live DMX buffers — polled fast so the stage view animates smoothly.
@@ -1582,6 +2187,8 @@ function createDesk(opts = {}) {
         from: l.fromLookId || null,
       })),
       cues: cueRunner.brief(),
+      // The desk's clock: the stage view animates objects on it (ui/objcore.js).
+      serverNow: Date.now(),
     }),
 
     // THE CUE LIST the desk plays (cuerun.js). Any page may drive it; the desk alone
@@ -1602,6 +2209,65 @@ function createDesk(opts = {}) {
     'POST /api/cues/stop': (req, res) => json(res, { ...cueRunner.stop(), cues: cueRunner.full() }),
     'POST /api/cues/autoplay': (req, res, body) => json(res, { ...cueRunner.setAutoplay(body.autoplay === true), cues: cueRunner.full() }),
     'POST /api/cues/loop': (req, res, body) => json(res, { ...cueRunner.setLoop(body.loop === true), cues: cueRunner.full() }),
+
+    // Follow times: {id, followMs|null, followId|null} sets or clears a scene's follow.
+    'POST /api/scenes/follow': (req, res, body) => {
+      const sc = state.scenes.find((s) => s.id === (body && body.id));
+      if (!sc) return json(res, { error: 'no such scene' }, 404);
+      // Refuse first: a request that is turned down leaves the stored follow as it was.
+      if (body.followMs != null) {
+        if (body.followId && !state.scenes.some((s) => s.id === body.followId)) {
+          return json(res, { error: 'the scene to follow on to does not exist' }, 400);
+        }
+        if (body.followId === sc.id && !(+body.followMs > 0)) {
+          return json(res, { error: 'a scene that follows on to itself needs a wait above 0' }, 400);
+        }
+      }
+      delete sc.followMs; delete sc.followId;
+      if (body.followMs != null) Object.assign(sc, sanitizeFollow({ followMs: body.followMs, followId: body.followId }));
+      save();
+      json(res, { ok: true, scene: sc, next: engine.cues.nextOf(sc), chain: sc.followMs != null ? engine.cues.chainFrom(sc.id) : null });
+    },
+    // {action: 'go'|'stop'} on a running follow sequence.
+    'POST /api/cue': (req, res, body) => {
+      const action = body && body.action;
+      if (action === 'go') { const ok = engine.cues.go(); pushFrame(); return json(res, { ok, cue: engine.cues.status() }); }
+      if (action === 'stop') { const ok = engine.cues.stop('stopped'); return json(res, { ok, cue: engine.cues.status() }); }
+      json(res, { error: 'action must be go or stop' }, 400);
+    },
+    // The live colour effect, merged over the current one like /api/fx.
+    'POST /api/colorfx': (req, res, body) => {
+      state.colorFx = sanitizeColorFx(state.colorFx, body);
+      state.activeScene = null;
+      save(); pushFrame(); json(res, { ok: true, colorFx: state.colorFx });
+    },
+    // Stage objects, replaced whole (at most MAX_OBJECTS).
+    'POST /api/objects': (req, res, body) => {
+      const objects = sanitizeObjects(body && body.objects);
+      if (!objects) return json(res, { error: 'objects must be an array' }, 400);
+      if (body.objects.length > MAX_OBJECTS) return json(res, { error: `at most ${MAX_OBJECTS} objects on the stage` }, 400);
+      state.objects = objects;
+      state.activeScene = null;
+      save(); pushFrame(); json(res, { ok: true, objects: state.objects });
+    },
+    // Stage labels, replaced whole. No DMX, so no frame to push — only the show to save.
+    'POST /api/markers': (req, res, body) => {
+      const markers = sanitizeMarkers(body && body.markers);
+      if (!markers) return json(res, { error: 'markers must be an array' }, 400);
+      if (body.markers.length > MAX_MARKERS) return json(res, { error: `at most ${MAX_MARKERS} labels on the stage` }, 400);
+      state.markers = markers;
+      save(); json(res, { ok: true, markers: state.markers });
+    },
+    // The video layer (pixelmap.js): POST /api/video (where the picture sits, persists) and
+    // POST /api/pixels (the live colours, ~30 a second, never saved).
+    ...videoRoutes({ getState: () => state, save, pushFrame, json }),
+    // The Show file (showfile.js): export, import, snapshots. `state` is read through, and a
+    // replaced show goes through replaceShow below. Left OUT of SHOW_ROUTES on purpose: a page
+    // opened for one space must never snapshot or import into another show.
+    ...attachShowfile({
+      getState: () => state, getShow: () => show, sanitizeScene, sanitizeBanks, replaceShow,
+      deskName: 'di.iiii light desk', looksJson: () => (Array.isArray(state.looks) ? looksJson() : null),
+    }).routes(json),
 
     'POST /api/master': (req, res, body) => {
       if (body.master != null && Number.isFinite(+body.master)) state.master = Math.max(0, Math.min(255, Math.round(+body.master)));
@@ -1634,7 +2300,7 @@ function createDesk(opts = {}) {
       // coordinates the Fit button would then zoom into oblivion trying to frame.
       if (body.x != null) f.x = Math.max(-WORLD, Math.min(WORLD, +body.x));
       if (body.y != null) f.y = Math.max(-WORLD, Math.min(WORLD, +body.y));
-      if (body.limits) Object.assign(f.limits, sanitizeLimits(body.limits));
+      if (body.limits) Object.assign(f.limits, limitsFor(f, sanitizeLimits(body.limits)));
       if (look) { state.activeScene = null; engine.cancelFade(); pushFrame(); }
       save(); json(res, { ok: true, fixture: f });
     },
@@ -1949,11 +2615,44 @@ function createDesk(opts = {}) {
       json(res, { ok: true, identifying: Object.keys(next), until });
     },
 
+    // TEST MOVE — swing one axis of these lights a little way and back (testmove.js), so the
+    // operator sees which way each head turns before ticking Invert or Swap. Takes
+    // {ids:[...], axis:'pan'|'tilt', seconds} or {off:true}. Live only, like Identify: nothing
+    // is saved and no value changes. `moving` is the lights that have that axis; a light
+    // without one is not an error (a mixed selection still moves its heads), it is just left out.
+    'POST /api/fixtures/testmove': (req, res, body) => {
+      // {off:true} stops every light; {off:true, ids:[...]} only those, and the others swing on. A stop
+      // lets the swing in progress finish (at most 2 s) so the head never jumps; it is home after that.
+      if (body.off) {
+        const now = Date.now();
+        const ask = Array.isArray(body.ids) && body.ids.length ? body.ids : null;
+        const next = {};
+        for (const [id, e] of Object.entries(state.testMove || {})) {
+          if (!ask || ask.includes(id)) { const st = stopTestMove(e, now); if (st) next[id] = st; } else next[id] = e;
+        }
+        state.testMove = next;
+        return json(res, { ok: true, moving: [] });
+      }
+      const lights = (Array.isArray(body.ids) ? body.ids : [])
+        .map((id) => state.fixtures.find((f) => f.id === id)).filter(Boolean);
+      if (!lights.length) return json(res, { error: 'select a light to move' }, 400);
+      const press = readTestMove(body);
+      if (press.error) return json(res, { error: press.error }, 400);
+      const now = Date.now();
+      const next = {};
+      for (const [id, e] of Object.entries(state.testMove || {})) if (testMoveLive(e, now)) next[id] = e;
+      const moving = lights.filter((f) => (PROFILES[f.profile] || PROFILES.rgb).channels.includes(press.axis));
+      // A re-press keeps the swing going from where it is; the other axis finishes its swing (testmove.js).
+      for (const f of moving) next[f.id] = pressTestMove(next[f.id], press, now);
+      state.testMove = next;
+      json(res, { ok: true, moving: moving.map((f) => f.id), until: Math.max(now + press.ms, ...moving.map((f) => next[f.id].until)) });
+    },
+
     'POST /api/fixtures/limits': (req, res, body) => {
       const lim = sanitizeLimits(body.limits || {});
       for (const id of body.ids || []) {
         const f = state.fixtures.find((x) => x.id === id);
-        if (f) Object.assign(f.limits, lim);
+        if (f) Object.assign(f.limits, limitsFor(f, lim));
       }
       engine.cancelFade(); save(); json(res, { ok: true });
     },
@@ -2026,8 +2725,12 @@ function createDesk(opts = {}) {
       } else {
         const refused = {};
         const one = (u, ch, v) => { const by = setRaw(u, ch, v, owner, all); if (by) refused[by] = (refused[by] || 0) + 1; };
-        if (Array.isArray(body.channels)) for (const c of body.channels) one(c && c.universe, c && c.channel, c && c.value);
-        else if (body.channel) one(body.universe, body.channel, body.value);
+        const list = Array.isArray(body.channels) ? body.channels : (body.channel ? [{ universe: body.universe, channel: body.channel, value: body.value }] : []);
+        const tooFast = state.output.strobeLimit ? rawRiseRefusals(list, Date.now()) : new Set();   // the 3 a second rule only with the switch on
+        list.forEach((c, idx) => {
+          if (tooFast.has(idx)) { refused.rate = (refused.rate || 0) + 1; return; }
+          one(c && c.universe, c && c.channel, c && c.value);
+        });
         if (Object.keys(refused).length) out.refused = refused;
       }
       engine.cancelFade(); save(); pushFrame();
@@ -2066,6 +2769,7 @@ function createDesk(opts = {}) {
         const captured = engine.captureScene(state.scenes[i].name);
         captured.id = state.scenes[i].id;
         captured.fadeMs = state.scenes[i].fadeMs;
+        Object.assign(captured, sanitizeFollow(state.scenes[i]));   // an overwrite keeps its follow
         state.scenes[i] = captured;
       }
       const scene = state.scenes[i];
@@ -2077,6 +2781,25 @@ function createDesk(opts = {}) {
         scene.audioCfg = sanitizeAudioCfg({ ...(scene.audioCfg || {}), ...body.audioCfg });
       }
       save(); json(res, { ok: true, scene });
+    },
+
+    // Favourite colours and saved palettes. Replace-whole PER KEY like /api/sets: the Color
+    // tab posts favourites and palettes separately, so sending one must not wipe the other.
+    'POST /api/colors': (req, res, body) => {
+      state.colors = sanitizeColors({
+        favorites: body.favorites != null ? body.favorites : state.colors.favorites,
+        palettes: body.palettes != null ? body.palettes : state.colors.palettes,
+      });
+      save(); json(res, { ok: true, colors: state.colors });
+    },
+
+    // Scene containers: replace-whole, like /api/sets. The interface edits its copy (add,
+    // remove, rename, recolour, reorder) and posts the list; the server only decides what a
+    // container may contain. BANK_COLORS is published on /api/state so the two never disagree.
+    'POST /api/banks': (req, res, body) => {
+      if (!Array.isArray(body.banks)) return json(res, { error: 'banks must be an array' }, 400);
+      state.banks = sanitizeBanks(body.banks);
+      save(); json(res, { ok: true, banks: state.banks });
     },
 
     // Live sets: replaced whole, like /api/lfos. Dead scene ids are kept on purpose — the
@@ -2098,27 +2821,16 @@ function createDesk(opts = {}) {
         if (!s || typeof s.id !== 'string' || !Array.isArray(s.fixtures)) {
           return json(res, { error: 'every scene needs an id and a fixtures array' }, 400);
         }
-        const lfos = s.lfos == null ? undefined : sanitizeLfos(s.lfos);
-        if (s.lfos != null && !lfos) return json(res, { error: `scene "${s.name}": bad lfos` }, 400);
-        clean.push({
-          id: s.id.slice(0, 40),
-          name: String(s.name || 'Scene').slice(0, 60),
-          fadeMs: Math.max(0, Math.min(60000, s.fadeMs | 0)),
-          fixtures: s.fixtures.map((sf) => ({
-            id: String(sf.id),
-            on: sf.on !== false,
-            values: Object.fromEntries(Object.entries(sf.values || {})
-              .filter(([k]) => typeof k === 'string' && k.length <= 24)
-              .map(([k, v]) => [k, Math.max(0, Math.min(255, +v | 0))])),
-          })),
-          raw: sanitizeRaw(s.raw),
-          // A scene that names no exclude list must not arrive with an empty one: the empty
-          // list is "effects on everything", and recalling it un-protected the beams. It
-          // is left absent, and recall then keeps whatever the live desk has.
-          fx: s.fx ? withoutExcludeIfAbsent(sanitizeFxPatch({ ...DEFAULT_FX }, s.fx), s.fx) : undefined,
-          lfos,
-          audioCfg: s.audioCfg ? sanitizeAudioCfg(s.audioCfg) : undefined,
-        });
+        if (s.lfos != null && !sanitizeLfos(s.lfos)) return json(res, { error: `scene "${s.name}": bad lfos` }, 400);
+        // Through the same validator as a show loaded from disk, so everything a scene can
+        // carry survives an edit made by replacing the library — follow times, the colour
+        // effect, stage objects, each fixture's own effect — and nothing else rides in.
+        // (A scene naming no exclude list keeps it absent there too: see withoutExcludeIfAbsent.)
+        const given = { fadeMs: Math.max(0, Math.min(60000, s.fadeMs | 0)) };
+        for (const k of SCENE_FIELDS) if (s[k] !== undefined) given[k] = s[k];
+        const scene = sanitizeScene(given);
+        if (!scene) return json(res, { error: 'every scene needs an id and a fixtures array' }, 400);
+        clean.push(scene);
       }
       state.scenes = clean;
       const keep = new Set(clean.map((s) => s.id));
@@ -2132,9 +2844,11 @@ function createDesk(opts = {}) {
       save(); json(res, { ok: true, count: clean.length });
     },
 
+    // {id} removes one; {ids:[...]} removes a selection in one call.
     'POST /api/scenes/remove': (req, res, body) => {
-      state.scenes = state.scenes.filter((s) => s.id !== body.id);
-      state.chase.sceneIds = state.chase.sceneIds.filter((id) => id !== body.id);
+      const gone = new Set(Array.isArray(body.ids) ? body.ids.filter((x) => typeof x === 'string') : [body.id]);
+      state.scenes = state.scenes.filter((s) => !gone.has(s.id));
+      state.chase.sceneIds = state.chase.sceneIds.filter((id) => !gone.has(id));
       // Removing the last step disarms the chase outright — see POST /api/chase.
       if (state.chase.sceneIds.length === 0 && state.chase.enabled) {
         state.chase.enabled = false;
@@ -2144,17 +2858,24 @@ function createDesk(opts = {}) {
     },
 
     'POST /api/scenes/recall': (req, res, body) => {
+      // A scene picked by hand: the K2 look lets go, the beams and LED faders go back to full (saved with the show).
+      const handRecall = () => {
+        resetLook(engine.k2);
+        for (const s of state.submasters || []) if (SCENE_FULL_SUBS.includes(s.id)) s.level = 255;
+      };
       const scene = state.scenes.find((s) => s.id === body.id);
       // Same grid as a look: hold the recall until the next beat or bar when asked to.
       const wait = scene ? quantiseWait(body.quantize) : 0;
       // The hand recalling it: the scene's holds replace that hand's own (holds.js).
       const recallOwner = holds.holdOwner(body.owner);
       if (!recallOwner) return json(res, { error: 'owner must be 1-40 letters, digits or . _ : @ -' }, 400);
+      // Whose hand this is, read NOW from the request: a recall that waits for its beat keeps the answer it had when it was asked.
+      const origin = originOf(req);
       if (wait > 0) {
         const at = Date.now() + wait;
         pending.push(setTimeout(() => {
           if (state.chase.enabled) { state.chase.enabled = false; engine.chase.running = false; }
-          engine.recallScene(scene, body.fadeMs, recallOwner);
+          if (engine.recallScene(scene, body.fadeMs, recallOwner, { origin })) { handRecall(); engine.cues.onManualRecall(scene, body.fadeMs); }
           save(); pushFrame();
         }, wait));
         return json(res, { ok: true, quantized: body.quantize, at, inMs: wait });
@@ -2174,8 +2895,14 @@ function createDesk(opts = {}) {
       // otherwise invisible until something looks wrong.
       const fxWasOn = fxActive(state.fx);
       const rawBefore = Object.keys(state.raw);
-      const ok = engine.recallScene(scene, body.fadeMs, recallOwner);
+      const ok = engine.recallScene(scene, body.fadeMs, recallOwner, { origin });
+      // A scene picked by hand starts from the scene's own look: the K2's colours, mutes and effects let go (live.js
+      // resetLook). A chase or follow step never comes through here, so those keep what the K2 is doing.
+      if (ok) handRecall();
       const out = { ok };
+      // A scene with a follow starts its sequence; any other scene ends a running one.
+      const cue = ok ? engine.cues.onManualRecall(scene, body.fadeMs) : null;
+      if (cue) out.cue = cue;
       if (chasePaused) out.chasePaused = true;
       if (ok) {
         const fxIsOn = fxActive(state.fx);
@@ -2189,6 +2916,7 @@ function createDesk(opts = {}) {
 
     'POST /api/chase': (req, res, body) => {
       const wasEmpty = state.chase.sceneIds.length === 0;
+      const wasOn = !!state.chase.enabled;
       Object.assign(state.chase, {
         enabled: body.enabled != null ? !!body.enabled : state.chase.enabled,
         sceneIds: Array.isArray(body.sceneIds)
@@ -2207,6 +2935,11 @@ function createDesk(opts = {}) {
       if (state.chase.sceneIds.length === 0) state.chase.enabled = false;
       else if (wasEmpty && state.chase.enabled && body.enabled !== true) state.chase.enabled = false;
       if (!state.chase.enabled) engine.chase.running = false;
+      // Whose hand the chase's steps are (the scene link reads it): the request that turned the chase on. Any other
+      // request that touches a chase already running and is not a hand the lasers obey takes the answer away.
+      if (!state.chase.enabled) engine.chaseOrigin = null;
+      else if (!wasOn || body.enabled === true) engine.chaseOrigin = originOf(req);
+      else if (!originOf(req)) engine.chaseOrigin = null;
       save(); json(res, { ok: true, chase: state.chase });
     },
 
@@ -2214,6 +2947,35 @@ function createDesk(opts = {}) {
     // four because they are one control — setting a mode against a depth left at 4% from
     // last time is exactly how an effect looks broken when it is working perfectly.
     'POST /api/fx': (req, res, body) => {
+      // Per-fixture effect: {mode, ids:[...]} gives just those fixtures their own mode and
+      // leaves the rig-wide effect alone ('none' holds them still while the rest run;
+      // 'rig' hands them back to the rig-wide effect).
+      // {clearFlash:true}: every software-strobe lease lets go (ARM sends it: nothing a closed tab left behind survives).
+      if (body.clearFlash === true) {
+        let n = 0;
+        for (const f of state.fixtures) if (f.fx && f.fx.flash) { delete f.fx; n++; }
+        if (n) { save(); pushFrame(); }
+        return json(res, { ok: true, cleared: n, fx: state.fx });
+      }
+      if (Array.isArray(body.ids)) {
+        if (body.mode !== 'rig' && !FX_MODES.includes(body.mode)) {
+          return json(res, { error: `"${body.mode}" is not an effect` }, 400);
+        }
+        const ids = new Set(body.ids);
+        const hit = state.fixtures.filter((f) => ids.has(f.id));
+        if (!hit.length) return json(res, { error: 'none of those fixtures is patched' }, 400);
+        for (const f of hit) {
+          if (body.mode === 'rig') delete f.fx;
+          // flash:true (strobe only) = a leased hit: it flashes a dark lamp too and expires FLASH_LEASE_MS after the last
+          // call, so the page re-sends it while the pad is held and a dropped page cannot leave it on.
+          else if (body.flash === true && body.mode === 'strobe') f.fx = { mode: 'strobe', flash: true, until: Date.now() + FLASH_LEASE_MS };
+          else f.fx = { mode: body.mode };
+        }
+        state.activeScene = null;
+        save(); pushFrame(); return json(res, { ok: true, fx: state.fx, fixtures: hit.length });
+      }
+      // {all:true}: the effect is for every fixture, so any fixture's own effect gives way.
+      if (body.all) for (const f of state.fixtures) delete f.fx;
       // The clamps live in fx.js (sanitizeFxPatch), shared with scene editing — one answer
       // to what a valid fx config is, whichever route it arrives by.
       state.fx = sanitizeFxPatch(state.fx, body);
@@ -2259,13 +3021,17 @@ function createDesk(opts = {}) {
     },
 
     // Which widget is on the port, and does it open — answerable without moving a light.
-    'POST /api/serial/identify': (req, res, body) => {
+    'POST /api/serial/identify': async (req, res, body) => {
       const port = body && body.port && PORT_NAME.test(String(body.port).trim()) ? portName(body.port) : state.output.serialPort;
-      const probe = state.output.driver === 'enttec' && enttec && enttec.port === port
-        ? enttec
-        : new Enttec({ port, offline: offline });
-      const result = probe.identify();
-      if (probe !== enttec) probe.close();
+      // A port the live output holds is never opened for a probe: say so instead.
+      if (state.output.driver === 'enttec' && enttec && enttec.port === port) {
+        const d = describePort(port);
+        const held = decideIdentify({ port, device: d, held: true });
+        return json(res, { ok: true, port, held: true, protocol: null, label: held.label, looksLikeEnttec: false, ports: listPorts(), device: d });
+      }
+      const probe = new Enttec({ port, offline: offline });
+      let result;
+      try { result = await probe.identify(); } finally { probe.close(); }
       json(res, { ok: !!result.ok, port, ...result, ports: listPorts(), device: describePort(port) });
     },
 
@@ -2292,18 +3058,27 @@ function createDesk(opts = {}) {
     'POST /api/input/release': (req, res) => { input.merger.release(); pushFrame(); json(res, { ok: true }); },
 
     'POST /api/output': (req, res, body) => {
+      const before = JSON.stringify(state.output);
+      const was = state.output.driver;
       if (body.mode) state.output.mode = body.mode === 'unicast' ? 'unicast' : 'broadcast';
       if (Array.isArray(body.targets)) state.output.targets = body.targets.map(validIp).filter(Boolean);
       if (body.refreshHz != null) state.output.refreshHz = Math.max(1, Math.min(44, body.refreshHz | 0));
       if (body.driver) state.output.driver = ['enttec', 'sacn', 'artnet'].includes(body.driver) ? body.driver : 'artnet';
       if (body.priority != null) state.output.priority = Math.max(0, Math.min(200, body.priority | 0));
       if (body.enabled != null) state.output.enabled = !!body.enabled;
+      if (body.broadcastAll != null) state.output.broadcastAll = !!body.broadcastAll;
+      if (body.strobeLimit != null) state.output.strobeLimit = !!body.strobeLimit;   // the old 3 flashes a second cap; off by default (N7618)
       if (body.serialPort && PORT_NAME.test(String(body.serialPort).trim())) state.output.serialPort = portName(body.serialPort);
       // Rebuild the driver before answering, so the reply carries the real outcome of the
       // switch. Selecting a port that will not open has to say so here — finding out by
       // noticing the rig is dark is how this project loses an evening.
       const wire = enttecDriver();
-      startLoop(); save();
+      // Values equal to the current ones change nothing: no save, no restart of the send loop.
+      if (JSON.stringify(state.output) !== before) {
+        // One line per real driver change, so a flip nobody meant is in the journal.
+        if (state.output.driver !== was) log('output driver ' + was + ' -> ' + state.output.driver);
+        startLoop(); save();
+      }
       json(res, {
         ok: true,
         output: state.output,
@@ -2408,7 +3183,7 @@ function createDesk(opts = {}) {
   const SPACE_ID = /^[a-z0-9-]{3,48}$/;
   // The routes a page opened for one space may use while another show is loaded: the
   // ones that say which show is loaded, and the ones that change it.
-  const SHOW_ROUTES = new Set(['GET /api/show', 'POST /api/show/open', 'POST /api/show/copy-machine']);
+  const SHOW_ROUTES = new Set(['GET /api/camera', 'POST /api/camera/config', 'GET /api/camera/frame', 'GET /api/show', 'POST /api/show/open', 'POST /api/show/copy-machine']);
 
   const who = () => (show.space ? `${show.label || show.space}'s show` : "this machine's own show");
 
@@ -2464,24 +3239,64 @@ function createDesk(opts = {}) {
   const backupShow = (reason) => backupShowFile(showFile(), reason);
 
   function switchShow(next) {
-    writeShow();
+    // The show being left is saved first, through the same path as every other save: a
+    // failure is reported (status.save) and retried. The switch is then refused — loading
+    // the next show replaces `state`, and the edits that could not be written would go
+    // with it.
+    if (asyncOwes) dirty = true;   // an async save in flight cleared dirty and the gen bump below will drop it: save again, synchronously (import/restore/adopt clear asyncOwes: they wrote the file themselves)
+    saveSoon();
+    if (!saveStatus.ok) {
+      const e = new Error('The show that is loaded could not be saved (' + saveStatus.lastError + '), so nothing was switched and none of it is lost. Try again once it has saved.');
+      e.status = 409;
+      throw e;
+    }
     try { backupShow('before-switch'); } catch (e) { log('could not back up the show before leaving it: ' + e.message); }
     cancelPending();
     cueRunner.close();
     const rig = state.output;
     for (const p of customProfiles()) removeProfile(p.name);
     show = next;
+    showWriteGen++;   // an async save still in flight belongs to the show just left
     state = attachAudio(loadState({ keepOutput: rig }));
     engine.state = state;
     input.configure(state.output.input, { lanAllowed });
     engine.cancelFade();
     engine.chase = { running: false, index: 0, nextAt: 0 };
+    engine.chaseOrigin = null;
+    // A follow sequence belongs to the show it was started in. A space copied from this
+    // machine's show has the very same scene ids, so left running it would step on through
+    // the other show's scenes.
+    engine.cues.stop('another show was loaded');
     stateVersion++;
     rememberLoaded();
     log('  loaded ' + who() + ' — ' + showFile());
     pushFrame();
     cueRunner.resume();
     resumed = true;
+  }
+
+  // Replace the loaded show with `disk` (a whole show as plain data) through the way a show
+  // is loaded: written as the show's own file (a space's without the rig, like every save),
+  // then read back by switchShow -> loadState, which sanitises every field, registers custom
+  // profiles before fixtures, keeps the machine's output, cancels fades/chase/cues and bumps
+  // stateVersion. A file can therefore never carry the rig, input or network settings in:
+  // loadState is given the live rig. `keepChase`: carry the running chase across.
+  function replaceShow(disk, { keepChase = false } = {}) {
+    const rigNow = state.output;
+    const text = show.space ? JSON.stringify(withoutRig(disk)) : JSON.stringify({ ...disk, output: rigNow });
+    const chase = { ...engine.chase };
+    const origin = engine.chaseOrigin;
+    clearTimeout(saveTimer); saveTimer = null; dirty = false; showWriteGen++; asyncOwes = false;
+    try {
+      fs.mkdirSync(show.dir, { recursive: true });
+      writeWhole(showFile(), text);
+      switchShow({ ...show });
+    } catch (e) {
+      // Nothing was loaded: what is on the desk is still unsaved as far as the file goes.
+      save();
+      throw e;
+    }
+    if (keepChase) { engine.chase = chase; engine.chaseOrigin = origin; }
   }
 
   async function handle(req, res, pathname) {
@@ -2543,6 +3358,7 @@ function createDesk(opts = {}) {
   }
 
   function close() {
+    camera.close();   // the caller that must wait for the camera to be let go uses closeCamera()
     dmxStream.close();
     clearInterval(timer);
     clearInterval(pollTimer);
@@ -2551,6 +3367,7 @@ function createDesk(opts = {}) {
     // process that has gone, and every extra device is let go of like the main two.
     cancelPending();
     cueRunner.close();
+    if (writing) dirty = true;   // an async save in flight may not finish before the process ends: write it again, synchronously
     try { writeShow(); } catch (e) { log('could not save the show on close: ' + e.message); }
     artnet.close();
     input.close();
@@ -2581,11 +3398,28 @@ function createDesk(opts = {}) {
   // them: a caller holding the desk (the rig's blackout mirror) must reach the live one.
   return {
     handle, close, engine, writeShow, summary, input,
+    // For a caller that edits a look object in place: the cached looks JSON is rebuilt on the next poll.
+    looksEdited,
+    // Let the camera go and wait until its ffmpeg has ended (shutdown waits on this).
+    closeCamera: () => camera.close(),
     // The cue runner itself, for a caller in this process that drives the list on a
     // person's behalf (the show page, routes/showRoutes.js) — the same go/load the
     // /api/cues routes call, so there is still ONE clock.
     cueRunner,
     hasLook: (id) => state.looks.some((l) => l.id === id),
+    // SCENE EVENT (2026-10-31): `fn({ id, name })` when a scene becomes active, however it was recalled (engine.onScene).
+    // `scenes()` is the library as { id, name }, read through to the show that is loaded now.
+    onScene: (fn) => engine.onScene(fn),
+    scenes: () => state.scenes.map((s) => ({ id: s.id, name: s.name })),
+    // A show.json was written for this space from outside (a proposal applied): read it
+    // again, dropping any pending save so the old copy is not written over it. False
+    // when this desk is running something else.
+    adoptShowFile: (id) => {
+      if (show.space !== id) return false;
+      clearTimeout(saveTimer); saveTimer = null; dirty = false; showWriteGen++; asyncOwes = false;
+      switchShow({ ...show });
+      return true;
+    },
     get state() { return state; },
     get showFile() { return showFile(); },
     get show() { return showInfo(); },

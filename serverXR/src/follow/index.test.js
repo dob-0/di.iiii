@@ -1,6 +1,6 @@
 // @vitest-environment node
 //
-// Two faults found following a space from asuz on aylmo, 2026-09-13: a follow
+// Two faults found following a space from team-laptop on main-desk, 2026-09-13: a follow
 // written while the server ran did nothing until a restart, and an install with
 // a certificate reached itself over http, where nothing answers.
 import { mkdtemp, rm } from 'node:fs/promises'

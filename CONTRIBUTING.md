@@ -53,7 +53,7 @@ which are for keeping work safe, not for review.
 
 ## Starting a dev server
 
-**On aylmo: `di-dev up <tree>` (di-atlas tools/di-dev); never a relative `DATA_ROOT`.** serverXR refuses to start in a git checkout with an unset or relative `DATA_ROOT` (absolute path, or `DI_SCRATCH=1` for a throwaway) — `serverXR/src/dataRootGuard.js`.
+**On main-desk: `di-dev up <tree>` (di-atlas tools/di-dev); never a relative `DATA_ROOT`.** serverXR refuses to start in a git checkout with an unset or relative `DATA_ROOT` (absolute path, or `DI_SCRATCH=1` for a throwaway) — `serverXR/src/dataRootGuard.js`.
 
 ## The start check
 
@@ -160,6 +160,18 @@ before step 7 (`npm run land`, through a PR — CI cannot push its own fold), an
 `CURRENT.md` must stay under 50 lines after the fold, or `docs:ai:check` fails and the
 tier deploy is **skipped while the run looks green**. That is the failure that cost
 ten days in September 2026; `start-check` and the deploy log are the two places it shows.
+
+## Info layers
+
+Every piece of information has one layer: **personal** (one person's own life), **private**
+(a studio team's work) or **di.iiii** (the tools given to everyone). This repo is public and
+carries only the last. `npm run check:layers` (`scripts/check-layers.mjs`) reads the lines a
+branch adds and fails on a tailnet address (the 100.64/10 range) outside test files, and on any
+pattern from a private list kept outside this repo: the file named by `DI_LAYER_DENYLIST`, or
+the `LAYER_DENYLIST` CI secret. With no list it says so and runs the generic rule only. It runs
+in the pre-push checks and in CI, and prints `file:line` and the rule, never the matched text.
+Use made-up values in tests and generic words in docs. The Monitor tags each panel with its
+layer (`shared/infoLayers.cjs`) and its shared picture leaves out everything personal.
 
 ## The five doors
 

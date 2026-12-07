@@ -8,7 +8,7 @@
 // read: no output, no points (lasercubeProtocol.js, the protocol spec it cites).
 //
 // Where: a UNICAST sweep, one question to every host address .1–.254 of each local IPv4 /24 this
-// machine holds in private space, RFC 1918 (os.networkInterfaces; localNetworks says what is skipped). Broadcast got no answer from the Ultra Mk2 cubes on aylmo's
+// machine holds in private space, RFC 1918 (os.networkInterfaces; localNetworks says what is skipped). Broadcast got no answer from the Ultra Mk2 cubes on main-desk's
 // cable network (owner's brief, 2026-10-14), so it is not used. A /24 is swept even when the
 // interface's own mask is wider: 254 one-byte packets is the bound that keeps the sweep short and
 // polite on a venue network. Pure Node dgram — no shell, no arp, no ping — so it runs the same on
@@ -94,7 +94,7 @@ const outAddressProblem = (ip) => {
 /**
  * Every local IPv4 /24 this machine holds in PRIVATE space (RFC 1918: 10/8, 172.16/12, 192.168/16).
  * Everything else is left out and listed in `skipped` (review round 2, 2026-10-14): the Tailscale/
- * CGNAT range 100.64/10 (on aylmo that was 254 packets to tailnet peers), link-local 169.254/16,
+ * CGNAT range 100.64/10 (on main-desk that was 254 packets to tailnet peers), link-local 169.254/16,
  * loopback and public addresses (a VPS or a venue uplink: 254 packets to strangers). Pure given the
  * interface table. @returns {{ name: string, address: string, prefix: string }[]} with a `skipped`
  * property: { name, address, kind }[]
@@ -231,7 +231,23 @@ const findCubes = async ({ interfaces, targets, ...rest } = {}) => {
             : 'this computer has no private IPv4 network (10…, 172.16–31…, 192.168…) to search: plug the cable into the switch with the cubes, wait for an address, then Find cubes again.'
         return { ok: false, asked: 0, cubes: [], networks, skipped: skippedOf(networks), error }
     }
-    const out = await sweep({ targets: list, ...rest })
+    // One sweep, one socket per /24, all at the same time (2026-10-30). One flat list asked the venue wifi's 254 silent
+    // hosts first and a LaserCube on the laser network (10.42.1.0/24) behind them was not found (stage, real cube, ledger N1563).
+    // Concurrent beats "wired first": no guess about which network is the laser one, the sweep takes as long as its slowest
+    // network instead of the sum, and each network still gets its own gap between packets.
+    const groups = new Map()
+    for (const ip of list.filter(isIPv4)) {
+        const prefix = ip.split('.').slice(0, 3).join('.')
+        if (!groups.has(prefix)) groups.set(prefix, [])
+        groups.get(prefix).push(ip)
+    }
+    const parts = await Promise.all([...groups.values()].map((group) => sweep({ targets: group, ...rest })))
+    const byKey = new Map()
+    for (const part of parts) for (const cube of part.cubes) byKey.set(cube.serial || cube.ip, cube)
+    const cubes = [...byKey.values()].sort((a, b) => a.ip.localeCompare(b.ip, 'en', { numeric: true }))
+    const failed = parts.find((part) => !part.ok)
+    const asked = parts.reduce((n, part) => n + part.asked, 0)
+    const out = failed && cubes.length === 0 ? { ok: false, asked, cubes, error: failed.error, code: failed.code ?? null } : { ok: true, asked, cubes }
     return { ...out, networks: networks.map((n) => `${n.prefix}.0/24 (${n.name})`), skipped: skippedOf(networks) }
 }
 

@@ -32,12 +32,12 @@ const mk = (prefix) => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefi
 beforeEach(() => {
     home = mk('di-name-home-')
     loginHome = mk('di-name-login-')
-    writeLogin({ home: loginHome, key: 'dev', entry: { token: 'dii_cli_tok.secret', base: 'https://dev.diiii.xyz', site: 'https://dev.diiii.xyz', user: { id: 'u1', name: 'Ponyo Aylmo' } } })
+    writeLogin({ home: loginHome, key: 'dev', entry: { token: 'dii_cli_tok.secret', base: 'https://dev.diiii.xyz', site: 'https://dev.diiii.xyz', user: { id: 'u1', name: 'Ana Example' } } })
 })
 afterEach(() => { for (const dir of tmp.splice(0)) fs.rmSync(dir, { recursive: true, force: true }) })
 
 /** A broker that answers the contract and checks every signed call against the key it was claimed with. */
-const fakeBroker = ({ claimStatus = 201, labelOf = 'ponyo-k7q2', zone = 'l.diiii.xyz', failTxt = false } = {}) => {
+const fakeBroker = ({ claimStatus = 201, labelOf = 'show-laptop-k7q2', zone = 'l.diiii.xyz', failTxt = false } = {}) => {
     const calls = []
     let pubkey = null
     const fetchImpl = async (url, init = {}) => {
@@ -106,9 +106,9 @@ describe('the install key and the claim', () => {
         const { code, out, broker } = await run(['name', '--staging'])
         expect(code).toBe(0)
         const f = nameFiles(home)
-        expect(readName(home)).toMatchObject({ label: 'ponyo-k7q2', zone: 'l.diiii.xyz', name: 'ponyo-k7q2.l.diiii.xyz', brokerUrl: 'https://name.diiii.xyz' })
+        expect(readName(home)).toMatchObject({ label: 'show-laptop-k7q2', zone: 'l.diiii.xyz', name: 'show-laptop-k7q2.l.diiii.xyz', brokerUrl: 'https://name.diiii.xyz' })
         expect(fs.existsSync(f.installPub)).toBe(true)
-        expect(out.says[0]).toBe('claimed ponyo-k7q2.l.diiii.xyz')
+        expect(out.says[0]).toBe('claimed show-laptop-k7q2.l.diiii.xyz')
         expect(broker.calls[0].path).toBe('/v1/claim')
         if (posix) expect(mode(f.installKey)).toBe(0o600)
     })
@@ -117,7 +117,7 @@ describe('the install key and the claim', () => {
         const { broker } = await run(['name'])
         const claim = broker.calls[0].body
         expect(claim.loginToken).toBe('dii_cli_tok.secret')
-        expect(claim.labelHint).toBe('ponyo-aylmo')
+        expect(claim.labelHint).toBe('ana-example')
         expect(claim.pubkey).toBe(publicKeyOf(fs.readFileSync(nameFiles(home).installKey, 'utf8')))
         expect(JSON.stringify(broker.calls)).not.toContain('PRIVATE KEY')
         expect(fs.readFileSync(nameFiles(home).installPub, 'utf8').trim()).toBe(claim.pubkey)
@@ -145,7 +145,7 @@ describe('the install key and the claim', () => {
     })
 
     it('handleOf makes a DNS-safe handle, never a full name with marks or spaces', () => {
-        expect(handleOf({ name: 'Ponyo Aylmo' })).toBe('ponyo-aylmo')
+        expect(handleOf({ name: 'Ana Example' })).toBe('ana-example')
         expect(handleOf({ name: 'Zoë  K.' })).toBe('zoe-k')
         expect(handleOf({})).toBe('')
     })
@@ -183,8 +183,8 @@ describe('the certificate order', () => {
         const txt = broker.calls.filter((c) => c.path.endsWith('/txt'))
         expect(txt.map((c) => c.method)).toEqual(['PUT', 'DELETE', 'PUT', 'DELETE'])
         expect(txt.every((c) => c.verified === true)).toBe(true)
-        expect(txt.every((c) => c.headers['x-di-label'] === 'ponyo-k7q2')).toBe(true)
-        expect(txt[0].path).toBe('/v1/labels/ponyo-k7q2/txt')
+        expect(txt.every((c) => c.headers['x-di-label'] === 'show-laptop-k7q2')).toBe(true)
+        expect(txt[0].path).toBe('/v1/labels/show-laptop-k7q2/txt')
         expect(txt[0].body).toEqual({ name: '_acme-challenge', value: 'digest-one' })
         expect(txt[2].body.value).toBe('digest-two')
         expect(acme.log.values).toEqual(['digest-one', 'digest-two'])
@@ -192,7 +192,7 @@ describe('the certificate order', () => {
 
     it('orders the name and its wildcard, from production by default and staging on --staging', async () => {
         const prod = await run(['name'])
-        expect(prod.acme.log.csr).toEqual({ commonName: 'ponyo-k7q2.l.diiii.xyz', altNames: ['ponyo-k7q2.l.diiii.xyz', '*.ponyo-k7q2.l.diiii.xyz'] })
+        expect(prod.acme.log.csr).toEqual({ commonName: 'show-laptop-k7q2.l.diiii.xyz', altNames: ['show-laptop-k7q2.l.diiii.xyz', '*.show-laptop-k7q2.l.diiii.xyz'] })
         expect(prod.acme.log.directoryUrls[0]).toBe('https://acme-v02.api.letsencrypt.org/directory')
         fs.rmSync(nameFiles(home).dir, { recursive: true })
         const stg = await run(['name', '--staging'])
@@ -211,7 +211,7 @@ describe('the certificate order', () => {
         const f = nameFiles(home)
         expect(fs.readFileSync(f.key, 'utf8')).toContain('PRIVATE KEY')
         expect(fs.readFileSync(f.cert, 'utf8')).toContain('BEGIN CERTIFICATE')
-        expect(readCertInfo(home)).toEqual({ notAfter: new Date(NOW + 90 * DAY).toISOString(), issuedAt: new Date(NOW).toISOString(), names: ['ponyo-k7q2.l.diiii.xyz', '*.ponyo-k7q2.l.diiii.xyz'] })
+        expect(readCertInfo(home)).toEqual({ notAfter: new Date(NOW + 90 * DAY).toISOString(), issuedAt: new Date(NOW).toISOString(), names: ['show-laptop-k7q2.l.diiii.xyz', '*.show-laptop-k7q2.l.diiii.xyz'] })
         if (posix) for (const file of [f.key, f.acmeAccountKey, f.installKey]) expect(mode(file)).toBe(0o600)
     })
 
@@ -304,7 +304,7 @@ describe('renewal', () => {
         expect(readState(home).lastNameCheck).toBe(new Date(later).toISOString())
         const log = fs.readFileSync(path.join(paths(home).logs, 'name.log'), 'utf8').trim().split('\n')
         expect(log).toHaveLength(1)
-        expect(log[0]).toContain('renewed ponyo-k7q2.l.diiii.xyz')
+        expect(log[0]).toContain('renewed show-laptop-k7q2.l.diiii.xyz')
 
         const muchLater = later + 70 * DAY
         const bad = deps({ d: { now: () => muchLater }, acme: fakeAcme({ failAuto: true }) })
@@ -326,10 +326,10 @@ describe('status line and --forget', () => {
         expect(statusLine(home)).toBe('name: none — run di name')
         const x = deps({ acme: fakeAcme({ failAuto: true }) })
         await cmdName(parseArgs(['name']), x.d)
-        expect(statusLine(home)).toBe('name: ponyo-k7q2.l.diiii.xyz · no certificate yet — run di name')
+        expect(statusLine(home)).toBe('name: show-laptop-k7q2.l.diiii.xyz · no certificate yet — run di name')
         fs.rmSync(nameFiles(home).dir, { recursive: true })
         await run(['name'])
-        expect(statusLine(home)).toBe('name: ponyo-k7q2.l.diiii.xyz · certificate until 2027-01-26')
+        expect(statusLine(home)).toBe('name: show-laptop-k7q2.l.diiii.xyz · certificate until 2027-01-26')
     })
 
     it('di name --status prints that line from local files with no broker call', async () => {

@@ -52,8 +52,8 @@ describe('describeVisibility', () => {
   })
 
   it('passes nearby through with only the fields a screen needs', () => {
-    const v = describeVisibility({ nearby: [{ id: 'a', name: 'ponyo', address: '192.168.88.125', release: null, open: false, via: 'beacon', lastSeen: 5, extra: 'x' }] })
-    expect(v.nearby).toEqual([{ id: 'a', name: 'ponyo', address: '192.168.88.125', release: null, open: false, via: 'beacon', lastSeen: 5 }])
+    const v = describeVisibility({ nearby: [{ id: 'a', name: 'show-laptop', address: '192.168.88.125', release: null, open: false, via: 'beacon', lastSeen: 5, extra: 'x' }] })
+    expect(v.nearby).toEqual([{ id: 'a', name: 'show-laptop', address: '192.168.88.125', release: null, open: false, via: 'beacon', lastSeen: 5 }])
   })
 })
 
@@ -68,10 +68,10 @@ describe('createNearby', () => {
   it('keeps the newest sighting per id and forgets after the TTL', () => {
     let t = 0
     const nearby = createNearby({ now: () => t, ttlMs: 20_000 })
-    nearby.note({ id: 'p', name: 'ponyo', address: '192.168.88.125', open: false, via: 'beacon' })
+    nearby.note({ id: 'p', name: 'show-laptop', address: '192.168.88.125', open: false, via: 'beacon' })
     t = 10_000
     nearby.note({ id: 'p', open: false, via: 'beacon' })
-    expect(nearby.list()).toEqual([expect.objectContaining({ id: 'p', name: 'ponyo', address: '192.168.88.125', lastSeen: 10_000 })])
+    expect(nearby.list()).toEqual([expect.objectContaining({ id: 'p', name: 'show-laptop', address: '192.168.88.125', lastSeen: 10_000 })])
     t = 30_001
     expect(nearby.list()).toEqual([])
   })

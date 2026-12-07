@@ -1,9 +1,9 @@
-# fix/dilijan-camp-address
+# fix/sample-camp-address
 
-## Dilijan's address is /dilijan-camp, and its front page builds with each server's own image ids
+## Dilijan's address is /sample-camp, and its front page builds with each server's own image ids
 
 - 2026-10-25 owner: "make it /dilijan_camp" (an underscore is refused by the platform: lowercase, numbers, dashes) -> yes to
-  /dilijan-camp; "keep only this": every link and door names /dilijan-camp; /dilijan (the space id) still opens it, so links
+  /sample-camp; "keep only this": every link and door names /sample-camp; /dilijan (the space id) still opens it, so links
   already shared keep working.
 - apply-structure `address`: sets the space's slug, moves every quoted link into the space in every page (plain, escaped and
   srcdoc quotes; `moveAddressHtml`) and every door into it (`moveAddressPortals`), after all other steps; tests 4 passed.

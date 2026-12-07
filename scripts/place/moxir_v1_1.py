@@ -1285,7 +1285,7 @@ def crew_of(checks):
     where = 'x %g, z %g' % (sp['at'][0], sp['at'][1])
     return [
         {'who': 'the owner (Dob)', 'role': 'laser content: the scanner programmer (LaserOS cues per moment); not the operator on the E-stop', 'where': 'FOH'},
-        {'who': 'Emilya', 'role': 'lights: the lighting operator on the desk (the 13 cues, GO by the music), the looks', 'where': 'FOH'},
+        {'who': 'Sample User B', 'role': 'lights: the lighting operator on the desk (the 13 cues, GO by the music), the looks', 'where': 'FOH'},
         {'who': 'Dima', 'role': 'tech + laser: the laser operator, holds E-STOP 1 at FOH; the cubes, the network, the power-on checks', 'where': 'FOH (E-stop 1); the cubes on the build day'},
         {'who': 'Kira', 'role': 'volunteer: the laser SPOTTER with E-STOP 2 at %s (behind the barrier; with FOH sees >= %d %% of every beam; chosen by the v1.1 sight-line cast, not v1.0\'s x -9, z 12 which is on the v1.1 dance floor)' % (where, int(sp['with_foh_min'] * 100)), 'where': where},
         {'who': 'Eter', 'role': "volunteer: smoke runs (the 4 UP-YZ31P: refill, the burst timer), the barrier line with the organiser's security, the artists' route kept clear", 'where': 'roaming; smoke 4 behind the stage, 1-2 in the far nave, 3 at the press'},

@@ -280,7 +280,7 @@ describe('a Send Out\'s sheet (a picture leaving the machine as an NDI® source)
     })
 })
 
-// NOPA audit F11 (2026-10-02): selecting a List (no inspector sections) drew
+// Nodes audit F11 (2026-10-02): selecting a List (no inspector sections) drew
 // a 2px teal stripe under the toolbar. The empty message reused the CANVAS's
 // empty-state class — absolutely positioned — so the selection sheet had no
 // in-flow content and collapsed to its two borders. A selection with nothing

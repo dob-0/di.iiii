@@ -83,7 +83,7 @@ codec, keep the pixels.
   scenes correctly. `deviceScaleFactor: 2` — DPR 1 hides canvas and layout bugs.
 - **Never wait on `networkidle`.** Looping video means it never fires. Wait for
   `domcontentloaded` plus a fixed settle.
-- Diff with `magick compare -metric RMSE`. Draco should land near zero (`alla-virabyan`: 0.0002).
+- Diff with `magick compare -metric RMSE`. Draco should land near zero (`sample-user-e3`: 0.0002).
   A large RMSE is not automatically a regression — physics scenes and looping video differ frame
   to frame — so crop the same region from both and look.
 - A page that renders *empty* is the failure mode to fear. It throws nothing, returns 200 for

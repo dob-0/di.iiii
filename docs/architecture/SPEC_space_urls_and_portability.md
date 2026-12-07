@@ -6,7 +6,7 @@ from section 3b's open question (confirmed via real examples: `/wcc/artistplace`
 `/wcc/mainexhibihtion`, `/beyond_data/open_call` — the existing multi-project-per-space
 model, not a single-primary-project one). See "Shipped" section below for what actually
 landed and where. Items 3c (custom domains) and 3d (in-app space export UI) remain
-**DRAFT — plan only**, and 3c still needs product-owner (Gevorg) sign-off before any code —
+**DRAFT — plan only**, and 3c still needs product-owner sign-off before any code —
 it's the piece that actually touches new infrastructure (Caddy/DNS), not just routing.
 Owner: Technical Architect to sequence remaining items; UI/UX (routing/link surfaces),
 Backend/API (domain routing), Infrastructure (Caddy/DNS) all touch 3c.
@@ -122,7 +122,7 @@ conclusion:
   published one, or its only one) with project-switching becoming in-page navigation (mirroring
   how Studio's panels already work) rather than a path segment. This is a bigger UX decision —
   does a space host multiple independent projects as top-level addresses, or one primary project
-  with others as secondary? Needs Gevorg's call, not an engineering-only decision.
+  with others as secondary? Needs the product owner's call, not an engineering-only decision.
 
 ### 3c. Custom domains (largest, genuinely new infrastructure)
 
@@ -147,7 +147,7 @@ reimplements inline) the same bundling logic, streaming the `.tar.gz` back. Smal
 in this whole doc since the hard part (the bundle format itself, secret-stripping, CAS blob
 packaging) is already built and presumably already tested — this is a UI + one route.
 
-## 4. Suggested sequencing (not a commitment — Gevorg's call)
+## 4. Suggested sequencing (not a commitment — the product owner's call)
 
 1. **3d (in-app export)** — smallest lift, reuses fully-built code, immediately gives artists
    something in hand today, zero new infrastructure risk.

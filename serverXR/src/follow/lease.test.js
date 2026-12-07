@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 // One server per data folder carries the follows (lease.js). Before this, two
-// servers on one folder — the installed di and a dev stack, on aylmo — both ran
+// servers on one folder — the installed di and a dev stack, on main-desk — both ran
 // a follower for the same space into the same database (2026-10-02).
 
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
@@ -29,9 +29,9 @@ describe('the follows lease', () => {
     it('one server holds it; the second on the same folder does not, and is told who does', async () => {
         const dataDir = await makeDataDir()
         const alive = new Set([101, 202])
-        const first = createFollowLease({ dataDir, port: 443, pid: 101, hostname: 'aylmo', isAlive: (pid) => alive.has(pid), log: quiet })
+        const first = createFollowLease({ dataDir, port: 443, pid: 101, hostname: 'main-desk', isAlive: (pid) => alive.has(pid), log: quiet })
         const said = []
-        const second = createFollowLease({ dataDir, port: 4000, pid: 202, hostname: 'aylmo', isAlive: (pid) => alive.has(pid), log: { info: (line) => said.push(line), warn() {} } })
+        const second = createFollowLease({ dataDir, port: 4000, pid: 202, hostname: 'main-desk', isAlive: (pid) => alive.has(pid), log: { info: (line) => said.push(line), warn() {} } })
 
         expect((await first.beat()).held).toBe(true)
         const answer = await second.beat()
@@ -42,14 +42,14 @@ describe('the follows lease', () => {
         await second.beat()
         expect(said.filter(line => /carries the follows/.test(line))).toHaveLength(1)
         const record = JSON.parse(await readFile(leasePath(dataDir), 'utf8'))
-        expect(record).toEqual(expect.objectContaining({ format: 'di.follows-lease', pid: 101, port: 443, hostname: 'aylmo' }))
+        expect(record).toEqual(expect.objectContaining({ format: 'di.follows-lease', pid: 101, port: 443, hostname: 'main-desk' }))
     })
 
     it('takes over at once when the holder\'s pid is gone, and the old holder steps down', async () => {
         const dataDir = await makeDataDir()
         const alive = new Set([101, 202])
-        const first = createFollowLease({ dataDir, port: 443, pid: 101, hostname: 'aylmo', isAlive: (pid) => alive.has(pid), log: quiet })
-        const second = createFollowLease({ dataDir, port: 4000, pid: 202, hostname: 'aylmo', isAlive: (pid) => alive.has(pid), log: quiet })
+        const first = createFollowLease({ dataDir, port: 443, pid: 101, hostname: 'main-desk', isAlive: (pid) => alive.has(pid), log: quiet })
+        const second = createFollowLease({ dataDir, port: 4000, pid: 202, hostname: 'main-desk', isAlive: (pid) => alive.has(pid), log: quiet })
         await first.beat()
         expect((await second.beat()).held).toBe(false)
 
@@ -69,7 +69,7 @@ describe('the follows lease', () => {
         const dataDir = await makeDataDir()
         let clock = 1_000_000
         const first = createFollowLease({ dataDir, port: 443, pid: 101, hostname: 'other-host', now: () => clock, staleMs: 20_000, log: quiet })
-        const second = createFollowLease({ dataDir, port: 4000, pid: 202, hostname: 'aylmo', now: () => clock, staleMs: 20_000, isAlive: () => true, log: quiet })
+        const second = createFollowLease({ dataDir, port: 4000, pid: 202, hostname: 'main-desk', now: () => clock, staleMs: 20_000, isAlive: () => true, log: quiet })
         await first.beat()
         clock += 10_000
         expect((await second.beat()).held).toBe(false)
@@ -79,8 +79,8 @@ describe('the follows lease', () => {
 
     it('a holder that stops gives the lease up, so the next server need not wait', async () => {
         const dataDir = await makeDataDir()
-        const first = createFollowLease({ dataDir, port: 443, pid: 101, hostname: 'aylmo', isAlive: () => true, log: quiet })
-        const second = createFollowLease({ dataDir, port: 4000, pid: 202, hostname: 'aylmo', isAlive: () => true, log: quiet })
+        const first = createFollowLease({ dataDir, port: 443, pid: 101, hostname: 'main-desk', isAlive: () => true, log: quiet })
+        const second = createFollowLease({ dataDir, port: 4000, pid: 202, hostname: 'main-desk', isAlive: () => true, log: quiet })
         await first.beat()
         first.stop()
         expect((await second.beat()).held).toBe(true)

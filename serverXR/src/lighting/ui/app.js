@@ -1,6 +1,9 @@
 'use strict';
 
 const $ = (s, r = document) => r.querySelector(s);
+// The Show tab: at a root alias (/light/, /laser/) ../show/ would land on a space named "show"; the Show desk is at
+// /serverXR/show/ on every install (serverXR/src/index.js). Owner N6923, 2026-11-26.
+document.querySelectorAll('a[data-show-tab]').forEach((a) => { if (/^\/(light|laser)(\/|$)/.test(location.pathname)) a.setAttribute('href', '/serverXR/show/'); });
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // Names are typed by a person and land in innerHTML. Without this, a fixture called
@@ -45,19 +48,76 @@ let gridUni = 0;
 let activeGroup = 'all';
 let activeScene = null;        // scene shown in the CONTROL detail pane
 let sceneFilter = '';          // live filter over the scene bank — the library runs to hundreds
-let sceneKind = 'all';         // 'all' | 'anim' | 'static' — hide one kind wholesale
+// Scene containers (banks, from the studio desk). Declared up here, with the rest of the page
+// state, because showPage() can draw before the container code further down has run.
+const UNFILED = 'unfiled';
+let bankView = null;           // the open container on Control: a container id, 'unfiled', or null
+try { bankView = localStorage.getItem('bankView') || null; } catch (e) {}
+let touchBank = null;          // the open container on Touch — its own, so the phone cannot move the desk
+try { touchBank = localStorage.getItem('touchBank') || null; } catch (e) {}
+let pendingRename = null;      // a scene id whose tile opens in name-edit on its next render
+let banksPostedAt = 0;         // pullState ignores replies requested before this — see there
+let sceneSel = new Set();      // scenes multi-selected in the open container (shift/ctrl-click)
+let sceneAnchor = null;        // where a shift-click range starts
 let tool = 'select';
-let snap = false;
-let zoom = 1;
+// Snap to grid: ON unless she switched it off on this browser (the studio desk's default —
+// her lights, labels and objects then land on the lines the stage draws).
+let snap = true;
+try { snap = localStorage.getItem('lightdeskSnap') !== '0'; } catch (e) { /* private mode: on */ }
 // The stage viewport: pan in screen pixels, zoom 0.01-4 — wide enough to fit a rig
-// spread across the whole WORLD bound, not just the old fixed room. Shared by the Setup
-// and Control stages the way `zoom` always was, so the two views stay the same picture.
-const view = { x: 0, y: 0 };
+// spread across the whole WORLD bound, not just the old fixed room. One per page: Setup,
+// Control, the Stage page and Touch each keep their own pan, zoom, light size and tool, so
+// zooming or picking the hand on one never moves another (Emily, 2026-11-27: "I want those
+// 3 visualisations independent" — Setup and Control used to share one view, and the tool
+// was one switch for every page). The rig itself (positions, selection) stays one rig.
+const views = { setup: { x: 0, y: 0, zoom: 1 }, control: { x: 0, y: 0, zoom: 1 }, touch: { x: 0, y: 0, zoom: 1 }, stage: { x: 0, y: 0, zoom: 1 } };
+// Select or Hand, per view. `tool` is the open page's, which is what every stage handler
+// (app.js, objects.js, markers.js) reads — only the open page's stage takes a pointer.
+const tools = { setup: 'select', control: 'select', stage: 'select' };
 // Matches desk.js's WORLD — how far a fixture can be dragged from the room. Wide enough
 // that arranging a real rig never hits an edge; the server clamps to the same bound
 // regardless of what this page sends, so this is a UX courtesy, not the actual limit.
 const WORLD = 1000;
 let spaceHeld = false;   // Space + drag pans, like every canvas tool she uses
+// The stage modules from the studio desk (objects.js, markers.js, video.js) ask for the view
+// of the stage they draw on: viewOf(el) → {x, y, zoom}. Every stage helper resolves the view
+// for the stage element it was handed.
+// The view a stage element belongs to, by name: the page it sits on.
+const viewName = (el) => {
+  const pg = el && el.closest && el.closest('.page');
+  const name = pg && pg.dataset.page;
+  return views[name] ? name : 'control';
+};
+const viewOf = (el) => views[viewName(el)];
+const slidersOf = (el) => $$('.zoom').filter((z) => viewOf(z) === viewOf(el));
+// ONE grid step, in world units, shared by the lines the stage draws, the drag snap, the
+// arrange tools and the objects and labels. It used to be three: lines every 40 screen px,
+// fixtures snapping to 1/40 across and 1/24 down, objects to 1/40 — so a snapped light
+// landed between the drawn lines. (The studio desk's GRID, 2026-09-03.)
+const GRID = 0.05;
+// eslint-disable-next-line no-unused-vars -- read by objects.js and markers.js
+const snapv = (v) => Math.round(Math.round(v / GRID) * GRID * 1e6) / 1e6;
+// Light size: how big the lights are drawn, per view, kept in THIS browser (never in the show —
+// the Touch box on a phone wants small lights, the Stage page on a monitor wants big ones).
+// 1 = the size the lights have always had (the studio desk's 34 x 30 px).
+const NODE_SIZES = [0.5, 0.65, 0.8, 1, 1.25, 1.6, 2, 2.5];
+const nodeSize = { setup: 1, control: 1, stage: 1, touch: 1 };
+for (const k of Object.keys(nodeSize)) {
+  try {
+    // Setup and Control were one view ('desk') until 2026-11-27: each starts from that size.
+    const saved = localStorage.getItem('lightdeskNodeSize.' + k) ?? ((k === 'setup' || k === 'control') ? localStorage.getItem('lightdeskNodeSize.desk') : null);
+    const n = parseFloat(saved);
+    if (NODE_SIZES.includes(n)) nodeSize[k] = n;
+  } catch (e) { /* private mode */ }
+}
+// When this page last posted the stage objects / the stage labels (set by objects.js and
+// markers.js): a poll asked for before that cannot know about it and must not put the old
+// list back — a drag posts the whole list many times a second.
+let objectsPostedAt = 0;
+// When this page last changed a group fader (its APC40 / K2 faders): a poll asked before then, or one landing while such a
+// change still waits in the MIDI queue, keeps the page's own group faders (review r2: else the poll brings the old level back).
+let submastersTouchedAt = 0;
+let markersPostedAt = 0;
 let autoWhite = false;
 let attrTab = 'Color';
 let touchedAt = 0;
@@ -118,7 +178,51 @@ const ROLE_COLOR = {
 // The library's internal category keys are not display text. They were being rendered
 // verbatim — block capitals with a leading underscore — in the first pane you look at.
 const CAT_LABEL = { _GENERIC: 'Generic', _MOVING: 'Moving heads', _CUSTOM: 'Your fixtures' };
-const HUES = ['#ff0000', '#ff7700', '#ffee00', '#00ff00', '#00ffcc', '#0044ff', '#8800ff', '#ff00aa', '#ffffff', '#000000'];
+
+// Built-in colour palettes (from the studio desk). These are the interface's, not the show's —
+// like the built-in fixture profiles, they are the same on every desk and are not written to
+// show.json. Only palettes she makes herself persist (state.colors.palettes).
+const PALETTES = [
+  ['Black and white', ['#000000', '#808080', '#ffffff']],
+  ['Basic', ['#ffffff', '#ff0000', '#ff8800', '#ffff00', '#00ff00', '#00ffff', '#0000ff', '#ff00ff']],
+  ['Pastel', ['#ff6f61', '#ffb27f', '#ffe9a8', '#bfe3b4', '#a8c8e8', '#c3b7e8', '#f4bcd8']],
+  ['Temperature', ['#ff7a00', '#ff9d3d', '#ffbe7a', '#ffd6a8', '#ffe9cf', '#fff6ea']],
+  ['Autumn', ['#f0e2b6', '#f5a623', '#d99a5b', '#e2622a', '#d63a1e']],
+  ['Blue gradient', ['#7a1fd6', '#1b1b6e', '#1f5fd6', '#1f9fd6', '#22c9e8']],
+  ['Condition of possibility', ['#ff5fa2', '#d94fd0', '#6a2fd0', '#5fbf2f', '#f0c419']],
+  ['Fire', ['#f7e04a', '#f5a623', '#f07020', '#d93a1e', '#8e1508']],
+  ['From blue to white', ['#1b4f66', '#2f7f99', '#6fb3c4', '#b7dbe0']],
+  ['Grayscale', ['#111111', '#333333', '#555555', '#777777', '#999999', '#bbbbbb', '#dddddd', '#f2f2f2']],
+  ['Liquid shape', ['#3a2fd0', '#6a2fd0', '#a52fd0', '#e02fa5', '#ef7a2f']],
+  ['Magma', ['#1a0a12', '#4a1030', '#7a1a45', '#a83a6a', '#c95a9a', '#a06ad0', '#7a6ae0']],
+  ['Pink gradient', ['#e8407a', '#f06a9a', '#f79ac0', '#fbc4da', '#fde3ee']],
+  ['Retrowave', ['#f0245f', '#2a1030', '#7a1fd6', '#4a1a7a', '#f5c518']],
+  ['Tropical', ['#2fd93a', '#a52fd0', '#e02020', '#2fd6b0', '#f0902f']],
+  ['Vaporwave', ['#2a3ad6', '#f04ab0', '#a05fd6', '#2f9fe0', '#2fd6d0']],
+];
+
+let paletteName = 'Basic';   // which palette the swatch row is showing
+let lastColor = '#ffffff';   // the colour last sent to the rig, for "+ add to favourites"
+let favRemoveMode = false;   // ••• turns the favourites row into a remove row
+
+// Built-ins first, then hers. Custom ones carry an id so they can be deleted.
+function allPalettes() {
+  const custom = ((S && S.colors && S.colors.palettes) || []).map((p) => [p.name, p.colors, p.id]);
+  return [...PALETTES.map(([n, c]) => [n, c, null]), ...custom];
+}
+function activePalette() {
+  const all = allPalettes();
+  return all.find(([n]) => n === paletteName) || all[0];
+}
+function favorites() { return (S && S.colors && S.colors.favorites) || []; }
+
+// Both halves are replace-whole, and the server merges by key — so saving a palette
+// cannot drop the favourites and vice versa.
+function postColors(patch) {
+  if (!S.colors) S.colors = { favorites: [], palettes: [] };
+  Object.assign(S.colors, patch);
+  post('api/colors', patch);
+}
 
 // Which attribute tab each role belongs to. Anything not claimed here — including roles
 // added later, or a profile with a channel name nobody has seen — is placed by its kind,
@@ -159,11 +263,380 @@ function emitterMix(role) {
 
 async function post(url, body) {
   touchedAt = Date.now();
+  const step = undoMark(url, body);
   try {
     const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
-    return await r.json();
+    const reply = await r.json();
+    // A saved scene's id is only known from the desk's answer: the undo step holds that id,
+    // so its Ctrl+Z takes out exactly the scene she saved and nothing another client added.
+    if (step && reply && reply.scene && reply.scene.id && /scenes\/save$/.test(url)) undoTouch(step, 'scenes', [reply.scene.id]);
+    return reply;
   } catch (e) { return { error: String(e) }; }
 }
+
+// ---- Undo / redo: Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y --------------------------------------
+// Ported from the studio desk (OneDrive\Desktop\studio, public/app.js) on 2026-11-27, when
+// Emily found Ctrl+Z did nothing here: this desk had no undo at all. All of it lives in
+// the page, so it needs no server change: every edit it puts back has a route already.
+//
+// A step is one gesture: the edits that arrive within 700 ms of each other (a fader drag,
+// a colour pick, a group move) undo together. The "before" picture is a copy taken while
+// the desk was quiet, because every edit path here changes S first and THEN posts, so a
+// copy taken at post time would already hold the change. It is refreshed on every quiet
+// poll and whenever a step closes, so an edit made on another device (the phone, a script)
+// becomes part of the picture rather than being undone by her Ctrl+Z.
+//
+// Covered: fixture values and on/off, limits, stage positions, master, held channels, the
+// rig and per-light FX, LFOs, audio settings, chase hold/fade/steps, scenes (save, update,
+// rename, follow, delete), containers, stage objects and labels, colour FX, favourites
+// and palettes, sets, the video box. Not covered: patching (add/remove/readdress a
+// fixture, which asks first), tempo and Tap, blackout (a panic key, not an edit), layers.
+const UNDO_MAX = 40;
+const undoStack = [];
+const redoStack = [];
+let undoOpen = null;      // the step still collecting edits, until 700 ms of quiet
+let undoTimer = null;
+let undoQuiet = null;     // how the desk looked when it was last quiet
+let undoApplying = false;
+let undoShowKey = null;   // the show the history belongs to; another show starts a fresh one
+const undoCopy = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
+const undoSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// The rig effect without the tempo: Tap and the BPM field are transport, never undone.
+const undoRigFx = (fx) => { if (!fx) return null; const { bpm, epoch, ...rest } = fx; return rest; };
+// Scenes as the desk stores them. `live` and `missing` are worked out per poll from the patch,
+// not part of the scene, and would make every scene look changed.
+let undoScenesJson = '';
+let undoScenesCopy = [];
+function undoScenes() {
+  const list = (S.scenes || []).map((s) => { const { live, missing, ...rest } = s; return rest; });
+  const j = JSON.stringify(list);
+  if (j !== undoScenesJson) { undoScenesJson = j; undoScenesCopy = JSON.parse(j); }
+  return undoScenesCopy;   // shared between snapshots while nothing changes; never mutated
+}
+const UNDO_VIDEO_KEYS = ['x', 'y', 'w', 'h', 'mix', 'sample', 'anim', 'lfo', 'bright', 'contrast', 'speed', 'loopIn', 'loopOut'];
+function undoVideo(v) {
+  if (!v) return null;
+  const out = {};
+  for (const k of UNDO_VIDEO_KEYS) if (v[k] !== undefined) out[k] = undoCopy(v[k]);
+  return out;
+}
+function editSnapshot() {
+  return {
+    fixtures: S.fixtures.map((f) => ({ id: f.id, on: f.on, values: { ...f.values }, limits: { ...(f.limits || {}) }, x: f.x, y: f.y, fx: f.fx ? f.fx.mode : null })),
+    master: S.master,
+    raw: { ...(S.raw || {}) },
+    fx: undoRigFx(S.fx),
+    lfos: undoCopy(S.lfos || []),
+    audioCfg: undoCopy(S.audioCfg || null),
+    chase: { holdMs: S.chase.holdMs, fadeMs: S.chase.fadeMs, sceneIds: [...(S.chase.sceneIds || [])] },
+    scenes: undoScenes(),
+    banks: undoCopy(S.banks || []),
+    objects: undoCopy(S.objects || []),
+    markers: undoCopy(S.markers || []),
+    colorFx: undoCopy(S.colorFx || null),
+    colors: undoCopy(S.colors || null),
+    sets: undoCopy(S.sets || null),
+    video: undoVideo(S.video),
+  };
+}
+function undoRefreshQuiet() { if (S && !undoOpen && !undoApplying) undoQuiet = editSnapshot(); }
+function undoClear() {
+  undoStack.length = 0; redoStack.length = 0;
+  clearTimeout(undoTimer); undoOpen = null;
+  undoQuiet = null;
+}
+// A step puts back ONLY her own edit. Another tab, the phone or a script can write the show
+// between her edit and her Ctrl+Z (on 2026-11-27 a session wiped the scenes and readdressed a
+// light through the API), and a step that restored its whole "before" picture would have
+// brought all of that back. So each step keeps WHERE it touched (a part of the show, and for
+// the lights which ones), compares its own before and after there only, and writes those
+// differences into the desk as it is NOW, merging lists by id. Everything else stays.
+const UNDO_ALL = true;
+function undoTouch(step, dom, ids) {
+  const cur = step.touch.get(dom);
+  if (cur === UNDO_ALL) return;
+  if (ids == null || ids === UNDO_ALL) { step.touch.set(dom, UNDO_ALL); return; }
+  const set = cur || new Set();
+  for (const id of ids) set.add(id);
+  step.touch.set(dom, set);
+}
+// Which posts are an edit, and what each one touches. A blackout is a panic key; Start/Stop
+// of the chase is transport; tempo (Tap, BPM) is transport too.
+const UNDO_ROUTES = {
+  'api/fixture': (b, t) => { if (b.values != null) t('values', [b.id]); if (b.on != null) t('on', [b.id]); },
+  'api/fixtures/all': (b, t) => { if (b.values != null) t('values'); if (b.on != null) t('on'); },
+  'api/fixtures/limits': (b, t) => t('limits', b.ids || []),
+  'api/fixtures/move': (b, t) => t('pos', (b.moves || []).map((m) => m.id)),
+  'api/master': (b, t) => { if (b.master != null) t('master'); },
+  'api/raw': (b, t) => t('raw'),
+  'api/fx': (b, t) => {
+    if (Array.isArray(b.ids)) { t('ffx', b.ids); return; }
+    if (['mode', 'depth', 'spatial', 'exclude', 'enabled'].some((k) => b[k] != null)) t('fx');
+    if (b.all) t('ffx');
+  },
+  'api/lfos': (b, t) => t('lfos'),
+  'api/audiocfg': (b, t) => t('audioCfg'),
+  'api/chase': (b, t) => { if (b.holdMs != null || b.fadeMs != null || Array.isArray(b.sceneIds)) t('chase'); },
+  // A recall changes the look as a whole: the lights, the effects, the held channels.
+  'api/scenes/recall': (b, t) => { for (const d of ['values', 'on', 'fx', 'ffx', 'lfos', 'audioCfg', 'colorFx', 'objects', 'raw']) t(d); },
+  // Scenes by id: a step only ever adds, edits or brings back the scenes she touched. A save's
+  // id arrives with the desk's answer (see post()); until then the step holds no scene.
+  'api/scenes/save': (b, t) => t('scenes', []),
+  'api/scenes/update': (b, t) => t('scenes', [b.id]),
+  'api/scenes/follow': (b, t) => t('scenes', [b.id]),
+  'api/scenes/remove': (b, t) => { t('scenes', Array.isArray(b.ids) ? b.ids : [b.id]); t('chase'); },   // the desk drops it from the chase too
+  'api/scenes/replace': (b, t) => { t('scenes'); t('chase'); },
+  'api/banks': (b, t) => t('banks'),
+  'api/objects': (b, t) => t('objects'),
+  'api/markers': (b, t) => t('markers'),
+  'api/colorfx': (b, t) => t('colorFx'),
+  'api/colors': (b, t) => t('colors'),
+  'api/sets': (b, t) => t('sets'),
+  'api/video': (b, t) => { if (UNDO_VIDEO_KEYS.some((k) => b[k] != null)) t('video'); },
+};
+// A step closes 700 ms after its last post. Its "after" is the page's picture then, and it is
+// read again from the desk on the next quiet poll (`settle`): a scene recall, for one, changes
+// the lights on the desk without changing the page first, so only the desk knows the after.
+function undoClose() {
+  if (undoOpen) { undoOpen.after = editSnapshot(); undoOpen.settle = true; undoOpen = null; }
+  undoRefreshQuiet();
+}
+function undoSettle() {
+  if (undoOpen || undoApplying) return;
+  const top = undoStack[undoStack.length - 1];
+  if (top && top.settle) { top.after = editSnapshot(); top.settle = false; }
+}
+function undoMark(url, body) {
+  if (undoApplying || !S) return;
+  const route = UNDO_ROUTES[String(url).replace(/^\//, '')];
+  if (!route) return;
+  const hits = [];
+  route(body || {}, (dom, ids) => hits.push([dom, ids]));
+  if (!hits.length) return;
+  if (!undoOpen) {
+    undoOpen = { before: undoQuiet || editSnapshot(), after: null, touch: new Map() };
+    undoStack.push(undoOpen);
+    if (undoStack.length > UNDO_MAX) undoStack.shift();
+    redoStack.length = 0;   // a new edit after an undo forks the history; the old branch goes
+  }
+  for (const [dom, ids] of hits) undoTouch(undoOpen, dom, ids);
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(undoClose, 700);
+  return undoOpen;
+}
+// Undo a step's change to a list, by id, on the list as it is now: what the step added goes,
+// what it edited goes back to how it was, what it removed comes back after the neighbour it
+// followed, and a step that reordered puts the order back. Items it never touched stay.
+// `only` (a Set of ids) limits it to those items: the scenes a step knows it touched.
+function undoMergeList(cur, target, changed, idOf = (x) => x && x.id, only = null) {
+  const tMap = new Map(target.map((x) => [idOf(x), x]));
+  const cMap = new Map(changed.map((x) => [idOf(x), x]));
+  const mine = (id) => !only || only.has(id);
+  const out = cur
+    .filter((x) => !(mine(idOf(x)) && cMap.has(idOf(x)) && !tMap.has(idOf(x))))
+    .map((x) => {
+      const id = idOf(x);
+      return mine(id) && tMap.has(id) && cMap.has(id) && !undoSame(tMap.get(id), cMap.get(id)) ? tMap.get(id) : x;
+    });
+  target.forEach((x, i) => {
+    const id = idOf(x);
+    if (!mine(id) || cMap.has(id) || out.some((y) => idOf(y) === id)) return;
+    let at = 0;
+    for (let j = i - 1; j >= 0; j--) {
+      const k = out.findIndex((y) => idOf(y) === idOf(target[j]));
+      if (k !== -1) { at = k + 1; break; }
+    }
+    out.splice(at, 0, x);
+  });
+  const tOrder = target.map(idOf).filter((id) => cMap.has(id));
+  const cOrder = changed.map(idOf).filter((id) => tMap.has(id));
+  if (!only && !undoSame(tOrder, cOrder)) {
+    const shared = new Set(tOrder);
+    const slots = [];
+    out.forEach((x, i) => { if (shared.has(idOf(x))) slots.push(i); });
+    const present = new Set(out.map(idOf));
+    const order = tOrder.filter((id) => present.has(id));
+    const byId = new Map(out.map((x) => [idOf(x), x]));
+    slots.forEach((slot, k) => { out[slot] = byId.get(order[k]); });
+  }
+  return out;
+}
+// The keys of an object that differ between the step's two pictures, with the target's value.
+function undoPatch(target, changed) {
+  const patch = {};
+  const t = target || {}, c = changed || {};
+  for (const k of new Set([...Object.keys(t), ...Object.keys(c)])) if (!undoSame(t[k], c[k])) patch[k] = undoCopy(t[k]);
+  return patch;
+}
+// Take the desk from `changed` back to `target`, only where `touch` says the step reached.
+// Scenes go first: the chase and the containers name scenes, and the desk drops names it does
+// not know. Returns the desk's refusals, said on the status line by undoStep.
+async function undoApply(target, changed, touch) {
+  const errors = [];
+  const note = (r) => { if (r && r.error) errors.push(r.error); return r; };
+  const has = (d) => touch.has(d);
+  const reaches = (d, id) => { const s = touch.get(d); return s === UNDO_ALL || !!(s && s.has(id)); };
+  if (has('scenes')) {
+    const cur = (S.scenes || []).map((s) => { const { live, missing, ...rest } = s; return rest; });
+    const only = touch.get('scenes');
+    const merged = undoMergeList(cur, target.scenes, changed.scenes, undefined, only === UNDO_ALL ? null : only);
+    if (!undoSame(merged, cur)) note(await post('api/scenes/replace', { scenes: merged }));
+  }
+  const posts = [];
+  const moves = [];
+  const fxBack = new Map();   // per-light effect to put back → its lights
+  const tFix = new Map(target.fixtures.map((f) => [f.id, f]));
+  const cFix = new Map(changed.fixtures.map((f) => [f.id, f]));
+  for (const f of S.fixtures) {
+    const t = tFix.get(f.id), c = cFix.get(f.id);
+    if (!t || !c) continue;   // patched or unpatched since: not this step's to touch
+    const values = {};
+    if (reaches('values', f.id)) {
+      for (const k of new Set([...Object.keys(t.values), ...Object.keys(c.values)])) {
+        if (t.values[k] !== c.values[k]) values[k] = t.values[k] ?? 0;
+      }
+    }
+    const on = reaches('on', f.id) && t.on !== c.on ? t.on : null;
+    if (Object.keys(values).length || on != null) {
+      Object.assign(f.values, values);
+      const body = { id: f.id, values };
+      if (on != null) { f.on = on; body.on = on; }
+      posts.push(post('api/fixture', body).then(note));
+    }
+    if (reaches('limits', f.id)) {
+      const lim = undoPatch(t.limits, c.limits);
+      if (Object.keys(lim).length) { f.limits = { ...(f.limits || {}), ...lim }; posts.push(post('api/fixtures/limits', { ids: [f.id], limits: lim }).then(note)); }
+    }
+    if (reaches('pos', f.id) && (t.x !== c.x || t.y !== c.y)) { f.x = t.x; f.y = t.y; moves.push({ id: f.id, x: t.x, y: t.y }); }
+    if (reaches('ffx', f.id) && t.fx !== c.fx) {
+      const mode = t.fx || 'rig';
+      if (!fxBack.has(mode)) fxBack.set(mode, []);
+      fxBack.get(mode).push(f.id);
+      if (t.fx) f.fx = { mode: t.fx }; else delete f.fx;
+    }
+  }
+  if (moves.length) { placeStages(); posts.push(post('api/fixtures/move', { moves }).then(note)); }
+  // The rig effect before the per-light ones, and never with {all}, which would clear those.
+  if (has('fx')) {
+    const patch = undoPatch(target.fx, changed.fx);
+    if (Object.keys(patch).length) { S.fx = { ...S.fx, ...patch }; note(await post('api/fx', patch)); }
+  }
+  for (const [mode, ids] of fxBack) posts.push(post('api/fx', { mode, ids }).then(note));
+  if (has('master') && target.master !== changed.master) { S.master = target.master; posts.push(post('api/master', { master: target.master }).then(note)); }
+  if (has('raw')) {
+    const channels = [];
+    for (const k of new Set([...Object.keys(target.raw), ...Object.keys(changed.raw)])) {
+      if (target.raw[k] === changed.raw[k]) continue;
+      const [u, c] = k.split(':').map(Number);
+      channels.push({ universe: u, channel: c, value: target.raw[k] ?? null });   // null lets go of the hold
+      if (target.raw[k] == null) delete S.raw[k]; else S.raw[k] = target.raw[k];
+    }
+    if (channels.length) posts.push(post('api/raw', { channels }).then(note));
+  }
+  // LFOs carry no id, so a step that changed them puts the list back whole.
+  if (has('lfos') && !undoSame(target.lfos, changed.lfos)) { S.lfos = undoCopy(target.lfos); posts.push(post('api/lfos', { lfos: target.lfos }).then(note)); }
+  if (has('audioCfg')) {
+    const patch = undoPatch(target.audioCfg, changed.audioCfg);
+    if (Object.keys(patch).length) { S.audioCfg = { ...(S.audioCfg || {}), ...patch }; posts.push(post('api/audiocfg', patch).then(note)); }
+  }
+  if (has('chase')) {
+    const body = {};
+    if (target.chase.holdMs !== changed.chase.holdMs) body.holdMs = target.chase.holdMs;
+    if (target.chase.fadeMs !== changed.chase.fadeMs) body.fadeMs = target.chase.fadeMs;
+    const cur = S.chase.sceneIds || [];
+    const ids = undoMergeList(cur, target.chase.sceneIds, changed.chase.sceneIds, (x) => x);
+    if (!undoSame(ids, cur)) body.sceneIds = ids;
+    if (Object.keys(body).length) { Object.assign(S.chase, body); posts.push(post('api/chase', body).then(note)); }
+  }
+  for (const [dom, route, key] of [['banks', 'api/banks', 'banks'], ['objects', 'api/objects', 'objects'], ['markers', 'api/markers', 'markers'], ['sets', 'api/sets', 'sets']]) {
+    if (!has(dom)) continue;
+    const cur = S[key] || [];
+    const merged = undoMergeList(cur, target[dom] || [], changed[dom] || []);
+    if (!undoSame(merged, cur)) { S[key] = merged; posts.push(post(route, { [key]: merged }).then(note)); }
+  }
+  if (has('colorFx')) {
+    const patch = undoPatch(target.colorFx, changed.colorFx);
+    if (Object.keys(patch).length) { S.colorFx = { ...(S.colorFx || {}), ...patch }; posts.push(post('api/colorfx', patch).then(note)); }
+  }
+  if (has('colors')) {
+    const patch = undoPatch(target.colors, changed.colors);
+    if (Object.keys(patch).length) { S.colors = { ...(S.colors || {}), ...patch }; posts.push(post('api/colors', patch).then(note)); }
+  }
+  // The video box's place and mix only: undo never switches the video on or off behind her back.
+  if (has('video') && S.video) {
+    const patch = undoPatch(target.video, changed.video);
+    if (Object.keys(patch).length) { Object.assign(S.video, patch); posts.push(post('api/video', patch).then(note)); }
+  }
+  await Promise.all(posts);
+  return errors;
+}
+// What a step changed, in words, for the status line: "Undone" alone left her guessing what a
+// Ctrl+Z had taken back (2026-11-27: three new scenes went, and it looked like undo did nothing).
+function undoWhat(target, changed, touch) {
+  const parts = [];
+  const lights = (n) => `${n} light${n === 1 ? '' : 's'}`;
+  const tFix = new Map(target.fixtures.map((f) => [f.id, f]));
+  const cFix = new Map(changed.fixtures.map((f) => [f.id, f]));
+  const count = (dom, differs) => {
+    const s = touch.get(dom);
+    if (!s) return 0;
+    const ids = s === UNDO_ALL ? [...cFix.keys()] : [...s];
+    return ids.filter((id) => tFix.has(id) && cFix.has(id) && differs(tFix.get(id), cFix.get(id))).length;
+  };
+  let n;
+  if ((n = count('values', (a, b) => !undoSame(a.values, b.values)) || count('on', (a, b) => a.on !== b.on))) parts.push(`the values on ${lights(n)}`);
+  if ((n = count('limits', (a, b) => !undoSame(a.limits, b.limits)))) parts.push(`the limits on ${lights(n)}`);
+  if ((n = count('pos', (a, b) => a.x !== b.x || a.y !== b.y))) parts.push(`where ${lights(n)} sit`);
+  if ((n = count('ffx', (a, b) => a.fx !== b.fx))) parts.push(`the FX on ${lights(n)}`);
+  if (touch.has('scenes')) {
+    const s = touch.get('scenes');
+    const mine = (id) => s === UNDO_ALL || s.has(id);
+    const tS = new Map(target.scenes.map((x) => [x.id, x]));
+    const cS = new Map(changed.scenes.map((x) => [x.id, x]));
+    const q = (x) => `"${x.name}"`;
+    const out = changed.scenes.filter((x) => mine(x.id) && !tS.has(x.id)).map(q);
+    const back = target.scenes.filter((x) => mine(x.id) && !cS.has(x.id)).map(q);
+    const edit = target.scenes.filter((x) => mine(x.id) && cS.has(x.id) && !undoSame(x, cS.get(x.id))).map(q);
+    if (out.length) parts.push(`scene${out.length === 1 ? '' : 's'} ${out.join(', ')} taken out`);
+    if (back.length) parts.push(`scene${back.length === 1 ? '' : 's'} ${back.join(', ')} back`);
+    if (edit.length) parts.push(`scene${edit.length === 1 ? '' : 's'} ${edit.join(', ')} as before`);
+  }
+  const named = [['master', 'master'], ['raw', 'held channels'], ['fx', 'the rig FX'], ['lfos', 'LFOs'], ['audioCfg', 'audio'],
+    ['chase', 'the chase'], ['banks', 'containers'], ['objects', 'stage objects'], ['markers', 'labels'], ['colorFx', 'colour FX'],
+    ['colors', 'favourites'], ['sets', 'sets'], ['video', 'the video box']];
+  for (const [dom, word] of named) if (touch.has(dom) && !undoSame(target[dom], changed[dom])) parts.push(word);
+  return parts.join(', ');
+}
+async function undoStep(from, to, label) {
+  if (undoApplying) return;
+  if (undoOpen) { clearTimeout(undoTimer); undoClose(); }   // a gesture still open closes now
+  // Not settled yet: ask the desk first, so the step knows what its edit really did there.
+  const top = from[from.length - 1];
+  if (top && top.settle) {
+    const wait = 750 - (Date.now() - touchedAt);   // a poll inside the busy window keeps the page's own lights
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    undoApplying = true;
+    try { await pullState(); } finally { undoApplying = false; }
+    top.after = editSnapshot(); top.settle = false;
+  }
+  const entry = from.pop();
+  if (!entry) { say(label === 'Undo' ? 'Nothing to undo' : 'Nothing to redo'); return; }
+  if (!entry.after) entry.after = editSnapshot();
+  to.push({ before: entry.after, after: entry.before, touch: entry.touch });
+  const what = undoWhat(entry.before, entry.after, entry.touch);
+  undoApplying = true;
+  undoApply(entry.before, entry.after, entry.touch).then((failed) => {
+    undoApplying = false;
+    undoQuiet = editSnapshot();
+    structSig = '';
+    pullState();
+    if (failed.length) say(`${label} was only partly done — ${failed.join('; ')}`, true);
+  }, (err) => { undoApplying = false; say(`${label} failed — ${(err && err.message) || err}`, true); });
+  say(what ? `${label === 'Undo' ? 'Undone' : 'Redone'}: ${what}${label === 'Undo' ? ' — Ctrl+Y puts it back' : ''}`
+    : `${label === 'Undo' ? 'Undone' : 'Redone'} — nothing in it had changed`);
+}
+const undo = () => undoStep(undoStack, redoStack, 'Undo');
+const redo = () => undoStep(redoStack, undoStack, 'Redo');
 
 const pending = new Map();
 let flushTimer = null;
@@ -207,6 +680,39 @@ function say(text, bad) {
   sayTimer = setTimeout(() => { s.hidden = true; s.classList.remove('bad'); }, bad ? 9000 : 4000);
 }
 
+// The status line FLOATS. It used to sit between the header and the page, so every message
+// pushed the whole desk down ~14 px for four seconds and a second quick click landed where the
+// button had been (found 2026-11-27: Reverse then Mirror on the WLED tab, Mirror missed).
+// Now it never takes space: on a wide screen it sits in the empty middle of the header's tool
+// row, right of Save scene; where that row has no room (a phone) it lies over the top edge of
+// the page. Clicks go through it either way.
+function placeStatusStrip() {
+  const s = $('#statusStrip');
+  if (s.hidden) return;
+  const hb = document.querySelector('header').getBoundingClientRect();
+  const save = $('#saveNow');
+  const sb = save && save.offsetParent ? save.getBoundingClientRect() : null;
+  let right = hb.right - 8;
+  if (sb) {
+    for (const p of $$('header .pills > *')) {
+      if (p.hidden || !p.offsetParent) continue;
+      const r = p.getBoundingClientRect();
+      if (Math.abs(r.top - sb.top) < sb.height && r.left > sb.right) right = Math.min(right, r.left - 12);
+    }
+  }
+  const left = sb ? sb.right + 16 : 0;
+  s.classList.add('floating');
+  if (sb && right - left >= 260) {
+    s.classList.add('inbar');
+    Object.assign(s.style, { left: left + 'px', top: sb.top + 'px', width: (right - left) + 'px', height: sb.height + 'px', lineHeight: sb.height + 'px' });
+  } else {
+    s.classList.remove('inbar');
+    Object.assign(s.style, { left: '0px', top: hb.bottom + 'px', width: '100%', height: '', lineHeight: '' });
+  }
+}
+new MutationObserver(placeStatusStrip).observe($('#statusStrip'), { attributes: true, attributeFilter: ['hidden'], childList: true, characterData: true });
+window.addEventListener('resize', placeStatusStrip);
+
 // A single dropped fetch — a lid closing, a wifi blip — is not an offline server, and a
 // banner that latches on forever trains you to ignore the banner.
 let pollFails = 0;
@@ -226,10 +732,30 @@ function renderNote(text) {
   n.hidden = !text;
   n.textContent = text || '';
 }
+// THE LOOK ON AIR, as the desk says it (state.onAir, GET api/onair: the top layer that is on, above 0, holding
+// a look, from any source). `at` is when the request that told us was SENT: a reply asked earlier than the one
+// we hold is dropped, so a slow old answer can never put an old look back. The pads light by this.
+const onAirNow = { lookId: '', at: 0, known: false, blackout: false };
+let layersAskedAt = 0;   // fallback for a desk that does not send onAir: when the layers we hold were asked for
+function applyOnAir(a, askedAt) {
+  if (!a || typeof a !== 'object' || !(askedAt > onAirNow.at)) return false;
+  const id = typeof a.lookId === 'string' ? a.lookId : '';
+  const changed = !onAirNow.known || id !== onAirNow.lookId || !!a.blackout !== onAirNow.blackout;
+  onAirNow.lookId = id; onAirNow.at = askedAt; onAirNow.known = true; onAirNow.blackout = !!a.blackout;
+  return changed;
+}
 async function pullState() {
   try {
-    const reply = await fetch('api/state');
+    const askedAt = Date.now();
+    // Say which looks we hold: while they are unchanged the desk leaves them out (42 MB on a big show).
+    // The rev and the list are taken when the request is SENT: polls overlap, and a reply that lands after a newer one
+    // must be matched against what this request asked about, not against whatever S holds by then.
+    const heldRev = S && Array.isArray(S.looks) ? S.looksRev : null;
+    const heldLooks = heldRev != null ? S.looks : null;
+    const reply = await fetch(heldRev != null ? 'api/state?looksRev=' + encodeURIComponent(heldRev) : 'api/state');
     const next = await reply.json();
+    // looks left out and the rev still the one we sent: keep the list we sent it for (an older desk sends no looksRev and always sends looks).
+    if (next && !('looks' in next) && heldLooks && next.looksRev === heldRev) next.looks = (S && S.looksRev === heldRev && Array.isArray(S.looks)) ? S.looks : heldLooks;
     // A reply is not yet proof the desk is fine: the counter resets only once it has drawn.
     const wasOffline = pollFails >= 2;
     // Opened for one space while the desk runs another show: say which, and keep what is
@@ -237,6 +763,14 @@ async function pullState() {
     if (reply.status === 409 && next && next.show) { paintShow(next.show); return; }
     // stageDragging has no timeout on purpose: a careful placement takes longer than
     // the 700ms window, and the guard must last exactly as long as the finger is down.
+    // A reply that was REQUESTED before our last container save cannot know about it —
+    // the 700ms busy window below is shorter than the poll interval, so such a reply
+    // landed, put the old list back, and the next replace-whole save shipped the old
+    // list (a rename lost; once, a container vanished). Compare request times, not ages.
+    if (S && askedAt < banksPostedAt) next.banks = S.banks;
+    if (S && askedAt < objectsPostedAt) next.objects = S.objects;
+    if (S && askedAt < markersPostedAt) next.markers = S.markers;
+    if (S && S.submasters && (askedAt < submastersTouchedAt || midiFlushing || [...midiPending.keys()].some((k) => k.startsWith('api/submaster:')))) next.submasters = S.submasters;
     const busy = !!S && (stageDragging || Date.now() - touchedAt < 700);
     const first = !S;
     if (busy) {
@@ -250,9 +784,32 @@ async function pullState() {
       // throttled POST lands. Without this a poll arriving mid-gesture hands back the
       // desk's pre-drag level and the fader jumps out from under the finger.
       if (S.layers) next.layers = S.layers;
+      // Containers are replace-whole too: two drops a second apart, and a poll that left before
+      // the first save came back after it — the second save was then built on the stale copy.
+      if (S.banks) next.banks = S.banks;
+      if (S.colors) next.colors = S.colors;   // favourites and palettes are replace-whole edits too
+      if (S.objects) next.objects = S.objects;   // stage objects and labels are edited the same way
+      if (S.markers) next.markers = S.markers;
     }
     const lastGood = S;
     S = next;
+    midiLiveArrived();
+    // Not held back by the busy guard: it is the desk's own fact, not a fader this page is dragging.
+    if (next.onAir) applyOnAir(next.onAir, askedAt);
+    else if (!busy) layersAskedAt = askedAt;
+    // A scene was picked by hand somewhere (this page, a key, another surface): the K2 look went back to the scene's.
+    // Not while the controller is mid-gesture: this reply may predate a move still on its way, so wait a poll.
+    const k2Seq = next.live ? next.live.seq : null;
+    if (k2Seq != null && k2SeenSeq != null && k2Seq !== k2SeenSeq && !busy) k2SceneReset(next.live);
+    if (k2Seq != null && (k2SeenSeq == null || !busy)) k2SeenSeq = k2Seq;
+    // Undo history belongs to one show: opening another (or a space's) starts it fresh.
+    const showKey = next.show ? `${next.show.space || ''}|${next.show.file || ''}` : '';
+    if (undoShowKey !== null && showKey !== undoShowKey) undoClear();
+    undoShowKey = showKey;
+    if (!busy) { undoSettle(); undoRefreshQuiet(); }   // the last step's "after", and the "before" for the next
+    // The desk's clock, so stage objects and the video box are drawn where the engine has them
+    // (objects.js objClockSample; the server stamps serverNow on every state).
+    if (Number.isFinite(next.serverNow) && typeof window.objClockSample === 'function') window.objClockSample(next.serverNow, askedAt, Date.now());
     try {
       // Selection is pruned against what actually exists. With the desk open on two clients
       // (laptop + phone), an unpatch on one left ghost ids selected on the other — actions
@@ -361,6 +918,7 @@ function setRole(role, value) {
 // Set colour on the selection. With auto-white on, fixtures that have a white channel
 // get the common part of the colour moved onto it — the usual RGBW conversion.
 function applyColor(hexColor) {
+  lastColor = hexColor;   // what "+ add to favourites" will store
   const c = parseHex(hexColor);
   for (const f of selectedFixtures()) {
     const ch = profileOf(f).channels;
@@ -1047,6 +1605,18 @@ function buildGroups() {
 
 /* =============== stage (shared by SETUP and CONTROL) =============== */
 
+// A short name for the plan: "Left truss 7 (out 6 @259)" -> "LT7", "P9" stays "P9". The map has
+// little room per light; the full name is the box's tooltip and sits in Selections.
+function shortLabel(name) {
+  const base = String(name || '').replace(/\(.*?\)/g, '').trim();
+  const words = base.split(/\s+/).filter(Boolean);
+  if (words.length < 2 && base.length <= 5) return base;
+  const initials = words.filter((w) => !/^\d+$/.test(w)).map((w) => w[0].toUpperCase()).join('');
+  const num = (base.match(/(\d+)\s*$/) || [])[1] || '';
+  const out = (initials + num).slice(0, 6);
+  return out || base.slice(0, 5);
+}
+
 function buildStages() {
   for (const inner of $$('.stage-inner')) {
     inner.innerHTML = '';
@@ -1054,7 +1624,8 @@ function buildStages() {
       const node = document.createElement('div');
       node.className = 'fx-node';
       node.dataset.id = f.id;
-      node.innerHTML = `<div class="fx-body">${f.index}</div><div class="fx-label">${esc(f.name)}</div>`;
+      node.innerHTML = `<div class="fx-body">${f.index}</div><div class="fx-label">${esc(shortLabel(f.name))}</div>`;
+      node.title = f.name;                    // the full name stays one hover away
       inner.appendChild(node);
     }
     for (const st of S.strips || []) inner.appendChild(stripNode(st, 'px-strip'));
@@ -1123,8 +1694,34 @@ function stageMap(W, H) {
   return { sc, ox: (W - sc) / 2, oy: (H - sc) / 2 };
 }
 
+let setupNeedFit = true;     // the Setup map frames the whole plan when it opens and when its box changes size
+// Nearest-neighbour spacing of the lights in plan units (the smaller of the x / y gap, the way two
+// squares touch). Cached by positions: placeStages runs on every pointermove of a drag.
+let gapSig = '', gapWorld = 0.1;
+function lightGap() {
+  const fx = S.fixtures;
+  const sig = fx.length + ':' + fx.map((f) => f.x + ',' + f.y).join(';');
+  if (sig === gapSig) return gapWorld;
+  let best = Infinity;
+  for (let i = 0; i < fx.length; i++) {
+    let near = Infinity;
+    for (let j = 0; j < fx.length; j++) {
+      if (i === j) continue;
+      const d = Math.max(Math.abs(fx[i].x - fx[j].x), Math.abs(fx[i].y - fx[j].y));
+      if (d > 1e-4 && d < near) near = d;     // lights stacked on one spot cannot set the size
+    }
+    if (near < best) best = near;
+  }
+  gapSig = sig; gapWorld = Number.isFinite(best) ? best : 0.1;
+  return gapWorld;
+}
+
 function placeStages() {
   if (!S) return;   // the resize observer can fire before the first state arrives
+  if (setupNeedFit) {
+    const st = document.querySelector('.page[data-page="setup"] .stage');
+    if (S.fixtures.length && st && st.clientWidth > 40 && st.clientHeight > 40) { setupNeedFit = false; fitStage(st); return; }
+  }
   const panes = $$('.stage-inner');
   // READ PHASE. clientWidth/clientHeight were being read after the style writes below had
   // already dirtied layout, which forces a synchronous whole-document reflow — once per
@@ -1132,14 +1729,38 @@ function placeStages() {
   // write, and the reflow happens once at the end of the frame like any other style change.
   const sizes = panes.map((inner) => ({ W: inner.clientWidth || 0, H: inner.clientHeight || 0 }));
   panes.forEach((inner, paneIdx) => {
-    inner.style.transform = `translate(${view.x}px, ${view.y}px) scale(${zoom})`;
+    const v = viewOf(inner);
+    inner.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.zoom})`;
+    inner.style.setProperty('--zoom', v.zoom);   // the Touch stage keeps its lights one size whatever the zoom
+    inner.style.setProperty('--ns', nodeSize[viewName(inner)]);   // light size, this view only
+    // Box size from the plan's real spacing: the wanted size (34 px x this view's size), cut to 85 %
+    // of the gap to the nearest neighbour so two boxes never overlap, never below 14 px on screen.
+    // The pane is scaled by the zoom, so the variable is in pane pixels (screen size / zoom).
+    if (S.fixtures.length > 1) {
+      const g = stageMap(sizes[paneIdx].W, sizes[paneIdx].H);
+      const gapPx = lightGap() * g.sc * v.zoom;
+      const want = 34 * nodeSize[viewName(inner)];
+      const px = Math.max(14, Math.min(want, gapPx * 0.85));
+      inner.style.setProperty('--fxw', (px / v.zoom) + 'px');
+      inner.style.setProperty('--fxh', (px * 0.88 / v.zoom) + 'px');
+      inner.style.setProperty('--fxf', Math.max(8, px * 0.36) / v.zoom + 'px');
+      // The Touch glance box: its squares are screen pixels (16 x size), cut to 90 % of the gap to the
+      // nearest light so a packed truss reads as a row of lights, not one pile (owner N6944).
+      if (viewName(inner) === 'touch') inner.style.setProperty('--tpx', Math.max(6, Math.min(16 * nodeSize.touch, gapPx * 0.9)) + 'px');
+    }
     // The backdrop grid lives on the outer, untransformed pane (see style.css) so it can
-    // tile forever — position and size just track the same pan/zoom the fixtures use, 40
-    // world-px apart at zoom 1, same as the grid dragging snaps fixtures to.
+    // tile forever. One line on every multiple of GRID in world units — the very grid the
+    // drag snap and the arrange tools use — so a snapped light sits ON a drawn line. A
+    // line is at inner x = ox + k*GRID*sc, so the tiling starts at ox*zoom + pan. Zoomed
+    // out far enough that the lines would crowd, every 5th (or 25th) is drawn instead:
+    // still on the same grid, just sparser.
     const outer = inner.closest('.stage');
     if (outer) {
-      outer.style.backgroundPosition = `${view.x}px ${view.y}px`;
-      outer.style.backgroundSize = `${40 * zoom}px ${40 * zoom}px`;
+      const g = stageMap(sizes[paneIdx].W, sizes[paneIdx].H);
+      let cell = GRID * g.sc * v.zoom;
+      while (cell < 7) cell *= 5;
+      outer.style.backgroundPosition = `${v.x + g.ox * v.zoom}px ${v.y + g.oy * v.zoom}px`;
+      outer.style.backgroundSize = `${cell}px ${cell}px`;
     }
     // Label crowding: labels scale with the zoom, and positions scale with (scale ×
     // zoom), so whether two labels collide depends only on the container size — a narrow
@@ -1158,7 +1779,8 @@ function placeStages() {
       node.style.width = Math.max(8, Math.hypot(dx, dy)) + 'px';
       node.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
     }
-    const tiny = zoom < 0.5 || W < 360;
+    const tiny = v.zoom < 0.5 || W < 360;
+    const ns = nodeSize[viewName(inner)];
     const shown = [];                    // fixtures whose labels stay visible
     for (const node of $$('.fx-node', inner)) {
       const f = fxById(node.dataset.id);
@@ -1170,13 +1792,14 @@ function placeStages() {
       let hide = tiny || !W;
       if (!hide) {
         for (const g of shown) {
-          if (Math.abs(f.x - g.x) * sc < 46 && Math.abs(f.y - g.y) * sc < 26) { hide = true; break; }
+          if (Math.abs(f.x - g.x) * sc < 46 * ns && Math.abs(f.y - g.y) * sc < 26 * ns) { hide = true; break; }
         }
         if (!hide) shown.push(f);
       }
       label.style.display = hide ? 'none' : '';
     }
   });
+  if (window.VideoMap) window.VideoMap.place();   // the video picture under the lights (video.js)
 }
 
 function paintStage() {
@@ -1190,16 +1813,21 @@ function paintStage() {
     const body = node.querySelector('.fx-body');
     body.style.background = c.level < 0.03 ? '#1d1d20' : `rgb(${R},${G},${B})`;
     body.style.color = (R * 0.299 + G * 0.587 + B * 0.114) > 140 ? '#0c0c0d' : '#d8dadb';
-    // Lit-state that survives colourless fixtures: a beam or laser body barely changes
-    // colour between dark and full, so the LEVEL paints a glow — lit reads lit.
-    body.style.boxShadow = c.level > 0.05
-      ? `0 0 ${Math.round(4 + c.level * 18)}px rgba(${R},${G},${B},0.8)`
-      : 'none';
+    // Flat colour only — Emily's rule for the light imitation (studio desk, 2026-08-24): no
+    // glow. A colourless fixture still reads lit: liveColor paints it grey-to-white by level.
+    body.style.boxShadow = 'none';
   }
 }
 
 function wireStage(stage) {
+  const v = viewOf(stage);
   let drag = null;
+  // A .viewonly stage (the Touch page) is a window onto the rig, not a plan editor: any
+  // press pans, two fingers pinch-zoom, and a light under the finger is left where it
+  // is — no move, no marquee, no selection. Nothing on a phone in a dark room should be
+  // able to re-plot the stage by accident.
+  const viewOnly = stage.classList.contains('viewonly');
+  const pts = new Map();   // viewOnly: the fingers that are down, for the pinch
   // Without this, a finger-drag on a touch screen scrolls the page instead of moving the
   // fixture — pointer events fire, but the browser's own pan gesture wins. Inline because
   // the stylesheet is owned elsewhere right now.
@@ -1209,12 +1837,26 @@ function wireStage(stage) {
     const r = stage.getBoundingClientRect();
     const { sc, ox, oy } = stageMap(r.width, r.height);
     return {
-      x: clamp(((e.clientX - r.left - view.x) / zoom - ox) / sc, -WORLD, WORLD),
-      y: clamp(((e.clientY - r.top - view.y) / zoom - oy) / sc, -WORLD, WORLD),
+      x: clamp(((e.clientX - r.left - v.x) / v.zoom - ox) / sc, -WORLD, WORLD),
+      y: clamp(((e.clientY - r.top - v.y) / v.zoom - oy) / sc, -WORLD, WORLD),
     };
   };
 
   stage.addEventListener('pointerdown', (e) => {
+    if (viewOnly) {
+      e.preventDefault();
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      stage.setPointerCapture(e.pointerId);
+      stage.classList.add('panning');
+      if (pts.size >= 2) {
+        const [a, b] = [...pts.values()];
+        drag = { mode: 'pinch', pointerId: e.pointerId, dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: v.zoom };
+        return;
+      }
+      drag = { mode: 'pan', pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, ox: v.x, oy: v.y };
+      touchHandView = true;
+      return;
+    }
     // One drag at a time: a second finger landing mid-drag used to replace the drag state
     // and re-capture, so the first finger's gesture ended somewhere it never was.
     if (drag) return;
@@ -1222,10 +1864,12 @@ function wireStage(stage) {
     // fixture labels are text, and a marquee across them was leaving half the stage's
     // captions highlighted blue.
     e.preventDefault();
-    // Middle button or Space + drag pans the view. This replaces the old Hand tool,
-    // which drew a grab cursor and grabbed nothing.
-    if (e.button === 1 || spaceHeld) {
-      drag = { mode: 'pan', pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, ox: view.x, oy: view.y };
+    // Middle button or Space + drag pans the view from any tool; the hand tool pans with the
+    // left button on empty stage and still moves a light you drag, so it is the one tool for
+    // "get around the plan and put things where they go" — the marquee stays with Select.
+    const onNode = !!e.target.closest('.fx-node');
+    if (e.button === 1 || spaceHeld || (tool === 'hand' && e.button === 0 && !onNode)) {
+      drag = { mode: 'pan', pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, ox: v.x, oy: v.y };
       stageDragging = true;
       stage.classList.add('panning');
       stage.setPointerCapture(e.pointerId);
@@ -1235,8 +1879,14 @@ function wireStage(stage) {
     const node = e.target.closest('.fx-node');
     if (node) {
       const id = node.dataset.id;
-      if (!sel.has(id)) { if (!e.shiftKey) sel.clear(); sel.add(id); paintSelection(); }
-      drag = { mode: 'move', pointerId: e.pointerId, start: xy(e), origin: new Map([...sel].map((i) => { const f = S.fixtures.find((x) => x.id === i); return [i, { x: f.x, y: f.y }]; })) };
+      const adding = e.shiftKey || e.ctrlKey || e.metaKey;
+      // Pressing a light that is already selected keeps the selection, so the group can be
+      // dragged together — but a plain CLICK on it (no drag) narrows to that one light, and
+      // Shift/Ctrl-click takes it out. With the whole rig selected there was no way to pick
+      // one light from the stage: every click kept all of them.
+      const clickSel = sel.has(id) ? (adding ? 'toggle' : 'narrow') : null;
+      if (!sel.has(id)) { if (!adding) sel.clear(); sel.add(id); paintSelection(); }
+      drag = { mode: 'move', pointerId: e.pointerId, anchor: id, clickSel, moved: false, cx: e.clientX, cy: e.clientY, start: xy(e), origin: new Map([...sel].map((i) => { const f = S.fixtures.find((x) => x.id === i); return [i, { x: f.x, y: f.y }]; })) };
       stageDragging = true;
       stage.setPointerCapture(e.pointerId);
       return;
@@ -1249,21 +1899,44 @@ function wireStage(stage) {
   });
 
   stage.addEventListener('pointermove', (e) => {
+    if (viewOnly && pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (drag && drag.mode === 'pinch') {
+      if (pts.size < 2) return;
+      const [a, b] = [...pts.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      zoomAt(stage, (a.x + b.x) / 2, (a.y + b.y) / 2, drag.z * d / drag.dist);
+      return;
+    }
     if (!drag || e.pointerId !== drag.pointerId) return;
     if (drag.mode === 'pan') {
-      view.x = drag.ox + (e.clientX - drag.sx);
-      view.y = drag.oy + (e.clientY - drag.sy);
+      v.x = drag.ox + (e.clientX - drag.sx);
+      v.y = drag.oy + (e.clientY - drag.sy);
       placeStages();
       return;
     }
     if (drag.mode === 'move') {
+      if (!drag.moved && Math.hypot(e.clientX - drag.cx, e.clientY - drag.cy) < 4) return;   // still a click
+      drag.moved = true;
       const p = xy(e);
-      const dx = p.x - drag.start.x, dy = p.y - drag.start.y;
+      let dx = p.x - drag.start.x, dy = p.y - drag.start.y;
+      // Snap the MOVEMENT, not each light: the one you grabbed lands on a grid crossing and
+      // the rest keep their offsets, so a row dragged as a group stays a row (rounding each
+      // light to its own nearest line made a tidy row arrive crooked).
+      if (snap) {
+        const a = drag.origin.get(drag.anchor) || drag.origin.values().next().value;
+        dx = snapv(a.x + dx) - a.x;
+        dy = snapv(a.y + dy) - a.y;
+      }
+      // Clamp the whole body once, so reaching the world edge slides the group instead of
+      // flattening it onto the boundary.
+      for (const [, o] of drag.origin) {
+        dx = clamp(dx, -WORLD - o.x, WORLD - o.x);
+        dy = clamp(dy, -WORLD - o.y, WORLD - o.y);
+      }
       for (const [id, o] of drag.origin) {
         const f = fxById(id);
         if (!f) continue;
-        f.x = clamp(o.x + dx, -WORLD, WORLD); f.y = clamp(o.y + dy, -WORLD, WORLD);
-        if (snap) { f.x = Math.round(f.x * 40) / 40; f.y = Math.round(f.y * 24) / 24; }
+        f.x = o.x + dx; f.y = o.y + dy;
       }
       placeStages();
     } else {
@@ -1284,9 +1957,27 @@ function wireStage(stage) {
   });
 
   const end = (e) => {
+    if (viewOnly) {
+      if (e && e.pointerId != null) pts.delete(e.pointerId);
+      // A pinch ends when either finger lifts; the one still down carries on as a pan
+      // from where it is, so the view never jumps.
+      if (drag && drag.mode === 'pinch') {
+        drag = null;
+        if (pts.size === 1) {
+          const [id, p] = [...pts][0];
+          drag = { mode: 'pan', pointerId: id, sx: p.x, sy: p.y, ox: v.x, oy: v.y };
+          return;
+        }
+      }
+      if (!pts.size) stage.classList.remove('panning');
+    }
     // A stray second finger lifting must not end the real drag mid-gesture.
     if (!drag || (e && e.pointerId != null && e.pointerId !== drag.pointerId)) return;
-    if (drag && drag.mode === 'move') {
+    if (drag && drag.mode === 'move' && !drag.moved) {
+      // A click, not a drag: narrow to the light (or take it out of the selection).
+      if (drag.clickSel === 'narrow') { sel = new Set([drag.anchor]); paintSelection(); }
+      else if (drag.clickSel === 'toggle') { sel.delete(drag.anchor); paintSelection(); }
+    } else if (drag && drag.mode === 'move') {
       // Read back the ids the gesture actually started on. `sel` can be repainted by
       // anything between pointerdown and pointerup; drag.origin is the gesture's own
       // record of what it picked up, so the save can never write a fixture nobody moved.
@@ -1315,12 +2006,12 @@ function wireStage(stage) {
   stage.addEventListener('wheel', (e) => {
     e.preventDefault();
     const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
-    zoomAt(stage, e.clientX, e.clientY, zoom * factor);
+    zoomAt(stage, e.clientX, e.clientY, v.zoom * factor);
   }, { passive: false });
 
   // drop a library profile onto the stage: patches it and drops it where you let go
   stage.addEventListener('dragover', (e) => {
-    if (!dragProfile) return;
+    if (!dragProfile || viewOnly) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
     stage.classList.add('dropping');
@@ -1329,10 +2020,10 @@ function wireStage(stage) {
   stage.addEventListener('drop', (e) => {
     stage.classList.remove('dropping');
     const profile = dragProfile || e.dataTransfer.getData('text/plain');
-    if (!profile) return;
+    if (!profile || viewOnly) return;
     e.preventDefault();
     const p = xy(e);
-    patchProfile(profile, { universe: gridUni, x: p.x, y: p.y });
+    patchProfile(profile, { universe: gridUni, x: snap ? snapv(p.x) : p.x, y: snap ? snapv(p.y) : p.y });
   });
 }
 
@@ -1430,7 +2121,7 @@ function arrange(kind) {
   });
   fs.forEach((f, i) => {
     f.x = clamp(pts[i].x, -WORLD, WORLD); f.y = clamp(pts[i].y, -WORLD, WORLD);
-    if (snap) { f.x = Math.round(f.x * 40) / 40; f.y = Math.round(f.y * 24) / 24; }   // same grid as dragging
+    if (snap) { f.x = snapv(f.x); f.y = snapv(f.y); }   // same grid as dragging and as the lines drawn
   });
   placeStages();
   post('api/fixtures/move', { moves: fs.map((f) => ({ id: f.id, x: f.x, y: f.y })) });
@@ -1444,9 +2135,12 @@ function paintSelection() {
   $$('#patchGrid .gc.used').forEach((c) => c.classList.toggle('sel', sel.has(c.dataset.id)));
   paintSelList();
   syncLimitPanel();
+  if (window.deskAimPanel) window.deskAimPanel.refresh();
   // Skipped only while a marquee is being dragged — see deferAttr. The editor is rebuilt
   // once on release, so the selection it describes is always the finished one.
   if (!deferAttr) buildAttr();
+  // the FX pads say who they act on, which is the selection — repaint it now, not on the next poll
+  if (S && !deferAttr) safeBuild('buildFx', buildFx);
 }
 
 function paintSelList() {
@@ -1499,6 +2193,7 @@ function paintSelList() {
         });
       }
     }
+    paintTestMove();
     const finding = new Set((S.status && S.status.identifying) || []);
     for (const row of $$('.selrow', list)) {
       const f = fxById(row.dataset.id);
@@ -1511,21 +2206,461 @@ function paintSelList() {
   }
 }
 
+/* =============== value gestures =============== */
+
+// Daslight's mechanic, ported from the studio desk: you do not aim at a fader, you grab
+// the value and push it sideways. Right raises, left lowers (up and down work too), and the
+// travel is relative — where you grabbed does not matter, only how far you moved.
+//   · drag a fader tile (its name, chip or percentage), the master block, or the label
+//     beside a slider — anywhere that is not itself an input or a button
+//   · the wheel nudges ONLY the control you last clicked (outlined while armed): ±4 DMX a
+//     tick, ±1 on a number
+//   · Shift is fine (a percent takes real travel), Ctrl is coarse (top to bottom in a
+//     flick); double-click a readout to type it (see dblEdit below)
+//
+// No pointer lock on purpose: Chrome answers it with a "press Esc" bubble over the page.
+// ~320px of travel covers the full range instead.
+const TRAVEL = 320;
+// Level readouts are percent, and a typed percent is turned back into the DMX value.
+const pctToDmx = (p) => clamp(Math.round(p / 100 * 255), 0, 255);
+const dmxToPct = (v) => Math.round(v / 255 * 100);
+const asPct = (v) => Math.round(v / 255 * 100) + '%';   // a 0-255 value as the percent the desk shows (the Stage page)
+const overControl = (e) => !!(e.target.closest && e.target.closest('input, button, select, a, textarea'));
+
+// The wheel edits ONLY the control you have clicked, so a wheel over an un-armed control
+// does nothing and the pane scrolls, which is what a wheel means everywhere else.
+// Armed on pointerdown, in the capture phase so it is set before any control's own
+// handler runs; pressing anything that is not a value disarms. It is deliberately NOT
+// focus: a scrub host captures the pointer on its tile, so the input underneath never
+// takes focus.
+let wheelArmed = null;
+function armWheel(el) {
+  if (wheelArmed === el) return;
+  if (wheelArmed) wheelArmed.classList.remove('wheelarmed');
+  wheelArmed = el;
+  if (el) el.classList.add('wheelarmed');
+}
+// Does a wheel over `el` belong to the armed control? Either direction of containment
+// counts: the document handler sees the input, scrub() sees the tile around it.
+const wheelAllowed = (el) => !!(wheelArmed && el && (wheelArmed === el || wheelArmed.contains(el) || el.contains(wheelArmed)));
+document.addEventListener('pointerdown', (e) => {
+  const t = e.target;
+  armWheel((t.closest && t.closest('.scrubhost, input[type=range], input[type=number]')) || null);
+}, true);
+
+function scrub(el, { get, set, done, min = 0, max = 255, step = 1, wheel = true } = {}) {
+  const span = max - min;
+  const rate = (e) => (e.shiftKey ? span / (TRAVEL * 4.4) : (e.ctrlKey || e.metaKey) ? span / (TRAVEL / 3.5) : span / TRAVEL);
+  const quant = (v) => clamp(Math.round(v / step) * step, min, max);
+  // The drag is accumulated as a float and only rounded on the way out: at fine rate a
+  // pixel is worth less than one DMX step, and rounding per event would swallow every
+  // one of them and read as a control that has stuck.
+  //
+  // Deltas come from clientX/Y, not movementX (Chrome on Windows reports movementX in
+  // physical pixels). A drag only starts after a few pixels of travel (a click or a
+  // double-click never nudges the value), and the moves are applied once per animation
+  // frame.
+  const DEAD = 3;
+  let from = null, acc = 0, last = null, live = false, raf = 0, pendingV = null;
+  el.classList.add('scrubhost');
+  const flush = () => { raf = 0; if (pendingV != null) { const v = pendingV; pendingV = null; set(v); } };
+  el.addEventListener('pointerdown', (e) => {
+    // Mouse and pen only. On a phone the same gesture is a scroll, and a control that eats
+    // the scroll would make the Touch page unusable — the touch way to this value is the
+    // fader it sits on, which still works.
+    if (e.pointerType === 'touch') return;
+    if (e.button !== 0 || overControl(e)) return;
+    from = get(); acc = 0; live = false; pendingV = null;
+    last = { x: e.clientX, y: e.clientY };
+    // A pointer that is already gone (or a synthetic event from a harness) makes this
+    // throw, and an exception here would take the whole pointerdown handler down with it.
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* no capture: the drag still tracks */ }
+    e.preventDefault();          // a drag across a label must not start a text selection
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (from == null) return;
+    const dx = e.clientX - last.x, dy = e.clientY - last.y;
+    if (!live) {
+      if (Math.abs(dx) < DEAD && Math.abs(dy) < DEAD) return;   // still a click
+      live = true;
+      el.classList.add('scrubbing');
+      document.body.classList.add('scrubbing');
+    }
+    last = { x: e.clientX, y: e.clientY };
+    acc += (dx - dy) * rate(e);
+    pendingV = quant(from + acc);
+    if (!raf) raf = requestAnimationFrame(flush);
+  });
+  const end = () => {
+    if (from == null) return;
+    from = null;
+    if (raf) { cancelAnimationFrame(raf); flush(); }
+    el.classList.remove('scrubbing');
+    document.body.classList.remove('scrubbing');
+    if (live && done) done();
+    live = false;
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('lostpointercapture', end);
+
+  if (wheel) el.addEventListener('wheel', (e) => {
+    // over a button or a number field the wheel is theirs; over the slider it is ours
+    if (overControl(e) && !e.target.matches('input[type=range]')) return;
+    // A sideways gesture is a SCROLL, never a value: the attribute faders are one row you
+    // scroll right through, and a two-finger swipe across a tile has to move the row, not
+    // the channel. deltaY 0 used to read as "down" and nudge it.
+    if (!e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    if (!wheelAllowed(el)) return;   // not the control you clicked: let the pane scroll
+    e.preventDefault();
+    const n = e.shiftKey ? 1 : (e.ctrlKey || e.metaKey) ? 16 : 4;
+    set(quant(get() + (e.deltaY < 0 ? n : -n) * step));
+    if (done) done();
+  }, { passive: false });
+}
+
+// Double-click a readout to type the number. The readout becomes a small number field
+// with the value selected; Enter or clicking away commits, Esc puts it back. What is
+// typed is what is shown: a percent on every level readout, milliseconds on a time.
+function dblEdit(el, get, set, { min = 0, max = 255, step = 1, fmt = String } = {}) {
+  if (!el) return;
+  el.title = (el.title ? el.title + ' — ' : '') + 'double-click to type a value';
+  el.classList.add('editable');
+  // Listen on the tile the readout sits in, not the readout: a scrub tile captures the
+  // pointer on press, and a captured pointer's click and double-click are retargeted to
+  // the capturing element, so a listener on the readout itself never hears them. On the
+  // tile, any double-click that is not on a button or the slider opens the field.
+  const host = el.closest('.scrubhost') || el;
+  host.addEventListener('dblclick', (e) => {
+    if (host !== el && overControl(e)) return;
+    if (el.hidden) return;
+    e.preventDefault(); e.stopPropagation();
+    const cur = get();
+    const input = document.createElement('input');
+    input.type = 'number'; input.className = 'inedit';
+    input.min = min; input.max = max; input.step = step; input.value = cur;
+    // The field sits BESIDE the readout, which is hidden meanwhile — not inside it. The
+    // readouts are repainted from the poll by writing textContent, and a field inside one
+    // would be wiped by the next repaint before a digit could be typed.
+    el.hidden = true;
+    el.insertAdjacentElement('afterend', input);
+    input.focus({ preventScroll: true }); input.select();
+    let done = false;
+    const finish = (commit) => {
+      if (done) return; done = true;
+      const typed = input.value;
+      const v = clamp(Math.round((+typed || 0) / step) * step, min, max);
+      input.remove();
+      el.hidden = false;
+      if (commit && typed !== '' && !Number.isNaN(+typed)) set(v);
+      el.textContent = fmt(get());
+    };
+    input.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') { ev.preventDefault(); finish(true); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); finish(false); }
+      ev.stopPropagation();   // the desk's hotkeys must not fire while a number is typed
+    });
+    input.addEventListener('blur', () => finish(true));
+  });
+}
+// The readout beside a slider: typing goes through the slider's own events, like scrub.
+// A 0–255 slider and a 0–1 fraction (LFO spread) both show and take percent; anything
+// else — a time in ms — shows and takes its own unit.
+function dblEditRange(out, input) {
+  if (!out || !input) return;
+  const b = fieldBounds(input);
+  const frac = b.max === 1 && b.step < 1;
+  const dmx = b.min === 0 && b.max === 255;
+  const pct100 = b.min === 0 && b.max === 100;   // layer levels are 0–100 already
+  if (frac || dmx || pct100) {
+    dblEdit(out,
+      () => (frac ? Math.round(+input.value * 100) : dmx ? dmxToPct(+input.value) : +input.value),
+      (p) => applyField(input, frac ? p / 100 : dmx ? pctToDmx(p) : p, b, true),
+      { min: 0, max: 100, step: 1, fmt: (p) => p + '%' });
+  } else {
+    dblEdit(out, () => +input.value, (v) => applyField(input, v, b, true),
+      { min: b.min, max: b.max, step: b.step, fmt: (v) => (input.id === 'audRelease' ? v + 'ms' : String(v)) });
+  }
+}
+
+// What a field can hold, read off its own attributes.
+function fieldBounds(input) {
+  const range = input.type === 'range';
+  const step = parseFloat(input.step) || 1;
+  const min = input.min !== '' ? +input.min : (range ? 0 : -Infinity);
+  const max = input.max !== '' ? +input.max : (range ? 100 : Infinity);
+  return { step, min, max, span: isFinite(min) && isFinite(max) ? max - min : null, decimals: (String(step).split('.')[1] || '').length };
+}
+// Set a field the way a hand would: clamped to its bounds, snapped to its step, and
+// announced through 'input' (and 'change' when the gesture ends) so the existing wiring
+// — debounced posts, readouts, the fader page's holds — runs exactly as if it was typed.
+function applyField(input, v, b, final) {
+  v = clamp(Math.round(v / b.step) * b.step, b.min, b.max);
+  const s = b.decimals ? v.toFixed(b.decimals) : String(Math.round(v));
+  if (input.value !== s) { input.value = s; input.dispatchEvent(new Event('input', { bubbles: true })); }
+  if (final) input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+// A slider with a label and a readout beside it: the whole row is the grab surface, and
+// the value goes through the input's own events so whatever it was wired to still fires.
+function scrubRange(host, input) {
+  if (!host || !input) return;
+  const b = fieldBounds(input);
+  scrub(host, {
+    get: () => +input.value || 0,
+    set: (v) => applyField(input, v, b, false),
+    done: () => applyField(input, +input.value, b, true),
+    min: b.min, max: b.max, step: b.step,
+  });
+}
+
+// The wheel on EVERY slider and number field on the desk — BPM, fade times, the limits —
+// without each builder having to ask for it: a tick nudges the field under the cursor and
+// goes through its own events, so whatever it is wired to fires as if it was typed.
+document.addEventListener('wheel', (e) => {
+  const t = e.target;
+  if (e.defaultPrevented || !(t && t.matches && t.matches('input[type=range], input[type=number]')) || t.disabled || t.readOnly) return;
+  // Not on the 512-channel bank: that page is scrolled with the pointer over a fader
+  // more often than not, and a tick that also moved a live channel would be a hazard.
+  if (t.closest('.mf')) return;
+  // Sideways is a scroll, not a value — see the same guard in scrub().
+  if (!e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  if (!wheelAllowed(t)) return;   // only the field you clicked; otherwise the pane scrolls
+  e.preventDefault();
+  const b = fieldBounds(t);
+  const n = e.shiftKey ? 1 : (e.ctrlKey || e.metaKey) ? 16 : (t.type === 'range' && b.span >= 100 ? 4 : 1);
+  applyField(t, (+t.value || 0) + (e.deltaY < 0 ? n : -n) * b.step, b, true);
+}, { passive: false });
+
 /* =============== attribute editor (CONTROL) =============== */
 
 function fader(role, value, profileName) {
   return `<div class="fader" data-role="${esc(role)}">
     <div class="fh"><i style="background:${ROLE_COLOR[role] || '#6f7478'}"></i>${esc(roleLabel(role, profileName))}</div>
     <div class="chip" style="background:${ROLE_COLOR[role] || '#6f7478'}"></div>
-    <div class="fv">0%</div>
+    <div class="fv" title="Double-click to type a percent">0%</div>
     <div class="vwrap"><input type="range" min="0" max="255" value="${value}"></div>
     <div class="quick"><button data-set="0">0</button><button data-set="128">50</button><button data-set="255">FL</button></div>
   </div>`;
 }
 
+/* ---- WLED effects: their own Effect tab, only with a WLED selected ---- */
+// Her ask, 2026-11-27: the WLED's motion effects as named buttons on an Effect tab of their own
+// beside Dimmer / Color / Beam ("like beam color other effect panel, put effects there"),
+// "effect without any colour, so I will choose the colour" — 15 motion effects and None, no
+// strobe or blink. The numbers are WLED 0.15.1 effect ids (checked live at
+// http://4.3.2.1/json/eff); on the "WLED effect 15ch" profile aux1 is the effect channel.
+// A press sets the effect, palette "* Color 1" (aux3 = 2) so palette effects use only her
+// colour, and colours 2 and 3 black (aux5–aux10) so the background stays dark. It never touches
+// her colour (r/g/b, on the Color tab), the brightness, the speed, the intensity, or the
+// Reverse / Mirror switches (aux4 bits 16 / 32), which all live on this same tab.
+const WLED_PROFILE = 'WLED effect 15ch';
+// Her first 16 stay first, as they were; the rest (her "add more effects also", same day) come in
+// three labelled groups. Every id checked live against the strip's /json/eff by emily-39: all of
+// them draw one colour from "* Color 1" over black — no strobe or blink, no rainbow or random hue,
+// no 2D, no sound.
+const WLED_FX_GROUPS = [
+  ['Effect', [['None', 0], ['Breathe', 2], ['Wipe', 3], ['Sweep', 6], ['Scan', 10], ['Scan Dual', 11],
+    ['Theater', 13], ['Running', 15], ['Android', 27], ['Chase', 28], ['Scanner', 40], ['Lighthouse', 41],
+    ['Loading', 47], ['Multi Comet', 59], ['Meteor', 76], ['Sinelon', 92]]],
+  ['Move', [['Saw', 16], ['Chase 2', 37], ['Scanner Dual', 60], ['Sinelon Dual', 93], ['Meteor Smooth', 77],
+    ['Rolling Balls', 48], ['Bouncing Balls', 91], ['Juggle', 64], ['Tetrix', 44], ['Drip', 96], ['Popcorn', 95],
+    ['Rain', 43], ['Ripple', 79], ['Dancing Shadows', 112], ['Washing Machine', 113]]],
+  ['Twinkle', [['Twinkle', 17], ['Twinklefox', 80], ['Sparkle', 20], ['Sparkle Dark', 21], ['Dissolve', 18],
+    ['Fairy', 49], ['Fireworks', 42], ['Spots', 85]]],
+  ['Pulse / flame', [['Fade', 12], ['Heartbeat', 100], ['Candle', 88], ['Fire Flicker', 45], ['Phased', 105],
+    ['Perlin Move', 147], ['Flow', 110]]],
+];
+const WLED_FX = WLED_FX_GROUPS.flatMap(([, list]) => list);
+const WLED_FX_ROLES = ['aux1', 'speed', 'aux2', 'aux4'];   // effect, effect speed, intensity, options
+const WLED_OPTS = [['Reverse', 16], ['Mirror', 32]];
+const wledSelected = () => selectedFixtures().filter((f) => f.profile === WLED_PROFILE);
+function wledFxBlock() {
+  // Reverse / Mirror sit in the head row, so 46 effects never push them out of sight.
+  const button = ([n, v]) => `<button class="wfx" data-fx="${v}"
+      title="${esc(n)}${v ? ` (WLED effect ${v}): only your colour moves` : ': solid, no motion'}. Your colour, brightness and speed stay.">${esc(n)}</button>`;
+  return `<div class="wledcol" id="wledFx">
+    <div class="favhead wledhead"><span>Effect</span>
+      <span class="wledopts" id="wledOpts">${WLED_OPTS.map(([n, bit]) => `<button class="wopt" data-bit="${bit}" title="${n} the effect on the strip">${n}</button>`).join('')}</span>
+    </div>
+    ${WLED_FX_GROUPS.map(([label, list], i) => `${i ? `<div class="favhead"><span>${esc(label)}</span></div>` : ''}
+      <div class="wledfx">${list.map(button).join('')}</div>`).join('')}
+  </div>`;
+}
+function paintWledFx() {
+  const box = $('#wledFx');
+  if (!box) return;
+  const f = wledSelected()[0];
+  const fx = f ? f.values.aux1 : null;
+  const opt = f ? (f.values.aux4 | 0) : 0;
+  for (const b of $$('.wfx', box)) b.classList.toggle('is-active', +b.dataset.fx === fx);
+  for (const b of $$('#wledOpts .wopt')) b.classList.toggle('is-active', !!(opt & +b.dataset.bit));
+}
+function wireWledFx() {
+  const box = $('#wledFx');
+  if (!box) return;
+  const send = (patchOf, what) => {
+    const list = wledSelected();
+    for (const f of list) { const p = patchOf(f); Object.assign(f.values, p); queueFixture(f.id, { values: p }); }
+    paintWledFx(); syncAttr(true);
+    say(`${what} on ${list.length === 1 ? list[0].name : list.length + ' WLEDs'}`);
+  };
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('.wfx');
+    if (!b) return;
+    const patch = { aux1: +b.dataset.fx, aux3: 2, aux5: 0, aux6: 0, aux7: 0, aux8: 0, aux9: 0, aux10: 0 };
+    send(() => patch, `${b.textContent}: your colour, brightness and speed stay`);
+  });
+  $('#wledOpts').addEventListener('click', (e) => {
+    const b = e.target.closest('.wopt');
+    if (!b) return;
+    const bit = +b.dataset.bit;
+    const on = !b.classList.contains('is-active');
+    send((f) => ({ aux4: on ? ((f.values.aux4 | 0) | bit) : ((f.values.aux4 | 0) & ~bit) }), `${b.textContent} ${on ? 'on' : 'off'}`);
+  });
+  paintWledFx();
+}
+
+/* ---- colour palettes + favourites (Color tab; from the studio desk) ---- */
+
+const swatch = (hex, extra) => `<button class="sw${extra || ''}" data-hex="${hex}" style="background:${hex}" title="${hex}"></button>`;
+const strip = (colors) => `<span class="palstrip">${colors.slice(0, 12).map((c) => `<i style="background:${c}"></i>`).join('')}</span>`;
+
+function paletteBlock() {
+  const [name, colors] = activePalette();
+  const favs = favorites();
+  return `<div class="palrow">
+      <button class="palbtn" id="palBtn" title="Choose a palette">${esc(name)}<i>▾</i></button>
+      <div class="palmenu" id="palMenu" hidden></div>
+    </div>
+    <div class="swatches" id="palSwatches">${colors.map((c) => swatch(c)).join('')}</div>
+    <div class="favhead">
+      <span>Favourites</span>
+      <button class="palmore${favRemoveMode ? ' is-active' : ''}" id="favMore"
+        title="${favRemoveMode ? 'Done removing' : 'Remove favourites'}">•••</button>
+    </div>
+    <div class="swatches favs" id="favSwatches">${
+      favs.length ? favs.map((c) => swatch(c, favRemoveMode ? ' rm' : '')).join('')
+        : '<span class="muted favempty">none yet — set a colour, then +</span>'
+    }<button class="sw add" id="favAdd" title="Add the current colour to favourites">+</button></div>`;
+}
+
+// The palette menu: built-ins, then hers, then the two things you can do to them.
+function paletteMenuHtml() {
+  const all = allPalettes();
+  const rows = all.map(([n, c, id]) => `<button class="palitem${n === paletteName ? ' is-active' : ''}" data-pal="${esc(n)}">
+      <span class="paln">${esc(n)}${id ? '<em>mine</em>' : ''}</span>${strip(c)}
+      ${id ? `<i class="paldel" data-del="${esc(id)}" title="Delete this palette">✕</i>` : ''}
+    </button>`).join('');
+  return `<div class="palmenu-list">${rows}</div>
+    <div class="palmenu-foot">
+      <div class="palsave">
+        <input type="text" id="palName" placeholder="name this palette" maxlength="40" autocomplete="off">
+        <button class="sq small" id="palSave">Save favourites</button>
+      </div>
+      <p class="muted">Collect colours in favourites, then save them here as a palette of your own.</p>
+    </div>`;
+}
+
+// One document-level listener for the whole page: the Color tab is rebuilt on every selection
+// change, and a listener added per build would pile up. It closes whichever menu is current.
+let closePaletteMenu = null;
+document.addEventListener('click', () => { if (closePaletteMenu) closePaletteMenu(); });
+
+function wirePalette() {
+  // A menu left on <body> by the previous build would still answer to #palMenu and the
+  // new button would drive a detached element. Clear strays before looking anything up.
+  $$('body > .palmenu').forEach((m) => m.remove());
+  const btn = $('#palBtn'); const menu = $('#palMenu');
+  if (!btn || !menu) return;
+
+  const close = () => {
+    menu.hidden = true;
+    if (menu.parentNode === document.body) $('.palrow').appendChild(menu);
+  };
+  closePaletteMenu = close;
+  // Placed by hand because the menu is fixed and lives on <body>: below the button when
+  // there is room, flipped above it when there is not, and never off either edge.
+  const place = () => {
+    const r = btn.getBoundingClientRect();
+    menu.style.width = Math.max(244, r.width) + 'px';
+    menu.style.left = Math.round(Math.min(r.left, innerWidth - Math.max(244, r.width) - 8)) + 'px';
+    const h = menu.offsetHeight;
+    menu.style.top = (r.bottom + 2 + h > innerHeight - 8 && r.top - h - 2 > 8)
+      ? Math.round(r.top - h - 2) + 'px'
+      : Math.round(Math.min(r.bottom + 2, innerHeight - h - 8)) + 'px';
+  };
+  const open = () => {
+    menu.innerHTML = paletteMenuHtml();
+    document.body.appendChild(menu);
+    menu.hidden = false;
+    place();
+    $$('.palitem', menu).forEach((it) => it.addEventListener('click', (e) => {
+      // The delete cross sits inside the row — it must not also select the palette.
+      const del = e.target.closest('.paldel');
+      if (del) {
+        e.stopPropagation();
+        const gone = (S.colors.palettes || []).find((p) => p.id === del.dataset.del);
+        postColors({ palettes: (S.colors.palettes || []).filter((p) => p.id !== del.dataset.del) });
+        if (gone && gone.name === paletteName) paletteName = 'Basic';
+        say('Deleted palette "' + (gone ? gone.name : '') + '"');
+        attrSig = ''; buildAttr();
+        return;
+      }
+      paletteName = it.dataset.pal;
+      close(); attrSig = ''; buildAttr();
+    }));
+
+    // Save what is in favourites as a named palette. No prompt() — a modal dialog blocks
+    // the browser harnesses this project tests the UI with.
+    $('#palSave').addEventListener('click', () => {
+      const nm = $('#palName').value.trim();
+      const favs = favorites();
+      if (!favs.length) return say('Favourites are empty — add some colours first', true);
+      if (!nm) { $('#palName').focus(); return say('Give the palette a name', true); }
+      const list = (S.colors.palettes || []).filter((p) => p.name !== nm);
+      list.push({ id: 'pal' + Date.now().toString(36), name: nm, colors: [...favs] });
+      postColors({ palettes: list });
+      paletteName = nm;
+      say(`Saved "${nm}" — ${favs.length} colour${favs.length === 1 ? '' : 's'}`);
+      close(); attrSig = ''; buildAttr();
+    });
+    $('#palName').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#palSave').click(); });
+  };
+
+  btn.addEventListener('click', (e) => { e.stopPropagation(); menu.hidden ? open() : close(); });
+  menu.addEventListener('click', (e) => e.stopPropagation());
+  // Fixed to the viewport, so scrolling the pane would slide the button out from under it.
+  $('#attrPanels').addEventListener('scroll', close);
+
+  // Palette swatches apply the colour. Favourites either apply or remove, depending on •••.
+  $$('#palSwatches .sw').forEach((b) => b.addEventListener('click', () => applyColor(b.dataset.hex)));
+  $$('#favSwatches .sw:not(.add)').forEach((b) => b.addEventListener('click', () => {
+    if (!favRemoveMode) return applyColor(b.dataset.hex);
+    const i = favorites().indexOf(b.dataset.hex);
+    const next = favorites().slice();
+    if (i > -1) next.splice(i, 1);
+    postColors({ favorites: next });
+    attrSig = ''; buildAttr();
+  }));
+  $('#favAdd').addEventListener('click', () => {
+    const favs = favorites();
+    if (favs.includes(lastColor)) return say(lastColor + ' is already a favourite');
+    if (favs.length >= 64) return say('That is 64 favourites — remove one first', true);
+    postColors({ favorites: [...favs, lastColor] });
+    say('Added ' + lastColor + ' to favourites');
+    attrSig = ''; buildAttr();
+  });
+  $('#favMore').addEventListener('click', () => { favRemoveMode = !favRemoveMode; attrSig = ''; buildAttr(); });
+}
+
 function buildAttr() {
   if (!S) return;
   const roles = selectedRoles();
+  // A WLED's effect channels go to their own Effect tab — but only when the fixture that
+  // carries the role is the WLED: a Cameo's speed stays under Beam.
+  const sf = selectedFixtures();
+  const wledRole = (role) => WLED_FX_ROLES.includes(role) && sf.some((f) => f.profile === WLED_PROFILE)
+    && sf.filter((f) => profileOf(f).channels.includes(role)).every((f) => f.profile === WLED_PROFILE);
   // Route every role to a tab. Known ones go where TABS says; anything else is placed by
   // its server-published kind, so a new emitter lands in COLOR rather than in the junk
   // drawer, and only genuinely miscellaneous channels end up in OTHER.
@@ -1536,7 +2671,8 @@ function buildAttr() {
     // `speed` is generic — on a par it sets the strobe rate, on a head it can mean pan/tilt
     // speed. Put it with the strobe when there is one, so a dimmer/strobe/speed par keeps
     // its pair together; otherwise leave it in Other rather than misfiling it under Beam.
-    const name = role === 'speed' && roles.includes('strobe') ? 'Beam'
+    const name = wledRole(role) ? 'Effect'
+      : role === 'speed' && roles.includes('strobe') ? 'Beam'
       : known ? known[0]
       : kind === 'emitter' ? 'Color'
       : kind === 'level' ? 'Dimmer'
@@ -1544,7 +2680,9 @@ function buildAttr() {
     if (!byTab.has(name)) byTab.set(name, []);
     byTab.get(name).push(role);
   }
-  const tabs = [...TABS.map(([n]) => n), 'Other'].filter((n) => byTab.has(n)).map((n) => [n, byTab.get(n)]);
+  const order = TABS.map(([n]) => n);
+  order.splice(order.indexOf('Beam') + 1, 0, 'Effect');
+  const tabs = [...order, 'Other'].filter((n) => byTab.has(n)).map((n) => [n, byTab.get(n)]);
   const sig = attrTab + '|' + roles.join(',') + '|' + sel.size;
   if (sig === attrSig) return;
   attrSig = sig;
@@ -1555,6 +2693,7 @@ function buildAttr() {
 
   if (!tabs.length) {
     $('#attrTabs').innerHTML = '';
+    $('#autoWhiteWrap').hidden = true;
     $('#attrPanels').innerHTML = '<p class="muted">Select fixtures on the stage below, in the list, or with a group tab.</p>';
     return;
   }
@@ -1567,6 +2706,11 @@ function buildAttr() {
   }));
 
   const active = tabs.find(([n]) => n === attrTab)[1];
+  // Auto white sits in the header row, only on the Color tab; wired once.
+  const awWrap = $('#autoWhiteWrap'); const aw = $('#autoWhite');
+  awWrap.hidden = attrTab !== 'Color';
+  aw.checked = autoWhite;
+  if (!aw.dataset.wired) { aw.dataset.wired = '1'; aw.addEventListener('change', () => { autoWhite = aw.checked; }); }
   // Read each value from a fixture that actually HAS the role. With everything selected,
   // fixture one is a wash — so the pan/tilt pad recentred to 50/50 and the position faders
   // read 0 while the beams were really at 64/191. The editor was describing a position no
@@ -1577,17 +2721,23 @@ function buildAttr() {
   let html = '';
 
   if (attrTab === 'Color') {
-    html += `<div class="picker">
-      <div class="sqpick" id="sqpick"><div class="dot" style="left:50%;top:0"></div></div>
-      <div class="hues">${HUES.map((h) => `<button data-hex="${h}" style="background:${h}"></button>`).join('')}</div>
-      <label class="pickfoot"><input type="checkbox" id="autoWhite"${autoWhite ? ' checked' : ''}> Auto white
-        <span class="muted">move shared colour onto the W channel</span></label>
+    // Picker and palette share ONE column, with the faders beside them (the studio desk's
+    // layout). The palette's Basic row stands where the quick-hue strip used to be; Auto white,
+    // which the studio desk dropped but this desk keeps, lives in the attribute header (it
+    // cost the column a row, and the Color tab is budgeted to fit without scrolling).
+    html += `<div class="colorcol">
+      <div class="picker">
+        <div class="sqpick" id="sqpick"><div class="dot" style="left:50%;top:0"></div></div>
+      </div>
+      <div class="palettes">${paletteBlock()}</div>
     </div>`;
   }
   if (attrTab === 'Position') {
     html += `<div class="xypad" id="xypad"><div class="dot" style="left:50%;top:50%"></div></div>`;
   }
-  html += `<div class="faders">${active.map((r) => {
+  if (attrTab === 'Effect') html += wledFxBlock();
+  // On the Effect tab the effect (aux1) and the switches (aux4) are the buttons above, not faders.
+  html += `<div class="faders">${active.filter((r) => attrTab !== 'Effect' || (r !== 'aux1' && r !== 'aux4')).map((r) => {
     // the holder is the fixture the value is READ from, so its profile is the one whose
     // channel names apply — a laser's "Size X" must not be labelled by the wash next to it
     const h = holderOf(r);
@@ -1632,6 +2782,19 @@ function buildAttr() {
     $$('.quick button', el).forEach((b) => b.addEventListener('click', () => {
       input.value = b.dataset.set; setRole(role, +b.dataset.set); syncAttr(true);
     }));
+
+    // Drag anywhere on the tile — the name, the chip, the number — to change the value.
+    // The slider and the typed box still work; scrub() ignores presses on an input or a button.
+    scrub(el, {
+      get: () => +input.value,
+      set: (v) => { input.value = v; setRole(role, v); syncAttr(true); },
+    });
+    // Double-click the % to type a percent. dblEdit puts its field BESIDE the readout,
+    // because syncAttr repaints the readout's text at poll rate.
+    dblEdit(el.querySelector('.fv'),
+      () => +(+input.value / 255 * 100).toFixed(1),
+      (p) => { const v = pctToDmx(p); input.value = v; setRole(role, v); syncAttr(true); },
+      { min: 0, max: 100, step: 0.1, fmt: (p) => p.toFixed(1) + '%' });
   });
 
   const sq = $('#sqpick');
@@ -1651,9 +2814,9 @@ function buildAttr() {
     sq.addEventListener('pointerdown', (e) => { down = true; sq.setPointerCapture(e.pointerId); pick(e); });
     sq.addEventListener('pointermove', (e) => down && pick(e));
     sq.addEventListener('pointerup', () => { down = false; });
-    $$('.hues button').forEach((b) => b.addEventListener('click', () => applyColor(b.dataset.hex)));
-    $('#autoWhite').addEventListener('change', (e) => { autoWhite = e.target.checked; });
+    wirePalette();
   }
+  if (attrTab === 'Effect') wireWledFx();
 
   const pad = $('#xypad');
   if (pad) {
@@ -1701,6 +2864,7 @@ function syncAttr(force) {
       el.querySelector('.chip').style.background = base;
     }
   }
+  paintWledFx();   // the running WLED effect stays lit as polls and other devices change it
   const pad = $('#xypad');
   if (pad) {
     const mover = fixtures.find((f) => profileOf(f).channels.includes('pan')) || first;
@@ -1856,6 +3020,14 @@ function buildFaders() {
       num.addEventListener('change', typed);
       num.addEventListener('keydown', (e) => { if (e.key === 'Enter') { typed(); num.blur(); } });
       el.querySelector('.mf-rel').addEventListener('click', () => { queueRaw(fUni, ch, null); syncFaders(); });
+      scrub(el, {
+        get: () => +input.value,
+        set: (v) => { input.value = v; queueRaw(fUni, ch, preMaster(v)); syncFaders(); },
+        // No wheel here: this bank is 512 cells you scroll through, and the pointer is
+        // always over one of them. Taking the wheel would trade scrolling the page for
+        // moving a live channel by accident.
+        wheel: false,
+      });
       return { el, ch, input, num, wireEl, shown: -1, shownWire: -1, held: false };
     });
   }
@@ -1887,7 +3059,7 @@ function syncFaders() {
   }
   const total = Object.keys(S.raw).filter((k) => k.startsWith(fUni + ':')).length;
   $('#fOverCount').textContent = total
-    ? `${total} channel${total === 1 ? '' : 's'} held`
+    ? `${total} channel${total === 1 ? '' : 's'} held${S.master < 255 ? ` · master ${Math.round(S.master / 255 * 100)}% scales them: the small number under a fader is what leaves` : ''}`
     : 'nothing held — every fader is following the fixtures';
   if (document.activeElement !== $('#fMaster')) $('#fMaster').value = S.master;
   $('#fMasterOut').textContent = Math.round(S.master / 255 * 100) + '%';
@@ -1907,9 +3079,71 @@ function syncLimitPanel() {
     $('#panMin').value = l.panMin; $('#panMax').value = l.panMax;
     $('#tiltMin').value = l.tiltMin; $('#tiltMax').value = l.tiltMax;
     $('#invPan').checked = !!l.invertPan; $('#invTilt').checked = !!l.invertTilt; $('#swapPT').checked = !!l.swapPT;
+    $('#panTrim').value = +l.panTrim || 0; $('#tiltTrim').value = +l.tiltTrim || 0;
   }
+  paintTrimStep();
   drawMoveBoxes();
 }
+
+// TRIM STEP — how far one arrow press moves a trim: 1, 0.1 or 0.01 of a DMX step, one choice for
+// the Setup panel and the Aim page, kept on this device. A fraction only reaches a light whose
+// pan/tilt has a fine channel (S.fineNames, published from roles.js, the list the renderer uses);
+// a light without one stays in whole steps, and the server rounds its trim the same way.
+const TRIM_STEPS = ['1', '0.1', '0.01'];
+// A browser that blocks site data throws on localStorage: the step then lives in memory only.
+let trimStep = '0.1';
+try { const t = localStorage.getItem('trimStep'); if (TRIM_STEPS.includes(t)) trimStep = t; } catch (e) { /* site data blocked */ }
+const hasFine = (f, axis) => {
+  const names = (S && S.fineNames && S.fineNames[axis]) || [];
+  return !!f && profileOf(f).channels.some((c) => names.includes(c));
+};
+const trimStepFor = (f, axis) => (hasFine(f, axis) ? +trimStep : 1);
+const roundTrim = (v, step) => {
+  const n = clamp(+v || 0, -255, 255);
+  return step >= 1 ? Math.round(n) : Math.round(n * 100) / 100;
+};
+function paintTrimStep() {
+  for (const b of $$('.trimstep button')) b.classList.toggle('on', b.dataset.step === trimStep);
+  const f = selectedFixtures()[0];
+  $('#panTrim').step = trimStepFor(f, 'pan');
+  $('#tiltTrim').step = trimStepFor(f, 'tilt');
+  for (const card of $$('#aimBank .aimcard')) {
+    const cf = fxById(card.dataset.id);
+    for (const [key, axis] of [['panTrim', 'pan'], ['tiltTrim', 'tilt']]) {
+      const s = trimStepFor(cf, axis);
+      for (const el of $$(`[data-k="${key}"]`, card)) el.step = s;
+    }
+  }
+}
+for (const b of $$('.trimstep button')) {
+  b.addEventListener('click', () => {
+    trimStep = b.dataset.step;
+    try { localStorage.setItem('trimStep', trimStep); } catch (e) { /* site data blocked */ }
+    paintTrimStep();
+  });
+}
+
+// TEST MOVE — one press swings these lights a little toward a higher pan or tilt and back
+// (desk testmove.js), on the desk side, so it turns each head exactly the way the fader would.
+// A head that turns the other way from its neighbours wants Invert; one that moves on the
+// other axis wants Swap. Live only: nothing is saved, and the swing ends by itself.
+const TEST_MOVE_S = 4;
+async function testMove(ids, axis) {
+  if (!ids.length) return say('select a light to move', true);
+  const r = await post('api/fixtures/testmove', { ids, axis, seconds: TEST_MOVE_S });
+  if (!r || r.error) return say((r && r.error) || 'the desk did not answer', true);
+  if (!r.moving.length) return say(`none of these lights has ${axis}`, true);
+  S.status.testMoving = { ...(S.status.testMoving || {}), ...Object.fromEntries(r.moving.map((id) => [id, axis])) };
+  paintTestMove();
+  const n = r.moving.length;
+  say(`${n} light${n === 1 ? '' : 's'} swinging ${axis} and back for ${TEST_MOVE_S} s. Turns the other way from the rest: Invert. Moves on the other axis: Swap.`);
+}
+function paintTestMove() {
+  const moving = (S && S.status && S.status.testMoving) || {};
+  for (const b of $$('.testmove button')) b.classList.toggle('on', [...sel].some((id) => moving[id] === b.dataset.axis));
+  for (const card of $$('#aimBank .aimcard')) card.classList.toggle('swinging', !!moving[card.dataset.id]);
+}
+for (const b of $$('.testmove button')) b.addEventListener('click', () => testMove([...sel], b.dataset.axis));
 
 function drawDimSlider() {
   const pct = (v) => (v / 255) * 100;
@@ -1941,11 +3175,26 @@ function wireLimits() {
   const track = $('#dimTrack');
   track.style.touchAction = 'none';   // dragging the limit handles must not scroll the pane
   let dragging = null;
-  const grab = (which) => (e) => { dragging = which; e.preventDefault(); track.setPointerCapture(e.pointerId); };
+  // Two handles on the same spot (a light limited to one level: top = bottom = 0% on her
+  // Cameos, 2026-11-27) were stuck: only the handle drawn on top could be pressed, and it
+  // could not pass the other. Now, when they overlap, the first movement decides which one
+  // moves — up takes the top limit, down the bottom one — so a drag always opens the range.
+  const grab = (which) => (e) => {
+    e.preventDefault();
+    track.setPointerCapture(e.pointerId);
+    const h = track.getBoundingClientRect().height || 1;
+    const overlap = Math.abs(dimLimits.max - dimLimits.min) / 255 * h < 12;   // a handle is 12 px tall
+    dragging = overlap ? { pick: true, y: e.clientY } : which;
+  };
   $('#dimMaxH').addEventListener('pointerdown', grab('max'));
   $('#dimMinH').addEventListener('pointerdown', grab('min'));
   track.addEventListener('pointermove', (e) => {
     if (!dragging) return;
+    if (dragging.pick) {
+      const dy = e.clientY - dragging.y;
+      if (Math.abs(dy) < 3) return;   // still a press
+      dragging = dy < 0 ? 'max' : 'min';
+    }
     const r = track.getBoundingClientRect();
     const v = Math.round(clamp(1 - (e.clientY - r.top) / r.height, 0, 1) * 255);
     if (dragging === 'max') dimLimits.max = Math.max(v, dimLimits.min);
@@ -1956,13 +3205,109 @@ function wireLimits() {
   const stop = () => { dragging = null; };
   track.addEventListener('pointerup', stop);
   track.addEventListener('pointercancel', stop);
+  const setLimit = (which) => (v) => {
+    if (which === 'max') dimLimits.max = Math.max(v, dimLimits.min); else dimLimits.min = Math.min(v, dimLimits.max);
+    drawDimSlider();
+    sendLimits({ dimMin: dimLimits.min, dimMax: dimLimits.max });
+  };
+  const pctOpts = { min: 0, max: 100, step: 0.1, fmt: (p) => (+p).toFixed(1) + '%' };
+  const pct1 = (v) => +(v / 255 * 100).toFixed(1);
+  dblEdit($('#dimMaxVal'), () => pct1(dimLimits.max), (p) => setLimit('max')(pctToDmx(p)), pctOpts);
+  dblEdit($('#dimMinVal'), () => pct1(dimLimits.min), (p) => setLimit('min')(pctToDmx(p)), pctOpts);
 
   ['panMin', 'panMax', 'tiltMin', 'tiltMax'].forEach((k) => $('#' + k).addEventListener('input', () => {
     drawMoveBoxes(); sendLimits({ [k]: +$('#' + k).value });
   }));
   [['invPan', 'invertPan'], ['invTilt', 'invertTilt'], ['swapPT', 'swapPT']].forEach(([el, key]) =>
     $('#' + el).addEventListener('change', () => sendLimits({ [key]: $('#' + el).checked })));
+  // Home trim: -255..255 (the server clamps the same way), to 0.01 on an axis with a fine
+  // channel and whole steps on one without (trimStepFor).
+  ['panTrim', 'tiltTrim'].forEach((k) => $('#' + k).addEventListener('change', () => {
+    const v = roundTrim($('#' + k).value, trimStepFor(selectedFixtures()[0], k === 'panTrim' ? 'pan' : 'tilt'));
+    $('#' + k).value = v; sendLimits({ [k]: v });
+  }));
 }
+
+/* =============== aim page =============== */
+
+// Pan/tilt home trim per moving light (limits.panTrim / tiltTrim, DMX steps: to 0.01 where the
+// axis has a fine channel, whole steps where not — the Step chips). The fader range is
+// -128..128; the route and the engine accept -255..255, so a larger trim set on the Setup page
+// still shows in the number box (the fader pins at its end).
+let aimSig = '';
+const aimTimers = new Map();   // `${id}:${key}` -> { last, t, pending }
+const aimLights = () => S.fixtures
+  .filter((f) => profileOf(f).channels.some((c) => c === 'pan' || c === 'tilt'))
+  .sort((a, b) => a.universe - b.universe || a.address - b.address);
+// Live at ~20/s: the first move goes at once, then at most one per 50 ms, and the last value always goes.
+function aimSend(f, key, v) {
+  const k = `${f.id}:${key}`;
+  const st = aimTimers.get(k) || { last: 0, t: 0, pending: null };
+  aimTimers.set(k, st);
+  f.limits = f.limits || {};
+  f.limits[key] = v;
+  const fire = (val) => { st.last = Date.now(); st.pending = null; post('api/fixtures/limits', { ids: [f.id], limits: { [key]: val } }); };
+  const wait = 50 - (Date.now() - st.last);
+  if (wait <= 0 && !st.t) { fire(v); return; }
+  st.pending = v;
+  if (!st.t) st.t = setTimeout(() => { st.t = 0; if (st.pending !== null) fire(st.pending); }, Math.max(wait, 0));
+}
+function renderAim() {
+  const wrap = $('#aimBank');
+  const lights = aimLights();
+  const sig = lights.map((f) => `${f.id}|${f.name}|${f.universe}|${f.address}`).join(';');
+  if (sig !== aimSig) {
+    aimSig = sig;
+    const byUni = new Map();
+    for (const f of lights) { if (!byUni.has(f.universe)) byUni.set(f.universe, []); byUni.get(f.universe).push(f); }
+    // The step attribute is set per light by paintTrimStep: the chosen step where the axis has a fine channel, 1 where not.
+    const fad = (key, label) => `<div><label>${label}</label><div class="vwrap"><input type="range" data-k="${key}" min="-128" max="128" step="1" value="0" aria-label="${label} trim"></div><input class="aimnum" data-k="${key}" type="number" min="-255" max="255" step="1" value="0" aria-label="${label} trim value"></div>`;
+    const moveBtn = (axis) => `<button type="button" class="sq aimmove" data-axis="${axis}" title="Swing every light in this row a little toward a higher ${axis} and back, for ${TEST_MOVE_S} seconds, to see which way each one turns">Move ${axis}</button>`;
+    wrap.innerHTML = lights.length
+      ? [...byUni].map(([u, fs]) => `<section class="aimuni"><div class="aimhead"><h3>Universe ${u + 1} · ${fs.length} light${fs.length === 1 ? '' : 's'}</h3>${fs.some((f) => profileOf(f).channels.includes('pan')) ? moveBtn('pan') : ''}${fs.some((f) => profileOf(f).channels.includes('tilt')) ? moveBtn('tilt') : ''}</div><div class="aimrow">${fs.map((f) => `<div class="aimcard" data-id="${esc(f.id)}"><div class="aimname" title="${esc(f.name)}">${esc(f.name)}</div><div class="aimaddr">${String(f.address).padStart(3, '0')}</div><div class="aimpair">${fad('tiltTrim', 'Tilt')}${fad('panTrim', 'Pan')}</div><button class="aimzero" title="Reset this light's pan and tilt trim to 0">0</button></div>`).join('')}</div></section>`).join('')
+      : '<p class="muted">No moving lights are patched — a light shows here when its profile has a pan or tilt channel.</p>';
+    $$('.aimuni', wrap).forEach((section) => {
+      $$('.aimmove', section).forEach((b) => b.addEventListener('click', () =>
+        testMove($$('.aimcard', section).map((c) => c.dataset.id), b.dataset.axis)));
+    });
+    $$('.aimcard', wrap).forEach((card) => {
+      const set = (key, v, from) => {
+        v = roundTrim(v, trimStepFor(fxById(card.dataset.id), key === 'panTrim' ? 'pan' : 'tilt'));
+        if (from !== 'range') $(`input[type=range][data-k="${key}"]`, card).value = v;
+        if (from !== 'num') $(`.aimnum[data-k="${key}"]`, card).value = v;
+        const f = fxById(card.dataset.id);
+        if (f) aimSend(f, key, v);
+        paintAimCard(card);
+      };
+      $$('input[type=range]', card).forEach((r) => r.addEventListener('input', () => set(r.dataset.k, r.value, 'range')));
+      $$('.aimnum', card).forEach((n) => n.addEventListener('change', () => set(n.dataset.k, n.value, 'num')));
+      $('.aimzero', card).addEventListener('click', () => { set('panTrim', 0); set('tiltTrim', 0); });
+    });
+    paintTrimStep();
+  }
+  paintTestMove();
+  // Follow the desk, except a control being used right now.
+  const live = document.activeElement;
+  for (const card of $$('.aimcard', wrap)) {
+    const f = fxById(card.dataset.id);
+    if (!f) continue;
+    for (const key of ['panTrim', 'tiltTrim']) {
+      const st = aimTimers.get(`${f.id}:${key}`);
+      if (st && (st.t || Date.now() - st.last < 600)) continue;
+      const v = +(f.limits && f.limits[key]) || 0;
+      const r = $(`input[type=range][data-k="${key}"]`, card), n = $(`.aimnum[data-k="${key}"]`, card);
+      if (live !== r && +r.value !== clamp(v, -128, 128)) r.value = v;
+      if (live !== n && +n.value !== v) n.value = v;
+    }
+    paintAimCard(card);
+  }
+}
+function paintAimCard(card) {
+  card.classList.toggle('moved', $$('.aimnum', card).some((n) => +n.value !== 0));
+}
+$('#aimResetAll').addEventListener('click', () => {
+  $$('#aimBank .aimzero').forEach((b) => b.click());
+});
 
 /* =============== scenes =============== */
 
@@ -1980,28 +3325,72 @@ function sceneHealth(sc) {
   return { live, missing, dead: live === 0 && missing > 0 };
 }
 
-// The scene list the eye is actually looking at: the bank filter applied. One state,
+// The scene list the eye is actually looking at: the text filter applied. One state,
 // shared by the Control bank, the Touch grid, the 1-9 digit row and Go/next/prev — a
 // digit must fire the Nth VISIBLE row, not the Nth row of a list that is not on screen.
-function visibleScenes() {
+function textFilteredScenes() {
   const q = sceneFilter.trim().toLowerCase();
-  let list = S.scenes;
-  // Kind toggle: hide statics or animations wholesale. Unmarked scenes (the operator's
-  // own saves) only show on All — a "just animations" view full of hand saves isn't one.
-  if (sceneKind === 'anim') list = list.filter((sc) => sc.name.includes('›'));
-  else if (sceneKind === 'static') list = list.filter((sc) => sc.name.includes('·'));
-  return q ? list.filter((sc) => sc.name.toLowerCase().includes(q)) : list;
+  return q ? S.scenes.filter((sc) => sc.name.toLowerCase().includes(q)) : S.scenes;
 }
 
-// Group headers, read straight off the naming convention — "Laser …" prefix, "›" marks
-// an animation, "·" a static look, and the unmarked hero scenes lead the list. No new
-// state: a header row is emitted whenever the group changes while iterating, so a
-// group the filter has emptied never shows its header. Shared by the bank and the
-// Touch grid, so the two views name the sections the same way.
-const sceneGroupOf = (name) => (name.startsWith('Laser') ? 'Laser'
-  : name.includes('›') ? 'Animations'
-  : name.includes('·') ? 'Static looks'
-  : 'Favorites');
+// The text filter only. The Control bank shows one container at a time behind its own
+// tabs; the Touch tab row narrows the Touch grid alone (see buildTouch) and deliberately
+// does not reach the digit row or Go/next/prev.
+function visibleScenes() { return textFilteredScenes(); }
+
+// Counts come from the TEXT-filtered list, not the whole container: typing in the filter
+// should show how many matches each container holds, so an empty one reads as empty
+// rather than as a tab that does nothing when you press it.
+function touchBankCount(b) {
+  const q = sceneFilter.trim().toLowerCase();
+  return b.sceneIds.filter((id) => {
+    const sc = S.scenes.find((s) => s.id === id);
+    return sc && (!q || sc.name.toLowerCase().includes(q));
+  }).length;
+}
+
+// The container the Touch grid is showing. Same resolution as currentContainer(),
+// virtual Unfiled included, but against touchBank — and it never writes bankView, so
+// the phone cannot move the desk. A stale id (container deleted elsewhere) falls back
+// to the first container rather than showing an empty grid with no explanation.
+function touchContainer() {
+  if (touchBank === UNFILED) {
+    const ids = unfiledIds();
+    if (ids.length) return { id: UNFILED, name: 'Unfiled', color: '#878d92', sceneIds: ids, virtual: true };
+  } else if (touchBank && bankById(touchBank)) return bankById(touchBank);
+  if (banks()[0]) return banks()[0];
+  const ids = unfiledIds();
+  if (ids.length) return { id: UNFILED, name: 'Unfiled', color: '#878d92', sceneIds: ids, virtual: true };
+  return null;
+}
+
+// One tab per container, in her own order, carrying her colour; Unfiled only while
+// something is unfiled, so nothing can vanish and there is nothing to manage when there is
+// nothing to file. No "All" tab and no "+": containers are made on Control.
+function bankTabsHtml() {
+  const cur = touchContainer();
+  const open = cur ? cur.id : null;
+  const tabs = banks().map((b) =>
+    `<button class="btab${open === b.id ? ' is-active' : ''}" data-tab="${esc(b.id)}" style="--bc:${esc(b.color)}">${esc(b.name)}<i>${touchBankCount(b)}</i></button>`).join('');
+  const un = unfiledIds().length;
+  return tabs + (un
+    ? `<button class="btab unfiled${open === UNFILED ? ' is-active' : ''}" data-tab="${UNFILED}" style="--bc: var(--muted)">Unfiled<i>${un}</i></button>`
+    : '');
+}
+
+function setBankTab(t) {
+  if (touchBank === t) return;
+  touchBank = t;
+  try { localStorage.setItem('touchBank', t); } catch (e) {}
+  delete $('#touchGrid').dataset.sig;
+  buildTouch();
+}
+
+function paintBankTabs() {
+  const html = bankTabsHtml();
+  const el = $('#tBankTabs');
+  if (el.dataset.sig !== html) { el.dataset.sig = html; el.innerHTML = html; }
+}
 
 // Recall that reports failure. A recall whose POST died used to look exactly like a
 // recall that worked — same round-trip honesty rule as the blackout button.
@@ -2027,59 +3416,387 @@ function sceneStrip(sc, n = 14) {
   }).join('') || '<i style="background:#444"></i>';
 }
 
+// ---- The laser look each scene puts live (2026-10-31, the scene link: serverXR/src/laser/sceneLink.js). Read from the
+// laser desk (GET laser/desk/api/follows) every 5 s while it answers, backing off to 60 s when it does not; shown small
+// on each scene. Nothing shows while the laser desk's "Follow light scenes" is off.
+let LASER_LINKS = { on: false, links: {} };
+let laserLinksWait = 5000;
+const laserLinksUrl = () => location.pathname.replace(/\/light(\/.*)?$/, '/') + 'laser/desk/api/follows';
+async function pollLaserLinks() {
+  try {
+    const r = await fetch(laserLinksUrl(), { cache: 'no-store' });
+    if (!r.ok) throw new Error(String(r.status));
+    const j = await r.json();
+    LASER_LINKS = j && j.on && j.links && typeof j.links === 'object' ? { on: true, links: j.links } : { on: false, links: {} };
+    laserLinksWait = 5000;
+  } catch (e) {
+    LASER_LINKS = { on: false, links: {} };
+    laserLinksWait = Math.min(60000, laserLinksWait * 2);
+  }
+  setTimeout(pollLaserLinks, laserLinksWait);
+}
+const laserLinkOf = (sc) => { const l = LASER_LINKS.on ? LASER_LINKS.links[sc.id] : null; return l ? String(l.name || l.look || '') : ''; };
+const laserLinksSig = () => (LASER_LINKS.on ? Object.entries(LASER_LINKS.links).map(([k, v]) => k + '=' + (v && v.name)).join(',') : 'off');
+const laserNoteOf = (sc) => { const n = laserLinkOf(sc); return n ? ` · <span class="lasernote" title="laser: ${esc(n)}">laser: ${esc(n)}</span>` : ''; };
+const laserTnoteOf = (sc) => { const n = laserLinkOf(sc); return n ? `<i class="tnote tlaser" title="laser: ${esc(n)}">laser: ${esc(n)}</i>` : ''; };
+pollLaserLinks();
+
+/* =============== scene containers (CONTROL) =============== */
+
+// Coloured containers she fills by hand (ported from the studio desk, Daslight-style), one
+// tab each across the top of the bank area, tiles in a grid inside. Containers only: every
+// scene shows inside one, and scenes that belong to no container appear under an automatic
+// "Unfiled" tab, which exists only while there are such scenes — so nothing can vanish, and
+// there is nothing to manage when there is nothing unfiled. Server-side these are
+// `state.banks` (the wire name stays): replace-whole via POST api/banks, like sets. Which
+// tab is open is a browser preference (bankView; the Touch page keeps its own, touchBank).
+function banks() { return (S && S.banks) || []; }
+function bankById(id) { return banks().find((b) => b.id === id); }
+function bankColors() { return (S && S.bankColors) || ['#f5c518', '#f0902f', '#f04ab0', '#a05fd6', '#2f9fe0', '#35d2dd', '#2fd93a', '#e0524a']; }
+
+function unfiledIds() {
+  const filed = new Set();
+  for (const b of banks()) for (const id of b.sceneIds) filed.add(id);
+  return S.scenes.filter((s) => !filed.has(s.id)).map((s) => s.id);
+}
+// The container the bank area is showing: a real one, the virtual Unfiled, or null.
+function currentContainer() {
+  if (bankView === UNFILED) {
+    const ids = unfiledIds();
+    if (ids.length) return { id: UNFILED, name: 'Unfiled', color: '#878d92', sceneIds: ids, virtual: true };
+    bankView = banks()[0] ? banks()[0].id : null;
+  }
+  if (bankView && bankById(bankView)) return bankById(bankView);
+  // stale or never set: first container, else Unfiled if there is anything unfiled
+  if (banks()[0]) { bankView = banks()[0].id; return banks()[0]; }
+  const ids = unfiledIds();
+  if (ids.length) { bankView = UNFILED; return { id: UNFILED, name: 'Unfiled', color: '#878d92', sceneIds: ids, virtual: true }; }
+  bankView = null;
+  return null;
+}
+
+function postBanks(list) {
+  S.banks = list;
+  touchedAt = Date.now();   // pullState keeps S.banks while this is in flight — see the busy guard
+  banksPostedAt = Date.now();
+  return post('api/banks', { banks: list }).then((r) => { if (r && r.error) say('containers not saved — ' + r.error, true); });
+}
+
+function setBankView(v) {
+  bankView = v;
+  try { if (v) localStorage.setItem('bankView', v); else localStorage.removeItem('bankView'); } catch (e) {}
+  delete $('#bankList').dataset.sig;
+  buildBank();
+}
+
+function addBank() {
+  const list = banks().slice();
+  const n = list.length + 1;
+  const b = { id: 'bank' + Date.now().toString(36), name: 'Container ' + n, color: bankColors()[(n - 1) % bankColors().length], sceneIds: [] };
+  list.push(b);
+  return postBanks(list).then(() => { setBankView(b.id); return b; });
+}
+
+// Scenes into a container: from a drop on its tab, or from a container's own + (which saves
+// the look first). Order is arrival order; duplicates are ignored, so dropping the same
+// scene twice cannot double it.
+function addToBank(bankId, ids) {
+  const b = bankById(bankId);
+  if (!b) return;
+  const have = new Set(b.sceneIds);
+  const fresh = ids.filter((id) => !have.has(id) && S.scenes.some((s) => s.id === id));
+  if (!fresh.length) return say(`Already in ${b.name}`);
+  b.sceneIds = [...b.sceneIds, ...fresh];
+  postBanks(banks().slice()).then(() => { delete $('#bankList').dataset.sig; buildBank(); });
+  say(`${fresh.length} scene${fresh.length === 1 ? '' : 's'} into ${b.name}`);
+}
+
+// The tab row. Rebuilt only when its content changes (names, colours, counts, which is
+// open), never on every poll — a drag-over highlight must not be wiped mid-drag.
+function ctlTabsHtml() {
+  const cur = currentContainer();
+  const open = cur ? cur.id : null;
+  const rest = banks().map((b) => `<button class="btab${open === b.id ? ' is-active' : ''}" data-bank="${esc(b.id)}" style="--bc:${esc(b.color)}" title="${esc(b.name)} — drop scenes here">${esc(b.name)}<i>${b.sceneIds.filter((id) => S.scenes.some((s) => s.id === id)).length}</i></button>`).join('');
+  const un = unfiledIds().length;
+  const unfiled = un ? `<button class="btab unfiled${open === UNFILED ? ' is-active' : ''}" data-bank="${UNFILED}" style="--bc: var(--muted)" title="Scenes that are in no container — drag them onto a container">Unfiled<i>${un}</i></button>` : '';
+  return rest + unfiled + `<button class="btab add" data-bank="+" title="New container">+</button>`;
+}
+
+function paintCtlTabs() {
+  const el = $('#bankTabs');
+  if (el.querySelector('.tabrename')) return;   // a name is being typed in a tab: hands off
+  const html = ctlTabsHtml();
+  if (el.dataset.sig !== html) { el.dataset.sig = html; el.innerHTML = html; }
+}
+
+// What a scene says about itself, for the tile's tooltip: the things the old scene detail
+// pane showed (fade, how many fixtures, what is stored for fixtures no longer patched, the
+// manual channels it pins on recall), so nothing about a scene became unreachable.
+function sceneTip(sc) {
+  const h = sceneHealth(sc);
+  const pins = Object.keys(sc.raw || {}).length;
+  return `${sc.name} — fade ${(sc.fadeMs / 1000).toFixed(1)}s · ${h.live} fixture${h.live === 1 ? '' : 's'}`
+    + (h.dead ? ' · none of its fixtures are patched any more, so firing it does nothing' : h.missing ? ` · ${h.missing} stored for fixtures no longer patched` : '')
+    + (pins ? ` · pins ${pins} manual channel${pins === 1 ? '' : 's'} on recall` : '');
+}
+
+// The tile grid of one container. Tiles keep the .bankrow shape so the click, long-press,
+// context menu and shift/ctrl selection wiring for rows all work on them unchanged.
+function bankTilesHtml(b, keyOf) {
+  const q = sceneFilter.trim().toLowerCase();
+  const scenes = b.sceneIds.map((id) => S.scenes.find((s) => s.id === id)).filter(Boolean)
+    .filter((sc) => !q || sc.name.toLowerCase().includes(q));
+  const tiles = scenes.map((sc) => {
+    const h = sceneHealth(sc);
+    // Sentence case, like everything else on the desk — these were block capitals.
+    const kind = sc.name.includes('›') ? 'Animation' : sc.name.includes('·') ? 'Static' : sc.name.startsWith('Laser') ? 'Laser' : 'Scene';
+    const hk = keyOf[sc.name];
+    return `<div class="bankrow tile${h.dead ? ' dead' : ''}" data-id="${sc.id}" draggable="true" style="--bc:${esc(b.color)}" title="${esc(sceneTip(sc))}">
+      <div class="txt"><span class="nm">${esc(sc.name)}</span><span class="sub">${kind}${h.dead ? ' · nothing patched' : h.missing ? ` · ${h.missing} missing` : ''}${laserNoteOf(sc)}</span></div>
+      ${hk ? `<i class="hk" title="press ${esc(hotkeyLabel(hk))} to fire this scene">${esc(hotkeyLabel(hk))}</i>` : ''}
+      <div class="bar"></div></div>`;
+  }).join('');
+  const head = b.virtual
+    ? `<div class="bankhead-row" style="--bc:${esc(b.color)}">
+        <span class="nm">${esc(b.name)}</span><span class="cnt">${scenes.length}</span>
+        <button class="sq small bankchase" data-chasebank="${esc(b.id)}" title="Put these scenes (or the ones you selected) in the chase and start it">▶ Chase</button>
+        <span class="muted">drag these onto a container tab to file them</span>
+      </div>`
+    : `<div class="bankhead-row" style="--bc:${esc(b.color)}">
+        <span class="swatch" data-recolor="${esc(b.id)}" title="Change colour"></span>
+        <span class="nm" data-rename="${esc(b.id)}" title="Double-click to rename">${esc(b.name)}</span>
+        <span class="cnt">${scenes.length}</span>
+        <button class="sq small bankchase" data-chasebank="${esc(b.id)}" title="Put these scenes (or the ones you selected) in the chase and start it${b.holdMs != null ? ` — hold ${b.holdMs / 1000}s, fade ${(b.fadeMs || 0) / 1000}s` : ''}">▶ Chase</button>
+        <button class="sq small accent coladd" data-bank="${esc(b.id)}" title="Save the current look as a new scene here">+</button>
+        <button class="sq small bankdel" data-delbank="${esc(b.id)}" title="Delete this container — its scenes move to Unfiled">✕ Delete container</button>
+      </div>`;
+  return head + `<div class="tiles" data-bank="${esc(b.id)}">${tiles || `<p class="muted colempty">${q ? `no match for "${esc(q)}"` : 'Empty — press + to save the current look here, or drag scenes onto this tab'}</p>`}</div>`;
+}
+
+// Nothing to show at all: no containers, nothing unfiled.
+function bankEmptyHtml() {
+  return `<div class="bankhead-row" style="--bc: var(--muted)"><span class="nm">No containers yet</span></div>
+    <div class="tiles"><p class="muted colempty">${S.scenes.length ? '' : 'No scenes yet — set a look and press Save scene, or '}press the + tab to make a container.</p></div>`;
+}
+
+// A tile that opens with its name in edit, straight after "+" made it — like Daslight's
+// "New Scene" with the text selected. Enter commits, Esc keeps the default, blur commits.
+function startTileRename(id) {
+  const tile = $(`#bankList .bankrow[data-id="${id}"]`);
+  const sc = S.scenes.find((s) => s.id === id);
+  if (!tile || !sc) return;
+  const nm = tile.querySelector('.nm');
+  const input = document.createElement('input');
+  input.type = 'text'; input.value = sc.name; input.maxLength = 40; input.className = 'tilerename';
+  nm.replaceWith(input);
+  input.focus({ preventScroll: true }); input.select();
+  let done = false;
+  const finish = (commit) => {
+    if (done) return; done = true;
+    const v = input.value.trim();
+    input.replaceWith(nm);   // put the name back before the rebuild, or its guard waits forever
+    const cur = S.scenes.find((s) => s.id === id) || sc;
+    if (commit && v && v !== cur.name) {
+      const oldName = cur.name;
+      cur.name = v; nm.textContent = v;   // optimistic; the poll confirms
+      post('api/scenes/update', { id, name: v }).then((r) => {
+        if (r && r.error) say('rename did not reach the desk — ' + r.error, true);
+        else { const k = hotkeyOf(oldName); if (k) { sceneHotkeys[k] = v; saveHotkeys(); } }   // a key follows its scene through a rename
+        pullState();
+      });
+    }
+    delete $('#bankList').dataset.sig; buildBank();
+  };
+  input.addEventListener('keydown', (ev) => {
+    ev.stopPropagation();   // the desk's hotkeys must not fire while a name is typed
+    if (ev.key === 'Enter') finish(true); else if (ev.key === 'Escape') finish(false);
+  });
+  input.addEventListener('blur', () => finish(true));
+  // a click inside the field must not recall the scene or start a drag
+  input.addEventListener('click', (ev) => ev.stopPropagation());
+  input.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+  tile.draggable = false;
+}
+
+// Drag a scene tile onto a container tab. HTML5 drag, not pointer events: the rows
+// already own pointerdown for the long-press key binding, and a native drag image is
+// what makes "you are carrying a scene" visible. Multi-select travels together.
+function wireBankDrag() {
+  const list = $('#bankList');
+  list.addEventListener('dragstart', (e) => {
+    const r = e.target.closest('.bankrow');
+    if (!r) return;
+    const ids = sceneSel.has(r.dataset.id) && sceneSel.size > 1 ? [...sceneSel] : [r.dataset.id];
+    e.dataTransfer.setData('text/plain', ids.join(','));
+    e.dataTransfer.effectAllowed = 'copy';
+    document.body.classList.add('dragscene');
+  });
+  list.addEventListener('dragend', () => document.body.classList.remove('dragscene'));
+  const tabs = $('#bankTabs');
+  const droppable = (t) => t && t.dataset.bank !== UNFILED && t.dataset.bank !== '+';
+  tabs.addEventListener('dragover', (e) => {
+    const t = e.target.closest('.btab');
+    if (!droppable(t)) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+    t.classList.add('dragover');
+  });
+  tabs.addEventListener('dragleave', (e) => { const t = e.target.closest('.btab'); if (t) t.classList.remove('dragover'); });
+  tabs.addEventListener('drop', (e) => {
+    const t = e.target.closest('.btab');
+    if (!t) return;
+    t.classList.remove('dragover');
+    const ids = (e.dataTransfer.getData('text/plain') || '').split(',').filter(Boolean);
+    if (!ids.length || !droppable(t)) return;
+    e.preventDefault();
+    addToBank(t.dataset.bank, ids);
+  });
+}
+
+function wireBankTabs() {
+  $('#bankTabs').addEventListener('click', (e) => {
+    const t = e.target.closest('.btab');
+    if (!t) return;
+    if (t.dataset.bank === '+') return addBank();
+    setBankView(t.dataset.bank);
+  });
+  // Double-click the TAB itself to rename — that is where she goes for it. The field
+  // lives inside the tab; paintCtlTabs stands down while it exists (see the guard there),
+  // so a poll cannot wipe the half-typed name before Enter.
+  $('#bankTabs').addEventListener('dblclick', (e) => {
+    const t = e.target.closest('.btab');
+    if (!t || !bankById(t.dataset.bank)) return;
+    const b = bankById(t.dataset.bank);
+    e.preventDefault();
+    const input = document.createElement('input');
+    input.type = 'text'; input.value = b.name; input.maxLength = 40; input.className = 'tabrename';
+    t.textContent = ''; t.appendChild(input);
+    input.focus(); input.select();
+    let done = false;
+    const finish = (commit) => {
+      if (done) return; done = true;
+      const v = input.value.trim();
+      input.remove();   // the repaint guards stand down only once the field is gone
+      // Re-find by id: a poll may have replaced S.banks since the double-click, and a
+      // rename written onto the old object would post the unrenamed list.
+      const cur = bankById(b.id);
+      if (commit && cur && v && v !== cur.name) { cur.name = v; postBanks(banks().slice()).then(() => say(`Renamed to "${v}"`)); }
+      delete $('#bankTabs').dataset.sig; delete $('#bankList').dataset.sig; buildBank();
+    };
+    input.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') finish(true); else if (ev.key === 'Escape') finish(false); });
+    input.addEventListener('blur', () => finish(true));
+    input.addEventListener('click', (ev) => ev.stopPropagation());
+  });
+  // Rename (double-click the name), recolour (click the swatch: next palette colour),
+  // delete (✕). All on the container head, delegated, because the head is rebuilt with the grid.
+  $('#bankList').addEventListener('dblclick', (e) => {
+    const n = e.target.closest('[data-rename]');
+    if (!n) return;
+    const b = bankById(n.dataset.rename); if (!b) return;
+    const input = document.createElement('input');
+    input.type = 'text'; input.value = b.name; input.maxLength = 40; input.className = 'bankrename';
+    n.replaceWith(input); input.focus(); input.select();
+    let done = false;
+    const finish = (commit) => {
+      if (done) return; done = true;
+      const v = input.value.trim();
+      input.remove();   // or buildBank's guard keeps waiting for the field to go
+      const cur = bankById(b.id);   // re-find: S.banks may have been replaced by a poll
+      if (commit && cur && v && v !== cur.name) { cur.name = v; postBanks(banks().slice()).then(() => say(`Renamed to "${v}"`)); }
+      delete $('#bankList').dataset.sig; buildBank();
+    };
+    input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') finish(true); else if (ev.key === 'Escape') finish(false); ev.stopPropagation(); });
+    input.addEventListener('blur', () => finish(true));
+  });
+  $('#bankList').addEventListener('click', (e) => {
+    const sw = e.target.closest('[data-recolor]');
+    if (sw) {
+      const b = bankById(sw.dataset.recolor); if (!b) return;
+      const cols = bankColors();
+      b.color = cols[(cols.indexOf(b.color) + 1) % cols.length];
+      postBanks(banks().slice()).then(() => { delete $('#bankList').dataset.sig; buildBank(); });
+      return;
+    }
+    // ▶ Chase: this container becomes the chase, in its own order, and starts. Two or
+    // more selected scenes in it = just those. Filling the chase used to be one right-click
+    // per scene, twice over to swap one sequence for another — eight clicks mid-set.
+    const ch = e.target.closest('[data-chasebank]');
+    if (ch) {
+      const b = ch.dataset.chasebank === UNFILED ? currentContainer() : bankById(ch.dataset.chasebank);
+      if (!b) return;
+      const live = b.sceneIds.filter((id) => S.scenes.some((s) => s.id === id));
+      const picked = live.filter((id) => sceneSel.has(id));
+      const ids = picked.length >= 2 ? picked : live;
+      if (!ids.length) return say(`"${b.name}" has no scenes to chase`, true);
+      const body = { sceneIds: ids, enabled: true };
+      if (b.holdMs != null) body.holdMs = b.holdMs;
+      if (b.fadeMs != null) body.fadeMs = b.fadeMs;
+      post('api/chase', body).then((r) => {
+        if (r && r.error) return say(r.error, true);
+        const c = (r && r.chase) || body;
+        say(`chasing ${ids.length} scene${ids.length === 1 ? '' : 's'} from ${b.name}${picked.length >= 2 ? ' (your selection)' : ''} · hold ${(c.holdMs / 1000).toFixed(1)}s · fade ${(c.fadeMs / 1000).toFixed(1)}s`);
+        pullState();
+      });
+      return;
+    }
+    const del = e.target.closest('[data-delbank]');
+    if (del) {
+      const b = bankById(del.dataset.delbank); if (!b) return;
+      const list = banks().filter((x) => x.id !== b.id);
+      postBanks(list).then(() => setBankView(list[0] ? list[0].id : UNFILED));
+      say(`Deleted container "${b.name}" — its ${b.sceneIds.length} scene${b.sceneIds.length === 1 ? '' : 's'} moved to Unfiled`);
+    }
+  }, true);
+}
+wireBankTabs();
+wireBankDrag();
+
 function buildBank() {
   // The library runs to hundreds of scenes, so: filter by substring, one delegated click
   // listener on the list (wired once, below) instead of one per row, and the scroll
   // position survives the rebuild — the poll must not yank the list out from under a
   // browse mid-set.
   const list = $('#bankList');
+  // A name being typed (container head or a fresh tile) lives inside this list; a rebuild
+  // would remove the field mid-word and nothing would ever commit. Stand down until Enter.
+  if (list.querySelector('.bankrename, .tilerename')) return;
   const q = sceneFilter.trim().toLowerCase();
   const scenes = visibleScenes();
+  // The container on show: a real one, the virtual Unfiled, or null (nothing yet).
+  const bank = currentContainer();
+  paintCtlTabs();
   // Reverse hotkey map once per rebuild, not a scan per row — this runs over 500 tiles.
   const keyOf = {};
   for (const k of Object.keys(sceneHotkeys)) keyOf[sceneHotkeys[k]] = k;
   // Structure only — active/sel are classes, toggled below, so a recall never rebuilds
   // 500 rows of innerHTML just to move the highlight one row.
   const sig = scenes.map((sc) => sc.id + sc.name + sc.fadeMs + sceneHealth(sc).missing + sceneHealth(sc).dead).join('|')
-    + '#' + q
-    + '#' + Object.entries(sceneHotkeys).map(([k, n]) => k + n).join(',');
+    + '#' + q + '#' + bankView + '#' + (bank ? bank.name + bank.color + bank.holdMs + bank.fadeMs + bank.sceneIds.join(',') : '') + '#' + banks().length + '#' + unfiledIds().length
+    + '#' + Object.entries(sceneHotkeys).map(([k, n]) => k + n).join(',')
+    + '#' + laserLinksSig();
   if (list.dataset.sig !== sig) {
   list.dataset.sig = sig;
-  const keepScroll = list.scrollTop;
-  // Group headers come from sceneGroupOf (shared with the Touch grid); the sig above
-  // (names + filter) already covers any change to the grouping. Headers are not
-  // .bankrow, so the delegated click, the long-press and the hotkeys all skip them
-  // by construction.
-  let lastGroup = null;
-  let html = '';
-  for (const sc of scenes) {
-    const g = sceneGroupOf(sc.name);
-    if (g !== lastGroup) { lastGroup = g; html += `<div class="bankhead">${esc(g)}</div>`; }
-    const h = sceneHealth(sc);
-    const note = h.dead ? ' · nothing patched' : h.missing ? ` · ${h.missing} missing` : '';
-    const hk = keyOf[sc.name];
-    html += `<div class="bankrow${h.dead ? ' dead' : ''}" data-id="${sc.id}">
-       <div class="txt"><span class="nm">${esc(sc.name)}</span><span class="sub">Fade ${(sc.fadeMs / 1000).toFixed(1)}s${note}</span></div>
-       ${hk ? `<i class="hk" title="press ${esc(hotkeyLabel(hk))} to fire this scene">${esc(hotkeyLabel(hk))}</i>` : ''}
-       <div class="bar"></div></div>`;
-  }
-  list.innerHTML = html || (q
-    ? `<p class="muted" style="padding:10px">no scene matches "${esc(q)}"</p>`
-    : '<p class="muted" style="padding:10px">No scenes yet — set a look and press +</p>');
-  list.scrollTop = keepScroll;
+  list.classList.add('asbank');
+  // The tile grid scrolls on its own — remember where it was.
+  const keepScroll = {};
+  for (const col of $$('.tiles', list)) keepScroll[col.dataset.bank] = col.scrollTop;
+  // Containers only: the open one's tiles, or the empty prompt. Tiles are .bankrow, so
+  // the delegated click, long-press, context menu and selection wiring all apply.
+  list.innerHTML = bank ? bankTilesHtml(bank, keyOf) : bankEmptyHtml();
+  for (const col of $$('.tiles', list)) { const k = col.dataset.bank; if (keepScroll[k] != null) col.scrollTop = keepScroll[k]; }
   delete list.dataset.active; delete list.dataset.selid;   // force the class pass below
+  // A tile made by + opens with its name selected for typing, once it exists on screen.
+  if (pendingRename && $(`#bankList .bankrow[data-id="${pendingRename}"]`)) { const id = pendingRename; pendingRename = null; startTileRename(id); }
   }
   // Highlight moves are class toggles, not rebuilds.
-  const act = String(S.activeScene ?? ''), selId = String(activeScene ?? '');
+  const act = String(S.activeScene ?? ''), selId = [...sceneSel].sort().join(',');
   if (list.dataset.active !== act || list.dataset.selid !== selId) {
     list.dataset.active = act; list.dataset.selid = selId;
     for (const r of $$('.bankrow', list)) {
       r.classList.toggle('active', r.dataset.id === act);
-      r.classList.toggle('sel', r.dataset.id === selId);
+      r.classList.toggle('sel', sceneSel.has(r.dataset.id));
     }
     revealActiveRow(act);
   }
-  buildSceneDetail();
 }
 
 // A recall (hotkey, chase, Go, another client) must land the eye on the row that fired:
@@ -2090,10 +3807,11 @@ $('#bankList').addEventListener('wheel', () => { bankUserScrollAt = Date.now(); 
 $('#bankList').addEventListener('touchmove', () => { bankUserScrollAt = Date.now(); }, { passive: true });
 function revealActiveRow(act) {
   if (!act || Date.now() - bankUserScrollAt < 1500) return;
-  const list = $('#bankList');
-  const row = list.querySelector('.bankrow.active');
+  const row = $('#bankList .bankrow.active');
   if (!row) return;
-  const lr = list.getBoundingClientRect(), rr = row.getBoundingClientRect();
+  // The row scrolls inside its own tile grid, so that is the viewport that matters.
+  const col = row.closest('.tiles') || $('#bankList');
+  const lr = col.getBoundingClientRect(), rr = row.getBoundingClientRect();
   if (rr.top < lr.top || rr.bottom > lr.bottom) row.scrollIntoView({ block: 'nearest' });
 }
 
@@ -2104,9 +3822,44 @@ $('#bankList').addEventListener('click', (e) => {
   if (suppressBankClick) { suppressBankClick = false; return; }
   const r = e.target.closest('.bankrow');
   if (!r || !r.dataset.id) return;
-  activeScene = r.dataset.id;
-  recallScene(r.dataset.id);
+  const id = r.dataset.id;
+  if (e.shiftKey || e.ctrlKey || e.metaKey) {
+    // Selecting, not firing: a range or a toggle must not send scenes to the rig.
+    e.preventDefault();
+    if (e.shiftKey) {
+      // No anchor yet (first click of the session is a shift-click, or the anchor was
+      // deleted): range from the scene on stage, else this click becomes the anchor —
+      // shift-clicking twice must select the span, not add one row per click.
+      const from = sceneAnchor || activeScene || S.activeScene || id;
+      // Range over the rows ON SCREEN, in the order they are drawn: container order is
+      // her order, not the library's.
+      const order = $$('#bankList .bankrow').map((x) => x.dataset.id);
+      const a = order.indexOf(from), b = order.indexOf(id);
+      if (!e.ctrlKey && !e.metaKey) sceneSel.clear();
+      if (a > -1 && b > -1) for (let i = Math.min(a, b); i <= Math.max(a, b); i++) sceneSel.add(order[i]);
+      else sceneSel.add(id);
+      if (!sceneAnchor) sceneAnchor = from;
+    } else {
+      sceneSel.has(id) ? sceneSel.delete(id) : sceneSel.add(id);
+      sceneAnchor = id;
+    }
+    activeScene = id;
+    paintSceneSel();
+    return;
+  }
+  sceneSel = new Set([id]);
+  sceneAnchor = id;
+  activeScene = id;
+  recallScene(id);
 });
+
+function paintSceneSel() {
+  const list = $('#bankList');
+  delete list.dataset.selid;   // force buildBank's class pass
+  for (const r of $$('.bankrow', list)) r.classList.toggle('sel', sceneSel.has(r.dataset.id));
+  list.dataset.selid = [...sceneSel].sort().join(',');
+}
+
 // One filter state for the Control bank AND the Touch grid — typing in either box
 // filters both, and clearing one clears both.
 function setSceneFilter(v) {
@@ -2118,78 +3871,26 @@ function setSceneFilter(v) {
 }
 $('#sceneFilter').addEventListener('input', () => setSceneFilter($('#sceneFilter').value));
 $('#sceneFilterClear').addEventListener('click', () => setSceneFilter(''));
+
+// Delegated once — the tabs are rebuilt on every poll that changes the counts.
+$('#tBankTabs').addEventListener('click', (e) => {
+  const b = e.target.closest('.btab');
+  if (b) setBankTab(b.dataset.tab);
+});
 $('#tSceneFilter').addEventListener('input', () => setSceneFilter($('#tSceneFilter').value));
 $('#tSceneFilterClear').addEventListener('click', () => setSceneFilter(''));
-
-// Kind toggle (All / › animations / · statics) — one state, mirrored on both pages,
-// same rule as the text filter. The digit hotkeys and Go follow visibleScenes(), so
-// hiding a kind also takes it out of their reach — that is the point.
-function setSceneKind(v) {
-  sceneKind = v;
-  for (const b of $$('.kindbtn')) b.classList.toggle('is-active', b.dataset.kind === v);
-  if (S) { buildBank(); buildTouch(); }
-}
-$$('.kindbtn').forEach((b) => b.addEventListener('click', () => setSceneKind(b.dataset.kind)));
-
-function buildSceneDetail() {
-  const sc = S.scenes.find((s) => s.id === (activeScene || S.activeScene));
-  $('#sceneTitle').textContent = sc ? sc.name : 'No scene selected';
-  if (!sc) {
-    $('#sceneDetail').dataset.sig = 'empty';
-    $('#sceneDetail').innerHTML = '<p class="sd-empty">Pick a scene on the left, or set a look on the stage and press + to save one.</p>';
-    return;
-  }
-  const health = sceneHealth(sc);
-  // Guarded like the rest. This pane holds a number field and a checkbox, and rebuilding it
-  // on every poll took the focus out of the fade field mid-keystroke and swapped the chase
-  // checkbox out from under a click — the exact 'a poll overwriting a value she chose' bug
-  // this project has shipped before.
-  const sig = sc.id + sc.name + sc.fadeMs + health.dead + health.missing + health.live
-    + S.chase.sceneIds.includes(sc.id) + '#' + Object.keys(sc.raw || {}).length;
-  if ($('#sceneDetail').dataset.sig === sig) return;
-  $('#sceneDetail').dataset.sig = sig;
-  $('#sceneDetail').innerHTML = `${health.dead
-      ? `<div class="deadwarn">None of this scene's ${health.missing} fixtures are patched any more, so firing it does nothing.
-         Re-patch them, overwrite the scene with a current look, or delete it.</div>`
-      : health.missing
-        ? `<div class="deadwarn soft">${health.missing} of this scene's fixtures are no longer patched — the rest will still fire.</div>`
-        : ''}
-    <div class="strip">${sceneStrip(sc, 40)}</div>
-    <div class="sd-row">
-      <button class="sq accent" id="sdGo">Go</button>
-      <button class="sq" id="sdRestage">↻ Overwrite with current look</button>
-      <button class="sq danger" id="sdDel">✕ Delete</button>
-    </div>
-    <div class="sd-row">
-      <label class="muted">Fade <input type="number" id="sdFade" min="0" step="0.1" style="width:70px" value="${(sc.fadeMs / 1000).toFixed(1)}">s</label>
-      <label class="muted"><input type="checkbox" id="sdChase"${S.chase.sceneIds.includes(sc.id) ? ' checked' : ''}> include in chase</label>
-      <span class="muted">${sceneHealth(sc).live} fixtures${sceneHealth(sc).missing
-        ? ` · ${sceneHealth(sc).missing} stored for fixtures no longer patched` : ''}${Object.keys(sc.raw || {}).length
-        ? ` · pins ${Object.keys(sc.raw).length} manual channel${Object.keys(sc.raw).length === 1 ? '' : 's'} on recall`
-        : ''}</span>
-    </div>`;
-  $('#sdGo').addEventListener('click', () => post('api/scenes/recall', { id: sc.id }).then(pullState));
-  // Both of these destroy a saved look with one click and no undo, so both ask first, through
-  // deskAsk: a bar, not a native confirm() (which froze the poll, the stage repaint and the panic key).
-  $('#sdRestage').addEventListener('click', (e) => askThen(`Overwrite the scene "${sc.name}" with the current look?`, 'Overwrite', () => {
-    post('api/scenes/update', { id: sc.id, restage: true }).then(pullState);
-  }));
-  $('#sdDel').addEventListener('click', (e) => askThen(`Delete the scene "${sc.name}"? This cannot be undone.`, 'Delete', () => {
-    activeScene = null;
-    post('api/scenes/remove', { id: sc.id }).then(pullState);
-  }));
-  $('#sdFade').addEventListener('change', (e) => post('api/scenes/update', { id: sc.id, fadeMs: Math.round(+e.target.value * 1000) }).then(pullState));
-  $('#sdChase').addEventListener('change', (e) => {
-    const ids = new Set(S.chase.sceneIds);
-    e.target.checked ? ids.add(sc.id) : ids.delete(sc.id);
-    post('api/chase', { sceneIds: [...ids] }).then(pullState);
-  });
-}
 
 function buildTouch() {
   const wrap = $('#touchGrid');
   const q = sceneFilter.trim().toLowerCase();
-  const scenes = visibleScenes();
+  // One container at a time, in the order she filled it — on a phone that is the point.
+  // The container tab narrows this grid ONLY: the digit row and Go/next/prev still walk
+  // the whole text-filtered library (see visibleScenes).
+  const cur = touchContainer();
+  const scenes = cur
+    ? cur.sceneIds.map((id) => S.scenes.find((s) => s.id === id))
+        .filter((sc) => sc && (!q || sc.name.toLowerCase().includes(q)))
+    : [];
   // Structure only, like the bank: the active tile is a class toggle below, so a recall
   // never rebuilds a few hundred tiles of innerHTML — which also ate the tap that was
   // mid-flight when the poll landed.
@@ -2197,24 +3898,22 @@ function buildTouch() {
   // that is all looks and cues (MOXIR) has no scenes and does not need telling to save any.
   const hasLooks = looksOf().length > 0;
   const hasCues = !!(CUES && CUES.n);
-  const sig = scenes.map((sc) => sc.id + sc.name + sceneHealth(sc).dead + sceneHealth(sc).missing).join('|') + '#' + q + '#' + (hasLooks || hasCues ? 1 : 0);
+  paintBankTabs();
+  const sig = scenes.map((sc) => sc.id + sc.name + sceneHealth(sc).dead + sceneHealth(sc).missing).join('|') + '#' + q + '#' + (cur ? cur.id + cur.color : '') + '#' + (hasLooks || hasCues ? 1 : 0) + '#' + laserLinksSig();
   if (wrap.dataset.sig !== sig) {
   wrap.dataset.sig = sig;
-  // Same group headers as the bank. Headers are not .tbtn, so the delegated click and
-  // the long-press skip them by construction.
-  let lastGroup = null;
   let html = '';
   for (const sc of scenes) {
-    const g = sceneGroupOf(sc.name);
-    if (g !== lastGroup) { lastGroup = g; html += `<div class="bankhead">${esc(g)}</div>`; }
     const h = sceneHealth(sc);
-    html += `<button class="tbtn${h.dead ? ' dead' : ''}" data-id="${sc.id}">
+    html += `<button class="tbtn${h.dead ? ' dead' : ''}" data-id="${sc.id}" style="--bc:${esc(cur.color)}">
        <div class="strip">${sceneStrip(sc)}</div><span>${esc(sc.name)}</span>
-       ${h.dead ? '<i class="tnote">nothing patched</i>' : h.missing ? `<i class="tnote">${h.missing} missing</i>` : ''}</button>`;
+       ${h.dead ? '<i class="tnote">nothing patched</i>' : h.missing ? `<i class="tnote">${h.missing} missing</i>` : ''}${laserTnoteOf(sc)}</button>`;
   }
-  wrap.innerHTML = html || (q
-    ? `<p class="muted">no scene matches "${esc(q)}"</p>`
-    : hasLooks || hasCues ? '' : '<p class="muted">Save some scenes on the Control page.</p>');
+  wrap.innerHTML = html || (!cur
+    ? (hasLooks || hasCues ? '' : '<p class="muted">Save some scenes on the Control page.</p>')
+    : q
+      ? `<p class="muted">no scene matches "${esc(q)}" in ${esc(cur.name)}</p>`
+      : `<p class="muted">Nothing in ${esc(cur.name)} yet — put scenes in it on Control</p>`);
   delete wrap.dataset.active;   // force the class pass below
   }
   const act = String(S.activeScene ?? '');
@@ -2224,10 +3923,13 @@ function buildTouch() {
   }
   // The scene filter is for scenes: with none saved (a looks-and-cues show) it is a dead box.
   $('.touchsearch').hidden = !S.scenes.length && (hasLooks || hasCues);
+  $('#tBankTabs').hidden = !S.scenes.length && (hasLooks || hasCues);
   const tf = $('#tSceneFilter');
   if (tf && document.activeElement !== tf && tf.value !== sceneFilter) tf.value = sceneFilter;
   if (document.activeElement !== $('#tMaster')) $('#tMaster').value = S.master;
   $('#tMasterOut').textContent = Math.round(S.master / 255 * 100) + '%';
+  if (document.activeElement !== $('#tFxMaster')) $('#tFxMaster').value = S.master;
+  $('#tFxMasterOut').textContent = Math.round(S.master / 255 * 100) + '%';
   paintBlackout(S.blackout, ['#tBlackout']);
   buildTouchLooks();
   paintTouchCues();
@@ -2238,6 +3940,11 @@ function buildTouch() {
 // poller at the foot of the file: showPage() runs before that line and a let is not
 // readable until its declaration has run.
 let CUES = null;
+// The APC40 pad lights' port and what each pad was last sent (midiBindLights). Up here for the
+// same reason as CUES: paintCues() paints them and can run before the MIDI section is read.
+let midiLedOut = null;
+const midiLedSent = new Map();
+let midiLookPage = 0;   // which 40 looks the APC40 grid holds (per surface, never saved, never sent to the desk)
 
 // LOOKS: tap one and it goes on the cue layer — the same layer the cue list fires on, so a
 // tapped look and a GO are never two things playing at once. The tile that is on is the
@@ -2284,29 +3991,7 @@ function paintTouchStrips() {
   }
 }
 
-// The live stage on Touch: a dot per lamp at its stage place, coloured from the output frame. View only.
-function paintTouchStage() {
-  const sec = $('#tStage');
-  if (!S || !S.fixtures.length) { sec.hidden = true; return; }
-  sec.hidden = false;
-  const box = $('#tStageBox');
-  const sig = S.fixtures.map((f) => f.id + f.x + f.y).join('|');
-  if (box.dataset.sig !== sig) {
-    box.dataset.sig = sig;
-    box.innerHTML = S.fixtures.map((f) => `<i class="tdot" data-id="${esc(f.id)}" title="${esc(f.name)}"></i>`).join('');
-  }
-  const dots = new Map(window.deskColour.stageDots(S.fixtures, S.profiles, colourOfLamp, DMX).map((d) => [d.id, d]));
-  for (const el of $$('.tdot', box)) {
-    const d = dots.get(el.dataset.id);
-    if (!d) continue;
-    el.style.left = (d.x * 100) + '%';
-    el.style.top = (d.y * 100) + '%';
-    el.style.background = d.lit ? d.css : '';
-    el.style.boxShadow = d.lit ? `0 0 ${Math.round(4 + d.level * 14)}px ${d.css}` : 'none';
-    el.classList.toggle('lit', d.lit);
-  }
-}
-function paintTouchColours() { if (page === 'touch') { paintTouchStage(); paintTouchStrips(); } }
+function paintTouchColours() { if (page === 'touch') paintTouchStrips(); }   // the stage's lights are painted by paintStage
 
 function buildTouchLooks() {
   const sec = $('#tLooks');
@@ -2346,7 +4031,9 @@ $('#touchLooks').addEventListener('click', async (e) => {
   const b = e.target.closest('.lookbtn');
   if (!b || !b.dataset.look) return;
   const look = looksOf().find((l) => l.id === b.dataset.look);
+  midiLookLed(b.dataset.look);   // pad lights follow the click at once
   const r = await post('api/looks/fire', { id: b.dataset.look });
+  midiLookAnswer(b.dataset.look, !(!r || r.error));
   if (!r || r.error) { say(`look did not fire — ${(r && r.error) || 'no answer'}`, true); return; }
   // Mark it now from the answer, not from the next poll: the tile has to be seen to take.
   if (r.layer && S) {
@@ -2484,6 +4171,8 @@ function openBindPop(name, x, y, id) {
   const sc = S && S.scenes.find((s) => (id != null ? s.id === id : s.name === name));
   bindSceneId = sc ? sc.id : (id != null ? id : null);
   $('#bindName').textContent = name;
+  $('#miChase').textContent = S && S.chase.sceneIds.includes(bindSceneId) ? 'Remove from chase' : 'Add to chase';
+  $('#miDelete').textContent = sceneSel.size > 1 && sceneSel.has(bindSceneId) ? `Delete ${sceneSel.size} scenes` : 'Delete scene';
   const cur = hotkeyOf(name);
   $('#bindRemove').hidden = !cur;
   if (cur) $('#bindRemove').textContent = `Remove key (${hotkeyLabel(cur)})`;
@@ -2538,7 +4227,11 @@ document.addEventListener('keydown', (e) => {
   if (['shift', 'control', 'alt', 'meta', 'capslock', ' ', 'tab', 'enter'].includes(key)) return;
   if (!(key.length === 1 || /^f\d{1,2}$/.test(key))) return;
   // The panic key stays the panic key even here: close the popover and fire it.
-  if (key === 'b') { closeBindPop(); toggleBlackout(); say('B is the blackout key everywhere — blackout toggled; pick another key to bind'); return; }
+  if (key === 'b') {
+    closeBindPop();
+    if (window.deskPanicKeys.blackoutKeyIntent(e, S)) { setBlackout(true); say('B is the blackout key everywhere — blackout on; pick another key to bind'); }
+    return;
+  }
   bindKey(key, bindTarget);
   closeBindPop();
 }, true);
@@ -2560,6 +4253,322 @@ document.addEventListener('pointerdown', (e) => {
   closeBindPop();
 });
 
+/* =============== keyboard mappings: any button, any key (ported from the studio desk) =============== */
+
+// Open the panel (the ⌨ in the top bar), click any button on the desk, press a key, and
+// that key IS that button from then on: FX pads, Next scene, Tap, a container tab, a page,
+// a group... Scenes keep going through sceneHotkeys (by NAME, so the tile badges and the
+// right-click "Bind key" stay one truth); everything else lands in deskKeymap as
+// {kind, id, label} and fires by clicking the very element it was learned from, so it
+// inherits that button's own wiring and its own messages. Bindings are this browser's,
+// like the scene keys; Export/Import carry both as one file.
+const KEYMAP_STORE = 'deskKeymap';
+let deskKeymap = {};                     // { key: { kind, id, label } }
+try {
+  const raw = JSON.parse(localStorage.getItem(KEYMAP_STORE));
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) deskKeymap = raw;
+} catch (e) { /* start empty */ }
+function saveKeymap() {
+  try { localStorage.setItem(KEYMAP_STORE, JSON.stringify(deskKeymap)); } catch (e) { /* session only */ }
+}
+let keyLearnTarget = null;               // {kind,id,label,el} while waiting for a key
+let keyPanelOpen = false;
+let keyFiring = false;                   // a mapping's own click must not be learned as a pick
+
+// An element's own words, without the key badge or the count it carries.
+const keyOwnText = (el) => [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim();
+
+// What a press in learn mode resolves to. Order matters: a scene tile carries data-id and
+// sits inside nothing else mappable; an FX pad has data-fx (the library list uses data-fx
+// for fixture keys, hence .fxpad); a container tab has data-bank (Control) or data-tab (Touch).
+function keyTargetOf(el) {
+  const c = (sel) => el.closest && el.closest(sel);
+  let t;
+  if ((t = c('.bankrow[data-id], .tbtn[data-id]'))) { const sc = S && S.scenes.find((s) => s.id === t.dataset.id); return sc ? { kind: 'scene', id: sc.name, label: sc.name, el: t } : null; }
+  if ((t = c('.fxpad[data-fx]'))) return { kind: 'fx', id: t.dataset.fx, label: 'FX · ' + keyOwnText(t), el: t };
+  if ((t = c('.btab[data-bank]')) && t.dataset.bank !== '+') return { kind: 'bank', id: t.dataset.bank, label: 'Container · ' + keyOwnText(t), el: t };
+  if ((t = c('.btab[data-tab]'))) return { kind: 'tbank', id: t.dataset.tab, label: 'Container · ' + keyOwnText(t), el: t };
+  if ((t = c('.page-tab[data-page]'))) return { kind: 'page', id: t.dataset.page, label: 'Page · ' + keyOwnText(t), el: t };
+  if ((t = c('.gtab[data-g]'))) return { kind: 'group', id: t.dataset.g, label: 'Group · ' + keyOwnText(t), el: t };
+  if ((t = c('.fxspat'))) return { kind: 'css', id: '.fxspat:nth-of-type(' + ([...t.parentElement.querySelectorAll('.fxspat')].indexOf(t) + 1) + ')', label: 'FX follow · ' + keyOwnText(t), el: t };
+  if ((t = c('button[id]')) && !t.closest('#keyPanel') && !t.closest('#bindPop') && !t.closest('#deskAsk')) {
+    return { kind: 'btn', id: t.id, label: keyButtonLabel(t), el: t };
+  }
+  return null;
+}
+// A button's name for the list: its text, else its title, else its id.
+function keyButtonLabel(b) {
+  const txt = keyOwnText(b);
+  const title = (b.title || '').split(/ — |\(/)[0].trim();
+  return (txt && txt.length <= 24 && !/^[^\w]+$/.test(txt) ? txt : '') || title || b.id;
+}
+// Two things on this desk are deliberately NOT a key's to press: blackout is the one-way B
+// (panicKeys.js; a mapped key could release it, or repeat), and the output switch has its
+// own two-press arm. Said at the pick, so nobody learns it at the desk.
+function keyRefusal(t) {
+  if (t.kind !== 'btn' || !t.el) return null;
+  if (t.el.matches('.blackout')) return 'Blackout is the B key and only ever turns blackout on — pick something else';
+  if (t.id === 'outEnable') return 'The output switch stays a deliberate click — pick something else';
+  return null;
+}
+const KEY_CATEGORY = { scene: 'Scene', fx: 'FX', bank: 'Container', tbank: 'Container', page: 'Page', group: 'Group', css: 'FX', btn: 'Desk' };
+
+// Fire a mapping: find the element it was learned from and click it, hidden or not (a page
+// you are not on still has its buttons in the DOM, and click() does not care).
+function fireKeymap(m) {
+  keyFiring = true;
+  try { return fireKeymapInner(m); } finally { keyFiring = false; }
+}
+function fireKeymapInner(m) {
+  let el = null;
+  if (m.kind === 'fx') el = $(`.fxpad[data-fx="${CSS.escape(m.id)}"]`);
+  else if (m.kind === 'bank') { if (m.id === UNFILED || bankById(m.id)) { setBankView(m.id); return true; } return false; }
+  else if (m.kind === 'tbank') { if (m.id === UNFILED || bankById(m.id)) { setBankTab(m.id); return true; } return false; }
+  else if (m.kind === 'page') { location.hash = m.id; showPage(m.id); return true; }
+  else if (m.kind === 'group') el = $(`.gtab[data-g="${CSS.escape(m.id)}"]`);
+  else if (m.kind === 'css') el = $('#fxSpatial ' + m.id);
+  else if (m.kind === 'btn') el = document.getElementById(m.id);
+  if (!el) return false;
+  el.click();
+  return true;
+}
+
+// The key itself: one printable character or an F-key, no ctrl/alt/meta chords (those stay
+// the browser's). Space is the stage pan, Tab walks objects, Enter/Esc/Backspace/Delete
+// have their jobs, arrows and the like are not a single character.
+function keyFromEvent(e) {
+  if (e.ctrlKey || e.altKey || e.metaKey) return null;
+  const key = e.key.toLowerCase();
+  if (['shift', 'control', 'alt', 'meta', 'capslock', ' ', 'tab', 'enter', 'escape', 'backspace', 'delete'].includes(key)) return null;
+  if (!(key.length === 1 || /^f\d{1,2}$/.test(key))) return null;
+  return key;
+}
+// Keys this desk already spends on something that must not be shadowed: B (panic) and F2
+// (renames the selected stage label).
+const KEY_RESERVED = {
+  b: 'B is the blackout key everywhere — pick another key',
+  f2: 'F2 renames the selected label on the stage — pick another key',
+};
+
+function bindDeskKey(key, target) {
+  // One key, one thing: the key is taken from whatever held it, scene or desk, and a
+  // target keeps only its newest key.
+  const prevScene = sceneHotkeys[key];
+  const prevDesk = deskKeymap[key];
+  delete sceneHotkeys[key];
+  delete deskKeymap[key];
+  if (target.kind === 'scene') {
+    for (const k of Object.keys(sceneHotkeys)) if (sceneHotkeys[k] === target.id) delete sceneHotkeys[k];
+    sceneHotkeys[key] = target.id;
+  } else {
+    for (const k of Object.keys(deskKeymap)) if (deskKeymap[k].kind === target.kind && deskKeymap[k].id === target.id) delete deskKeymap[k];
+    deskKeymap[key] = { kind: target.kind, id: target.id, label: target.label };
+  }
+  saveHotkeys(); saveKeymap();
+  const taken = prevScene ? ` — taken from "${prevScene}"` : prevDesk ? ` — taken from ${prevDesk.label}` : '';
+  say(`${hotkeyLabel(key)} now fires ${target.kind === 'scene' ? `"${target.id}"` : target.label}${taken}`);
+  if (S) buildBank();
+  paintKeyPanel(); paintKeyBadges();
+}
+function unbindDeskKey(key) {
+  const was = sceneHotkeys[key] ? `"${sceneHotkeys[key]}"` : deskKeymap[key] ? deskKeymap[key].label : null;
+  delete sceneHotkeys[key]; delete deskKeymap[key];
+  saveHotkeys(); saveKeymap();
+  if (was) say(`removed ${hotkeyLabel(key)} from ${was}`);
+  if (S) buildBank();
+  paintKeyPanel(); paintKeyBadges();
+}
+
+// The list: every binding, scenes and desk together, sorted by key.
+function paintKeyPanel() {
+  if (!keyPanelOpen) return;
+  const rows = [
+    ...Object.entries(sceneHotkeys).map(([k, name]) => ({ key: k, cat: 'Scene', label: name })),
+    ...Object.entries(deskKeymap).map(([k, m]) => ({ key: k, cat: KEY_CATEGORY[m.kind] || 'Desk', label: m.label })),
+  ].sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true }));
+  $('#keyList').innerHTML = rows.length
+    ? `<table><thead><tr><th>Category</th><th>Target</th><th>Key</th><th></th></tr></thead><tbody>${rows.map((r) =>
+      `<tr><td class="cat">${esc(r.cat)}</td><td class="tgt" title="${esc(r.label)}">${esc(r.label)}</td><td class="key"><span class="kbd">${esc(hotkeyLabel(r.key))}</span></td><td class="rm"><button data-unbind="${esc(r.key)}" title="Remove this mapping">✕</button></td></tr>`).join('')}</tbody></table>`
+    : '<p class="muted">Nothing mapped yet. Click any button on the desk, then press a key.</p>';
+  $('#keyLearn').hidden = !keyLearnTarget;
+  if (keyLearnTarget) $('#keyLearn').textContent = `Press a key for ${keyLearnTarget.kind === 'scene' ? `"${keyLearnTarget.id}"` : keyLearnTarget.label} — Esc to cancel`;
+  $('#keyHint').textContent = keyLearnTarget
+    ? 'Press the key you want. Esc picks something else.'
+    : (rows.length ? 'Click any button on the desk, then press a key. Click a mapped one to change its key.' : 'Click any button on the desk, then press a key.');
+}
+// Mapped desk buttons wear their key, the way scene tiles wear theirs.
+function paintKeyBadges() {
+  for (const b of $$('.kbadge')) b.remove();
+  for (const h of $$('.kbadge-host')) h.classList.remove('kbadge-host');
+  if (!keyPanelOpen) return;   // badges only while the panel is open — the desk stays clean otherwise
+  for (const [k, m] of Object.entries(deskKeymap)) {
+    let el = null;
+    if (m.kind === 'fx') el = $(`.fxpad[data-fx="${CSS.escape(m.id)}"]`);
+    else if (m.kind === 'btn') el = document.getElementById(m.id);
+    else if (m.kind === 'group') el = $(`.gtab[data-g="${CSS.escape(m.id)}"]`);
+    else if (m.kind === 'bank') el = $(`#bankTabs .btab[data-bank="${CSS.escape(m.id)}"]`);
+    else if (m.kind === 'tbank') el = $(`#tBankTabs .btab[data-tab="${CSS.escape(m.id)}"]`);
+    else if (m.kind === 'page') el = $(`.page-tab[data-page="${CSS.escape(m.id)}"]`);
+    else if (m.kind === 'css') el = $('#fxSpatial ' + m.id);
+    if (!el) continue;
+    el.classList.add('kbadge-host');
+    el.insertAdjacentHTML('beforeend', `<kbd class="kbadge">${esc(hotkeyLabel(k))}</kbd>`);
+  }
+}
+function setKeyLearnTarget(t) {
+  if (keyLearnTarget && keyLearnTarget.el) keyLearnTarget.el.classList.remove('keypick');
+  keyLearnTarget = t;
+  if (t && t.el) t.el.classList.add('keypick');
+  paintKeyPanel();
+}
+function openKeyPanel() {
+  keyPanelOpen = true;
+  $('#keyPanel').hidden = false;
+  $('#keysBtn').classList.add('is-active');
+  document.body.classList.add('keylearn');
+  paintKeyPanel(); paintKeyBadges();
+}
+function closeKeyPanel() {
+  setKeyLearnTarget(null);
+  keyPanelOpen = false;
+  $('#keyPanel').hidden = true;
+  $('#keysBtn').classList.remove('is-active');
+  document.body.classList.remove('keylearn');
+  paintKeyBadges();
+}
+// Drag the head to move the panel off whatever it is covering; where it lands is kept.
+(() => {
+  const panel = $('#keyPanel'), head = panel.querySelector('.keyhead');
+  let drag = null;
+  try {
+    const p = JSON.parse(localStorage.getItem('keyPanelPos'));
+    if (p && isFinite(p.x) && isFinite(p.y)) { panel.classList.add('moved'); panel.style.left = p.x + 'px'; panel.style.top = p.y + 'px'; panel.style.height = (p.h || 600) + 'px'; }
+  } catch (e) { /* default dock */ }
+  head.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    const r = panel.getBoundingClientRect();
+    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, h: r.height };
+    panel.classList.add('moved'); panel.style.height = r.height + 'px';
+    try { head.setPointerCapture(e.pointerId); } catch (err) { /* no capture: still tracks */ }
+    e.preventDefault();
+  });
+  head.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const x = clamp(e.clientX - drag.dx, 0, Math.max(0, window.innerWidth - 120));
+    const y = clamp(e.clientY - drag.dy, 0, Math.max(0, window.innerHeight - 40));
+    panel.style.left = x + 'px'; panel.style.top = y + 'px';
+  });
+  const end = () => {
+    if (!drag) return;
+    drag = null;
+    try { localStorage.setItem('keyPanelPos', JSON.stringify({ x: parseFloat(panel.style.left) || 8, y: parseFloat(panel.style.top) || 54, h: parseFloat(panel.style.height) || 600 })); } catch (e) { /* this session only */ }
+  };
+  head.addEventListener('pointerup', end);
+  head.addEventListener('pointercancel', end);
+  head.addEventListener('dblclick', (e) => {   // back to the dock
+    if (e.target.closest('button')) return;
+    panel.classList.remove('moved'); panel.style.left = panel.style.top = panel.style.height = '';
+    try { localStorage.removeItem('keyPanelPos'); } catch (err) { /* nothing kept */ }
+  });
+})();
+$('#keysBtn').addEventListener('click', () => (keyPanelOpen ? closeKeyPanel() : openKeyPanel()));
+$('#keyClose').addEventListener('click', closeKeyPanel);
+$('#keyList').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-unbind]');
+  if (b) unbindDeskKey(b.dataset.unbind);
+});
+// New forgets every mapping, so it asks first, the way every destructive step on this desk does.
+$('#keyNew').addEventListener('click', () => {
+  askThen('Clear every keyboard mapping, scene keys included?', 'Clear all', () => {
+    sceneHotkeys = {}; deskKeymap = {}; saveHotkeys(); saveKeymap();
+    if (S) buildBank();
+    paintKeyPanel(); paintKeyBadges();
+    say('All keyboard mappings cleared');
+  });
+});
+// Export/Import: one JSON file carrying both stores. Import replaces (it is a preset, not
+// a merge) and refuses a file that is not ours.
+function keymapExportJson() {
+  return JSON.stringify({ desk: 'artnet-controller', version: 1, savedAt: new Date().toISOString(), scenes: sceneHotkeys, map: deskKeymap }, null, 2);
+}
+function keymapImportJson(text) {
+  const j = JSON.parse(text);
+  if (!j || j.desk !== 'artnet-controller' || !j.scenes || typeof j.scenes !== 'object' || !j.map || typeof j.map !== 'object') throw new Error('not a keyboard-mappings file from this desk');
+  const scenes = {}, map = {};
+  for (const [k, v] of Object.entries(j.scenes || {})) if (typeof v === 'string' && v) scenes[String(k).toLowerCase()] = v;
+  for (const [k, m] of Object.entries(j.map || {})) if (m && typeof m.kind === 'string' && typeof m.id === 'string') map[String(k).toLowerCase()] = { kind: m.kind, id: m.id, label: String(m.label || m.id) };
+  sceneHotkeys = scenes; deskKeymap = map;
+  saveHotkeys(); saveKeymap();
+  if (S) buildBank();
+  paintKeyPanel(); paintKeyBadges();
+  return Object.keys(scenes).length + Object.keys(map).length;
+}
+$('#keyExport').addEventListener('click', () => {
+  const blob = new Blob([keymapExportJson()], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `desk-keys-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  say(`Exported ${Object.keys(sceneHotkeys).length + Object.keys(deskKeymap).length} mappings`);
+});
+$('#keyImport').addEventListener('click', () => $('#keyImportFile').click());
+$('#keyImportFile').addEventListener('change', () => {
+  const f = $('#keyImportFile').files[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try { say(`Imported ${keymapImportJson(String(rd.result))} mappings`); }
+    catch (err) { say('Import failed — ' + err.message, true); }
+    $('#keyImportFile').value = '';
+  };
+  rd.readAsText(f);
+});
+// Learn mode: with the panel open, the first press on any mappable control is CAUGHT here
+// (capture phase, before the control's own handler) and becomes the thing to bind. It has
+// to be the POINTERDOWN, not the click: the FX pads and the tiles act on press, and a pad
+// that rebuilds its row on press leaves the click with no pad under it.
+let keyLearnSwallowUntil = 0;
+const keyLearnIgnores = (e) => !keyPanelOpen || keyFiring || e.target.closest('#keyPanel') || e.target.closest('#keysBtn') || e.target.closest('#bindPop') || e.target.closest('#deskAsk');
+function keyLearnPick(t) {
+  const why = keyRefusal(t);
+  if (why) { say(why, true); return; }
+  setKeyLearnTarget(t);
+}
+document.addEventListener('pointerdown', (e) => {
+  if (keyLearnIgnores(e) || e.button !== 0) return;
+  const t = keyTargetOf(e.target);
+  if (!t) return;
+  e.preventDefault(); e.stopPropagation();
+  keyLearnSwallowUntil = Date.now() + 500;   // the click this press turns into must not fire the control
+  keyLearnPick(t);
+}, true);
+document.addEventListener('click', (e) => {
+  if (keyLearnIgnores(e)) return;
+  if (Date.now() < keyLearnSwallowUntil) { e.preventDefault(); e.stopPropagation(); return; }
+  const t = keyTargetOf(e.target);   // a click that arrived without a press (a synthetic one)
+  if (!t) return;
+  e.preventDefault(); e.stopPropagation();
+  keyLearnPick(t);
+}, true);
+// ...and the key that follows is the binding. Capture phase, ahead of every other keydown
+// handler; Esc steps back (first out of the pick, then out of the panel) and yields to the
+// ask bar and the scene popover, which own their own Esc.
+document.addEventListener('keydown', (e) => {
+  if (!keyPanelOpen || bindTarget != null || window.deskAsk.isOpen()) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (keyLearnTarget) setKeyLearnTarget(null); else closeKeyPanel(); return; }
+  if (!keyLearnTarget) return;
+  if (isTypingTarget(e.target)) return;
+  e.preventDefault(); e.stopPropagation();
+  const key = keyFromEvent(e);
+  if (!key || e.repeat) return;
+  if (KEY_RESERVED[key]) { say(KEY_RESERVED[key], true); return; }
+  const t = keyLearnTarget;
+  setKeyLearnTarget(null);
+  bindDeskKey(key, t);
+}, true);
+
+
 // ---- the menu rows ----
 $('#miBind').addEventListener('click', () => {
   $('#bindHint').textContent = 'Press a key to bind — Esc to cancel';   // midicap may have changed it
@@ -2580,6 +4589,7 @@ const MIDI_STORE = 'artnet.midi.map.v1';   // the old per-browser map — read o
 const MIDI_TYPES = ['cc', 'note', 'bend'];
 let midiMap = {};
 let midiSaveTimer = null;
+let midiMapLoaded = false;
 
 const midiToWire = () => Object.entries(midiMap).slice(0, 400)
   .map(([key, b]) => ({ key: String(key).slice(0, 120), type: b.type, ch: b.ch, num: b.num }));
@@ -2601,6 +4611,7 @@ function saveMidiMap() {
   clearTimeout(midiSaveTimer);
   midiSaveTimer = setTimeout(() => {
     midiSaveTimer = null;
+    midiPaintLights();
     post('api/midi', { midi: { maps: midiToWire() } }).then((r) => {
       if (r && r.error) { midiSayState('NOT saved — ' + r.error, true); say('MIDI map did not save — ' + r.error, true); }
       else midiSayState('saved with the show');
@@ -2615,6 +4626,8 @@ async function loadMidiMap() {
     midiSayState(Object.keys(midiMap).length ? 'loaded from the show' : 'empty');
     midiOfferImport();
   } catch (e) { midiSayState('cannot reach the desk', true); }
+  midiMapLoaded = true;
+  midiRestoreTry();
 }
 
 // The old midi.html kept its map here. Never imported behind the operator's back — a
@@ -2644,7 +4657,7 @@ function initMidi() {
   navigator.requestMIDIAccess({ sysex: false }).then((access) => {
     midiReady = true;
     midiAccess = access;
-    access.onstatechange = () => { midiListInputs(); };
+    access.onstatechange = () => { midiReleaseAll(); midiListInputs(); };   // a pulled cable or a new controller: every hit and SHIFT let go (R2-2)
     midiListInputs();
     midiPill('#miMidiStat', 'MIDI <b>ready</b>', 'good');
   }).catch((e) => {
@@ -2659,10 +4672,14 @@ function initMidi() {
 // Everything else (faders, knobs, the desk-function pads) stays behind the ARM gate on
 // the MIDI page, because a physical fader's resting position is not a decision.
 function onMidiMessage(e) {
-  const [a, b, c] = e.data;
+  const [a, , c] = e.data;
+  let b = e.data[1];
   midiPageMessage(e);
+  // Released: the APC40 darkens a pad it lit under the finger. Forget it and paint it back.
+  if ((a & 0xf0) === 0x80 || ((a & 0xf0) === 0x90 && c === 0)) { midiLedSent.delete(b); midiPaintLights(); }
   if ((a & 0xf0) !== 0x90 || c === 0) return;            // note-on only, below here
   const ch = (a & 0x0f) + 1;
+  b = midiFoldK2(b).num;   // the same pad on every K2 layer, as the MIDI page reads it
   if (popMode === 'midicap' && bindSceneId != null) {
     // steal the pad from whatever held it, one pad per scene
     for (const k of Object.keys(midiMap)) {
@@ -2755,6 +4772,20 @@ $('#popOk').addEventListener('click', commitPopEdit);
 $('#popText').addEventListener('keydown', (e) => { if (e.key === 'Enter') commitPopEdit(); });
 $('#popNum').addEventListener('keydown', (e) => { if (e.key === 'Enter') commitPopEdit(); });
 
+// "Add to chase" / "Remove from chase" — the include-in-chase checkbox of the old scene detail pane.
+$('#miChase').addEventListener('click', () => {
+  const sc = popScene();
+  closeBindPop();
+  if (!sc) return;
+  const ids = new Set(S.chase.sceneIds);
+  const on = !ids.has(sc.id);
+  on ? ids.add(sc.id) : ids.delete(sc.id);
+  post('api/chase', { sceneIds: [...ids] }).then((r) => {
+    if (r && r.error) return say('chase not changed — ' + r.error, true);
+    say(on ? `"${sc.name}" added to the chase (${ids.size})` : `"${sc.name}" taken out of the chase (${ids.size})`);
+    pullState();
+  });
+});
 $('#miRestage').addEventListener('click', () => {
   // Read the scene NOW: the press on the ask bar is outside the popover and closes it.
   const sc = popScene();
@@ -2773,7 +4804,24 @@ $('#miDelete').addEventListener('click', () => {
   // Read the scene NOW: the press on the ask bar is outside the popover and closes it.
   const sc = popScene();
   if (!sc) { closeBindPop(); return; }
-  askThen(`Delete the scene "${sc.name}"? This cannot be undone.`, 'Delete', () => {
+  // The right-clicked scene is part of a multi-selection: the delete takes the whole selection.
+  const many = sceneSel.has(sc.id) ? [...sceneSel].filter((id) => S.scenes.some((x) => x.id === id)) : [];
+  if (many.length > 1) {
+    askThen(`Delete ${many.length} scenes? Ctrl+Z brings them back.`, 'Delete', () => {
+      post('api/scenes/remove', { ids: many }).then((r) => {
+        if (r && r.error) { say(`delete did not reach the desk — ${r.error}`, true); pullState(); return; }
+        for (const id of many) { const nm = (S.scenes.find((x) => x.id === id) || {}).name; const k = nm && hotkeyOf(nm); if (k) delete sceneHotkeys[k]; }
+        saveHotkeys();
+        if (many.includes(activeScene)) activeScene = null;
+        sceneSel.clear(); sceneAnchor = null;
+        say(`deleted ${many.length} scenes`);
+        pullState();
+      });
+      closeBindPop();
+    });
+    return;
+  }
+  askThen(`Delete the scene "${sc.name}"? Ctrl+Z brings it back.`, 'Delete', () => {
   const who = sc.name, id = sc.id;
   post('api/scenes/remove', { id }).then((r) => {
     if (r && r.error) { say(`delete did not reach the desk — ${r.error}`, true); pullState(); return; }
@@ -2797,13 +4845,7 @@ function recallByName(name) {
   recallScene(sc.id);
 }
 
-$('#bankList').addEventListener('contextmenu', (e) => {
-  const r = e.target.closest('.bankrow');
-  if (!r || !r.dataset.id || !S) return;
-  e.preventDefault();
-  const sc = S.scenes.find((s) => s.id === r.dataset.id);
-  if (sc) openBindPop(sc.name, e.clientX, e.clientY, sc.id);
-});
+// right-click on a bank row / touch tile: the desk menu (contextmenu.js), see sceneMenu() below
 
 // Long-press is the finger's right-click. Movement (a scroll) or an early lift (a tap)
 // cancels it; the mouse is excluded because it has a real right button.
@@ -2848,13 +4890,6 @@ $('#touchGrid').addEventListener('click', (e) => {
     e.preventDefault(); e.stopPropagation();
   }
 }, true);
-$('#touchGrid').addEventListener('contextmenu', (e) => {
-  const b = e.target.closest('.tbtn');
-  if (!b || !b.dataset.id || !S) return;
-  e.preventDefault();
-  const sc = S.scenes.find((s) => s.id === b.dataset.id);
-  if (sc) openBindPop(sc.name, e.clientX, e.clientY, sc.id);
-});
 let touchPressTimer = null;
 let touchPressAt = null;
 const cancelTouchPress = () => { clearTimeout(touchPressTimer); touchPressTimer = null; touchPressAt = null; };
@@ -2888,12 +4923,81 @@ $('#touchGrid').addEventListener('scroll', cancelTouchPress);
 // this page exists. "none" is the off pad; the rest are named after themselves.
 const fxLabel = (m) => (m === 'none' ? 'Off' : m[0].toUpperCase() + m.slice(1));
 const fxRunning = () => !!(S && S.fx && S.fx.enabled && S.fx.mode && S.fx.mode !== 'none');
+// Per-fixture effects: a light can carry its own fx.mode (POST api/fx {ids}, or a scene
+// that saved one), and it runs whatever the rig-wide mode is. So "is anything moving?" has
+// to count those lights too, or the pill hides a rig that is still strobing.
+const fxOwners = () => (S ? S.fixtures.filter((f) => f.fx) : []);
+const fxAnyRunning = () => fxRunning() || fxOwners().some((f) => f.fx.mode !== 'none');
 
 // One line of plain English for what the engine is doing, used in the FX panel and, in
 // short form, in the pill at the top of every page.
 function fxSummary() {
-  if (!fxRunning()) return 'Off';
-  return `${fxLabel(S.fx.mode)} · ${S.fx.bpm} BPM · ${Math.round(S.fx.depth / 255 * 100)}% depth`;
+  const own = fxOwners().length;
+  const ownNote = own ? ` · ${own} light${own === 1 ? '' : 's'} on their own` : '';
+  if (!fxRunning()) return own ? `Rig off${ownNote}` : 'Off';
+  return `${fxLabel(S.fx.mode)} · ${S.fx.bpm} BPM · ${Math.round(S.fx.depth / 255 * 100)}% depth${ownNote}`;
+}
+
+// A pad is for the whole rig: {all: true} hands every light with its own effect back to
+// the rig, so the Off pad stops those lights too. The lit pad is only "the same" — and so
+// its own off switch — when no light is running something else.
+function postRigFx(mode) {
+  const same = fxRunning() && S.fx.mode === mode && !fxOwners().length;
+  return post('api/fx', { mode: same ? 'none' : mode, all: true }).then(pullState);
+}
+
+// The FX pads act on the SELECTION when only part of the rig is selected, and on the whole
+// rig when all of it — or none — is (ported from the studio desk). fxPadPress, fxBackToRig
+// and fxLitModes are plain functions so another page (the Stage page) can reuse them.
+const fxSubset = () => (S && sel.size > 0 && sel.size < S.fixtures.length ? [...sel] : null);
+// What a fixture is actually running: its own mode, else the rig-wide one.
+const fxModeOf = (f) => (f.fx ? f.fx.mode : (fxRunning() ? S.fx.mode : 'none'));
+const fxNames = (list) => (list.length <= 3 ? list.map((f) => f.name).join(', ') : `${list.length} lights`);
+
+// A pad pressed with part of the rig selected: just those lights. Pressing the mode they
+// all already run turns them off (held still) — the same escape hatch as the rig pads.
+function fxPadSelected(mode, ids) {
+  const mine = S.fixtures.filter((f) => ids.includes(f.id));
+  const next = mine.every((f) => fxModeOf(f) === mode) ? 'none' : mode;
+  // Optimistic, as the server will have it: the post marks the page busy, and a busy poll
+  // keeps the page's own fixtures — so without this the pad and "Back to rig" lit up only
+  // on the poll after next, ~1.5 s after the press.
+  for (const f of mine) f.fx = { mode: next };
+  post('api/fx', { mode: next, ids }).then((r) => {
+    if (r && r.error) say(r.error, true);
+    else say(next === 'none' ? `FX off on ${fxNames(mine)} — the rest keep going` : `${fxLabel(next)} on ${fxNames(mine)} only`);
+    pullState();
+  });
+}
+
+// An FX pad pressed on Control or on the Stage page (stagepage.js): one rule for both.
+// Pressing the pad that is already lit turns the engine off, so a mode pad is its own
+// escape hatch — you never have to find the Off pad to stop what you started.
+function fxPadPress(mode) {
+  const ids = fxSubset();
+  if (ids) return fxPadSelected(mode, ids);
+  const same = fxRunning() && S.fx.mode === mode && !fxOwners().length;
+  const hadOwn = fxOwners().length;
+  for (const f of S.fixtures) delete f.fx;   // {all:true} clears them on the server too
+  return post('api/fx', same ? { mode: 'none', all: true } : { mode, all: true }).then(() => {
+    if (hadOwn) say(`${same ? 'FX off' : fxLabel(mode)} on the whole rig`);
+    pullState();
+  });
+}
+
+// "Back to rig": these lights drop their own effect and follow the rig-wide one again.
+function fxBackToRig(own) {
+  for (const f of own) delete f.fx;   // optimistic — see fxPadSelected
+  return post('api/fx', { mode: 'rig', ids: own.map((f) => f.id) }).then(() => {
+    say(`${fxNames(own)} follow the rig again`); pullState();
+  });
+}
+
+// The pads that should be lit: what the selected lights run when part of the rig is
+// selected, else the rig-wide mode.
+function fxLitModes() {
+  const ids = fxSubset();
+  return ids ? new Set(S.fixtures.filter((f) => sel.has(f.id)).map(fxModeOf)) : new Set([fxRunning() ? S.fx.mode : 'none']);
 }
 
 function buildFx() {
@@ -2904,12 +5008,22 @@ function buildFx() {
     pads.dataset.sig = sig;
     pads.innerHTML = modes.map((m) =>
       `<button class="fxpad${m === 'none' ? ' off' : ''}" data-fx="${m}">${fxLabel(m)}</button>`).join('');
-    $$('.fxpad', pads).forEach((b) => b.addEventListener('click', () => {
-      // Pressing the pad that is already lit turns the engine off, so a mode pad is its
-      // own escape hatch — you never have to find the Off pad to stop what you started.
-      const same = fxRunning() && S.fx.mode === b.dataset.fx;
-      post('api/fx', same ? { mode: 'none' } : { mode: b.dataset.fx }).then(pullState);
-    }));
+    $$('.fxpad', pads).forEach((b) => b.addEventListener('click', () => fxPadPress(b.dataset.fx)));
+  }
+  // Who the pads act on, in words — without it "why did everything change" has no answer.
+  const tgt = $('#fxTarget');
+  const ids = fxSubset();
+  const mine = ids ? S.fixtures.filter((f) => sel.has(f.id)) : [];
+  const ownSel = mine.filter((f) => f.fx);
+  const tSig = (ids ? ids.join(',') : 'rig') + '#' + ownSel.map((f) => f.id + f.fx.mode).join(',') + '#' + fxOwners().length;
+  if (tgt.dataset.sig !== tSig) {
+    tgt.dataset.sig = tSig;
+    tgt.innerHTML = ids
+      ? `<span class="muted">Pads act on</span> <b>${esc(fxNames(mine))}</b> <span class="muted">only</span>` +
+        (ownSel.length ? ` <button class="sq" id="fxToRig" title="Drop their own effect and follow the rig's again">Back to rig</button>` : '')
+      : `<span class="muted">Pads act on the whole rig${fxOwners().length ? ' — lights with their own effect rejoin it' : ''}. Select lights to give them their own.</span>`;
+    const back = $('#fxToRig', tgt);
+    if (back) back.addEventListener('click', () => fxBackToRig(ownSel));
   }
   // Follow: what drives the effect across the rig — the patch order, or the stage
   // arrangement (left-right, top-bottom, out from the middle). Built from the server's
@@ -2944,10 +5058,10 @@ function buildFx() {
       post('api/fx', { exclude: [...ex] }).then(pullState);
     }));
   }
-  const live = fxRunning() ? S.fx.mode : 'none';
-  $$('.fxpad', pads).forEach((b) => b.classList.toggle('is-active', b.dataset.fx === live));
+  const liveSet = fxLitModes();
+  $$('.fxpad', pads).forEach((b) => b.classList.toggle('is-active', liveSet.has(b.dataset.fx)));
   $('#fxState').textContent = fxSummary();
-  $('#fxState').classList.toggle('running', fxRunning());
+  $('#fxState').classList.toggle('running', fxAnyRunning());
   if (document.activeElement !== $('#fxDepth')) $('#fxDepth').value = S.fx.depth;
   $('#fxDepthOut').textContent = Math.round(S.fx.depth / 255 * 100) + '%';
   // Depth 0 is a working effect that cannot be seen. Say so rather than letting the pads
@@ -3036,6 +5150,7 @@ function buildLfos() {
     }).join('') || '<p class="fxhint muted">No LFOs — press + Add LFO below.</p>';
 
     $$('.lforow', box).forEach((row) => {
+      $$('.lfoslider', row).forEach((h) => { scrubRange(h, h.querySelector('input')); dblEditRange(h.querySelector('output'), h.querySelector('input')); });
       // Resolve the LFO at EVENT time, not build time: the poll swaps S.lfos for fresh
       // objects without a rebuild when nothing changed, and a listener holding the old
       // array would mutate a copy the next POST never sends. The index stays valid
@@ -3318,6 +5433,14 @@ $('#audRelease').addEventListener('input', (e) => {
   if (S) postAudioCfg({ release: +e.target.value }, true);
 });
 
+// Set when a mode/targets control is changed, cleared by Apply: the form then stops following.
+let outDirty = false;
+let outLastPress = null, outLastOn = null;   // go-live arm (panicKeys.js)
+const goArm = window.deskPanicKeys.createArm(
+  { set: (f, ms) => setTimeout(f, ms), clear: (h) => clearTimeout(h) },
+  () => buildOutput());
+let driverPending = null;   // a driver chosen on the radios, not yet switched to
+let driverLastLive = null;  // the live driver seen by the previous poll
 function buildOutput() {
   const n = S.status.nodes.length;
   const serial = S.output.driver === 'enttec';
@@ -3328,15 +5451,20 @@ function buildOutput() {
   // both status lines kept claiming unicast.
   const unicastEmpty = S.output.mode === 'unicast' && !S.output.targets.length;
   const on = !!S.output.enabled;
+  if (on !== outLastOn) goArm.cancel();   // output switched on or off (here or elsewhere) ends the arm
+  outLastOn = on;
   // The switch says which state it is IN, not which state pressing it would reach: an
   // operator glancing at this in the dark is asking "is the rig live?", not "what will
   // this button do?". The line beside it says the consequence in words.
   const btn = $('#outEnable');
+  // While the go-live arm is live the poll leaves the prompt alone (it erased it every 1.5 s).
+  if (!window.deskPanicKeys.keepArmPrompt(goArm.state.armed)) {
   btn.textContent = on ? 'Output is ON' : 'Output is OFF';
   btn.classList.toggle('on', on);
   $('#outEnableWhat').textContent = on
     ? 'frames are leaving this machine'
     : 'nothing leaves this machine — the desk runs, the rig stays dark';
+  }
   $('#outSummary').textContent = (on ? '' : 'OFF · ') + (serial
     ? `${S.output.serialPort}${ser && ser.connected ? '' : ' — not open'}`
     : unicastEmpty ? 'unicast with no target — sending broadcast'
@@ -3346,18 +5474,32 @@ function buildOutput() {
   // focused, every later poll bailed out before the swap: the show moved onto the serial
   // port and the panel carried on showing Broadcast/Unicast until you clicked elsewhere.
   // The most consequential switch in the app read as broken at the moment of use.
-  $$('input[name=driver]').forEach((r) => { r.checked = r.value === (S.output.driver || 'artnet'); });
+  // A pending (not yet applied) choice keeps its radio; the poll must not snap it back.
+  driverPending = window.deskPanicKeys.driverPoll(driverPending, driverLastLive, S.output.driver || 'artnet');
+  driverLastLive = S.output.driver || 'artnet';
+  if (!driverPending) $$('input[name=driver]').forEach((r) => { r.checked = r.value === (S.output.driver || 'artnet'); });
+  paintDriverSwitch();
   $('#artnetOut').hidden = serial;
   $('#serialOut').hidden = !serial;
   buildSerial();
-  // The guard is only here to stop a poll overwriting an address mid-type, so it protects
-  // the text fields and nothing else.
-  const typing = document.activeElement && document.activeElement.matches
-    && document.activeElement.matches('input[type=text], input[type=number]');
-  if (typing && document.activeElement.closest('.outbox')) return;
-  $$('input[name=mode]').forEach((r) => { r.checked = r.value === S.output.mode; });
-  $('#targets').value = S.output.targets.join(', ');
-  $('#refreshHz').value = S.output.refreshHz || 40;
+  // The form follows the live output on every poll, except the one control being edited
+  // right now: a poll must not overwrite an address mid-type, and a form that keeps what
+  // it loaded is how a stale value ends up posted over the live one (2026-10-30).
+  const editing = document.activeElement;
+  const typing = editing && editing.matches && editing.matches('input[type=text], input[type=number]')
+    && editing.closest('.outbox');
+  // While any control of the form is being edited, none follows the live state; edited
+  // values stay until Apply. (outputFormEditing, outputPatch.js)
+  if (!window.deskOutputPatch.outputFormEditing(editing, outDirty)) {
+    $$('input[name=mode]').forEach((r) => { r.checked = r.value === S.output.mode; });
+    $('#targets').value = S.output.targets.join(', ');
+    // The way back from "broadcast keeps off the laser network": only meaningful for Art-Net broadcast.
+    $('#broadcastAllRow').hidden = !(S.output.driver === 'artnet' && S.output.mode === 'broadcast');
+    $('#broadcastAll').checked = !!S.output.broadcastAll;
+    $('#strobeLimit').checked = !!S.output.strobeLimit;
+    $('#refreshHz').value = S.output.refreshHz || 40;
+  }
+  if (typing) return;
   const nodes = S.status.nodes;
   const sending = new Set(S.output.mode === 'unicast' ? S.output.targets : []);
   // Rebuilt only when something about the list changed. Every poll used to replace the
@@ -3365,11 +5507,12 @@ function buildOutput() {
   // longer existed. The age text is quantised to what is shown, not the millisecond.
   const ageText = (n) => n.ageMs == null ? 'never' : n.ageMs < 1500 ? 'now' : n.ageMs < 60000 ? Math.round(n.ageMs / 1000) : 'm' + Math.round(n.ageMs / 60000);
   const nodeSig = nodes.map((n) => [n.ip, n.name, n.shortName, n.manual, sending.has(n.ip), n.ageMs != null && n.ageMs > 20000, ageText(n)].join('|')).join(';');
-  const ifaceSig = S.status.interfaces.map((i) => i.iface + i.address + i.netmask).join() + S.status.broadcast.join();
+  const ifaceSig = S.status.interfaces.map((i) => i.iface + i.address + i.netmask).join() + S.status.broadcast.join() + (S.status.broadcastExcluded || []).map((e) => e.broadcast).join();
   if ($('#ifaces').dataset.sig !== ifaceSig) {
     $('#ifaces').dataset.sig = ifaceSig;
     $('#ifaces').innerHTML = S.status.interfaces.map((i) => `${i.iface} — ${i.address}/${i.netmask}`).join('<br>')
-      + '<br>broadcast: ' + S.status.broadcast.join(', ');
+      + '<br>broadcast: ' + S.status.broadcast.join(', ')
+      + (S.status.broadcastExcluded || []).map((e) => `<br>not sent to ${esc(e.broadcast)} (${esc(e.iface)}) — ${esc(e.reason)}`).join('');
   }
   $('#err').textContent = S.status.lastError
     ? (S.output.driver === 'enttec' ? '' : 'socket: ') + S.status.lastError
@@ -3496,6 +5639,8 @@ function buildSerial() {
 }
 
 /* =============== the stack: layers, looks, steps =============== */
+// Same cap as MAX_STEPS in looks.js (the server cuts anything above it, so the editor stops here too).
+const MAX_LOOK_STEPS = 320;
 /* A look is a list of steps; a layer is a look under a finger. Scene, palette, chase and
    wave stopped being four objects on the server, so they are one editor here: the step
    list IS the difference between them, and the words under it say which one you have
@@ -3531,6 +5676,11 @@ const layerOpen = new Set();  // layer ids whose mask/merge/rate row is unfolded
 let renameLook = null;      // look id whose inline rename field is showing
 
 const looksOf = () => (Array.isArray(S && S.looks) ? S.looks : []);
+// The looks as the APC40 pads see them (padOrder, or desk order): midiCues.js padLooks, the one mapping.
+// The order this tab just set wins for 3 s over a state poll that was already in flight (it would bring the old one back).
+let midiOrderWin = null;
+function curPadOrder() { return midiOrderWin && Date.now() - midiOrderWin.at < 3000 ? midiOrderWin.order : (S && S.padOrder); }
+function padLooksOf() { return window.deskMidiCues ? window.deskMidiCues.padLooks(Array.isArray(S && S.looks) ? S.looks : [], curPadOrder()) : looksOf(); }
 const layersOf = () => (Array.isArray(S && S.layers) ? S.layers : []);
 const lookById = (id) => looksOf().find((l) => l.id === id) || null;
 const layerById = (id) => layersOf().find((l) => l.id === id) || null;
@@ -3577,6 +5727,14 @@ function queueLayer(id, patch) {
     if (Date.now() - lastLayerFlush > 60) flushLayers();
     else layerTimer = setTimeout(flushLayers, 25);
   }
+}
+
+// A look the desk just made or replaced, into the list this page holds: by its id, the way putLook does. A poll that
+// already carries it must not leave it twice (the look pads go by position).
+function addLookLocal(look) {
+  if (!S || !S.looks) return;
+  const at = S.looks.findIndex((l) => l.id === look.id);
+  if (at >= 0) S.looks[at] = look; else S.looks.push(look);
 }
 
 // Write one look back. The library route is replace-whole; this one is add-or-replace,
@@ -3653,6 +5811,7 @@ function buildLayers() {
     }).join('') || '<p class="fxhint muted">No layers. Press + Layer, or use a starter below — a starter builds the look and the layer together.</p>';
 
     $$('.layerrow', box).forEach((row) => {
+      $$('.lfoslider', row).forEach((h) => { scrubRange(h, h.querySelector('input')); dblEditRange(h.querySelector('output'), h.querySelector('input')); });
       // Resolve by id at EVENT time: the poll swaps S.layers for fresh objects without a
       // rebuild whenever nothing structural moved, and a listener holding the old object
       // would edit a copy the next POST never sends.
@@ -3836,7 +5995,7 @@ $('#lookRecord').addEventListener('click', async () => {
   });
   if (r && r.error) return say(r.error, true);
   $('#lookName').value = '';
-  if (S.looks) S.looks.push(r.look);
+  addLookLocal(r.look);
   selLook = r.look.id;
   buildLooks(); buildSteps();
   say(`recorded "${r.look.name}" — ${KIND_LABEL[kind]} of ${chosen.length ? chosen.length + ' selected' : 'every'} fixture${!chosen.length || chosen.length > 1 ? 's' : ''}`);
@@ -3970,7 +6129,7 @@ function buildSteps() {
   $('#stepAdd').addEventListener('click', () => {
     const l = lookById(selLook); if (!l) return;
     if (!S.fixtures.length) return say('nothing patched to record', true);
-    if (l.steps.length >= 64) return say('that is as many steps as a look holds', true);
+    if (l.steps.length >= MAX_LOOK_STEPS) return say('that is as many steps as a look holds', true);
     edit({ steps: l.steps.concat([stageStep(l)]) });
   });
   // Follow: every role this palette carries stops being a number in this look and
@@ -4064,7 +6223,7 @@ function colourCell(r, g, b) {
 async function startLook(look, layer, note) {
   const made = await post('api/looks/add', { look });
   if (made && made.error) return say(made.error, true);
-  if (S.looks) S.looks.push(made.look);
+  addLookLocal(made.look);
   const r = await post('api/layers/add', Object.assign({ lookId: made.look.id }, layer));
   if (r && r.error) return say(r.error, true);
   if (S.layers) S.layers.push(r.layer);
@@ -4217,6 +6376,7 @@ function buildTouchLayers() {
 
     $$('.tlay', box).forEach((row) => {
       const id = row.dataset.id;
+      $$('.ls-fader', row).forEach((h) => { scrubRange(h, h.querySelector('input[type=range]')); dblEditRange(h.querySelector('output'), h.querySelector('input[type=range]')); });
       row.querySelector('.tl-on').addEventListener('click', () => {
         const l = layerById(id); if (!l) return;
         l.on = !l.on; queueLayer(id, { on: l.on }); buildTouchLayers();
@@ -4261,6 +6421,12 @@ function safeBuild(name, fn) {
   }
 }
 
+// The wire the frames really leave on, named for the title line: pure, so test-wire can run it.
+function wireName(driver, serialPort) {
+  if (driver === 'enttec') return `ENTTEC on ${serialPort || 'no port'}`;
+  return driver === 'sacn' ? 'sACN' : 'Art-Net';
+}
+
 function renderAll(busy) {
   const st = S.status;
   const wire = S.output.driver === 'enttec'
@@ -4268,7 +6434,11 @@ function renderAll(busy) {
     : `${S.output.mode} · ${st.nodes.length} node${st.nodes.length === 1 ? '' : 's'}`;
   const whose = S.show && S.show.space && window.deskShow ? window.deskShow.whose(S.show) + ' · ' : '';
   $('#showName').textContent = `— ${whose}${S.fixtures.length} fixtures · ${st.universes.length} universe${st.universes.length === 1 ? '' : 's'} · ${wire}`;
+  const wl = wireName(S.output.driver, S.output.serialPort);
+  $('#wireLine').textContent = `· ${wl}`;
+  document.title = `Light · ${wl}`;
   paintShow(S.show);
+  if (page === 'aim') renderAim();
   // Go steps the desk's SCENES, so with none it would press and do nothing: hide it then.
   // (MOXIR UI audit, 2026-10-01)
   $('#goBtn').hidden = !S.scenes.length;
@@ -4294,7 +6464,7 @@ function renderAll(busy) {
   // the Control page, so from the Setup or Fader page a rig that is strobing or chasing
   // has no visible cause at all — the faders read steady and the stage view moves anyway.
   const fxPill = $('#fxPill');
-  fxPill.hidden = !fxRunning();
+  fxPill.hidden = !fxAnyRunning();
   if (!fxPill.hidden) fxPill.textContent = `FX: ${fxSummary()}`;
 
   // Same again for LFOs: a wave riding a channel is set up on the Control rail and then
@@ -4363,6 +6533,20 @@ function renderAll(busy) {
     wp.title = st.lastError || (sent ? 'frames are leaving this machine' : 'patch a fixture — an empty rig has no universe to send');
   }
 
+  // Show-file health (status.save): a save that failed is a show that will not survive a
+  // restart, so the pill stays until a save succeeds. The desk retries by itself.
+  const svp = $('#savePill');
+  const sv = st.save;
+  if (svp) {
+    const bad = !!(sv && sv.ok === false);
+    svp.hidden = !bad;
+    if (bad) {
+      svp.textContent = 'Show not saved — retrying';
+      svp.title = [sv.lastError, sv.lastOkAt ? 'last saved ' + new Date(sv.lastOkAt).toLocaleTimeString() : 'not saved since the desk started']
+        .filter(Boolean).join(' · ');
+    }
+  }
+
   const nextSig = S.fixtures.map((f) => `${f.id}${f.profile}${f.name}${f.universe}${f.address}${f.index}`).join('|')
     + '#' + S.groups.map((g) => g.id + g.name).join('|')
     + '#' + (S.strips || []).map((t) => `${t.id}${t.name}${t.pixels}${t.order}${t.startUniverse}${t.startAddress}${t.pixelsPerUniverse}${JSON.stringify(t.layout)}`).join('|');
@@ -4388,13 +6572,21 @@ function renderAll(busy) {
     safeBuild('buildAttr', buildAttr);
     if (document.activeElement !== $('#master')) $('#master').value = S.master;
     $('#masterOut').textContent = Math.round(S.master / 255 * 100) + '%';
+    paintSubNote();
     paintBlackout(S.blackout, ['#blackout']);
     if (document.activeElement !== $('#chaseHold')) $('#chaseHold').value = (S.chase.holdMs / 1000).toFixed(1);
     if (document.activeElement !== $('#chaseFade')) $('#chaseFade').value = (S.chase.fadeMs / 1000).toFixed(1);
     $('#chaseToggle').textContent = S.chase.enabled ? 'Stop' : 'Start';
-    $('#chaseCount').textContent = `${S.chase.sceneIds.length} scene${S.chase.sceneIds.length === 1 ? '' : 's'}`;
+    const nsteps = S.chase.sceneIds.length;
+    $('#chaseToggle').classList.toggle('inert', !nsteps && !S.chase.enabled);
+    $('#chaseToggle').title = nsteps ? 'Run the chase' : 'Right-click a scene → Add to chase';
+    $('#chaseCount').textContent = nsteps ? `${nsteps} scene${nsteps === 1 ? '' : 's'}` : 'no scenes yet';
   }
   if (page === 'touch') safeBuild('buildTouch', buildTouch);
+  // Each small stage opens framed, ONCE — this runs on every poll, and a fit here on every
+  // poll was what threw away her zoom on Touch. See fitFirstTime.
+  fitFirstTime(page);
+  if (page === 'stage' && window.stagePageRender) safeBuild('stagePageRender', window.stagePageRender);   // stagepage.js
   if (page === 'fader') safeBuild('buildFaders', buildFaders);
 
   if (menuOpen) $('#statusStrip').textContent = menuText();
@@ -4425,6 +6617,15 @@ let midiSceneLearn = null;       // scene id waiting for a pad
 let midiBank = 0;
 let midiTargets = [];
 let midiSig = '';
+let midiKnobBank = null;           // the device-knob bank (MIDI channel) last heard
+// XONE:K2 layers (2026-11-27, read off Emily's K2): Layer adds 36, then 72, to every button's note. The page folds
+// that back so one binding works on all three layers, and keeps which layer the press came from (1..3) for the
+// container pads, where Layer pages through the container 16 scenes at a time.
+let midiNoteLayer = 1;
+const midiIsK2 = () => !!(midiInput && /xone:?\s*k2/i.test(midiInput.name || ''));
+// Group faders this page is moving: id -> {level, pan, tilt}. Read instead of S while armed (the slow poll holds
+// values back mid-gesture, as it does for the master); emptied on arm so it never starts from an old session.
+const midiSubs = {};
 const midiPickup = {};           // target key -> true while waiting to be caught
 const midiLastVal = {};          // target key -> last incoming 0..1
 const midiSeenCC = new Set();
@@ -4433,21 +6634,40 @@ const midiSeenNote = new Set();
 // A mirror of the values this page drives. Soft takeover needs something to compare a
 // fader against, and re-reading a 500-scene state blob per message is not that. While
 // disarmed it is refreshed from the desk; while armed this page is the one moving them.
-const midiLive = { master: 255, blackout: false, fxDepth: 255, fxBpm: 120, fxMode: null,
-  fxOn: false, holdMs: 2000, fadeMs: 800, chase: false, allDim: 255 };
+const midiLive = { strobeU: 0.5, master: 255, blackout: false, fxDepth: 255, fxBpm: 120, fxMode: null,
+  fxOn: false, holdMs: 2000, fadeMs: 800, chase: false, allDim: 255,
+  xf: 0.5, base: {}, wrote: {}, side: { left: 'A', right: 'A', back: 'A' }, solo: new Set(), shift: false, freeze: null };
 
 /* ---- the send queue ---- */
 const midiPending = new Map();
 let midiFlushing = false;
 let midiFlushTimer = null;
 
-function midiSend(route, body, key) {
-  if (!midiArmed) return;
+function midiBlind() {
+  const MIDI_BLIND_MS = 1700;   // the busy window (700 ms) + one poll (750 ms) + margin
+  midiLive.blindUntil = Date.now() + MIDI_BLIND_MS;
+  clearTimeout(midiLive.blindTimer);
+  midiLive.blindTimer = setTimeout(() => { midiLive.blindTimer = null; const f = midiLive.relevel; midiLive.relevel = null; if (f && midiArmed) f(); }, MIDI_BLIND_MS + 50);
+}
+// `last`: a pad press (note target) is a whole call; pressed again it goes to the back of the
+// queue, so the last press wins (press A, B, A -> A ends on air).
+function midiSend(route, body, key, last) {
+  if (!midiArmed || midiLiveWait) return;
+  // These change the desk's dimmers behind the page's mirror (R2-1, #1404 review): until a poll has brought the new values, the
+  // fader bases are unknown, so a SOLO / A-B / crossfader press waits for them instead of writing an old level back.
+  if (/^api\/(fixtures\/all|looks\/fire|scenes\/recall|cues\/)/.test(route)) midiBlind();
   const k = key || route;
+  if (last) midiPending.delete(k);
   const cur = midiPending.get(k);
-  if (cur) Object.assign(cur.body, body);
-  else midiPending.set(k, { route, body: Object.assign({}, body) });
-  if (!midiFlushTimer && !midiFlushing) midiFlushTimer = setTimeout(midiFlush, 40);
+  // A pad press (a look, and the autoplay-off that goes with it) is one decision, not a stream of
+  // values: it leaves at once. Only moving values (faders, knobs) wait the 40 ms to be merged.
+  const urgent = !!last || k.startsWith('lookpad:');
+  if (cur) { Object.assign(cur.body, body); if (urgent) cur.urgent = true; }
+  else midiPending.set(k, { route, body: Object.assign({}, body), urgent });
+  // A hit (its press or its release) leaves before the queued fader writes: a flash must not wait behind 30 dimmer posts.
+  if (k.startsWith('hold:') && midiPending.size > 1) { const it = midiPending.get(k); const rest = [...midiPending].filter(([x]) => x !== k); midiPending.clear(); midiPending.set(k, it); for (const [x, v] of rest) midiPending.set(x, v); }
+  if (urgent && !midiFlushing) { clearTimeout(midiFlushTimer); midiFlushTimer = null; midiFlush(); }
+  else if (!midiFlushTimer && !midiFlushing) midiFlushTimer = setTimeout(midiFlush, 40);
 }
 
 async function midiFlush() {
@@ -4462,16 +6682,31 @@ async function midiFlush() {
       // does — without it a poll landing between messages snaps the value back.
       touchedAt = Date.now();
       try {
-        await fetch(item.route, {
+        const bodyText = JSON.stringify(item.body);
+        const r = await fetch(item.route, {
           method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(item.body),
+          // No keepalive here: Chrome rejected keepalive posts in the simulation (an 11 KB api/raw hold, small api/chase posts) so the
+          // hold never left. The page-close clears are NOT queued: midiPageClose sends them as direct keepalive fetches.
+          body: bodyText,
         });
+        if (item.route === 'api/looks/fire' && item.body && item.body.id) midiLookAnswer(item.body.id, r.ok);
+        if (item.route === 'api/master' && item.body && 'blackout' in item.body && midiBlackoutOv) {
+          if (r.ok) midiBlackoutOv.answeredAt = Date.now(); else midiBlackoutOv = null;
+        }
+        if (!r.ok) {
+          let why = 'HTTP ' + r.status;
+          try { const j = await r.json(); if (j && j.error) why = j.error; } catch (e) { /* no body */ }
+          say(`a MIDI press was refused by the desk — ${why}`, true);
+        }
       } catch (e) {
+        if (item.route === 'api/looks/fire' && item.body) midiLookAnswer(item.body.id, false);
         // The pill is the poll's, and the poll would paint over a flag set here within a
         // second and a half. A send that died says so where messages go on every page.
+        console.warn('midi send failed', item.route, e && e.message);   // kept: the cause of a lost hold is otherwise invisible
         say('a MIDI move did not reach the desk', true);
       }
-      await new Promise((r) => setTimeout(r, 40));   // 25/s ceiling
+      // 25/s ceiling for moving values; a pad press neither waits for it nor makes the next press wait.
+      if (!item.urgent && ![...midiPending.values()].some((i) => i.urgent)) await new Promise((r) => setTimeout(r, 40));
     }
   } finally { midiFlushing = false; }
 }
@@ -4479,12 +6714,137 @@ async function midiFlush() {
 /* ---- what a control can be pointed at ---- */
 // Rebuilt whenever the rig changes. Continuous targets expose read() so soft takeover
 // knows where the desk currently is; both read() and apply() speak 0..1.
+// The switches this page flipped in the last moments (midiCues.js cueView): a poll that left
+// before the press landed must not undo a second press.
+const midiCueSent = {};
+// Hold-to-flash state (see the Hits group): target key -> { channels, timer }.
+const midiHeld = new Map();
+function midiHoldDown(key, fixtures, maxMs) {
+  const mp = window.deskMidiPatch;
+  if (!midiArmed || !mp || midiHeld.has(key)) return;
+  const channels = [];
+  for (const f of fixtures) channels.push(...mp.flashChannels(f, S.profiles[f.profile]));
+  if (!channels.length) return;
+  midiHeld.set(key, { channels, timer: setTimeout(() => midiHoldUp(key), maxMs || mp.MAX_HOLD_MS) });
+  midiSend('api/raw', { owner: mp.HOLD_OWNER, channels }, 'hold:' + key, true);
+}
+function midiHoldUp(key) {
+  const h = midiHeld.get(key);
+  if (!h) return;
+  clearTimeout(h.timer);
+  clearInterval(h.beat);
+  midiHeld.delete(key);
+  if (h.channels && h.channels.length) midiSend('api/raw', { owner: window.deskMidiPatch.HOLD_OWNER, channels: window.deskMidiPatch.releaseOf(h.channels) }, 'hold:' + key, true);
+  // a strobe hit's software part (fixtures with no strobe channel) goes back to the rig's own effect
+  if (h.fxIds && h.fxIds.length) midiSend('api/fx', { mode: 'rig', ids: h.fxIds }, 'hold:fx:' + key, true);
+}
+// Strobe hits (N7314): hold-to-flash plus the strobe. The bar's strobe channel is held at the rate knob, 1-20 Hz (3 Hz with the desk's Strobe limit on, N7618) in
+// midiPatch.js (capStrobeDmx); fixtures with no strobe channel get the software strobe (fx.js); a shutter is never written.
+function midiStrobeDown(key, kind, list, maxMs) {
+  const mp = window.deskMidiPatch;
+  if (!midiArmed || !mp || midiHeld.has(key)) return;
+  mp.setStrobeLimit(!!(S && S.output && S.output.strobeLimit));   // N7618: the 3 Hz cap only when the desk setting is on
+  const hit = mp.strobeHit(list || (S && S.fixtures) || [], (f) => S.profiles[f.profile], kind, midiLive.strobeU);
+  if (!hit.holds.length && !hit.fxIds.length) return;
+  const h = { channels: hit.holds, fxIds: hit.fxIds, strobe: true, timer: setTimeout(() => midiHoldUp(key), maxMs || mp.MAX_HOLD_MS) };
+  midiHeld.set(key, h);
+  if (hit.holds.length) midiSend('api/raw', { owner: mp.HOLD_OWNER, channels: hit.holds }, 'hold:' + key, true);
+  // The software strobe is a LEASE on the desk (api/fx flash:true, 3 s): it flashes the lamps even from a dark look, and the
+  // desk lets go by itself if this page stops renewing it (reload, closed tab, pulled cable: R3-I2).
+  if (hit.fxIds.length) {
+    const lease = () => midiSend('api/fx', { mode: 'strobe', flash: true, ids: hit.fxIds }, 'hold:fx:' + key, true);
+    lease();
+    h.beat = setInterval(lease, 1000);
+  }
+}
+// The rate knob turned while a strobe is held: the held strobe channel follows (through the cap only when the desk setting output.strobeLimit is on).
+function midiStrobeRate() {
+  const mp = window.deskMidiPatch;
+  mp.setStrobeLimit(!!(S && S.output && S.output.strobeLimit));
+  const dmx = mp.strobeDmxFromUnit(midiLive.strobeU);
+  for (const [key, h] of midiHeld) {
+    if (!h.strobe || !h.channels) continue;
+    const lim = !!(S && S.output && S.output.strobeLimit);   // off (default) = the lamp's whole band 4..103, on = the 3 Hz cap
+    const upd = h.channels.filter((c) => mp.isStrobeRate(c.value, lim)).map((c) => ({ ...c, value: dmx }));
+    if (!upd.length) continue;
+    h.channels = h.channels.map((c) => (mp.isStrobeRate(c.value, lim) ? { ...c, value: dmx } : c));
+    midiSend('api/raw', { owner: mp.HOLD_OWNER, channels: upd }, 'hold:strobe-rate:' + key, true);
+  }
+}
+// Every hit lets go: disarm, a new controller, page close. Goes out even as the gate closes.
+function midiReleaseAll() {
+  midiLive.shift = false;   // SHIFT is not a hold: a pulled cable or a new controller must not leave it down (F2, #1404 review)
+  midiSend('api/fx', { clearFlash: true }, 'hold:clearflash', true);   // every software-strobe lease, the first thing out
+  if (midiHeld.size && window.deskMidiPatch) midiSend('api/raw', { owner: window.deskMidiPatch.HOLD_OWNER, clear: true }, 'hold:clearall', true);
+  for (const key of [...midiHeld.keys()]) {
+    const t = midiTargets.find((x) => x.key === key);
+    if (t && t.up) t.up(); else midiHoldUp(key);
+  }
+}
+
+// Page close: the queue is awaited one fetch at a time and never runs once the page is gone, so the two clears leave as direct
+// keepalive fetches (~60 bytes each, far under the 64 KB keepalive budget): every software-strobe lease and every raw hold of ours.
+function midiPageClose() {
+  midiLive.shift = false;
+  const post = (route, body) => { try { fetch(route, { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true, body: JSON.stringify(body) }).catch(() => {}); } catch (e) { /* the page is going */ } };
+  post('api/fx', { clearFlash: true });
+  if (window.deskMidiPatch) post('api/raw', { owner: window.deskMidiPatch.HOLD_OWNER, clear: true });
+  for (const h of midiHeld.values()) { clearTimeout(h.timer); clearInterval(h.beat); }
+  midiHeld.clear(); midiPending.clear();
+}
+
 function buildMidiTargets() {
   const T = [];
   const cc = (key, label, read, apply) => T.push({ key, label, kind: 'cc', read, apply });
   const pad = (key, label, apply) => T.push({ key, label, kind: 'note', apply });
   const fixtures = (S && S.fixtures) || [];
   const chansOf = (f) => ((S.profiles[f.profile] || {}).channels || []);
+  // An endless knob (the K2's encoders): dev's relative target (a cc with rel: true, stepped by midiPatch.relDelta),
+  // plus a text for the value column, since it has no position of its own.
+  const rel = (key, label, step, text) => T.push({ key, label, kind: 'cc', rel: true, read: () => 0, apply: () => {}, step, text });
+
+  // GROUP FADERS (2026-11-27, Emily's K2): on top of the scene, like the master (engine.js subFrame). Pulled down,
+  // the scene keeps running darker; pushed back up, it is the scene as saved. No fixture value is written.
+  const subs = (S && S.submasters) || [];
+  if (subs.length) {
+    T.push({ group: 'Group faders  (on top of the scene)' });
+    for (const s of subs) {
+      if (s.id === 'strobe') continue;   // the strobe column has its own STROBE DIMMER
+      if (s.id.startsWith('apc-')) continue;   // the APC40's own group faders sit on its track faders
+      cc('sub:' + s.id, `${s.name}  fader  (${s.fixtureIds.length})`, () => midiSubGet(s.id, 'level') / 255,
+        (u) => midiSubSet(s.id, { level: Math.round(u * 255) }));
+      // The beams fader and the LED knob go back to full on every scene picked by hand, and waiting to be caught up
+      // there read as "not working" (her words, 11-28): these two act at once from wherever the control sits.
+      if (s.id === 'beams' || s.id === 'led') T[T.length - 1].noPickup = true;
+    }
+  }
+
+  // ENDLESS KNOBS: each step moves from wherever the desk is now, so there is nothing to catch.
+  T.push({ group: 'Endless knobs' });
+  if (midiSub('beams')) {
+    // Every beam by the same amount, on top of the scene's own pan/tilt and LFOs, so a fan keeps its shape.
+    rel('rpan', 'Beams pan  (moves every beam)',
+      (d) => midiSubSet('beams', { pan: clamp(midiSubGet('beams', 'pan') + d, -255, 255) }),
+      () => midiSigned(midiSubGet('beams', 'pan')));
+    rel('rtilt', 'Beams tilt  (moves every beam)',
+      (d) => midiSubSet('beams', { tilt: clamp(midiSubGet('beams', 'tilt') + d, -255, 255) }),
+      () => midiSigned(midiSubGet('beams', 'tilt')));
+  }
+  // Tempo and depth start from the desk's own fields, not a mirror: a Tap (on screen or on the K2) changes the
+  // tempo behind this page's back, and the next turn must go on from there instead of jumping back.
+  // Tempo does what the BPM field does: the chase steps once a beat.
+  rel('rbpm', 'FX tempo  (1 bpm a step)', (d) => {
+    const bpm = clamp(Math.round((+$('#bpm').value || midiLive.fxBpm) + d), 20, 300);
+    $('#bpm').value = bpm; midiLive.fxBpm = bpm;
+    midiSend('api/fx', { bpm });
+    midiSend('api/chase', { holdMs: Math.round(60000 / bpm) });
+  }, () => (+$('#bpm').value || midiLive.fxBpm) + ' bpm');
+  rel('rdepth', 'FX depth', (d) => {
+    const depth = clamp(Math.round((+$('#fxDepth').value || 0) + d * 4), 0, 255);
+    $('#fxDepth').value = depth; midiLive.fxDepth = depth;
+    $('#fxDepthOut').textContent = Math.round(depth / 255 * 100) + '%';
+    midiSend('api/fx', { depth });
+  }, () => Math.round((+$('#fxDepth').value || 0) / 2.55) + '%');
 
   T.push({ group: 'Faders & knobs' });
 
@@ -4531,19 +6891,382 @@ function buildMidiTargets() {
       (u) => midiSend('api/fixture', { id: f.id, values: { dimmer: Math.round(u * 255) } }, 'api/fixture:' + f.id));
   }
 
+  // Every fixture used to offer exactly one target: its dimmer. On a laser that is the least
+  // interesting channel it has — pattern, rotation, size and colour are the performance, and
+  // none of them could reach a knob at all. So any fixture carrying channels a colour par does
+  // not have gets a row per channel.
+  //
+  // Deliberately not every fixture: eight RGB pars would add twenty-four rows of r/g/b nobody
+  // maps, and a mapping table you have to scroll past is how the one row you wanted gets lost.
+  // The test is whether the profile has a channel that is neither the level nor an emitter —
+  // that is exactly the set of fixtures whose channels DO something a colour picker cannot.
+  const plain = new Set(['dimmer', 'r', 'g', 'b', 'w', 'a', 'y', 'uv', 'lime', 'warm', 'cool']);
+  for (const f of fixtures) {
+    const chans = chansOf(f);
+    if (!chans.some((role) => !plain.has(role))) continue;
+    for (const role of chans) {
+      // The dimmer already has its own row above; a second one would bind two controls to
+      // one value and they would fight.
+      if (role === 'dimmer') continue;
+      cc(`ch:${f.id}:${role}`, `${f.name}  ${roleLabel(role, f.profile)}`,
+        () => (f.values && f.values[role] != null ? f.values[role] : 0) / 255,
+        (u) => midiSend('api/fixture', { id: f.id, values: { [role]: Math.round(u * 255) } },
+          `api/fixture:${f.id}:${role}`));
+    }
+  }
+
+  // ---- the full patch (owner N7277; pure parts in midiPatch.js, design apc40-full-patch-design.md) ----
+  // Group dimmers and switches, layer level and rate, tempo (tap, nudge, relative knob), zoom, the
+  // colour effect, hold-to-flash hits, blackout release and panic. Movers STROBE is not here on
+  // purpose: a venue safety decision, the owner's.
+  const mp = window.deskMidiPatch;
+  if (mp) {
+    const rel = (key, label, step) => T.push({ key, label, kind: 'cc', rel: true, read: () => 0, apply: () => {}, step });
+    const sendFx = (body, key) => midiSend('api/fx', body, key);
+    const groups = mp.rigGroups(fixtures, S && S.groups).filter((g) => g.ids.length);
+
+    T.push({ group: 'Groups  (left truss · right truss · back bars)' });
+    for (const g of groups) {
+      const ids = g.ids;
+      cc(`grp:${g.key}:dim`, `${g.label} dimmer  (${ids.length})`, () => mp.groupSubRead((S && S.submasters) || [], g),   // the desk's group fader at catch time, never the copy taken at build
+        (u) => { midiLive.base[g.key] = u; applyLevels([g.key], [g.key]); });
+      pad(`grp:${g.key}:on`, `${g.label} on / off  (a press flips it)`, () => {
+        if (!midiArmed) return;
+        // flips what the desk shows now, not a copy; the LED follows at once
+        const to = !mp.groupIsOn((S && S.fixtures) || [], g);
+        for (const id of ids) { const f = fxById(id); if (f) f.on = to; midiSend('api/fixture', { id, on: to }, 'api/fixture:on:' + id, true); }
+        midiPaintLights();
+        midiFlash(`${g.label} ${to ? 'on' : 'off'}`);
+      });
+    }
+
+    T.push({ group: 'Layer  (the Cues layer)' });
+    const cueLayer = () => layerById(TOUCH_LOOK_LAYER);
+    cc('layerlevel', 'Layer level  (Cues)', () => { const l = cueLayer(); return l && Number.isFinite(+l.level) ? +l.level : 1; },
+      (u) => midiSend('api/layer', { id: TOUCH_LOOK_LAYER, level: Math.round(u * 1000) / 1000 }, 'api/layer:level'));
+    cc('layerrate', 'Layer rate  (look speed 1/8x - 8x, centre 1x)', () => { const l = cueLayer(); return mp.unitFromRate(l ? l.rate : 1); },
+      (u) => midiSend('api/layer', { id: TOUCH_LOOK_LAYER, rate: mp.rateFromUnit(u) }, 'api/layer:rate'));
+
+    // Movement size (N7315): the Cues layer's pan/tilt swing around each look's own centre, 0-100 %, 100 = as written.
+    cc('headscale', 'Movement size  (head swing 0-100 %, 100 = as the look is written)', () => { const l = cueLayer(); return l && Number.isFinite(+l.headScale) ? +l.headScale : 1; },
+      (u) => { const v = mp.headScaleFromUnit(Math.round(u * 100) / 100); const l = cueLayer(); if (l) { if (v < 1) l.headScale = v; else delete l.headScale; } midiSend('api/layer', { id: TOUCH_LOOK_LAYER, headScale: v }, 'api/layer:headscale'); });
+
+    // The 8 device knobs, one bank per TRACK SELECT (page = MIDI channel); each ring shows the desk's value.
+    T.push({ group: 'Effect knobs  (device knobs 1-8, banked by TRACK SELECT 1-4)' });
+    for (const k of mp.KNOBS) {
+      cc(k.key, `${k.pageName}: ${k.label}  [${k.unitLabel}]  (bank ${k.ch} knob ${k.num - 15})`,
+        () => { const u = mp.knobUnit(k, k.read(S)); return u === undefined ? 0.5 : u; },
+        (u) => {
+          const r = mp.knobSend(k, u, S);
+          if (!r) return;
+          if (r.route === 'api/lfos') S.lfos = r.body.lfos;   // the next knob of this page edits this list, not a stale one
+          midiSend(r.route, r.body, 'kn:' + k.key);
+        });
+    }
+
+    T.push({ group: 'Tempo  (tap · nudge · knob)' });
+    const tapper = mp.createTapper();
+    pad('tap', 'Tap tempo  (the beat and the speed)', () => {
+      if (!midiArmed) return;
+      const r = tapper.tap(Date.now());
+      if (r.bpm != null) midiLive.fxBpm = r.bpm;
+      midiLive.epochMine = { v: r.epoch, at: Date.now() };   // a poll in flight must not hand the old epoch back to a nudge (F5)
+      if (S && S.fx) S.fx.epoch = r.epoch;
+      sendFx(r, 'fx:tap');
+      midiFlash(r.bpm != null ? `tap tempo ${r.bpm} BPM` : 'tap tempo: the beat is here, tap again for the speed');
+    });
+    const nudge = (dir) => () => {
+      if (!midiArmed) return;
+      const mine = midiLive.epochMine && Date.now() - midiLive.epochMine.at < 3000 ? midiLive.epochMine.v : null;   // our last write wins over a poll that left before it
+      const e = mp.nudgeEpoch(mine != null ? mine : S && S.fx ? S.fx.epoch : 0, dir, Date.now());
+      midiLive.epochMine = { v: e, at: Date.now() };
+      if (S && S.fx) S.fx.epoch = e;   // a second press before the poll moves on from here
+      sendFx({ epoch: e }, 'fx:nudge');
+      midiFlash(`beat nudge ${dir > 0 ? '+' : '-'}${mp.NUDGE_MS} ms`);
+    };
+    pad('nudge:-', `Beat nudge  -${mp.NUDGE_MS} ms  (earlier)`, nudge(-1));
+    pad('nudge:+', `Beat nudge  +${mp.NUDGE_MS} ms  (later)`, nudge(1));
+    rel('tempo:rel', 'FX tempo  relative knob  (1 click = 1 BPM)', (d) => {
+      midiLive.fxBpm = mp.bpmStep(midiLive.fxBpm, d);
+      sendFx({ bpm: midiLive.fxBpm }, 'fx:bpm');
+      midiFlash('FX tempo ' + midiLive.fxBpm + ' BPM');
+    });
+
+    T.push({ group: 'Beam and colour' });
+    const zoomers = fixtures.filter((f) => mp.zoomRoles(S.profiles[f.profile]).length);
+    if (zoomers.length) {
+      cc('zoom', `Zoom  (${zoomers.length} fixtures with a zoom channel)`,
+        () => { const f = zoomers[0] && fxById(zoomers[0].id); return f && f.values && f.values.zoom != null ? f.values.zoom / 255 : 0; },
+        (u) => { const v = Math.round(u * 255); for (const f of zoomers) midiSend('api/fixture', { id: f.id, values: Object.fromEntries(mp.zoomRoles(S.profiles[f.profile]).map((r) => [r, v])) }, 'api/fixture:zoom:' + f.id); });
+    }
+    const cfx = () => (S && S.colorFx) || {};
+    const sendCfx = (body, key, last) => { if (S) S.colorFx = Object.assign({}, cfx(), body); midiSend('api/colorfx', body, key, last); };
+    cc('cfxamount', 'Colour FX amount', () => (cfx().amount != null ? cfx().amount : 255) / 255, (u) => sendCfx({ amount: Math.round(u * 255) }, 'cfx:amount'));
+    cc('cfxbeats', 'Colour FX beats  (1 2 4 8 16 32)', () => mp.unitFromCfxBeats(cfx().beats), (u) => sendCfx({ beats: mp.cfxBeatsFromUnit(u) }, 'cfx:beats'));
+    cc('cfxspread', 'Colour FX spread', () => (cfx().spread != null ? cfx().spread : 0.5), (u) => sendCfx({ spread: Math.round(u * 1000) / 1000 }, 'cfx:spread'));
+    rel('cfxmode:rel', 'Colour FX mode  relative knob  (none hue chase swap)', (d) => {
+      const m = mp.cfxModeStep(cfx().mode, d);
+      if (m !== cfx().mode) { sendCfx({ mode: m }, 'cfx:mode'); midiFlash('colour FX ' + m); }
+    });
+    let cfxLast = 'hue';
+    pad('cfxon', 'Colour FX on / off  (back to the last mode)', () => {
+      if (!midiArmed) return;
+      const cur = cfx().mode;
+      if (cur && cur !== 'none') cfxLast = cur;
+      const m = mp.cfxToggle(cur, cfxLast);
+      sendCfx({ mode: m }, 'cfx:mode');
+      midiFlash('colour FX ' + m);
+    });
+
+    // Hold-to-flash: white on while the pad is held, back on release. A raw hold sits over every look
+    // and still rides the master and the blackout (midiPatch.js); the page releases it on pad up, on
+    // disarm, on page close, and after MAX_HOLD_MS if the release never comes.
+    T.push({ group: 'Hits  (on while held)' });
+    const hit = (key, label, targets) => T.push({ key, label, kind: 'note',
+      apply: () => midiHoldDown(key, targets()),
+      up: () => midiHoldUp(key) });
+    hit('hit:white', 'Hit: white flash, every fixture', () => fixtures);
+    for (const g of groups.filter((x) => x.key !== 'back')) hit(`hit:${g.key}`, `Hit: ${g.label} flash`, () => fixtures.filter((f) => g.ids.includes(f.id)));
+    // Strobe (N7314). Rate = track knob 1, 1-3 Hz; the page caps it (midiPatch.capStrobeDmx). Hits release on pad up, disarm, close.
+    cc('strobe:rate', 'Strobe rate  1-20 Hz  (hits below; no cap, 3 Hz only with Strobe limit on)', () => midiLive.strobeU, (u) => { midiLive.strobeU = u; midiStrobeRate(); });
+    T.push({ key: 'hit:strobe-all', label: 'Hit: strobe, back bars + soft strobe on the rest (hold)', kind: 'note',
+      apply: () => midiStrobeDown('hit:strobe-all', 'all'), up: () => midiHoldUp('hit:strobe-all') });
+    T.push({ key: 'hit:strobe-movers', label: 'Hit: strobe, movers, software only (hold)', kind: 'note',
+      apply: () => midiStrobeDown('hit:strobe-movers', 'movers'), up: () => midiHoldUp('hit:strobe-movers') });
+    const swapUp = () => {
+      const h = midiHeld.get('hit:swap'); if (!h) return;
+      clearTimeout(h.timer); midiHeld.delete('hit:swap');
+      sendCfx(h.was, 'cfx:hit');
+    };
+    T.push({ key: 'hit:swap', label: 'Hit: colour swap, while held', kind: 'note',
+      apply: () => {
+        if (!midiArmed || midiHeld.has('hit:swap')) return;
+        const was = { mode: cfx().mode || 'none', amount: cfx().amount != null ? cfx().amount : 255 };
+        midiHeld.set('hit:swap', { was, timer: setTimeout(swapUp, mp.MAX_HOLD_MS) });
+        sendCfx({ mode: 'swap', amount: 255 }, 'cfx:hit');
+      },
+      up: swapUp });
+
+
+    // ---- map-all (owner 2026-11-27, agent-reports-2026-11-27/apc40-map-all.md) ----
+    // Columns = tracks 1-8: left truss, right truss, back bars, movers, all, zoom, layer, colour FX. Everything below goes
+    // through midiSend (ARM gate); a hit lets go on note-off, disarm, page close or its own timer.
+    T.push({ group: 'Columns  (clip stop · solo · record arm · A/B · activator · crossfader)' });
+    const colKeys = ['left', 'right', 'back'];
+    const gById = Object.fromEntries(groups.map((g) => [g.key, g]));
+    const colName = ['Left truss', 'Right truss', 'Back bars', 'Movers', 'All'];
+    const moverFx = () => fixtures.filter((f) => mp.isMover(f, S.profiles[f.profile]));
+    const colFx = (n) => (n <= 3 ? fixtures.filter((f) => ((gById[colKeys[n - 1]] || {}).ids || []).includes(f.id)) : n === 4 ? moverFx() : n === 5 ? fixtures : []);
+    const soloIds = () => { const out = new Set(); for (const n of midiLive.solo) for (const f of colFx(n)) out.add(f.id); return out; };
+    // A group's level = its fader x the crossfader (by side) x solo; the fader's own value is remembered per group.
+    function applyLevels(keys, fresh) {
+      if (!apcSubsReady(() => applyLevels(keys, fresh))) return;
+      const solo = soloIds();
+      // Blind: a desk-side change the page does not mirror is in flight (midiBlind). The press is remembered and applied from the
+      // desk's own values once the poll has brought them; only a fader (fresh) sets its own base and goes out now.
+      const blind = Date.now() < (midiLive.blindUntil || 0);
+      if (blind && !(fresh && fresh.length)) { midiLive.relevel = () => applyLevels(allKeys()); return; }
+      for (const key of keys) {
+        const g = gById[key]; if (!g) continue;
+        // The base is what the fader last set; when the desk moved the group since (scene recall, its own fader) the live
+        // level is the base, so a SOLO / A-B / crossfader press never writes an old level back (F1, #1404 review).
+        // The group's level is a desk GROUP FADER (`apc-<key>`, engine.js subFrame): a multiplier on top of whatever plays,
+        // like the master. It used to be written into the lamps' dimmers, which a running look overwrites, so the fader
+        // did nothing under a look (owner N7670). Solo is its own group fader (`apc-solo`, below): levels multiply.
+        const live = mp.groupSubRead((S && S.submasters) || [], g);
+        const xf = mp.xfadeFactor(midiLive.side[key], midiLive.xf);
+        midiLive.base[key] = fresh && fresh.includes(key) ? midiLive.base[key] : mp.groupBase(midiLive.base[key], midiLive.wrote[key], live, xf);
+        const v = Math.round(255 * midiLive.base[key] * xf);
+        midiSubSet(mp.groupSubId(g), { level: v });
+        // The page's mirror follows at once, as the lamps' dimmers did before: until the next poll a crossfader, A/B or
+        // SOLO press and the pickup read this level, never the one before the move (#1404 F1; review r1 MUST 2).
+        const sm = midiSub(mp.groupSubId(g)); if (sm) sm.level = v;
+        midiLive.wrote[key] = v / 255;
+      }
+      apcSoloApply(solo);
+    }
+    // The APC40's desk group faders: one per truss group + `apc-solo` (the lamps a SOLO leaves at SOLO_REST). Made on the
+    // desk the first time a fader moves while ARMED, kept with the show like the K2's; the K2 preset keeps them.
+    let apcSubsBusy = null;
+    let apcSubsGaveUp = false;   // the desk kept refusing this list (its limits): one try per page build, no loop
+    function apcSubsWant() {
+      const want = colKeys.filter((k) => gById[k]).map((k) => ({ id: mp.groupSubId(gById[k]), name: `APC ${gById[k].label}`, fixtureIds: gById[k].ids }));
+      want.push({ id: 'apc-solo', name: 'APC solo (the others)', fixtureIds: null });
+      return want;
+    }
+    function apcSubsReady(retry) {
+      const have = new Map(((S && S.submasters) || []).map((s) => [s.id, s]));
+      const want = apcSubsWant();
+      const isStale = (m) => want.some((w) => { const h = m.get(w.id); return !h || (w.fixtureIds && h.fixtureIds.join(',') !== w.fixtureIds.join(',')); });
+      if (!isStale(have)) return true;
+      if (!midiArmed || midiLiveWait || apcSubsBusy || apcSubsGaveUp) return false;
+      const ids = new Set(want.map((w) => w.id));
+      // Every other group fader (the K2's) goes back as this page last moved it, so a whole-list post never snaps it back.
+      const list = ((S && S.submasters) || []).filter((s) => !ids.has(s.id)).map((s) => ({ ...s, ...(midiSubs[s.id] || {}) })).concat(want.map((w) => {
+        const h = have.get(w.id) || {};
+        return { level: 255, pan: 0, tilt: 0, ...h, ...(midiSubs[w.id] || {}), id: w.id, name: w.name, fixtureIds: w.fixtureIds || h.fixtureIds || [] };
+      }));
+      submastersTouchedAt = Date.now();
+      apcSubsBusy = post('api/submasters', { submasters: list }).then((r) => {
+        if (!r || r.error) { midiFlash('APC group faders not made — ' + ((r && r.error) || 'no answer')); return; }
+        S.submasters = r.submasters || list;
+        // Kept as asked, ids AND lamps (the desk trims past 16 faders, 512 lamps or long ids): else one try, no loop.
+        if (isStale(new Map(S.submasters.map((s) => [s.id, s])))) { apcSubsGaveUp = true; midiFlash('APC group faders not kept by the desk (too many group faders?)'); return; }
+        if (retry) retry();
+      }).finally(() => { apcSubsBusy = null; });
+      return false;
+    }
+    function apcSoloApply(solo) {
+      const rest = new Set();
+      if (solo && solo.size) for (const k of colKeys) for (const id of ((gById[k] || {}).ids || [])) if (!solo.has(id)) rest.add(id);
+      const cur = midiSub('apc-solo');
+      const ids = [...rest];
+      if (cur && cur.fixtureIds.join(',') === ids.join(',')) return;
+      if (!midiArmed || midiLiveWait) return;
+      submastersTouchedAt = Date.now();
+      // No solo = the fader goes back to full, so the rail under the master says "solo" only while one is on.
+      const list = ((S && S.submasters) || []).map((s) => (s.id === 'apc-solo'
+        ? { ...s, fixtureIds: ids, level: ids.length ? Math.round(255 * mp.SOLO_REST) : 255 } : { ...s, ...(midiSubs[s.id] || {}) }));
+      post('api/submasters', { submasters: list }).then((r) => { if (r && !r.error) S.submasters = r.submasters || list; });
+    }
+    const allKeys = () => colKeys.filter((k) => gById[k]);
+    cc('xfade', 'Crossfader  (side A <-> side B of the three groups; centre = both full)', () => midiLive.xf,
+      (u) => { midiLive.xf = u; applyLevels(allKeys()); });
+    for (let n = 1; n <= 8; n++) {
+      // A/B: 1-3 flip the group's side, 4 swaps every side, 5-8 time and crossfader reset.
+      pad('ab:' + n, n <= 3 ? `A/B ${n}  ${colName[n - 1]} side A / B` : ['', '', '', 'A/B 4  swap every side', 'A/B 5  half time', 'A/B 6  double time', 'A/B 7  rate back to 1x', 'A/B 8  crossfader to centre'][n - 1], () => {
+        if (!midiArmed) return;
+        if (n <= 3) { const k = colKeys[n - 1]; midiLive.side[k] = midiLive.side[k] === 'A' ? 'B' : 'A'; applyLevels([k]); midiFlash(`${colName[n - 1]} side ${midiLive.side[k]}`); }
+        else if (n === 4) { for (const k of colKeys) midiLive.side[k] = midiLive.side[k] === 'A' ? 'B' : 'A'; applyLevels(allKeys()); midiFlash('sides swapped'); }
+        else if (n === 8) { midiLive.xf = 0.5; applyLevels(allKeys()); midiFlash('crossfader centre'); }
+        else {
+          const l = layerById(TOUCH_LOOK_LAYER);
+          const to = n === 7 ? 1 : mp.rateStep(l ? l.rate : 1, n === 6 ? 1 : -1);
+          if (l) l.rate = to;
+          midiSend('api/layer', { id: TOUCH_LOOK_LAYER, rate: to }, 'api/layer:rate');
+          midiFlash('layer rate ' + to + 'x');
+        }
+        midiPaintLights();
+      });
+    }
+    // Clip stop = release the column (back to neutral). With SHIFT held it releases every column.
+    const zoomersAll = () => fixtures.filter((f) => mp.zoomRoles(S.profiles[f.profile]).length);
+    function releaseCol(n) {
+      if (n <= 5) {
+        const hadSolo = midiLive.solo.size;
+        midiLive.solo.delete(n);
+        if (n === 5) midiLive.solo.clear();
+        if (midiLive.solo.size !== hadSolo) applyLevels(allKeys());   // the others come back from 15 %
+        for (const f of colFx(n)) { f.on = true; midiSend('api/fixture', { id: f.id, on: true }, 'api/fixture:on:' + f.id, true); }
+        if (n <= 3) { midiLive.base[colKeys[n - 1]] = 1; applyLevels([colKeys[n - 1]], [colKeys[n - 1]]); }
+        else if (n === 5) { for (const k of allKeys()) midiLive.base[k] = 1; applyLevels(allKeys(), allKeys()); }
+        else for (const f of colFx(4)) midiSend('api/fixture', { id: f.id, values: { dimmer: 255 } }, 'api/fixture:' + f.id);
+      } else if (n === 6) {
+        for (const f of zoomersAll()) midiSend('api/fixture', { id: f.id, values: Object.fromEntries(mp.zoomRoles(S.profiles[f.profile]).map((r) => [r, 0])) }, 'api/fixture:zoom:' + f.id);
+      } else if (n === 7) {
+        const l = layerById(TOUCH_LOOK_LAYER); if (l) { l.level = 1; l.rate = 1; delete l.headScale; }
+        midiSend('api/layer', { id: TOUCH_LOOK_LAYER, level: 1, rate: 1, headScale: 1 }, 'api/layer:release');
+      } else sendCfx({ mode: 'none' }, 'cfx:mode', true);   // urgent: the colour effect stops now, not behind the dimmer posts (F3)
+    }
+    for (let n = 1; n <= 8; n++) {
+      pad('col:release:' + n, `Clip stop ${n}  release column ${n}  (shift: every column)`, () => {
+        if (!midiArmed) return;
+        if (midiLive.shift) { for (let i = 8; i >= 1; i--) releaseCol(i); midiFlash('every column released')   /* 8 first: the colour FX stop leaves first */; } else { releaseCol(n); midiFlash(`column ${n} released`); }
+        midiPaintLights();
+      });
+    }
+    T.push({ key: 'shift', label: 'Shift  (hold: clip stop releases every column)', kind: 'note',
+      apply: () => { if (midiArmed) midiLive.shift = true; }, up: () => { midiLive.shift = false; } });
+    // Solo 1-4: the column stays, the rest sits at 15 %. Solo 5-8: the colour effect mode, direct.
+    for (let n = 1; n <= 8; n++) {
+      pad('solo:' + n, n <= 4 ? `Solo ${n}  ${colName[n - 1]}  (others to ${Math.round(mp.SOLO_REST * 100)} %)` : `Solo ${n}  colour FX ${mp.CFX_MODES[n - 5]}`, () => {
+        if (!midiArmed) return;
+        if (n <= 4) { if (midiLive.solo.has(n)) midiLive.solo.delete(n); else midiLive.solo.add(n); applyLevels(allKeys()); midiFlash(midiLive.solo.size ? 'solo ' + [...midiLive.solo].map((i) => colName[i - 1]).join(' + ') : 'solo off'); }
+        else { sendCfx({ mode: mp.CFX_MODES[n - 5] }, 'cfx:mode'); midiFlash('colour FX ' + mp.CFX_MODES[n - 5]); }
+        midiPaintLights();
+      });
+    }
+    // Record arm: a flash that ends on note-off, or after ARM_FLASH_MS (a toggle button may never send its note-off in Mode 0).
+    const armKeys = (n) => 'arm:' + n;
+    for (let n = 1; n <= 8; n++) {
+      const key = armKeys(n);
+      const down = () => (n <= 5 ? midiHoldDown(key, colFx(n), mp.ARM_FLASH_MS)   // 6 left, 7 right (software strobe), 8 back bars (strobe channel, capped)
+        : midiStrobeDown(key, 'all', colFx(n - 5), mp.ARM_FLASH_MS));
+      T.push({ key, label: n <= 5 ? `Record arm ${n}  hold: white flash, ${colName[n - 1]}` : `Record arm ${n}  hold: strobe ${colName[n - 6]}  (rate: track knob 1)`, kind: 'note', apply: down, up: () => midiHoldUp(key) });
+    }
+    // Activator 4-8 (1-3 are the group switches above).
+    const layerOn = () => { const l = layerById(TOUCH_LOOK_LAYER); return !l || l.on !== false; };
+    const actDo = {
+      4: () => { const to = !colFx(4).every((f) => f.on !== false); for (const f of colFx(4)) { f.on = to; midiSend('api/fixture', { id: f.id, on: to }, 'api/fixture:on:' + f.id, true); } midiFlash('movers ' + (to ? 'on' : 'off')); },
+      5: () => { const to = !fixtures.every((f) => f.on !== false); for (const f of fixtures) { f.on = to; midiSend('api/fixture', { id: f.id, on: to }, 'api/fixture:on:' + f.id, true); } midiFlash('all ' + (to ? 'on' : 'off')); },
+      6: () => { const to = !layerOn(); const l = layerById(TOUCH_LOOK_LAYER); if (l) l.on = to; midiSend('api/layer', { id: TOUCH_LOOK_LAYER, on: to }, 'api/layer:on', true); midiFlash('Cues layer ' + (to ? 'on' : 'off')); },
+      7: () => { const l = layerById(TOUCH_LOOK_LAYER); const frozen = l && Number.isFinite(+l.headScale) && l.headScale === 0; const to = frozen ? 1 : 0; if (l) { if (to < 1) l.headScale = 0; else delete l.headScale; } midiSend('api/layer', { id: TOUCH_LOOK_LAYER, headScale: to }, 'api/layer:head', true); midiFlash(to ? 'heads move' : 'heads frozen'); },
+      8: () => { midiReleaseAll(); midiFlash('every hold and strobe released'); },
+    };
+    const actLabel = { 4: 'movers on / off', 5: 'all on / off', 6: 'Cues layer on / off', 7: 'freeze the heads', 8: 'release every hold and strobe' };
+    for (let n = 4; n <= 8; n++) pad('act:' + n, `Activator ${n}  ${actLabel[n]}`, () => { if (!midiArmed) return; actDo[n](); midiPaintLights(); });
+
+    T.push({ group: 'Transport extras  (user · arrows · device and bank buttons)' });
+    pad('lookpage:home', 'Look page  first', () => midiLookPageStep(-1000));
+    const fxStep = (d) => () => { if (!midiArmed) return; midiLive.fxDepth = Math.max(0, Math.min(255, midiLive.fxDepth + d)); midiSend('api/fx', { depth: midiLive.fxDepth }, 'fx:depth'); midiFlash('FX depth ' + midiLive.fxDepth); };
+    pad('fx:up', 'FX depth  +32', fxStep(32));
+    pad('fx:down', 'FX depth  -32', fxStep(-32));
+    const spreadStep = (d) => () => {
+      if (!midiArmed) return;
+      const list = mp.KNOB_PAGES[0].knobs[1].values; const cur = list.indexOf(S && S.fx ? S.fx.spatial : 'patch');
+      const to = list[(Math.max(0, cur) + d + list.length) % list.length];
+      if (S && S.fx) S.fx.spatial = to;
+      midiSend('api/fx', { spatial: to }, 'fx:spatial', true); midiFlash('FX spread ' + to);
+    };
+    pad('spread:prev', 'FX spread  previous', spreadStep(-1));
+    pad('spread:next', 'FX spread  next', spreadStep(1));
+
+    T.push({ group: 'Safety' });
+    pad('blackoutoff', 'Blackout release  (always off)', () => {
+      if (!midiArmed) return;
+      midiLive.blackout = false; midiBlackoutSentAt = Date.now();
+      midiBlackoutOv = { value: false, at: Date.now(), answeredAt: null };
+      midiSend('api/master', { blackout: false });
+      midiPaintLights();
+    });
+    pad('panic', 'Panic  (blackout, chase off, FX off, cues stop)', () => {
+      if (!midiArmed) return;
+      midiLive.blackout = true; midiBlackoutSentAt = Date.now();
+      midiBlackoutOv = { value: true, at: Date.now(), answeredAt: null };
+      midiLive.chase = false; midiLive.fxOn = false;
+      midiSend('api/master', { blackout: true });
+      midiSend('api/chase', { enabled: false });
+      midiSend('api/fx', { enabled: false, all: true });
+      midiSend('api/cues/stop', {}, 'panic:cues', true);
+      midiPaintLights();
+      midiFlash('PANIC: blackout, chase off, FX off, cues stopped');
+    });
+  }
+
+  // The looks on the grid (midiCues.js lookAt): slot k of this page fires looks[40 * page + k],
+  // with the call a tap on that look's tile on the desk makes (api/looks/fire), through the
+  // ARM gate. Looked up at the press, so a changed look list never fires a stale look.
+  T.push({ group: 'Looks on the grid  (desk order, 40 a page)' });
+  if (window.deskMidiCues) {
+    pad('lookpage:prev', 'Look page  previous', () => midiLookPageStep(-1));
+    pad('lookpage:next', 'Look page  next', () => midiLookPageStep(1));
+    for (const t of window.deskMidiCues.lookPadTargets()) {
+      const k = Number(t.key.slice(8));
+      pad(t.key, t.label, () => midiLookPress(k));
+    }
+  }
+
   T.push({ group: 'Pads & buttons' });
 
-  pad('blackout', 'Blackout  (toggle)', () => {
-    midiLive.blackout = !midiLive.blackout;
-    midiSend('api/master', { blackout: midiLive.blackout });
-  });
+  pad('blackout', 'Blackout  on / off  (a press flips it)', midiBlackoutPress);
   pad('chaseon', 'Chase run / stop', () => {
     midiLive.chase = !midiLive.chase;
     midiSend('api/chase', { enabled: midiLive.chase });
   });
   pad('fxon', 'FX on / off', () => {
     midiLive.fxOn = !midiLive.fxOn;
-    midiSend('api/fx', { enabled: midiLive.fxOn });
+    // Off stops the lights with an effect of their own as well (see postRigFx).
+    midiSend('api/fx', midiLive.fxOn ? { enabled: true } : { enabled: false, all: true });
   });
   pad('fxnext', 'FX mode  next', () => midiStepFx(1));
   pad('fxprev', 'FX mode  prev', () => midiStepFx(-1));
@@ -4552,7 +7275,487 @@ function buildMidiTargets() {
 
   for (let i = 0; i < 16; i++) pad('scene:' + i, 'Scene pad ' + (i + 1), () => midiRecallPad(i));
 
+  // The cue list (midiCues.js): transport first, then one pad per cue. The body is read at
+  // the press, from the desk's last cue state, so a switch never flips from a stale label.
+  T.push({ group: 'Cues' });
+  const mc = window.deskMidiCues;
+  const cueNow = () => {
+    if (!mc) return [];
+    const view = mc.cueView(CUES, midiCueSent, Date.now());
+    return [...mc.cueTransport(view), ...mc.cuePadTargets(view)];
+  };
+  for (const t of cueNow()) {
+    pad(t.key, t.label, () => {
+      const now = cueNow().find((x) => x.key === t.key);
+      if (!now) { midiFlash(`${t.label}: not in the cue list any more`); return; }
+      // Keyed per pad: two pads inside one flush are two cues, sent in press order, never
+      // merged into one POST (a shared key would keep only the last index).
+      midiSend(now.route, now.body, 'cue:' + now.key, true);
+      if (midiArmed) mc.noteSent(midiCueSent, now.body, Date.now());
+      midiFlash(midiArmed ? now.label : now.label + '  (not armed — nothing sent)');
+    });
+  }
+
+  // The pushes of the endless knobs, and the container the pads play (the one open on the Control page).
+  if (midiSub('beams')) {
+    pad('rpan0', 'Beams pan  back to the scene', () => midiSubSet('beams', { pan: 0 }));
+    pad('rtilt0', 'Beams tilt  back to the scene', () => midiSubSet('beams', { tilt: 0 }));
+  }
+  pad('tap', 'Tap tempo', () => { if (midiArmed) $('#tapBtn').click(); });
+  pad('depthfull', 'FX depth  full', () => midiSetDepth(255));
+  pad('contprev', 'Container  previous', () => midiStepContainer(-1));
+  pad('contnext', 'Container  next', () => midiStepContainer(1));
+  for (let i = 0; i < 16; i++) {
+    pad('kpad:' + i, `Container pad ${i + 1}  (K2 Layer 2: +16 · Layer 3: pick a container)`, () => midiContainerPad(i));
+  }
+
+  // THE K2 LAYOUT (2026-11-27, the picture Emily confirmed): the live layer on top of the scene, column by column.
+  // Held buttons act while pressed and let go on release (note-off).
+  const hold = (key, label, down, up) => T.push({ key, label, kind: 'note', apply: down, up });
+  const k2cc = (key, label, target, field, toVal, fromVal) => T.push({ key, label, kind: 'cc',
+    read: () => fromVal(k2Get(target, field)), apply: (u) => k2Set(target, { [field]: toVal(u) }) });
+  const byte = (u) => Math.round(u * 255);
+
+  if (midiSub('strobe')) {
+    T.push({ group: 'K2 · 1 Strobe  (Thunder Wash)' });
+    rel('k2:strobeColour', 'Strobe colour  (red pink violet blue white)', (d) => k2StepColour('strobe', d),
+      () => k2ColourName(k2Get('strobe', 'colour')));
+    pad('k2:strobeWhite', 'Strobe colour → white', () => { k2Idx.strobe = 4; k2Set('strobe', { colour: [255, 255, 255] }); });
+    k2cc('k2:strobeSpeed', 'Strobe speed  (1 → 30 a second)', 'strobe', 'speed', (u) => Math.round(11 + u * 239), (v) => (v - 11) / 239);
+    k2cc('k2:strobeFlash', 'Strobe flash length', 'strobe', 'flash', byte, (v) => v / 255);
+    k2cc('k2:strobeWhiteIn', 'Strobe white in the colour', 'strobe', 'white', byte, (v) => v / 255);
+    k2cc('k2:strobeLevel', 'STROBE DIMMER', 'strobe', 'level', byte, (v) => v / 255);
+    for (const [key, label, kind] of [['k2:holdWhite', 'WHITE strobe, dimmer 80  (hold)', 'white'],
+      ['k2:holdSoft', 'WHITE strobe soft, dimmer 40  (hold)', 'soft'], ['k2:holdColour', 'COLOUR strobe full  (hold)', 'colour']]) {
+      hold(key, label, () => k2HoldDown(key, 'strobe', { hold: kind }), () => k2HoldUp(key, 'strobe', { hold: null }));
+    }
+  }
+  for (const [g, nm] of [['bulbs', 'Bulbs'], ['beams', 'Beams']]) {
+    if (!midiSub(g)) continue;
+    T.push({ group: `K2 · ${g === 'bulbs' ? 2 : 3} ${nm}` });
+    rel(`k2:${g}Colour`, `${nm} colour  (red pink violet blue cyan)`, (d) => k2StepColour(g, d),
+      () => { const c = k2Get(g, 'colour'); return c ? k2ColourName(c) : 'scene'; });
+    pad(`k2:${g}Scene`, `${nm} colour → back to the scene`, () => { k2Idx[g] = -1; k2Set(g, { colour: null }); });
+    if (g === 'bulbs') {
+      k2cc('k2:bulbsMotion', 'Bulbs motion amount  (0 = still)', 'bulbs', 'motion', (u) => u, (v) => v);
+      // A selector, not a level: the knob's place IS the effect, so it never waits to be caught.
+      T.push({ key: 'k2:bulbsFx', label: 'Bulbs effect  (off · shine · ping-pong · breath · once)', kind: 'cc', noPickup: true,
+        read: () => k2FxUnit(k2Get('bulbs', 'fx')), apply: (u) => k2PickFx('bulbs', u) });
+    }
+    if (g === 'beams') {
+      // Full right is the scene's own zoom again, so the knob always has a way home.
+      k2cc('k2:beamsZoom', 'Beam zoom  (full right = the scene)', 'beams', 'zoom', (u) => (u >= 0.98 ? null : byte(u)), (v) => (v == null ? 1 : v / 255));
+      k2cc('k2:beamsRing', 'Ring glow', 'beams', 'ring', byte, (v) => v / 255);
+    }
+    k2cc(`k2:${g}White`, `${nm} colour → white`, g, 'white', (u) => u, (v) => v);
+    pad(`k2:${g}Mute`, `${nm} on / off`, () => {
+      if (!midiArmed) return;
+      const off = !k2Get(g, 'mute');
+      k2Set(g, { mute: off }); say(`K2: ${nm} ${off ? 'OFF' : 'on'}`, off);
+    });
+    hold(`k2:${g}Strobe`, g === 'beams' ? 'Beams strobe one by one, 3 a second  (hold)' : `${nm} strobe 3 a second  (hold)`,
+      () => k2HoldDown(`k2:${g}Strobe`, g, { strobe: true }), () => k2HoldUp(`k2:${g}Strobe`, g, { strobe: false }));
+    hold(`k2:${g}Flash`, `${nm} WHITE chase, one ${g === 'bulbs' ? 'column at a time, dimmer 80' : 'beam at a time'}  (hold)`,
+      () => k2HoldDown(`k2:${g}Flash`, g, { flash: true }), () => k2HoldUp(`k2:${g}Flash`, g, { flash: false }));
+  }
+  T.push({ group: 'K2 · 4 Whole room' });
+  k2cc('k2:roomMotion', 'Scene LFO depth  (0 = everything still)', 'room', 'motion', (u) => u, (v) => v);
+  k2cc('k2:roomStrobe', 'Colour strobe on everything  (3 a second)', 'room', 'strobe', (u) => u, (v) => v);
+  pad('k2:blackout', 'BLACKOUT  (press again = back)', k2Blackout);
+  pad('k2:nextColour', 'Next colour  (whole room)', k2NextColour);
+  pad('k2:turn', 'Colour turn red ↔ cyan  on / off', () => {
+    if (!midiArmed) return;
+    const on = !k2Get('room', 'turn');
+    k2Set('room', { turn: on }); say('K2: colour turn ' + (on ? 'ON' : 'off'));
+  });
+
+  // Her K2's own sections first in the mapping table; the generic targets follow.
+  const k2At = T.findIndex((t) => t.group && t.group.startsWith('K2 ·'));
+  if (k2At > 0) T.unshift(...T.splice(k2At));
   midiTargets = T;
+}
+
+// ---- group faders, containers ---------------------------------------------------
+function midiSub(id) { return ((S && S.submasters) || []).find((s) => s.id === id) || null; }
+function midiSubGet(id, k) {
+  const neutral = k === 'level' ? 255 : 0;
+  const m = midiSubs[id];
+  if (midiArmed && m && m[k] != null) return m[k];
+  const s = midiSub(id);
+  return s && Number.isFinite(s[k]) ? s[k] : neutral;
+}
+function midiSubSet(id, patch) {
+  if (!midiArmed || !midiSub(id)) return;
+  midiSubs[id] = Object.assign(midiSubs[id] || {}, patch);
+  submastersTouchedAt = Date.now();
+  midiSend('api/submaster', Object.assign({ id }, midiSubs[id]), 'api/submaster:' + id);
+  paintSubNote();
+}
+const midiSigned = (v) => (v > 0 ? '+' + v : String(v));
+// "FX depth full" is the depth knob turned all the way: same field, same post.
+function midiSetDepth(depth) {
+  if (!midiArmed) return;
+  $('#fxDepth').value = depth; midiLive.fxDepth = depth;
+  $('#fxDepthOut').textContent = Math.round(depth / 255 * 100) + '%';
+  midiSend('api/fx', { depth });
+}
+
+// The pads play the container open on the Control page, in its own order: pad 1 is its first scene. On a K2,
+// layer 2 plays scenes 17-32 and layer 3 plays 33-48 of the same container.
+function midiContainerPad(i) {
+  if (!midiArmed || !S) return;
+  // Layer 3 (her layout): the grid picks the container instead, pad 1 = the first tab on the Control page.
+  if (midiNoteLayer === 3) {
+    const list = banks().map((b) => b.id);
+    if (unfiledIds().length) list.push(UNFILED);
+    if (!list[i]) { say(`K2: there is no container ${i + 1}`); return; }
+    setBankView(list[i]);
+    const now = currentContainer();
+    say(`K2 pads → ${now ? now.name : '—'}  (Layer back to 1 to play it)`);
+    return;
+  }
+  const cur = currentContainer();
+  if (!cur) { say('K2: no container is open', true); return; }
+  const ids = cur.sceneIds.filter((id) => S.scenes.some((s) => s.id === id));
+  const n = (midiNoteLayer - 1) * 16 + i;
+  const sc = S.scenes.find((s) => s.id === ids[n]);
+  if (!sc) { say(`K2: ${cur.name} has no scene ${n + 1}`); return; }
+  midiSend('api/scenes/recall', { id: sc.id }, 'recall');
+  k2SceneReset();
+  say(`K2 → ${sc.name}`);
+}
+
+function midiStepContainer(dir) {
+  if (!midiArmed || !S) return;
+  const list = banks().map((b) => b.id);
+  if (unfiledIds().length) list.push(UNFILED);
+  if (!list.length) return;
+  const cur = currentContainer();
+  let i = list.indexOf(cur ? cur.id : null);
+  i = i < 0 ? 0 : (i + dir + list.length) % list.length;
+  setBankView(list[i]);
+  const now = currentContainer();
+  say(`K2 pads → ${now ? now.name : '—'}`);
+}
+
+// The rail under the master says when a group fader or the K2's live layer is not where a scene expects it, so a
+// pulled-down fader or a forgotten mute can never look like a broken scene. Silent when nothing is changed.
+function paintSubNote() {
+  const el = $('#subNote');
+  if (!el) return;
+  const parts = [];
+  for (const s of (S && S.submasters) || []) {
+    if (s.id === 'strobe') continue;   // no fader of its own: the K2's strobe column says it below
+    const lvl = midiSubGet(s.id, 'level'), pan = midiSubGet(s.id, 'pan'), tilt = midiSubGet(s.id, 'tilt');
+    if (lvl < 255) parts.push(`${s.name} ${Math.round(lvl / 2.55)}%`);
+    if (pan) parts.push(`${s.name} pan ${midiSigned(pan)}`);
+    if (tilt) parts.push(`${s.name} tilt ${midiSigned(tilt)}`);
+  }
+  for (const id of ['bulbs', 'beams', 'led']) {
+    const nm = { bulbs: 'Bulbs', beams: 'Beams', led: 'LED' }[id];
+    const c = k2Get(id, 'colour');
+    if (c && !k2Get('room', 'turn')) parts.push(`${nm} ${k2ColourName(c)}`);
+    if (k2Get(id, 'mute')) parts.push(`${nm} OFF`);
+    if (k2Get(id, 'white') > 0) parts.push(`${nm} white ${Math.round(k2Get(id, 'white') * 100)}%`);
+    if (k2Get(id, 'motion') < 1) parts.push(`${nm} motion ${Math.round(k2Get(id, 'motion') * 100)}%`);
+    if (k2Get(id, 'zoom') != null) parts.push(`${nm} zoom ${Math.round(k2Get(id, 'zoom') / 2.55)}%`);
+    if (k2Get(id, 'ring') > 0) parts.push(`${nm} ring ${Math.round(k2Get(id, 'ring') / 2.55)}%`);
+    if (k2Get(id, 'fx')) parts.push(`${nm} ${K2_FX_NAME[k2Get(id, 'fx')] || k2Get(id, 'fx')}`);
+  }
+  if (k2Get('room', 'motion') < 1) parts.push(`LFO depth ${Math.round(k2Get('room', 'motion') * 100)}%`);
+  if (k2Get('room', 'strobe') > 0) parts.push(`colour strobe ${Math.round(k2Get('room', 'strobe') * 100)}%`);
+  if (k2Get('room', 'turn')) parts.push('colour turn ON');
+  if (k2Get('strobe', 'level') > 0) parts.push(`STROBE ${Math.round(k2Get('strobe', 'level') / 2.55)}%`);
+  const html = parts.map(esc).join('<br>');
+  el.hidden = !parts.length;
+  if (el.innerHTML !== html) el.innerHTML = html;
+}
+
+// ---- the K2 live layer (live.js on the desk) ------------------------------------
+// What Emily's K2 plays on top of the scene: the strobe column (Thunder Wash), colours, motion depth, mutes, held
+// flashes. The desk keeps it on the engine, never in the show. This page keeps a mirror of what it sent while armed,
+// for soft takeover, and reads the desk's own `S.live` otherwise.
+const K2_STROBE_COLS = [['red', [255, 0, 0]], ['pink', [255, 0, 170]], ['violet', [141, 0, 170]], ['blue', [0, 0, 255]], ['white', [255, 255, 255]]];
+const K2_COLS = [['red', [255, 0, 0]], ['pink', [255, 0, 170]], ['violet', [141, 0, 170]], ['blue', [0, 0, 255]], ['cyan', [0, 210, 255]]];
+const K2_DEFAULT = { room: { motion: 1, strobe: 0, turn: false }, strobe: { level: 0, speed: 120, colour: [255, 255, 255], white: 0, flash: 128 },
+  group: { colour: null, white: 0, motion: 1, zoom: null, ring: 0, mute: false, fx: null } };
+const k2Mirror = { room: {}, strobe: {}, bulbs: {}, beams: {}, led: {} };
+const K2_LIVE_ROUTE = 'api/live';
+const k2Holds = new Map();          // binding key -> { target, body } while the button is down
+const k2Idx = { strobe: 4, bulbs: -1, beams: -1, led: -1, room: -1 };   // where each colour knob is in its list
+let k2BlackAt = 0;
+let k2SeenSeq = null;               // the desk's live.seq last seen: it moves on every scene picked by hand
+
+// A scene picked by hand puts the K2's look back to the scene's own (desk: live.js resetLook). Forget this page's copy
+// of it, so a toggle reads the desk again and the colour knobs start from the scene; the look knobs then act at once
+// from wherever they sit, rather than waiting to be caught. Faders, the strobe column and held buttons are untouched.
+const K2_LOOK_KEYS = ['k2:bulbsMotion', 'k2:bulbsWhite', 'k2:bulbsFx', 'k2:beamsWhite', 'k2:beamsZoom', 'k2:beamsRing',
+  'k2:roomMotion', 'k2:roomStrobe'];
+// With no argument the look is neutral (this page just picked a scene, so the desk will reset it the same way); with
+// the desk's own S.live it is copied from there (a scene picked somewhere else).
+function k2SceneReset(src) {
+  const look = { colour: null, white: 0, motion: 1, zoom: null, ring: 0, mute: false, fx: null };
+  for (const g of ['bulbs', 'beams', 'led']) {
+    const d = src && src.groups && src.groups[g];
+    for (const f of Object.keys(look)) k2Mirror[g][f] = d && d[f] !== undefined ? d[f] : look[f];
+    const c = k2Mirror[g].colour;
+    k2Idx[g] = c ? K2_COLS.findIndex(([, v]) => v.join() === c.join()) : -1;
+  }
+  const room = { motion: 1, strobe: 0, turn: false };
+  for (const f of Object.keys(room)) k2Mirror.room[f] = src && src.room && src.room[f] !== undefined ? src.room[f] : room[f];
+  k2Idx.room = -1;
+  for (const k of K2_LOOK_KEYS) { midiPickup[k] = false; delete midiLastVal[k]; }
+  // The beams fader and the LED knob went back to full on the desk. They act at once (noPickup, her ask 11-28), so the
+  // first move sets the level from wherever the control sits. With no `src` the desk's answer is not in yet: hold full.
+  for (const id of ['beams', 'led']) {
+    if (!midiSub(id)) continue;
+    if (src) { if (midiSubs[id]) delete midiSubs[id].level; } else midiSubs[id] = Object.assign(midiSubs[id] || {}, { level: 255 });
+    const k = 'sub:' + id;
+    midiPickup[k] = false; delete midiLastVal[k];
+  }
+  paintSubNote();
+}
+// The bulbs' effect knob: five equal stretches, left to right.
+const K2_FX = [null, 'shine', 'pingpong', 'breath', 'once'];
+const K2_FX_NAME = { shine: 'shine', pingpong: 'ping-pong', breath: 'breath', once: 'once' };
+const k2FxUnit = (fx) => (K2_FX.indexOf(fx || null) + 0.5) / K2_FX.length;
+function k2PickFx(g, u) {
+  if (!midiArmed) return;
+  const fx = K2_FX[Math.min(K2_FX.length - 1, Math.floor(u * K2_FX.length))];
+  if (fx === (k2Get(g, 'fx') || null)) return;   // still inside the same stretch: nothing new ('once' fires on the way in)
+  k2Set(g, { fx });
+  say(`K2: ${g} effect → ${fx ? K2_FX_NAME[fx] : 'off (the scene)'}`);
+}
+
+function k2Get(target, field) {
+  const m = k2Mirror[target];
+  if (midiArmed && m && m[field] !== undefined) return m[field];
+  const live = S && S.live;
+  const src = live ? (target === 'room' ? live.room : target === 'strobe' ? live.strobe : live.groups && live.groups[target]) : null;
+  if (src && src[field] !== undefined) return src[field];
+  const d = target === 'room' ? K2_DEFAULT.room : target === 'strobe' ? K2_DEFAULT.strobe : K2_DEFAULT.group;
+  return d[field];
+}
+function k2Set(target, patch, key) {
+  if (!midiArmed) return;
+  Object.assign(k2Mirror[target], patch);
+  midiSend('api/live', Object.assign({ target }, patch), 'api/live:' + (key || target));
+  paintSubNote();
+}
+const k2ColourName = (c) => {
+  const hit = [...K2_COLS, ...K2_STROBE_COLS].find(([, v]) => v.join() === (c || []).join());
+  return hit ? hit[0] : 'colour';
+};
+
+// A held button: the press goes out at once and again every second while it stays down; the desk lets go 2.5 s after
+// the last one by itself. Release sends `up` — or, for the strobe's three holds, the one still held.
+function k2HoldDown(key, target, down) {
+  if (!midiArmed) return;
+  k2Holds.set(key, { target, body: down });
+  k2Set(target, down, 'hold:' + key);
+}
+function k2HoldUp(key, target, up) {
+  if (!k2Holds.delete(key)) return;
+  const other = [...k2Holds.entries()].find(([, h]) => h.target === target && 'hold' in h.body && 'hold' in up);
+  k2Set(target, other ? other[1].body : up, 'hold:' + key);
+}
+setInterval(() => {
+  if (!midiArmed) return;
+  for (const [k, h] of k2Holds) midiSend('api/live', Object.assign({ target: h.target }, h.body), 'api/live:hold:' + k);
+}, 1000);
+// Arming: the group faders and the K2 live layer start from the desk, not from what an old session left in the mirrors.
+function k2ArmReset() {
+  for (const k of Object.keys(midiSubs)) delete midiSubs[k];
+  for (const t of Object.keys(k2Mirror)) k2Mirror[t] = {};
+}
+// Disarming lets go of every held button at once — straight to the desk, since the queue drops everything while safe.
+function k2ReleaseAll() {
+  const offs = { strobe: { hold: null } };
+  for (const [, h] of k2Holds) {
+    const off = h.target === 'strobe' ? offs.strobe : ('flash' in h.body ? { flash: false } : { strobe: false });
+    fetch(K2_LIVE_ROUTE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ target: h.target }, off)) }).catch(() => {});
+  }
+  k2Holds.clear();
+}
+
+// Colour knobs: one detent = one colour. A group starts on the scene's own colours (-1); the first step either way
+// lands on the list, and the push goes back to the scene. The strobe's list ends on white, which its push picks.
+function k2StepColour(target, d) {
+  const list = target === 'strobe' ? K2_STROBE_COLS : K2_COLS;
+  const n = list.length;
+  let i = k2Idx[target];
+  i = i < 0 ? (d > 0 ? 0 : n - 1) : (i + (d > 0 ? 1 : -1) + n) % n;
+  k2Idx[target] = i;
+  if (target === 'strobe') k2Set('strobe', { colour: list[i][1] });
+  else { k2Set(target, { colour: list[i][1] }); if (k2Get('room', 'turn')) k2Set('room', { turn: false }); }
+  say(`K2: ${target === 'strobe' ? 'Strobe' : target} → ${list[i][0]}`);
+}
+function k2NextColour() {
+  if (!midiArmed) return;
+  const i = k2Idx.room = (k2Idx.room + 1) % K2_COLS.length;
+  for (const g of ['bulbs', 'beams', 'led']) { k2Idx[g] = i; k2Set(g, { colour: K2_COLS[i][1] }); }
+  if (k2Get('room', 'turn')) k2Set('room', { turn: false });
+  say('K2: whole room → ' + K2_COLS[i][0]);
+}
+// Blackout from the K2 is a toggle (her layout: press = dark, press again = back). Read from the desk unless this
+// page pressed it in the last two seconds, so a quick second press is not undone by a poll that has not caught up.
+function k2Blackout() {
+  if (!midiArmed || !S) return;
+  const cur = Date.now() - k2BlackAt < 2000 ? midiLive.blackout : !!S.blackout;
+  midiLive.blackout = !cur; k2BlackAt = Date.now();
+  midiSend('api/master', { blackout: !cur });
+  say(cur ? 'K2: blackout OFF' : 'K2: BLACKOUT', !cur);
+}
+// The strobe speed knob covers the Thunder Wash's whole strobe range, 11..250 = about 1 to 30 flashes a second
+// (her call: the strobe at the back may go past the room's 3-a-second rule; bulbs and beams never do).
+const k2SpeedHz = (v) => 1 + (v - 11) / 239 * 29;
+
+// ---- device presets ---------------------------------------------------------
+// The wizard maps whatever you wiggle, in the order you wiggle it. That is the right
+// answer for an unknown controller and the wrong one for a controller whose layout is
+// fixed and known. A preset is a plain list of [control -> target key], matched on the
+// port NAME, because that is the only thing a browser can tell us about the hardware.
+//
+// XONE:K2, read off Emily's own K2 on 2026-11-27 (every control once, then Layer):
+//   MIDI channel 2 by default here (the preset takes whatever channel the K2 has been seen on);
+//   4 endless knobs CC 0-3 (1 = a step clockwise, 127 = a step back), their pushes notes 52-55;
+//   12 knobs CC 4-7 / 8-11 / 12-15; 12 buttons above the faders notes 48-51 / 44-47 / 40-43;
+//   4 faders CC 16-19; the 4x4 grid under them notes 36-39 / 32-35 / 28-31 / 24-27, top row first.
+//   Layer adds 36, then 72, to every button (midiFoldK2 folds it back) and sends 12 / 16 / 20 itself.
+// The preset that was here came off a different K2: channel 1, and blackout / chase / FX on 12 / 16 / 20,
+// which are all the Layer button. On this K2 it mapped nothing that answered.
+const MIDI_PRESETS = [{
+  match: /apc\s*40/i,
+  name: 'Akai APC40 mkII',
+  // Master fader, PLAY = GO, bank arrows = look pages, the 5 x 8 grid = the desk's looks (midiCues.js).
+  build: () => !window.deskMidiCues ? [] : window.deskMidiCues.apc40Preset(midiTargets.filter((t) => t.key).map((t) => t.key)),
+}, {
+  match: /xone:?\s*k2/i,
+  name: 'Allen & Heath XONE:K2',
+  groups: true,
+  // Her confirmed layout (2026-11-27, K2-plan-light-desk.png). Each column, top to bottom: endless knob (and its
+  // push), knob, button, knob, button, knob, button, fader. Master stays on screen only; fader 4 is faulty on her K2
+  // (stops at 91, drifts), so it is left unbound and the LED level sits on the knob above it.
+  build: (ch) => {
+    const out = [];
+    const cc = (num, key) => out.push({ key, type: 'cc', ch, num });
+    const note = (num, key) => out.push({ key, type: 'note', ch, num });
+    const column = (enc, push, k1, b1, k2, b2, k3, b3, fader, [e, p, a, x, b, y, c, z, f]) => {
+      if (e) cc(enc, e); if (p) note(push, p);
+      if (a) cc(k1, a); if (x) note(b1, x);
+      if (b) cc(k2, b); if (y) note(b2, y);
+      if (c) cc(k3, c); if (z) note(b3, z);
+      if (f) cc(fader, f);
+    };
+    column(0, 52, 4, 48, 8, 44, 12, 40, 16, ['k2:strobeColour', 'k2:strobeWhite', 'k2:strobeSpeed', 'k2:holdWhite',
+      'k2:strobeFlash', 'k2:holdSoft', 'k2:strobeWhiteIn', 'k2:holdColour', 'k2:strobeLevel']);
+    column(1, 53, 5, 49, 9, 45, 13, 41, 17, ['k2:bulbsColour', 'k2:bulbsScene', 'k2:bulbsMotion', 'k2:bulbsStrobe',
+      'k2:bulbsWhite', 'k2:bulbsMute', 'k2:bulbsFx', 'k2:bulbsFlash', 'sub:bulbs']);
+    column(2, 54, 6, 50, 10, 46, 14, 42, 18, ['k2:beamsColour', 'k2:beamsScene', 'k2:beamsZoom', 'k2:beamsStrobe',
+      'k2:beamsWhite', 'k2:beamsMute', 'k2:beamsRing', 'k2:beamsFlash', 'sub:beams']);
+    column(3, 55, 7, 51, 11, 47, 15, 43, 19, ['rbpm', 'tap', 'k2:roomMotion', 'k2:blackout',
+      'k2:roomStrobe', 'k2:nextColour', 'sub:led', 'k2:turn', null]);
+    // The grid: the open container's scenes, reading order; Layer 2 = the next 16, Layer 3 = pick a container.
+    [36, 37, 38, 39, 32, 33, 34, 35, 28, 29, 30, 31, 24, 25, 26, 27].forEach((n, i) => note(n, 'kpad:' + i));
+    return out;
+  },
+}];
+
+function midiPresetFor(portName) {
+  return MIDI_PRESETS.find((p) => p.match.test(String(portName || ''))) || null;
+}
+
+// The channel the controller has actually been heard on, or null.
+function midiSeenChannel() {
+  const any = [...midiSeenCC, ...midiSeenNote][0];
+  return any ? +any.split(':')[0] : null;
+}
+
+// The K2's groups, read off the patch. The studio's master Dimmer (a fixture that is one dimmer channel and nothing
+// else) is in none of them, ever: nothing on the K2 may reach the room's real master. Bulbs are the plain colour
+// lights; a static light with a strobe channel (the Thunder Wash) is the K2's strobe column, never a bulb.
+function k2GroupsFromPatch() {
+  const fx = (S && S.fixtures) || [];
+  const chans = (f) => ((S.profiles[f.profile] || {}).channels || []);
+  const isRoomMaster = (f) => { const c = chans(f); return c.length === 1 && c[0] === 'dimmer'; };
+  const mover = (f) => chans(f).includes('pan') || chans(f).includes('tilt');
+  const led = (f) => !mover(f) && /wled|pixel|strip/i.test(f.profile + ' ' + f.name);
+  const use = fx.filter((f) => !isRoomMaster(f));
+  const old = new Map(((S && S.submasters) || []).map((s) => [s.id, s]));
+  const keep = (id, name, list) => Object.assign({ level: 255, pan: 0, tilt: 0 }, old.get(id) || {},
+    { id, name, fixtureIds: list.map((f) => f.id) });
+  return [
+    keep('bulbs', 'Bulbs', use.filter((f) => !mover(f) && !led(f) && !chans(f).includes('strobe'))),
+    keep('beams', 'Beams', use.filter(mover)),
+    keep('led', 'LED', use.filter(led)),
+    keep('strobe', 'Strobe', use.filter((f) => !mover(f) && !led(f) && chans(f).includes('strobe'))),
+  ].filter((s) => s.fixtureIds.length);
+}
+
+async function midiApplyPreset() {
+  // The open input if there is one, otherwise whatever the picker is showing — so the
+  // preset can be applied from the name alone, before MIDI access has been granted.
+  const sel = $('#miInputs');
+  const port = (midiInput && midiInput.name)
+    || (sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : '');
+  const preset = midiPresetFor(port);
+  if (!preset) {
+    midiFlash(`no preset for "${port || 'this device'}" — use the wizard`);
+    return;
+  }
+  if (preset.groups) {
+    const list = k2GroupsFromPatch().concat(((S && S.submasters) || []).filter((s) => s.id.startsWith('apc-')));
+    const r = await post('api/submasters', { submasters: list });
+    if (r && r.error) { midiFlash('group faders not made — ' + r.error); return; }
+    S.submasters = (r && r.submasters) || list;
+  }
+  buildMidiTargets();                       // group faders and 'ch:' targets depend on the current patch
+  const known = new Set(midiTargets.filter((t) => t.key).map((t) => t.key));
+  const ch = midiSeenChannel() || 2;
+  // A preset is the whole layout: what an older layout bound and this one does not is let go. Scenes bound to a pad
+  // by hand (recall:) stay.
+  for (const k of Object.keys(midiMap)) if (!k.startsWith('recall:')) delete midiMap[k];
+  let n = 0;
+  for (const b of preset.build(ch)) {
+    if (!known.has(b.key)) continue;        // a rig with no movers has no pan knob
+    midiAssign(b.key, b.type, b.ch, b.num);
+    n++;
+  }
+  midiDraw(); midiDrawSceneGrid(); paintSubNote();
+  midiPrefSet({ preset: preset.name });
+  const g = (S.submasters || []).map((s) => `${s.name} ${s.fixtureIds.length}`).join(', ');
+  midiFlash(`${preset.name}: ${n} controls on channel ${ch}${g ? ' · group faders: ' + g : ''}`);
+}
+
+// Look pages. The page change never touches the rig (no midiSend), so it works armed or not.
+function midiLookPageStep(dir) {
+  const mc = window.deskMidiCues;
+  if (!mc) return;
+  const n = padLooksOf().length;
+  const was = midiLookPage;
+  midiLookPage = mc.clampLookPage(midiLookPage + dir, n);
+  if (midiLookPage !== was) midiRepaintLookPads();
+  midiDrawLookPage();
+  midiFlash(`look page ${midiLookPage + 1}/${mc.lookPageCount(n)}` + (midiLookPage === was ? '  (end of the list)' : ''));
+}
+// All 40 pads are sent again on a page change: forgetting them makes the diff send them all.
+function midiRepaintLookPads() {
+  if (!window.deskMidiCues) return;
+  for (let k = 0; k < window.deskMidiCues.LOOK_PADS; k++) {
+    const b = midiMap['lookpad:' + k];
+    if (b && b.type === 'note') midiLedSent.delete(b.num);
+  }
+  midiPaintLights();
+}
+function midiDrawLookPage() {
+  const el = $('#miLookPage');
+  if (!el || !window.deskMidiCues) return;
+  const mc = window.deskMidiCues, n = padLooksOf().length;
+  midiLookPage = mc.clampLookPage(midiLookPage, n);
+  // Looks, not slots: an order has empty slots and repeats, and a look made after it may have no pad.
+  const total = looksOf().length, onPads = new Set(padLooksOf().filter(Boolean).map((l) => l.id)).size;
+  const off = curPadOrder() && total > onPads ? ` (${total - onPads} not on the pads)` : '';
+  el.textContent = `look page ${midiLookPage + 1}/${mc.lookPageCount(n)} · ${total} looks${off}`;
 }
 
 function midiStepFx(dir) {
@@ -4561,7 +7764,7 @@ function midiStepFx(dir) {
   let i = modes.indexOf(midiLive.fxMode);
   if (i < 0) i = 0;
   midiLive.fxMode = modes[(i + dir + modes.length) % modes.length];
-  midiSend('api/fx', { mode: midiLive.fxMode });
+  midiSend('api/fx', { mode: midiLive.fxMode, all: true });   // for the whole rig, like the pads
   midiFlash('FX mode → ' + midiLive.fxMode);
 }
 
@@ -4589,31 +7792,61 @@ function midiPageMessage(e) {
   const [a, b, c] = e.data;
   const type = a & 0xf0, ch = (a & 0x0f) + 1;
   midiMsgCount++;
-  midiPill('#miMsgStat', `msgs <b>${midiMsgCount}</b>`);
-
+  // The press goes first and the log after it: the log's scroll forces a layout (74 ms on a
+  // full desk, measured), and the press must not wait for a line of text to be drawn.
   if (type === 0xb0) {                                    // control change
     midiSeenCC.add(ch + ':' + b);
-    midiMonitor('cc', `ch${mpad(ch, 2)}  CC ${mpad(b, 3)}   ${mpad(c, 3)}${midiBar(c / 127)}`);
     // Clamped: a controller sending a byte above 127 is out of spec, and without this it
     // drives a target past full and reads "157%" in the value column.
-    midiHandle('cc', ch, b, clamp(c / 127, 0, 1));
+    if (midiApc) midiApc.live({ type: 'cc', ch, num: b, unit: clamp(c / 127, 0, 1), raw: c });   // the drawing shows every real move, bound or not
+    midiHandle('cc', ch, b, clamp(c / 127, 0, 1), c);
+    midiMonitor('cc', `ch${mpad(ch, 2)}  CC ${mpad(b, 3)}   ${mpad(c, 3)}${midiBar(c / 127)}`);
   } else if (type === 0x90 && c > 0) {                    // note on
-    midiSeenNote.add(ch + ':' + b);
-    midiMonitor('note', `ch${mpad(ch, 2)}  NOTE ${mpad(b, 3)} on  vel ${mpad(c, 3)}`);
-    midiHandle('note', ch, b, 1);
+    // A K2's Layer 2 / 3 notes fold back onto layer 1 (midiFoldK2), so one binding works on all three layers.
+    const k = midiFoldK2(b);
+    midiNoteLayer = k.layer;
+    midiSeenNote.add(ch + ':' + k.num);
+    if (midiApc) midiApc.live({ type: 'note', ch, num: b, down: true });
+    midiHandle('note', ch, k.num, 1);
+    midiMonitor('note', `ch${mpad(ch, 2)}  NOTE ${mpad(k.num, 3)} on  vel ${mpad(c, 3)}${k.layer > 1 ? `   (layer ${k.layer}, sent ${b})` : ''}`);
   } else if (type === 0x80 || (type === 0x90 && c === 0)) {
-    midiMonitor('other', `ch${mpad(ch, 2)}  NOTE ${mpad(b, 3)} off`);
+    const k = midiFoldK2(b);
+    midiMonitor('other', `ch${mpad(ch, 2)}  NOTE ${mpad(k.num, 3)} off`);
+    if (midiApc) midiApc.live({ type: 'note', ch, num: b, down: false });
+    midiRelease(ch, k.num);   // a held button lets go
+
   } else if (type === 0xe0) {                             // pitch bend — some faders use it
     const v = ((c << 7) | b) / 16383;
-    midiMonitor('cc', `ch${mpad(ch, 2)}  BEND      ${Math.round(v * 127)}${midiBar(v)}`);
     midiHandle('bend', ch, 0, v);
+    midiMonitor('cc', `ch${mpad(ch, 2)}  BEND      ${Math.round(v * 127)}${midiBar(v)}`);
   } else {
     midiMonitor('other', `ch${mpad(ch, 2)}  0x${a.toString(16)} ${b} ${c}`);
   }
+  midiPill('#miMsgStat', `msgs <b>${midiMsgCount}</b>`);
   $('#miSeen').textContent = `seen: ${midiSeenCC.size} controls, ${midiSeenNote.size} pads`;
 }
 
-function midiHandle(type, ch, num, unit) {
+// A pad let go. Only a hit (a target with up()) cares; everything else fires on the press.
+// The K2's held buttons (WHITE strobe, Bulbs strobe …) are such targets too: they let go here.
+function midiRelease(ch, num) {
+  if (midiLearnRow || midiWizardOn || midiSceneLearn) return;
+  const key = midiKeyFor('note', ch, num);
+  const t = key && midiTargets.find((x) => x.key === key);
+  if (t && t.up) t.up();
+  // ACTIVATOR: a press flips it, on the note-on, whatever the press length (owner N7276; R3-I4: the old "flip again on a
+  // note-off of 600 ms or more" turned every long press back). The note-off of a momentary button never flips.
+}
+
+// The K2's buttons sit on notes 24-55 in layer 1, 60-91 in layer 2 and 96-127 in layer 3; Layer itself sends
+// 12 / 16 / 20 and is never folded. Any other controller passes through untouched.
+function midiFoldK2(n) {
+  if (!midiIsK2()) return { num: n, layer: 1 };
+  if (n >= 96) return { num: n - 72, layer: 3 };
+  if (n >= 60) return { num: n - 36, layer: 2 };
+  return { num: n, layer: 1 };
+}
+
+function midiHandle(type, ch, num, unit, raw) {
   // A scene armed on the grid takes the next PAD, whatever it was bound to before.
   if (midiSceneLearn) {
     if (type !== 'note') { midiSceneMsg('that was a fader — press a pad for a scene'); return; }
@@ -4629,15 +7862,35 @@ function midiHandle(type, ch, num, unit) {
   const key = midiKeyFor(type, ch, num);
   if (!key) return;
   if (key.startsWith('recall:')) return;   // handled by the shared dispatcher, ungated
-  const t = midiTargets.find((x) => x.key === key);
+  let t = midiTargets.find((x) => x.key === key);
+  // Targets are rebuilt on the MIDI page; a cue list loaded while another page was open
+  // has pads the list does not know yet. Rebuild once instead of dropping the press.
+  if (!t) { buildMidiTargets(); t = midiTargets.find((x) => x.key === key); }
   if (!t) return;
 
   if (t.kind === 'note') { if (type !== 'note') return; t.apply(); midiHit(key); return; }
   if (type === 'note') return;
+  // A relative encoder (TEMPO, CUE LEVEL): clicks, not a position, so no takeover; Safe sends nothing.
+  if (t.rel) {
+    if (!midiArmed) return;
+    const d = window.deskMidiPatch ? window.deskMidiPatch.relDelta(raw) : 0;
+    if (d) { t.step(d); midiHit(key); }
+    return;
+  }
+  // Safe: a fader only records where it is. Applying it would move the mirror the takeover reads
+  // (a master pulled to 0 in Safe, then ARM, then 1/127 = caught at once = the rig goes dark).
+  if (!midiArmed || midiLiveWait) { midiLastVal[key] = unit; return; }
 
+  // A device knob bank change: the unit re-sends all 8 positions on the new channel. Those are positions, not turns, so
+  // every knob waits to be caught again (else the bank change would jump every value).
+  if (key.startsWith('kn:') && midiKnobBank !== ch) {
+    if (midiKnobBank != null) for (const k of Object.keys(midiMap)) if (k.startsWith('kn:')) { midiPickup[k] = true; delete midiLastVal[k]; }
+    midiKnobBank = ch;
+  }
   // soft takeover: ignore until the physical control crosses the desk's value
-  if (midiPickup[key]) {
+  if (midiPickup[key] && !t.noPickup) {
     const target = t.read ? t.read() : 0;
+    if (!Number.isFinite(target)) { midiLastVal[key] = unit; return; }   // never catch on a target that is not a number (N1)
     const prev = midiLastVal[key];
     midiLastVal[key] = unit;
     const crossed = prev != null
@@ -4660,14 +7913,15 @@ function midiAssign(key, type, ch, num) {
     if (b && b.type === type && b.ch === ch && b.num === num) delete midiMap[k];
   }
   midiMap[key] = { type, ch, num };
-  midiPickup[key] = true;
+  const tgt = midiTargets.find((x) => x.key === key);
+  midiPickup[key] = type !== 'note' && !(tgt && tgt.rel);   // a relative knob has no position either; a pad has no position to catch; only faders and knobs wait for takeover
   delete midiLastVal[key];
   saveMidiMap();
 }
 
 function midiWizardAssign(type, ch, num) {
   const want = (type === 'note') ? 'note' : 'cc';
-  const next = midiTargets.find((t) => t.key && t.kind === want && !midiMap[t.key]);
+  const next = midiTargets.find((t) => t.key && t.kind === want && !t.rel && !midiMap[t.key]);
   if (!next) { midiFlash(`every ${want} target is already mapped`); return; }
   midiAssign(next.key, type, ch, num);
   midiFlash(`bound ${next.label}  ←  ${midiDescribe(midiMap[next.key])}`);
@@ -4682,7 +7936,7 @@ function midiMapByNumber() {
   let n = 0;
   for (const t of midiTargets) {
     if (!t.key) continue;
-    if (t.kind === 'cc' && ccs.length) { const c = ccs.shift(); midiAssign(t.key, 'cc', c[0], c[1]); n++; }
+    if (t.kind === 'cc' && !t.rel && ccs.length) { const c = ccs.shift(); midiAssign(t.key, 'cc', c[0], c[1]); n++; }
     else if (t.kind === 'note' && nts.length) { const c = nts.shift(); midiAssign(t.key, 'note', c[0], c[1]); n++; }
   }
   midiDraw();
@@ -4690,16 +7944,39 @@ function midiMapByNumber() {
 }
 
 /* ---- drawing ---- */
+// The mirror of what the desk holds. Read from the desk while Safe, and once more at ARM.
+// midiLiveWait: armed before the desk's first state arrived. Nothing that reads the mirror may act then (the
+// mirror holds the page's defaults, master 255): the first state fills it, see midiLiveArrived.
+let midiLiveWait = false;
+function midiRefreshLive() {
+  // Only a real desk state counts (N1): an error body or a half state must not end the wait with the page's defaults.
+  if (!S || !Number.isFinite(S.master) || !S.fx || !S.chase) return false;
+  midiLive.master = S.master;
+  midiLive.fxDepth = S.fx.depth; midiLive.fxBpm = S.fx.bpm;
+  midiLive.fxMode = S.fx.mode; midiLive.fxOn = !!S.fx.enabled;
+  midiLive.holdMs = S.chase.holdMs; midiLive.fadeMs = S.chase.fadeMs;
+  midiLive.chase = !!S.chase.enabled;
+  return true;
+}
+// Called with every state this page applies. While armed and still waiting for the first one, the mirror is
+// read from the desk's real values and every fader must be caught again from there (I1 of the #1394 review).
+function midiLiveArrived() {
+  if (!midiArmed || !midiLiveWait || !S) return;
+  if (!midiRefreshLive()) return;   // not a desk state: keep waiting, the next poll tries again
+  midiLiveWait = false;
+  midiLive.blackout = midiBlackoutNow();
+  for (const k of Object.keys(midiMap)) if (midiMap[k].type !== 'note') { midiPickup[k] = true; delete midiLastVal[k]; }
+  midiDraw();
+  midiPaintLights();
+}
+
 function buildMidi() {
   // While disarmed the desk is the authority on where everything sits, so takeover has
   // a true reference the moment you arm.
-  if (!midiArmed && S) {
-    midiLive.master = S.master; midiLive.blackout = !!S.blackout;
-    midiLive.fxDepth = S.fx.depth; midiLive.fxBpm = S.fx.bpm;
-    midiLive.fxMode = S.fx.mode; midiLive.fxOn = !!S.fx.enabled;
-    midiLive.holdMs = S.chase.holdMs; midiLive.fadeMs = S.chase.fadeMs;
-    midiLive.chase = !!S.chase.enabled;
-  }
+  // The pad toggles, so a poll that left before the press landed must not undo the mirror: what this
+  // page sent in the last 2.5 s wins (same rule as the cue switches, midiCues.js SENT_WINS_MS).
+  if (S) midiLive.blackout = midiBlackoutNow();   // by request time, not the old 2.5 s age (L7)
+  if (!midiArmed) midiRefreshLive();
   // While armed this page is the one moving the master, and the slow poll deliberately
   // holds S.master back mid-gesture — so read the mirror, or the pill reports a value the
   // rig left several seconds ago.
@@ -4707,10 +7984,99 @@ function buildMidi() {
   // page that is plainly talking to the desk is a dead instrument.
   midiPill('#miDeskStat', `desk <b>${pollFails ? 'error' : 'ok'}</b>`, pollFails ? 'bad' : 'good');
   const mv = midiArmed ? midiLive.master : (S ? S.master : null);
-  const black = midiArmed ? midiLive.blackout : (S && S.blackout);
+  const black = midiBlackoutNow();
   midiPill('#miMasterStat', `master <b>${mv == null ? '—' : mv}</b>${black ? ' · BLACK' : ''}`, black ? 'bad' : '');
-  const sig = (S ? S.fixtures.map((f) => f.id + f.name + f.profile).join('|') + '#' + S.scenes.length : '');
+  const sig = (S ? S.fixtures.map((f) => f.id + f.name + f.profile + ':' + f.universe).join('|') + '#' + S.scenes.length + '#' + (S.groups || []).map((g) => g.name + (g.ids || []).length).join('|') : '')
+    + '#' + (S && Array.isArray(S.looks) ? S.looks.map((l) => l.id).join(',') : '') + '#' + (CUES && Array.isArray(CUES.list) ? CUES.list.map((c) => c.id + c.name).join('|') + (CUES.autoplay ? 'A' : '') + (CUES.loop ? 'L' : '') : '');
   if (sig !== midiSig) { midiSig = sig; buildMidiTargets(); midiDraw(); midiDrawBank(); }
+  midiApcUpdate();
+}
+
+// The drawn APC40 (apc40draw.js): the pane's picture of the controller. It shows the same
+// colours the pad lights are sent (apc40Lights), so it cannot disagree with the real unit, and
+// a click on it goes through the same target.apply() + ARM gate as the real pad.
+let midiApc = null;
+// Brightness x 100 of every look by id (GET api/midi/padorder), for the drawn APC40's column headers.
+let midiPadBright = null, midiPadBrightBusy = false;
+async function midiLoadPadBright() {
+  if (midiPadBrightBusy) return;
+  midiPadBrightBusy = true;
+  try {
+    const r = await (await fetch('api/midi/padorder')).json();
+    const m = {};
+    for (const p of (r && r.pads) || []) if (p.id) m[p.id] = p.brightness;
+    midiPadBright = m;
+  } catch (e) { midiPadBright = midiPadBright || {}; }
+  midiPadBrightBusy = false;
+  midiApcUpdate();
+}
+// The pad order is a desk setting, not a MIDI message: it never touches the rig, so it needs no ARM.
+async function midiSetPadOrder(body, said) {
+  // Every pad changes at once, under the fingers of whoever plays (an armed controller may be in ANOTHER tab): always ask.
+  if (!window.confirm('This moves looks to other pads on every controller now. Continue?')) return;
+  const r = await post('api/midi/padorder', body);
+  const note = $('#miOrderNote');
+  if (!r || r.error) { if (note) note.textContent = 'not changed: ' + ((r && r.error) || 'no answer'); return; }
+  if (S) S.padOrder = r.padOrder;
+  midiOrderWin = { order: r.padOrder, at: Date.now() };
+  midiPadBright = null;   // the shading needs the scores again (the GET sends none while the order is off)
+  midiLookPage = 0;
+  midiRepaintLookPads(); midiDrawLookPage(); midiApcUpdate();
+  if (note) note.textContent = said;
+  midiFlash(said);
+}
+$('#miOrderBright').addEventListener('click', () => midiSetPadOrder({ mode: 'brightness' }, 'pads: dark (left) to bright (right)'));
+$('#miOrderDesk').addEventListener('click', () => midiSetPadOrder({ clear: true }, 'pads: desk order'));
+// The blackout the pad and its LED go by: the desk's last reading (state.onAir.blackout / api/onair), with the
+// pad's own send held over it until a reading ASKED FOR after the desk answered that send has arrived.
+let midiBlackoutOv = null;   // { value, at, answeredAt|null }
+function midiBlackoutNow() {
+  const desk = onAirNow.known ? onAirNow.blackout : !!(S && S.blackout);
+  const o = midiBlackoutOv;
+  if (!o) return desk;
+  const readAt = onAirNow.known ? onAirNow.at : layersAskedAt;
+  if ((o.answeredAt != null && readAt >= o.answeredAt) || Date.now() - o.at > 10000) { midiBlackoutOv = null; return desk; }
+  return o.value;
+}
+let midiBlackoutSentAt = 0;   // when the blackout pad last sent (see buildMidi)
+function midiApcPress(key) {
+  let t = midiTargets.find((x) => x.key === key);
+  if (!t) { buildMidiTargets(); t = midiTargets.find((x) => x.key === key); }
+  if (!t || t.kind !== 'note') return;
+  t.apply(); midiHit(key);
+}
+// A click or drag on the drawn unit is a controller message through the SAME door as the real APC40 (midiHandle / midiRelease:
+// the desk's own binding map, soft takeover, the ARM gate), never a second copy of what each control does.
+function midiApcMsg(m) {
+  if (!midiArmed || midiLearnRow || midiWizardOn || midiSceneLearn) return;
+  if (m.type === 'note' && !m.down) { midiRelease(m.ch, m.num); return; }
+  // A drawn fader has its own takeover (the drag), so it skips the real unit's pickup; afterwards the REAL unit must catch
+  // the desk again and forgets its last value, else its next move jumps the rig (round 3, finding 2).
+  const key = m.type === 'cc' ? midiKeyFor('cc', m.ch, m.num) : null;
+  const tg = key && midiTargets.find((x) => x.key === key);
+  const pos = !!(tg && !tg.rel);
+  if (pos) midiPickup[key] = false;
+  try { midiHandle(m.type, m.ch, m.num, m.unit, m.raw); }
+  finally { if (pos) { midiPickup[key] = true; delete midiLastVal[key]; } }
+}
+// What the desk reads for every bound fader / knob (0..1), so a change made anywhere on the desk moves the drawn control.
+function midiApcValues() {
+  const out = {};
+  for (const t of midiTargets) { if (t.group || t.kind !== 'cc' || t.rel || !t.read || !midiMap[t.key]) continue; try { const u = t.read(); if (Number.isFinite(u)) out[t.key] = u; } catch (e) { /* a target that cannot read yet */ } }
+  const mp = window.deskMidiPatch;
+  if (mp && S) { try { Object.assign(out, mp.knobRings(S)); } catch (e) { /* no rings yet */ } }
+  return out;
+}
+function midiApcUpdate() {
+  if (page !== 'midi' || !window.deskApc40Draw || !$('#miApc')) return;
+  if (!midiPadBright && !midiPadBrightBusy && S) midiLoadPadBright();
+  if (!midiApc) midiApc = window.deskApc40Draw.create($('#miApc'), { press: midiApcPress, send: midiApcMsg, armed: () => midiArmed });
+  const mv = midiArmed ? midiLive.master : (S ? S.master : null);
+  midiApc.update({
+    map: midiMap, cues: CUES, state: { blackout: midiBlackoutNow() },
+    looks: padLooksOf(), order: curPadOrder(), bright: midiPadBright, page: midiLookPage, activeId: lookOnAirId(),
+    master: mv == null ? undefined : mv / 255, values: midiApcValues(), strobeLimit: !!(S && S.output && S.output.strobeLimit),
+  });
 }
 
 function midiDraw() {
@@ -4722,7 +8088,7 @@ function midiDraw() {
     const b = midiMap[t.key];
     if (b) n++;
     const bind = b
-      ? (midiPickup[t.key]
+      ? (midiPickup[t.key] && !t.rel && !t.noPickup
         ? `<span class="mibind pickup">catch → ${midiPct(t)}</span>`
         : `<span class="mibind">${midiDescribe(b)}</span>`)
       : '<span class="mibind none">—</span>';
@@ -4760,12 +8126,14 @@ function midiDescribe(b) {
 const midiPct = (t) => (t.read ? Math.round(t.read() * 100) + '%' : '—');
 function midiValText(t) {
   if (t.kind === 'note') return '';
+  if (t.rel) return t.text ? t.text() : '';
   const v = midiLastVal[t.key];
   return v == null ? '—' : Math.round(v * 100) + '%';
 }
 
 function midiHit(key) {
   if (page !== 'midi') return;
+  if (midiApc) midiApc.hit(key);
   const tr = $(`tr[data-key="${CSS.escape(key)}"]`);
   if (!tr) return;
   tr.classList.add('hit');
@@ -4779,6 +8147,7 @@ function midiDrawBank() {
   if (!S) return;
   const max = Math.max(1, Math.ceil(S.scenes.length / 16));
   $('#miBankLabel').textContent = `pad bank ${midiBank + 1}/${max} · ${S.scenes.length} scenes`;
+  midiDrawLookPage();
   midiDrawSceneGrid();
 }
 
@@ -4807,7 +8176,7 @@ function midiMonitor(cls, text) {
 }
 const mpad = (n, w) => String(n).padStart(w, ' ');
 const midiBar = (u) => '  ' + '█'.repeat(Math.round(clamp(u, 0, 1) * 20)).padEnd(20, '·');
-const midiFlash = (m) => { $('#miWizNote').textContent = m; };
+const midiFlash = (m) => { $('#miWizNote').textContent = m; if (midiApc) midiApc.say(m); };
 const midiSceneMsg = (m) => { $('#miSceneMsg').textContent = m; };
 function midiPill(sel, html, cls) {
   const e = $(sel);
@@ -4826,21 +8195,36 @@ const midiExplain = (html) => { $('#miCheckNote').innerHTML = html; };
 function midiListInputs() {
   if (!midiAccess) return;
   const sel = $('#miInputs');
-  const prev = sel.value;
   const ins = [...midiAccess.inputs.values()];
+  const saved = midiPrefs().inputName || '';
   if (!ins.length) {
     sel.innerHTML = '<option value="">— no MIDI inputs found —</option>';
     midiPill('#miMidiStat', 'MIDI <b>no devices</b>', 'bad');
+    midiBindInput('');
     return;
   }
-  sel.innerHTML = ins.map((i) =>
+  const opts = ins.map((i) =>
     `<option value="${esc(i.id)}">${esc(i.name + (i.manufacturer ? '  ·  ' + i.manufacturer : ''))}</option>`).join('');
-  // Prefer a real device over a loopback/"through" port, which never sends anything.
-  const pick = ins.find((i) => i.id === prev)
-    || ins.find((i) => !/through|loopmidi/i.test(i.name)) || ins[0];
+  // The remembered port is matched by its exact name and by nothing else: if it is absent, no other port is
+  // taken in its place. With nothing remembered, a real device is picked; a loopback/"through" port never
+  // is, because it never sends anything (L5 of the #1394 review). The operator's own choice (change) wins.
+  const cur = sel.value ? ins.find((i) => i.id === sel.value) : null;
+  const pick = cur || (saved ? ins.find((i) => i.name === saved) : ins.find((i) => !/through|loopmidi/i.test(i.name))) || null;
+  if (!pick) {
+    sel.innerHTML = `<option value="">${saved ? esc('— ' + saved + ' — not connected —') : '— choose an input —'}</option>` + opts;
+    sel.value = '';
+    midiBindInput('');
+    midiPill('#miMidiStat', saved ? `MIDI <b>${esc(saved)} not connected</b>` : `MIDI <b>${ins.length} in, none chosen</b>`, 'bad');
+    midiAccessReady = true;
+    midiRestoreTry();
+    return;
+  }
+  sel.innerHTML = opts;
   sel.value = pick.id;
   midiBindInput(pick.id);
   midiPill('#miMidiStat', `MIDI <b>${ins.length} in</b>`, 'good');
+  midiAccessReady = true;
+  midiRestoreTry();
 }
 
 function midiBindInput(id) {
@@ -4848,7 +8232,128 @@ function midiBindInput(id) {
   for (const i of midiAccess.inputs.values()) i.onmidimessage = null;
   midiInput = midiAccess.inputs.get(id) || null;
   if (midiInput) midiInput.onmidimessage = onMidiMessage;
+  midiBindLights();
 }
+
+// ---- pad lights (midiCues.js apc40Lights) ----
+// The output port with the input's name, only for a controller whose lights we know (the
+// APC40 mkII). Lights never move the rig, so they follow the desk whether the page is armed or
+// not: the pads show the show even in Safe.
+function midiBindLights() {
+  midiLedOut = null;
+  midiLedSent.clear();
+  if (!midiAccess || !midiInput || !/apc\s*40/i.test(midiInput.name || '')) return;
+  midiLedOut = [...midiAccess.outputs.values()].find((o) => o.name === midiInput.name)
+    || [...midiAccess.outputs.values()].find((o) => /apc\s*40/i.test(o.name || '')) || null;
+  midiPaintLights();
+}
+// One painter (midiCues.js createLedPainter): lights go out at the press (optimistic), the
+// answer of api/looks/fire corrects them, the next poll confirms them.
+let midiPainter = null;
+// Is each rig group on, as the desk shows it now (the activator LEDs).
+// Lights of the per-track buttons: { key: velocity } (0 off, 1 on, 2 = the second colour of the A/B buttons).
+function midiColLeds() {
+  const mp = window.deskMidiPatch;
+  if (!mp || !S) return {};
+  const out = {};
+  const ks = ['left', 'right', 'back'];
+  for (let n = 1; n <= 3; n++) out['ab:' + n] = midiLive.side[ks[n - 1]] === 'B' ? 2 : 1;
+  for (let n = 1; n <= 4; n++) out['solo:' + n] = midiLive.solo.has(n) ? 1 : 0;
+  const cm = (S.colorFx && S.colorFx.mode) || 'none';
+  for (let n = 5; n <= 8; n++) out['solo:' + n] = mp.CFX_MODES[n - 5] === cm ? 1 : 0;
+  const fx = S.fixtures || [];
+  const mv = fx.filter((f) => mp.isMover(f, S.profiles[f.profile]));
+  out['act:4'] = mv.length && mv.every((f) => f.on !== false) ? 1 : 0;
+  out['act:5'] = fx.length && fx.every((f) => f.on !== false) ? 1 : 0;
+  const l = layerById(TOUCH_LOOK_LAYER);
+  out['act:6'] = !l || l.on !== false ? 1 : 0;
+  out['act:7'] = l && l.headScale === 0 ? 0 : 1;
+  out['act:8'] = midiHeld.size ? 1 : 0;
+  return out;
+}
+function midiGroupOn() {
+  const mp = window.deskMidiPatch;
+  if (!mp || !S) return {};
+  const out = {};
+  for (const g of mp.rigGroups(S.fixtures, S.groups)) if (g.ids.length) out[g.key] = mp.groupIsOn(S.fixtures, g);
+  return out;
+}
+// Each device-knob ring shows the desk's value (midiPatch.knobRings); none before the desk's state arrives.
+function midiRings() { try { return S && window.deskMidiPatch ? window.deskMidiPatch.knobRings(S) : {}; } catch (e) { return {}; } }
+function midiLeds() {
+  if (!midiPainter && window.deskMidiCues) {
+    midiPainter = window.deskMidiCues.createLedPainter({
+      sent: midiLedSent,
+      out: () => midiLedOut,
+      armed: () => midiArmed,   // only the armed tab owns the pads' lights (a getter: midiArmed is declared further down)
+      map: () => midiMap,
+      cues: () => CUES,
+      state: () => ({ blackout: midiBlackoutNow(), groupOn: midiGroupOn(), rings: midiRings(), cols: midiColLeds() }),
+      looks: () => padLooksOf(),   // a function declaration, hoisted: the const looksOf is further down
+      page: () => midiLookPage,
+      setPage: (p) => { midiLookPage = p; },
+      polledId: () => lookOnAirId(),
+      polledAt: () => (onAirNow.known ? onAirNow.at : layersAskedAt),
+      now: () => Date.now(),
+    });
+  }
+  return midiPainter;
+}
+// Lights never decide whether a press fires: a throw here is the LEDs' problem, not the tile's or the pad's.
+function midiLookLed(id) { try { const p = midiLeds(); if (p) p.pressLook(id); } catch (e) { console.error('pad light', e); } }
+
+// The blackout pad (a toggle, owner N7276): one press sets blackout on, the next sets it off. Safe sends nothing; while the
+// page waits for the desk's first state it sends nothing either, and sets no guess and no override (N2 of the #1394 review).
+function midiBlackoutPress() {
+  if (!midiArmed) return;
+  if (midiLiveWait) { midiFlash('blackout: waiting for the desk — nothing sent'); return; }
+  // The press flips what the DESK shows now (also after the page's own button or the B key), not a copy
+  // that only the MIDI page refreshes (I1 of the #1389 review).
+  const intent = window.deskPanicKeys.midiBlackoutToggle(midiBlackoutNow());
+  midiLive.blackout = intent.blackout; midiBlackoutSentAt = Date.now();
+  midiBlackoutOv = { value: intent.blackout, at: Date.now(), answeredAt: null };
+  midiSend('api/master', intent);
+  midiPaintLights();   // the LED follows the press at once
+}
+
+// A look pad press (slot k of this page). One call: the fire carries autoplayOff, ALWAYS (N4 of the #1394 review): the desk
+// acts on it only when play-in-order is on (desk.js POST api/looks/fire), so it is a no-op otherwise, and it no longer
+// depends on this tab's cue view, which a hidden tab does not refresh. While the page waits for the desk's first state
+// nothing is sent, so nothing shows as taken (N2): the press is refused the way a Safe press is.
+function midiLookPress(k) {
+  const mcl = window.deskMidiCues;
+  const fire = mcl.lookPadFire(padLooksOf(), midiLookPage, k);
+  if (!fire) { midiFlash(`look pad ${k + 1}: empty (page ${midiLookPage + 1})`); return; }
+  const l = mcl.lookAt(padLooksOf(), midiLookPage, k);
+  const n = midiLookPage * mcl.LOOK_PADS + k + 1;
+  if (midiArmed && midiLiveWait) { midiFlash(`${n} ${l.name}  (waiting for the desk — nothing sent)`); return; }
+  // The owner's rule (cuerun.js, 2026-10-09): you press, the scene changes, and auto play stops.
+  fire.body = Object.assign({}, fire.body, { autoplayOff: true });
+  if (midiArmed) mcl.noteSent(midiCueSent, { autoplay: false }, Date.now());
+  midiSend(fire.route, fire.body, 'lookpad:' + k, true);
+  midiLookLed(fire.body.id);   // the pad goes red now, not at the next poll
+  midiFlash(`${n} ${l.name}` + (midiArmed ? '' : '  (not armed — nothing sent)'));
+}
+function midiLookAnswer(id, ok) { try { if (midiPainter) midiPainter.answer(id, ok); } catch (e) { console.error('pad light', e); } }
+// The pads' lights go out now; the picture of the controller on the MIDI page is redrawn after them, at most
+// every 250 ms: redrawing it took 90-170 ms on a full desk (measured), and that must not hold up the lights
+// or the next look on air reading.
+let midiApcTimer = null, midiApcAt = 0, midiApcSig = '';
+function midiApcSoon() {
+  if (page !== 'midi' || midiApcTimer) return;
+  midiApcTimer = setTimeout(() => {
+    midiApcTimer = null;
+    // Only when something it draws has changed: the 1 s cue paint and every state poll land here.
+    const c = CUES || {};
+    const sig = [lookOnAirId(), midiLookPage, midiArmed, midiBlackoutNow(),
+      midiArmed ? midiLive.master : (S && S.master), c.index, c.running, c.autoplay, c.loop, c.n, S && S.looksRev, !!(S && S.output && S.output.strobeLimit), Object.keys(midiMap).length, JSON.stringify(midiApcValues())].join('|');
+    if (sig === midiApcSig) return;
+    midiApcSig = sig; midiApcAt = Date.now(); midiApcUpdate();
+  }, Math.max(0, midiApcAt + 250 - Date.now()));
+}
+function midiPaintLights() { const p = midiLeds(); if (p) p.paint(); midiApcSoon(); }
+// The look on air as the pads and the picture read it: the desk's own answer, else the cue layer.
+function lookOnAirId() { return onAirNow.known ? onAirNow.lookId : activeLookId(); }
 
 function midiEnable() {
   if (!navigator.requestMIDIAccess) {
@@ -4862,29 +8367,126 @@ function midiEnable() {
   initMidi();
   $('#miEnable').disabled = true;
   $('#miEnable').textContent = 'MIDI enabled';
+  midiPrefSet({ enabled: true });
 }
 
 /* ---- wiring ---- */
 $('#miEnable').addEventListener('click', midiEnable);
 $('#miRescan').addEventListener('click', midiListInputs);
-$('#miInputs').addEventListener('change', (e) => midiBindInput(e.target.value));
+$('#miInputs').addEventListener('change', (e) => {
+  midiBindInput(e.target.value);
+  const o = e.target.selectedOptions[0];
+  // Remembered only when the operator chooses: an automatic pick is never stored.
+  if (e.target.value) midiPrefSet({ input: e.target.value, inputName: o ? o.textContent.split('  ·  ')[0] : '' });
+});
 $('#miClearMon').addEventListener('click', () => { $('#miMon').innerHTML = '<div class="empty">cleared</div>'; });
 
-$('#miArm').addEventListener('click', () => {
-  midiArmed = !midiArmed;
+// Exactly one armed tab. Arming here sends a claim; any other armed desk tab of this browser
+// goes back to Safe. LEDs belong to the armed tab alone (midiPaintLights), so two tabs never
+// paint over each other.
+let midiClaim = null;
+const midiTabId = Math.random().toString(36).slice(2);
+try {
+  midiClaim = new BroadcastChannel('di-light-midi');
+  midiClaim.onmessage = (e) => {
+    if (e.data && e.data.claim && e.data.claim !== midiTabId && midiArmed) midiSetArmed(false, true);
+  };
+} catch (e) { midiClaim = null; }
+
+// Every LED the map uses, dark: Safe = dark pads.
+function midiLedsOff() {
+  if (!midiLedOut) return;
+  try {
+    for (const k of Object.keys(midiMap)) {
+      const b = midiMap[k];
+      if (b && b.type === 'note' && b.ch === 1 && Number.isInteger(b.num)) midiLedOut.send([0x90, b.num, 0]);
+      else if (b && b.type === 'note' && /^(grp:\w+:on|act:\d|solo:\d|ab:\d)$/.test(k) && b.ch >= 1 && b.ch <= 8) midiLedOut.send([0x90 | (b.ch - 1), b.num, 0]);
+      else if (b && b.type === 'cc' && /^kn:/.test(k) && b.ch >= 1 && b.ch <= 9) midiLedOut.send([0xB0 | (b.ch - 1), b.num + 8, 0]);   // ring off
+    }
+  } catch (e) { /* port gone */ }
+  midiLedSent.clear();
+}
+
+// ---- the look on air, fast (only while armed) ----
+// GET api/onair is ~80 bytes and the desk answers it in about 2 ms: it is polled every 150 ms by the
+// ARMED tab only, so a look changed by play in order, a cue GO, a tap or another tab reaches the pads
+// within 250 ms (150 ms wait + the reply + one paint). The slow state poll (1.5 s) stays as it is.
+const MIDI_ONAIR_MS = 150;
+let midiOnAirTimer = null;
+let midiOnAirGone = false;   // an older desk answers 404: the state poll carries it, so stop asking
+async function midiOnAirTick() {
+  midiOnAirTimer = null;
+  if (!midiArmed || midiOnAirGone) return;
+  const askedAt = Date.now();
+  try {
+    const r = await fetch('api/onair', { cache: 'no-store' });
+    if (r.status === 404) midiOnAirGone = true;
+    else if (r.ok && midiArmed && applyOnAir(await r.json(), askedAt)) midiPaintLights();
+  } catch (e) { /* the slow poll reports a desk that is gone */ }
+  if (midiArmed && !midiOnAirGone && !midiOnAirTimer) midiOnAirTimer = setTimeout(midiOnAirTick, MIDI_ONAIR_MS);
+}
+function midiOnAirStart() { if (!midiOnAirTimer && !midiOnAirGone) midiOnAirTimer = setTimeout(midiOnAirTick, 0); }
+function midiOnAirStop() { clearTimeout(midiOnAirTimer); midiOnAirTimer = null; }
+
+// ---- what this browser remembers of MIDI (localStorage): enable, input, preset. Never ARM. ----
+// Enable, the chosen input and the preset belong to the browser. ARM is never stored anywhere: every load,
+// reload, show-change reload and session restore starts Safe, and only a press on ARM arms (owner's rule).
+const MIDI_PREF_KEY = 'lightdeskMidiPrefs';
+function midiPrefs() {
+  try { const p = JSON.parse(localStorage.getItem(MIDI_PREF_KEY)); return p && typeof p === 'object' ? p : {}; } catch (e) { return {}; }
+}
+function midiPrefSet(patch) {
+  try { localStorage.setItem(MIDI_PREF_KEY, JSON.stringify(Object.assign(midiPrefs(), patch))); } catch (e) { /* this session only */ }
+}
+function midiSetArmed(on, byClaim) {
+  if (!on && midiArmed) midiReleaseAll();   // a held flash lets go before the gate closes
+  midiArmed = on;
+  if (on) { midiSend('api/raw', { owner: 'apc40', clear: true }, 'hold:clear', true); midiSend('api/fx', { clearFlash: true }, 'hold:clearflash', true); }   // a hit whose release never came (crash, sleep, reload) lets go on ARM
   const b = $('#miArm');
   b.className = 'miarm ' + (midiArmed ? 'live' : 'safe');
   b.textContent = midiArmed ? 'ARMED — sending to rig' : 'Safe — not sending';
   if (midiArmed) {
-    // Every fader must be caught again, so arming can never jump the rig.
-    for (const k of Object.keys(midiMap)) if (midiMap[k].type !== 'note') midiPickup[k] = true;
+    try { if (midiClaim) midiClaim.postMessage({ claim: midiTabId }); } catch (e) { /* no channel */ }
+    // Every fader must be caught again, so arming can never jump the rig: the mirror is read
+    // from the desk now, and where a fader was in Safe is forgotten.
+    midiLiveWait = !midiRefreshLive();   // no state yet: the first one fills the mirror (midiLiveArrived)
+    for (const k of Object.keys(midiMap)) {
+      const tg = midiTargets.find((x) => x.key === k);
+      if (midiMap[k].type !== 'note' && !(tg && tg.rel)) { midiPickup[k] = true; delete midiLastVal[k]; }
+    }
+    k2ArmReset();   // group faders and the K2 live layer start from the desk, not an old session
     midiDraw();
+    midiLedSent.clear();
+    midiPaintLights();   // full repaint
+    midiOnAirStart();
     say('MIDI armed — the controller is driving the rig');
   } else {
-    midiPending.clear();
-    say('MIDI safe — the controller is not sending');
+    midiLiveWait = false;
+    // what is still queued is dropped, except a hit's release: it must still reach the rig
+    for (const k of [...midiPending.keys()]) if (!k.startsWith('hold:') && k !== 'cfx:hit') midiPending.delete(k);
+    k2ReleaseAll();   // a K2 button held down while disarming must not stay held
+    midiOnAirStop();
+    // Another tab took over: it owns the lights now, so ours stay as the claimer painted them.
+    if (byClaim) midiLedSent.clear(); else midiLedsOff();
+    if (midiPainter) midiPainter.reset();   // a press dropped from the queue leaves no guess behind (L1)
+    if (byClaim) midiDraw();
+    say(byClaim ? 'MIDI safe — another desk tab took over the controller' : 'MIDI safe — the controller is not sending');
   }
-});
+}
+$('#miArm').addEventListener('click', () => midiSetArmed(!midiArmed));
+
+// After a reload: MIDI comes back on its own when this browser had it on (enable, input, preset). ARM never does.
+let midiAccessReady = false;
+let midiRestored = false;
+function midiRestoreTry() {
+  if (midiRestored || !midiAccessReady || !midiMapLoaded) return;
+  midiRestored = true;
+  const prefs = midiPrefs();
+  // The remembered preset, only onto an EMPTY map (nothing of the show's is overwritten).
+  if (prefs.preset && !Object.keys(midiMap).length && midiInput && midiPresetFor(midiInput.name) && midiPresetFor(midiInput.name).name === prefs.preset) midiApplyPreset();
+}
+if (midiPrefs().enabled) midiEnable();
+window.addEventListener('pagehide', () => { if (midiArmed) { midiPageClose(); midiLedsOff(); } });
 
 $('#miWizard').addEventListener('click', () => {
   midiWizardOn = !midiWizardOn;
@@ -4897,6 +8499,7 @@ $('#miWizard').addEventListener('click', () => {
     : 'wizard stopped');
 });
 $('#miByNum').addEventListener('click', midiMapByNumber);
+$('#miPreset').addEventListener('click', midiApplyPreset);
 $('#miClearMap').addEventListener('click', async () => {
   if (!(await window.deskAsk.ask('Clear the whole MIDI map? Every surface on this desk loses it.', 'Clear map'))) return;
   midiMap = {};
@@ -5055,13 +8658,17 @@ $('#showNoteBtn').addEventListener('click', async () => {
 /* =============== wiring =============== */
 
 function showPage(name) {
-  page = ['setup', 'control', 'touch', 'fader', 'midi'].includes(name) ? name : 'setup';
+  page = ['setup', 'control', 'stage', 'touch', 'fader', 'aim', 'camera', 'midi'].includes(name) ? name : 'setup';
   $$('.page-tab').forEach((x) => x.classList.toggle('is-active', x.dataset.page === page));
   $$('.page').forEach((p) => p.classList.toggle('is-active', p.dataset.page === page));
   structSig = ''; attrSig = '';
+  if (page === 'setup') setupNeedFit = true;
+  tool = tools[page] || 'select';   // each page keeps its own Select / Hand
   // Opening MIDI re-reads the show's map, so a layout mapped on the laptop is already
   // there on the phone. Skipped mid-edit: a pending save is newer than the server.
   if (page === 'midi' && !midiSaveTimer) loadMidiMap();
+  if (window.stagePageShown) window.stagePageShown(page);   // stagepage.js
+  if (window.cameraPageShown) window.cameraPageShown(page);   // camera.js
   if (S) renderAll(false);
 }
 $$('.page-tab').forEach((t) => t.addEventListener('click', () => {
@@ -5160,14 +8767,49 @@ $$('.addGroupBtn').forEach((b) => b.addEventListener('click', () => {
   post('api/groups/add', { name: `${S.groups.length + 1} - ${selectedFixtures()[0].profile}`, ids: [...sel] }).then(pullState);
 }));
 
-// stage toolbars (both pages)
+// Stage toolbars: Select / Hand is this page's own — the other pages keep theirs.
 $$('.tool[data-tool]').forEach((b) => b.addEventListener('click', () => {
-  tool = b.dataset.tool;
-  $$('.tool[data-tool]').forEach((x) => x.classList.toggle('is-active', x.dataset.tool === tool));
-  $$('.stage').forEach((s) => s.classList.toggle('hand', tool === 'hand'));
+  const name = viewName(b);
+  tools[name] = b.dataset.tool;
+  tool = tools[name];
+  const pane = b.closest('.stagepane');
+  $$('.tool[data-tool]', pane).forEach((x) => x.classList.toggle('is-active', x.dataset.tool === tools[name]));
+  stageFor(b).classList.toggle('hand', tools[name] === 'hand');
 }));
+// Snap to grid: one switch for every stage, remembered in this browser. Not an arrange tool —
+// it only decides where a light, label or object lands when it is dropped.
+function paintSnap() {
+  $$('.snapBtn').forEach((x) => {
+    x.classList.toggle('is-active', snap);
+    x.title = snap
+      ? 'Snap to grid is ON — lights, labels and objects land on the grid lines. Click to move them freely (not an arrange tool)'
+      : 'Snap to grid is OFF — things land exactly where you let go. Click to land on the grid lines (not an arrange tool)';
+  });
+}
+paintSnap();
 $$('.snapBtn').forEach((b) => b.addEventListener('click', () => {
-  snap = !snap; $$('.snapBtn').forEach((x) => x.classList.toggle('is-active', snap));
+  snap = !snap;
+  try { localStorage.setItem('lightdeskSnap', snap ? '1' : '0'); } catch (e) { /* this session only */ }
+  paintSnap();
+  say(snap ? 'Snap to grid on — lights, labels and objects land on the grid lines' : 'Snap to grid off — they land exactly where you let go');
+}));
+// Light size − / +: this stage's view only, remembered here, never saved in the show.
+function paintNodeSize() {
+  for (const b of $$('.nodeSmaller, .nodeBigger')) {
+    const name = viewName(b), i = NODE_SIZES.indexOf(nodeSize[name]), up = b.classList.contains('nodeBigger');
+    const pct = Math.round(nodeSize[name] * 100);
+    b.disabled = up ? i >= NODE_SIZES.length - 1 : i <= 0;
+    b.title = `Lights ${up ? 'bigger' : 'smaller'} on this view — now ${pct}% (kept in this browser, not in the show)`;
+  }
+}
+paintNodeSize();
+$$('.nodeSmaller, .nodeBigger').forEach((b) => b.addEventListener('click', () => {
+  const name = viewName(b), i = NODE_SIZES.indexOf(nodeSize[name]);
+  const j = clamp(i + (b.classList.contains('nodeBigger') ? 1 : -1), 0, NODE_SIZES.length - 1);
+  nodeSize[name] = NODE_SIZES[j];
+  try { localStorage.setItem('lightdeskNodeSize.' + name, String(nodeSize[name])); } catch (e) { /* this session only */ }
+  paintNodeSize(); placeStages();
+  say(`Lights ${Math.round(nodeSize[name] * 100)}% on this view`);
 }));
 $$('.rowBtn').forEach((b) => b.addEventListener('click', () => arrange('row')));
 $$('.colBtn').forEach((b) => b.addEventListener('click', () => arrange('column')));
@@ -5176,29 +8818,91 @@ $$('.circleBtn').forEach((b) => b.addEventListener('click', () => arrange('circl
 // Change the zoom while keeping one screen point fixed — the cursor for the wheel, the
 // viewport centre for the buttons. Without this, zooming in walks the rig off-screen.
 function zoomAt(stage, cx, cy, nz) {
-  nz = clamp(nz, 0.01, 4);
+  const v = viewOf(stage);
+  if (stage.closest('#touchStage')) touchHandView = true;
+  nz = clamp(nz, 0.01, stage.closest('#touchStage') ? 16 : 4);   // same ceiling as fitStage
   const r = stage.getBoundingClientRect();
   const mx = cx - r.left, my = cy - r.top;
-  view.x = mx - (mx - view.x) * (nz / zoom);
-  view.y = my - (my - view.y) * (nz / zoom);
-  zoom = nz;
-  $$('.zoom').forEach((o) => { o.value = Math.round(zoom * 100); });
+  v.x = mx - (mx - v.x) * (nz / v.zoom);
+  v.y = my - (my - v.y) * (nz / v.zoom);
+  v.zoom = nz;
+  slidersOf(stage).forEach((o) => { o.value = Math.round(v.zoom * 100); });
   placeStages();
 }
 const stageFor = (el) => el.closest('.stagepane').querySelector('.stage');
+// Setup, Control and Touch frame the rig the first time they are seen with lights on them;
+// after that the view is hers until she presses Fit. (Touch used to re-frame on EVERY poll,
+// so a zoom snapped back out 1.5 s later; Setup and Control never framed at all and opened
+// on the rig crammed into a corner.) The Stage page does the same in stagepage.js (spFit).
+// On a cold load the page can show before the first state, so it tries for a few seconds.
+const viewFitted = { setup: false, control: false, touch: false };
+const viewFitting = { setup: false, control: false, touch: false };
+function fitFirstTime(name) {
+  if (!(name in viewFitted) || viewFitted[name] || viewFitting[name]) return;
+  viewFitting[name] = true;
+  const tryFit = (left) => {
+    const st = document.querySelector(`.page[data-page="${name}"] .stage`);
+    if (S && S.fixtures.length && st && st.clientWidth && page === name) {
+      fitStage(st);
+      viewFitted[name] = true; viewFitting[name] = false;
+    } else if (left > 0 && page === name) setTimeout(() => tryFit(left - 1), 250);
+    else viewFitting[name] = false;
+  };
+  requestAnimationFrame(() => tryFit(20));
+}
 // Frame every fixture with some margin. This is also the rescue: whatever the pan and
 // zoom have done, one press brings the whole rig back on screen.
+// Setup map full screen: the whole .bottom-split (map + Aim panel) goes full screen so the Aim
+// panel stays usable; the same Fullscreen API route stagepage.js uses.
+const mapFullEl = () => document.querySelector('.page[data-page="setup"] .bottom-split');
+function mapFullOn() { return !!document.fullscreenElement && document.fullscreenElement === mapFullEl(); }
+function toggleMapFull() {
+  if (document.fullscreenElement) { document.exitFullscreen(); return; }
+  const el = mapFullEl();
+  if (!el || !el.requestFullscreen) { say('This browser cannot go full screen', true); return; }
+  el.requestFullscreen().then(() => say('Map full screen — Esc leaves'))
+    .catch((err) => say(`Full screen refused — ${err.message}`, true));
+}
+document.addEventListener('fullscreenchange', () => {
+  const b = $('#mapFullBtn'); if (!b) return;
+  const on = mapFullOn();
+  b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on));
+  b.title = on ? 'Leave full screen (Esc)' : 'Map full screen (Shift+F) — Esc leaves';
+  if (window.deskMenu && window.deskMenu.close) window.deskMenu.close();
+  setupNeedFit = true;                                   // zoom-to-fit on enter and on exit
+  requestAnimationFrame(() => requestAnimationFrame(() => placeStages()));
+});
+$('#mapFullBtn') && $('#mapFullBtn').addEventListener('click', toggleMapFull);
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'F' || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (page !== 'setup' || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || '')) || e.target.isContentEditable) return;
+  e.preventDefault(); toggleMapFull();
+});
+
 function fitStage(stage) {
+  const v = viewOf(stage);
+  if (stage.closest('#touchStage')) touchHandView = false;
   const r = stage.getBoundingClientRect();
-  if (!S || !S.fixtures.length) { zoom = 1; view.x = 0; view.y = 0; placeStages(); return; }
-  const xs = S.fixtures.map((f) => f.x), ys = S.fixtures.map((f) => f.y);
+  if (!S || !S.fixtures.length) { v.zoom = 1; v.x = 0; v.y = 0; placeStages(); return; }
+  const pts = [...S.fixtures, ...(S.markers || [])];   // the stage labels are framed too
+  const xs = pts.map((f) => f.x), ys = pts.map((f) => f.y);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const padR = mapFullOn() && $('#aimPane') ? 250 : 0;   // full screen: the Aim panel floats at the right edge, keep the plan clear of it
   const { sc, ox, oy } = stageMap(r.width, r.height);
   const bw = Math.max(0.08, x1 - x0) * sc, bh = Math.max(0.08, y1 - y0) * sc;
-  zoom = clamp(Math.min(r.width * 0.8 / bw, r.height * 0.8 / bh, 4), 0.01, 4);
-  view.x = r.width / 2 - (ox + (x0 + x1) / 2 * sc) * zoom;
-  view.y = r.height / 2 - (oy + (y0 + y1) / 2 * sc) * zoom;
-  $$('.zoom').forEach((o) => { o.value = Math.round(zoom * 100); });
+  // The Touch pane has no zoom slider and is a small glance at the rig: a compact rig (her
+  // lights 0.1 apart) needs more than 4x there, or every light lands on one spot.
+  const touch = !!stage.closest('#touchStage');
+  const maxZoom = touch ? 16 : 4;
+  // Air around the rig: 35 px each side and 96 px in height frame the Setup plan's labels. The Touch
+  // box has no labels and is only ~100-200 px tall: 96 px of air left 11 px for the whole rig, so
+  // every light sat on one spot (owner N6944, 2026-11-26, "the minimap it bagged"). There the air is
+  // 16 px around the 16 px squares.
+  const airX = touch ? 32 : 70, airY = touch ? 32 : 96;
+  v.zoom = clamp(Math.min((r.width - airX - padR) / bw, (r.height - airY) / bh, maxZoom), 0.01, maxZoom);   // 35 px of air each side: the short labels stay inside
+  v.x = (r.width - padR) / 2 - (ox + (x0 + x1) / 2 * sc) * v.zoom;
+  v.y = r.height / 2 - (touch ? 0 : 8) - (oy + (y0 + y1) / 2 * sc) * v.zoom;   // 8 px up: the name under the last row stays inside
+  slidersOf(stage).forEach((o) => { o.value = Math.round(v.zoom * 100); });
   placeStages();
 }
 $$('.fitBtn').forEach((b) => b.addEventListener('click', () => fitStage(stageFor(b))));
@@ -5209,11 +8913,11 @@ $$('.zoom').forEach((z) => z.addEventListener('input', () => {
 }));
 $$('.zoomIn').forEach((b) => b.addEventListener('click', () => {
   const stage = stageFor(b); const r = stage.getBoundingClientRect();
-  zoomAt(stage, r.left + r.width / 2, r.top + r.height / 2, zoom * 1.25);
+  zoomAt(stage, r.left + r.width / 2, r.top + r.height / 2, viewOf(stage).zoom * 1.25);
 }));
 $$('.zoomOut').forEach((b) => b.addEventListener('click', () => {
   const stage = stageFor(b); const r = stage.getBoundingClientRect();
-  zoomAt(stage, r.left + r.width / 2, r.top + r.height / 2, zoom / 1.25);
+  zoomAt(stage, r.left + r.width / 2, r.top + r.height / 2, viewOf(stage).zoom / 1.25);
 }));
 
 // attribute editor buttons
@@ -5233,11 +8937,24 @@ $('#master').addEventListener('input', (e) => {
   $('#masterOut').textContent = Math.round(S.master / 255 * 100) + '%';
   post('api/master', { master: S.master });
 });
-$('#tMaster').addEventListener('input', (e) => {
+// The Touch page has the master twice — its Master tab and beside Speed on the FX tab —
+// and both move together.
+['#tMaster', '#tFxMaster'].forEach((id) => $(id).addEventListener('input', (e) => {
   S.master = +e.target.value;
-  $('#tMasterOut').textContent = Math.round(S.master / 255 * 100) + '%';
+  const pct = Math.round(S.master / 255 * 100) + '%';
+  $('#tMasterOut').textContent = pct; $('#tFxMasterOut').textContent = pct;
+  if (id === '#tMaster') $('#tFxMaster').value = S.master; else $('#tMaster').value = S.master;
   post('api/master', { master: S.master });
-});
+}));
+// Value gestures on the static sliders: the whole row is the grab surface, the readout
+// takes a typed value. (The dynamic rows — LFOs, layers — do the same where they are built.)
+scrubRange($('#railMaster'), $('#master'));
+$$('.fxfader, .ls-fader').forEach((h) => scrubRange(h, h.querySelector('input[type=range]')));
+// Hold and Fade read in seconds, so they are left out of the typed readouts: the generic
+// field would take and show milliseconds.
+[['#masterOut', '#master'], ['#fMasterOut', '#fMaster'], ['#tMasterOut', '#tMaster'], ['#tFxMasterOut', '#tFxMaster'], ['#fxDepthOut', '#fxDepth'],
+  ['#tFxDepthOut', '#tFxDepth'], ['#tSpeedOut', '#tSpeed'], ['#audAmountOut', '#audAmount'], ['#tAudAmountOut', '#tAudAmount'], ['#audReleaseOut', '#audRelease']]
+  .forEach(([o, i]) => dblEditRange($(o), $(i)));
 // The panic button is the one control that must never claim to have worked. Everything
 // else here is optimistic on purpose — it feels better and a failed poll corrects it a
 // second later — but a Blackout that goes red on a request that never arrived is the desk
@@ -5246,7 +8963,7 @@ $('#tMaster').addEventListener('input', (e) => {
 // One place that paints the blackout buttons, so the label and the fill never disagree and
 // every copy (header, Touch strip, Fader, Control, the framed visualiser) says the same
 // thing: ON reads as a state to release, not just a different fill (MOXIR UI audit).
-const BLACKOUT_ALL = ['#blackout', '#tBlackout', '#fBlackout', '#topBlackout'];
+const BLACKOUT_ALL = ['#blackout', '#tBlackout', '#fBlackout', '#topBlackout', '#spBlackout'];
 const BLACKOUT_LABEL = { on: 'Blackout ON · tap to release', off: 'Blackout' };
 function paintBlackout(on, sels = BLACKOUT_ALL) {
   sels.forEach((s) => {
@@ -5258,10 +8975,11 @@ function paintBlackout(on, sels = BLACKOUT_ALL) {
   });
 }
 let blackoutPending = false;
-const toggleBlackout = async () => {
-  if (blackoutPending) return;   // two fast presses computed the same `want` and sent it twice
+const toggleBlackout = () => setBlackout(!S.blackout);
+// The B key and the MIDI pad only ever call this with true (blackoutKeyIntent, panicKeys.js).
+const setBlackout = async (want) => {
+  if (blackoutPending || !S) return;   // two fast presses computed the same `want` and sent it twice
   blackoutPending = true;
-  const want = !S.blackout;
   const pills = BLACKOUT_ALL;
   paintBlackout(want);
   pills.forEach((s) => { const el = $(s); if (el) el.classList.add('pending'); });
@@ -5287,13 +9005,33 @@ $('#wirePill').addEventListener('click', () => {
 $('#tBlackout').addEventListener('click', toggleBlackout);
 
 // scenes / chase
-$('#saveScene').addEventListener('click', () => {
-  post('api/scenes/save', { name: $('#sceneName').value.trim() }).then((r) => {
-    $('#sceneName').value = '';
-    if (r.scene) activeScene = r.scene.id;
+// "+" on a container saves into it; "Save scene" in the top bar saves the look wherever you are.
+// Either way the new tile opens with its name selected: type the name, Enter; Esc keeps "New Scene".
+function saveLookIntoBank(bankId) {
+  const typed = '';   // there is no name box: a new scene is "New Scene", renamed on its tile
+  const goOn = (b) => post('api/scenes/save', { name: typed || 'New Scene' }).then((r) => {
+    if (r && r.error) return say('scene was not saved — ' + r.error, true);
+    if (r.scene) {
+      activeScene = r.scene.id;
+      sceneSel = new Set([r.scene.id]); sceneAnchor = r.scene.id;
+      if (!S.scenes.some((s) => s.id === r.scene.id)) S.scenes.push(r.scene);   // addToBank checks the library
+      if (b) { if (bankView !== b.id) setBankView(b.id); addToBank(b.id, [r.scene.id]); }
+      else { delete $('#bankList').dataset.sig; buildBank(); }
+      if (!typed) pendingRename = r.scene.id;   // not named yet: let her, right on the tile
+      delete $('#bankList').dataset.sig; buildBank();
+    }
     pullState();
   });
-});
+  const b = bankId ? bankById(bankId) : (bankView !== UNFILED ? currentContainer() : null);
+  if (b && !b.virtual) return goOn(b);
+  if (bankView === UNFILED) return goOn(null);   // saving while looking at Unfiled: it lands there
+  if (!banks().length) return addBank().then(goOn);
+  goOn(banks()[0]);
+}
+$('#bankList').addEventListener('click', (e) => {
+  const b = e.target.closest('.coladd');
+  if (b) { e.stopPropagation(); saveLookIntoBank(b.dataset.bank); }
+}, true);   // capture: the row-recall listener must never see a + press
 const stepScene = (dir) => {
   // Steps walk the FILTERED list when the filter is active — Go/next/prev move through
   // what is on screen, same as the digit keys. Unfiltered, this is the whole library.
@@ -5355,10 +9093,9 @@ function setAllTyped() {
 // as the fixture values, so a manual look saves exactly as it sounds.
 $('#saveNow').addEventListener('click', async () => {
   const btn = $('#saveNow');
-  const typed = $('#sceneName').value.trim();
+  const typed = '';   // the name box is gone: a new scene is "New Scene", renamed on its tile
   const r = await post('api/scenes/save', { name: typed });
   if (r.scene) {
-    $('#sceneName').value = '';
     activeScene = r.scene.id;
     // confirm on the button itself; nothing else rewrites it
     btn.textContent = 'Saved · ' + r.scene.name;
@@ -5375,7 +9112,15 @@ $('#fMaster').addEventListener('input', (e) => {
 });
 $('#fBlackout').addEventListener('click', () => toggleBlackout());
 $('#chasePause').addEventListener('click', () => post('api/chase', { enabled: false }).then(pullState));
-$('#chaseToggle').addEventListener('click', () => post('api/chase', { enabled: !S.chase.enabled }).then(pullState));
+$('#chaseToggle').addEventListener('click', () => {
+  // Start on an EMPTY chase is refused by the server on purpose (an armed empty list is a
+  // landmine: the first scene added later would start a chase nobody asked for). Say so,
+  // rather than letting the button flip back to "Start" on the next poll with no word.
+  if (!S.chase.enabled && !S.chase.sceneIds.length) {
+    return say('nothing in the chase yet — right-click a scene and choose "Add to chase"', true);
+  }
+  post('api/chase', { enabled: !S.chase.enabled }).then(pullState);
+});
 $('#chaseHold').addEventListener('change', (e) => post('api/chase', { holdMs: Math.round(+e.target.value * 1000) }));
 $('#chaseFade').addEventListener('change', (e) => post('api/chase', { fadeMs: Math.round(+e.target.value * 1000) }));
 
@@ -5410,6 +9155,12 @@ async function addNodeByIp() {
 $('#addNode').addEventListener('click', addNodeByIp);
 [$('#addNodeIp'), $('#addNodeName')].forEach((el) =>
   el.addEventListener('keydown', (e) => { if (e.key === 'Enter') addNodeByIp(); }));
+$('#broadcastAll').addEventListener('change', (e) => {
+  post('api/output', { broadcastAll: e.target.checked }).then(pullState);
+});
+$('#strobeLimit').addEventListener('change', (e) => {
+  post('api/output', { strobeLimit: e.target.checked }).then(pullState);
+});
 $('#saveOutput').addEventListener('click', () => {
   const entries = $('#targets').value.split(',').map((s) => s.trim()).filter(Boolean);
   // The server silently drops anything that is not an address, and unicast with nothing
@@ -5417,11 +9168,17 @@ $('#saveOutput').addEventListener('click', () => {
   // invisible mode change on the wire.
   const bad = entries.filter((t) => !/^\d+\.\d+\.\d+\.\d+$/.test(t));
   if (bad.length) say(`${bad.join(', ')} ${bad.length === 1 ? 'is' : 'are'} not an IP address — fix it and apply again`, true);
-  post('api/output', {
+  // Only what differs from the live output travels (deskOutputPatch, outputPatch.js).
+  const patch = window.deskOutputPatch.outputPatch(null, S && S.output, {
     mode: ($$('input[name=mode]').find((r) => r.checked) || {}).value || 'broadcast',
     targets: entries,
-  }).then(pullState);
+  });
+  if (!Object.keys(patch).length) return pullState();
+  outDirty = false;
+  post('api/output', patch).then(pullState);
 });
+$$('input[name=mode]').forEach((r) => r.addEventListener('change', () => { outDirty = true; }));
+$('#targets').addEventListener('input', () => { outDirty = true; });
 
 /* ---- more than one device at once ---- */
 // A universe list typed as "2" or "2,3" or "2 3". Empty means every universe the desk
@@ -5493,43 +9250,68 @@ $('#sendAdd').addEventListener('click', async () => {
 // The wire switch. Turning output ON is the one action in this panel that can change a
 // room, so it is confirmed the first time it is pressed in a session — but only the
 // first: an operator who has decided to go live should not be asked again all night.
-let outArmed = false;
-$('#outEnable').addEventListener('click', async () => {
+$('#outEnable').addEventListener('click', async (e) => {
   const on = !!(S && S.output.enabled);
-  if (!on && !outArmed) {
-    outArmed = true;
+  const now = Date.now();
+  const act = window.deskPanicKeys.goLivePress({ on, armedAt: goArm.state.armed ? goArm.state.armedAt : null, lastPress: outLastPress }, now, e.detail);
+  outLastPress = now;
+  if (act === 'ignore') return;   // a double click or a bounce never passes the two-press check
+  if (act === 'arm') {
+    goArm.start(now);
     $('#outEnable').textContent = 'Press again to go live';
-    $('#outEnableWhat').textContent = 'this will start sending DMX to whatever is listening';
-    setTimeout(() => { outArmed = false; buildOutput(); }, 4000);
+    $('#outEnableWhat').textContent = window.deskPanicKeys.armPrompt(S && S.output.driver, S && S.output.serialPort);
     return;
   }
-  outArmed = false;
-  const res = await post('api/output', { enabled: !on });
+  goArm.cancel();
+  const res = await post('api/output', window.deskOutputPatch.outputPatch(null, null, 'enabled', !on));
   await pullState();
   if (res && res.error) return say(res.error, true);
   say(!on ? 'output ON — the rig is live' : 'output OFF — nothing is leaving this machine');
 });
 
-// Switching driver takes effect immediately rather than behind an Apply button: it is a
-// choice about which cable the show is on, and having to press a second thing to make it
-// real is exactly how the desk ends up transmitting somewhere she is not looking.
-$$('input[name=driver]').forEach((r) => r.addEventListener('change', async () => {
-  const res = await post('api/output', { driver: r.value, serialPort: $('#serialPort').value });
+// The driver radios only CHOOSE; one button applies. A radio keeps focus after a click, so an
+// arrow key used to retarget live DMX (ENTTEC flipped to Art-Net mid-show, 2026-10-30).
+function paintDriverSwitch() {
+  const c = window.deskPanicKeys.driverChoice(driverPending, S && S.output.driver, S && S.output.enabled);
+  if (!c.visible) driverPending = null;
+  const b = $('#driverSwitch');
+  b.hidden = !c.visible; b.textContent = c.label;
+}
+$$('input[name=driver]').forEach((r) => {
+  r.addEventListener('change', () => {
+    driverPending = r.value;
+    paintDriverSwitch();
+    if (!$('#driverSwitch').hidden) return;
+    // chose the driver already applied: nothing to switch
+    driverPending = null;
+  });
+  r.addEventListener('click', () => { if (!r.matches(':focus-visible')) r.blur(); });
+});
+$('#driverSwitch').addEventListener('click', async () => {
+  const c = window.deskPanicKeys.driverChoice(driverPending, S && S.output.driver, S && S.output.enabled);
+  if (!c.visible) return;
+  const port = S.output.serialPort || 'its serial port';
+  if (c.confirm && !(await window.deskAsk.ask(`Output is live. Switch it to ${c.name}${driverPending === 'enttec' ? ' on ' + port : ''}?\n\nThe rig will be driven through the other cable.`, 'Switch to ' + c.name))) return;
+  const driver = driverPending;
+  driverPending = null;
+  // Only the driver: the serial port is the desk's own, and the form's copy may be old.
+  const res = await post('api/output', window.deskOutputPatch.outputPatch(null, S && S.output, 'driver', driver));
   await pullState();
-  if (res && res.error) say(res.error, true);   // #serialStat is rebuilt by the poll and would eat this
-}));
+  if (res && res.error) return say(res.error, true);   // #serialStat is rebuilt by the poll and would eat this
+  say(`driver switched to ${c.name}`);
+});
 // The README's remedy for "n skipped, the link cannot keep up" is to lower this. It had
 // no control anywhere in the interface. Restarting the send loop is a frame or two of
 // gap on the wire, which is why it commits on change, not on every keystroke.
 $('#refreshHz').addEventListener('change', async () => {
   const hz = Math.max(1, Math.min(44, Math.round(+$('#refreshHz').value) || 40));
   $('#refreshHz').value = hz;
-  const res = await post('api/output', { refreshHz: hz });
+  const res = await post('api/output', window.deskOutputPatch.outputPatch(null, null, 'refreshHz', hz));
   await pullState();
   if (res && res.error) say(res.error, true);
 });
 $('#serialPort').addEventListener('change', async () => {
-  const res = await post('api/output', { serialPort: $('#serialPort').value });
+  const res = await post('api/output', window.deskOutputPatch.outputPatch(null, null, 'serialPort', $('#serialPort').value));
   await pullState();
   if (res && res.error) say(res.error, true);   // #serialStat is rebuilt by the poll and would eat this
 });
@@ -5543,9 +9325,11 @@ $('#identify').addEventListener('click', async () => {
   const at = new Date().toLocaleTimeString();
   if (!r.ok) { line.innerHTML = `<span class="bad">${esc(r.error || 'no widget on that port')}</span> <span class="muted">· ${at}</span>`; return; }
   const name = (r.device && r.device.device) || 'serial port';
-  line.innerHTML = r.looksLikeEnttec
-    ? `<span class="good">ENTTEC widget found</span> <span class="muted">· ${esc(name)} · serial ${esc(r.serial)} · ${r.baud} baud · ${at}</span>`
-    : `<span class="warn">Port opens, but this is not an ENTTEC widget</span> <span class="muted">· ${esc(name)}${r.serial ? ' · serial ' + esc(r.serial) : ''} · ${at}</span>`;
+  const sub = `${esc(name)}${r.serial ? ' · serial ' + esc(r.serial) : ''}${r.baud ? ' · ' + r.baud + ' baud' : ''} · ${at}`;
+  if (r.held) { line.innerHTML = `<span class="warn">${esc(r.label)}</span> <span class="muted">· ${sub}</span>`; return; }
+  line.innerHTML = r.protocol === false
+    ? `<span class="warn">${esc(r.label)}</span> <span class="muted">· port opens · ${sub}</span>`
+    : `<span class="good">${esc(r.label)}</span> <span class="muted">· ${sub}</span>`;
 });
 
 $('#snap').addEventListener('change', (e) => {
@@ -5635,13 +9419,22 @@ document.addEventListener('keydown', (e) => {
   if ((e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.altKey && !e.metaKey && !isTypingTarget(e.target)) {
     e.preventDefault();
     if (bindTarget != null) closeBindPop();   // the menu yields to the panic key
-    toggleBlackout();
+    // One-way and never on auto-repeat: a held or doubled B must not switch the rig back on.
+    if (window.deskPanicKeys.blackoutKeyIntent(e, S)) setBlackout(true);
     return;
   }
   // While the scene popover is open, its capture-phase handler owns Esc and (in bind
   // mode) every key; in menu/rename/fade mode keys still bubble here, and a key pressed
   // with focus on a menu row must not fire a shortcut — so stand down entirely.
   if (bindTarget != null) return;
+  // Undo / redo. Before the input guard for sliders and checkboxes (a dragged fader keeps
+  // focus until it changes), but a field she is TYPING in keeps the browser's own text undo.
+  // e.code as well as e.key, so it works on the Russian and Armenian layouts too.
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !isTypingTarget(e.target)) {
+    const k = (e.key || '').toLowerCase();
+    if (e.code === 'KeyZ' || k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+    if (e.code === 'KeyY' || k === 'y') { e.preventDefault(); redo(); return; }
+  }
   if (/input|select|textarea/i.test(e.target.tagName)) return;
   if (e.key === ' ') { spaceHeld = true; e.preventDefault(); document.body.classList.add('space'); }
   if (e.key === 'Escape') { if (!$('#builder').hidden) { closeBuilder(); return; } sel.clear(); paintSelection(); }
@@ -5655,6 +9448,13 @@ document.addEventListener('keydown', (e) => {
   if (!e.ctrlKey && !e.altKey && !e.metaKey && sceneHotkeys[e.key.toLowerCase()] != null && S) {
     e.preventDefault();
     recallByName(sceneHotkeys[e.key.toLowerCase()]);
+    return;
+  }
+  // Desk mappings (the keyboard-mappings panel): a bound key clicks the very button it was
+  // learned from. Not on auto-repeat: a held key must not run Next scene through the show.
+  if (!e.ctrlKey && !e.altKey && !e.metaKey && deskKeymap[e.key.toLowerCase()]) {
+    e.preventDefault();
+    if (!e.repeat) fireKeymap(deskKeymap[e.key.toLowerCase()]);
     return;
   }
   // With the filter active, 1-9 fire the Nth VISIBLE row — the row the eye is counting —
@@ -5689,20 +9489,30 @@ $$('.stage').forEach(wireStage);
 // ratio the box changed by — the view keeps framing exactly what it framed — and re-place
 // so the label-crowding pass reruns against the new width.
 const stageSizes = new WeakMap();
+let touchHandView = false;   // the Touch view was panned or zoomed by hand: a resize keeps it (only the fit button frames it again)
 function handleStageResize() {
-  let rescaled = false;
+  let rescaled = false, touchRefit = null;
+  const setupStage = document.querySelector('.page[data-page="setup"] .stage');
+  const was = setupStage && stageSizes.get(setupStage);
+  if (setupStage && setupStage.clientWidth && (!was || was.w !== setupStage.clientWidth || was.h !== setupStage.clientHeight)) setupNeedFit = true;
   for (const stage of $$('.stage')) {
     const w = stage.clientWidth, h = stage.clientHeight;
+    const v = viewOf(stage);
     const prev = stageSizes.get(stage);
     stageSizes.set(stage, { w, h });
-    // Only a stage that is actually on screen may steer the shared view — the hidden
+    // The Touch glance box is framed to its box: when the box changes size (window tiled or resized, phone
+    // turned, the stage folded open) the old zoom no longer frames the rig (cut off, or a speck in the
+    // middle), so it is framed again, unless a finger or the zoom buttons set the view by hand.
+    if (stage.closest('#touchStage') && w && h && (!prev || prev.w !== w || prev.h !== h) && !touchHandView && S && S.fixtures.length) { touchRefit = stage; continue; }
+    // Only a stage that is actually on screen may steer its view — the hidden
     // page's stage reads 0×0, and 0-ratio maths would wipe the pan.
     if (!prev || !prev.w || !prev.h || !w || !h || rescaled) continue;
     if (prev.w === w && prev.h === h) continue;
-    view.x *= w / prev.w;
-    view.y *= h / prev.h;
+    v.x *= w / prev.w;
+    v.y *= h / prev.h;
     rescaled = true;   // one visible stage drives; never apply the ratio twice
   }
+  if (touchRefit) { fitStage(touchRefit); return; }   // fitStage places every stage
   placeStages();
 }
 if (window.ResizeObserver) {
@@ -5743,11 +9553,12 @@ const SPLIT_DEFS = {
   'setup-sel':  { axis: 'x', varName: '--sp-1', pane: 'next', flexSel: '.stagepane', min: 110, max: 420 },
   'setup-lim':  { axis: 'x', varName: '--sp-2', pane: 'next', flexSel: '.stagepane', min: 280, max: 780 },
   'setup-rows': { axis: 'y', min: 22, max: 78 },
-  'ctl-bank':   { axis: 'x', varName: '--sp-1', pane: 'prev', flexSel: '.scenearea', min: 180, max: 560 },
   'ctl-stack':  { axis: 'x', varName: '--sp-3', pane: 'next', flexSel: '.scenearea', min: 230, max: 560 },
   'ctl-rail':   { axis: 'x', varName: '--sp-2', pane: 'next', flexSel: '.scenearea', min: 220, max: 560 },
   'ctl-sel':    { axis: 'x', varName: '--sp-1', pane: 'next', flexSel: '.stagepane', min: 110, max: 420 },
   'ctl-attr':   { axis: 'x', varName: '--sp-2', pane: 'next', flexSel: '.stagepane', min: 320, max: 960 },
+  // The Stage page: stage | inspector (Emily, 2026-11-23: "make the grid smaller and the inspector bigger").
+  'sp-insp':    { axis: 'x', varName: '--sp-insp', pane: 'next', flexSel: '.bigstage', min: 240, max: 900 },
   'ctl-rows':   { axis: 'y', min: 22, max: 78 },
 };
 
@@ -5845,6 +9656,9 @@ $$('.railpane > .pane-head').forEach((head) => {
       el && !el.classList.contains('pane-head') && el.tagName !== 'DETAILS';
       el = el.nextElementSibling) el.classList.toggle('railfold', fold);
   };
+  // FX, LFO and Audio start folded on a first run (the studio desk's budget: the rail fits
+  // without scrolling); a stored choice, either way, always wins.
+  if (!(key in railFold) && ['FX', 'LFO', 'Audio'].includes(key)) railFold[key] = true;
   if (railFold[key]) setFold(true);
   head.addEventListener('click', () => {
     const fold = !head.classList.contains('folded');
@@ -5886,6 +9700,27 @@ $$('.ls-tab').forEach((b) => b.addEventListener('click', () => {
   if (S) buildTouchStrip();
 }));
 $('#lsFold').addEventListener('click', () => { lsFolded = !lsFolded; saveStripPrefs(); applyStrip(); });
+
+// The Touch stage folds to its head row: on a phone the pads are the job and the stage is a
+// glance; the fold is remembered like the strip's. On a wide screen the folded pane
+// collapses to a thin tool column (.stage-folded on the head drives the grid).
+let tsFolded = false;
+try { tsFolded = localStorage.getItem('touchStage') === 'folded'; } catch (e) { /* private mode */ }
+function applyTouchStage() {
+  const pane = $('#touchStage');
+  pane.classList.toggle('folded', tsFolded);
+  pane.parentElement.classList.toggle('stage-folded', tsFolded);
+  $('#tsFold').textContent = tsFolded ? '▴' : '▾';
+  $('#tsFold').title = tsFolded ? 'Open the stage' : 'Collapse the stage';
+  // Opening the fold keeps the view she had; a stage never framed yet frames now.
+  if (!tsFolded && S) requestAnimationFrame(() => { if (viewFitted.touch) placeStages(); else fitFirstTime('touch'); });
+}
+$('#tsFold').addEventListener('click', () => {
+  tsFolded = !tsFolded;
+  try { localStorage.setItem('touchStage', tsFolded ? 'folded' : 'open'); } catch (e) { /* private mode */ }
+  applyTouchStage();
+});
+applyTouchStage();
 // the audio mode list is the Control rail's list — one source, no drift
 $('#tAudMode').innerHTML = $('#audMode').innerHTML;
 applyStrip();
@@ -5954,6 +9789,87 @@ function goSetStep(i) {
 
 $('#setNext').addEventListener('click', () => goSetStep(liveSet.pos + 1));
 $('#setPrev').addEventListener('click', () => goSetStep(liveSet.pos - 1));
+
+// A set could only ever be stepped by hand. Playing one is the same list handed to the
+// chase, which is the thing that already knows how to advance on a clock — so "Play" is
+// load-and-arm rather than a second player that could drift out of step with the first.
+// Pressing it while that same set is running stops it, so the button is its own undo.
+// The set as the chase will actually hold it: ids of scenes that still exist, in order.
+// POST /api/chase drops dead ids, so every comparison with the chase must use this list,
+// never st.sceneIds — otherwise a set holding a deleted scene never reads as running.
+function setLiveIds(st, scenes) {
+  const have = new Set((scenes || []).map((x) => x.id));
+  return ((st && st.sceneIds) || []).filter((id) => have.has(id));
+}
+function setIsRunning(chase, st, scenes) {
+  const ids = setLiveIds(st, scenes);
+  return !!(chase && chase.enabled && ids.length
+    && chase.sceneIds.length === ids.length && chase.sceneIds.every((id, i) => id === ids[i]));
+}
+// What Play posts. sync:'clock' is explicit: a chase left in 'beat' sync ignores the Hold
+// slider, which would make the set play at a speed the screen does not show.
+function setPlayBody(st, scenes, holdMs, fadeMs) {
+  return { sceneIds: setLiveIds(st, scenes), holdMs, fadeMs, sync: 'clock', enabled: true };
+}
+
+$('#setPlay').addEventListener('click', () => {
+  const st = currentSet();
+  const ids = setLiveIds(st, S && S.scenes);
+  if (!st || !ids.length) return say('pick a set with some scenes in it first', true);
+  if (setIsRunning(S.chase, st, S.scenes)) {
+    post('api/chase', { enabled: false }).then(pullState);
+    say(`stopped "${st.name}"`);
+    return;
+  }
+  post('api/chase', setPlayBody(st, S.scenes, +$('#setHold').value, +$('#setFade').value)).then(pullState);
+  const gone = st.sceneIds.length - ids.length;
+  say(`playing "${st.name}" — ${ids.length} scenes${gone ? ` (${gone} deleted, skipped)` : ''}`);
+});
+
+const setTimingOut = () => {
+  $('#setHoldOut').textContent = (+$('#setHold').value / 1000).toFixed(2).replace(/0$/, '') + 's';
+  $('#setFadeOut').textContent = (+$('#setFade').value / 1000).toFixed(2).replace(/0$/, '') + 's';
+};
+for (const id of ['#setHold', '#setFade']) {
+  $(id).addEventListener('input', () => {
+    setTimingOut();
+    // Live, so the timing can be dialled in while the set is already running.
+    if (S && S.chase.enabled) post('api/chase', { holdMs: +$('#setHold').value, fadeMs: +$('#setFade').value });
+  });
+}
+setTimingOut();
+
+// ---- speed: one tempo, under a finger --------------------------------------
+// Deliberately writes the ONE bpm every effect and every LFO already reads, rather than
+// introducing a second clock. recallScene keeps the live bpm, so changing scenes never
+// changes the speed and this fader stays the room's tempo across the whole set.
+const clampBpm = (bpm) => Math.max(20, Math.min(300, Math.round(bpm)));
+// Half / double read the number on the fader, not the last poll: two quick taps on x2 then
+// compound (60 -> 120 -> 240) instead of posting the same value twice.
+const tempoStep = (shown, factor) => clampBpm((+shown || 120) * factor);
+// Trailing throttle: at most one POST per `ms`, always ending on the last value, so a drag
+// is a handful of requests and the final position is never lost.
+function makeTrailing(fn, ms, nowFn, timerFn) {
+  let last = -Infinity, timer = null, pending;
+  const fire = () => { timer = null; last = nowFn(); fn(pending); };
+  return (v) => {
+    pending = v;
+    if (timer) return;
+    const wait = last + ms - nowFn();
+    if (wait <= 0) fire(); else timer = timerFn(fire, wait);
+  };
+}
+const postTempo = makeTrailing((v) => post('api/fx', { bpm: v }), 80, Date.now, setTimeout);
+function setTempo(bpm) {
+  const v = clampBpm(bpm);
+  $('#tSpeed').value = v;
+  $('#tSpeedOut').textContent = v;
+  $('#tBpm').textContent = v;   // the header answers the finger at once, not on the next poll
+  postTempo(v);
+}
+$('#tSpeed').addEventListener('input', () => setTempo(+$('#tSpeed').value));
+$('#tHalf').addEventListener('click', () => setTempo(tempoStep($('#tSpeed').value, 0.5)));
+$('#tDouble').addEventListener('click', () => setTempo(tempoStep($('#tSpeed').value, 2)));
 $('#setNow').addEventListener('click', () => {
   spOpen = !spOpen;
   if (!spOpen) spEdit = false;
@@ -6046,11 +9962,11 @@ $('#tFxDepth').addEventListener('change', () => post('api/fx', { depth: +$('#tFx
 $('#tFxPads').addEventListener('click', (e) => {
   const b = e.target.closest('.fxpad');
   if (!b || !S) return;
-  const same = fxRunning() && S.fx.mode === b.dataset.fx;
-  post('api/fx', same ? { mode: 'none' } : { mode: b.dataset.fx }).then(pullState);
+  postRigFx(b.dataset.fx);
 });
 $('#tTap').addEventListener('click', () => $('#tapBtn').click());   // one tap-tempo brain
-$('#tFxOff').addEventListener('click', () => post('api/fx', { mode: 'none' }).then(pullState));
+// Off means off: every light's own effect goes too (see postRigFx).
+$('#tFxOff').addEventListener('click', () => post('api/fx', { mode: 'none', all: true }).then(pullState));
 
 $('#tMicBtn').addEventListener('click', async () => {
   if (mic.timer) stopMic(); else await startMic();
@@ -6099,6 +10015,20 @@ function buildTouchStrip() {
   if (document.activeElement !== $('#tFxDepth')) $('#tFxDepth').value = S.fx.depth;
   $('#tFxDepthOut').textContent = Math.round(S.fx.depth / 255 * 100) + '%';
   $('#tBpm').textContent = S.fx.bpm;
+  // The speed fader follows the tempo whoever set it — TAP, a MIDI knob, another browser —
+  // but never while it is the thing under the finger, or it fights the drag.
+  if (document.activeElement !== $('#tSpeed')) {
+    $('#tSpeed').value = S.fx.bpm;
+    $('#tSpeedOut').textContent = S.fx.bpm;
+  }
+  // Play doubles as Stop, so it has to say which it currently is.
+  const st = currentSet();
+  const running = setIsRunning(S.chase, st, S.scenes);
+  $('#setPlay').textContent = running ? '■ Stop' : '▶ Play';
+  $('#setPlay').classList.toggle('on', running);
+  if (document.activeElement !== $('#setHold')) $('#setHold').value = S.chase.holdMs;
+  if (document.activeElement !== $('#setFade')) $('#setFade').value = S.chase.fadeMs;
+  setTimingOut();
 
   // audio — mirrors buildAudio's guards: no config yet renders disabled, not broken
   const cfg = S.audioCfg;
@@ -6503,6 +10433,7 @@ function paintControlScenes() {
   $('#ctlNoScenes').hidden = !none;
 }
 function paintCues() {
+  midiPaintLights();
   paintControlScenes();
   paintTouchCues();
   const strip = $('#cueStrip');
@@ -6535,3 +10466,121 @@ $('#cueStop').addEventListener('click', () => cueAct('api/cues/stop', {}));
 $('#cueLoop').addEventListener('click', () => cueAct('api/cues/loop', { loop: !(CUES && CUES.loop) }));
 pullCues();
 setInterval(pullCues, 1000);
+
+/* =============== the desk's right-click menu: what each place offers =============== */
+// contextmenu.js is the component; this is the list for each place. Every item calls an action
+// the desk already has (a route, or the button of the scene popover) — nothing new on the server.
+
+// A scene row / tile: the same actions the scene popover has, one click away. The popover
+// itself still opens for the ones that need a key press or a typed value.
+function sceneMenu(el, e) {
+  const sc = S && S.scenes.find((x) => x.id === el.dataset.id);
+  if (!sc) return null;
+  const via = (btn) => () => { openBindPop(sc.name, e.clientX, e.clientY, sc.id); if (btn) $(btn).click(); };
+  const key = hotkeyOf(sc.name);
+  const mb = midiBindOf(sc.id);
+  const inChase = S.chase.sceneIds.includes(sc.id);
+  const items = [
+    { label: 'Recall', action: () => { activeScene = sc.id; recallScene(sc.id); } },
+    { sep: true },
+    { label: 'Bind key…', action: via('#miBind') },
+  ];
+  if (key) items.push({ label: 'Remove key', hint: hotkeyLabel(key), action: via('#bindRemove') });
+  if (cap('midi')) {
+    items.push({ label: 'Bind MIDI pad…', action: via('#miMidi') });
+    if (mb) items.push({ label: 'Remove MIDI pad', hint: String(mb.num), action: via('#miMidiRemove') });
+  }
+  items.push(
+    { sep: true },
+    { label: 'Rename…', action: via('#miRename') },
+    { label: 'Fade…', action: via('#miFade') },
+    { label: 'Overwrite with current look', action: via('#miRestage') },
+    { label: inChase ? 'Remove from chase' : 'Add to chase', action: via('#miChase') },
+    { sep: true },
+    { label: sceneSel.size > 1 && sceneSel.has(sc.id) ? `Delete ${sceneSel.size} scenes` : 'Delete scene', danger: true, action: via('#miDelete') },
+  );
+  return items;
+}
+window.deskMenu.register('.bankrow[data-id]', sceneMenu);
+window.deskMenu.register('#touchGrid .tbtn[data-id]', sceneMenu);
+
+// Trim copied from one light, pasted onto others (kept on the page, not on the desk).
+let trimClip = null;
+const setLimits = (ids, limits) => {
+  post('api/fixtures/limits', { ids, limits });
+  for (const f of S.fixtures) if (ids.includes(f.id)) Object.assign(f.limits, limits);
+};
+async function identifyIds(ids) {
+  const r = await post('api/fixtures/identify', { ids, seconds: 10 });
+  if (r && r.error) return say(r.error, true);
+  say(`${ids.length === 1 ? (fxById(ids[0]) || {}).name || 'it' : ids.length + ' lights'} flashing for ten seconds — go and look at the rig`);
+}
+function selectAll() { S.fixtures.forEach((f) => sel.add(f.id)); paintSelection(); }
+
+function fixtureMenu(f) {
+  const ids = [...sel];
+  const n = ids.length;
+  const sfx = n > 1 ? ` (${n})` : '';
+  const first = selectedFixtures()[0];
+  const lim = (first && first.limits) || {};
+  return [
+    { head: true, label: menuTarget() },
+    { label: 'Aim this light', action: () => window.deskAimPanel.focus(f.id) },
+    { label: 'Identify' + sfx, action: () => identifyIds(ids) },
+    { sep: true },
+    { label: 'Select line (universe ' + (f.universe + 1) + ')', action: () => { sel.clear(); S.fixtures.filter((x) => x.universe === f.universe).forEach((x) => sel.add(x.id)); paintSelection(); } },
+    { label: 'Select all', action: selectAll },
+    { label: 'Clear selection', action: () => { sel.clear(); paintSelection(); } },
+    { sep: true },
+    { label: 'Trim pan/tilt to 0' + sfx, action: guarded('Set pan/tilt trim to 0', 'Trim to 0', () => setLimits(ids, { panTrim: 0, tiltTrim: 0 })) },
+    { label: 'Invert pan' + sfx, hint: lim.invertPan ? 'on' : '', action: guarded('Toggle invert pan', 'Invert', () => setLimits(ids, { invertPan: !lim.invertPan })) },
+    { label: 'Invert tilt' + sfx, hint: lim.invertTilt ? 'on' : '', action: guarded('Toggle invert tilt', 'Invert', () => setLimits(ids, { invertTilt: !lim.invertTilt })) },
+    { label: 'Copy trims', action: () => { trimClip = { panTrim: lim.panTrim | 0, tiltTrim: lim.tiltTrim | 0 }; say(`trims copied: pan ${trimClip.panTrim}, tilt ${trimClip.tiltTrim}`); } },
+    { label: 'Paste trims' + sfx, disabled: !trimClip, action: guarded('Paste trims', 'Paste', () => { setLimits(ids, { ...trimClip }); say(`trims pasted onto ${n} light${n === 1 ? '' : 's'}`); }) },
+  ];
+}
+// the pointer's own light joins the selection if it was not in it (a right-click on a light of a
+// wider selection keeps the selection, so the menu acts on all of them)
+// Only a hand-made selection of 2+ (not the whole rig, which is the desk's default) is kept.
+function selectForMenu(id) {
+  const kept = sel.has(id) && sel.size >= 2 && sel.size < S.fixtures.length;
+  if (!kept) { sel.clear(); sel.add(id); paintSelection(); }
+}
+const menuTarget = () => sel.size === 1 ? ((fxById([...sel][0]) || {}).name || '1 light') : `${sel.size} lights`;
+// More than one light: ask first, naming the count (the desk's ask bar, never a blocking box).
+const guarded = (what, ok, fn) => () => {
+  const n = sel.size;
+  if (n < 2) return fn();
+  window.deskAsk.ask(`${what} on ${n} lights?`, ok).then((y) => { if (y) fn(); });
+};
+
+// Setup stage plan (the minimap): a light, or empty plan.
+window.deskMenu.register('.fx-node[data-id]', (el) => {
+  const f = S && fxById(el.dataset.id);
+  if (!f) return null;
+  selectForMenu(f.id);
+  return fixtureMenu(f);
+});
+window.deskMenu.register('.stage-inner', () => S && [
+  { label: 'Select all', action: selectAll },
+  { label: 'Clear selection', action: () => { sel.clear(); paintSelection(); } },
+]);
+
+// Patch grid on Setup: a patched cell. Readdress is the drag in the grid (the guarded route has
+// no typed form on the page), so it is not repeated here.
+window.deskMenu.register('.gc[data-id]', (el) => {
+  const f = S && fxById(el.dataset.id);
+  if (!f) return null;
+  selectForMenu(f.id);
+  const n = sel.size;
+  return [
+    { head: true, label: menuTarget() },
+    { label: 'Identify' + (n > 1 ? ` (${n})` : ''), action: () => identifyIds([...sel]) },
+    { label: 'Select', action: () => { sel.clear(); sel.add(f.id); paintSelection(); } },
+    { sep: true },
+    { label: 'Unpatch' + (n > 1 ? ` (${n})` : '') + '…', danger: true, action: unpatchSelection },
+  ];
+});
+
+// Setup's Aim panel (aimpanel.js) works on the desk's own state and routes.
+window.deskAimPanel.init({ S: () => S, sel: () => sel, fxById, post, say, paintSelection, pullState });

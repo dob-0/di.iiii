@@ -1,13 +1,23 @@
 'use strict';
 // Fixture library, DMX rendering, fades and chase playback.
 
-const { fxActive, fxOrder, fxLevel, beatGrid } = require('./fx');
+const { FX_MODES, fxActive, fxOrder, fxLevel, fxBounds, beatGrid } = require('./fx');
 const { lfoApply, isGenericChannels } = require('./lfo');
 const { layerValues, kindAllows } = require('./looks');
 const { headsFrame, headsPose } = require('./headMotion');
 const { motionFrame } = require('./lookMotion');
 const { recallHolds } = require('./holds');
 const { planStrip, claimedRanges, renderStrip } = require('./pixelstrip');
+
+// Ported from the studio desk (2026-09-24): scenes that run on by themselves, colour
+// effects, and stage objects. objcore.js lives in ui/ because the page draws objects with
+// the very same geometry the engine lights them with.
+const { CueRunner } = require('./cues');
+const { colorFxFrame, colorFxVal, sanitizeColorFx } = require('./colorfx');
+const { objectsFrame, objectsLevelAt, sanitizeObjects, restartOnce } = require('./ui/objcore');
+// Video pixel-mapping (from the studio desk): a light under the picture takes its colour.
+const { pixelVal } = require('./pixelmap');
+const { liveFrame } = require('./live');
 
 // Roles that step, never fade (snapMask).
 const STEP_ROLES = new Set(['color', 'gobo', 'prism', 'rotation', 'frost', 'strobe', 'control', 'aux1', 'aux2']);
@@ -170,13 +180,20 @@ function customProfiles() {
 }
 
 const {
-  ROLE_DEFAULTS, LIGHT_ROLES, LEVEL_ROLES, POSITION_ROLES, FINE_ROLES, roleKind, roleKinds,
+  ROLE_DEFAULTS, LIGHT_ROLES, LEVEL_ROLES, POSITION_ROLES, FINE_ROLES, roleKind, roleKinds, fineRoleIn,
 } = require('./roles');
+const { testMoveSteps } = require('./testmove');
 
 const DEFAULT_LIMITS = {
   dimMin: 0, dimMax: 255,
   panMin: 0, panMax: 255, tiltMin: 0, tiltMax: 255,
   invertPan: false, invertTilt: false, swapPT: false,
+  // Home trim, in DMX steps of the fixture's own pan/tilt channel (-255..255): one head that sits
+  // off from its identical neighbours is brought in line without touching any scene. Added after
+  // invert and the min/max mapping, then clamped to the limits, never wrapped. Where the channel
+  // has a fine partner (roles.js FINE_NAMES) the trim may be a fraction of a step, down to 0.01;
+  // the part under a whole step goes to the fine byte. Without one it is whole steps.
+  panTrim: 0, tiltTrim: 0,
 };
 
 let nextId = 1;
@@ -212,10 +229,37 @@ function makeFixture(f = {}) {
     // rigpatch.js); absent on every fixture patched by hand, so a show saved before it
     // existed reads back byte for byte.
     ...(typeof f.rigKey === 'string' && f.rigKey && f.rigKey.length <= 300 ? { rigKey: f.rigKey } : {}),
+    // A fixture's own effect, beating the rig-wide one for it alone (see render).
+    // A flash lease (api/fx flash:true) is live only: a saved or reloaded show never comes back strobing.
+    ...(f.fx && !f.fx.flash && FX_MODES.includes(f.fx.mode) ? { fx: { mode: f.fx.mode } } : {}),
   };
 }
 
 function clamp8(v) { return Math.max(0, Math.min(255, Math.round(v))); }
+// Where a profile keeps its dimmer's fine byte, under either name it goes by (see the level role in render), or -1.
+function dimmerFineIndex(channels) {
+  const a = channels.indexOf('dimmerFine');
+  return a >= 0 ? a : channels.indexOf('dimmer_fine');
+}
+
+// Group faders -> fixtureId -> { lvl 0..1, pan, tilt }. A fixture in two groups gets both: levels multiply, offsets
+// add. Null for none, so a desk without group faders renders exactly as before they existed.
+function subFrame(list) {
+  if (!Array.isArray(list) || !list.length) return null;
+  const m = new Map();
+  for (const s of list) {
+    if (!s || !Array.isArray(s.fixtureIds)) continue;
+    const lvl = Number.isFinite(s.level) ? Math.max(0, Math.min(255, s.level)) / 255 : 1;
+    const pan = Number.isFinite(s.pan) ? s.pan : 0;
+    const tilt = Number.isFinite(s.tilt) ? s.tilt : 0;
+    for (const id of s.fixtureIds) {
+      const cur = m.get(id) || { lvl: 1, pan: 0, tilt: 0 };
+      cur.lvl *= lvl; cur.pan += pan; cur.tilt += tilt;
+      m.set(id, cur);
+    }
+  }
+  return m.size ? m : null;
+}
 function mapRange(v, lo, hi) { return lo + (hi - lo) * (v / 255); }
 
 // ---- audio-reactive config --------------------------------------------------
@@ -248,12 +292,37 @@ class Engine {
     this.idle = new Map();      // universe -> ticks spent transmitting zeros with nothing patched
     this.fade = null;
     this.chase = { running: false, index: 0, nextAt: 0 };
+    this.cues = new CueRunner(this);   // follow times, ticked beside the chase
     // Audio envelope: attack-instant, release-decay. Lives on the engine, not the state,
     // because it is derived motion — nothing about it belongs in show.json.
     this.audioEnv = { level: 0, low: 0, mid: 0, high: 0, last: 0 };
     // The latest live frame of each pixel strip (id -> { data: r,g,b,w per pixel, at }).
     // Derived motion like the audio envelope: never saved, and stale after the strip's frameTtlMs.
     this.stripFrames = new Map();
+    // Who is told when a scene becomes active (onScene). Derived, never saved.
+    this.sceneListeners = new Set();
+    // Whose hand started the running chase ('page' | 'token' | null, see sceneOrigin in desk.js). Not saved: a chase
+    // that comes back from the show file on a restart was started by nobody in this process, so it has none.
+    this.chaseOrigin = null;
+  }
+
+  // SCENE EVENT (2026-10-31): recallScene below is the ONE place a scene becomes active — a click, a key, a MIDI note,
+  // a quantised recall that waited for its beat and every step of the chase all end here — so this is the one place to
+  // listen. `fn({ id, name, origin })` runs right after the scene is on; a listener that throws never breaks a recall.
+  // `origin` says whose hand the recall came from ('page' = di's own page, 'token' = a request with the local token,
+  // null = anyone else, or nobody who said); a listener that lets the scene move something guarded must read it.
+  // Returns the function that stops listening.
+  onScene(fn) {
+    if (typeof fn !== 'function') return () => {};
+    this.sceneListeners.add(fn);
+    return () => { this.sceneListeners.delete(fn); };
+  }
+
+  announceScene(scene, meta) {
+    const origin = meta && typeof meta.origin === 'string' && meta.origin ? meta.origin : null;
+    for (const fn of [...this.sceneListeners]) {
+      try { fn({ id: scene.id, name: scene.name, origin }); } catch (e) { /* a listener never breaks a recall */ }
+    }
   }
 
   setStripFrame(id, data, at = Date.now()) { this.stripFrames.set(id, { data, at }); }
@@ -286,16 +355,59 @@ class Engine {
     const out = new Map();
     for (const u of this.universes()) this.buffer(out, u);
     const master = state.blackout ? 0 : (state.master ?? 255) / 255;
+    // GROUP FADERS (submasters, 2026-11-27, Emily's XONE:K2): fixtureId -> { lvl, pan, tilt }, null when there are
+    // none. The level is one more multiplier at exactly the point the master is applied, so the scene, its LFOs
+    // and its effects keep running under a pulled fader and come back as written when it goes up. pan/tilt are
+    // offsets on the REST position (where head motion also sits), so a fan keeps its shape while the row moves.
+    const subs = subFrame(state.submasters);
+    // The K2 live layer (live.js): held on the engine, never in the show. Null when the controller is doing nothing.
+    const live = liveFrame(this.k2, state, now);
     // FX are one more multiplier on the fixture's level, applied at exactly the point the
     // master is applied — so a fixture with a real dimmer channel gets the effect on that
     // channel and nowhere else, instead of being scaled on its colours as well. Blackout
     // needs no special case: it has already made `master` zero, and zero wins.
-    const fxOn = fxActive(state.fx);
-    const order = fxOn ? fxOrder(state.fixtures) : null;
     // Profiles the effects are told to leave alone: their fixtures render at a flat 255
     // FX/audio multiplier. The master still applies — exclusion is from the EFFECTS, not
     // from the grand fader.
     const excluded = new Set(Array.isArray(state.fx && state.fx.exclude) ? state.fx.exclude : []);
+    // Per-fixture effects (studio desk, 2026-09-18: "when I choose only one, only that one").
+    // A fixture may carry its own `fx: {mode}`, which beats the rig-wide mode for it alone;
+    // {mode:'none'} holds it still while the rest run. Fixtures running the same mode are
+    // one group with its own lane order and its own stage bounds, so a chase given to three
+    // pars travels across those three instead of skipping lanes that belong to others.
+    // Tempo, depth and Follow stay rig-wide. With no fixture carrying its own mode this is
+    // exactly one group of every fixture — the rig-wide effect as it always was.
+    const globalOn = fxActive(state.fx);
+    // A FLASH effect (api/fx {flash:true}: the controller's software strobe hit) is a lease: `until` is its server-side expiry,
+    // renewed by the page's heartbeat. Past it the fixture is simply back on the rig (PR #1397 round 4, R3-I2): a closed tab,
+    // a reload or a pulled cable cannot leave a lamp strobing.
+    const flashOn = (f) => !!(f.fx && f.fx.flash && f.fx.mode === 'strobe' && Number(f.fx.until) > Date.now());
+    const ownFx = (f) => (f.fx && FX_MODES.includes(f.fx.mode) && (!f.fx.flash || flashOn(f)) ? f.fx.mode : null);
+    const anyOwn = state.fixtures.some(ownFx);
+    const effMode = (f) => ownFx(f) || (globalOn ? state.fx.mode : 'none');
+    const fxGroups = new Map();
+    if (globalOn || anyOwn) {
+      const lists = new Map();
+      for (const f of state.fixtures) {
+        const m = effMode(f);
+        if (m === 'none') continue;
+        // An excluded profile sits out the rig-wide effect, but one given its own effect
+        // was chosen by hand and runs it.
+        if (anyOwn && !ownFx(f) && excluded.has(f.profile)) continue;
+        if (!lists.has(m)) lists.set(m, []);
+        lists.get(m).push(f);
+      }
+      for (const [m, list] of lists) {
+        fxGroups.set(m, {
+          fx: { ...state.fx, mode: m, enabled: true, strobeLimit: !!(state.output && state.output.strobeLimit) },
+          order: fxOrder(list), n: list.length,
+          // Spatial sweeps run across the fixtures the effect actually moves, not the -1..2
+          // stage world: a compact rig otherwise lands in one chase lane and flashes in
+          // unison. fxBounds also finds the rig's columns/rows so Follow steps evenly.
+          bounds: fxBounds(list.filter((f) => ownFx(f) || !excluded.has(f.profile))),
+        });
+      }
+    }
     // LFO modulation is computed against the scene values and read through `val` below —
     // fixture.values itself is never written, so the saved look survives every oscillation.
     const lfoMap = lfoApply(state.lfos, state.fixtures, state.fx && state.fx.bpm, now,
@@ -315,6 +427,11 @@ class Engine {
     const motion = motionFrame(state, now, kindAllows);
     const audioOn = this.audioActive(state, now);
     if (audioOn) this.audioTick(state, now);
+    // Stage objects: one pose per object per frame, then a mask per light; colour effects:
+    // who they run on and their order along Follow. Each is null when off, and then
+    // nothing below changes at all.
+    const objFrame = objectsFrame(state.objects, state.fx && state.fx.bpm, now);
+    const cfxFrame = colorFxFrame(state, now, excluded, ownFx, (f) => PROFILES[f.profile] || PROFILES.rgb);
     // IDENTIFY — "which lamp in this room is fixture 7?". It beats the stack, the LFOs
     // and the FX, because the entire point is that it is unmistakable across a dark
     // room; it still rides the master and blackout, so the panic key still reaches it.
@@ -338,30 +455,73 @@ class Engine {
       // No FX and no audio ever scale an excluded profile, and never a generic-only one:
       // a laser's channels are mode switches, and scaling a mode switch changes the mode.
       const noScale = generic || excluded.has(f.profile);
+      const fxGroup = fxGroups.size ? fxGroups.get(effMode(f)) : null;
+      const noFx = generic || (excluded.has(f.profile) && !ownFx(f));
       const lv = lfoMap ? lfoMap.get(f.id) : null;
       const sv = stack ? stack.get(f.id) : null;
+      // The K2 live layer for this light (live.js), or null. `mk` is how much of the scene's movement is let through:
+      // 1 = as saved, 0 = standing still at the scene's own values.
+      const L = live ? live.get(f.id) : null;
+      const mk = L ? L.motion : 1;
       // What this fixture is being told, in order of who has the last word: the layer
       // stack, then an LFO, then the fixture's own stored value. The stack sits on top
       // because a layer IS the thing an operator raised a fader on.
-      const val = (role) => {
+      const flashing = flashOn(f);
+      const baseVal = (role) => {
+        // A flash is a hit of light, not a multiplier of what is there: a dark look has nothing to flash, so the hit
+        // drives the lamp's dimmer and light channels to full for the on-phase of the strobe below (R3-I3).
+        if (flashing && (role === 'dimmer' || roleKind(role) === 'emitter')) return 255;
         if (sv && sv[role] != null) return sv[role];
-        if (lv && lv[role] != null) return lv[role];
+        if (lv && lv[role] != null) {
+          if (mk >= 1) return lv[role];
+          const rest = f.values[role] ?? ROLE_DEFAULTS[role] ?? 0;
+          return rest + (lv[role] - rest) * mk;
+        }
         return f.values[role];
       };
+      // A light under the video takes its pixel colour, blended over the look by the video's
+      // mix (pixelmap.js), BEFORE master/blackout/limits/FX below — so those still reach it.
+      // Then a colour effect recolours whatever the stack, the LFOs, the stored look or the
+      // video left there. Order: look → video → colour FX → brightness FX / objects / audio →
+      // master, blackout.
+      const sceneVal = colorFxVal(cfxFrame, f, pixelVal(state, f, profile, excluded, now, baseVal));
+      // The K2 has the last word on the channels it names (a colour, a zoom, a flash), above colour FX and video,
+      // and the ring LEDs can take the beam's own colour. Every other channel is the scene's.
+      const val = !L ? sceneVal : function liveVal(role) {
+        if (L.values && L.values[role] != null) return L.values[role];
+        if (L.ringColour) { const m = /^ring([RGB])\d$/.exec(role); if (m) return liveVal(m[1].toLowerCase()); }
+        return sceneVal(role);
+      };
       const headPT = heads && heads.has(f.id) ? headsPose(heads.get(f.id), profile.channels, val) : null;
+      // A test move (testmove.js): a short swing of one desk-side axis, live only, like the flash.
+      // Fine bytes of 16-bit pan/tilt are written after the channel loop, over the pass-through.
+      let fineWrites = null;
       const flash = ident(f.id);
       const level = flash != null ? flash * 255 : (f.on === false ? 0 : (val('dimmer') ?? 255));
       const dim = mapRange(level, lim.dimMin, lim.dimMax) / 255;
-      let lvl = master;
+      const sub = subs ? subs.get(f.id) : null;
+      let lvl = sub ? master * sub.lvl : master;
+      // Every moving multiplier below is let through by `mk` (K2 motion depth): 1 - mk * (1 - m).
+      const soften = (m) => (mk >= 1 ? m : 1 - mk * (1 - m));
+      if (L && L.solo) {
+        // The K2 owns this light (a held flash, the strobe): the master and blackout still reach it; the group fader,
+        // the effects and the scene's motion do not.
+        lvl = master * L.gate;
+      } else {
       // The look's own motion first (lookMotion.js), then the desk's global FX on top, as before; a generic-channel or an
       // excluded profile sits out both. Two STROBES never stack on one lamp: a look that strobes is the one flashing
       // source for its lamps and the global strobe sits out for them, so no lamp flashes faster than fx.js's cap.
       const lm = motion && !noScale ? motion.get(f.id) : null;
-      if (lm) lvl *= lm.level / 255;
-      if (fxOn && !noScale && !(lm && lm.strobe && state.fx.mode === 'strobe')) {
-        lvl *= fxLevel(state.fx, f, order.get(f.id) ?? 0, state.fixtures.length, now) / 255;
+      if (lm) lvl *= soften(lm.level / 255);
+      if (fxGroup && !noFx && !(lm && lm.strobe && fxGroup.fx.mode === 'strobe')) {
+        lvl *= soften(fxLevel(flashing ? { ...fxGroup.fx, depth: 255 } : fxGroup.fx, f, fxGroup.order.get(f.id) ?? 0, fxGroup.n, now, fxGroup.bounds) / 255);
       }
-      if (audioOn && !noScale) lvl *= this.audioMult(state, f, profile, now) / 255;
+      if (audioOn && !noScale) lvl *= soften(this.audioMult(state, f, profile, now) / 255);
+      // Objects mask the look like an effect does, with the same exemptions, plus a light
+      // held still with its own effect 'none'. Identify beats them, as it beats everything.
+      if (objFrame && !noScale && ownFx(f) !== 'none' && flash == null) lvl *= soften(objectsLevelAt(objFrame, +f.x || 0, +f.y || 0) / 255);
+      if (L) lvl *= L.gate;
+      }
 
       profile.channels.forEach((role, i) => {
         const ch = f.address - 1 + i;
@@ -374,12 +534,74 @@ class Engine {
         const kind = roleKind(role);
         if (kind === 'level') {
           v = dim * 255 * lvl;
+          // A 16-bit dimmer: its fine byte is part of the SAME level, so coarse + fine/256 is scaled as ONE number by the
+          // master, blackout, group faders, effects and the K2 gate. Profiles name that byte two ways — `dimmerFine` (the
+          // role list) and `dimmer_fine` (older patches) — real shows use each; both are
+          // handled here; passed through, a blackout left coarse 0 + fine N, a faint glow (owner N7671: 119 channels lit).
+          // Written after the loop (fineWrites), over whatever the fine channel's own pass writes.
+          const dfi = role === 'dimmer' ? dimmerFineIndex(profile.channels) : -1;
+          if (dfi >= 0 && f.address - 1 + dfi <= 511) {
+            // A dark coarse (a look at dimmer 0, a lamp switched off) keeps its fine byte dark too, as #1422 had it:
+            // a stored fine byte under a 0 dimmer is a glow, not a level (review r1 MUST 1).
+            const fineIn = flash != null || level < 0.5 ? 0 : clamp8(+(val(profile.channels[dfi]) ?? 0) || 0);
+            const exact = Math.max(0, Math.min(255 + 255 / 256, (dim * 255 + (fineIn / 256) * (lim.dimMax - lim.dimMin) / 255) * lvl));
+            v = Math.floor(exact);
+            (fineWrites || (fineWrites = [])).push([f.address - 1 + dfi, Math.min(255, Math.floor((exact - v) * 256))]);
+          }
         } else if (kind === 'position') {
+          // The old engine's value FIRST, exactly (pre-fine-trim): Swap -> desk value -> Invert -> the
+          // min/max mapping -> a WHOLE trim (truncated toward 0) clamped to the limits. A show that
+          // uses only whole trims gets these bytes and nothing else, on any head. Only what the old
+          // engine could not carry (a fraction of a trim, a test swing) is added after, below.
+          // On a 16-bit head the fine byte travels with its coarse (lead's call 2026-11-27, once #1381 made
+          // head-motion looks write fine bytes): Swap takes the source axis's fine value along, and Invert
+          // mirrors coarse + fine as ONE position, 255 - (coarse + fine/256), around the same middle as the
+          // 8-bit mirror. A fine value of 0 (a look that writes none) gives exactly the old bytes.
           const src = lim.swapPT ? (role === 'pan' ? 'tilt' : 'pan') : role;
           let raw = (headPT && headPT[src] != null) ? headPT[src] : (val(src) ?? 128);
+          // A group fader's offset is in the desk's own pan/tilt, before invert, like every value the desk shows.
+          const off = sub ? (src === 'pan' ? sub.pan : src === 'tilt' ? sub.tilt : 0) : 0;
+          if (off) raw = Math.max(0, Math.min(255, raw + off));
           const inv = role === 'pan' ? lim.invertPan : lim.invertTilt;
-          if (inv) raw = 255 - raw;
-          v = role === 'pan' ? mapRange(raw, lim.panMin, lim.panMax) : mapRange(raw, lim.tiltMin, lim.tiltMax);
+          const fineRole = fineRoleIn(profile.channels, role);
+          const fineCh = fineRole ? f.address - 1 + profile.channels.indexOf(fineRole) : -1;
+          const has16 = fineCh >= 0 && fineCh <= 511;
+          const fineSrc = has16 ? fineRoleIn(profile.channels, src) : null;
+          let fine = fineSrc ? clamp8(+((headPT && headPT[fineSrc] != null) ? headPT[fineSrc] : (val(fineSrc) ?? ROLE_DEFAULTS[fineSrc] ?? 0)) || 0) : 0;
+          if (inv) {
+            raw = 255 - raw;
+            if (fine) {
+              if (raw - fine / 256 <= 0) { raw = 0; fine = 0; } else { raw = Math.max(0, raw - 1); fine = 256 - fine; }
+            }
+          }
+          const lo = role === 'pan' ? lim.panMin : lim.tiltMin, hi = role === 'pan' ? lim.panMax : lim.tiltMax;
+          v = mapRange(raw, lo, hi);
+          const trimIn = role === 'pan' ? lim.panTrim : lim.tiltTrim;
+          const whole = trimIn | 0;
+          if (whole) v = Math.max(Math.min(lo, hi), Math.min(Math.max(lo, hi), v + whole));
+          let extra = (+trimIn || 0) - whole;
+          const steps = testMoveSteps(state.testMove && state.testMove[f.id], now, src);
+          if (steps) extra += steps * (inv ? -1 : 1) * (hi - lo) / 255;
+          if (extra && Number.isFinite(extra) && Number.isFinite(+v)) {
+            const loN = Math.max(0, Math.min(255, +lo || 0)), hiN = Math.max(0, Math.min(255, +hi || 0));
+            if (has16) {
+              // 16-bit: the fraction goes to the fine byte, on top of the old coarse and the fine value
+              // that travels with it (the pass-through, or the swapped / mirrored one above).
+              const base = clamp8(v) * 256 + fine;
+              // The ends are the OLD end bytes (end coarse + that fine), so past a range end the
+              // fraction can never step back while the trim grows (255/0 stays 255/0, not 255/253 then 255/0).
+              const p = Math.max(Math.min(loN, hiN) * 256 + fine, Math.min(Math.max(loN, hiN) * 256 + fine, base + Math.round(extra * 256)));
+              v = p >> 8;
+              (fineWrites || (fineWrites = [])).push([fineCh, p & 255]);
+            } else {
+              // 8-bit: whole steps only, so the fraction is rounded by the final clamp8.
+              v = Math.max(Math.min(loN, hiN), Math.min(Math.max(loN, hiN), v + extra));
+            }
+          } else if (has16 && (inv || lim.swapPT)) {
+            // No fraction, no swing: the fine channel gets the fine value that travels with this coarse,
+            // over its own pass-through (the same byte when the look writes no fine value).
+            (fineWrites || (fineWrites = [])).push([fineCh, fine]);
+          }
         } else if (kind === 'emitter') {
           // Master and FX ride the dimmer channel when the fixture has one, so neither may
           // be applied to the colour channels as well — that would scale the lamp twice.
@@ -387,13 +609,22 @@ class Engine {
           // flash its dimmer against a colour that emits almost nothing, which is not a
           // lamp you can find. UV and lime stay out of it — they are not white light.
           const held = (role === 'uv' || role === 'lime') ? 0 : 255;
-          const base = flash != null ? held * flash : (val(role) ?? ROLE_DEFAULTS[role] ?? 0);
+          let base = flash != null ? held * flash : (val(role) ?? ROLE_DEFAULTS[role] ?? 0);
+          // K2 "colour -> white": the colour channels move toward full, so the colour washes out to white.
+          if (L && L.white > 0 && flash == null && (role === 'r' || role === 'g' || role === 'b' || role === 'w')) base += (255 - base) * L.white;
           v = base * (hasDimmerCh ? 1 : lvl * dim);
+        } else if (kind === 'fine' && role.endsWith('Fine') && roleKind(role.slice(0, -4)) === 'level') {
+          // The fine byte of a dimmer (the Cameos' dimmerFine) goes dark with its lamp. Passed through, a stored 255
+          // left the beams glowing at 255/65535 through blackout, a K2 mute and the dark half of every strobe.
+          const base = role.slice(0, -4);
+          const coarse = base === 'dimmer' ? dim * 255 * lvl : (flash != null ? 255 : (val(base) ?? 255)) * dim * lvl;
+          v = coarse < 0.5 ? 0 : (val(role) ?? 0);
         } else {
           v = (headPT && headPT[role] != null) ? headPT[role] : (val(role) ?? ROLE_DEFAULTS[role] ?? 0);   // control and fine pass through
         }
         buf[ch] = clamp8(v);
       });
+      if (fineWrites) for (const [ch, b] of fineWrites) buf[ch] = b;
     }
 
     // PIXEL STRIPS (pixelstrip.js): each one writes its own universes, scaled by the master and
@@ -528,7 +759,11 @@ class Engine {
   cancelFade() { this.fade = null; }
 
   tick() {
+    // An expired flash lease lets go for good (R3-I2): the saved show never keeps a strobe nobody is holding.
+    const nowMs = Date.now();
+    for (const f of this.state.fixtures) if (f.fx && f.fx.flash && !(Number(f.fx.until) > nowMs)) delete f.fx;
     this.tickChase();
+    this.cues.tick();   // a running follow sequence steps on here (cues.js)
     const target = this.render();
     // A universe that has lost its last fixture has to keep transmitting zeros. Dropping it
     // from the output would leave the node holding its last frame — those lamps stay lit and
@@ -634,27 +869,45 @@ class Engine {
       id: `sc${Date.now().toString(36)}${(nextSceneId++).toString(36)}`,
       name: name || `Scene ${this.state.scenes.length + 1}`,
       fadeMs: 1000,
-      fixtures: this.state.fixtures.map((f) => ({ id: f.id, on: f.on, values: { ...f.values } })),
+      fixtures: this.state.fixtures.map((f) => ({ id: f.id, on: f.on, values: { ...f.values },
+        ...(f.fx && !f.fx.flash ? { fx: { mode: f.fx.mode } } : {}) })),
       raw: { ...this.state.raw },
       // Deep enough copies that editing the live fx/LFOs later can never reach back into
       // a scene that was captured before the edit.
       fx: { ...this.state.fx, exclude: [...((this.state.fx && this.state.fx.exclude) || [])] },
-      lfos: JSON.parse(JSON.stringify(this.state.lfos || [])),
+      // LFOs only when one is actually running. A scene saved with every LFO off used to
+      // store that list anyway, and recall REPLACES the live list — so pressing any such
+      // scene deleted an LFO added later (studio desk, 2026-09-19: a red LFO vanished on
+      // every scene press and every chase step). Without the field, recall leaves the
+      // running LFOs alone, which is what a look that never had motion should do.
+      ...((this.state.lfos || []).some((l) => l && l.enabled)
+        ? { lfos: JSON.parse(JSON.stringify(this.state.lfos)) } : {}),
       // The audio-reactive setup is part of the look too. Guarded rather than spread
       // unconditionally: a bare state with no audioCfg must not stamp `{}` on the scene,
       // because recall treats any audioCfg object as "replace the live setup".
       audioCfg: this.state.audioCfg ? { ...this.state.audioCfg } : undefined,
+      // Stage objects only when there are some (the LFO rule: a scene saved with none must
+      // not wipe objects placed after it); the colour effect is part of the look.
+      ...((this.state.objects || []).length ? { objects: JSON.parse(JSON.stringify(this.state.objects)) } : {}),
+      ...(this.state.colorFx ? { colorFx: { ...this.state.colorFx } } : {}),
     };
   }
 
   // `owner` is the hand recalling it (holds.js): the scene's holds replace that hand's own
   // and nobody else's. The chase and the interface recall as "owner".
-  recallScene(scene, fadeMs, owner) {
+  // `meta.origin` rides along to the scene event (onScene): whose hand this recall is.
+  recallScene(scene, fadeMs, owner, meta) {
     if (!scene) return false;
     this.startFade(fadeMs != null ? fadeMs : scene.fadeMs);
     for (const sf of scene.fixtures) {
       const f = this.state.fixtures.find((x) => x.id === sf.id);
-      if (f) { f.on = sf.on !== false; Object.assign(f.values, sf.values); }
+      if (f) {
+        f.on = sf.on !== false; Object.assign(f.values, sf.values);
+        // Per-fixture effects ride with the look; a scene that knows the fx and gives this
+        // fixture none hands it back to the rig-wide effect.
+        if (sf.fx && FX_MODES.includes(sf.fx.mode)) f.fx = { mode: sf.fx.mode };
+        else if (scene.fx) delete f.fx;
+      }
     }
     recallHolds(this.state, scene.raw, owner);
     // A scene that knows its FX brings it along; an old scene without one leaves the
@@ -680,7 +933,12 @@ class Engine {
     // route applies, so a hand-edited show.json cannot recall an invalid config; a scene
     // without one leaves the current setting alone.
     if (scene.audioCfg) this.state.audioCfg = sanitizeAudioCfg(scene.audioCfg);
+    // Objects: a scene that carries them replaces the list; one without leaves them running.
+    // A run-once object in the scene starts from the top on the recall (objcore.js restartOnce).
+    if (Array.isArray(scene.objects)) this.state.objects = restartOnce(sanitizeObjects(scene.objects) || [], Date.now());
+    if (scene.colorFx) this.state.colorFx = sanitizeColorFx(this.state.colorFx, scene.colorFx);
     this.state.activeScene = scene.id;
+    this.announceScene(scene, meta);
     return true;
   }
 
@@ -692,7 +950,8 @@ class Engine {
     if (now < this.chase.nextAt) return;
     this.chase.index = (this.chase.index + 1) % c.sceneIds.length;
     const scene = this.state.scenes.find((s) => s.id === c.sceneIds[this.chase.index]);
-    if (scene) this.recallScene(scene, c.fadeMs);
+    // A chase step is a sequence a request started: it carries that request's origin, never one of its own.
+    if (scene) this.recallScene(scene, c.fadeMs, undefined, { origin: this.chaseOrigin });
     // On the music, or on a wall clock. `sync: 'beat'` steps every `c.beats` beats of the
     // desk's tempo grid and lands on the grid rather than a hold time after the last step,
     // so a chase cannot drift out of the track over a five-minute record the way a
