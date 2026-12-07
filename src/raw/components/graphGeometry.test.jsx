@@ -238,7 +238,9 @@ describe('semantic zoom by on-screen size', () => {
         const wide = render(<RawGraphSurface nodes={[list]} edges={[]} initialZoom={0.45} />)
         expect(wide.container.querySelector('.raw-graph-node-card.is-lod-header')).toBeTruthy()
         const rows = [...wide.container.querySelectorAll('.raw-graph-node-content.is-summary .raw-graph-node-content-line.is-row')]
-        expect(rows.map((row) => row.textContent)).toEqual(['ice', 'limes'])
+        // a 200-wide card at 0.45: its box holds the heading and one row; the other is "+1"
+        expect(rows.map((row) => row.querySelector('.raw-graph-node-content-text').textContent)).toEqual(['ice'])
+        expect(rows[0].querySelector('.raw-graph-node-content-count').textContent).toBe('+1')
         expect(parseFloat(rows[0].style.fontSize) * 0.45).toBeCloseTo(11, 0)
         wide.unmount()
         const narrow = render(<RawGraphSurface nodes={[list]} edges={[]} initialZoom={0.3} />)
