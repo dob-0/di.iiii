@@ -120,9 +120,9 @@ export const cardContentLayout = (node) => {
 // times larger in graph units so they stay LEGIBLE_SCREEN_PX on screen — as
 // many as the card's box holds (owner 2026-12-07 N8725: zoomed out, the cards
 // showed only their counts and no text). A group heading carries its row
-// count. The rows come first: when the box is short the headings go before
-// any row does, and what did not fit is counted on the last line ("+ N"),
-// never on a line of its own, so a card with text always shows text.
+// count. The rows come first: a box with room for no row under its first
+// heading drops the headings; what did not fit is counted on the last line
+// ("+N"), never on a line of its own, so a card with text always shows text.
 // `content` is { lines, more } — getNodeCardLines(node, { unlimited: true });
 // `room` is cardHeight − cardMinHeight. A scale below 1 is read as 1.
 // The list's inset (raw.css .raw-graph-node-content: 3px padding + 1px border).
@@ -151,8 +151,7 @@ export const summaryPreviewLayout = (content, scale = 1, room = 0) => {
             out.push(item)
             used += item.height
         }
-        // never end on a heading whose rows did not fit
-        while (out.length && out[out.length - 1].kind === 'group') out.pop()
+        // a heading may end the list: it says its count, and "+N" rides on it
         return out
     }
     let lines = pack(withHeadings)

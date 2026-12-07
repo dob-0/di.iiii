@@ -190,7 +190,11 @@ describe('semantic zoom by on-screen size', () => {
         expect(shown).toBeGreaterThan(0)
         expect(shown + preview.more).toBe(5)
         expect(preview.lines[preview.lines.length - 1].more).toBe(preview.more)
-        expect(preview.lines[preview.lines.length - 1].kind).not.toBe('group')
+        // review R2-1: a heading that fits ends the list with its own count, not the row above's
+        const profiles = [{ kind: 'group', text: 'Mine' }, { kind: 'row', text: 'stays' }, { kind: 'group', text: 'Yours' }, { kind: 'row', text: '…' }]
+        const cut = summaryPreviewLayout({ lines: profiles, more: 0 }, 1, 3 * 18 + 4 - 8)
+        expect(cut.lines.map((line) => line.text)).toEqual(['Mine · 1', 'stays', 'Yours · 1'])
+        expect(cut.lines[2].more).toBe(1)
         expect(summaryPreviewLayout({ lines, more: 0 }, 0.5, roomFor(lines)).scale).toBe(1)
         expect(summaryPreviewLayout(null, 1)).toBeNull()
     })
