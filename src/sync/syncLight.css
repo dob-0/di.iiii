@@ -253,3 +253,10 @@
 .slight--mark .slight-text--long,
 .slight--mark .slight-text--short { display: none; }
 .slight--mark .slight-text--mark { display: inline; }
+
+/* At the short form the light holds its width (round 7h of #1430, run2: the
+   short form was cut on the 1280 px laptop while the destinations row kept
+   "Studio"): the bar squeezes the destinations row instead, which moves links
+   behind More; the lamp alone (slight--mark) only when that row is at its floor. */
+.sbar-sync:has(.slight--compact),
+.slight--compact { flex-shrink: 0; }
