@@ -481,7 +481,10 @@ if (cdpRefusal) {
                 webPreferences: {
                     contextIsolation: true,
                     sandbox: true,
-                    nodeIntegration: false
+                    nodeIntegration: false,
+                    // a page's frames tell the app of a person's click
+                    preload: path.join(__dirname, 'pageInput.js'),
+                    nodeIntegrationInSubFrames: true
                 }
             })
             mainWindow.once('ready-to-show', () => mainWindow.show())

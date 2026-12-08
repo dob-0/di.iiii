@@ -129,6 +129,19 @@ const gated = () => {
     return { external, logs, clock, click, open }
 }
 
+test('external open: a press inside a frame of the page counts as one', () => {
+    const external = []
+    const contents = fakeContents()
+    const ipc = {}
+    contents.ipc = { on: (name, fn) => { ipc[name] = fn } }
+    h.attachNavigationGuards(contents, { allowed, openExternal: (u) => external.push(u), now: () => 10000, log: () => {} })
+    contents.listeners.open({ url: 'https://example.org/script' })
+    ipc['di-page-input']()
+    contents.listeners.open({ url: 'https://example.org/click' })
+    contents.listeners.open({ url: 'https://example.org/again' })
+    assert.deepEqual(external, ['https://example.org/click'])
+})
+
 test('external open: 3 scripted window.open calls with no input open 0 and log the host once', () => {
     const g = gated()
     for (let i = 0; i < 3; i++) assert.equal(g.open(), 'deny')
