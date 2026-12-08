@@ -104,9 +104,10 @@ const shareRoute = ({ plain = false, from = null } = {}) => {
 const INPUT_WINDOW_MS = 2000
 const GESTURE_INPUTS = new Set(['mouseDown', 'mouseUp', 'rawKeyDown', 'keyDown', 'char', 'touchStart', 'touchEnd'])
 
-// The input counts from any frame of the window: Electron's `input-event` hands
-// over only a type and modifiers (InputEvent structure: no frame), and the
-// window-open details name no frame either, so frames cannot be told apart.
+// The input counts from any frame of the window: the window-open details name
+// no frame, so frames cannot be told apart. The main frame's input comes as
+// Electron's `input-event`; a frame in a process of its own (every code page)
+// is not in it and sends `di-page-input` (pageInput.js).
 const createExternalGate = ({ openExternal, now = Date.now, log = (line) => process.stderr.write(`${line}\n`) }) => {
     let lastInput = -Infinity
     const opened = []
@@ -193,6 +194,8 @@ const attachNavigationGuards = (webContents, { allowed, openExternal, now, log, 
         if (child && child.webContents && typeof child.webContents.on === 'function') child.webContents.on('before-input-event', closeKeyFor(child))
     })
     webContents.on('input-event', (event, input) => gate.noteInput(input))
+    // `input-event` is the main frame only; the frames inside say it themselves (pageInput.js)
+    if (webContents.ipc) webContents.ipc.on('di-page-input', () => gate.noteInput({ type: 'mouseDown' }))
     const guard = (details) => {
         if (!details.isMainFrame) return
         if (isAllowedUrl(details.url, allowed)) return
