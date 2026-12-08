@@ -22,6 +22,7 @@
 const { createTabs, addressFromInput, keyAction, showAllows } = require('./tabs')
 const { isAllowedUrl, canOpenExternal } = require('./policy')
 const { createCrashRetry, CRASH_DELAYS_MS } = require('./crashRetry')
+const path = require('node:path')
 const { stepZoom, zoomLabel } = require('./zoom')
 const { QUIT_AGAIN_MS } = require('./quitGuard')
 const { ESC_TAP_LEAVES_FULL_SCREEN, ESC_HOLD_MS, createEscTracker, escLeavesFullScreen, toolbarEscLeavesFullScreen } = require('./escRule')
@@ -31,6 +32,8 @@ const HINT_MS = 2500
 // the second layout after a size change (see relayout)
 const RELAYOUT_MS = 150
 const PAGE_PREFERENCES = Object.freeze({ contextIsolation: true, sandbox: true, nodeIntegration: false })
+// A page's frames tell the app of a person's click (pageInput.js). The toolbar keeps its own preload.
+const pagePreferences = () => ({ ...PAGE_PREFERENCES, preload: path.join(__dirname, 'pageInput.js'), nodeIntegrationInSubFrames: true })
 // The world the app reads a copy's page tag in: not the page's own scripts' world.
 const READ_WORLD = 1001
 const READ_MODE = "(() => { const chip = document.querySelector('.tree-chip[data-mode]'); return chip ? String(chip.dataset.mode) : '' })()"
@@ -430,7 +433,7 @@ const createDiWindow = ({
     }
 
     const openTab = (url, { activate = true, title = '', load = true } = {}) => {
-        const view = new WebContentsView({ webPreferences: { ...PAGE_PREFERENCES } })
+        const view = new WebContentsView({ webPreferences: pagePreferences() })
         view.setBackgroundColor('#000000')
         const id = model.open(url, { activate })
         if (title) model.titled(id, title)

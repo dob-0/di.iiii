@@ -67,6 +67,7 @@ test('app on a fixture page and on an unreachable address', async (t) => {
 <style>body{background:#000;color:#fff;font:18px system-ui;padding:32px}a{color:#4df9ff}iframe{width:60%;height:120px;border:1px solid #4df9ff}</style>
 <h1>fixture page</h1><p>An allowed address. Links to other addresses leave the window.</p>
 <p><a id="ext" target="_blank" href="http://localhost:${port}/ext">a link that opens a new window</a></p>
+<iframe id="code" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcdoc="<a id=in target=_blank rel=noopener href='http://localhost:${port}/inside'>a link inside a code page</a>"></iframe>
 <iframe id="f" src="http://localhost:${port}/frame" allow="midi; camera"></iframe>
 <p><button id="popup" onclick="window.open('http://localhost:${port}/popup')">window.open on click</button>
 <button id="go" onclick="location.href='http://localhost:${port}/nav'">navigate on click</button></p>
@@ -135,10 +136,19 @@ test('app on a fixture page and on an unreachable address', async (t) => {
             assert.deepEqual(readLog(externalLog), [`http://localhost:${port}/ext`], 'three scripted window.open calls with no input opened 0')
             await page.click('#popup')
             assert.ok(await waitFor(() => readLog(externalLog).includes(`http://localhost:${port}/popup`)), 'a click then one window.open opened 1')
+            // A code page is a sandboxed iframe in its own process: a click on its link counts; a script's window.open does not, not even after a made-up press.
+            const code = await waitFor(() => page.frames().find((f) => f.url() === 'about:srcdoc'))
+            assert.ok(code, 'the code page loaded')
+            await page.waitForTimeout(2500)
+            await code.evaluate((p) => { document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return new Promise((done) => setTimeout(() => { window.open(`http://localhost:${p}/inside-script`); done() }, 300)) }, port)
+            await page.waitForTimeout(500)
+            assert.equal(readLog(externalLog).some((u) => u.endsWith('/inside-script')), false, 'a made-up press inside a code page opened 0')
+            await code.click('#in')
+            assert.ok(await waitFor(() => readLog(externalLog).includes(`http://localhost:${port}/inside`)), 'a link clicked inside a code page reached the stub')
             await page.waitForTimeout(1200)
             await page.click('#go', { noWaitAfter: true })
             assert.ok(await waitFor(() => readLog(externalLog).includes(`http://localhost:${port}/nav`)), 'navigation away after a click reached the stub')
-            assert.equal(readLog(externalLog).length, 3, 'exactly the three opens a person made')
+            assert.equal(readLog(externalLog).length, 4, 'exactly the four opens a person made')
             assert.equal(page.url(), allowedUrl, 'the window stayed on the allowed address')
             assert.equal(tabPages(app).length, 1, 'no extra window or tab opened')
             assert.equal(await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().length), 1, 'one window')
