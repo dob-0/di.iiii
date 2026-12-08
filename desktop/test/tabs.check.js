@@ -221,6 +221,9 @@ test('toolbar page: token colours only, no remote fetch, page text drawn as text
 test('di window: pages keep the sandbox flags; the toolbar takes actions only from its own page', () => {
     assert.deepEqual({ ...PAGE_PREFERENCES }, { contextIsolation: true, sandbox: true, nodeIntegration: false })
     const src = fs.readFileSync(path.join(__dirname, '../src/diWindow.js'), 'utf8')
+    assert.ok(src.includes('({ ...PAGE_PREFERENCES, preload: path.join(__dirname, \'pageInput.js\'), nodeIntegrationInSubFrames: true })'))
+    const preload = fs.readFileSync(path.join(__dirname, '../src/pageInput.js'), 'utf8')
+    assert.equal(/contextBridge|ipcRenderer\.(on|invoke)/.test(preload), false)
     assert.ok(src.includes('event.sender !== toolbar.webContents'))
     assert.equal(/webSecurity|allowRunningInsecureContent|nodeIntegration: true|sandbox: false|contextIsolation: false/.test(src), false)
 })

@@ -12,7 +12,7 @@
 const { ipcRenderer } = require('electron')
 
 if (!process.isMainFrame) {
-    for (const type of ['mousedown', 'keydown', 'touchstart']) {
+    for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'keydown', 'touchstart', 'touchend']) {
         window.addEventListener(type, (event) => { if (event.isTrusted) ipcRenderer.send('di-page-input') }, { capture: true, passive: true })
     }
 }

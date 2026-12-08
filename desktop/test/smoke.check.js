@@ -136,12 +136,13 @@ test('app on a fixture page and on an unreachable address', async (t) => {
             assert.deepEqual(readLog(externalLog), [`http://localhost:${port}/ext`], 'three scripted window.open calls with no input opened 0')
             await page.click('#popup')
             assert.ok(await waitFor(() => readLog(externalLog).includes(`http://localhost:${port}/popup`)), 'a click then one window.open opened 1')
-            // A code page is a sandboxed iframe in its own process: a click on its link counts, a script's window.open does not.
+            // A code page is a sandboxed iframe in its own process: a click on its link counts; a script's window.open does not, not even after a made-up press.
             const code = await waitFor(() => page.frames().find((f) => f.url() === 'about:srcdoc'))
             assert.ok(code, 'the code page loaded')
             await page.waitForTimeout(2500)
-            await code.evaluate((p) => { window.open(`http://localhost:${p}/inside-script`) }, port)
+            await code.evaluate((p) => { document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return new Promise((done) => setTimeout(() => { window.open(`http://localhost:${p}/inside-script`); done() }, 300)) }, port)
             await page.waitForTimeout(500)
+            assert.equal(readLog(externalLog).some((u) => u.endsWith('/inside-script')), false, 'a made-up press inside a code page opened 0')
             await code.click('#in')
             assert.ok(await waitFor(() => readLog(externalLog).includes(`http://localhost:${port}/inside`)), 'a link clicked inside a code page reached the stub')
             await page.waitForTimeout(1200)
