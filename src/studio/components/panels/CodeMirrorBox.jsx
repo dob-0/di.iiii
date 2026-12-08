@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import { EditorState } from '@codemirror/state'
 import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection } from '@codemirror/view'
-import { defaultKeymap, history, historyKeymap, indentWithTab, temporarilySetTabFocusMode } from '@codemirror/commands'
+import { defaultKeymap, history, historyKeymap, indentWithTab, redo, temporarilySetTabFocusMode, undo } from '@codemirror/commands'
 import { syntaxHighlighting, HighlightStyle, bracketMatching, indentOnInput } from '@codemirror/language'
 import { tags as t } from '@lezer/highlight'
 import { searchKeymap, highlightSelectionMatches } from '@codemirror/search'
@@ -37,7 +37,7 @@ function languageFor(name = '') {
 // CodeMirror 6 (MIT) as the code window's editor: line numbers, colours, find (Ctrl/Cmd-F),
 // Tab indents, Esc then Tab leaves it (WCAG 2.1.1). The handle it gives FilesPanel looks like
 // a textarea (value, selectionStart/End, setSelectionRange, focus) so "insert at the cursor" is unchanged.
-export default forwardRef(function CodeMirrorBox({ value, onCommit, fileName, label }, ref) {
+export default forwardRef(function CodeMirrorBox({ value, onCommit, fileName, label, wrap = false }, ref) {
     const hostRef = useRef(null)
     const viewRef = useRef(null)
     const { flush, change } = useCodeCommit(value, onCommit, (next) => {
@@ -66,6 +66,8 @@ export default forwardRef(function CodeMirrorBox({ value, onCommit, fileName, la
                     history(), indentOnInput(), bracketMatching(), highlightSelectionMatches(),
                     darkSurface, syntaxHighlighting(houseHighlight),
                     languageFor(fileName),
+                    // prose (a report) wraps at the pane's edge; code keeps its lines
+                    wrap ? EditorView.lineWrapping : [],
                     keymap.of([
                         { key: 'Escape', run: temporarilySetTabFocusMode },
                         indentWithTab,
@@ -88,6 +90,9 @@ export default forwardRef(function CodeMirrorBox({ value, onCommit, fileName, la
         get selectionStart() { return viewRef.current?.state.selection.main.from ?? 0 },
         get selectionEnd() { return viewRef.current?.state.selection.main.to ?? 0 },
         focus: () => viewRef.current?.focus(),
+        // the editor's own history, for an Undo / Redo button outside it (src/files editors)
+        undo: () => (viewRef.current ? undo(viewRef.current) : false),
+        redo: () => (viewRef.current ? redo(viewRef.current) : false),
         // clamp like a textarea does: the new text may not have reached the editor yet
         setSelectionRange: (anchor, head) => {
             const view = viewRef.current

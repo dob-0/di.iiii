@@ -48,7 +48,7 @@ import { getBuildLocationState, isBuildLocation } from './rigbuild/buildRouting.
 import { getChatLocationState, getPrivateChatTarget } from './chat/chatRouting.js'
 import { workSurface } from './works/routes.jsx'
 import { workForSegment } from './works/segments.js'
-import { APP_PAGE_AI_SETUP, APP_PAGE_DEVICE, APP_PAGE_EDITOR, APP_PAGE_FOR_APPS, APP_PAGE_PREFERENCES, APP_PAGE_PRIVACY, APP_PAGE_SHOOT, APP_PAGE_SCAN, APP_PAGE_CREATE, APP_PAGE_SPACE_CONTENTS, APP_PAGE_TERMS, APP_PAGE_TOOLS, APP_PAGE_WIKI, buildPublicProjectPath, buildVanityProjectPath, getAppLocationState, getBareReservedSegment, isSignInPath, TOOL_SEGMENT_RAW, TOOL_SEGMENT_STUDIO } from './utils/spaceRouting.js'
+import { APP_PAGE_AI_SETUP, APP_PAGE_DEVICE, APP_PAGE_EDITOR, APP_PAGE_FOR_APPS, APP_PAGE_PREFERENCES, APP_PAGE_PRIVACY, APP_PAGE_SHOOT, APP_PAGE_SCAN, APP_PAGE_FILES, APP_PAGE_CREATE, APP_PAGE_SPACE_CONTENTS, APP_PAGE_TERMS, APP_PAGE_TOOLS, APP_PAGE_WIKI, buildPublicProjectPath, buildVanityProjectPath, getAppLocationState, getBareReservedSegment, isSignInPath, TOOL_SEGMENT_RAW, TOOL_SEGMENT_STUDIO } from './utils/spaceRouting.js'
 import ReservedAddressCard, { hasReservedAddressCard } from './components/ReservedAddressCard.jsx'
 
 const RawApp = lazy(() => import('./raw/RawApp.jsx'))
@@ -70,6 +70,7 @@ const MapSurface = lazy(() => import('./map/MapSurface.jsx'))
 const MapOutput = lazy(() => import('./map/MapOutput.jsx'))
 const PerformApp = lazy(() => import('./perform/PerformApp.jsx'))
 const ScanSurface = lazy(() => import('./scan/ScanSurface.jsx'))
+const FilesSurface = lazy(() => import('./files/FilesSurface.jsx'))
 const CreateSurface = lazy(() => import('./create/CreateSurface.jsx'))
 // `/tools` — the Kit (src/kit/KitPage.jsx). Its own chunk: a page of cards and
 // stills, which must never pull three.js for a phone that has not asked a card
@@ -808,6 +809,22 @@ function AppRouter() {
             >
                 <Suspense fallback={<RouteSurfaceFallback label="Opening the camera" detail="" />}>
                     <ScanSurface spaceId={appState.spaceId} />
+                </Suspense>
+            </ProtectedSurface>
+        )
+    }
+
+    // `/{space}/files` — every file of the space by kind, each kind with its
+    // editor (src/files/FilesSurface.jsx). Behind the same gate as scan: the
+    // page writes new versions into the space's own files.
+    if (appState.page === APP_PAGE_FILES && appState.spaceId) {
+        return (
+            <ProtectedSurface
+                requiredSpaceId={appState.spaceId}
+                outOfScopeBehavior={OUT_OF_SCOPE_EXPLAIN}
+            >
+                <Suspense fallback={<RouteSurfaceFallback label="Opening files" detail="" />}>
+                    <FilesSurface spaceId={appState.spaceId} />
                 </Suspense>
             </ProtectedSurface>
         )

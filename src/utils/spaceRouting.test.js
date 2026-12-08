@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+    APP_PAGE_FILES,
+    buildFilesPath,
     APP_PAGE_PREFERENCES,
     APP_PAGE_SCAN,
     APP_PAGE_SPACE_CONTENTS,
@@ -265,6 +267,26 @@ describe('the sign-in address', () => {
 
     it('is reserved, so no space or project can shadow it', () => {
         expect(isReservedAppSegment('login')).toBe(true)
+    })
+})
+
+// `/{space}/files` — the space's files by kind, each with its editor (src/files/).
+describe('the files address', () => {
+    const at = (pathname) => new URL(`https://example.com${pathname}`)
+
+    it('parses /{space}/files, and builds what it parses', () => {
+        expect(getAppLocationState(at('/demo/files'))).toEqual({ page: APP_PAGE_FILES, spaceId: 'demo' })
+        expect(buildFilesPath('demo')).toBe('/demo/files')
+        expect(buildFilesPath('demo', { file: 'a b.md' })).toBe('/demo/files?file=a%20b.md')
+        expect(getAppLocationState(at(buildFilesPath('demo'))).page).toBe(APP_PAGE_FILES)
+    })
+
+    it('reserves the word, never reads a lane as a space, claims two segments only', () => {
+        expect(isReservedAppSegment('files')).toBe(true)
+        expect(getAppLocationState(at('/demo/files')).projectSlugSegment).toBeUndefined()
+        expect(getAppLocationState(at('/raw/files')).page).not.toBe(APP_PAGE_FILES)
+        expect(getAppLocationState(at('/demo/files/extra')).page).not.toBe(APP_PAGE_FILES)
+        expect(getAppLocationState(at('/files')).page).not.toBe(APP_PAGE_FILES)
     })
 })
 

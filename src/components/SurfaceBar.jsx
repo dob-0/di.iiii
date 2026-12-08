@@ -5,7 +5,7 @@ import { appNavigate } from '../utils/appNavigate.js'
 import { buildStudioHubPath, buildStudioProjectPath } from '../studio/utils/studioRouting.js'
 import { buildRawProjectPath, buildRawProjectsPath } from '../raw/utils/rawRouting.js'
 import { buildMapPath } from '../map/mapRouting.js'
-import { buildCreatePath } from '../utils/spaceRouting.js'
+import { buildCreatePath, buildFilesPath } from '../utils/spaceRouting.js'
 import { useAllTools } from '../studio/utils/jamMode.js'
 import SyncLight from '../sync/SyncLight.jsx'
 import { spaceWordFor } from '../utils/oneNamePerSpace.js'
@@ -44,6 +44,9 @@ const DESTINATIONS = [
     { key: 'create', label: 'Create', space: true },
     { key: 'raw', label: 'Nodes', href: '/raw' },
     { key: 'map', label: 'Projection', project: true },
+    // The space's files by kind, each with its editor (src/files/). Opt-in: only a
+    // surface that knows the viewer works in the space passes `files`.
+    { key: 'files', label: 'Files', files: true },
     { key: 'tools', label: 'Tools', href: '/tools' },
     { key: 'light', label: 'Light', href: '/light/' },
     { key: 'wiki', label: 'Wiki', href: '/wiki' },
@@ -95,12 +98,13 @@ const nodesAtSpaceLevel = ({ space, here, lastProject, knownProjects }) => {
         : buildRawProjectsPath(space)
 }
 
-export const surfaceDestinations = ({ isLocalInstall = false, space = null, project = null, projectLabel = null, layers = null, here = null, lastProject = null, knownProjects = null } = {}) => {
+export const surfaceDestinations = ({ isLocalInstall = false, space = null, project = null, projectLabel = null, layers = null, here = null, lastProject = null, knownProjects = null, files = false } = {}) => {
     // A project only means something inside its space; without the space
     // there is no address to build.
     const inProject = Boolean(space && project)
     return DESTINATIONS
         .filter(d => !d.project || inProject)
+        .filter(d => !d.files || (files && space))
         .filter(d => !d.space || (space && !inProject) || d.key === here)
         // `layers` is null until the project has loaded (nothing hides before
         // that), and null under "All tools". The surface you stand on is never
@@ -111,6 +115,7 @@ export const surfaceDestinations = ({ isLocalInstall = false, space = null, proj
                 return { ...d, href: lightHref({ isLocalInstall, space, project, projectLabel }), clientSide: !isLocalInstall }
             }
             if (d.key === 'map') return { ...d, href: buildMapPath(space, project) }
+            if (d.key === 'files') return { ...d, href: buildFilesPath(space) }
             if (d.key === 'create') return { ...d, href: buildCreatePath(space) }
             if (!space || (d.key !== 'studio' && d.key !== 'raw')) return d
             // Inside a project, Studio and Nodes open THAT project. Inside a
@@ -168,6 +173,7 @@ export default function SurfaceBar({
     children = null,       // one surface-specific control, at most
     trail = null,          // where you are inside the project (Nodes: › node, ← Back), after its name
     layers = null,         // inside a project: which layers are open (src/project/layers.js)
+    files = false,         // the viewer works in this space: show Files (src/files/)
     knownProjects = null,  // at space level: the ids of the space's projects, when the page has them (a last project not among them is not opened)
 }) {
     // "⚒ All tools", kept in this browser, brings every name back.
@@ -176,7 +182,7 @@ export default function SurfaceBar({
     // At space level Nodes opens this space's last project; inside a project the bar
     // already names it, so nothing is read there.
     const lastProject = useMemo(() => (project ? null : readLastProjectOf(space)), [space, project])
-    const destinations = surfaceDestinations({ isLocalInstall, space, project, projectLabel, layers: allTools ? null : layers, here, lastProject, knownProjects })
+    const destinations = surfaceDestinations({ isLocalInstall, space, project, projectLabel, layers: allTools ? null : layers, here, lastProject, knownProjects, files })
 
     // Priority+ (2026-09-27): a phone at 390px could not hold the bar — WIKI
     // was sliced off the right edge, and with every layer open seven names

@@ -64,6 +64,7 @@ const {
 const { registerProjectRoutes } = require('./routes/projectRoutes')
 const { moveProjectBetweenSpaces } = require('./projectMove')
 const { registerSpaceRoutes } = require('./routes/spaceRoutes')
+const { registerFileRoutes } = require('./routes/fileRoutes')
 const { createSpaceIdParam } = require('./routes/spaceIdParam')
 const { createKeyedLock } = require('./asyncLock')
 const { createSessionDbSync } = require('./sessionDbSync')
@@ -2643,6 +2644,8 @@ registerUserRoutes(router, {
 // Throttle asset uploads only (POST); asset reads on the same path stay free.
 router.use('/api/spaces/:spaceId/assets', (req, res, next) =>
   req.method === 'POST' ? uploadLimiter(req, res, next) : next())
+// A save in the Files view stores bytes too (routes/fileRoutes.js): the same throttle.
+router.use('/api/spaces/:spaceId/files/save', uploadLimiter)
 
 // The LIST of a space's uploads is for the people who work in it — its owner,
 // an admin, or an editor whose scope reaches the space. A visitor of a public
@@ -2650,6 +2653,16 @@ router.use('/api/spaces/:spaceId/assets', (req, res, next) =>
 // (/assets/:assetId); they just cannot list all of them, unused ones included
 // (public check 2026-11-29: 104 uploads of 4 spaces listed to anyone).
 router.get('/api/spaces/:spaceId/assets', async (req, res, next) => {
+  try {
+    if (await mayListSpaceAssets(req)) return next()
+    const state = req.authState || {}
+    return res.status(state.authenticated ? 403 : 401).json({ error: 'Only the people who work in this space can list its files.' })
+  } catch (error) { return next(error) }
+})
+
+// The file record names every file of the space, like the list above: the
+// same people, the same answer (routes/fileRoutes.js).
+router.get('/api/spaces/:spaceId/files', async (req, res, next) => {
   try {
     if (await mayListSpaceAssets(req)) return next()
     const state = req.authState || {}
@@ -2777,6 +2790,19 @@ const { replaceSceneAndBroadcast, restoreSnapshotAndBroadcast } = registerSpaceR
   bundleUpload,
   writeJson,
   approvalGate
+})
+
+// The Files view's record of which stored bytes each file name is, newest first
+// (routes/fileRoutes.js, fileRecord.js). Saves never overwrite: they add.
+registerFileRoutes(router, {
+  ensureSpaceWritable,
+  getSpacePaths,
+  isValidAssetId,
+  normalizeSpaceId,
+  readJson,
+  upload,
+  writeJson,
+  upsertSpaceMeta
 })
 
 // di Create (/{space}/create, createRoutes.js): a member who may edit the space

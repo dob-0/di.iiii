@@ -149,6 +149,9 @@
     }
 
     .di-ask-dialog {
+        /* 100% of the padded screen INCLUDING its own padding and border: content-box
+           made it 404 px on a 390 px phone, 7 px past each edge (measured 2026-12-06) */
+        box-sizing: border-box;
         width: 100%;
         max-height: 100%;
         overflow-y: auto;
