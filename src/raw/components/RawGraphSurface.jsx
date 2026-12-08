@@ -81,7 +81,24 @@ const FRAME_MAX_ZOOM = 1.6
 // Keyed to ON-SCREEN size (audit §3.7): a card's text is CARD_BODY_FONT_PX units
 // tall, so it is 11 screen px — the floor — at 11 / 13 of a zoom.
 const LOD_FULL = LEGIBLE_SCREEN_PX / CARD_BODY_FONT_PX  // below: the summary (title, rows one line each at 11px on screen)
-const LOD_SUMMARY = 0.5   // below: the title alone, counter-scaled to stay 11px
+const LOD_SUMMARY = 0.5   // below: no ports; title and rows counter-scaled to stay 11px
+// Under LOD_SUMMARY a card keeps its rows only while it is at least this wide
+// on screen (about 4 characters and an ellipsis at 11px); narrower, the title alone.
+const SUMMARY_MIN_SCREEN_WIDTH = 40
+// The counter-scaled title's largest size in graph units: it stays 11px on screen
+// down to 11/36 ≈ 0.31 and fills the 44-unit header without clipping (was 28).
+const HEADER_TITLE_MAX_PX = 36
+// Further out than that (owner N8821: at the farthest zoom the cards were blank
+// boxes), the title keeps 11px on screen by growing past the header: it is laid
+// over the card's top, one line with an ellipsis, never taller than the card,
+// and the rows below it start under it. Nothing about the card's box moves.
+const FAR_TITLE_LINE = 1.15
+export const farTitleLayout = (zoom, cardH) => {
+    const want = LEGIBLE_SCREEN_PX / zoom
+    if (want <= HEADER_TITLE_MAX_PX) return { fontSize: want, overflow: 0, far: false }
+    const fontSize = Math.min(want, (cardH - 4) / FAR_TITLE_LINE)
+    return { fontSize, overflow: Math.max(0, 2 + fontSize * FAR_TITLE_LINE - HEADER_HEIGHT), far: true }
+}
 const LOD_BLOCK = 0.18    // below: a solid block, no text at all
 // Stops the markup flickering when a pinch hovers exactly on a threshold.
 const LOD_HYSTERESIS = 0.02
@@ -1967,6 +1984,7 @@ export default function RawGraphSurface({
                             editBoxHeight = have + editGrow
                         }
                         const h = baseH + editGrow
+                        const farTitle = farTitleLayout(zoom, h)
                         const isSelected = node.id === selectedNodeId
                         const typeDef = getNodeType(node.typeId)
                         const showPorts = tier === 'full' || tier === 'summary'
@@ -2069,14 +2087,15 @@ export default function RawGraphSurface({
                                         </button>
                                     )}
                                     <span className="raw-graph-node-icon" />
-                                    {tier !== 'block' ? (
-                                        <span
-                                            className="raw-graph-node-label"
-                                            // Zoomed out, the title is counter-scaled to stay 11px on
-                                            // screen: alone in the header tier, over the rows in summary.
-                                            style={tier === 'header' || tier === 'summary' ? { fontSize: `${Math.min(LEGIBLE_SCREEN_PX / zoom, 28)}px` } : undefined}
-                                        >{getNodeCardTitle(node)}</span>
-                                    ) : null}
+                                    {/* Zoomed out (every tier but full) the title is counter-scaled
+                                        to stay 11px on screen; far out it lies over the card's top
+                                        (farTitleLayout), so no card is ever a blank box (N8821). */}
+                                    <span
+                                        className={`raw-graph-node-label${tier !== 'full' && farTitle.far ? ' is-far' : ''}`}
+                                        style={tier === 'full' ? undefined : farTitle.far
+                                            ? { fontSize: `${farTitle.fontSize}px`, lineHeight: FAR_TITLE_LINE }
+                                            : { fontSize: `${farTitle.fontSize}px` }}
+                                    >{getNodeCardTitle(node)}</span>
                                     {onOpenInStudio && node.typeId === 'geom.geo' && tier !== 'block' ? (
                                         // The header's own small glyph button (the ● toggle's
                                         // class), so the card keeps its exact geometry.
@@ -2130,15 +2149,26 @@ export default function RawGraphSurface({
                                     {/* What the card holds — a List's rows under their
                                         groups, a Text's first lines. Below the ports and any
                                         picture, inside the height cardHeight already gave it. */}
-                                    {tier === 'summary' && !isEditing && getNodeCardLines(node) ? (
-                                        <CardSummaryLines
-                                            content={getNodeCardLines(node, { unlimited: true })}
-                                            room={cardHeight(node, portScopeNodes) - cardMinHeight(node, portScopeNodes)}
-                                            zoom={zoom}
-                                            top={cardPortRows(node, portScopeNodes) * PORT_ROW_HEIGHT
-                                                + (hasCardPicture(node.typeId) ? TOP_PICTURE_HEIGHT + 4 : 0)}
-                                        />
-                                    ) : null}
+                                    {/* Zoomed out (summary and header tiers) the rows stay, one
+                                        line each at 11px on screen, while the card is wide enough
+                                        on screen for a readable line (owner N8813). */}
+                                    {(tier === 'summary' || ((tier === 'header' || tier === 'block') && cardWidth(node) * zoom >= SUMMARY_MIN_SCREEN_WIDTH))
+                                        && !isEditing && getNodeCardLines(node) ? (() => {
+                                        const below = cardPortRows(node, portScopeNodes) * PORT_ROW_HEIGHT
+                                            + (hasCardPicture(node.typeId) ? TOP_PICTURE_HEIGHT + 4 : 0)
+                                        // Under LOD_SUMMARY the ports and the picture are not drawn: the
+                                        // rows start right under the title (a far title reaches below
+                                        // the header), in the room those left free.
+                                        const top = tier === 'summary' ? below : farTitle.overflow
+                                        return (
+                                            <CardSummaryLines
+                                                content={getNodeCardLines(node, { unlimited: true })}
+                                                room={cardHeight(node, portScopeNodes) - cardMinHeight(node, portScopeNodes) + below - top}
+                                                zoom={zoom}
+                                                top={top}
+                                            />
+                                        )
+                                    })() : null}
                                     {showPorts && isEditing ? (
                                         <textarea
                                             className="raw-graph-node-edit"
@@ -2324,9 +2354,16 @@ export default function RawGraphSurface({
                         >
                             <header className="raw-graph-node-header">
                                 <span className="raw-graph-node-icon" />
-                                {tier !== 'block' ? (
-                                    <span className="raw-graph-node-label">{card.label}</span>
-                                ) : null}
+                                {/* titled at every tier, 11px on screen like a node's (N8821) */}
+                                {(() => {
+                                    const t = farTitleLayout(zoom, card.height || cardHeight(card, null))
+                                    return (
+                                        <span
+                                            className={`raw-graph-node-label${tier !== 'full' && t.far ? ' is-far' : ''}`}
+                                            style={tier === 'full' ? undefined : { fontSize: `${t.fontSize}px`, ...(t.far ? { lineHeight: FAR_TITLE_LINE } : {}) }}
+                                        >{card.label}</span>
+                                    )
+                                })()}
                                 {tier === 'full' ? (
                                     <span className="raw-graph-node-category" style={{ color: card.familyColor }}>object</span>
                                 ) : null}

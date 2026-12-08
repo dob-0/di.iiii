@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { render } from '@testing-library/react'
-import RawGraphSurface, { LOD_TIERS, lodTierForZoom } from './RawGraphSurface.jsx'
+import RawGraphSurface, { LOD_TIERS, farTitleLayout, lodTierForZoom } from './RawGraphSurface.jsx'
 import { CARD_BODY_FONT_PX, CARD_CONTENT_LINE_HEIGHT, CARD_WIDTH, cardHeight, cardMinHeight, summaryPreviewLayout } from '../utils/cardGeometry.js'
 import { createNode, getNodeCardLines, getNodeType } from '../../project/nodeRegistry.js'
 
@@ -230,6 +230,56 @@ describe('semantic zoom by on-screen size', () => {
             }
         })
     }
+
+    // Owner 2026-12-07 N8813: further out (the title tier, under 1/2) the cards went
+    // empty. The rows stay while the card is wide enough on screen to read a line.
+    it('keeps the rows below 1/2 while the card is at least 40px wide on screen', () => {
+        const list = { ...createNode('view.list', { graphX: 0, graphY: 0, values: { groups: ['Bar'], items: [{ text: 'ice', group: 'Bar' }, { text: 'limes', group: 'Bar' }] } }), id: 'l2' }
+        const wide = render(<RawGraphSurface nodes={[list]} edges={[]} initialZoom={0.45} />)
+        expect(wide.container.querySelector('.raw-graph-node-card.is-lod-header')).toBeTruthy()
+        const rows = [...wide.container.querySelectorAll('.raw-graph-node-content.is-summary .raw-graph-node-content-line.is-row')]
+        // a 200-wide card at 0.45: the rows start under the title, every row shown or counted
+        const texts = rows.map((row) => row.querySelector('.raw-graph-node-content-text').textContent)
+        expect(texts[0]).toBe('ice')
+        const counted = Number(rows[rows.length - 1].querySelector('.raw-graph-node-content-count')?.textContent?.slice(1) || 0)
+        expect(texts.length + counted).toBe(2)
+        expect(parseFloat(rows[0].style.fontSize) * 0.45).toBeCloseTo(11, 0)
+        wide.unmount()
+        const narrow = render(<RawGraphSurface nodes={[list]} edges={[]} initialZoom={0.19} />)  // 38px wide
+        expect(narrow.container.querySelector('.raw-graph-node-content.is-summary')).toBeNull()
+        narrow.unmount()
+        const sized = { ...list, id: 'l3', values: { ...list.values, cardSize: { w: 420, h: 300 } } }
+        const far = render(<RawGraphSurface nodes={[sized]} edges={[]} initialZoom={0.3} />)
+        expect(far.container.querySelectorAll('.raw-graph-node-content.is-summary .raw-graph-node-content-line.is-row').length).toBeGreaterThan(0)
+        far.unmount()
+    })
+
+    // Owner 2026-12-07 N8821: at the farthest zoom the cards were blank boxes.
+    it('keeps every card titled at 11px on screen, far out too, inside the card', () => {
+        for (const zoom of [0.6, 0.4, 0.25, 0.15, 0.1]) {
+            const t = farTitleLayout(zoom, 400)
+            expect(t.fontSize * zoom, `title at ${zoom}`).toBeCloseTo(11)
+            expect(t.fontSize * 1.15 + 2).toBeLessThanOrEqual(400)
+        }
+        expect(farTitleLayout(0.4, 400).far).toBe(false)
+        expect(farTitleLayout(0.2, 400).overflow).toBeGreaterThan(0)
+        // a card too short on screen for an 11px line: the title fits the card instead
+        const short = farTitleLayout(0.05, 74)
+        expect(short.fontSize * 1.15).toBeLessThanOrEqual(70.001)
+        const list = { ...createNode('view.list', { graphX: 0, graphY: 0, values: { groups: ['Bar'], items: [{ text: 'ice', group: 'Bar' }] } }), id: 'l4', label: 'Shopping' }
+        const block = render(<RawGraphSurface nodes={[list]} edges={[]} initialZoom={0.12} />)
+        const label = block.container.querySelector('.raw-graph-node-card.is-lod-block .raw-graph-node-label.is-far')
+        expect(label).toBeTruthy()
+        expect(label.textContent.trim().length).toBeGreaterThan(0)
+        block.unmount()
+        // a thing in the room (an object card) is titled the same way (review N8821 M3)
+        const thing = { id: 'obj-1', entityId: 'e1', label: 'Chair', typeLabel: 'Cube', graphX: 0, graphY: 0, height: 120 }
+        const far = render(<RawGraphSurface nodes={[]} edges={[]} objectCards={[thing]} initialZoom={0.12} />)
+        const objLabel = far.container.querySelector('.raw-graph-object-card .raw-graph-node-label')
+        expect(objLabel?.textContent).toBe('Chair')
+        expect(parseFloat(objLabel.style.fontSize) * 0.12).toBeCloseTo(11, 0)
+        far.unmount()
+    })
 
     it('draws the summary tier with the rows, counter-scaled', () => {
         const list = { ...createNode('view.list', { graphX: 0, graphY: 0, values: { groups: ['Bar'], items: [{ text: 'ice', group: 'Bar' }, { text: 'limes', group: 'Bar' }] } }), id: 'l1' }
