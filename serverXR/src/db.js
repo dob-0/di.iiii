@@ -793,6 +793,8 @@ function initDb(dbPath) {
   ensureColumn(db, 'pending_actions', 'pickup_hash', 'TEXT')
   ensureColumn(db, 'pending_actions', 'picked_up_at', 'INTEGER')
   ensureColumn(db, 'pending_actions', 'outcome', 'TEXT')
+  // the pick the person tapped for a chat's question (ask.chat.answer, the Monitor's Chats tab, owner N9179); null for other asks
+  ensureColumn(db, 'pending_actions', 'ask_answer', 'TEXT')
   ensureColumn(db, 'spaces', 'is_public', 'INTEGER NOT NULL DEFAULT 0')
   ensureColumn(db, 'spaces', 'kind', "TEXT NOT NULL DEFAULT 'normal'")
   ensureColumn(db, 'spaces', 'owner_user_id', 'TEXT')

@@ -59,19 +59,25 @@ function createPendingAction({ id, kind, args, intentHash, summary, actor, reque
 // ── the approve tap (asks) ───────────────────────────────────────────────
 
 // One person's asks: every one still waiting, and the ones decided since `since`. Newest first.
-function listAsksFor(subject, { since = 0, limit = 50 } = {}) {
+// kinds: only these kinds; notKinds: all but these (the /yes page leaves the chat answers to the Monitor's Chats tab).
+function listAsksFor(subject, { since = 0, limit = 50, kinds = null, notKinds = null } = {}) {
   if (!subject) return []
-  return getDb().prepare(
+  const rows = getDb().prepare(
     `SELECT * FROM pending_actions
       WHERE ask IS NOT NULL AND actor_subject = ? AND (status = 'pending' OR updated_at >= ?)
       ORDER BY created_at DESC LIMIT ?`
-  ).all(String(subject), since, limit)
+  ).all(String(subject), since, limit * 4)
+  return rows
+    .filter((r) => (!kinds || kinds.includes(r.kind)) && (!notKinds || !notKinds.includes(r.kind)))
+    .slice(0, limit)
 }
 
-function countWaitingAsksFor(subject) {
-  return getDb().prepare(
-    "SELECT COUNT(*) AS n FROM pending_actions WHERE ask IS NOT NULL AND actor_subject = ? AND status = 'pending' AND expires_at > ?"
-  ).get(String(subject || ''), Date.now()).n
+// kinds: count only these kinds; notKinds: all but these (door asks and chat answers have their own caps)
+function countWaitingAsksFor(subject, { kinds = null, notKinds = null } = {}) {
+  const rows = getDb().prepare(
+    "SELECT kind FROM pending_actions WHERE ask IS NOT NULL AND actor_subject = ? AND status = 'pending' AND expires_at > ?"
+  ).all(String(subject || ''), Date.now())
+  return rows.filter((r) => (!kinds || kinds.includes(r.kind)) && (!notKinds || !notKinds.includes(r.kind))).length
 }
 
 // The asking terminal's proof: its own login id AND the pickup secret it got with the 202. Either wrong = null,
@@ -125,13 +131,13 @@ function verifyDecisionToken(id, decisionToken) {
 // Single conditional UPDATE: a decision can only ever land once. A retry
 // (or a genuine duplicate delivery) sees 0 rows changed and the caller
 // treats that as "already decided" rather than deciding again.
-function decideAction(id, { decision, decidedBy, note }) {
+function decideAction(id, { decision, decidedBy, note, answer = null }) {
   const now = Date.now()
   const res = getDb().prepare(
     `UPDATE pending_actions
-       SET status = ?, decided_by = ?, decided_at = ?, decision_note = ?, updated_at = ?
+       SET status = ?, decided_by = ?, decided_at = ?, decision_note = ?, ask_answer = ?, updated_at = ?
      WHERE id = ? AND status = 'pending' AND expires_at > ?`
-  ).run(decision, decidedBy || null, now, String(note || '').slice(0, 500), now, id, now)
+  ).run(decision, decidedBy || null, now, String(note || '').slice(0, 500), answer === null ? null : String(answer).slice(0, 200), now, id, now)
   return res.changes > 0
 }
 

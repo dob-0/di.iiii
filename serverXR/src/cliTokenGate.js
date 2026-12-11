@@ -104,7 +104,10 @@ const ownerDoorFor = (method, path, body, env = process.env) => {
 const ASK_HEADER = 'x-di-ask'
 const ASK_DOORS = Object.freeze([
   { kind: 'ask.project.trash', method: 'DELETE', test: /^\/api\/projects\/([^/]+)\/?$/i },
-  { kind: 'ask.space.join-code', method: 'POST', test: /^\/api\/spaces\/([^/]+)\/join-codes\/?$/i }
+  { kind: 'ask.space.join-code', method: 'POST', test: /^\/api\/spaces\/([^/]+)\/join-codes\/?$/i },
+  // a chat's question for the person: the machine's monitor reporter asks, the person taps a pick in the Monitor's
+  // Chats tab, the reporter picks the answer up once and types it into that chat (owner N9179, N9186)
+  { kind: 'ask.chat.answer', method: 'POST', test: /^\/api\/monitor\/chats\/([^/]+)\/answer\/?$/i }
 ])
 
 const asksOn = (env = process.env) => String(env.DI_CLI_ASKS || '').toLowerCase() !== 'off'
