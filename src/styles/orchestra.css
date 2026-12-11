@@ -77,6 +77,7 @@
 .orch-frame { width: 100%; height: clamp(22rem, 62vh, 44rem); border: 1px solid var(--pref-border); background: #000; }
 
 /* the sketch's own shell: the Monitor bar with Chats as the active tab */
-.orch-sketch { padding: var(--di-space-3) var(--di-space-4); }
+/* bottom room: fixed badges (the dev copy's, a phone's bars) never sit over the last line or the page pane */
+.orch-sketch { padding: var(--di-space-3) var(--di-space-4) calc(var(--di-space-6, 3rem) + 2rem); }
 .orch-sketch .monitor-bar { display: flex; align-items: center; gap: var(--di-space-3); margin-bottom: var(--di-space-3); }
-@media (max-width: 600px) { .orch-sketch { padding: var(--di-space-2); } }
+@media (max-width: 600px) { .orch-sketch { padding: var(--di-space-2) var(--di-space-2) calc(var(--di-space-6, 3rem) + 2rem); } }
