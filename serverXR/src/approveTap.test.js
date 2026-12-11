@@ -368,7 +368,7 @@ describe('keys never decide', () => {
 // The Monitor's Chats tab (owner N9179, N9186): a chat's question is an ask of its own kind; the person taps a pick;
 // the machine's reporter picks up the exact line it types into the chat, once.
 describe('a chat question answered with one tap', () => {
-  const Q = { title: 'Wiki content · Job E', host: 'aylmo', question: 'Publish the content fixes when?', picks: ['Now', 'After Job A', 'Tomorrow'] }
+  const Q = { title: 'Wiki content · Job E', host: 'studio-laptop', question: 'Publish the content fixes when?', picks: ['Now', 'After Job A', 'Tomorrow'] }
   const askChat = (body = Q, token = 'dii_cli_owner-a', chat = 'sess-e') => call('POST', `/api/monitor/chats/${chat}/answer`, { token, ask: true, body })
   const listChat = (user = OWNER) => call('GET', '/api/asks?kind=chat', { user })
   const answer = (id, intentHash, pick, user = OWNER) => call('POST', `/api/asks/${id}/decision`, { user, via: 'signin', body: { intentHash, approve: true, answer: pick } })
