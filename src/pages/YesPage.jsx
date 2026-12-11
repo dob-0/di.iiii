@@ -15,7 +15,7 @@ import './yes.css'
 // A terminal login (your own agent, `di login`) may not open a door by itself: delete, mint a
 // key, move a project, make something public (serverXR/src/cliTokenGate.js). When it needs one,
 // it ASKS: the server keeps the step as a pending action (serverXR/src/approvalGate.js), and it
-// waits here — and in di.net on the phone — for your yes. Your tap runs it as you, with this
+// waits here for your yes (di.net is owed: docs/architecture/APPROVE_TAP.md). Your tap runs it as you, with this
 // browser's own session. Nothing runs without the tap; nothing is bypassed.
 //
 // The pattern is the one /device uses (RFC 8628: a device asks, a person approves on a device
@@ -43,7 +43,7 @@ const sampleAsks = () => {
         { id: 'sample-join-0000000000000', kind: 'ask.space.join-code', intentHash: 'sample', status: 'pending', askedBy: by,
             what: 'Let aylmo follow the space "di x Hayfilm"',
             where: 'dev.diiii.xyz · space di-x-hayfilm',
-            undo: 'End its key: the space\'s Manage → Machines → End. It stops following at once.',
+            undo: 'On that machine: its sync light → Stop following. Edits stop crossing; nothing is deleted.',
             why: 'So the team link on aylmo shows exactly what dev shows: one copy, followed.',
             createdAt: now - 3 * 60000, expiresAt: now + 57 * 60000 },
         { id: 'sample-move-0000000000000', kind: 'ask.project.move', intentHash: 'sample', status: 'approved', askedBy: by,
@@ -88,8 +88,21 @@ export const normaliseAsks = (list) => (Array.isArray(list) ? list : [])
         createdAt: toMillis(ask.createdAt),
         expiresAt: toMillis(ask.expiresAt),
         status: ask.status || 'pending',
+        waitsForPickup: ask.waitsForPickup === true,
         outcome: plain(ask.outcome, 300)
     }))
+
+// The server's answer to a Yes or No, as the card and the status line show it (tested in YesPage.test.jsx).
+// executed false = the yes landed but the step failed; executed null = the yes waits for the asking terminal.
+export const answerToAsk = (answer) => {
+    const status = answer?.status === 'approved' && answer?.executed === false ? 'failed' : (answer?.status || 'approved')
+    const waitsForPickup = status === 'approved' && answer?.executed === null
+    const outcome = plain(answer?.outcome || '', 300)
+    return {
+        ask: { status, waitsForPickup, outcome: plain(answer?.outcome || answer?.error || '', 300) },
+        note: outcome || (status === 'approved' ? 'Done.' : status === 'denied' ? 'Said no. Nothing ran.' : STATUS_WORDS[status] || '')
+    }
+}
 
 const STATUS_WORDS = {
     approved: 'Done',
@@ -138,7 +151,7 @@ function AskCard({ ask, onDecided, onNeedsAccount }) {
     return (
         <li className={`device-card yes-card${waiting ? '' : ' yes-card-done'}`} aria-labelledby={titleId} data-ask={ask.kind}>
             <p className="yes-card-eyebrow">
-                {waiting ? 'waits for your yes' : (STATUS_WORDS[ask.status] || ask.status)}
+                {waiting ? 'waits for your yes' : ask.waitsForPickup ? 'Yes given: waiting for the terminal' : (STATUS_WORDS[ask.status] || ask.status)}
             </p>
             <h2 id={titleId} className="yes-card-what">{ask.what}</h2>
             <dl className="device-facts yes-facts">
@@ -213,12 +226,9 @@ function AskList({ onNeedsAccount }) {
     }, [load])
 
     const decided = (id, answer) => {
-        const status = answer?.status === 'approved' && answer?.executed === false ? 'failed' : (answer?.status || 'approved')
-        setAsks((list) => list.map((ask) => (ask.id === id
-            ? { ...ask, status, outcome: plain(answer?.outcome || answer?.error || '', 300) }
-            : ask)))
-        const outcome = plain(answer?.outcome || '', 300)
-        setNote(outcome || (status === 'approved' ? 'Done.' : status === 'denied' ? 'Said no. Nothing ran.' : STATUS_WORDS[status] || ''))
+        const after = answerToAsk(answer)
+        setAsks((list) => list.map((ask) => (ask.id === id ? { ...ask, ...after.ask } : ask)))
+        setNote(after.note)
     }
 
     const waiting = asks.filter((ask) => ask.status === 'pending')
@@ -245,8 +255,8 @@ function AskList({ onNeedsAccount }) {
                 </ul>
             )}
             {done.length > 0 && (
-                <section className="yes-done" aria-label="Answered today">
-                    <h2 className="device-card-title">Answered today</h2>
+                <section className="yes-done" aria-label="Earlier today">
+                    <h2 className="device-card-title">Earlier today</h2>
                     <ul className="yes-asks">
                         {done.map((ask) => <AskCard key={ask.id} ask={ask} onDecided={decided} onNeedsAccount={onNeedsAccount} />)}
                     </ul>

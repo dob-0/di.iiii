@@ -847,7 +847,7 @@ export const WIKI_ARTICLES = [
                 'The terminal learns your answer by itself. Four words go only to the terminal that asked, once, and are not kept anywhere.'
             ] },
             'Only you can answer your own terminals’ asks: never another person, never a key or a token, never the terminal itself. A yes needs you signed in yourself on that browser. Your right is checked again when you say yes: if the space is no longer yours, nothing runs. If you end the terminal before you answer, its asks end too.',
-            'To undo: a project in the trash comes back from the space’s trash within 30 days. A machine that follows your space stops when you end its key under the space’s Manage → Machines.',
+            'To undo: a project in the trash comes back from the space’s trash within 30 days. A machine that follows your space stops from its own sync light: Stop following. Nothing is deleted.',
             'Up to ten asks can wait for you at a time. A notice on your phone in di.net is not there yet; for now, open /yes.'
         ],
         tags: ['yes', 'approve', 'ask', 'agent', 'terminal', 'di login', 'trash', 'four words', 'join code', 'follow', 'claude'],

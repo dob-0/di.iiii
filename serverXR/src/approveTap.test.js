@@ -318,6 +318,7 @@ describe('a result meant for the terminal (four join words)', () => {
     expect(what).toBe('Let aylmo terminal follow the space "Hayfilm"')
     const yes = await decide(id, intentHash, true)
     expect(yes.body).toMatchObject({ status: 'approved', executed: null })
+    expect((await askOf(id)).waitsForPickup).toBe(true)
     expect(issued).toEqual([])
 
     // Wrong secret, or the right secret from another login of the same person: not found.
@@ -329,6 +330,7 @@ describe('a result meant for the terminal (four join words)', () => {
     expect(got.body.status).toBe('done')
     expect(got.body.result.words).toHaveLength(4)
     expect(issued).toHaveLength(1)
+    expect((await askOf(id)).waitsForPickup).toBe(false)
 
     const twice = await poll(id, made.body.pickup)
     expect(twice.body.status).toBe('expired_token')

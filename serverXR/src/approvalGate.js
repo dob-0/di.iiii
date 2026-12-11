@@ -297,6 +297,7 @@ function createApprovalGate() {
       createdAt: row.created_at,
       expiresAt: row.expires_at,
       status,
+      waitsForPickup: status === 'approved' && !row.executed_at && !row.picked_up_at && deliverOnPickup.has(row.kind),
       outcome: missedPickup ? 'Not picked up in time. Nothing ran.' : row.error ? `It failed: ${row.error}` : (row.outcome || (row.status === 'approved' && !row.executed_at ? 'Yes given; the terminal picks it up next.' : ''))
     }
   }

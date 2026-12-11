@@ -41,7 +41,7 @@ refusal is the 403 it was.
 | Kind | Request | Runs | Undo |
 |---|---|---|---|
 | `ask.project.trash` | `DELETE /api/projects/:id` | at the yes | restore from the space's trash within 30 days |
-| `ask.space.join-code` | `POST /api/spaces/:id/join-codes` | at the asking terminal's pickup, within 10 minutes of the yes; the words go to it once and are never stored | end the machine's key: Manage → Machines → End |
+| `ask.space.join-code` | `POST /api/spaces/:id/join-codes` | at the asking terminal's pickup, within 10 minutes of the yes; the words go to it once and are never stored | on that machine: its sync light → Stop following |
 
 A new door is one entry in `ASK_DOORS` (`cliTokenGate.js`) and one kind in `asksRoutes.js` (`prepare`, `run`), with its test.
 `DI_CLI_ASKS=off` turns asking off on a server.
@@ -69,13 +69,12 @@ A new door is one entry in `ASK_DOORS` (`cliTokenGate.js`) and one kind in `asks
 - `serverXR/src/approvalGate.js`: `createAsk`, `listAsks`, `decideAsk`, `pickupAsk`; pickup kinds are skipped by boot recovery.
 - `serverXR/src/pendingActionStore.js` + `db.js`: five columns on `pending_actions` (`ask`, `ask_token_id`, `pickup_hash`,
   `picked_up_at`, `outcome`).
-- `src/pages/YesPage.jsx` (`/yes`): the person's page. Its look waits for the owner's yes on the sketch.
+- `src/pages/YesPage.jsx` (`/yes`): the person's page, in the look the owner said yes to (2026-12-11).
 - Tests: `serverXR/src/approveTap.test.js` (real HTTP through the real gates, in-memory database) and one case in
   `cliLoginContracts.test.js` (a spawned serverXR: ask, yes, project in the trash, four words picked up once).
 
 ## Not validated, and owed
 
-- The `/yes` page look (sketch shown 2026-12-11, owner's yes pending) and its pictures at every size.
 - di.net's Yes/No ping: off for asks until the console proves whose phone it is (a configured account per console, checked
   against the ask's account in `handleDecision`); then the console on the Mac is updated and the secret set (the owner's window).
 - The four words come back without the follow addresses the normal join-code route returns; add them when the terminal

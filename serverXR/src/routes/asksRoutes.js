@@ -87,7 +87,7 @@ function registerAsks(router, {
           words: {
             what: `Let ${machine} follow the space "${cleanText(meta.label || target, 80)}"`,
             where: [cleanText(hostLabel(req), 80), `space ${cleanText(meta.label || meta.id || target, 120)}`].filter(Boolean).join(' · '),
-            undo: 'End its key: the space\'s Manage → Machines → End. It stops following at once.'
+            undo: 'On that machine: its sync light → Stop following. Edits stop crossing; nothing is deleted.'
           }
         }
       },

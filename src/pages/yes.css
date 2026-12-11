@@ -84,3 +84,11 @@
     .yes-root .legal-content.yes-main { max-width: min(1600px, 92vw); }
     .yes-asks { grid-template-columns: repeat(auto-fill, minmax(min(100%, 34rem), 1fr)); gap: var(--di-space-6); }
 }
+
+/* A real phone shows ~660 px under its browser bars: while a step waits, the lede steps aside so the first
+   Yes/No sits on the first screen (every card already says "ends in N min, as a no"). */
+@media (max-width: 600px) {
+    .yes-root:has(.yes-asks[aria-label="Waiting for your yes"]) .legal-lede { display: none; }
+    .yes-root:has(.yes-asks[aria-label="Waiting for your yes"]) .legal-content { margin-top: var(--di-space-4); }
+    .yes-root .device-status:empty { display: none; }
+}
