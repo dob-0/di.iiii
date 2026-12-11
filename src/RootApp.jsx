@@ -109,6 +109,9 @@ const AiSetupPage = lazy(() => import('./pages/AiSetupPage.jsx'))
 const ShootPage = lazy(() => import('./pages/shoot/ShootPage.jsx'))
 const DeviceLoginPage = lazy(() => import('./pages/DeviceLoginPage.jsx'))
 const YesPage = lazy(() => import('./pages/YesPage.jsx'))
+// B6 sketch of the Monitor's Chats tab (owner N9179): dev server only, never in a build.
+const OrchestraSketchPage = import.meta.env.DEV ? lazy(() => import('./pages/OrchestraSketchPage.jsx')) : null
+const isOrchestraSketch = () => Boolean(OrchestraSketchPage) && typeof window !== 'undefined' && window.location.pathname === '/orchestra-sketch'
 // AuthGate pulls in MUI + AccountButton -- lazy so public routes (landing,
 // wiki, any public space) that never render a gate don't pay for MUI in
 // their eager bundle (2026-07-17 perf audit).
@@ -1062,7 +1065,7 @@ export default function RootApp() {
                 <ModeMark />
                 <TreeChip />
                 <RouteErrorBoundary>
-                    <AppRouter />
+                    {isOrchestraSketch() ? <Suspense fallback={null}><OrchestraSketchPage /></Suspense> : <AppRouter />}
                 </RouteErrorBoundary>
             </BrowserRouter>
         </AppErrorBoundary>
