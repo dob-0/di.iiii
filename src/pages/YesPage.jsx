@@ -119,6 +119,14 @@ function AskCard({ ask, onDecided, onNeedsAccount }) {
                 onNeedsAccount()
                 return
             }
+            if (error?.data?.error === 'signin_required') {
+                setProblem('A yes needs you signed in yourself on this browser, not through a link from another device. Sign out, sign in again, then say yes. Nothing changed.')
+                return
+            }
+            if (error?.status === 409) {
+                setProblem('This step changed after you opened the page. Reload to see what it asks now. Nothing changed.')
+                return
+            }
             setProblem(error?.isTimeout || !error?.status
                 ? 'di.iiii did not answer, so nothing changed. Try again.'
                 : `Could not send your answer (error ${error.status}). Nothing changed.`)
@@ -209,7 +217,8 @@ function AskList({ onNeedsAccount }) {
         setAsks((list) => list.map((ask) => (ask.id === id
             ? { ...ask, status, outcome: plain(answer?.outcome || answer?.error || '', 300) }
             : ask)))
-        setNote(status === 'approved' ? 'Done.' : status === 'denied' ? 'Said no. Nothing ran.' : STATUS_WORDS[status] || '')
+        const outcome = plain(answer?.outcome || '', 300)
+        setNote(outcome || (status === 'approved' ? 'Done.' : status === 'denied' ? 'Said no. Nothing ran.' : STATUS_WORDS[status] || ''))
     }
 
     const waiting = asks.filter((ask) => ask.status === 'pending')
@@ -228,7 +237,7 @@ function AskList({ onNeedsAccount }) {
         <>
             <p className="device-status" role="status" aria-live="polite" aria-atomic="true">{note}</p>
             {waiting.length === 0 && (
-                <p className="device-lead yes-empty">Nothing waits for you. When one of your agents needs a door opened, it shows up here and in di.net.</p>
+                <p className="device-lead yes-empty">Nothing waits for you. When one of your agents needs a door opened, it shows up here.</p>
             )}
             {waiting.length > 0 && (
                 <ul className="yes-asks" aria-label="Waiting for your yes">
