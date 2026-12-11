@@ -110,6 +110,7 @@ const { resolveActToken, PREFIX: actTokenPrefix } = require('./telegramActTokenS
 const { createActTokenGate } = require('./actTokenGate')
 const { resolveCliToken, pruneCliLogin, TOKEN_PREFIX: cliTokenPrefix } = require('./cliLoginStore')
 const { createCliTokenGate } = require('./cliTokenGate')
+const { registerAsks } = require('./routes/asksRoutes')
 const { registerCliLoginRoutes } = require('./routes/cliLoginRoutes')
 const { connectKeyHolds } = require('./connectStore')
 const { tierFor, capForTier } = require('./actTokenTier')
@@ -695,11 +696,17 @@ router.use(createActTokenGate({
 // A terminal's own login (`di login`, docs/architecture/CLI_LOGIN.md) is judged the
 // same way, by its own gate (cliTokenGate.js): the di.bo refusals, nothing the
 // catalogue marks public, a dead token 401, no cookie out, every write logged.
+// The approve tap's ask doors are answered inside that gate (asksRoutes.js, wired further down once its parts exist).
+let asksDoor = null
 router.use(createCliTokenGate({
   readToken: (req) => normalizeAuthToken(readAuthToken(req)),
   resolveState: (req, token) => resolveCliTokenState(req, token),
   cookieName: config.authSession.cookieName,
-  logger
+  logger,
+  onAsk: (req, res, state, door) => {
+    if (!asksDoor) return res.status(503).json({ error: 'Asking is not ready on this server yet.' })
+    return asksDoor.onAsk(req, res, state, door)
+  }
 }))
 
 // `di up` sets DI_LOCAL=1. Read at request time rather than at boot so tests
@@ -1954,6 +1961,26 @@ async function currentlyOwnerOrAdmin(spaceId, actorType, actorSubject) {
 }
 approvalGate.registerReauthorizer('spaces.patch', (args, subject, actorType) => currentlyOwnerOrAdmin(args?.spaceId, actorType, subject))
 approvalGate.registerReauthorizer('spaces.delete', (args, subject, actorType) => currentlyOwnerOrAdmin(args?.spaceId, actorType, subject))
+// The approve tap (docs/architecture/APPROVE_TAP.md): what a terminal login asks for, decided by its own person.
+// An ask is always made by an account's own login, so its right is re-read as that account's ('session').
+asksDoor = registerAsks(router, {
+  approvalGate,
+  logger,
+  getAuthState: (req) => req.authState || getPublicAuthState(req),
+  findUserById,
+  isSignedInPerson: (state) => state?.session?.via === 'signin' && Boolean(config.auth.sessionSecretSeparate),
+  resolveProjectContext: (projectId) => resolveProjectContext(projectId),
+  loadSpaceMeta,
+  ensureSpaceWritable,
+  deleteProject: (spaceId, projectId) => deleteProject(SPACES_DIR, spaceId, projectId),
+  issueJoinCode: (opts) => require('./joinCodeStore').issueJoinCode(opts),
+  joinCodeTtlSeconds: Math.round(require('./joinCodeStore').CODE_TTL_MS / 1000),
+  ownerOrAdminNow: (spaceId, subject) => currentlyOwnerOrAdmin(spaceId, 'session', subject),
+  tellFollows: (spaceId) => {
+    try { require('./follow').nudgeFollow(spaceId) } catch { /* no follows here */ }
+    try { require('./follow/waiters').noteChange(spaceId) } catch { /* nobody waiting */ }
+  }
+})
 // A purge names a space that is already in the trash, which loadSpaceMeta no
 // longer sees — the owner is re-read from the trashed row.
 approvalGate.registerReauthorizer('spaces.purge', async (args, subject, actorType) => {

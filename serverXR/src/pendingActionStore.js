@@ -37,21 +37,64 @@ const rowToPublic = (row) => row && ({
 // args is stored as-is (already validated by the route handler before this
 // is called) and re-parsed at execution time — never trust a value that
 // arrives back over the wire from the decision endpoint instead.
-function createPendingAction({ id, kind, args, intentHash, summary, actor, requestMethod, requestPath, requestIp, decisionToken, ttlMs }) {
+function createPendingAction({ id, kind, args, intentHash, summary, actor, requestMethod, requestPath, requestIp, decisionToken, ttlMs, ask = null, askTokenId = null, pickupSecret = null }) {
   const now = Date.now()
   getDb().prepare(
     `INSERT INTO pending_actions
       (id, kind, args, intent_hash, summary, actor_subject, actor_type, actor_role, actor_label,
        request_method, request_path, request_ip, status, decision_token_hash,
-       notify_status, notify_attempts, created_at, expires_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, 'queued', 0, ?, ?, ?)`
+       notify_status, notify_attempts, created_at, expires_at, updated_at,
+       ask, ask_token_id, pickup_hash)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, 'queued', 0, ?, ?, ?, ?, ?, ?)`
   ).run(
     id, kind, JSON.stringify(args), intentHash, String(summary || '').slice(0, 500),
     actor?.subject || null, actor?.type || 'unknown', actor?.role || null, actor?.label || null,
     requestMethod, requestPath, requestIp || null, sha256Hex(decisionToken),
-    now, now + ttlMs, now
+    now, now + ttlMs, now,
+    ask ? JSON.stringify(ask) : null, askTokenId || null, pickupSecret ? sha256Hex(pickupSecret) : null
   )
   return getPendingActionRow(id)
+}
+
+// ── the approve tap (asks) ───────────────────────────────────────────────
+
+// One person's asks: every one still waiting, and the ones decided since `since`. Newest first.
+function listAsksFor(subject, { since = 0, limit = 50 } = {}) {
+  if (!subject) return []
+  return getDb().prepare(
+    `SELECT * FROM pending_actions
+      WHERE ask IS NOT NULL AND actor_subject = ? AND (status = 'pending' OR updated_at >= ?)
+      ORDER BY created_at DESC LIMIT ?`
+  ).all(String(subject), since, limit)
+}
+
+function countWaitingAsksFor(subject) {
+  return getDb().prepare(
+    "SELECT COUNT(*) AS n FROM pending_actions WHERE ask IS NOT NULL AND actor_subject = ? AND status = 'pending' AND expires_at > ?"
+  ).get(String(subject || ''), Date.now()).n
+}
+
+// The asking terminal's proof: its own login id AND the pickup secret it got with the 202. Either wrong = null,
+// indistinguishable from "not found", on purpose.
+function verifyPickup(id, tokenId, pickupSecret) {
+  const row = getPendingActionRow(id)
+  if (!row || !row.ask || !row.pickup_hash || !tokenId || row.ask_token_id !== String(tokenId)) return null
+  if (!constantTimeEqualHex(sha256Hex(String(pickupSecret || '')), row.pickup_hash)) return null
+  return row
+}
+
+// A result handed to the terminal is handed once: the first pickup wins, a second sees 0 rows changed.
+function claimPickup(id) {
+  const now = Date.now()
+  const res = getDb().prepare(
+    'UPDATE pending_actions SET picked_up_at = ?, updated_at = ? WHERE id = ? AND picked_up_at IS NULL'
+  ).run(now, now, id)
+  return res.changes > 0
+}
+
+function setOutcome(id, outcome) {
+  getDb().prepare('UPDATE pending_actions SET outcome = ?, updated_at = ? WHERE id = ?')
+    .run(String(outcome || '').slice(0, 500), Date.now(), id)
 }
 
 function getPendingActionRow(id) {
@@ -137,6 +180,11 @@ module.exports = {
   sweepExpired,
   listApprovedUnexecuted,
   listUnnotified,
+  listAsksFor,
+  countWaitingAsksFor,
+  verifyPickup,
+  claimPickup,
+  setOutcome,
   sha256Hex,
   constantTimeEqualHex
 }

@@ -1,0 +1,195 @@
+// The approve tap — docs/architecture/APPROVE_TAP.md.
+//
+// A terminal login (`di login`: the person's own agent) may not open a door alone (cliTokenGate.js). For the ask
+// doors it may ASK instead: cliTokenGate answers the request through `onAsk` below with 202 and an ask id; the step
+// waits as a pending action (approvalGate.createAsk) until the SAME person says yes — on /yes in their own
+// signed-in browser (POST /api/asks/:id/decision here), or in di.net when a console is configured (the signed
+// decision route in index.js). Then it runs as that person, with their rights re-checked at that moment.
+//
+//   GET  /api/asks                     session   your asks: waiting ones and the last day's answered ones
+//   POST /api/asks/:id/decision        session   { intentHash, approve } — signed in in person, never a token
+//   POST /api/auth/cli/asks/:id        terminal  { pickup } — how my ask stands; a result meant for me, once
+//
+// The pattern is RFC 8628 (device authorization grant) turned around: the device is already the person, the STEP
+// needs the person's approval on a device they trust; the terminal polls with words from §3.5.
+
+const ASK_WHY_HEADER = 'x-di-ask-why'
+const TRASH_DAYS = 30
+
+const cleanText = (value, max) => String(value ?? '')
+  // eslint-disable-next-line no-control-regex -- control characters are exactly what is taken out
+  .replace(/[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim()
+  .slice(0, max)
+
+const whyOf = (req) => {
+  const raw = req.get(ASK_WHY_HEADER)
+  if (!raw) return ''
+  try { return cleanText(decodeURIComponent(raw), 300) } catch { return cleanText(raw, 300) }
+}
+
+const httpError = (status, message) => Object.assign(new Error(message), { status })
+
+function registerAsks(router, {
+  approvalGate,
+  logger,
+  getAuthState,
+  findUserById,
+  isSignedInPerson,
+  hostLabel = (req) => req.get('host') || 'this di.iiii',
+  resolveProjectContext,
+  loadSpaceMeta,
+  ensureSpaceWritable = async () => {},
+  deleteProject,
+  issueJoinCode,
+  joinCodeTtlSeconds = 600,
+  ownerOrAdminNow,
+  tellFollows = () => {}
+}) {
+  // ── the kinds: what each ask does, re-checked when it runs ─────────────────
+
+  const KINDS = {
+    'ask.project.trash': {
+      async prepare(target, state, req) {
+        const project = await resolveProjectContext(target)
+        if (!project) throw httpError(404, 'Project not found.')
+        if (!(await ownerOrAdminNow(project.spaceId, state.subject))) throw httpError(403, 'Only the owner of this project\'s space (or an admin) can put it in the trash.')
+        const meta = await loadSpaceMeta(project.spaceId).catch(() => null)
+        const title = cleanText(project.meta?.title || project.projectId, 120)
+        return {
+          args: { projectId: project.projectId, spaceId: project.spaceId },
+          words: {
+            what: `Put "${title}" in the trash`,
+            where: `${hostLabel(req)} · space ${cleanText(meta?.label || project.spaceId, 80)} · project ${project.projectId}`,
+            undo: `Restore it from the space's trash within ${TRASH_DAYS} days.`
+          }
+        }
+      },
+      async run({ projectId, spaceId }) {
+        const now = await resolveProjectContext(projectId)
+        if (!now || now.spaceId !== spaceId) throw new Error('the project is no longer in the space this ask named; nothing was changed')
+        await ensureSpaceWritable(spaceId)
+        await deleteProject(spaceId, projectId)
+        tellFollows(spaceId)
+        return { outcome: `In the trash. Restore it within ${TRASH_DAYS} days.` }
+      }
+    },
+    'ask.space.join-code': {
+      onPickup: true,
+      async prepare(target, state, req) {
+        const meta = await loadSpaceMeta(target).catch(() => null)
+        if (!meta) throw httpError(404, 'Space not found.')
+        if (!(await ownerOrAdminNow(meta.id || target, state.subject))) throw httpError(403, 'Only the owner of this space (or an admin) can let a machine follow it.')
+        const machine = cleanText(state.cliTokenLabel || 'the terminal that asked', 80)
+        return {
+          args: { spaceId: meta.id || target },
+          words: {
+            what: `Let ${machine} follow the space "${cleanText(meta.label || target, 80)}"`,
+            where: `${hostLabel(req)} · space ${meta.id || target}`,
+            undo: 'End its key: the space\'s Manage → Machines → End. It stops following at once.'
+          }
+        }
+      },
+      // Runs only when the asking terminal picks it up: the four words go to it, once, and are never stored.
+      async run({ spaceId }, { subject }) {
+        const issued = issueJoinCode({ spaceId, ownerUserId: subject || null })
+        return {
+          outcome: `Four words handed to the terminal; they work once, for ${Math.round(joinCodeTtlSeconds / 60)} minutes.`,
+          code: issued.code,
+          words: issued.words,
+          expiresAt: issued.expiresAt,
+          ttlSeconds: joinCodeTtlSeconds
+        }
+      }
+    }
+  }
+
+  for (const [kind, def] of Object.entries(KINDS)) {
+    approvalGate.registerExecutor(kind, (args, actor) => def.run(args, actor || {}), { onPickup: Boolean(def.onPickup) })
+    // The right is the account's own, read again when the step runs: an hour can pass, ownership can move.
+    approvalGate.registerReauthorizer(kind, (args, subject) => ownerOrAdminNow(args?.spaceId, subject))
+  }
+
+  // ── the terminal's side ────────────────────────────────────────────────────
+
+  // Called by cliTokenGate for an ask door, with the terminal login's live state. Never runs the step.
+  async function onAsk(req, res, state, door) {
+    const def = KINDS[door.kind]
+    if (!def) throw httpError(404, 'This step cannot be asked for.')
+    const prepared = await def.prepare(door.target, state, req)
+    const label = cleanText(state.cliTokenLabel || 'a terminal login', 80)
+    const ask = { ...prepared.words, why: whyOf(req), askedBy: label }
+    const made = await approvalGate.createAsk({ kind: door.kind, args: prepared.args, actorState: state, ask, req })
+    res.set('Cache-Control', 'no-store')
+    res.status(202).json({
+      ask: {
+        id: made.id,
+        kind: door.kind,
+        what: ask.what,
+        where: ask.where,
+        undo: ask.undo,
+        status: 'authorization_pending',
+        expiresAt: made.expiresAt
+      },
+      // Only this terminal holds it; the poll needs it, with this same login.
+      pickup: made.pickup,
+      poll: { method: 'POST', path: `/api/auth/cli/asks/${made.id}`, interval: 5 },
+      yes: '/yes'
+    })
+  }
+
+  router.post('/api/auth/cli/asks/:id', async (req, res, next) => {
+    try {
+      res.set('Cache-Control', 'no-store')
+      const state = getAuthState(req)
+      if (!state?.cliTokenId) return res.status(401).json({ error: 'cli_token_required' })
+      const outcome = await approvalGate.pickupAsk({ id: req.params.id, tokenId: state.cliTokenId, pickup: req.body?.pickup })
+      if (outcome.body?.status === 'done' || outcome.body?.status === 'failed') {
+        logger.info(`[asks] picked up ${JSON.stringify({ id: req.params.id, subject: state.subject, status: outcome.body.status })}`)
+      }
+      res.status(outcome.status).json(outcome.body)
+    } catch (error) { next(error) }
+  })
+
+  // ── the person's side: /yes ────────────────────────────────────────────────
+
+  const requirePerson = (req, res) => {
+    const state = getAuthState(req)
+    if (!state?.authenticated) { res.status(401).json({ error: 'auth_required' }); return null }
+    const subject = state.subject ? String(state.subject) : ''
+    // A cookie session of a real account; a token (state.actor) never reaches here (actTokenGate refuses /api/asks/**).
+    const isCookieSession = state.type === 'session' && !state.actor && subject && !subject.startsWith('guest:')
+    const user = isCookieSession ? findUserById(subject) : null
+    if (!user) { res.status(403).json({ error: 'account_required' }); return null }
+    return { state, user }
+  }
+
+  router.get('/api/asks', (req, res, next) => {
+    try {
+      res.set('Cache-Control', 'no-store')
+      const who = requirePerson(req, res)
+      if (!who) return
+      res.json({ asks: approvalGate.listAsks(who.user.id) })
+    } catch (error) { next(error) }
+  })
+
+  router.post('/api/asks/:id/decision', async (req, res, next) => {
+    try {
+      res.set('Cache-Control', 'no-store')
+      const who = requirePerson(req, res)
+      if (!who) return
+      if (typeof req.body?.approve !== 'boolean') return res.status(400).json({ error: 'approve must be true or false' })
+      if (typeof req.body?.intentHash !== 'string') return res.status(400).json({ error: 'intentHash is required' })
+      // A yes runs a door step as the person: it needs a person who signed in, as approving a machine does.
+      if (req.body.approve && !isSignedInPerson(who.state)) return res.status(403).json({ error: 'signin_required' })
+      const outcome = await approvalGate.decideAsk({ id: req.params.id, subject: who.user.id, intentHash: req.body.intentHash, approve: req.body.approve })
+      logger.info(`[asks] decision ${JSON.stringify({ id: req.params.id, subject: who.user.id, approve: req.body.approve, status: outcome.body?.status || null })}`)
+      res.status(outcome.status).json(outcome.body)
+    } catch (error) { next(error) }
+  })
+
+  return { onAsk, KINDS }
+}
+
+module.exports = { registerAsks, ASK_WHY_HEADER }

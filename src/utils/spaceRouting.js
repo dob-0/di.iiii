@@ -50,6 +50,11 @@ export const APP_PAGE_SHOOT = 'shoot'
 // /serverXR/api/spaces/device and /serverXR/api/projects/device answer 404 on prod
 // (diiii.xyz) and on the dev tier (the local install was not running to ask).
 export const APP_PAGE_DEVICE = 'device'
+// The approve tap — /yes (src/pages/YesPage.jsx): a step one of your own terminal logins
+// asked for and may not do alone (a door-opening move) waits here for your yes, with what
+// happens and the undo. Checked before reserving, 2026-12-11: /serverXR/api/spaces/yes,
+// /projects/yes and /resolve/yes answer 404 on diiii.xyz and dev.diiii.xyz.
+export const APP_PAGE_YES = 'yes'
 // How a person connects an assistant to di.iiii — /ai/setup (src/pages/AiSetupPage.jsx).
 // The rest of /ai/ is serverXR's (the markdown files and the context an assistant
 // reads, serverXR/src/aiPublic.js and aiContext.js), so only /ai/setup is a page here.
@@ -71,6 +76,7 @@ export const RESERVED_APP_SEGMENTS = [
     // /serverXR/api/resolve/shoot 404 on diiii.xyz and dev.diiii.xyz.
     APP_PAGE_SHOOT,
     APP_PAGE_DEVICE,
+    APP_PAGE_YES,
     APP_PAGE_AI,
     // The language codes (src/i18n/languages.js): /hy/… and /ru/… are language forms of an address.
     ...LANGUAGE_CODES,
@@ -342,6 +348,7 @@ export const isToolsPageSegment = (value = '') => (value || '').trim().toLowerCa
 export const isForAppsPageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_FOR_APPS
 export const isShootPageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_SHOOT
 export const isDevicePageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_DEVICE
+export const isYesPageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_YES
 export const isAiPageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_AI
 export const isSpaceContentsSegment = (value = '') => (value || '').trim().toLowerCase() === SPACE_CONTENTS_SEGMENT
 export const isScanSegment = (value = '') => (value || '').trim().toLowerCase() === SCAN_SEGMENT
@@ -462,6 +469,12 @@ export const getAppLocationState = (locationLike = null) => {
         if (isDevicePageSegment(segment)) {
             return {
                 page: APP_PAGE_DEVICE,
+                spaceId: null
+            }
+        }
+        if (isYesPageSegment(segment) && !relative.split('/')[1]) {
+            return {
+                page: APP_PAGE_YES,
                 spaceId: null
             }
         }

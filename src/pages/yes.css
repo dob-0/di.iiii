@@ -1,0 +1,79 @@
+/* /yes — the approve tap. The shell is /device's (legal.css + deviceLogin.css); this file is only
+   the ask cards on top. On the spine: tokens only, corners 0 to 2 px, spacing from the rhythm ladder.
+   Phone first: the tap happens on whatever is at hand. Wide screens (>= 1100 px, the rule /device
+   uses) lift the shell to the screen and lay the cards side by side, so the width is used. */
+
+.yes-asks {
+    display: grid;
+    gap: var(--di-space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-width: 0;
+}
+
+.yes-card {
+    display: grid;
+    gap: var(--di-space-3);
+    align-content: start;
+}
+
+.yes-card-done {
+    border-color: var(--di-cyan-border);
+    opacity: 0.8;
+}
+
+.yes-card-eyebrow {
+    margin: 0;
+    color: var(--di-cyan);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-3);
+    letter-spacing: var(--di-label-tracking);
+    text-transform: lowercase;
+}
+
+.yes-card-done .yes-card-eyebrow {
+    color: var(--di-text-muted);
+}
+
+/* The one thing that matters on the card: what happens. Strongest type on the card. */
+.yes-card-what {
+    margin: 0;
+    font-size: var(--di-text-6);
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    color: var(--di-text);
+    overflow-wrap: anywhere;
+}
+
+.yes-facts {
+    margin: 0;
+}
+
+.yes-actions {
+    padding-top: var(--di-space-2);
+}
+
+/* Big, honest targets: the yes is the wider one, the no is always beside it. */
+.yes-btn {
+    flex: 1 1 8rem;
+    font-size: var(--di-text-5);
+}
+
+.yes-btn.device-btn-primary {
+    flex-grow: 2;
+}
+
+.yes-done {
+    display: grid;
+    gap: var(--di-space-4);
+    margin-top: var(--di-space-6);
+}
+
+@media (min-width: 1100px) {
+    .yes-root .legal-nav,
+    .yes-root .legal-header,
+    .yes-root .legal-content.yes-main { max-width: min(1600px, 92vw); }
+    .yes-asks { grid-template-columns: repeat(auto-fill, minmax(min(100%, 34rem), 1fr)); gap: var(--di-space-6); }
+}

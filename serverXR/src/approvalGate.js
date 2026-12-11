@@ -73,7 +73,14 @@ function createApprovalGate() {
   // recovery pass can replay a row without anything from the original request.
   const executors = {}
   const reauthorizers = {}
-  const registerExecutor = (kind, fn) => { executors[kind] = fn }
+  // Kinds whose result goes to the terminal that asked (the approve tap): the yes only marks them approved, and they
+  // run when that terminal picks them up, so a secret result (four join words) is handed over once and never stored.
+  const deliverOnPickup = new Set()
+  const registerExecutor = (kind, fn, { onPickup = false } = {}) => {
+    executors[kind] = fn
+    if (onPickup) deliverOnPickup.add(kind)
+    else deliverOnPickup.delete(kind)
+  }
   const registerReauthorizer = (kind, fn) => { reauthorizers[kind] = fn }
 
   const isEnabled = () => Boolean(config.approval.enabled)
@@ -174,7 +181,8 @@ function createApprovalGate() {
     return { pending: true, id, expiresAt: row.expires_at }
   }
 
-  async function applyIntent(row) {
+  async function applyIntent(row, { pickup = false } = {}) {
+    if (deliverOnPickup.has(row.kind) && !pickup) return { ok: true, deferred: true }
     let args
     try { args = JSON.parse(row.args) } catch { args = null }
     const reauth = reauthorizers[row.kind]
@@ -186,8 +194,9 @@ function createApprovalGate() {
           return { ok: false, error: 'actor_no_longer_authorized' }
         }
       }
-      const result = await executors[row.kind](args)
+      const result = await executors[row.kind](args, { subject: row.actor_subject })
       store.markExecuted(row.id, null)
+      if (row.ask && result?.outcome) store.setOutcome(row.id, result.outcome)
       return { ok: true, result }
     } catch (e) {
       store.markExecuted(row.id, e?.message || String(e))
@@ -217,13 +226,139 @@ function createApprovalGate() {
     if (status === 'denied') return { status: 200, body: { ok: true, status: 'denied' } }
     const fresh = store.getPendingActionRow(id)
     const result = await applyIntent(fresh)
-    return { status: 200, body: { ok: true, status: 'approved', executed: result.ok, error: result.error || null } }
+    return { status: 200, body: { ok: true, status: 'approved', executed: result.deferred ? null : result.ok, error: result.error || null } }
+  }
+
+  // ── the approve tap (docs/architecture/APPROVE_TAP.md) ──────────────────
+  // A terminal login (`di login`) asked for a step it may not take alone. The row is the same pending action the admin
+  // gate keeps, with the words the person reads. It is decided by THAT person: on /yes with their own signed-in session
+  // (decideAsk), or in di.net with the console's buttons (handleDecision, when a console is configured). Never by a
+  // token. The terminal learns the answer by polling with the pickup secret only it holds (pickupAsk).
+  const ASK_TTL_MS = 60 * 60 * 1000
+  const PICKUP_WINDOW_MS = 10 * 60 * 1000
+  const MAX_WAITING_ASKS = 10
+
+  async function createAsk({ kind, args, actorState, ask, req }) {
+    if (!executors[kind]) throw new Error(`approvalGate: no executor registered for kind "${kind}"`)
+    const subject = actorState?.subject || null
+    if (!subject || !actorState?.cliTokenId) {
+      const err = new Error('Only a terminal login can ask.')
+      err.status = 403
+      throw err
+    }
+    if (store.countWaitingAsksFor(subject) >= MAX_WAITING_ASKS) {
+      const err = new Error(`${MAX_WAITING_ASKS} asks already wait for this person's yes; answer those first.`)
+      err.status = 429
+      throw err
+    }
+    const id = crypto.randomBytes(12).toString('hex')
+    const decisionToken = crypto.randomBytes(24).toString('base64url')
+    const pickup = crypto.randomBytes(24).toString('base64url')
+    const intentHash = computeIntentHash({ kind, args, actorSubject: subject })
+    const summary = [ask.what, ask.where, ask.undo ? `Undo: ${ask.undo}` : 'No undo.'].filter(Boolean).join(' · ')
+    const row = store.createPendingAction({
+      id, kind, args, intentHash, summary,
+      actor: { subject, type: 'di.cli', role: actorState.cliDbRole || actorState.role || null, label: actorState.label || subject },
+      requestMethod: req.method,
+      requestPath: req.originalUrl || req.path,
+      requestIp: req.ip,
+      decisionToken,
+      ttlMs: ASK_TTL_MS,
+      ask,
+      askTokenId: actorState.cliTokenId,
+      pickupSecret: pickup
+    })
+    // The phone ping (di.net). Optional: with no console configured the ask still waits on /yes.
+    const ok = await notifyBot({
+      id, kind, summary, intentHash,
+      actor: { subject, label: actorState.label || subject, role: null },
+      createdAt: row.created_at,
+      expiresAt: row.expires_at,
+      decisionToken
+    })
+    store.markNotified(id, ok)
+    return { id, intentHash, expiresAt: row.expires_at, pickup }
+  }
+
+  const askPublic = (row) => {
+    let words = {}
+    try { words = JSON.parse(row.ask) || {} } catch { words = {} }
+    const expired = row.status === 'pending' && row.expires_at <= Date.now()
+    let status = expired ? 'expired' : row.status
+    if (status === 'approved' && row.executed_at && row.error) status = 'failed'
+    if (status === 'approved' && !row.executed_at) status = 'approved' // waits for the terminal to pick it up
+    return {
+      id: row.id,
+      kind: row.kind,
+      intentHash: row.intent_hash,
+      what: words.what || '',
+      where: words.where || '',
+      undo: words.undo || '',
+      why: words.why || '',
+      askedBy: { label: words.askedBy || row.actor_label || '' },
+      createdAt: row.created_at,
+      expiresAt: row.expires_at,
+      status,
+      outcome: row.error ? `It failed: ${row.error}` : (row.outcome || (row.status === 'approved' && !row.executed_at ? 'Yes given; the terminal picks it up next.' : ''))
+    }
+  }
+
+  function listAsks(subject) {
+    return store.listAsksFor(subject, { since: Date.now() - 24 * 60 * 60 * 1000 }).map(askPublic)
+  }
+
+  async function decideAsk({ id, subject, intentHash, approve }) {
+    const row = store.getPendingActionRow(String(id || ''))
+    if (!row || !row.ask || !subject || row.actor_subject !== String(subject)) return { status: 404, body: { error: 'not_found' } }
+    if (row.intent_hash !== intentHash) return { status: 409, body: { error: 'intent hash mismatch — refusing to decide' } }
+    if (row.status !== 'pending' || row.expires_at <= Date.now()) {
+      return { status: 200, body: { status: row.status === 'pending' ? 'expired' : row.status, executed: null } }
+    }
+    const decision = approve ? 'approved' : 'denied'
+    if (!store.decideAction(row.id, { decision, decidedBy: `session:${subject}`, note: 'via /yes' })) {
+      const fresh = store.getPendingActionRow(row.id)
+      return { status: 200, body: { status: fresh?.status || 'unknown', executed: null } }
+    }
+    if (!approve) {
+      store.setOutcome(row.id, 'You said no. Nothing ran.')
+      return { status: 200, body: { status: 'denied', executed: false, outcome: 'You said no. Nothing ran.' } }
+    }
+    const result = await applyIntent(store.getPendingActionRow(row.id))
+    if (result.deferred) {
+      return { status: 200, body: { status: 'approved', executed: null, outcome: 'Yes given; the terminal picks it up next.' } }
+    }
+    const after = store.getPendingActionRow(row.id)
+    return { status: 200, body: { status: 'approved', executed: result.ok, error: result.error || null, outcome: askPublic(after).outcome } }
+  }
+
+  // RFC 8628 §3.5's words for the terminal's poll: authorization_pending, access_denied, expired_token.
+  async function pickupAsk({ id, tokenId, pickup }) {
+    const row = store.verifyPickup(String(id || ''), tokenId, pickup)
+    if (!row) return { status: 404, body: { error: 'not_found' } }
+    if (row.status === 'pending' && row.expires_at > Date.now()) return { status: 200, body: { status: 'authorization_pending' } }
+    if (row.status === 'denied') return { status: 200, body: { status: 'access_denied' } }
+    if (row.status !== 'approved') return { status: 200, body: { status: 'expired_token' } }
+    if (!deliverOnPickup.has(row.kind)) {
+      const view = askPublic(row)
+      return { status: 200, body: { status: view.status === 'failed' ? 'failed' : 'done', outcome: view.outcome } }
+    }
+    if (row.executed_at || row.picked_up_at) return { status: 200, body: { status: 'expired_token', error: 'already picked up' } }
+    if (!row.decided_at || Date.now() - row.decided_at > PICKUP_WINDOW_MS) {
+      store.markExecuted(row.id, 'not picked up in time')
+      return { status: 200, body: { status: 'expired_token' } }
+    }
+    if (!store.claimPickup(row.id)) return { status: 200, body: { status: 'expired_token', error: 'already picked up' } }
+    const result = await applyIntent(store.getPendingActionRow(row.id), { pickup: true })
+    if (!result.ok) return { status: 200, body: { status: 'failed', error: result.error } }
+    const { outcome, ...handed } = result.result || {}
+    return { status: 200, body: { status: 'done', outcome: outcome || '', result: handed } }
   }
 
   // Boot-time recovery: a decision landed but the process died before
   // execution ran. And a periodic sweep of anything that expired meanwhile.
   async function recoverPendingActions() {
-    const rows = store.listApprovedUnexecuted()
+    // A kind delivered on pickup is not run here: its result belongs to the terminal that asked.
+    const rows = store.listApprovedUnexecuted().filter((row) => !deliverOnPickup.has(row.kind))
     for (const row of rows) {
       logger.warn(`[approvalGate] recovering unexecuted approved action ${row.id} (${row.kind})`)
       await applyIntent(row)
@@ -252,7 +387,11 @@ function createApprovalGate() {
     handleDecision,
     recoverPendingActions,
     startSweepLoop,
-    computeIntentHash
+    computeIntentHash,
+    createAsk,
+    listAsks,
+    decideAsk,
+    pickupAsk
   }
 }
 
