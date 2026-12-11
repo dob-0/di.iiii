@@ -92,7 +92,7 @@ function PagePane({ chat, onClose }) {
     if (!chat) {
         return (
             <aside className="orch-pane is-empty" data-orch-pane="empty">
-                <p className="monitor-note">A chat's page opens here when you tap “Its page”. One pane, no stack of windows.</p>
+                <p className="monitor-note">A chat&rsquo;s page opens here when you tap “Its page”. One pane, no stack of windows.</p>
             </aside>
         )
     }
