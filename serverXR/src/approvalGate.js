@@ -281,7 +281,7 @@ function createApprovalGate() {
   }
 
   const askPublic = (row) => {
-    let words = {}
+    let words
     try { words = JSON.parse(row.ask) || {} } catch { words = {} }
     const expired = row.status === 'pending' && row.expires_at <= Date.now()
     let status = expired ? 'expired' : row.status
