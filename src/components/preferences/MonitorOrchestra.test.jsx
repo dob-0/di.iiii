@@ -20,6 +20,7 @@ let calls
 function mockDoor({ term = { status: 200, body: { ok: true, chats: CHATS } } } = {}) {
     calls = []
     globalThis.fetch = vi.fn(async (url, opts = {}) => {
+        url = String(url).replace(/^.*?(\/api\/)/, '/api/')
         calls.push({ url, method: opts.method || 'GET', body: opts.body ? JSON.parse(opts.body) : null })
         const json = (status, body) => ({ ok: status < 400, status, json: async () => body })
         if (url === '/api/monitor/term') return json(term.status, term.body)
@@ -66,6 +67,8 @@ describe('MonitorOrchestra', () => {
         await waitFor(() => expect(document.querySelector('[data-orch-watch="job-a"]')).not.toBeNull())
         fireEvent.click(document.querySelector('[data-orch-watch="job-a"]'))
         expect(document.querySelector('[data-fake-term="job-a"]')).not.toBeNull()
+        // ONE screen: the screen and the typing box once shared a key, and the lead's old screen stayed drawn
+        expect(document.querySelectorAll('[data-fake-term]').length).toBe(1)
         const box = screen.getByLabelText('Type to Job A')
         fireEvent.change(box, { target: { value: 'hello' } })
         fireEvent.keyDown(box, { key: 'Enter' })

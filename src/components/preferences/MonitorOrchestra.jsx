@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MonitorChatTerm from './MonitorChatTerm.jsx'
+import { apiBaseUrl } from '../../services/apiClient.js'
 import { idleLabel } from './MonitorChats.jsx'
 import '../../styles/orchestra.css'
 
@@ -32,7 +33,7 @@ const folderLabel = (path) => String(path || '').split('/').filter(Boolean).slic
 
 async function call(path, { method = 'GET', body } = {}) {
     try {
-        const res = await fetch(path, { method, credentials: 'same-origin', headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined })
+        const res = await fetch(`${apiBaseUrl}${path}`, { method, credentials: 'include', headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined })
         const json = await res.json().catch(() => ({}))
         return { status: res.status, ok: res.ok, ...json }
     } catch {
@@ -203,6 +204,8 @@ export default function MonitorOrchestra({ chatsPanel }) {
     const [stackNote, setStackNote] = useState({})
     const [tick, setTick] = useState(0)
     const refresh = useCallback(() => setTick((t) => t + 1), [])
+    const leadRef = useRef(null)
+    const placed = useRef(false)
 
     useEffect(() => {
         let alive = true
@@ -232,6 +235,14 @@ export default function MonitorOrchestra({ chatsPanel }) {
         call('/api/monitor/term/stacks').then((out) => { if (alive) setStacks(out.ok ? out.trees : {}) })
         return () => { alive = false }
     }, [door.phase, pages, tick])
+
+    // the lead's screen, its question and the typing box are the one thing this tab is for: on opening,
+    // they take the first screen (the Monitor's tiles above stay one scroll up)
+    useEffect(() => {
+        if (placed.current || door.phase !== 'ok' || !leadRef.current) return
+        placed.current = true
+        leadRef.current.scrollIntoView?.({ block: 'start' })
+    }, [door.phase])
 
     const pick = async (question, choice) => {
         if (!lead) return
@@ -267,7 +278,7 @@ export default function MonitorOrchestra({ chatsPanel }) {
                 <span className="monitor-meta">{background.length} chat{background.length === 1 ? '' : 's'} in the background, no windows</span>
             </div>
             <div className="orch2-body">
-                <section className={`orch2-lead tone-${shown === lead ? 'warning' : 'accent'}`} data-orch2-lead={shown.name}>
+                <section ref={leadRef} className={`orch2-lead tone-${shown === lead ? 'warning' : 'accent'}`} data-orch2-lead={shown.name}>
                     <header className="orch2-lead-head">
                         <i className="monitor-live-square" aria-hidden="true" />
                         <span className="orch-label">{shown === lead ? 'lead chat' : 'watching'}</span>
@@ -278,7 +289,7 @@ export default function MonitorOrchestra({ chatsPanel }) {
                     <MonitorChatTerm key={shown.name} name={shown.name} title={shown.title} onEnded={refresh} />
                     {shown === lead ? <LeadAsks ask={leadAsk} sent={sent} busy={busy} onPick={pick} /> : null}
                     {pickNote ? <p className="monitor-meta is-down orch2-type-note" role="status">{pickNote}</p> : null}
-                    <TypeBox key={shown.name} name={shown.name} title={shown === lead ? 'the lead' : shown.title} />
+                    <TypeBox key={`type-${shown.name}`} name={shown.name} title={shown === lead ? 'the lead' : shown.title} />
                     {shown === lead && leadRow ? <p className="monitor-meta orch2-status">{[GROUP_LABEL[leadRow.group], leadRow.steps?.total ? `${leadRow.steps.done}/${leadRow.steps.total} steps` : null, leadRow.context ? `${Math.round(leadRow.context / 1000)} k context` : null].filter(Boolean).join(' · ')}</p> : null}
                 </section>
                 <aside className="orch2-side" data-orch2-side="">

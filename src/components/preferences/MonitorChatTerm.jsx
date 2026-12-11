@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import '@xterm/xterm/css/xterm.css'
+import { apiBaseUrl } from '../../services/apiClient.js'
 
 // One chat's own screen, live: a web terminal (xterm.js, MIT) fed by the local door
 // (serverXR/src/routes/chatTermRoutes.js), which is one more tmux client of that chat. What shows here
@@ -29,8 +30,8 @@ export default function MonitorChatTerm({ name, title, onEnded }) {
         let flush = null
         let observer = null
         let sized = null
-        const post = (path, body) => fetch(`/api/monitor/term/${encodeURIComponent(name)}/${path}`, {
-            method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
+        const post = (path, body) => fetch(`${apiBaseUrl}/api/monitor/term/${encodeURIComponent(name)}/${path}`, {
+            method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
         }).catch(() => null)
 
         const fitFont = (cols) => {
@@ -69,7 +70,7 @@ export default function MonitorChatTerm({ name, title, onEnded }) {
                 if (flush) return
                 flush = setTimeout(() => { const d = queue; queue = ''; flush = null; post('keys', { id: watchId, data: d }) }, 12)
             })
-            es = new EventSource(`/api/monitor/term/${encodeURIComponent(name)}/watch?cols=${dims.cols}&rows=${dims.rows}`, { withCredentials: true })
+            es = new EventSource(`${apiBaseUrl}/api/monitor/term/${encodeURIComponent(name)}/watch?cols=${dims.cols}&rows=${dims.rows}`, { withCredentials: true })
             es.onmessage = (event) => {
                 let msg
                 try { msg = JSON.parse(event.data) } catch { return }
