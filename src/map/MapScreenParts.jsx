@@ -1,4 +1,6 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { ndiScanLine, presentNdiSources, watchNdiScan } from './ndiLink.js'
+import { pickByName } from '../shared/nameMatch.js'
 import { TEST_PATTERNS } from './mapTestPattern.jsx'
 import { resolveMapSourceRef } from './MapSourceView.jsx'
 import { uploadProjectAsset } from '../project/services/projectsApi.js'
@@ -393,6 +395,49 @@ export function MapVisualBank({
     )
 }
 
+// NDI: picked from what the network has, never typed. A typed name re-pointed
+// the wall at every half-name on the way ("p", "po", "pon"…), and each one was
+// a full 1080p stream (2026-12-11, see NdiPicture in MapSourceView.jsx).
+// The list is the server's own autoscan, on the same feed the desk already
+// polls ('poll'), so it costs no extra connection. A clip saved with a short
+// or old name still shows which source it matches (the shared pickByName
+// rule), or says that nothing on the network matches it now.
+const NOT_LISTED = '\u0000not-listed'
+export const isDefaultNdiName = (name = '') => /^NDI( \d+)?$/.test(String(name).trim())
+// "PONYO (Arena - Composition)" → "Arena - Composition": the clip says what it
+// shows; the machine is in the list.
+export const shortNdiName = (name = '') => {
+    const inner = /\(([^()]+)\)\s*$/.exec(String(name))
+    return (inner ? inner[1] : String(name)).trim() || 'NDI'
+}
+
+function NdiSourceSelect({ value, onPick }) {
+    const [scan, setScan] = useState(null)
+    useEffect(() => watchNdiScan(setScan, { mode: 'poll' }), [])
+    const sources = presentNdiSources(scan)
+    const match = value ? pickByName(sources, value, (source) => source.name) : null
+    const selected = match ? match.name : (value ? NOT_LISTED : '')
+    return (
+        <>
+            <label className="map-field">
+                <span>NDI source</span>
+                <select value={selected} onChange={(event) => {
+                    const name = event.target.value
+                    if (name && name !== NOT_LISTED) onPick(name)
+                }}>
+                    <option value="">{sources.length ? 'Choose a source…' : 'No NDI sources on the network yet'}</option>
+                    {sources.map((source) => <option key={source.name} value={source.name}>{source.name}</option>)}
+                    {value && !match ? <option value={NOT_LISTED}>{`${value} (not on the network now)`}</option> : null}
+                </select>
+            </label>
+            <p className="map-hint">
+                {ndiScanLine(scan) || 'Looking for NDI sources…'}
+                {' '}NDI® is a registered trademark of Vizrt NDI AB.
+            </p>
+        </>
+    )
+}
+
 export function MapVisualInspector({ visual, playing, projectOptions, upload, onUpdate, onDelete, onPlay, onClose }) {
     const fileRef = useRef(null)
     const { kind, ref } = visual.source
@@ -441,9 +486,18 @@ export function MapVisualInspector({ visual, playing, projectOptions, upload, on
                     </select>
                 </label>
             ) : null}
-            {kind === 'ndi' || kind === 'stream' ? (
+            {kind === 'ndi' ? (
+                <NdiSourceSelect
+                    value={ref}
+                    onPick={(name) => onUpdate(visual.id, {
+                        source: { kind, ref: name },
+                        ...(isDefaultNdiName(visual.name) ? { name: shortNdiName(name) } : {})
+                    })}
+                />
+            ) : null}
+            {kind === 'stream' ? (
                 <label className="map-field">
-                    <span>{kind === 'ndi' ? 'NDI source name' : 'Input name'}</span>
+                    <span>Input name</span>
                     <input type="text" value={ref} onChange={(event) => setRef(event.target.value)} />
                 </label>
             ) : null}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import MapTestPattern, { DEFAULT_TEST_PATTERN } from './mapTestPattern.jsx'
 import { startMotionGlow } from './motionGlow.js'
 import { startLiveAiRestyle } from './liveAiRestyle.js'
@@ -55,7 +55,7 @@ const BOOT_SLOT_TIMEOUT_MS = 15000
 // Kinds that take a moment before they have a picture. Everything else is
 // ready as soon as it mounts. `onReady` is how a crossfade (MapCrossfade.jsx)
 // knows when the next visual can start to come up over the last one.
-const LOADING_KINDS = new Set(['image', 'video', 'url', 'html', 'project'])
+const LOADING_KINDS = new Set(['image', 'video', 'url', 'html', 'project', 'ndi'])
 
 export default function MapSourceView({ surface, spaceId = '', live = true, network = null, assets = null, projectId = null, label = '', onReady = null }) {
     const [width, height] = surface.resolution
@@ -64,7 +64,7 @@ export default function MapSourceView({ surface, spaceId = '', live = true, netw
     const readyRef = useRef(onReady)
     useEffect(() => { readyRef.current = onReady })
     const ready = useCallback(() => readyRef.current?.(), [])
-    const waits = LOADING_KINDS.has(kind) && Boolean(ref) && (live || kind === 'image' || kind === 'video')
+    const waits = LOADING_KINDS.has(kind) && Boolean(ref) && (live || kind === 'image' || kind === 'video' || kind === 'ndi')
     useEffect(() => {
         if (!waits) readyRef.current?.()
     }, [waits, kind, ref])
@@ -90,7 +90,7 @@ export default function MapSourceView({ surface, spaceId = '', live = true, netw
     }
 
     if (kind === 'ndi') {
-        return <MapNdiSource name={ref} label={label} width={width} height={height} />
+        return <MapNdiSource name={ref} label={label} width={width} height={height} onReady={ready} />
     }
 
     // Only the kinds that are MEANINGLESS without a reference fall back to a
@@ -276,17 +276,122 @@ function MapStreamSource({ name, effect = null, label, width, height }) {
 // then stayed silent.
 const NDI_RECHECK_MS = 4000
 
-function MapNdiSource({ name, label, width, height }) {
+// ONE NDI PICTURE = ONE <img>, AND IT LETS GO WHEN IT GOES.
+// The stream never finishes loading, and Chrome does not let go of it on its
+// own. Measured 2026-12-11 on the studio desk: typing "ponyo" into the source
+// field re-pointed ONE <img> at "p", "po", "pon"… The receiver was still
+// holding "p" (a full 1080p stream nobody showed) and the new address was
+// never asked for, so the Preview said "looking for it…" and the wall stayed
+// black. Her own desk had collected p / po / pony / ponyo, four 1080p encodes
+// and four of the six connections a page gets. So: a new address is a new
+// element, made and pointed here (never a JSX src: under StrictMode, the dev
+// desk, React mounts → cleans up → mounts, and a JSX src stayed on the blank
+// pixel), and an element that is not kept is pointed at a blank pixel, which
+// is what makes Chrome close the connection. Its listeners go first, so the
+// blank pixel's own load never tells the parent "painted".
+const BLANK_PIXEL = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
+
+// THE WARM PICTURE. Switching clips unmounted the NDI picture, and switching
+// back paid for all of it again: three probe requests, a new connection, after
+// 5 s away a new receiver on the server (its linger), and "looking for it…" on
+// the wall meanwhile ("so much lag", her desk, 2026-12-11). Now the picture that
+// leaves with a frame on it is KEPT, still streaming, in a 1 px holder for
+// NDI_WARM_MS, and the next mount of the same address takes that very element
+// back: same connection, a frame already there, nothing to wait for. At most
+// NDI_MAX_WARM wait per page (the desk shares six connections with its
+// monitors); past the count or the time the oldest is closed.
+const NDI_WARM_MS = 60000
+const NDI_MAX_WARM = 1
+const warmPictures = []
+let warmHolder = null
+const warmHost = () => {
+    if (warmHolder?.isConnected) return warmHolder
+    warmHolder = document.createElement('div')
+    warmHolder.setAttribute('aria-hidden', 'true')
+    warmHolder.dataset.ndiWarm = ''
+    warmHolder.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none'
+    document.body.appendChild(warmHolder)
+    return warmHolder
+}
+const closePicture = (img) => { img.src = BLANK_PIXEL; img.remove() }
+const dropWarm = (entry) => {
+    const at = warmPictures.indexOf(entry)
+    if (at === -1) return
+    warmPictures.splice(at, 1)
+    clearTimeout(entry.timer)
+    closePicture(entry.img)
+}
+const keepWarm = (src, img) => {
+    warmHost().appendChild(img)
+    const entry = { src, img, timer: null }
+    entry.timer = setTimeout(() => dropWarm(entry), NDI_WARM_MS)
+    warmPictures.push(entry)
+    while (warmPictures.length > NDI_MAX_WARM) dropWarm(warmPictures[0])
+}
+const takeWarm = (src) => {
+    const entry = warmPictures.find((candidate) => candidate.src === src)
+    if (!entry) return null
+    warmPictures.splice(warmPictures.indexOf(entry), 1)
+    clearTimeout(entry.timer)
+    return entry.img
+}
+const hasFrame = (img) => Boolean(img) && img.naturalWidth > 1 && !String(img.src).startsWith('data:')
+// Names that have painted on this page. A later mount starts the stream at once;
+// the probe (for a page that never had a picture: hosted, no runtime, a wrong
+// name) only runs if no frame comes.
+const ndiPainted = new Set()
+
+function NdiPicture({ src, className, onLoad, onError }) {
+    const box = useRef(null)
+    const picture = useRef(null)
+    const calls = useRef({ onLoad, onError })
+    useLayoutEffect(() => { calls.current = { onLoad, onError } })
+    useLayoutEffect(() => {
+        const host = box.current
+        if (!host) return undefined
+        const warm = takeWarm(src)
+        const img = warm || document.createElement('img')
+        let failed = false
+        const loaded = () => calls.current.onLoad()
+        const broke = () => { failed = true; calls.current.onError() }
+        img.addEventListener('load', loaded)
+        img.addEventListener('error', broke)
+        img.alt = ''
+        img.draggable = false
+        if (!warm) img.src = src
+        host.appendChild(img)
+        picture.current = img
+        if (warm && hasFrame(warm)) calls.current.onLoad()
+        return () => {
+            img.removeEventListener('load', loaded)
+            img.removeEventListener('error', broke)
+            picture.current = null
+            if (!failed && hasFrame(img)) keepWarm(src, img)
+            else closePicture(img)
+        }
+    }, [src])
+    useLayoutEffect(() => { if (picture.current) picture.current.className = className })
+    return <span ref={box} className="map-ndi-picture" style={{ display: 'contents' }} />
+}
+
+function MapNdiSource({ name, label, width, height, onReady = null }) {
     // A source that appears later — the sender started after the page, a
     // machine rebooted mid-show — comes back without a reload: the <img> is
     // remounted on the same schedule every brought-in file uses.
     const { attempt, onError, onLoaded } = useRetryingMedia(`${name}|${width}`)
-    const [painted, setPainted] = useState(false)
-    const [link, setLink] = useState({ ready: false, detail: 'looking for it…' })
-
-    // A different source is a different question: stop claiming the last one's
-    // picture while the new one is still being found.
-    useEffect(() => { setPainted(false) }, [name])
+    // Painted FOR a name and width, not just painted: a different source is a
+    // different question, so a new name is unpainted the moment it renders. (A
+    // reset effect on [name] ran after the warm picture had already said
+    // "painted" on mount, and a reused stream never fires load again: the
+    // picture stayed hidden behind "looking for it…", the first warm test.)
+    const pictureKey = `${name}|${width}`
+    const [paintedFor, setPaintedFor] = useState('')
+    const painted = paintedFor === pictureKey
+    const [link, setLink] = useState(() => ({ ready: ndiPainted.has(name), detail: 'looking for it…' }))
+    // The crossfade keeps the clip before on the wall until this says it has a
+    // frame (MapSourceView passes its ready() for 'ndi', a LOADING kind).
+    const readyRef = useRef(onReady)
+    useEffect(() => { readyRef.current = onReady })
 
     useEffect(() => {
         if (!name || painted) return undefined
@@ -304,7 +409,8 @@ function MapNdiSource({ name, label, width, height }) {
                 })
                 .catch(() => { if (!cancelled) timer = setTimeout(ask, NDI_RECHECK_MS) })
         }
-        ask()
+        if (ndiPainted.has(name)) timer = setTimeout(ask, NDI_RECHECK_MS)
+        else ask()
         return () => { cancelled = true; clearTimeout(timer) }
     }, [name, painted])
 
@@ -312,15 +418,18 @@ function MapNdiSource({ name, label, width, height }) {
 
     return (
         <>
-            {link.ready ? (
-                <img
-                    key={attempt}
+            {link.ready || ndiPainted.has(name) ? (
+                <NdiPicture
+                    key={`${name}|${width}|${attempt}`}
                     className={painted ? 'map-source-media' : 'map-source-hidden-video'}
                     src={ndiStreamUrl({ name, maxWidth: width })}
-                    alt=""
-                    draggable="false"
-                    onError={() => { setPainted(false); onError() }}
-                    onLoad={() => { setPainted(true); onLoaded() }}
+                    onError={() => { setPaintedFor(''); onError() }}
+                    onLoad={() => {
+                        ndiPainted.add(name)
+                        setPaintedFor(pictureKey)
+                        onLoaded()
+                        readyRef.current?.()
+                    }}
                 />
             ) : null}
             {painted ? null : <MapSourcePlaceholder label={label} detail={link.detail} width={width} height={height} />}
