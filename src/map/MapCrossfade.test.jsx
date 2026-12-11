@@ -90,3 +90,31 @@ describe('MapCrossfade', () => {
         expect(layers(container)[0].textContent).toBe('Renamed')
     })
 })
+
+// 2026-12-11: an NDI clip played while its sender was off cleared the wall after
+// 4 s. A source that will say when it has a picture holds the clip before it.
+describe('MapCrossfade: a source that holds', () => {
+    beforeEach(() => { vi.useFakeTimers() })
+    afterEach(() => { vi.useRealTimers() })
+
+    it('keeps the clip before up for as long as the new one has no picture', () => {
+        const { container, rerender } = render(view({ key: 'a', name: 'A' }, 0))
+        act(() => ready.A())
+        rerender(view({ key: 'n', name: 'NDI', holds: true }, 0))
+        advance(60000)
+        let now = layers(container)
+        expect(now.map((layer) => [layer.textContent, layer.dataset.phase])).toEqual([['A', 'shown'], ['NDI', 'loading']])
+        act(() => ready.NDI())
+        advance(60)
+        now = layers(container)
+        expect(now.map((layer) => layer.textContent)).toEqual(['NDI'])
+    })
+
+    it('still shows a web page that never says it loaded, after the wait', () => {
+        const { container, rerender } = render(view({ key: 'a', name: 'A' }, 0))
+        act(() => ready.A())
+        rerender(view({ key: 'w', name: 'Web' }, 0))
+        advance(4000)
+        expect(layers(container).at(-1).dataset.phase).toBe('shown')
+    })
+})

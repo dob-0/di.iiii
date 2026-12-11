@@ -162,9 +162,7 @@ const latticeIndices = (steps) => {
 
 function createMeshRenderer() {
     if (typeof document === 'undefined') return null
-    const canvas = document.createElement('canvas')
-    canvas.width = 1
-    canvas.height = 1
+    let canvas = null
     let gl = null
     let state = null
     let tick = 0
@@ -347,9 +345,38 @@ function createMeshRenderer() {
         return target.targets[current].texture
     }
 
-    canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); state = null })
-    canvas.addEventListener('webglcontextrestored', () => { init(); layers.forEach((layer) => layer.invalidate?.()) })
-    init()
+    // A context goes when the graphics driver restarts (Windows does that to a
+    // GPU that did not answer in 2 s) or when the page has made too many. The
+    // slices keep their last picture meanwhile. Chrome usually gives it back
+    // and says so; when it does not within about a second, a new canvas is.
+    let lostAt = 0
+    const start = () => {
+        canvas = document.createElement('canvas')
+        canvas.width = 1
+        canvas.height = 1
+        const mine = canvas
+        mine.addEventListener('webglcontextlost', (event) => {
+            event.preventDefault()
+            if (mine === canvas) { state = null; lostAt = performance.now() }
+        })
+        mine.addEventListener('webglcontextrestored', () => {
+            if (mine !== canvas) return
+            init()
+            layers.forEach((layer) => layer.invalidate?.())
+        })
+        init()
+        if (!state) lostAt = performance.now()
+    }
+    const REBUILD_AFTER_MS = 1200
+    const tryStart = () => {
+        try { start() } catch (error) { console.error('[map] no graphics context', error); state = null; lostAt = performance.now() }
+    }
+    const mend = () => {
+        if (state || performance.now() - lostAt < REBUILD_AFTER_MS) return
+        tryStart()
+        if (state) layers.forEach((layer) => layer.invalidate?.())
+    }
+    tryStart()
 
     // A source's texture, uploaded at most once per frame.
     const textureFor = (entry) => {
@@ -364,7 +391,7 @@ function createMeshRenderer() {
             state.textures.set(entry.key, record)
         }
         const live = entry.kind === 'video' || entry.kind === 'camera'
-        const picture = entry.kind === 'html' ? entry.bitmap : entry.element
+        const picture = entry.kind === 'html' || entry.kind === 'ndi' ? entry.bitmap : entry.element
         const stale = live ? record.tick !== tick : record.version !== entry.version
         if (picture && entry.ready && stale) {
             const usable = !live || picture.readyState >= 2
@@ -402,22 +429,19 @@ function createMeshRenderer() {
         return texture
     }
 
-    // Draw one slice into the corner of the shared canvas, then copy it onto
-    // the slice's own 2D canvas. Returns false if nothing could be drawn.
-    //   fx (optional): the visual's effect chain — see runEffects. With it,
-    //   `mapping` must address the FRAME (no cover-fit): the effect pass has
-    //   already fitted the source into a frame-shaped texture.
-    const draw = ({ target, width, height, positions, locals, entry, colour, mapping, blackBg, softEdge, fx = null }) => {
-        if (!state || !target || !(width > 0) || !(height > 0)) return false
-        // Grow only, in steps, so a dragged slice does not reallocate every frame.
+    // Grow only, in steps, so a dragged slice does not reallocate every frame.
+    const grow = (width, height) => {
         if (canvas.width < width || canvas.height < height) {
             canvas.width = Math.max(canvas.width, Math.ceil(width / 256) * 256)
             canvas.height = Math.max(canvas.height, Math.ceil(height / 256) * 256)
         }
-        const { uniforms } = state
+    }
+
+    // What a slice samples: its source's texture, or what its effect chain
+    // made of it. The effect pass binds its own framebuffers, program and
+    // attributes, so it runs before the slice touches the canvas.
+    const pictureFor = ({ entry, colour, fx = null }) => {
         const record = colour ? null : textureFor(entry)
-        // The effect pass, before this slice touches the canvas: it binds its
-        // own framebuffers, program and attributes, and hands back a texture.
         let picture = record?.texture || null
         let hasPicture = Boolean(record?.has)
         let flatColour = colour
@@ -429,6 +453,12 @@ function createMeshRenderer() {
                 flatColour = null
             }
         }
+        return { picture, hasPicture, flatColour }
+    }
+
+    // Draw one slice in one go, wherever the current viewport is.
+    const meshPass = ({ positions, locals, mapping, blackBg, softEdge }, { picture, hasPicture, flatColour }) => {
+        const { uniforms } = state
         gl.useProgram(state.program)
         gl.bindBuffer(gl.ARRAY_BUFFER, state.position)
         gl.enableVertexAttribArray(state.attributes.position)
@@ -436,12 +466,6 @@ function createMeshRenderer() {
         gl.bindBuffer(gl.ARRAY_BUFFER, state.local)
         gl.enableVertexAttribArray(state.attributes.local)
         gl.vertexAttribPointer(state.attributes.local, 2, gl.FLOAT, false, 0, 0)
-
-        const y = canvas.height - height
-        gl.viewport(0, y, width, height)
-        gl.scissor(0, y, width, height)
-        gl.clearColor(0, 0, 0, 0)
-        gl.clear(gl.COLOR_BUFFER_BIT)
 
         gl.activeTexture(gl.TEXTURE0)
         gl.bindTexture(gl.TEXTURE_2D, picture)
@@ -464,20 +488,81 @@ function createMeshRenderer() {
         gl.bindBuffer(gl.ARRAY_BUFFER, state.local)
         gl.bufferData(gl.ARRAY_BUFFER, locals, gl.DYNAMIC_DRAW)
         gl.drawElements(gl.TRIANGLES, state.count, gl.UNSIGNED_SHORT, 0)
+    }
 
-        // Same task as the draw, so the drawing buffer still holds it. GL
-        // counts rows from the bottom: a viewport at y = height-from-top is
-        // the canvas's TOP-left corner in image rows, so the copy reads 0, 0.
+    // The canvas's top-left width x height, cleared, as the viewport.
+    // GL counts rows from the bottom: a viewport at y = height-from-top is
+    // the canvas's TOP-left corner in image rows, so a copy reads 0, 0.
+    const clearCorner = (width, height) => {
+        const y = canvas.height - height
+        gl.viewport(0, y, width, height)
+        gl.scissor(0, y, width, height)
+        gl.clearColor(0, 0, 0, 0)
+        gl.clear(gl.COLOR_BUFFER_BIT)
+    }
+
+    // Same task as the draw, so the drawing buffer still holds it.
+    const copyCorner = (target, width, height) => {
         target.clearRect(0, 0, width, height)
         target.drawImage(canvas, 0, 0, width, height, 0, 0, width, height)
+    }
+
+    // Draw one slice into the corner of the shared canvas, then copy it onto
+    // the slice's own 2D canvas. Returns false if nothing could be drawn.
+    //   fx (optional): the visual's effect chain — see runEffects. With it,
+    //   `mapping` must address the FRAME (no cover-fit): the effect pass has
+    //   already fitted the source into a frame-shaped texture.
+    const draw = (slice) => {
+        const { target, width, height } = slice
+        if (!state || !target || !(width > 0) || !(height > 0)) return false
+        grow(width, height)
+        const picture = pictureFor(slice)
+        clearCorner(width, height)
+        meshPass(slice, picture)
+        copyCorner(target, width, height)
         return true
+    }
+
+    // ONE CANVAS PER STAGE (2026-12-04). Every slice of a stage drawn into one
+    // stage-sized picture, in order, then copied ONCE onto the stage's own
+    // canvas. The slice-by-slice path costs a WebGL snapshot plus a 2D canvas
+    // per slice per frame; with sixteen cubes that was ~5600 GPU flushes a
+    // second and Chrome's GPU thread sat at 97%, so the wall managed ~60 fps
+    // of a 120 fps visual (Emily, 12-04: "mapping desk is laggy").
+    //   items: what draw() takes per slice, minus target/width/height, with
+    //   positions in the STAGE's clip space. Later items are in front.
+    // Slices are blended like stacked canvases (premultiplied "over"). Only
+    // for slices whose look needs no CSS — stageBatch.js decides that.
+    const drawStage = ({ target, width, height, items }) => {
+        if (!state || !target || !(width > 0) || !(height > 0)) return false
+        grow(width, height)
+        const pictures = items.map((item) => pictureFor(item))
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+        clearCorner(width, height)
+        gl.enable(gl.BLEND)
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+        items.forEach((item, index) => meshPass(item, pictures[index]))
+        gl.disable(gl.BLEND)
+        copyCorner(target, width, height)
+        return true
+    }
+
+    // A layer that throws is said once and skipped for that frame. The next
+    // frame used to be asked for only after every layer had drawn, so one
+    // exception anywhere stopped the whole wall for good, on its last picture.
+    let complained = 0
+    const complain = (error) => {
+        if (performance.now() - complained < 5000) return
+        complained = performance.now()
+        console.error('[map] a slice could not be drawn this frame', error)
     }
 
     const loop = () => {
         frameId = 0
         if (!layers.size) return
         tick += 1
-        layers.forEach((layer) => layer.frame())
+        if (!state) mend()
+        layers.forEach((layer) => { try { layer.frame() } catch (error) { complain(error) } })
         // An effect chain nobody has drawn for ~5 s (a visual taken off, a
         // preview closed) gives its two frame-sized textures back.
         if (state && tick % 60 === 0) {
@@ -490,6 +575,7 @@ function createMeshRenderer() {
         get ok() { return Boolean(state) },
         get tick() { return tick },
         draw,
+        drawStage,
         add(layer) {
             layers.add(layer)
             if (!frameId) frameId = requestAnimationFrame(loop)

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MapStage from './MapStage.jsx'
+import { OnTheWall } from './MapSourceView.jsx'
 import { useMapDocument, useMapChannelListener } from './useMapDocument.js'
 import useDeskClock from './useDeskClock.js'
 import { mapOutputReason } from './mapOutputReason.js'
@@ -9,22 +10,40 @@ import RigBlackout from '../rig/RigBlackout.jsx'
 import useScreenWakeLock from '../hooks/useScreenWakeLock.js'
 import useDocumentTitle from '../hooks/useDocumentTitle.js'
 import { isPreviewRequest, signalPreviewReady } from '../utils/previewMode.js'
+import { WallErrorBoundary } from '../components/quietSurface.jsx'
 import './mapSurface.css'
 
 // THE SIGNAL.
 //
-// Nothing on this page but the surfaces. No chrome, no title, no cursor once
-// it has been still for a moment, and a background that is actually black —
-// because on a projector every non-black pixel is light thrown at a wall
-// somebody is standing in front of.
+// Nothing on this page but the surfaces. No chrome, no title, no cursor, no
+// words, and a background that is actually black — because on a projector every
+// non-black pixel is light thrown at a wall somebody is standing in front of.
+//
+// FULL SCREEN, NOTHING AT ALL (2026-12-11, Emily: "we can't have this on
+// projector"). Once the window fills its display — full screen, kiosk, F11 — no
+// control is drawn and no cursor is shown, whatever the mouse does: a pointer
+// that wanders onto the projector mid-show changes nothing there. Only a window
+// that is still a window, being carried to its display, answers the mouse with
+// the Full screen button. Double-click or F goes full screen and back.
 //
 // It renders through the same MapStage the desk previews with, at the window's
 // own size, so what was aligned is what projects.
 const IDLE_CURSOR_MS = 2000
+// Chrome tells a page the pointer "moved" when the page moved under it (a load,
+// a resize). Only a real travel of a few pixels counts as somebody's hand.
+const HAND_TRAVEL_PX = 6
+
+/** Does this window fill its display? Full screen by the page, F11 or --kiosk. */
+export const fillsDisplay = (scope = globalThis) => {
+    if (scope.document?.fullscreenElement) return true
+    if (scope.matchMedia?.('(display-mode: fullscreen)')?.matches) return true
+    const screen = scope.screen
+    return Boolean(screen?.width) && Math.abs(scope.innerWidth - screen.width) <= 1 && Math.abs(scope.innerHeight - screen.height) <= 1
+}
 const NO_NETWORK = { nodes: [], wires: [] }
 
 export default function MapOutput({ projectId, spaceId }) {
-    const { store, mapping, document: doc } = useMapDocument(projectId, { role: 'out' })
+    const { mapping, document: doc, receiveCourierOps } = useMapDocument(projectId, { role: 'out' })
     // LFOs swing to the same beat as the desk, drawn a little ahead like the show's windows.
     useDeskClock(mapping?.tempo, { out: true })
     // The project's picture operators, for a surface whose source is Pictures.
@@ -56,7 +75,7 @@ export default function MapOutput({ projectId, spaceId }) {
     // this stands down — one engine, one camera open, per page.
     const drawsPictures = (fallbackMapping?.surfaces || []).some((surface) => surface.enabled !== false && surface.source?.kind === 'network' && surface.source?.ref)
     useTopNetwork({ network: drawsPictures ? NO_NETWORK : network, spaceId, assets: doc?.assets || null, projectId })
-    useMapChannelListener(projectId, store)
+    useMapChannelListener(projectId, receiveCourierOps)
 
     // A projector output must survive unattended, the same as Raw's (see
     // src/hooks/useScreenWakeLock.js) — a two-display rig going black 15
@@ -74,27 +93,60 @@ export default function MapOutput({ projectId, spaceId }) {
         width: typeof window === 'undefined' ? 0 : window.innerWidth,
         height: typeof window === 'undefined' ? 0 : window.innerHeight
     }))
-    const [idle, setIdle] = useState(false)
+    const [full, setFull] = useState(() => fillsDisplay())
+    // Asleep from the start: opening or reloading the wall shows no button.
+    const [awake, setAwake] = useState(false)
 
     useEffect(() => {
-        const onResize = () => setViewport({ width: window.innerWidth, height: window.innerHeight })
-        window.addEventListener('resize', onResize)
-        onResize()
-        return () => window.removeEventListener('resize', onResize)
+        const look = () => {
+            // A minimised window measures 0 × 0: keep the picture's size, so it
+            // is there at once when the window comes back.
+            if (window.innerWidth > 0 && window.innerHeight > 0) setViewport({ width: window.innerWidth, height: window.innerHeight })
+            setFull(fillsDisplay())
+        }
+        window.addEventListener('resize', look)
+        document.addEventListener('fullscreenchange', look)
+        look()
+        return () => {
+            window.removeEventListener('resize', look)
+            document.removeEventListener('fullscreenchange', look)
+        }
     }, [])
 
     useEffect(() => {
+        if (full || isPreview) { setAwake(false); return undefined }
         let timer = null
-        const wake = () => {
-            setIdle(false)
+        let from = null
+        const onMove = (event) => {
+            if (!from) { from = [event.screenX, event.screenY]; return }
+            if (Math.hypot(event.screenX - from[0], event.screenY - from[1]) < HAND_TRAVEL_PX) return
+            from = [event.screenX, event.screenY]
+            setAwake(true)
             clearTimeout(timer)
-            timer = setTimeout(() => setIdle(true), IDLE_CURSOR_MS)
+            timer = setTimeout(() => setAwake(false), IDLE_CURSOR_MS)
         }
-        wake()
-        window.addEventListener('pointermove', wake)
+        window.addEventListener('pointermove', onMove)
         return () => {
             clearTimeout(timer)
-            window.removeEventListener('pointermove', wake)
+            window.removeEventListener('pointermove', onMove)
+        }
+    }, [full, isPreview])
+
+    // What a browser does with a stray hand: a right click opens its menu over
+    // the picture, a file let go here replaces the whole page with that file,
+    // Ctrl+wheel zooms it. None of that belongs on a wall.
+    useEffect(() => {
+        const stop = (event) => event.preventDefault()
+        const noZoom = (event) => { if (event.ctrlKey) event.preventDefault() }
+        window.addEventListener('contextmenu', stop)
+        window.addEventListener('dragover', stop)
+        window.addEventListener('drop', stop)
+        window.addEventListener('wheel', noZoom, { passive: false })
+        return () => {
+            window.removeEventListener('contextmenu', stop)
+            window.removeEventListener('dragover', stop)
+            window.removeEventListener('drop', stop)
+            window.removeEventListener('wheel', noZoom)
         }
     }, [])
 
@@ -110,45 +162,61 @@ export default function MapOutput({ projectId, spaceId }) {
     }, [viewport, mapping])
 
     return (
-        <div className={`map-output${idle ? ' is-idle' : ''}`}>
+        <div className={`map-output${awake ? ' is-awake' : ''}`}>
             {stage.width > 0 ? (
-                <MapStage mapping={fallbackMapping} spaceId={spaceId} width={stage.width} height={stage.height} network={network} assets={doc?.assets || null} projectId={projectId} live />
+                <OnTheWall.Provider value>
+                    {/* A crash in one picture costs the stage, not the page: the
+                        document, the connections and the beat stay, and the stage
+                        is drawn again a moment later. */}
+                    <WallErrorBoundary>
+                    <MapStage mapping={fallbackMapping} spaceId={spaceId} width={stage.width} height={stage.height} network={network} assets={doc?.assets || null} projectId={projectId} live />
+                    </WallErrorBoundary>
+                </OnTheWall.Provider>
             ) : null}
-            {isPreview ? null : <MapOutputControls />}
+            {isPreview ? null : <MapOutputControls awake={awake && !full} />}
             <RigBlackout />
         </div>
     )
 }
 
-// The only chrome the signal carries, and it hides itself the moment the
-// pointer stops. Everything here is one problem: getting this window onto the
-// projector and filling it, which is otherwise a drag and an F11 in the dark.
-function MapOutputControls() {
+// The only chrome the signal carries: getting this window onto the projector and
+// filling it, which is otherwise a drag and an F11 in the dark. Drawn only while
+// the window is still a window and a hand is moving over it.
+//
+// NOTHING HERE ASKS PERMISSION ON ITS OWN. The list of displays comes from the
+// Window Management API, and the first call to it makes Chrome put up "…wants to
+// manage windows on all your displays". It used to be called as the page opened,
+// so that question stood on the projector (2026-12-11). Now the displays are
+// listed only where the permission was given before, or after somebody presses
+// "Displays".
+function MapOutputControls({ awake }) {
     const [screens, setScreens] = useState([])
-    const [full, setFull] = useState(false)
-
-    useEffect(() => {
-        const onChange = () => setFull(Boolean(document.fullscreenElement))
-        document.addEventListener('fullscreenchange', onChange)
-        onChange()
-        return () => document.removeEventListener('fullscreenchange', onChange)
-    }, [])
+    const [canAsk, setCanAsk] = useState(false)
+    const detailsRef = useRef(null)
 
     const listScreens = useCallback(async () => {
-        // The Window Management API is Chromium-only and asks permission the
-        // first time. Everywhere else this stays an empty list and the plain
-        // fullscreen button is all there is — which still works.
-        if (typeof window === 'undefined' || !window.getScreenDetails) return
         try {
-            const details = await window.getScreenDetails()
-            setScreens(details.screens || [])
-            details.addEventListener?.('screenschange', () => setScreens(details.screens || []))
+            const details = detailsRef.current || await window.getScreenDetails()
+            if (!detailsRef.current) details.addEventListener?.('screenschange', () => setScreens([...(details.screens || [])]))
+            detailsRef.current = details
+            setScreens([...(details.screens || [])])
+            setCanAsk(false)
         } catch {
-            setScreens([])
+            setCanAsk(false)
         }
     }, [])
 
-    useEffect(() => { listScreens() }, [listScreens])
+    useEffect(() => {
+        if (typeof window === 'undefined' || !window.getScreenDetails) return undefined
+        let gone = false
+        const asked = navigator.permissions?.query?.({ name: 'window-management' })
+        Promise.resolve(asked).then((status) => {
+            if (gone || !status) return
+            if (status.state === 'granted') listScreens()
+            else if (status.state === 'prompt') setCanAsk(true)
+        }).catch(() => { /* a browser that cannot say: the plain button is all there is */ })
+        return () => { gone = true }
+    }, [listScreens])
 
     const goFullscreen = useCallback(async (screen = null) => {
         const element = document.documentElement
@@ -171,12 +239,28 @@ function MapOutputControls() {
         }
     }, [])
 
+    // The way in and out without a button to aim at.
+    useEffect(() => {
+        const onKey = (event) => {
+            if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
+            if (event.key === 'f' || event.key === 'F') goFullscreen()
+        }
+        const onDouble = (event) => { if (!event.target?.closest?.('button')) goFullscreen() }
+        window.addEventListener('keydown', onKey)
+        window.addEventListener('dblclick', onDouble)
+        return () => {
+            window.removeEventListener('keydown', onKey)
+            window.removeEventListener('dblclick', onDouble)
+        }
+    }, [goFullscreen])
+
+    if (!awake) return null
     return (
         <div className="map-output-controls">
-            <button type="button" onClick={() => goFullscreen()}>{full ? 'Exit full screen' : 'Full screen'}</button>
+            <button type="button" onClick={() => goFullscreen()} title="Fill this display (F, or double-click)">Full screen</button>
             {screens.length > 1 ? screens.map((screen, index) => (
                 <button
-                    key={screen.label || index}
+                    key={`${screen.label}-${index}`}
                     type="button"
                     onClick={() => goFullscreen(screen)}
                     title={`${screen.width}x${screen.height}${screen.isPrimary ? ' (primary)' : ''}`}
@@ -184,6 +268,7 @@ function MapOutputControls() {
                     {screen.label || `Display ${index + 1}`}
                 </button>
             )) : null}
+            {canAsk ? <button type="button" onClick={listScreens} title="Pick which display to fill. Chrome asks once whether it may.">Displays…</button> : null}
         </div>
     )
 }

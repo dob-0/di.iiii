@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MapCueList from '../map/MapCueList.jsx'
 import MapInspector from '../map/MapInspector.jsx'
 import { MapMachinesList, MapSurfaceList, MapWallView, nextCorners } from '../map/MapDeskParts.jsx'
-import { buildMapOutputPath, buildMapPath } from '../map/mapRouting.js'
+import { buildMapOutputWindowUrl, buildMapPath } from '../map/mapRouting.js'
 import { cueForKey, isCueKey } from '../map/cueFiring.js'
 import { lightingDeskPath, setLightBlackout, setLightMaster } from '../map/lightingLink.js'
 import { useMachinePresence } from '../project/tops/useMachinePresence.js'
@@ -92,7 +92,7 @@ function OutWindow({ ctx }) {
                         {out ? (out.label || 'Picture Out') : 'Deck master'} · preview
                     </span>
                     {surfaces.length ? (
-                        <button type="button" className="perform-action" onClick={() => window.open(buildMapOutputPath(ctx.spaceId, ctx.projectId), `di-map-out-${ctx.projectId}`, 'noopener')}>Open output</button>
+                        <button type="button" className="perform-action" onClick={() => window.open(buildMapOutputWindowUrl(ctx.spaceId, ctx.projectId), `di-map-out-${ctx.projectId}`, 'noopener')}>Open output</button>
                     ) : null}
                 </div>
             ) : null}
@@ -274,7 +274,7 @@ function WallOutWindow({ ctx }) {
                 />
             ) : <p className="perform-dim">The wall is empty: nothing goes out yet.</p>}
             <div className="perform-pane" style={{ height: 'auto', flex: 'none' }}>
-                <button type="button" className="perform-action" onClick={() => window.open(buildMapOutputPath(ctx.spaceId, ctx.projectId), `di-map-out-${ctx.projectId}`, 'noopener')}>Open output</button>
+                <button type="button" className="perform-action" onClick={() => window.open(buildMapOutputWindowUrl(ctx.spaceId, ctx.projectId), `di-map-out-${ctx.projectId}`, 'noopener')}>Open output</button>
             </div>
         </div>
     )

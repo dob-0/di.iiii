@@ -424,7 +424,7 @@ const buildCreationComponentsForType = (type = 'box') => {
 }
 
 const normalizeAsset = (asset = {}) => ({
-  id: ensureString(asset.id, generateId('asset')),
+  id: ensureString(asset.id) || generateId('asset'),
   name: ensureString(asset.name, 'Untitled Asset'),
   mimeType: ensureString(asset.mimeType, 'application/octet-stream'),
   size: Math.max(0, ensureNumber(asset.size, 0)),
@@ -1250,7 +1250,7 @@ const normalizeEntity = (entity = {}) => {
   }
 
   return {
-    id: ensureString(entity.id, generateId('entity')),
+    id: ensureString(entity.id) || generateId('entity'),
     type,
     name: ensureString(entity.name, `${type[0].toUpperCase()}${type.slice(1)} Entity`),
     parentId: ensureString(entity.parentId, '') || null,
@@ -2289,7 +2289,7 @@ const normalizeProjectNode = (node = {}) => {
   ) || null
 
   return {
-    id: ensureString(source.id, generateId('node')),
+    id: ensureString(source.id) || generateId('node'),
     typeId,
     label: ensureString(source.label, typeId),
     values,
@@ -2310,7 +2310,7 @@ const normalizeProjectEdge = (edge = {}) => {
   const fromPort = ensureString(source.fromPort, 'out')
   const toPort = ensureString(source.toPort, ensureString(source.label, 'in'))
   return {
-    id: ensureString(source.id, generateId('edge')),
+    id: ensureString(source.id) || generateId('edge'),
     fromNodeId,
     fromPort,
     toNodeId,
@@ -2321,7 +2321,7 @@ const normalizeProjectEdge = (edge = {}) => {
 const normalizeTemplate = (template = {}) => {
   const source = template && typeof template === 'object' ? template : {}
   return {
-    id: ensureString(source.id, generateId('template')),
+    id: ensureString(source.id) || generateId('template'),
     label: ensureString(source.label, 'Untitled Template'),
     typeId: ensureString(source.typeId, ensureString(source.definitionId, '')),
     values: source.values && typeof source.values === 'object' ? cloneValue(source.values) : {}

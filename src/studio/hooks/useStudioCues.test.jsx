@@ -79,8 +79,11 @@ describe('a cue fired from the 3D scene and the same cue fired from the mapper',
 
         // One batch of ops, byte for byte — the fade the cue asks for and the
         // state of every surface it names, and nothing about geometry.
-        expect(studioApplyLocalOps.mock.calls).toEqual(mapperApplyLocalOps.mock.calls)
-        expect(mapperApplyLocalOps.mock.calls[0][0]).toEqual([
+        // (Each batch carries its own op ids: the courier mints them, so a wall
+        // that hears an edit twice knows it.)
+        const bare = (calls) => calls.map(([ops, ...rest]) => [ops.map(({ opId, ...op }) => { expect(opId).toBeTruthy(); return op }), ...rest])
+        expect(bare(studioApplyLocalOps.mock.calls)).toEqual(bare(mapperApplyLocalOps.mock.calls))
+        expect(bare(mapperApplyLocalOps.mock.calls)[0][0]).toEqual([
             { type: 'setMappingState', payload: { patch: { fade: 1.5 } } },
             { type: 'setMappingSurface', payload: { surfaceId: 'srf-wall', patch: { opacity: 1, enabled: true } } }
         ])

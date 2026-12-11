@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildMapOutputPath, buildMapPath, getMapLocationState, isMapLocation } from './mapRouting.js'
+import { buildMapOutputPath, buildMapOutputWindowUrl, buildMapPath, getMapLocationState, isMapLocation } from './mapRouting.js'
 
 const at = (pathname) => getMapLocationState({ pathname })
 
@@ -37,5 +37,22 @@ describe('map lane routing', () => {
 
     it('is not the lane when a segment is empty', () => {
         expect(isMapLocation(at('//map/wall'))).toBe(false)
+    })
+})
+
+// The wall's window opens on the OTHER loopback name, so Chrome gives it its own
+// six connections instead of queueing it behind the desk's streams (2026-12-11:
+// the studio wall sat on "looking for it…" while the desk showed the NDI picture).
+describe('buildMapOutputWindowUrl', () => {
+    const at = (href) => new URL(href)
+    it('opens a desk on localhost on 127.0.0.1, and the other way round', () => {
+        expect(buildMapOutputWindowUrl('studio-room', 'studio-screen', at('http://localhost:5200/studio-room/map/studio-screen')))
+            .toBe('http://127.0.0.1:5200/studio-room/map/studio-screen/out')
+        expect(buildMapOutputWindowUrl('studio-room', 'studio-screen', at('http://127.0.0.1:5200/studio-room/map/studio-screen')))
+            .toBe('http://localhost:5200/studio-room/map/studio-screen/out')
+    })
+    it('keeps the plain path anywhere else', () => {
+        expect(buildMapOutputWindowUrl('bar', 'bar-window', at('https://dev.diiii.xyz/bar/map/bar-window'))).toBe(buildMapOutputPath('bar', 'bar-window'))
+        expect(buildMapOutputWindowUrl('bar', 'bar-window', at('http://ponyo.local:5190/bar/map/bar-window'))).toBe(buildMapOutputPath('bar', 'bar-window'))
     })
 })

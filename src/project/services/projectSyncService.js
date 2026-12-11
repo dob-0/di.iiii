@@ -1,3 +1,5 @@
+import { isLoopbackPage } from '../../services/apiClient.js'
+
 // EventSource auto-retries every ~3s, forever — a stopped local server (di
 // down, laptop lid, venue wifi) got an uncapped request drip from every open
 // tab. Same cap as sceneSyncService: after a few straight failures, close and
@@ -5,8 +7,14 @@
 // reconnect with the same arguments. One success resets the count.
 export const RECONNECT_ERRORS_BEFORE_COOLDOWN = 3
 export const RECONNECT_COOLDOWN_MS = 15000
+// The server on this very machine: a request costs nothing, and a wall that
+// lost it (the mapper's window restarted mid-show) must be following again as
+// soon as it answers, not a quarter of a minute later.
+export const LOCAL_RECONNECT_MS = 600
 
-export function createProjectSyncService() {
+export function createProjectSyncService({ local = isLoopbackPage() } = {}) {
+    const errorsAllowed = local ? 1 : RECONNECT_ERRORS_BEFORE_COOLDOWN
+    const cooldownMs = local ? LOCAL_RECONNECT_MS : RECONNECT_COOLDOWN_MS
     let eventSource = null
     let cooldownTimer = null
     let errorCount = 0
@@ -21,6 +29,7 @@ export function createProjectSyncService() {
         const handlers = eventSource.__handlers
         if (handlers) {
             eventSource.removeEventListener('project-op', handlers.handleProjectOp)
+            eventSource.removeEventListener('project-courier', handlers.handleCourier)
             eventSource.removeEventListener('ready', handlers.handleReady)
         }
         eventSource.close()
@@ -30,6 +39,7 @@ export function createProjectSyncService() {
     const connect = ({
         eventsUrl,
         onProjectOp,
+        onCourierOps,
         onReady,
         onOpen,
         onError,
@@ -40,7 +50,7 @@ export function createProjectSyncService() {
             return
         }
         disconnect()
-        lastConnectArgs = { eventsUrl, onProjectOp, onReady, onOpen, onError, onReadyError }
+        lastConnectArgs = { eventsUrl, onProjectOp, onCourierOps, onReady, onOpen, onError, onReadyError }
         const source = new EventSource(eventsUrl)
         eventSource = source
 
@@ -48,6 +58,17 @@ export function createProjectSyncService() {
             if (!event?.data || typeof onProjectOp !== 'function') return
             try {
                 onProjectOp(JSON.parse(event.data))
+            } catch {
+                // ignore
+            }
+        }
+
+        // An edit another window on this machine made, not saved yet
+        // (src/map/mapCourier.js, POST /api/projects/:id/courier).
+        const handleCourier = (event) => {
+            if (!event?.data || typeof onCourierOps !== 'function') return
+            try {
+                onCourierOps(JSON.parse(event.data))
             } catch {
                 // ignore
             }
@@ -70,6 +91,7 @@ export function createProjectSyncService() {
         }
 
         source.addEventListener('project-op', handleProjectOp)
+        source.addEventListener('project-courier', handleCourier)
         source.addEventListener('ready', handleReady)
         source.onopen = () => {
             errorCount = 0
@@ -78,7 +100,7 @@ export function createProjectSyncService() {
         source.onerror = () => {
             onError?.()
             errorCount += 1
-            if (errorCount < RECONNECT_ERRORS_BEFORE_COOLDOWN) {
+            if (errorCount < errorsAllowed) {
                 // the browser's own ~3s retry is fine for a blip
                 return
             }
@@ -88,10 +110,10 @@ export function createProjectSyncService() {
             cooldownTimer = setTimeout(() => {
                 cooldownTimer = null
                 connect(args)
-            }, RECONNECT_COOLDOWN_MS)
+            }, cooldownMs)
         }
 
-        source.__handlers = { handleProjectOp, handleReady }
+        source.__handlers = { handleProjectOp, handleCourier, handleReady }
     }
 
     return {

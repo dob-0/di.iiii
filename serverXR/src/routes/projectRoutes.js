@@ -21,6 +21,7 @@ const isHtmlUpload = (file) => {
   return /\.html?$/i.test(String(file?.originalname || ''))
 }
 const { findIdlessCreateOp } = require('../opValidation')
+const { requireLocalRuntime } = require('../localRuntimeGuard')
 const { placeOps } = require('../../../shared/placement.cjs')
 const { actorFromAuthState } = require('../opActor')
 const { countProjectLayers } = require('../../../shared/layers.cjs')
@@ -60,6 +61,14 @@ const tellFollows = (...spaceIds) => {
     try { require('../follow/waiters').noteChange(spaceId) } catch { /* nobody waiting */ }
   }
 }
+
+// What the courier hands on (src/map/mapCourier.js): edits to the mapping that
+// carry the id they will be saved under, and nothing else.
+const COURIER_MAX_OPS = 400
+const isCourierOp = (op) => Boolean(op) && typeof op === 'object'
+  && typeof op.opId === 'string' && op.opId.length > 0 && op.opId.length <= 200
+  && typeof op.type === 'string' && /^(set|create|delete|reorder)Mapping[A-Za-z]+$/.test(op.type)
+  && Boolean(op.payload) && typeof op.payload === 'object'
 
 function registerProjectRoutes(router, {
   config = {},
@@ -1172,6 +1181,27 @@ function registerProjectRoutes(router, {
         project: nextMeta,
         document: nextDocument
       })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  // THE COURIER: a mapping edit handed to every page that listens, at once and
+  // before it is saved. The op itself still goes through POST /ops, which is
+  // the record; a page that heard it here knows it by its opId when it comes
+  // again. Same write gate as /ops (index.js requireWriteRole + the space), and
+  // only on a machine's own server: across a network the op stream is the way.
+  router.post('/api/projects/:projectId/courier', requireLocalRuntime, async (req, res, next) => {
+    try {
+      const project = await resolveProjectContext(req.params.projectId)
+      if (!project) return res.status(404).json({ error: 'Project not found.' })
+      await ensureSpaceWritable(project.spaceId)
+      const ops = req.body?.ops
+      if (!Array.isArray(ops) || !ops.length || ops.length > COURIER_MAX_OPS || !ops.every(isCourierOp)) {
+        return res.status(400).json({ error: 'The courier carries 1 to ' + COURIER_MAX_OPS + ' mapping operations, each with its opId.' })
+      }
+      await broadcastProjectLiveEvent(project.projectId, 'project-courier', { ops })
+      res.status(204).end()
     } catch (error) {
       next(error)
     }

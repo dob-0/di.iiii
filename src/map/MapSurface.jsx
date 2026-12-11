@@ -7,7 +7,7 @@ import { useMapDocument } from './useMapDocument.js'
 import useDeskClock from './useDeskClock.js'
 import { useProjectLayers } from '../project/useProjectLayers.js'
 import { toTopNetwork } from '../project/tops/useTopNetwork.js'
-import { buildMapOutputPath } from './mapRouting.js'
+import { buildMapOutputWindowUrl } from './mapRouting.js'
 import { listProjects, uploadProjectAsset } from '../project/services/projectsApi.js'
 import { transportWarning } from './transportCeiling.js'
 import { lightingDeskPath, probeLightingDesk } from './lightingLink.js'
@@ -24,6 +24,7 @@ import { MapAutopilot, MapDeck, MapEffectsBrowser, MapEffectsPanel, MapOutputMon
 import { MapSplit, useDeskSplits } from './MapSplit.jsx'
 import { paramSpecSignature, subscribeVisualParams } from './visualParams.js'
 import MapAdvancedOutput from './MapAdvancedOutput.jsx'
+import MapRackHost from './MapRackHost.jsx'
 import { isScreenKind, presetScreens } from './wallScreens.js'
 import { generateId } from '../shared/projectSchema.js'
 import './mapSurface.css'
@@ -430,7 +431,7 @@ export default function MapSurface({ projectId, spaceId }) {
     }, [surfaces, cues, visuals, applyOps])
 
     const openOutput = useCallback(() => {
-        window.open(buildMapOutputPath(spaceId, projectId), `di-map-out-${projectId}`, 'noopener')
+        window.open(buildMapOutputWindowUrl(spaceId, projectId), `di-map-out-${projectId}`, 'noopener')
     }, [spaceId, projectId])
 
     const referenceUrl = localReference || reference.url
@@ -640,6 +641,7 @@ export default function MapSurface({ projectId, spaceId }) {
     )
 
     return (
+        <MapRackHost>
         <div className="map-desk map-desk-dock" role="region" aria-label="Projection desk" onDragOver={onDeskDragOver} onDrop={onDeskDrop}>
             <SurfaceBar
                 here="map"
@@ -770,6 +772,7 @@ export default function MapSurface({ projectId, spaceId }) {
                 />
             ) : null}
         </div>
+        </MapRackHost>
     )
 }
 

@@ -65,7 +65,19 @@ const resolveRawBase = ({
 }
 
 const SERVER_UNAVAILABLE_COOLDOWN_MS = 15000
+// The server on THIS machine (a show laptop, a `di` install): one dropped
+// request there is a blip of milliseconds, not a site that is down, and 15 s
+// of refusing to ask froze the mapping wall for 15 s. Asking again costs a
+// loopback connection.
+const LOCAL_UNAVAILABLE_COOLDOWN_MS = 500
 let serverUnavailableUntil = 0
+
+/** Is this page served from its own machine (localhost, 127.0.0.1, *.localhost)? */
+export const isLoopbackHostname = (hostname = '') => {
+    const name = String(hostname || '').toLowerCase().replace(/\.$/, '')
+    return LOOPBACK_HOSTS.has(name) || name === '[::1]' || name.endsWith('.localhost')
+}
+export const isLoopbackPage = () => typeof window !== 'undefined' && isLoopbackHostname(window.location?.hostname)
 
 const normalizeLoopbackBase = (baseUrl = '', { locationOrigin = '', locationHostname = '' } = {}) => {
     if (!baseUrl) {
@@ -127,7 +139,7 @@ export const clearServerUnavailable = () => {
     serverUnavailableUntil = 0
 }
 
-export const markServerUnavailable = (cooldownMs = SERVER_UNAVAILABLE_COOLDOWN_MS) => {
+export const markServerUnavailable = (cooldownMs = isLoopbackPage() ? LOCAL_UNAVAILABLE_COOLDOWN_MS : SERVER_UNAVAILABLE_COOLDOWN_MS) => {
     serverUnavailableUntil = Date.now() + Math.max(0, Number(cooldownMs) || 0)
     return getServerUnavailableRetryDelay()
 }

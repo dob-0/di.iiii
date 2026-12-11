@@ -6,8 +6,16 @@ import { useEffect, useRef, useState } from 'react'
 // starts to fade in once it says it has something to show. A page needs a
 // second to load, a video its first frame; the wall keeps the old visual all
 // that time instead of dipping to black or showing a loading card to the room.
-// A source that never says so is shown anyway after READY_WAIT_MS, so a broken
-// file can never freeze the wall on the visual before it.
+//
+// How long it waits depends on what the source can say:
+//   item.holds   it WILL say when it has a picture (a video, an image, a live
+//                NDI feed, an uploaded page through the relay). The visual
+//                before it stays up until then, however long: an NDI clip
+//                played while its sender is off used to clear the wall after
+//                4 s and put "looking for it…" there (2026-12-11). The desk
+//                says what it is waiting for (MapDeskDock.jsx).
+//   otherwise    a web page may never say it has loaded although it is
+//                perfectly visible: it is shown anyway after READY_WAIT_MS.
 //
 // New over old: the incoming layer fades in on top while the outgoing one stays
 // fully up, then the outgoing one is unmounted. For an opaque picture that is
@@ -43,7 +51,8 @@ export default function MapCrossfade({ item, fade = 0, renderItem }) {
     })
 
     // Give up waiting on a source that never reports in.
-    const loadingId = layers.find((layer) => layer.phase === 'loading')?.id
+    const loading = layers.find((layer) => layer.phase === 'loading')
+    const loadingId = loading?.item?.holds ? undefined : loading?.id
     useEffect(() => {
         if (loadingId === undefined) return undefined
         const timer = setTimeout(() => reveal(loadingId), READY_WAIT_MS)
@@ -77,7 +86,7 @@ export default function MapCrossfade({ item, fade = 0, renderItem }) {
                 transitionDuration: `${Math.max(0, fade)}s`
             }}
         >
-            {renderItem(layer.item, () => reveal(layer.id))}
+            {renderItem(layer.item, () => reveal(layer.id), layer.phase)}
         </div>
     ))
 }

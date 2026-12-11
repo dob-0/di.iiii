@@ -1246,3 +1246,47 @@ Guard:
 - `src/map/mappingState.test.js` "undoing a delete of the playing clip…", plus the `serverXR/src/schemaSync.test.js` twin.
 - `src/map/deckDelete.test.jsx`, `src/map/mediaRack.test.js` "unused clip pages are capped", `src/map/visualUploadCheck.test.js`.
 - Browser checks on the copy: desk+/out save 0.35 s (was 2.7–14.5 s), 30 fast switches keep ≤7 pages with 0 WebGL warnings, HAP and empty refused, H.264 added. The scrubber turns GIF (10 frames) and WebP into clean files on Windows.
+
+## The mapping desk and the wall stuttered: clip pages throttled, and sixteen canvases per frame (2026-12-04)
+
+Symptom (at the bar desk, "mapping desk is laggy"): the Output and Preview monitors and the /out wall stuttered. Measured on ponyo (Chrome, RTX 5060, 1646×1029 at 175 %): the same clip page that runs 120 fps alone ran 48–57 fps inside the desk with about half its frames late (up to 50 ms), and 25–30 fps on /out.
+Cause, two parts:
+1. The relay pages sat in `.map-relay-rack` at `opacity: 0`. Chrome treats a fully transparent cross-origin (sandboxed) frame as hidden and throttles its animation frames: 1 fps in a bare harness, 25–57 fps and uneven in the desk. The 11-12 relay measurement (117 of 122 frames) predates the Chrome version that does this.
+2. Unthrottled, the pages then saturated Chrome's GPU thread: every slice drew its own canvas (a WebGL draw, a snapshot and a 2D canvas copy per slice per frame). With 16 cubes that was ~5600 GPU command flushes a second, CrGpuMain at 97 %, and /out at ~60 fps of a 120 fps page. The desk also ran each clip page twice (Output and Preview had a rack each).
+Fix:
+- `src/map/mapSurface.css`: the rack is a 1 px window at opacity 0.01 (the pages are still laid out full size; nothing visible).
+- `src/map/stageBatch.js` + `meshRenderer.js` `drawStage`: a stage whose surfaces are all meshes with a plain look (no CSS opacity, filter or blend: `plainLook` in `MapStage.jsx`) and no crossfade in progress paints every slice into one stage-sized picture, in order, with premultiplied "over" blending, and copies it once. Otherwise, and for a frame of handover, the slices draw themselves exactly as before. The switch is done inside one renderer frame; both sides draw from the same rack textures. Off switch for comparing: `localStorage['di.map.oneCanvas'] = 'off'`.
+- `src/map/MapRackHost.jsx`: the desk (`MapSurface.jsx`) shares one rack between all its stages, so a clip shown in Output and Preview is one page, uploaded once per frame. /out keeps its own.
+- `MapMeshLayer.jsx`: draw item split out (`prepare`), stage-space positions, layout-effect registration so a new slice canvas is hidden before its first paint.
+Result (same harness, headless Chrome on the NVIDIA GPU): /out clip 30 → 120 fps, 236 → 0 late frames, relay 30 → 120/s; desk 120 fps with its clip page at 120 and 0 late frames, CrGpuMain 76 % (was 96 % with the pages unthrottled and unshared). Pixels: painter on vs off on a frozen /out frame max difference 2/255.
+Guard: `src/map/stageBatch.test.js` (which stages may batch, ordering, redraw only on change, crossfade handover in one frame, eligibility and off switch, no-WebGL fallback, and the rack CSS must keep opacity > 0 and an area; the CSS check fails on the old rule).
+
+## An NDI clip stayed black and the desk piled up streams: one <img> re-pointed per keystroke (2026-12-11)
+
+Symptom (studio desk, Resolume Arena sending NDI on the same laptop): the NDI clip "doesn't work good". The receiver (`/ndi/api/stats`) held `p`, `po`, `pony` and `ponyo` at 1920 wide, one subscriber each: four 1080p NDI decodes and JPEG encodes (~47 ms each), and four of the six connections Chrome gives a page per origin. Reproduced on a scratch desk: typing `ponyo` into "NDI source name" left only `p` streaming, the Preview on "looking for it…" and the Output black.
+Cause: every keystroke saved the name, and `MapNdiSource` changed the `src` of ONE `<img>` that was mid-way through an endless multipart/x-mixed-replace load. Chrome did not reliably ask for the new address and kept the old stream; a detached element still referenced kept its stream too. (A plain `<img>` whose src changes closes its old stream in a test page, so the page alone does not show it; the desk does.)
+Fix:
+- `src/map/MapSourceView.jsx` `NdiPicture`: one element per address (`key` = name|width|attempt); the address is set in a layout effect and the cleanup points the element at a blank pixel before React removes it, which closes the connection. The src is set in the effect, not as a JSX prop, because StrictMode's mount → cleanup → mount would otherwise leave it on the blank pixel (the first version of this fix did: black wall, no stream).
+- `src/map/MapScreenParts.jsx` `NdiSourceSelect`: the clip's NDI source is a list of what the autoscan sees (`watchNdiScan` in 'poll' mode, the feed the desk already polls), never typed; a saved short name shows the source it matches (`pickByName`) or "(not on the network now)". Picking renames a clip still called "NDI" to the part in brackets ("Arena - Composition").
+Verified on a scratch desk (:4311/:5211, headless Chrome): the list showed Resolume + a devSender; five switches between them each left exactly one receiver with one subscriber; the Preview showed Resolume's picture.
+Guard: `src/map/MapSourceView.ndiStream.test.jsx` (StrictMode keeps the stream address; a new name is a new element and the old one is blanked; unmount blanks; the clip-naming rule).
+
+## The wall window sat on "looking for it…" while the desk showed the NDI picture (2026-12-11)
+
+Symptom (same studio desk, right after the fix above): the desk's Preview and Output monitors showed Resolume, the /out window opened from the desk's "Open output" stayed on the NDI placeholder "looking for it…" (its first probe never came back). The receiver had 2 viewers (the two desk monitors), none from the wall.
+Cause: Chrome gives a profile six HTTP/1.1 connections per host, shared by every page of that host. Desk and wall were both on localhost:5200 in her one Chrome: the desk's live-sync EventSource + one MJPEG stream per NDI monitor (Preview and Output) + the wall's own live-sync stream (+ her Chrome held 8 sockets to :5200 in all). The wall's /ndi probes and its own picture queued behind them. Not NDI-specific: any long-lived stream on the desk eats the wall's budget (the bar's "two desk tabs, saves take 9 s" trap is the same limit).
+Fix: `src/map/mapRouting.js` `buildMapOutputWindowUrl`: "Open output" (desk `MapSurface.jsx`, Perform `PerformWindows.jsx`) opens the wall on the other loopback name (localhost ↔ 127.0.0.1, same port): the same server, but a separate host to Chrome, so the wall gets six connections of its own. Any other host keeps the plain path. /out keeps nothing in localStorage, so the change of origin loses nothing. The Desktop "Studio Show" start script already opens the wall in its own profile (studio-out-chrome), which avoids this too.
+Verified: a fresh /out on 127.0.0.1:5200 while her desk streamed on localhost:5200: placeholder at 2.1 s (page load), picture painted at 2.4 s; the reopened wall window added its viewer at once.
+Guard: `src/map/mapRouting.test.js` (`buildMapOutputWindowUrl`: localhost → 127.0.0.1 and back, any other host keeps the plain path).
+
+## Switching back to an NDI clip lagged: probe, reconnect and "looking for it…" every time (2026-12-11)
+
+Symptom (studio wall, Resolume over NDI): "so much lag, I'm changing between screens and need to wait for NDI to come back". Watched live: playing NDI → the wall joined the receiver within ~0.6 s, playing anything else → all viewers left and the receiver closed 5 s later (its linger), so the next return reconnected to Resolume.
+Cause: the NDI picture is unmounted with its clip. Each return re-ran the three-request probe, opened a new connection, after 5 s away a new receiver, and `ndi` was not a LOADING kind, so the crossfade dropped the previous clip at once and the wall showed the placeholder until the first frame.
+Fix (`src/map/MapSourceView.jsx`):
+- Warm picture: a picture leaving with a frame on it is kept, still streaming, in a 1 px holder for 60 s (`NDI_WARM_MS`), at most one per page (`NDI_MAX_WARM`; the desk shares six connections with its monitors). The next mount of the same address takes that element back: same connection, frame already there, ready at once. Past the count or the time it is blanked (closed).
+- A name that has painted on the page skips the probe; the probe runs only if no frame comes.
+- `ndi` is a LOADING kind and MapNdiSource calls the crossfade's ready() on its first frame, so the clip before stays up until NDI has a picture (4 s cap, then the placeholder as before).
+- `painted` is now held for a name|width (`paintedFor`), not reset by an effect: the [name] reset effect ran AFTER a warm picture had said "painted" on mount, and a reused multipart stream never fires load again, so the first warm version stayed hidden behind "looking for it…" (caught on the scratch desk).
+Verified (scratch desk :4311/:5211 + Resolume, /out in headless Chrome, Blue ↔ NDI): before, the previous clip left and NDI painted 100–280 ms later with the placeholder between; after, the previous clip stays until NDI paints, at 170–330 ms after the play op (about one op round trip), including after 8 s away.
+Guard: `src/map/MapSourceView.ndiStream.test.jsx` "a warm NDI picture" (handed back = same element, no probe, ready at once; at most one kept; closed after a minute).

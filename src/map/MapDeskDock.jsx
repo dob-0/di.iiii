@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import MapStage from './MapStage.jsx'
 import { useMeasuredStage } from './MapDeskParts.jsx'
 import { resolveMapSourceRef } from './MapSourceView.jsx'
@@ -10,6 +10,8 @@ import {
     LFO_BEATS, LFO_DEFAULT, LFO_WAVES, OPACITY_SPEC, anyLfoMoving, lfoMoving, lfoRange, lfoValueAt, readLfo, takesLfo, withLfo
 } from './paramLfo.js'
 import { deskBeat, deskTempo, engineAutopilot, setEngineAutopilot, subscribeDeskTempo, subscribeEngineAutopilot, tapTempo, tempoKeepingBeat } from './deskBeat.js'
+import { SharedRackContext } from './MapRackHost.jsx'
+import { rackKeyFor } from './mediaRack.js'
 
 // THE DESK, LAID OUT LIKE RESOLUME'S COMPOSITION WINDOW (2026-11-10).
 //
@@ -52,6 +54,46 @@ export const clipName = (visual) => {
     const name = visual?.name || ''
     if (/^[0-9a-f]{20,}$/i.test(name)) return `${KIND_LABEL[visual.source?.kind] || 'Clip'} ${name.slice(0, 4)}`
     return name
+}
+
+// WHAT THE WALL CANNOT SAY (2026-12-11). The output never shows a word, so
+// the desk says it: a live NDI clip whose sender is off or gone, and a clip on
+// the wall that has no picture yet (the wall keeps the clip before it until it
+// has one). Read from the desk's own copy of each source (MapRackHost.jsx),
+// which is fed exactly like the wall's.
+const NDI_NOTES = {
+    quiet: ['NO SIGNAL', 'The NDI sender is not sending. The wall keeps its last picture.'],
+    lost: ['RECONNECTING', 'The picture stream dropped and is being asked for again. The wall keeps its last picture.'],
+    none: ['NO NDI HERE', 'This di.iiii cannot receive NDI.']
+}
+const HOLD_NOTE_AFTER_MS = 1500
+function useClipNote(visual, playing) {
+    const rack = useContext(SharedRackContext)
+    useSyncExternalStore(rack ? rack.subscribeStatus : () => () => {}, rack ? rack.statusVersion : () => 0, () => 0)
+    const key = visual ? rackKeyFor(visual.source, null) : null
+    const [late, setLate] = useState(false)
+    const ready = Boolean(key && rack?.entry(key)?.ready)
+    useEffect(() => {
+        setLate(false)
+        if (!playing || ready || !key) return undefined
+        const timer = setTimeout(() => setLate(true), HOLD_NOTE_AFTER_MS)
+        return () => clearTimeout(timer)
+    }, [playing, ready, key])
+    if (!rack || !key) return null
+    if (visual.source.kind === 'ndi') {
+        const note = NDI_NOTES[rack.signal(key)]
+        if (note) return note
+    }
+    if (playing && late && !ready && ['video', 'image', 'ndi'].includes(visual.source.kind)) {
+        return ['NO PICTURE YET', 'The wall keeps the clip before this one until this one has a picture.']
+    }
+    return null
+}
+
+function ClipNote({ visual, playing }) {
+    const note = useClipNote(visual, playing)
+    if (!note) return null
+    return <span className="map-clip-badge is-warn" title={note[1]}>{note[0]}</span>
 }
 
 const carriesEffect = (event) => Array.from(event.dataTransfer?.types || []).includes(EFFECT_DRAG_TYPE)
@@ -233,6 +275,7 @@ export function MapDeck({
                                     {effectCount ? <span className="map-clip-fx" title={`${effectCount} effect${effectCount === 1 ? '' : 's'}`}>fx {effectCount}</span> : null}
                                     {visual.id === playing ? <span className="map-clip-badge is-live">LIVE</span> : null}
                                     {visual.id === selectedVisualId && visual.id !== playing ? <span className="map-clip-badge">PREVIEW</span> : null}
+                                    <ClipNote visual={visual} playing={visual.id === playing} />
                                 </span>
                             </button>
                             <button type="button" className="map-clip-delete" onClick={() => remove(visual)}
@@ -404,6 +447,16 @@ function FillBar({ spec, value, onChange, compact = false, lfo = null }) {
                     value={editing ?? formatValue(value, spec)}
                     aria-label={`${spec.label} value`}
                     onFocus={(event) => { setEditing(formatValue(value, spec)); event.target.select() }}
+                    // The number takes a double-click for the default as well
+                    // (Emily, 12-11): the line, the name and ↺ did, and the
+                    // number — what the eye is on — selected its text instead.
+                    onDoubleClick={(event) => {
+                        if (spec.default === undefined) return
+                        const back = fit(Number(spec.default))
+                        onChange(back)
+                        setEditing(formatValue(back, spec))
+                        event.currentTarget.select()
+                    }}
                     onChange={(event) => setEditing(event.target.value)}
                     onBlur={commitText}
                     onKeyDown={(event) => {
@@ -752,7 +805,7 @@ function EffectCard({ effect, index, count, cssOnly, open, dropSide, dragging, o
                     aria-label={`${def.label} on`} title="On / bypass">{effect.on === false ? 'Off' : 'On'}</button>
                 <button type="button" className="map-fx-icon" onClick={onRemove} aria-label={`Remove ${def.label}`} title="Remove">×</button>
             </div>
-            {skipped ? <p className="map-fx-note">Not drawn on a web link or di project: only video, image, camera, test, colour and HTML visuals take it.</p> : null}
+            {skipped ? <p className="map-fx-note">Not drawn on a web link or di project: only NDI, video, image, camera, test, colour and HTML visuals take it.</p> : null}
             {open ? (
                 <div className="map-fx-params">
                     {def.params.map((spec) => (

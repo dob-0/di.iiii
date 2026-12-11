@@ -16,6 +16,7 @@ import PasswordSignIn from './PasswordSignIn.jsx'
 import AccountButton from './AccountButton.jsx'
 import { OUT_OF_SCOPE_EXPLAIN, OUT_OF_SCOPE_REDIRECT } from './authGateScope.js'
 import LoadingScreen from './LoadingScreen.jsx'
+import { QuietRetry, useQuietSurface } from './quietSurface.jsx'
 
 const readInviteTokenFromUrl = () => {
     if (typeof window === 'undefined') return null
@@ -343,6 +344,7 @@ function AuthGateInner({
     const localLookupId = (hasServerApi && !loading && !error && !requireAuth && requiredSpaceId) ? requiredSpaceId : null
     const { isPublic: liveIsPublic, exists: liveExists, loading: liveLoading } = useSpacePublicFlag(outOfScope ? requiredSpaceId : localLookupId)
     const invitePending = inviteStatus === 'pending'
+    const quiet = useQuietSurface()
     // Signed in from a guest sandbox page: the sandbox moved onto the account,
     // so the old address is gone — follow the work instead of saying so.
     const carriedTo = outOfScope && !liveLoading && !liveExists && typeof window !== 'undefined'
@@ -403,6 +405,10 @@ function AuthGateInner({
     // unreachable, requireAuth stays false (default) and would otherwise let the
     // app render while every API call fails, producing a cascade of 100+ errors.
     if (error && hasServerApi) {
+        // The wall: black, and asked again until the server answers. This card
+        // stood on the projector with a Retry nobody could reach when the
+        // output window came up before the mapper did (2026-12-11).
+        if (quiet) return <QuietRetry onRetry={refresh} />
         return (
             // Black like the loading screen, because it is the same moment
             // seen from the other side — you were waiting, and now you are not.

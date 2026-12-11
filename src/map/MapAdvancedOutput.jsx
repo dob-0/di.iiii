@@ -572,8 +572,9 @@ export default function MapAdvancedOutput({
         if (!primary) return false
         const visual = primary.source.kind === 'wall' ? playingVisual : visuals.find((entry) => entry.id === primary.source.ref)
         const kind = visual?.source.kind || primary.source.kind
-        // An uploaded HTML visual bends through the frame relay; these can't.
-        return ['url', 'project', 'network', 'stream', 'ndi'].includes(kind)
+        // An uploaded HTML visual bends through the frame relay and a live NDI
+        // picture through its feed; these can't.
+        return ['url', 'project', 'network', 'stream'].includes(kind)
     })()
     const bent = Boolean(warp) && (divisionsX > 0 || divisionsY > 0)
 
@@ -880,7 +881,7 @@ export default function MapAdvancedOutput({
                                     </div>
                                     {!bent ? <p className="map-mo-note is-quiet">Or double-click the piece on the wall.</p> : null}
                                     {isHtmlish && bent && warp.mode !== 'perspective' ? (
-                                        <p className="map-mo-note">This piece shows a web link or a live input. Those can’t bend between points, so on the wall it follows its four corners only. Uploaded HTML, videos, images, cameras and test cards bend fully.</p>
+                                        <p className="map-mo-note">This piece shows a web link or a live input. Those can’t bend between points, so on the wall it follows its four corners only. NDI, uploaded HTML, videos, images, cameras and test cards bend fully.</p>
                                     ) : null}
                                 </Section>
                             ) : null}

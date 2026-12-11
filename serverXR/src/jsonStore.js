@@ -24,13 +24,53 @@ function tryRecoverJson(raw = '') {
   return null
 }
 
+// Put `from` in place of `to`, the last step of every safe write here.
+//
+// On POSIX this is rename(2): atomic, and an open reader is no obstacle. On
+// Windows the same call is refused (EPERM, EACCES, EBUSY) for as long as ANY
+// handle is open on the file being replaced: another request reading the same
+// document, a virus scanner, the indexer. Measured 2026-12-11 on the studio
+// desk: a GET of the project during a save made the save a 500, the desk
+// waited 4 s to send it again, and for those 4 s the wall did not follow.
+// The handle is gone a few milliseconds later, so the answer is to ask again.
+// That is graceful-fs's rename on Windows, the established one (npm uses it):
+// https://github.com/isaacs/node-graceful-fs/blob/main/polyfills.js
+// A refusal that lasts longer than the waits below is a real one and is thrown.
+const REPLACE_WAITS_MS = [1, 2, 4, 8, 15, 25, 40, 60, 100, 150, 200, 300, 400, 500, 700]
+const isHeldOpen = (error) => ['EPERM', 'EACCES', 'EBUSY'].includes(error?.code)
+
+async function replaceFile(from, to, { rename = fsp.rename, platform = process.platform, waits = REPLACE_WAITS_MS } = {}) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await rename(from, to)
+      return attempt
+    } catch (error) {
+      if (platform !== 'win32' || !isHeldOpen(error) || attempt >= waits.length) throw error
+      await new Promise((resolve) => setTimeout(resolve, waits[attempt]))
+    }
+  }
+}
+
+// Reading the same file while it is being replaced can be refused on Windows
+// for the same reason, and for as short a time.
+async function readFileHeld(filePath, encoding, { readFile = fsp.readFile, platform = process.platform, waits = REPLACE_WAITS_MS } = {}) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await readFile(filePath, encoding)
+    } catch (error) {
+      if (platform !== 'win32' || !isHeldOpen(error) || attempt >= waits.length) throw error
+      await new Promise((resolve) => setTimeout(resolve, waits[attempt]))
+    }
+  }
+}
+
 async function writeJson(filePath, data) {
   await ensureDir(path.dirname(filePath))
   const serialized = JSON.stringify(data, null, 2)
   const tempPath = `${filePath}.${process.pid}.${crypto.randomUUID()}.tmp`
   try {
     await fsp.writeFile(tempPath, serialized)
-    await fsp.rename(tempPath, filePath)
+    await replaceFile(tempPath, filePath)
   } catch (error) {
     // A failed write (a full disk is the usual one) must not leave its half-written temp file behind: the next
     // attempt would find even less room, and nothing ever sweeps these.
@@ -75,7 +115,7 @@ async function writeJsonDurable(filePath, data) {
     await handle.sync()
     await handle.close()
     handle = null
-    await fsp.rename(tempPath, filePath)
+    await replaceFile(tempPath, filePath)
     await syncDir(path.dirname(filePath))
   } catch (error) {
     await handle?.close().catch(() => {})
@@ -86,7 +126,7 @@ async function writeJsonDurable(filePath, data) {
 
 async function readJson(filePath, fallback = null) {
   try {
-    const raw = await fsp.readFile(filePath, 'utf8')
+    const raw = await readFileHeld(filePath, 'utf8')
     try {
       return JSON.parse(raw)
     } catch (error) {
@@ -111,6 +151,8 @@ async function readJson(filePath, fallback = null) {
 
 module.exports = {
   ensureDir,
+  replaceFile,
+  readFileHeld,
   tryRecoverJson,
   readJson,
   syncDir,
