@@ -81,3 +81,52 @@
 .orch-sketch { padding: var(--di-space-3) var(--di-space-4) calc(var(--di-space-6, 3rem) + 2rem); }
 .orch-sketch .monitor-bar { display: flex; align-items: center; gap: var(--di-space-3); margin-bottom: var(--di-space-3); }
 @media (max-width: 600px) { .orch-sketch { padding: var(--di-space-2) var(--di-space-2) calc(var(--di-space-6, 3rem) + 2rem); } }
+
+/* Sketch 2 (MonitorOrchestraLead.jsx, owner 12-12 N9201/N9209/N9213): the lead chat's own screen is the big part,
+   with a typing box under it; the background chats stand beside it (under it on narrow screens). */
+.orch2-body { display: grid; gap: var(--di-space-3); min-width: 0; }
+@media (min-width: 1100px) { .orch2-body { grid-template-columns: minmax(0, 1.7fr) minmax(20rem, 1fr); align-items: start; } }
+.orch2-lead { display: grid; gap: var(--di-space-2); min-width: 0; padding: var(--di-space-3); background: var(--di-surface); box-shadow: inset 0 3px 0 rgb(var(--tone-rgb)); }
+.orch2-lead-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--di-space-1) var(--di-space-2); min-width: 0; }
+.orch2-lead-title { font-size: var(--di-text-4); overflow-wrap: anywhere; }
+/* the terminal: black, mono, newest line at the bottom like the CLI */
+.orch2-term {
+    display: flex; flex-direction: column; justify-content: flex-end; gap: var(--di-space-1);
+    height: clamp(9rem, calc(100vh - 30rem), 40rem); overflow-y: auto; padding: var(--di-space-3);
+    background: #000; border: 1px solid var(--pref-border);
+    font-family: var(--di-mono); font-size: var(--di-text-3); line-height: 1.45; color: var(--di-text);
+}
+.orch2-line { margin: 0; overflow-wrap: anywhere; }
+.orch2-line.has-dot { margin-top: var(--di-space-2); }
+.orch2-line.has-dot::before { content: '⏺ '; color: var(--di-text); }
+.orch2-line.is-you { margin-top: var(--di-space-2); color: var(--ui-text-muted); }
+.orch2-line.is-peer { margin-top: var(--di-space-2); color: var(--ui-text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.orch2-from { color: var(--di-cyan); text-transform: uppercase; letter-spacing: 0.1em; font-size: var(--di-text-2); }
+.orch2-badge { display: inline-block; margin-right: var(--di-space-1); padding: 0 0.4em; background: rgb(var(--tone-rgb)); color: #000; font-weight: 700; font-size: var(--di-text-2); letter-spacing: 0.06em; }
+.orch2-chip { margin-right: var(--di-space-1); color: var(--ui-text-muted); font-size: var(--di-text-2); letter-spacing: 0.1em; }
+/* the lead's questions as taps, right above where you type */
+.orch2-asks { display: grid; gap: var(--di-space-1); }
+.orch2-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--di-space-2); padding: var(--di-space-2) var(--di-space-3); background: rgba(var(--tone-rgb), 0.08); box-shadow: inset 2px 0 0 rgb(var(--tone-rgb)); }
+.orch2-ask-text { flex: 1 1 22rem; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.orch2-ask .orch-picks { flex: 0 1 auto; }
+.orch2-sent { font-family: var(--di-mono); font-size: var(--di-text-3); quotes: none; color: var(--di-cyan); overflow-wrap: anywhere; }
+/* where to type: the strongest box on the page */
+.orch2-type { display: grid; gap: var(--di-space-1); }
+.orch2-type-label { font-family: var(--di-mono); font-size: var(--di-text-2); letter-spacing: 0.12em; text-transform: uppercase; color: var(--di-cyan); }
+.orch2-type-row { display: flex; align-items: stretch; gap: var(--di-space-2); padding: var(--di-space-2); background: #000; border: 2px solid var(--di-cyan); }
+.orch2-prompt { align-self: center; font-family: var(--di-mono); color: var(--di-cyan); font-size: var(--di-text-4); }
+.orch2-input { flex: 1 1 auto; min-width: 0; resize: vertical; border: 0; background: transparent; color: var(--di-text); font: inherit; font-family: var(--di-mono); font-size: var(--di-text-3); outline: none; }
+.orch2-input::placeholder { color: var(--ui-text-muted); }
+.orch2-send { flex: none; min-width: 5.5rem; --tone-rgb: var(--di-cyan-rgb); }
+.orch2-status { margin: 0; font-family: var(--di-mono); overflow-wrap: anywhere; }
+.orch2-side { display: grid; gap: var(--di-space-2); min-width: 0; align-content: start; }
+.orch2-bg-list { display: grid; gap: var(--di-space-2); grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
+.orch2-side .orch-lead-head { margin: var(--di-space-2) 0 0; }
+.orch2-page.is-stopped { box-shadow: inset 2px 0 0 var(--ui-text-muted); }
+/* the typing box stays on the first screen at every size (N9213): the screen takes what is left, and on narrow
+   screens the box comes right under the screen, before the lead's questions */
+.orch2-term > :first-child { margin-top: auto; }
+.orch2-term { justify-content: flex-start; }
+@media (max-width: 1099px) {
+    .orch2-lead-head { order: 0; } .orch2-term { order: 1; } .orch2-type { order: 2; } .orch2-asks { order: 3; } .orch2-status { order: 4; }
+}
