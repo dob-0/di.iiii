@@ -1,0 +1,152 @@
+/* The Monitor's Chats tab (MonitorOrchestra.jsx): the Monitor's own parts (hero, chat cards, notes, chips),
+   plus what steering needs: answer buttons, the week's pace, clash lines and one page pane.
+   On the spine: tokens only, corners 0, state is an inset edge (no glow, no shadow). Wide screens: cards left,
+   the chat's page right; under 1100 px the page pane goes under the cards. */
+
+.orch { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--di-space-2); min-width: 0; }
+/* the Monitor's hero carries grid-area: hero for the Board's frame; here every part is one full row */
+.orch > * { grid-area: auto; grid-column: 1 / -1; }
+.orch-label {
+    font-family: var(--di-mono); font-size: var(--di-text-2); letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--ui-text-muted);
+}
+
+/* the week: used bar, the pace mark on it, one line of words */
+.orch-pace {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--di-space-2) var(--di-space-3);
+    padding: var(--di-space-2) var(--di-space-3);
+    background: rgba(var(--tone-rgb), 0.08); box-shadow: inset 2px 0 0 rgb(var(--tone-rgb));
+}
+.orch-pace-bar { position: relative; flex: 0 1 14rem; min-width: 8rem; height: 8px; background: rgba(var(--tone-rgb), 0.22); }
+.orch-pace-bar i { display: block; height: 100%; background: rgb(var(--tone-rgb)); }
+.orch-pace-bar b { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--di-text); }
+.orch-pace-text { font-family: var(--di-mono); font-size: var(--di-text-3); color: rgb(var(--tone-rgb)); font-variant-numeric: tabular-nums; }
+.orch-clash { margin: 0; overflow-wrap: anywhere; }
+.orch-clash .orch-label { color: var(--di-warning); margin-right: var(--di-space-2); }
+
+.orch-body { display: grid; gap: var(--di-space-3); min-width: 0; }
+@media (min-width: 1100px) {
+    .orch-body.has-page { grid-template-columns: minmax(0, 1.35fr) minmax(22rem, 1fr); align-items: start; }
+    .orch-body.has-page .orch-pane { position: sticky; top: var(--di-space-2); }
+}
+/* narrower: an open page comes first, right under the clash lines, so a tap on "Its page" shows it at once */
+@media (max-width: 1099px) { .orch-body.has-page .orch-pane { order: -1; } }
+.orch-leads { display: grid; gap: var(--di-space-4); min-width: 0; }
+.orch-lead-head { margin: 0 0 var(--di-space-2); font-size: var(--di-text-4); font-weight: 600; }
+.orch-lead-head .orch-label { margin-right: var(--di-space-2); }
+.orch-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
+
+.orch-card { gap: var(--di-space-2); }
+.orch-card.is-selected { box-shadow: inset 4px 0 0 rgb(var(--tone-rgb)), inset 0 0 0 1px var(--di-cyan); }
+.orch-steps { display: flex; align-items: center; gap: var(--di-space-2); min-width: 0; }
+.orch-step-now { min-width: 0; font-size: var(--di-text-3); color: var(--di-text); overflow-wrap: anywhere; }
+
+/* the ask: its words, then one button per answer; the first answer is the filled one */
+.orch-ask { display: grid; gap: var(--di-space-2); }
+.orch-picks { display: flex; flex-wrap: wrap; gap: var(--di-space-1); }
+.orch-pick {
+    flex: 1 1 auto; min-width: 4.5rem; min-height: 44px; padding: 0 var(--di-space-3); white-space: nowrap;
+    border: 1px solid rgba(var(--tone-rgb), 0.6); border-radius: 0; background: var(--di-surface); color: var(--di-text);
+    font: inherit; font-weight: 600; cursor: pointer;
+}
+.orch-pick.is-first { background: rgb(var(--tone-rgb)); border-color: rgb(var(--tone-rgb)); color: var(--di-bg, #000); }
+.orch-pick:hover { border-color: var(--di-cyan); }
+.orch-pick:focus-visible { outline: 1px solid var(--di-cyan); outline-offset: 1px; }
+.orch-sent { display: grid; gap: var(--di-space-1); padding: var(--di-space-2); box-shadow: inset 2px 0 0 var(--di-cyan); }
+.orch-sent q { font-family: var(--di-mono); font-size: var(--di-text-3); overflow-wrap: anywhere; quotes: none; }
+
+.orch-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--di-space-2); margin-top: auto; }
+.orch-actions { display: flex; flex-wrap: wrap; gap: var(--di-space-1); }
+.orch-act { min-height: 36px; font-family: var(--di-mono); font-size: var(--di-text-2); letter-spacing: 0.1em; text-transform: uppercase; }
+.orch-act.is-on { border-color: var(--di-cyan); color: var(--di-cyan); }
+
+/* start: ready specs and handovers, one row each */
+.orch-ready { display: grid; gap: var(--di-space-1); margin: 0; padding: 0; list-style: none; }
+.orch-ready-row {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--di-space-2);
+    padding: var(--di-space-2) var(--di-space-3); background: var(--di-surface);
+}
+.orch-ready-text { display: grid; min-width: 0; overflow-wrap: anywhere; }
+
+/* one page pane: the page a chat wants you to see, here instead of a stack of windows */
+.orch-pane { display: grid; gap: var(--di-space-2); min-width: 0; padding: var(--di-space-3); background: var(--di-surface); box-shadow: inset 0 2px 0 var(--di-cyan); }
+.orch-pane.is-empty { box-shadow: none; background: none; padding: 0; }
+.orch-pane-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--di-space-2); }
+.orch-pane-title { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.orch-address { margin: 0; font-family: var(--di-mono); overflow-wrap: anywhere; }
+.orch-frame { width: 100%; height: clamp(22rem, 62vh, 44rem); border: 1px solid var(--pref-border); background: #000; }
+
+/* the sketch's own shell: the Monitor bar with Chats as the active tab */
+/* bottom room: fixed badges (the dev copy's, a phone's bars) never sit over the last line or the page pane */
+.orch-sketch { padding: var(--di-space-3) var(--di-space-4) calc(var(--di-space-6, 3rem) + 2rem); }
+.orch-sketch .monitor-bar { display: flex; align-items: center; gap: var(--di-space-3); margin-bottom: var(--di-space-3); }
+@media (max-width: 600px) { .orch-sketch { padding: var(--di-space-2) var(--di-space-2) calc(var(--di-space-6, 3rem) + 2rem); } }
+
+/* Sketch 2 (MonitorOrchestraLead.jsx, owner 12-12 N9201/N9209/N9213): the lead chat's own screen is the big part,
+   with a typing box under it; the background chats stand beside it (under it on narrow screens). */
+.orch2-body { display: grid; gap: var(--di-space-3); min-width: 0; }
+@media (min-width: 1100px) { .orch2-body { grid-template-columns: minmax(0, 1.7fr) minmax(20rem, 1fr); align-items: start; } }
+.orch2-lead { display: grid; gap: var(--di-space-2); min-width: 0; padding: var(--di-space-3); background: var(--di-surface); box-shadow: inset 0 3px 0 rgb(var(--tone-rgb)); }
+.orch2-lead-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--di-space-1) var(--di-space-2); min-width: 0; }
+.orch2-lead-title { font-size: var(--di-text-4); overflow-wrap: anywhere; }
+/* the terminal: black, mono, newest line at the bottom like the CLI */
+.orch2-term {
+    display: flex; flex-direction: column; justify-content: flex-end; gap: var(--di-space-1);
+    height: clamp(9rem, calc(100vh - 30rem), 40rem); overflow-y: auto; padding: var(--di-space-3);
+    background: #000; border: 1px solid var(--pref-border);
+    font-family: var(--di-mono); font-size: var(--di-text-3); line-height: 1.45; color: var(--di-text);
+}
+.orch2-line { margin: 0; overflow-wrap: anywhere; }
+.orch2-line.has-dot { margin-top: var(--di-space-2); }
+.orch2-line.has-dot::before { content: '⏺ '; color: var(--di-text); }
+.orch2-line.is-you { margin-top: var(--di-space-2); color: var(--ui-text-muted); }
+.orch2-line.is-peer { margin-top: var(--di-space-2); color: var(--ui-text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.orch2-from { color: var(--di-cyan); text-transform: uppercase; letter-spacing: 0.1em; font-size: var(--di-text-2); }
+.orch2-badge { display: inline-block; margin-right: var(--di-space-1); padding: 0 0.4em; background: rgb(var(--tone-rgb)); color: #000; font-weight: 700; font-size: var(--di-text-2); letter-spacing: 0.06em; }
+.orch2-chip { margin-right: var(--di-space-1); color: var(--ui-text-muted); font-size: var(--di-text-2); letter-spacing: 0.1em; }
+/* the lead's questions as taps, right above where you type */
+.orch2-asks { display: grid; gap: var(--di-space-1); }
+.orch2-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--di-space-2); padding: var(--di-space-2) var(--di-space-3); background: rgba(var(--tone-rgb), 0.08); box-shadow: inset 2px 0 0 rgb(var(--tone-rgb)); }
+.orch2-ask-text { flex: 1 1 22rem; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.orch2-ask .orch-picks { flex: 0 1 auto; }
+.orch2-sent { font-family: var(--di-mono); font-size: var(--di-text-3); quotes: none; color: var(--di-cyan); overflow-wrap: anywhere; }
+/* where to type: the strongest box on the page */
+.orch2-type { display: grid; gap: var(--di-space-1); }
+.orch2-type-label { font-family: var(--di-mono); font-size: var(--di-text-2); letter-spacing: 0.12em; text-transform: uppercase; color: var(--di-cyan); }
+.orch2-type-row { display: flex; align-items: stretch; gap: var(--di-space-2); padding: var(--di-space-2); background: #000; border: 2px solid var(--di-cyan); }
+.orch2-prompt { align-self: center; font-family: var(--di-mono); color: var(--di-cyan); font-size: var(--di-text-4); }
+.orch2-input { flex: 1 1 auto; min-width: 0; resize: vertical; border: 0; background: transparent; color: var(--di-text); font: inherit; font-family: var(--di-mono); font-size: var(--di-text-3); outline: none; }
+.orch2-input::placeholder { color: var(--ui-text-muted); }
+.orch2-send { flex: none; min-width: 5.5rem; --tone-rgb: var(--di-cyan-rgb); }
+.orch2-status { margin: 0; font-family: var(--di-mono); overflow-wrap: anywhere; }
+.orch2-side { display: grid; gap: var(--di-space-2); min-width: 0; align-content: start; }
+.orch2-bg-list { display: grid; gap: var(--di-space-2); grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
+.orch2-side .orch-lead-head { margin: var(--di-space-2) 0 0; }
+.orch2-page.is-stopped { box-shadow: inset 2px 0 0 var(--ui-text-muted); }
+/* the typing box stays on the first screen at every size (N9213): the screen takes what is left, and on narrow
+   screens the box comes right under the screen, before the lead's questions */
+.orch2-term > :first-child { margin-top: auto; }
+.orch2-term { justify-content: flex-start; }
+@media (max-width: 1099px) {
+    .orch2-lead-head { order: 0; } .orch2-term { order: 1; } .orch2-type { order: 2; } .orch2-asks { order: 3; } .orch2-status { order: 4; }
+}
+
+/* the real Chats tab (12-12, N9217): the chat's own screen is a web terminal */
+.orch2-xterm-wrap { display: grid; gap: var(--di-space-1); min-width: 0; }
+.orch2-xterm { display: block; padding: var(--di-space-2); overflow: hidden; }
+/* a chat another terminal shows keeps that size: wider than the box, it scrolls sideways, nothing is cut */
+.orch2-xterm.is-follow { overflow-x: auto; }
+.orch2-xterm .xterm { height: 100%; }
+.orch2-xterm .xterm-viewport { background: #000 !important; }
+.orch2-term-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--di-space-2); margin: 0; }
+.orch2-type-note { margin: 0; overflow-wrap: anywhere; }
+.orch2-type-note.is-down, .monitor-meta.is-down { color: var(--di-warning, var(--ui-text-muted)); }
+.orch-act.is-danger { --tone-rgb: var(--di-danger-rgb, 220, 80, 80); }
+.orch2-start { flex-wrap: wrap; }
+.orch2-start-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--di-space-2); flex: 1 1 100%; min-width: 0; }
+.orch2-start-form label { display: grid; gap: var(--di-space-1); font-family: var(--di-mono); font-size: var(--di-text-2); color: var(--ui-text-muted); min-width: 0; }
+.orch2-start-form label.is-wide { grid-column: 1 / -1; }
+.orch2-start-form .orch-actions { grid-column: 1 / -1; }
+.orch2-field { min-width: 0; padding: var(--di-space-1) var(--di-space-2); border: 1px solid var(--pref-border); background: #000; color: var(--di-text); font: inherit; font-size: var(--di-text-3); }
+.orch2-pane { margin-top: var(--di-space-3); }
+.orch2-pane .orch-frame { width: 100%; min-height: 28rem; }

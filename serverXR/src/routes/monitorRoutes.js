@@ -20,6 +20,7 @@ const { createLedger } = require('../monitorLedger')
 const { createAccountFeed } = require('../monitorAccount')
 const { config } = require('../config')
 const { isLocalOperatorRequest, isAdminCaller } = require('./agentBoardRoutes')
+const { registerChatTermRoutes } = require('./chatTermRoutes')
 
 const TASK_WRITES_PER_MIN = 30
 const STREAM_MIN_MS = 2000
@@ -44,6 +45,7 @@ function registerMonitorRoutes(router, {
   prList = null,
   ledger = null,
   accountFeed = null,
+  chatTerm = undefined,
   now = () => Date.now()
 } = {}) {
   const overview = hub || createHub({ store })
@@ -331,8 +333,11 @@ function registerMonitorRoutes(router, {
     }
   })
 
+  // the chats' own terminals: the local tier only (chatTermRoutes.js)
+  const terms = registerChatTermRoutes(router, { gate, isLocalTier: () => tierOfDeployEnv(deployEnv()) === 'local', ...(chatTerm ? { term: chatTerm } : {}) })
+
   // Shutdown: an open stream counts as a request in flight, so the stop would wait for it.
-  const closeAll = () => { for (const client of [...clients]) client.close() }
+  const closeAll = () => { for (const client of [...clients]) client.close(); terms.closeAll() }
   return { closeAll }
 }
 

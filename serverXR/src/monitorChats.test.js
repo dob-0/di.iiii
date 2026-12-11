@@ -102,3 +102,17 @@ describe('chats block', () => {
     }
   })
 })
+
+describe('the Chats tab fields', () => {
+  it('keeps lead, ask with picks, an http(s) page, context and pane; drops the rest', () => {
+    const out = sanitizeChats({ chats: [
+      { sessionId: 's1', title: 'Job A', lead: 'Lead chat', ask: { question: '?? Merge it now?', picks: ['Yes', 'No', '', 'Later', 'Never', 'Five'] }, page: 'http://tree.diiii.localhost/yes', context: 91234.4, pane: true },
+      { sessionId: 's2', title: 'Job B', ask: { question: '?? One pick only', picks: ['Yes'] }, page: 'javascript:alert(1)', context: 'x', pane: 'yes' }
+    ] }, 'aylmo')
+    const [a, b] = out.chats
+    expect(a).toMatchObject({ lead: 'Lead chat', ask: { question: '?? Merge it now?', picks: ['Yes', 'No', 'Later', 'Never'] }, page: 'http://tree.diiii.localhost/yes', context: 91234, pane: true })
+    expect(b).toMatchObject({ lead: null, ask: { question: '?? One pick only', picks: [] }, page: null, context: null, pane: false })
+    // cleaning twice keeps them
+    expect(sanitizeChats(out, 'aylmo').chats[0]).toMatchObject({ ask: a.ask, page: a.page, pane: true })
+  })
+})

@@ -60,7 +60,35 @@ function cleanChat(c, host) {
     asks: (Array.isArray(c.asks) ? c.asks : []).slice(0, ASKS_PER_CHAT).map((a) => clean(a, SAYS_MAX)).filter(Boolean),
     idleMinutes: Number.isFinite(idle) && idle >= 0 ? Math.round(idle) : null,
     failed: Boolean(c.error || c.failed),
+    // for the Chats tab (di-chats-now --json v2): the lead it reports to, its open question with the
+    // picks a tap can answer, a page it wants shown (http/https only), its context size, and whether
+    // it runs in a tmux pane that can be typed into
+    lead: clean(c.lead, 80) || null,
+    ask: cleanAsk(c.ask),
+    page: cleanPage(c.page),
+    context: Number.isFinite(Number(c.context)) && Number(c.context) > 0 ? Math.round(Number(c.context)) : null,
+    pane: c.pane === true,
     host
+  }
+}
+
+const PICKS_MAX = 4
+function cleanAsk(ask) {
+  if (!isObj(ask)) return null
+  const question = clean(ask.question, SAYS_MAX)
+  if (!question) return null
+  const picks = (Array.isArray(ask.picks) ? ask.picks : []).map((p) => clean(p, 30)).filter(Boolean).slice(0, PICKS_MAX)
+  return { question, picks: picks.length >= 2 ? picks : [] }
+}
+
+function cleanPage(page) {
+  const raw = clean(isObj(page) ? page.url : page, 400)
+  if (!raw) return null
+  try {
+    const url = new URL(raw)
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null
+  } catch {
+    return null
   }
 }
 

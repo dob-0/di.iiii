@@ -895,11 +895,13 @@ describe('MonitorSection look: full screen, status line, tiles, feed, drawer, ke
         expect(page().getAttribute('data-monitor-full')).toBe('on')
     })
 
-    it('keys: 1 2 3 switch tabs, f toggles full screen, ? shows the card, none while typing', async () => {
+    it('keys: 1 2 3 4 switch tabs (2 = Chats), f toggles full screen, ? shows the card, none while typing', async () => {
         await open()
         fireEvent.keyDown(window, { key: '2' })
-        expect(document.querySelector('[data-monitor-tab="map"]').getAttribute('aria-selected')).toBe('true')
+        expect(document.querySelector('[data-monitor-tab="chats"]').getAttribute('aria-selected')).toBe('true')
         fireEvent.keyDown(window, { key: '3' })
+        expect(document.querySelector('[data-monitor-tab="map"]').getAttribute('aria-selected')).toBe('true')
+        fireEvent.keyDown(window, { key: '4' })
         expect(document.querySelector('[data-monitor-tab="workspace"]').getAttribute('aria-selected')).toBe('true')
         fireEvent.keyDown(window, { key: 'f' })
         expect(page().getAttribute('data-monitor-full')).toBe('on')
