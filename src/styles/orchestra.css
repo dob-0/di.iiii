@@ -130,3 +130,21 @@
 @media (max-width: 1099px) {
     .orch2-lead-head { order: 0; } .orch2-term { order: 1; } .orch2-type { order: 2; } .orch2-asks { order: 3; } .orch2-status { order: 4; }
 }
+
+/* the real Chats tab (12-12, N9217): the chat's own screen is a web terminal */
+.orch2-xterm-wrap { display: grid; gap: var(--di-space-1); min-width: 0; }
+.orch2-xterm { display: block; padding: var(--di-space-2); overflow: hidden; }
+.orch2-xterm .xterm { height: 100%; }
+.orch2-xterm .xterm-viewport { background: #000 !important; }
+.orch2-term-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--di-space-2); margin: 0; }
+.orch2-type-note { margin: 0; overflow-wrap: anywhere; }
+.orch2-type-note.is-down, .monitor-meta.is-down { color: var(--di-warning, var(--ui-text-muted)); }
+.orch-act.is-danger { --tone-rgb: var(--di-danger-rgb, 220, 80, 80); }
+.orch2-start { flex-wrap: wrap; }
+.orch2-start-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--di-space-2); flex: 1 1 100%; min-width: 0; }
+.orch2-start-form label { display: grid; gap: var(--di-space-1); font-family: var(--di-mono); font-size: var(--di-text-2); color: var(--ui-text-muted); min-width: 0; }
+.orch2-start-form label.is-wide { grid-column: 1 / -1; }
+.orch2-start-form .orch-actions { grid-column: 1 / -1; }
+.orch2-field { min-width: 0; padding: var(--di-space-1) var(--di-space-2); border: 1px solid var(--pref-border); background: #000; color: var(--di-text); font: inherit; font-size: var(--di-text-3); }
+.orch2-pane { margin-top: var(--di-space-3); }
+.orch2-pane .orch-frame { width: 100%; min-height: 28rem; }

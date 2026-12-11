@@ -1,232 +1,314 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import MonitorChatTerm from './MonitorChatTerm.jsx'
+import { idleLabel } from './MonitorChats.jsx'
 import '../../styles/orchestra.css'
 
-// The Monitor's Chats tab: every agent chat, steered with taps (owner N9179, 2026-12-11:
-// "agents is tooo much ... UI in di style in di.iiii so to easy orchestra the agents").
-// B6 SKETCH STAGE: on the dev server /orchestra-sketch shows sample chats; nothing is sent.
-// Built from the Monitor's own parts (monitor-chat cards, chips, hero, notes): the same look as the Board.
+// The Monitor's Chats tab (owner 12-11 N9179 "to easy orchestra the agents"; 12-12 N9201 "i need to lead chat
+// there ... the same chat but there", N9209 the others headless in the background "to see what is what",
+// N9213 "still cant see where to type", N9217 "buttons not work"): the LEAD chat's own screen inside the
+// page, where you read it and type to it; the background chats beside it, each one a tap away.
+// Look = sketch 2 (his yes, 12-12). Every button here does what it says, or says why it cannot.
 //
-// Planned wiring (after his yes): rows from the chats block (serverXR/src/monitorChats.js, fed by di-chats-now);
-// every tap (answer, start, close) becomes an ask on the approve tap (Job D, /api/asks) that runs as him;
-// the answer reaches the chat verbatim as "yes — to your question: …".
+// Two sources: the chats' own terminals through the local door (GET /api/monitor/term: tmux sessions on
+// the di-chat socket, only on your own di on this computer), and the chats block of the Monitor (state,
+// steps, last line, open question, page), matched by the chat's title.
 
-const plain = (text) => String(text || '').replace(/^\s*(?:!!|\?\?|\+\+|\.\.|->|==|--)\s*/, '').trim()
 const GROUP_TONE = { ask: 'warning', working: 'success', idle: 'muted', done: 'accent' }
 const GROUP_LABEL = { ask: 'asks you', working: 'working', idle: 'idle', done: 'finished' }
+const LEAD_NAME = 'lead'
+const POLL_MS = 4000
+export const plain = (t) => String(t || '').replace(/^\s*(?:!!|\?\?|\+\+|\.\.|->|==|--)\s*(?:[A-Z]{3,6}\s)?/, '').trim()
+export const answerLine = (pick, question) => `${pick} — to your question: ${plain(question)}`
+// the chat's open question: the reported ask with its picks, else its first "??" line with Yes / No
+export const questionOf = (row) => {
+    if (row?.ask?.question) return { question: row.ask.question, picks: row.ask.picks?.length >= 2 ? row.ask.picks : ['Yes', 'No'] }
+    const q = (row?.asks || []).find((a) => /^\s*\?\?/.test(a))
+    return q ? { question: q, picks: /,\s*or wait\b/i.test(q) ? ['Go on now', 'Wait'] : ['Yes', 'No'] } : null
+}
+const treeOf = (url) => {
+    try { return new URL(url).hostname.match(/^([a-z0-9][a-z0-9-]*)\.diiii\.localhost$/)?.[1] || null } catch { return null }
+}
+const folderLabel = (path) => String(path || '').split('/').filter(Boolean).slice(-1)[0] || path
 
-function Steps({ steps }) {
-    const pct = steps.total ? Math.round((steps.done * 100) / steps.total) : 0
-    return (
-        <span className="orch-steps" data-chat-steps={`${steps.done}/${steps.total}`}>
-            <span className="monitor-chat-bar" role="img" aria-label={`${steps.done} of ${steps.total} steps done`}><i style={{ width: `${pct}%` }} /></span>
-            <span className="orch-step-now">{steps.done}/{steps.total} · {steps.now}</span>
-        </span>
-    )
+async function call(path, { method = 'GET', body } = {}) {
+    try {
+        const res = await fetch(path, { method, credentials: 'same-origin', headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined })
+        const json = await res.json().catch(() => ({}))
+        return { status: res.status, ok: res.ok, ...json }
+    } catch {
+        return { status: 0, ok: false, error: 'di did not answer' }
+    }
 }
 
-function Ask({ chat, sent, onAnswer }) {
-    if (sent) {
-        return (
-            <div className="orch-sent" data-orch-sent="">
-                <span className="orch-label">sent to the chat, word for word</span>
-                <q>{sent}</q>
-            </div>
-        )
-    }
+// why the door is shut, in words: hidden (not this computer's di) or refused (a proxy, another device)
+const doorWords = (out) => {
+    if (out.status === 404) return 'The chats’ screens open only in your own di on the computer they run on: http://diiii.localhost/ there.'
+    if (out.status === 403) return `${out.detail || out.error || 'Refused'} Open http://diiii.localhost/ on this computer to type into the chats.`
+    if (out.status === 401) return 'Sign in to your di to see the chats.'
+    return `The chats’ screens did not answer (${out.error || `status ${out.status}`}).`
+}
+
+function LeadAsks({ ask, sent, busy, onPick }) {
+    if (!ask) return null
+    const done = sent[ask.question]
     return (
-        <div className="orch-ask" data-orch-ask="">
-            <p className="monitor-chat-ask">{plain(chat.ask.text)}</p>
-            <div className="orch-picks" role="group" aria-label={`Answer ${chat.title}`}>
-                {chat.ask.picks.map((p, i) => (
-                    <button key={p} type="button" className={`orch-pick${i === 0 ? ' is-first' : ''}`} data-orch-pick={p}
-                        onClick={() => onAnswer(chat, p)}>{p}</button>
-                ))}
+        <div className="orch2-asks" data-orch2-asks="">
+            <div className="orch2-ask tone-warning">
+                <p className="orch2-ask-text">{plain(ask.question)}</p>
+                {done ? <q className="orch2-sent" data-orch2-sent="">typed into the lead: {done}</q> : (
+                    <span className="orch-picks" role="group" aria-label="Answer the lead">
+                        {ask.picks.map((p, i) => (
+                            <button key={p} type="button" className={`orch-pick${i === 0 ? ' is-first' : ''}`} data-orch-pick={p} disabled={busy}
+                                title={`Types “${answerLine(p, ask.question)}” into the lead`} onClick={() => onPick(ask.question, p)}>{p}</button>
+                        ))}
+                    </span>
+                )}
             </div>
         </div>
     )
 }
 
-function Card({ chat, sent, selected, onAnswer, onOpenPage }) {
-    const tone = GROUP_TONE[chat.group] || 'muted'
+function TypeBox({ name, title, onSent }) {
+    const [text, setText] = useState('')
+    const [note, setNote] = useState(null)
+    const [busy, setBusy] = useState(false)
+    const send = async () => {
+        const line = text.trim()
+        if (!line || busy) return
+        setBusy(true)
+        const out = await call(`/api/monitor/term/${encodeURIComponent(name)}/type`, { method: 'POST', body: { text: line } })
+        setBusy(false)
+        if (out.ok) { setText(''); setNote({ ok: true, text: `typed into ${title}` }); onSent?.() } else setNote({ ok: false, text: out.status === 403 || out.status === 404 ? doorWords(out) : `not sent: ${out.error || 'no answer'}` })
+    }
     return (
-        <article className={`monitor-chat orch-card tone-${tone}${selected ? ' is-selected' : ''}`} data-chat-group={chat.group} data-orch-card={chat.id}>
+        <form className="orch2-type" data-orch2-type="" onSubmit={(e) => { e.preventDefault(); send() }}>
+            <label className="orch2-type-label" htmlFor="orch2-type-input">Type to {title}</label>
+            <div className="orch2-type-row">
+                <span className="orch2-prompt" aria-hidden="true">❯</span>
+                <textarea id="orch2-type-input" className="orch2-input" rows={2} value={text} onChange={(e) => setText(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send() } }}
+                    placeholder={`Write to ${title}. Enter sends one line.`} />
+                <button type="submit" className="orch-pick is-first orch2-send" disabled={busy || !text.trim()}>{busy ? 'Sending' : 'Send'}</button>
+            </div>
+            {note ? <p className={`monitor-meta orch2-type-note${note.ok ? '' : ' is-down'}`} data-orch2-type-note={note.ok ? 'ok' : 'down'} role="status">{note.text}</p> : null}
+        </form>
+    )
+}
+
+function BgCard({ chat, row, watching, onWatch, onPage, pageOpen, pageReady, onClosed }) {
+    const [confirm, setConfirm] = useState(false)
+    const [note, setNote] = useState(null)
+    const group = row?.group || 'idle'
+    const tone = GROUP_TONE[group] || 'muted'
+    const steps = row?.steps
+    const ask = questionOf(row)
+    const close = async () => {
+        setNote('closing…')
+        const out = await call(`/api/monitor/term/${encodeURIComponent(chat.name)}/close`, { method: 'POST' })
+        setConfirm(false)
+        if (out.ok && out.closed) { setNote('closed'); onClosed() } else setNote(out.ok ? out.note : `not closed: ${out.error || 'no answer'}`)
+    }
+    return (
+        <article className={`monitor-chat orch-card orch2-bg tone-${tone}${watching ? ' is-selected' : ''}`} data-orch2-bg={chat.name}>
             <header className="monitor-chat-head">
-                <i className={`monitor-live-square${chat.group === 'working' ? '' : ' is-off'}`} aria-hidden="true" />
+                <i className={`monitor-live-square${group === 'working' ? '' : ' is-off'}`} aria-hidden="true" />
                 <span className="monitor-chat-title">{chat.title}</span>
-                <span className="monitor-chat-tag">{GROUP_LABEL[chat.group]}</span>
+                <span className="monitor-chat-tag">{row ? GROUP_LABEL[group] : 'no report yet'}</span>
             </header>
-            {chat.steps ? <Steps steps={chat.steps} /> : null}
-            {chat.ask ? <Ask chat={chat} sent={sent} onAnswer={onAnswer} /> : null}
-            {chat.says ? <p className="monitor-chat-says">{plain(chat.says)}</p> : null}
+            {steps?.total ? (
+                <span className="orch-steps">
+                    <span className="monitor-chat-bar" role="img" aria-label={`${steps.done} of ${steps.total} steps done`}><i style={{ width: `${Math.round((steps.done * 100) / steps.total)}%` }} /></span>
+                    <span className="orch-step-now">{steps.done}/{steps.total} · {steps.open?.[0] || 'all done'}</span>
+                </span>
+            ) : null}
+            {ask || row?.says ? <p className="monitor-chat-says">{plain(ask?.question || row.says)}</p> : null}
             <footer className="orch-foot">
-                <span className="monitor-meta">{chat.group === 'working' ? 'working now' : chat.idle} · {chat.cost}</span>
+                <span className="monitor-meta">{group === 'working' ? 'working now' : idleLabel(row?.idleMinutes)}{ask ? ' · its question goes through the lead' : ''}{note ? ` · ${note}` : ''}</span>
                 <span className="orch-actions">
-                    {chat.page ? (
-                        <button type="button" className={`preferences-inline-action orch-act${selected ? ' is-on' : ''}`} data-orch-page={chat.id} onClick={() => onOpenPage(chat)}>
-                            {selected ? 'Shown →' : 'Its page'}
-                        </button>
-                    ) : null}
-                    {chat.group === 'done' ? <button type="button" className="preferences-inline-action orch-act" data-orch-close={chat.id}>Close chat</button> : null}
+                    {row?.page && pageReady ? <button type="button" className={`preferences-inline-action orch-act${pageOpen ? ' is-on' : ''}`} data-orch-page={chat.name} onClick={onPage}>{pageOpen ? 'Page shown' : 'Its page'}</button> : null}
+                    {group !== 'working' && !confirm ? <button type="button" className="preferences-inline-action orch-act" data-orch-close={chat.name} onClick={() => setConfirm(true)}>Close chat</button> : null}
+                    {confirm ? <>
+                        <button type="button" className="preferences-inline-action orch-act is-danger" data-orch-close-yes={chat.name} onClick={close}>Yes, close it</button>
+                        <button type="button" className="preferences-inline-action orch-act" onClick={() => setConfirm(false)}>Keep</button>
+                    </> : null}
+                    <button type="button" className={`preferences-inline-action orch-act${watching ? ' is-on' : ''}`} data-orch-watch={chat.name} onClick={onWatch}>{watching ? 'Watching' : 'Watch'}</button>
                 </span>
             </footer>
         </article>
     )
 }
 
-function Pace({ week }) {
-    const over = week.used > week.pace
+function PagePane({ page, onClose }) {
+    const [key, setKey] = useState(0)
     return (
-        <div className={`orch-pace tone-${over ? 'warning' : 'success'}`} data-orch-pace="">
-            <span className="orch-label">week</span>
-            <span className="orch-pace-bar" role="img" aria-label={`${week.used} % used, pace ${week.pace} %`}>
-                <i style={{ width: `${week.used}%` }} />
-                <b style={{ left: `${week.pace}%` }} aria-hidden="true" />
-            </span>
-            <span className="orch-pace-text">{week.used} % used · pace {week.pace} % · {over ? 'over pace' : 'on pace'} · resets {week.resets}</span>
-            <span className="monitor-meta">today {week.today}</span>
+        <section className="orch-pane orch2-pane" data-orch-pane={page.url}>
+            <header className="orch-pane-head">
+                <span className="orch-pane-title"><span className="orch-label">page from {page.from}</span><strong>{page.url}</strong></span>
+                <span className="orch-actions">
+                    <button type="button" className="preferences-inline-action orch-act" data-orch-reload="" onClick={() => setKey((k) => k + 1)}>Reload</button>
+                    <button type="button" className="preferences-inline-action orch-act" data-orch-window="" onClick={() => window.open(page.url, '_blank', 'noopener')}>Own window</button>
+                    <button type="button" className="preferences-inline-action orch-act" data-orch-pane-close="" onClick={onClose}>Close</button>
+                </span>
+            </header>
+            <iframe key={key} className="orch-frame" title={`Page from ${page.from}`} src={page.url} />
+        </section>
+    )
+}
+
+function StartChat({ folders, onStarted }) {
+    const [open, setOpen] = useState(false)
+    const [name, setName] = useState('')
+    const [folder, setFolder] = useState('')
+    const [first, setFirst] = useState('')
+    const [note, setNote] = useState(null)
+    const [busy, setBusy] = useState(false)
+    const start = async () => {
+        setBusy(true)
+        setNote({ ok: true, text: 'starting… (up to a minute)' })
+        const out = await call('/api/monitor/term/start', { method: 'POST', body: { name: name.trim(), folder: folder || folders[0], first } })
+        setBusy(false)
+        if (out.ok) { setNote({ ok: true, text: out.note || `started “${out.chat}” in the background` }); setName(''); setFirst(''); onStarted(out.chat) } else setNote({ ok: false, text: `not started: ${out.error}` })
+    }
+    return (
+        <div className="orch-ready-row orch2-start" data-orch2-start="">
+            <span className="orch-ready-text"><strong>New chat</strong><span className="monitor-meta">starts in the background, no window; it shows up here</span></span>
+            {!open ? <button type="button" className="preferences-inline-action orch-act" data-orch2-start-open="" onClick={() => setOpen(true)} disabled={!folders.length}
+                title={folders.length ? undefined : 'A new chat starts in a folder a chat already uses; none runs now'}>Start</button> : null}
+            {open ? (
+                <form className="orch2-start-form" onSubmit={(e) => { e.preventDefault(); start() }}>
+                    <label>Short name<input className="orch2-field" value={name} onChange={(e) => setName(e.target.value)} placeholder="job-name" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{0,63}" required /></label>
+                    <label>Folder<select className="orch2-field" value={folder || folders[0]} onChange={(e) => setFolder(e.target.value)}>
+                        {folders.map((f) => <option key={f} value={f}>{folderLabel(f)}</option>)}
+                    </select></label>
+                    <label className="is-wide">First message<input className="orch2-field" value={first} onChange={(e) => setFirst(e.target.value)} placeholder="Read the handover … and do it" /></label>
+                    <span className="orch-actions">
+                        <button type="submit" className="orch-pick is-first" disabled={busy || !name.trim()} data-orch2-start-go="">Start it</button>
+                        <button type="button" className="preferences-inline-action orch-act" onClick={() => { setOpen(false); setNote(null) }}>Cancel</button>
+                    </span>
+                </form>
+            ) : null}
+            {note ? <p className={`monitor-meta orch2-type-note${note.ok ? '' : ' is-down'}`} role="status">{note.text}</p> : null}
         </div>
     )
 }
 
-function PagePane({ chat, onClose }) {
-    if (!chat) {
+export default function MonitorOrchestra({ chatsPanel }) {
+    const [door, setDoor] = useState({ phase: 'loading', chats: [] })
+    const [stacks, setStacks] = useState(null)
+    const [watch, setWatch] = useState(null)
+    const [page, setPage] = useState(null)
+    const [sent, setSent] = useState({})
+    const [busy, setBusy] = useState(false)
+    const [pickNote, setPickNote] = useState(null)
+    const [stackNote, setStackNote] = useState({})
+    const [tick, setTick] = useState(0)
+    const refresh = useCallback(() => setTick((t) => t + 1), [])
+
+    useEffect(() => {
+        let alive = true
+        const load = async () => {
+            const out = await call('/api/monitor/term')
+            if (!alive) return
+            setDoor(out.ok ? { phase: 'ok', chats: out.chats || [] } : { phase: 'shut', chats: [], words: doorWords(out) })
+        }
+        load()
+        const timer = setInterval(load, POLL_MS)
+        return () => { alive = false; clearInterval(timer) }
+    }, [tick])
+
+    const rows = useMemo(() => chatsPanel?.rows || [], [chatsPanel])
+    const rowOf = useCallback((chat) => rows.find((r) => r.title === chat.title) || null, [rows])
+    const lead = door.chats.find((c) => c.name === LEAD_NAME) || door.chats[0] || null
+    const shown = (watch && door.chats.find((c) => c.name === watch)) || lead
+    const background = door.chats.filter((c) => c !== lead)
+    const leadAsk = lead ? questionOf(rowOf(lead)) : null
+    const openAsk = leadAsk && !sent[leadAsk.question] ? leadAsk : null
+    const pages = useMemo(() => rows.filter((r) => r.page).map((r) => ({ url: r.page, from: r.title, tree: treeOf(r.page) })), [rows])
+    const folders = useMemo(() => [...new Set(door.chats.map((c) => c.folder).filter(Boolean))], [door.chats])
+
+    useEffect(() => {
+        if (door.phase !== 'ok' || !pages.some((p) => p.tree)) return
+        let alive = true
+        call('/api/monitor/term/stacks').then((out) => { if (alive) setStacks(out.ok ? out.trees : {}) })
+        return () => { alive = false }
+    }, [door.phase, pages, tick])
+
+    const pick = async (question, choice) => {
+        if (!lead) return
+        setBusy(true)
+        const line = answerLine(choice, question)
+        const out = await call(`/api/monitor/term/${encodeURIComponent(lead.name)}/type`, { method: 'POST', body: { text: line } })
+        setBusy(false)
+        if (out.ok) { setSent((s) => ({ ...s, [question]: `“${out.typed}”` })); setPickNote(null) } else setPickNote(`not typed: ${out.error || 'no answer'}`)
+    }
+    const startStack = async (tree) => {
+        setStackNote((n) => ({ ...n, [tree]: 'starting…' }))
+        const out = await call(`/api/monitor/term/stacks/${encodeURIComponent(tree)}/up`, { method: 'POST' })
+        setStackNote((n) => ({ ...n, [tree]: out.ok ? 'running' : `not started: ${out.error}` }))
+        refresh()
+    }
+    const stackUp = (p) => !p.tree || stacks?.[p.tree]?.up !== false || stackNote[p.tree] === 'running'
+    const openPage = (p) => setPage(page?.url === p.url ? null : p)
+    const leadRow = lead ? rowOf(lead) : null
+
+    if (door.phase === 'loading') return <p className="monitor-note" data-orch="loading">Looking for the chats…</p>
+    if (door.phase === 'shut') return <p className="monitor-note is-down" data-orch="shut">{door.words}</p>
+    if (!lead) {
         return (
-            <aside className="orch-pane is-empty" data-orch-pane="empty">
-                <p className="monitor-note">A chat&rsquo;s page opens here when you tap “Its page”. One pane, no stack of windows.</p>
-            </aside>
+            <div className="orch orch2" data-orch="empty">
+                <p className="monitor-note">No chat runs in the background on this computer. A chat started with di-chat shows up here.</p>
+            </div>
         )
     }
     return (
-        <aside className="orch-pane" data-orch-pane={chat.id}>
-            <header className="orch-pane-head">
-                <span className="orch-pane-title">
-                    <span className="orch-label">page from {chat.title}</span>
-                    <strong>{chat.page.title}</strong>
-                </span>
-                <span className="orch-actions">
-                    <button type="button" className="preferences-inline-action orch-act" data-orch-reload="">Reload</button>
-                    <button type="button" className="preferences-inline-action orch-act" data-orch-window="">Own window</button>
-                    <button type="button" className="preferences-inline-action orch-act" onClick={onClose}>Close</button>
-                </span>
-            </header>
-            <p className="monitor-meta orch-address">{chat.page.address}</p>
-            <iframe className="orch-frame" title={chat.page.title} src={chat.page.src} />
-        </aside>
-    )
-}
-
-export default function MonitorOrchestra({ data }) {
-    const [sent, setSent] = useState({})
-    // wide screens show the newest page beside the cards at once; narrow ones only on a tap, so the asks stay on the first screen
-    const [pageFor, setPageFor] = useState(() => (typeof window !== 'undefined' && window.innerWidth >= 1100 ? data.openPage || null : null))
-    const asking = data.leads.flatMap((l) => l.chats).filter((c) => c.ask && !sent[c.id])
-    const pageChat = useMemo(() => data.leads.flatMap((l) => l.chats).find((c) => c.id === pageFor) || null, [data, pageFor])
-    const answer = (chat, pick) => setSent((s) => ({ ...s, [chat.id]: `${pick} — to your question: ${plain(chat.ask.text)}` }))
-    return (
-        <div className="orch" data-orch="">
-            <div className={`monitor-hero tone-${asking.length ? 'warning' : 'success'}`} data-orch-hero="">
-                <span className="monitor-hero-text">{asking.length ? `${asking.length} chat${asking.length === 1 ? '' : 's'} ask you` : 'No chat waits for you'}</span>
-                <span className="monitor-meta">{data.counts}</span>
+        <div className="orch orch2" data-orch="">
+            <div className={`monitor-hero tone-${openAsk ? 'warning' : 'success'}`} data-orch-hero="">
+                <span className="monitor-hero-text">{openAsk ? 'The lead asks you 1 thing' : 'The lead waits for your word'}</span>
+                <span className="monitor-meta">{background.length} chat{background.length === 1 ? '' : 's'} in the background, no windows</span>
             </div>
-            <Pace week={data.week} />
-            {data.clashes.map((c) => (
-                <p key={c} className="monitor-note is-down orch-clash" data-orch-clash=""><span className="orch-label">clash</span> {c}</p>
-            ))}
-            <div className={`orch-body${pageChat ? ' has-page' : ''}`}>
-                <div className="orch-leads">
-                    {data.leads.map((lead) => (
-                        <section key={lead.id} className="orch-lead" data-orch-lead={lead.id}>
-                            <h3 className="orch-lead-head">
-                                <span className="orch-label">lead</span> {lead.title}
-                                <span className="monitor-meta"> · {lead.note}</span>
-                            </h3>
-                            <div className="monitor-chat-grid orch-grid">
-                                {lead.chats.map((c) => (
-                                    <Card key={c.id} chat={c} sent={sent[c.id]} selected={pageFor === c.id}
-                                        onAnswer={answer} onOpenPage={(ch) => { setPageFor(pageFor === ch.id ? null : ch.id); if (pageFor !== ch.id && window.innerWidth < 1100) window.requestAnimationFrame(() => document.querySelector('.orch-pane')?.scrollIntoView({ block: 'start' })) }} />
-                                ))}
+            <div className="orch2-body">
+                <section className={`orch2-lead tone-${shown === lead ? 'warning' : 'accent'}`} data-orch2-lead={shown.name}>
+                    <header className="orch2-lead-head">
+                        <i className="monitor-live-square" aria-hidden="true" />
+                        <span className="orch-label">{shown === lead ? 'lead chat' : 'watching'}</span>
+                        <strong className="orch2-lead-title">{shown.title}</strong>
+                        <span className="monitor-meta">{shown === lead ? 'live · the same chat as in its terminal' : 'a background chat, live; what you type goes to it'}</span>
+                        {shown !== lead ? <button type="button" className="preferences-inline-action orch-act" data-orch2-back="" onClick={() => setWatch(null)}>Back to the lead</button> : null}
+                    </header>
+                    <MonitorChatTerm key={shown.name} name={shown.name} title={shown.title} onEnded={refresh} />
+                    {shown === lead ? <LeadAsks ask={leadAsk} sent={sent} busy={busy} onPick={pick} /> : null}
+                    {pickNote ? <p className="monitor-meta is-down orch2-type-note" role="status">{pickNote}</p> : null}
+                    <TypeBox key={shown.name} name={shown.name} title={shown === lead ? 'the lead' : shown.title} />
+                    {shown === lead && leadRow ? <p className="monitor-meta orch2-status">{[GROUP_LABEL[leadRow.group], leadRow.steps?.total ? `${leadRow.steps.done}/${leadRow.steps.total} steps` : null, leadRow.context ? `${Math.round(leadRow.context / 1000)} k context` : null].filter(Boolean).join(' · ')}</p> : null}
+                </section>
+                <aside className="orch2-side" data-orch2-side="">
+                    <h3 className="orch-lead-head"><span className="orch-label">background</span> no window, the lead steers them</h3>
+                    <div className="orch2-bg-list">
+                        {background.length ? background.map((c) => {
+                            const row = rowOf(c)
+                            return (
+                                <BgCard key={c.name} chat={c} row={row} watching={watch === c.name} onWatch={() => setWatch(watch === c.name ? null : c.name)}
+                                    pageOpen={Boolean(row?.page && page?.url === row.page)} pageReady={Boolean(row?.page) && stackUp({ tree: treeOf(row.page) })} onPage={() => openPage({ url: row.page, from: c.title, tree: treeOf(row.page) })}
+                                    onClosed={() => { if (watch === c.name) setWatch(null); refresh() }} />
+                            )
+                        }) : <p className="monitor-meta">No other chat runs now.</p>}
+                    </div>
+                    {pages.length ? <>
+                        <h3 className="orch-lead-head"><span className="orch-label">pages</span> from the chats</h3>
+                        {pages.map((p) => (
+                            <div key={p.url} className={`orch-ready-row orch2-page${stackUp(p) ? '' : ' is-stopped'}`} data-orch2-page={stackUp(p) ? 'up' : 'stopped'}>
+                                <span className="orch-ready-text"><strong>{p.from}</strong>
+                                    <span className="monitor-meta">{stackNote[p.tree] || (stackUp(p) ? p.url : 'its dev stack is stopped, so nothing to show')}</span></span>
+                                {stackUp(p)
+                                    ? <button type="button" className={`preferences-inline-action orch-act${page?.url === p.url ? ' is-on' : ''}`} onClick={() => openPage(p)}>{page?.url === p.url ? 'Shown' : 'Show'}</button>
+                                    : <button type="button" className="preferences-inline-action orch-act" data-orch2-stack-up={p.tree} disabled={stackNote[p.tree] === 'starting…'} onClick={() => startStack(p.tree)}>Start it</button>}
                             </div>
-                        </section>
-                    ))}
-                    <section className="orch-start" data-orch-start="">
-                        <h3 className="orch-lead-head"><span className="orch-label">start</span> ready to run</h3>
-                        <ul className="orch-ready">
-                            {data.ready.map((r) => (
-                                <li key={r.id} className="orch-ready-row">
-                                    <span className="orch-ready-text"><strong>{r.title}</strong><span className="monitor-meta">{r.from}</span></span>
-                                    <button type="button" className="preferences-inline-action orch-act" data-orch-startbtn={r.id}>Start</button>
-                                </li>
-                            ))}
-                        </ul>
-                    </section>
-                </div>
-                <PagePane chat={pageChat} onClose={() => setPageFor(null)} />
+                        ))}
+                    </> : null}
+                    <StartChat folders={folders} onStarted={refresh} />
+                </aside>
             </div>
+            {page ? <PagePane page={page} onClose={() => setPage(null)} /> : null}
         </div>
     )
-}
-
-// Sample chats for the B6 sketch: today's chats, with job names only (no private names in code).
-export const SAMPLE = {
-    counts: '9 chats · 5 working · 3 ask you · 1 finished',
-    week: { used: 35, pace: 24, resets: 'Mon 10:00', today: '270 M tokens in 11 chats' },
-    clashes: [
-        'Test lane 2 is held by Wiki look audit · Job C2 until about 14:40; Job A waits for a lane.',
-        'Culture pages · Job A and Wiki content · Job E both want to publish the team link: one at a time.'
-    ],
-    openPage: 'd',
-    leads: [
-        {
-            id: 'e9', title: 'Lead chat e9', note: 'relays your answers to 6 chats',
-            chats: [
-                {
-                    id: 'b', title: 'Culture history · Job B', group: 'ask', idle: 'idle 4 min', cost: '89 k now · 38 M sent',
-                    steps: { done: 1, total: 2, now: 'Hand chapters to Job A' },
-                    ask: { text: '?? Hand the checked chapters to Job A now, keeping “Where we stand” as a draft?', picks: ['Yes', 'No'] },
-                    page: { title: 'Draft chapters', address: 'sample: di\'s front page stands in for the draft', src: '/?tour=1' }
-                },
-                {
-                    id: 'e', title: 'Wiki content · Job E', group: 'ask', idle: 'idle 1 min', cost: '104 k now · 39 M sent',
-                    steps: { done: 3, total: 5, now: 'Test copy, pictures, review' },
-                    ask: { text: '?? Publish the content fixes when?', picks: ['Now', 'After Job A', 'Tomorrow'] },
-                    page: { title: 'Fixes before / after', address: 'sample: di\'s front page stands in for the fixes page', src: '/?tour=1' }
-                },
-                {
-                    id: 'd', title: 'Approve tap · Job D', group: 'ask', idle: 'idle 2 min', cost: '104 k now · 2.6 M sent',
-                    steps: { done: 2, total: 4, now: 'Merge the server half' },
-                    ask: { text: '?? The reviewer found nothing to fix. Merge the server half into dev?', picks: ['Yes', 'No'] },
-                    page: { title: 'The yes page (Job D sketch)', address: 'http://approve-tap.diiii.localhost/yes?sample', src: 'http://approve-tap.diiii.localhost/yes?sample' }
-                },
-                {
-                    id: 'a', title: 'Culture pages · Job A', group: 'working', cost: '155 k now · 8 M sent',
-                    steps: { done: 1, total: 5, now: 'Build the two pages' },
-                    says: '.. Building the timeline row of cards; pictures next.'
-                },
-                {
-                    id: 'c2', title: 'Wiki look audit · Job C2', group: 'working', cost: '217 k now · 24 M sent',
-                    steps: { done: 2, total: 5, now: 'Wave 2: 8 walkers' },
-                    says: '.. All tablet and phone pictures checked; desk sizes now.'
-                },
-                {
-                    id: 'o', title: 'Agents orchestra', group: 'working', cost: '90 k now · 2 M sent',
-                    steps: { done: 1, total: 3, now: 'Make one sketch inside di' },
-                    says: '.. Picturing this sketch at your sizes.'
-                }
-            ]
-        },
-        {
-            id: 'own', title: 'Your own chats', note: 'not led by a lead chat',
-            chats: [
-                {
-                    id: 't', title: 'Team link handover', group: 'done', idle: 'idle 9 h 50 min', cost: '279 k now · 63 M sent',
-                    steps: { done: 4, total: 4, now: 'All done' },
-                    says: '++ Both machines follow dev; the link answers.'
-                }
-            ]
-        }
-    ],
-    ready: [
-        { id: 'r1', title: 'Wiki look audit, part 3', from: 'from its handover · waits for wave 2 to end' },
-        { id: 'r2', title: 'New chat from a spec', from: 'pick a spec or handover file' }
-    ]
 }
