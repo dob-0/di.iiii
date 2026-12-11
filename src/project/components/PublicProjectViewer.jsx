@@ -302,6 +302,11 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
     const topClear = `calc(1rem${localInstall.isLocal ? ' + var(--sbar-h, 36px)' : ''}${showRigSteps ? ' + var(--sbar-h, 36px)' : ''})`
     // The same clearance without the 1rem gutter, for a header that pads itself.
     const chromeClear = `calc(0px${localInstall.isLocal ? ' + var(--sbar-h, 36px)' : ''}${showRigSteps ? ' + var(--sbar-h, 36px)' : ''})`
+    // A code page is a document, not a canvas: it cannot read --sbar-h or know a bar floats over it, so on an
+    // install (where the floating bar is drawn, below) its window starts UNDER the bar instead of behind it.
+    // Owner N9155 (2026-12-11): a team code page's title, picture and poster tops were cut by the bar.
+    const codeClear = localInstall.isLocal && !isPreview && !isEmbed ? 'var(--sbar-h, 38px)' : '0px'
+    const codeFrameBox = { display: 'block', marginTop: codeClear, height: `calc(100dvh - ${codeClear})` }
 
     // While the desk plays one of the room's looks, the scene draws the lamps as the look
     // poses them (RoomLookFollower); the document itself is never written.
@@ -814,7 +819,7 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                         style={{
                             border: 0,
                             width: '100%',
-                            height: '100dvh',
+                            ...codeFrameBox,
                             background: isEmbed ? 'transparent' : '#05070a',
                             // the page inside is an ordinary (normal-scheme) document; a
                             // dark-scheme frame around it gets an opaque Canvas (base.css)
@@ -831,7 +836,7 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                         style={{
                             border: 0,
                             width: '100%',
-                            height: '100dvh',
+                            ...codeFrameBox,
                             background: isEmbed ? 'transparent' : '#05070a',
                             // the page inside is an ordinary (normal-scheme) document; a
                             // dark-scheme frame around it gets an opaque Canvas (base.css)
