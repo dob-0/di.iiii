@@ -32,22 +32,22 @@ const SignInSurface = lazy(() => import('../components/AuthGate.jsx').then((m) =
 const SAMPLE = Boolean(import.meta.env.DEV) && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('sample')
 const sampleAsks = () => {
     const now = Date.now()
-    const by = { label: 'aylmo · Claude (di login)' }
+    const by = { label: 'studio-laptop · Claude (di login)' }
     return [
         { id: 'sample-trash-000000000000', kind: 'ask.project.trash', intentHash: 'sample', status: 'pending', askedBy: by,
             what: 'Put "OLD copy of the wiki: put me in the trash" in the trash',
-            where: 'dev.diiii.xyz · space di x Hayfilm · project di-x-hayfilm-wiki',
+            where: 'dev.diiii.xyz · space di x Gallery · project di-x-gallery-wiki',
             undo: 'Restore it from the space\'s trash within 30 days.',
-            why: 'Its id clashes with the wiki source on aylmo; it must go before aylmo can follow di-x-hayfilm.',
+            why: 'Its id clashes with the wiki source on studio-laptop; it must go before studio-laptop can follow di-x-gallery.',
             createdAt: now - 4 * 60000, expiresAt: now + 56 * 60000 },
         { id: 'sample-join-0000000000000', kind: 'ask.space.join-code', intentHash: 'sample', status: 'pending', askedBy: by,
-            what: 'Let aylmo follow the space "di x Hayfilm"',
-            where: 'dev.diiii.xyz · space di-x-hayfilm',
+            what: 'Let studio-laptop follow the space "di x Gallery"',
+            where: 'dev.diiii.xyz · space di-x-gallery',
             undo: 'On that machine: its sync light → Stop following. Edits stop crossing; nothing is deleted.',
-            why: 'So the team link on aylmo shows exactly what dev shows: one copy, followed.',
+            why: 'So the team link on studio-laptop shows exactly what dev shows: one copy, followed.',
             createdAt: now - 3 * 60000, expiresAt: now + 57 * 60000 },
         { id: 'sample-move-0000000000000', kind: 'ask.project.move', intentHash: 'sample', status: 'approved', askedBy: by,
-            what: 'Move multimedia-art-course into di x Hayfilm', where: 'dev.diiii.xyz · from hayfilm-research',
+            what: 'Move multimedia-art-course into di x Gallery', where: 'dev.diiii.xyz · from gallery-research',
             undo: 'Move it back the same way; nothing inside it changes.', outcome: 'Moved.',
             createdAt: now - 70 * 60000, expiresAt: now - 10 * 60000 }
     ]

@@ -9,11 +9,11 @@ describe('the asks the page draws', () => {
         const rows = normaliseAsks([
             null,
             { id: 'a', what: 'no hash' },
-            { id: 'b', intentHash: 'h', what: 'Put ‮iki‬ "Old wiki" in the trash', askedBy: { label: 'aylmo​' }, status: 'pending' }
+            { id: 'b', intentHash: 'h', what: 'Put ‮iki‬ "Old wiki" in the trash', askedBy: { label: 'studio-laptop​' }, status: 'pending' }
         ])
         expect(rows).toHaveLength(1)
         expect(rows[0].what).toBe('Put iki "Old wiki" in the trash')
-        expect(rows[0].askedBy).toBe('aylmo')
+        expect(rows[0].askedBy).toBe('studio-laptop')
         expect(normaliseAsks('not a list')).toEqual([])
     })
 

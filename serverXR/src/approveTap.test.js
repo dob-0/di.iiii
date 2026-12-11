@@ -20,7 +20,7 @@ const { registerAsks } = require('./routes/asksRoutes.js')
 const OWNER = 'u-owner'
 const OTHER = 'u-other'
 const TOKENS = {
-  'dii_cli_owner-a': { subject: OWNER, cliTokenId: 'tok-a', cliTokenLabel: 'aylmo terminal' },
+  'dii_cli_owner-a': { subject: OWNER, cliTokenId: 'tok-a', cliTokenLabel: 'studio-laptop terminal' },
   'dii_cli_owner-b': { subject: OWNER, cliTokenId: 'tok-b', cliTokenLabel: 'another terminal' },
   'dii_cli_other': { subject: OTHER, cliTokenId: 'tok-o', cliTokenLabel: 'their terminal' }
 }
@@ -81,7 +81,7 @@ beforeAll(async () => {
     resolveProjectContext: async (projectId) => (projectId === 'old-wiki' && !trashed.includes('old-wiki')
       ? { projectId, spaceId: 'space-h', meta: { title: 'Old wiki' } }
       : null),
-    loadSpaceMeta: async (spaceId) => (spaceId === 'space-h' ? { id: 'space-h', label: 'Hayfilm' } : null),
+    loadSpaceMeta: async (spaceId) => (spaceId === 'space-h' ? { id: 'space-h', label: 'Gallery' } : null),
     deleteProject: async (spaceId, projectId) => { trashed.push(projectId) },
     issueJoinCode: ({ spaceId }) => {
       const words = ['one', 'two', 'three', `w${issued.length}`]
@@ -201,7 +201,7 @@ describe('the ask door', () => {
     expect(res.status).toBe(202)
     const body = await res.json()
     expect(body.ask.where).not.toContain('evil')
-    expect(body.ask.where).toBe('test di · space Hayfilm · project old-wiki')
+    expect(body.ask.where).toBe('test di · space Gallery · project old-wiki')
   })
 
   it('no more than 10 asks wait for one person at a time', async () => {
@@ -218,9 +218,9 @@ describe('the person decides on /yes', () => {
       status: 'pending',
       what: 'Put "Old wiki" in the trash',
       why: 'the new wiki replaced it',
-      askedBy: { label: 'aylmo terminal' }
+      askedBy: { label: 'studio-laptop terminal' }
     })
-    expect(mine.where).toContain('Hayfilm')
+    expect(mine.where).toContain('Gallery')
     expect(mine.undo).toMatch(/30 days/)
     expect((await listAsks(OTHER)).body.asks).toEqual([])
   })
@@ -315,7 +315,7 @@ describe('a result meant for the terminal (four join words)', () => {
     const id = made.body.ask.id
     expect((await poll(id, made.body.pickup)).body.status).toBe('authorization_pending')
     const { intentHash, what } = await askOf(id)
-    expect(what).toBe('Let aylmo terminal follow the space "Hayfilm"')
+    expect(what).toBe('Let studio-laptop terminal follow the space "Gallery"')
     const yes = await decide(id, intentHash, true)
     expect(yes.body).toMatchObject({ status: 'approved', executed: null })
     expect((await askOf(id)).waitsForPickup).toBe(true)

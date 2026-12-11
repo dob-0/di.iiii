@@ -1,7 +1,7 @@
 # The approve tap: an agent asks, the person says yes
 
 **Decision.** The owner, 2026-12-11 (N9157): "i dont want to do nothing that we have mcp and the api and the other ways that
-u can do"; N9159: "yes" to the plan below. Spec: the agent reports' `SPEC-hayfilm-culture-next.md`, Job D.
+u can do"; N9159: "yes" to the plan below. Spec: the culture-next job spec, Job D (agent reports, not in this repo).
 
 **Before.** A terminal login (`di login`, [CLI_LOGIN.md](CLI_LOGIN.md)) acts as its person but is refused every step that opens a
 door: putting a project in the trash, making four join words for a machine to follow a space, and the rest the catalogue marks
@@ -81,4 +81,4 @@ A new door is one entry in `ASK_DOORS` (`cliTokenGate.js`) and one kind in `asks
   helper is written.
 - No pause after a No: a terminal may ask again at once (the cap of 10 waiting asks still holds).
 - A `di` command that asks and polls (today: curl with the login token).
-- First real uses: the old wiki project to the trash; four words for a machine to follow the Hayfilm space.
+- First real uses: the old wiki project to the trash; four words for a machine to follow the Gallery space.
