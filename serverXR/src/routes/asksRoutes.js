@@ -37,7 +37,8 @@ function registerAsks(router, {
   getAuthState,
   findUserById,
   isSignedInPerson,
-  hostLabel = (req) => req.get('host') || 'this di.iiii',
+  // The server's own name for itself (never the request's Host header, which the asker writes); '' = left out.
+  hostLabel = () => '',
   resolveProjectContext,
   loadSpaceMeta,
   ensureSpaceWritable = async () => {},
@@ -52,16 +53,16 @@ function registerAsks(router, {
   const KINDS = {
     'ask.project.trash': {
       async prepare(target, state, req) {
+        // Not there and not yours answer the same 404, as the project routes do: an ask never confirms a private id.
         const project = await resolveProjectContext(target)
-        if (!project) throw httpError(404, 'Project not found.')
-        if (!(await ownerOrAdminNow(project.spaceId, state.subject))) throw httpError(403, 'Only the owner of this project\'s space (or an admin) can put it in the trash.')
+        if (!project || !(await ownerOrAdminNow(project.spaceId, state.subject))) throw httpError(404, 'Project not found, or not one you may put in the trash.')
         const meta = await loadSpaceMeta(project.spaceId).catch(() => null)
         const title = cleanText(project.meta?.title || project.projectId, 120)
         return {
           args: { projectId: project.projectId, spaceId: project.spaceId },
           words: {
             what: `Put "${title}" in the trash`,
-            where: `${hostLabel(req)} · space ${cleanText(meta?.label || project.spaceId, 80)} · project ${project.projectId}`,
+            where: [cleanText(hostLabel(req), 80), `space ${cleanText(meta?.label || project.spaceId, 80)}`, `project ${cleanText(project.projectId, 120)}`].filter(Boolean).join(' · '),
             undo: `Restore it from the space's trash within ${TRASH_DAYS} days.`
           }
         }
@@ -79,14 +80,13 @@ function registerAsks(router, {
       onPickup: true,
       async prepare(target, state, req) {
         const meta = await loadSpaceMeta(target).catch(() => null)
-        if (!meta) throw httpError(404, 'Space not found.')
-        if (!(await ownerOrAdminNow(meta.id || target, state.subject))) throw httpError(403, 'Only the owner of this space (or an admin) can let a machine follow it.')
+        if (!meta || !(await ownerOrAdminNow(meta.id || target, state.subject))) throw httpError(404, 'Space not found, or not one you may let a machine follow.')
         const machine = cleanText(state.cliTokenLabel || 'the terminal that asked', 80)
         return {
           args: { spaceId: meta.id || target },
           words: {
             what: `Let ${machine} follow the space "${cleanText(meta.label || target, 80)}"`,
-            where: `${hostLabel(req)} · space ${meta.id || target}`,
+            where: [cleanText(hostLabel(req), 80), `space ${cleanText(meta.id || target, 120)}`].filter(Boolean).join(' · '),
             undo: 'End its key: the space\'s Manage → Machines → End. It stops following at once.'
           }
         }

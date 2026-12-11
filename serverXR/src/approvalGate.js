@@ -210,6 +210,9 @@ function createApprovalGate() {
     if (!['approve', 'deny'].includes(decision)) return { status: 400, body: { error: 'decision must be approve or deny' } }
     const row = store.verifyDecisionToken(id, decisionToken)
     if (!row) return { status: 200, body: { ok: true, status: 'not_found' } } // indistinguishable from wrong-token, on purpose
+    // An ask is decided only by the person who asked (decideAsk). The one console serves the owner, not every account, so
+    // it never decides an ask until it can prove whose phone it is (APPROVE_TAP.md, "Not validated, and owed").
+    if (row.ask) return { status: 200, body: { ok: true, status: 'not_found' } }
     if (row.intent_hash !== intentHash) return { status: 409, body: { error: 'intent hash mismatch — refusing to decide' } }
     // Expiry is re-checked here, not only by the periodic sweep — a stalled
     // sweeper must never let a stale approval through.
@@ -268,15 +271,8 @@ function createApprovalGate() {
       askTokenId: actorState.cliTokenId,
       pickupSecret: pickup
     })
-    // The phone ping (di.net). Optional: with no console configured the ask still waits on /yes.
-    const ok = await notifyBot({
-      id, kind, summary, intentHash,
-      actor: { subject, label: actorState.label || subject, role: null },
-      createdAt: row.created_at,
-      expiresAt: row.expires_at,
-      decisionToken
-    })
-    store.markNotified(id, ok)
+    // No phone ping yet: the one console (di.net) answers for the owner, not for every account, so an ask is not sent
+    // there until the console proves it is the asking person's (APPROVE_TAP.md). The ask waits on /yes.
     return { id, intentHash, expiresAt: row.expires_at, pickup }
   }
 
@@ -286,7 +282,9 @@ function createApprovalGate() {
     const expired = row.status === 'pending' && row.expires_at <= Date.now()
     let status = expired ? 'expired' : row.status
     if (status === 'approved' && row.executed_at && row.error) status = 'failed'
-    if (status === 'approved' && !row.executed_at) status = 'approved' // waits for the terminal to pick it up
+    const missedPickup = status === 'approved' && !row.executed_at && deliverOnPickup.has(row.kind) &&
+      row.decided_at && Date.now() - row.decided_at > PICKUP_WINDOW_MS
+    if (missedPickup) status = 'expired'
     return {
       id: row.id,
       kind: row.kind,
@@ -299,7 +297,7 @@ function createApprovalGate() {
       createdAt: row.created_at,
       expiresAt: row.expires_at,
       status,
-      outcome: row.error ? `It failed: ${row.error}` : (row.outcome || (row.status === 'approved' && !row.executed_at ? 'Yes given; the terminal picks it up next.' : ''))
+      outcome: missedPickup ? 'Not picked up in time. Nothing ran.' : row.error ? `It failed: ${row.error}` : (row.outcome || (row.status === 'approved' && !row.executed_at ? 'Yes given; the terminal picks it up next.' : ''))
     }
   }
 
@@ -313,6 +311,11 @@ function createApprovalGate() {
     if (row.intent_hash !== intentHash) return { status: 409, body: { error: 'intent hash mismatch — refusing to decide' } }
     if (row.status !== 'pending' || row.expires_at <= Date.now()) {
       return { status: 200, body: { status: row.status === 'pending' ? 'expired' : row.status, executed: null } }
+    }
+    if (approve && !store.isAskTokenLive(row.ask_token_id)) {
+      store.decideAction(row.id, { decision: 'denied', decidedBy: 'system', note: 'the asking terminal login has ended' })
+      store.setOutcome(row.id, 'The terminal login that asked has ended. Nothing ran.')
+      return { status: 200, body: { status: 'denied', executed: false, outcome: 'The terminal login that asked has ended. Nothing ran.' } }
     }
     const decision = approve ? 'approved' : 'denied'
     if (!store.decideAction(row.id, { decision, decidedBy: `session:${subject}`, note: 'via /yes' })) {
@@ -339,6 +342,7 @@ function createApprovalGate() {
     if (row.status === 'denied') return { status: 200, body: { status: 'access_denied' } }
     if (row.status !== 'approved') return { status: 200, body: { status: 'expired_token' } }
     if (!deliverOnPickup.has(row.kind)) {
+      if (!row.executed_at) return { status: 200, body: { status: 'authorization_pending' } } // yes given, still running
       const view = askPublic(row)
       return { status: 200, body: { status: view.status === 'failed' ? 'failed' : 'done', outcome: view.outcome } }
     }

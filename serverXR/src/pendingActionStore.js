@@ -92,6 +92,13 @@ function claimPickup(id) {
   return res.changes > 0
 }
 
+// The asking terminal login is still alive (not ended, not expired): a yes for an ended login runs nothing.
+function isAskTokenLive(tokenId) {
+  if (!tokenId) return false
+  const row = getDb().prepare('SELECT revoked_at, expires_at FROM cli_tokens WHERE id = ?').get(String(tokenId))
+  return Boolean(row && !row.revoked_at && row.expires_at > Date.now())
+}
+
 function setOutcome(id, outcome) {
   getDb().prepare('UPDATE pending_actions SET outcome = ?, updated_at = ? WHERE id = ?')
     .run(String(outcome || '').slice(0, 500), Date.now(), id)
@@ -185,6 +192,7 @@ module.exports = {
   verifyPickup,
   claimPickup,
   setOutcome,
+  isAskTokenLive,
   sha256Hex,
   constantTimeEqualHex
 }

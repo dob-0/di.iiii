@@ -118,7 +118,8 @@ const askDoorFor = (method, path, headers = {}, env = process.env) => {
   for (const door of ASK_DOORS) {
     if (door.method !== verb) continue
     const m = where.match(door.test)
-    if (m) return { kind: door.kind, target: decodeURIComponent(m[1]) }
+    if (!m) continue
+    try { return { kind: door.kind, target: decodeURIComponent(m[1]) } } catch { return null } // a broken %-escape: no ask
   }
   return null
 }

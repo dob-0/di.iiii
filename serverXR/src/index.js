@@ -1969,6 +1969,7 @@ asksDoor = registerAsks(router, {
   getAuthState: (req) => req.authState || getPublicAuthState(req),
   findUserById,
   isSignedInPerson: (state) => state?.session?.via === 'signin' && Boolean(config.auth.sessionSecretSeparate),
+  hostLabel: () => { try { return config.approval.callbackUrl ? new URL(config.approval.callbackUrl).host : '' } catch { return '' } },
   resolveProjectContext: (projectId) => resolveProjectContext(projectId),
   loadSpaceMeta,
   ensureSpaceWritable,

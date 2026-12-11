@@ -10,7 +10,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 const require = createRequire(import.meta.url)
 const express = require('express')
-const { initDb, closeDb } = require('./db.js')
+const { initDb, closeDb, getDb } = require('./db.js')
 const { config } = require('./config.js')
 const { createApprovalGate } = require('./approvalGate.js')
 const { createCliTokenGate, askDoorFor } = require('./cliTokenGate.js')
@@ -41,6 +41,7 @@ beforeAll(async () => {
   Object.assign(config.approval, { enabled: false, botUrl: '', secret: '' })
 
   const approvalGate = createApprovalGate()
+  approvalGateRef = approvalGate
   const app = express()
   app.use(express.json())
   const router = express.Router()
@@ -105,8 +106,19 @@ afterAll(async () => {
   await new Promise((resolve) => server.close(resolve))
 })
 
+let approvalGateRef
+
+const seedLogins = () => {
+  const now = Date.now()
+  for (const t of Object.values(TOKENS)) {
+    getDb().prepare(`INSERT INTO cli_tokens (id, secret_hash, user_id, label, created_from, created_at, last_used_at, expires_at)
+      VALUES (?, ?, ?, ?, NULL, ?, ?, ?)`).run(t.cliTokenId, `hash-${t.cliTokenId}`, t.subject, t.cliTokenLabel, now, now, now + 86400000)
+  }
+}
+
 beforeEach(() => {
   initDb(':memory:')
+  seedLogins()
   owners = { 'space-h': OWNER }
   trashed = []
   issued = []
@@ -163,15 +175,33 @@ describe('the ask door', () => {
     expect(askDoorFor('DELETE', '/api/projects/x', { 'x-di-ask': 'yes' })).toBeNull()
   })
 
-  it('a person who may not take the step cannot even ask for it', async () => {
+  it('a person who may not take the step cannot even ask for it, and learns nothing: the same 404 as a missing id', async () => {
     const res = await askTrash('dii_cli_other')
-    expect(res.status).toBe(403)
+    const missing = await call('DELETE', '/api/projects/nope', { token: 'dii_cli_other', ask: true })
+    expect(res.status).toBe(404)
+    expect(res.body).toEqual(missing.body)
+    expect((await askWords('dii_cli_other')).status).toBe(404)
     expect((await listAsks(OTHER)).body.asks).toEqual([])
   })
 
   it('a dead terminal login gets 401, and a missing project 404', async () => {
     expect((await call('DELETE', '/api/projects/old-wiki', { token: 'dii_cli_gone', ask: true })).status).toBe(401)
     expect((await call('DELETE', '/api/projects/nope', { token: 'dii_cli_owner-a', ask: true })).status).toBe(404)
+  })
+
+  it('a broken %-escape in the path is no ask: the old 403, never a 500', async () => {
+    expect((await call('DELETE', '/api/projects/%E0', { token: 'dii_cli_owner-a', ask: true })).status).toBe(403)
+  })
+
+  it('the words never carry the Host header the asker wrote', async () => {
+    const res = await fetch(`${base}/api/projects/old-wiki`, {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer dii_cli_owner-a', 'X-Di-Ask': 'yes', Host: 'diiii.xyz.evil.example' }
+    })
+    expect(res.status).toBe(202)
+    const body = await res.json()
+    expect(body.ask.where).not.toContain('evil')
+    expect(body.ask.where).toBe('test di · space Hayfilm · project old-wiki')
   })
 
   it('no more than 10 asks wait for one person at a time', async () => {
@@ -247,6 +277,27 @@ describe('the person decides on /yes', () => {
     expect(trashed).toEqual([])
   })
 
+  it('an ask dies with the login that made it: ended before the yes = nothing runs', async () => {
+    const made = await askTrash()
+    const { intentHash } = await askOf(made.body.ask.id)
+    getDb().prepare('UPDATE cli_tokens SET revoked_at = ? WHERE id = ?').run(Date.now(), 'tok-a')
+    const yes = await decide(made.body.ask.id, intentHash, true)
+    expect(yes.body).toMatchObject({ status: 'denied', executed: false })
+    expect(trashed).toEqual([])
+  })
+
+  it('di.net (the one console) never decides an ask, even with a valid-looking decision', async () => {
+    const made = await askTrash()
+    const { intentHash } = await askOf(made.body.ask.id)
+    // Give the row a decision token we know, so the refusal below is the ask rule and not a wrong token.
+    const { sha256Hex } = require('./pendingActionStore.js')
+    getDb().prepare('UPDATE pending_actions SET decision_token_hash = ? WHERE id = ?').run(sha256Hex('known'), made.body.ask.id)
+    const out = await approvalGateRef.handleDecision({ id: made.body.ask.id, intentHash, decision: 'approve', decisionToken: 'known', decidedBy: 'bot' })
+    expect(out.body.status).toBe('not_found')
+    expect((await askOf(made.body.ask.id)).status).toBe('pending')
+    expect(trashed).toEqual([])
+  })
+
   it('the right is read again at the yes: ownership lost in between = nothing runs', async () => {
     const made = await askTrash()
     const { intentHash } = await askOf(made.body.ask.id)
@@ -296,6 +347,7 @@ describe('a result meant for the terminal (four join words)', () => {
     const realNow = Date.now
     Date.now = () => realNow() + 11 * 60 * 1000
     try {
+      expect((await askOf(id)).status).toBe('expired')
       expect((await poll(id, made.body.pickup)).body.status).toBe('expired_token')
     } finally {
       Date.now = realNow
