@@ -138,14 +138,13 @@ function AskCard({ ask, onDecided, onNeedsAccount }) {
                 <dt>undo</dt>
                 <dd>{ask.undo || <span className="device-muted">none: this cannot be undone</span>}</dd>
                 {ask.why && (<><dt>why</dt><dd className="device-asked">{ask.why}</dd></>)}
-                <dt>asked by</dt>
-                <dd>
-                    <span className="device-asked">{ask.askedBy}</span>
-                    {ask.createdAt !== null && <span className="device-muted"> · {timeOnly(ask.createdAt)}</span>}
-                </dd>
-                {waiting && (<><dt>ends</dt><dd>{timeLeft(ask.expiresAt)}, as a no</dd></>)}
                 {!waiting && ask.outcome && (<><dt>result</dt><dd>{ask.outcome}</dd></>)}
             </dl>
+            <p className="yes-card-meta device-muted">
+                asked by <span className="device-asked">{ask.askedBy}</span>
+                {ask.createdAt !== null && <> at {timeOnly(ask.createdAt)}</>}
+                {waiting && <> · ends {timeLeft(ask.expiresAt)}, as a no</>}
+            </p>
             {waiting && (
                 <div className="device-actions yes-actions">
                     <button

@@ -51,6 +51,12 @@
     margin: 0;
 }
 
+.yes-card-meta {
+    margin: 0;
+    font-size: var(--di-text-3);
+    overflow-wrap: anywhere;
+}
+
 .yes-actions {
     padding-top: var(--di-space-2);
 }
