@@ -6,7 +6,7 @@
 // strictest local rule di has, the one the lasers use. A refusal on a local di is a named 403 the
 // page shows ("open your di at http://diiii.localhost/"), never a silent dead button.
 const crypto = require('crypto')
-const { requireSameMachine, requireOwnPage, hasLocalRuntime } = require('../localRuntimeGuard')
+const { requireOwnPage, hasLocalRuntime, isSameMachineRequest } = require('../localRuntimeGuard')
 const { createChatTerm } = require('../chatTerm')
 
 const WATCHES_MAX = 6
@@ -19,7 +19,23 @@ function registerChatTermRoutes(router, { gate, isLocalTier, term = createChatTe
         if (!isLocalTier() || !hasLocalRuntime()) { next('route'); return }
         next()
     }
-    const guards = [localOnly, gate, requireSameMachine, requireOwnPage]
+    // Same machine STRICTLY: unlike the lasers' rule, DI_ALLOW_LAN_DEVICES (di up --lan) does not open this
+    // door — typing into a chat runs commands, and no switch makes that reachable from the network.
+    const sameMachineOnly = (req, res, next) => {
+        if (!isSameMachineRequest(req)) {
+            res.status(403).json({ error: 'same machine only', detail: 'The chats answer only to a browser on the computer they run on, at di’s own address, with nothing in between.' })
+            return
+        }
+        next()
+    }
+    // A browser says where a request comes from (Sec-Fetch-Site, Fetch Metadata): anything but di's own page
+    // is refused, so another site cannot open watches with an image tag that sends no Origin and no Referer.
+    const ownSiteOnly = (req, res, next) => {
+        const site = req.headers['sec-fetch-site']
+        if (site !== undefined && site !== 'same-origin') { res.status(403).json({ error: 'cross-site request', detail: 'Only di’s own page may reach the chats.' }); return }
+        next()
+    }
+    const guards = [localOnly, gate, sameMachineOnly, ownSiteOnly, requireOwnPage]
     const answer = (res, out) => {
         if (out.ok) res.json(out)
         else res.status(out.status || 502).json({ error: out.error, detail: out.detail })
@@ -67,7 +83,11 @@ function registerChatTermRoutes(router, { gate, isLocalTier, term = createChatTe
     // Watch: a Server-Sent Events stream of the pane's bytes (base64), its size, and its end.
     router.get('/api/monitor/term/:name/watch', ...guards, async (req, res) => {
         if (watches.size >= WATCHES_MAX) { res.status(429).json({ error: `at most ${WATCHES_MAX} chats watched at once` }); return }
+        // the page may leave while the chat is looked up: listen first, so nothing is attached for nobody
+        let gone = false
+        req.on('close', () => { gone = true })
         const chat = await term.find(req.params.name)
+        if (gone || req.destroyed || res.destroyed) return
         if (!chat) { res.status(404).json({ error: 'no such chat' }); return }
         const id = crypto.randomBytes(12).toString('hex')
         res.status(200).set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' })

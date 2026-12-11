@@ -30,6 +30,7 @@ export default function MonitorChatTerm({ name, title, onEnded }) {
         let flush = null
         let observer = null
         let sized = null
+        let chain = Promise.resolve()
         const post = (path, body) => fetch(`${apiBaseUrl}/api/monitor/term/${encodeURIComponent(name)}/${path}`, {
             method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
         }).catch(() => null)
@@ -68,19 +69,21 @@ export default function MonitorChatTerm({ name, title, onEnded }) {
                 if (!watchId) return
                 queue += data
                 if (flush) return
-                flush = setTimeout(() => { const d = queue; queue = ''; flush = null; post('keys', { id: watchId, data: d }) }, 12)
+                // one POST after the other: a later batch (an Enter) never overtakes the text before it
+                flush = setTimeout(() => { const d = queue; queue = ''; flush = null; chain = chain.then(() => post('keys', { id: watchId, data: d })) }, 12)
             })
             es = new EventSource(`${apiBaseUrl}/api/monitor/term/${encodeURIComponent(name)}/watch?cols=${dims.cols}&rows=${dims.rows}`, { withCredentials: true })
             es.onmessage = (event) => {
                 let msg
                 try { msg = JSON.parse(event.data) } catch { return }
-                if (msg.t === 'hello') { watchId = msg.id; setState({ phase: 'live', why: '' }) }
+                if (msg.t === 'hello') { watchId = msg.id; sized = null; setState({ phase: 'live', why: '' }) }
                 else if (msg.t === 'out') term.write(fromBase64(msg.d))
                 else if (msg.t === 'size') {
                     lead = msg.lead !== false
                     if (!lead) fitFont(msg.cols)
                     else if (term.options.fontSize !== 13) term.options.fontSize = 13
                     term.resize(msg.cols, msg.rows)
+                    boxRef.current?.classList.toggle('is-follow', !lead)
                     setState((s) => ({ ...s, follows: !lead, cols: msg.cols, rows: msg.rows }))
                 } else if (msg.t === 'end') {
                     es.close()
@@ -90,7 +93,7 @@ export default function MonitorChatTerm({ name, title, onEnded }) {
             }
             es.onerror = () => {
                 if (!alive) return
-                if (es.readyState === EventSource.CLOSED) setState({ phase: 'ended', why: 'the door refused the watch (is this your own di at http://diiii.localhost/?)' })
+                if (es.readyState === EventSource.CLOSED) setState({ phase: 'ended', why: 'the watch could not open (the chat is gone, too many are open, or this is not your own di at http://diiii.localhost/)' })
                 else setState((s) => (s.phase === 'live' ? { ...s, phase: 'reconnecting' } : s))
             }
             observer = new ResizeObserver(() => { if (lead) askSize(); else if (term) fitFont(term.cols) })
@@ -116,7 +119,7 @@ export default function MonitorChatTerm({ name, title, onEnded }) {
                     {state.phase === 'ended' ? <button type="button" className="preferences-inline-action orch-act" onClick={() => { setState({ phase: 'connecting', why: '' }); setRound((r) => r + 1) }}>Open again</button> : null}
                 </p>
             ) : state.follows ? (
-                <p className="monitor-meta orch2-term-note" data-orch2-follows="">Shown at {state.cols}×{state.rows}: a terminal window of yours also shows this chat, so it keeps that size.</p>
+                <p className="monitor-meta orch2-term-note" data-orch2-follows="">Shown at {state.cols}×{state.rows}: a terminal window of yours also shows this chat, so it keeps that size; scroll sideways for the rest.</p>
             ) : null}
         </div>
     )

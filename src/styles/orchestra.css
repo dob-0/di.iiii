@@ -134,6 +134,8 @@
 /* the real Chats tab (12-12, N9217): the chat's own screen is a web terminal */
 .orch2-xterm-wrap { display: grid; gap: var(--di-space-1); min-width: 0; }
 .orch2-xterm { display: block; padding: var(--di-space-2); overflow: hidden; }
+/* a chat another terminal shows keeps that size: wider than the box, it scrolls sideways, nothing is cut */
+.orch2-xterm.is-follow { overflow-x: auto; }
 .orch2-xterm .xterm { height: 100%; }
 .orch2-xterm .xterm-viewport { background: #000 !important; }
 .orch2-term-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--di-space-2); margin: 0; }

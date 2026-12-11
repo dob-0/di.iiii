@@ -221,12 +221,14 @@ export default function MonitorOrchestra({ chatsPanel }) {
 
     const rows = useMemo(() => chatsPanel?.rows || [], [chatsPanel])
     const rowOf = useCallback((chat) => rows.find((r) => r.title === chat.title) || null, [rows])
-    const lead = door.chats.find((c) => c.name === LEAD_NAME) || door.chats[0] || null
+    // the lead is the chat named "lead" (di-chat's convention); without one, the chat a terminal of yours shows, else the first
+    const lead = door.chats.find((c) => c.name === LEAD_NAME) || door.chats.find((c) => c.watchers > 0) || door.chats[0] || null
     const shown = (watch && door.chats.find((c) => c.name === watch)) || lead
     const background = door.chats.filter((c) => c !== lead)
     const leadAsk = lead ? questionOf(rowOf(lead)) : null
     const openAsk = leadAsk && !sent[leadAsk.question] ? leadAsk : null
     const pages = useMemo(() => rows.filter((r) => r.page).map((r) => ({ url: r.page, from: r.title, tree: treeOf(r.page) })), [rows])
+    const pagesKey = pages.map((p) => p.url).join('\n')
     const folders = useMemo(() => [...new Set(door.chats.map((c) => c.folder).filter(Boolean))], [door.chats])
 
     useEffect(() => {
@@ -234,7 +236,7 @@ export default function MonitorOrchestra({ chatsPanel }) {
         let alive = true
         call('/api/monitor/term/stacks').then((out) => { if (alive) setStacks(out.ok ? out.trees : {}) })
         return () => { alive = false }
-    }, [door.phase, pages, tick])
+    }, [door.phase, pagesKey, tick]) // eslint-disable-line react-hooks/exhaustive-deps -- pagesKey stands for pages
 
     // the lead's screen, its question and the typing box are the one thing this tab is for: on opening,
     // they take the first screen (the Monitor's tiles above stay one scroll up)
@@ -258,7 +260,15 @@ export default function MonitorOrchestra({ chatsPanel }) {
         setStackNote((n) => ({ ...n, [tree]: out.ok ? 'running' : `not started: ${out.error}` }))
         refresh()
     }
-    const stackUp = (p) => !p.tree || stacks?.[p.tree]?.up !== false || stackNote[p.tree] === 'running'
+    // a page shows only when its stack is known to be up (N9199: never a dead frame); unknown says so
+    const stackState = (p) => {
+        if (!p.tree || stackNote[p.tree] === 'running') return 'up'
+        if (stacks === null) return 'checking'
+        if (!stacks[p.tree]) return 'unknown'
+        return stacks[p.tree].up ? 'up' : 'stopped'
+    }
+    const stackUp = (p) => stackState(p) === 'up'
+    const STACK_WORDS = { checking: 'checking whether its dev stack runs…', unknown: 'di-dev does not list this stack, so nothing to show', stopped: 'its dev stack is stopped, so nothing to show' }
     const openPage = (p) => setPage(page?.url === p.url ? null : p)
     const leadRow = lead ? rowOf(lead) : null
 
@@ -281,7 +291,7 @@ export default function MonitorOrchestra({ chatsPanel }) {
                 <section ref={leadRef} className={`orch2-lead tone-${shown === lead ? 'warning' : 'accent'}`} data-orch2-lead={shown.name}>
                     <header className="orch2-lead-head">
                         <i className="monitor-live-square" aria-hidden="true" />
-                        <span className="orch-label">{shown === lead ? 'lead chat' : 'watching'}</span>
+                        <span className="orch-label">{shown !== lead ? 'watching' : lead.name === LEAD_NAME ? 'lead chat' : 'chat (none is named lead)'}</span>
                         <strong className="orch2-lead-title">{shown.title}</strong>
                         <span className="monitor-meta">{shown === lead ? 'live · the same chat as in its terminal' : 'a background chat, live; what you type goes to it'}</span>
                         {shown !== lead ? <button type="button" className="preferences-inline-action orch-act" data-orch2-back="" onClick={() => setWatch(null)}>Back to the lead</button> : null}
@@ -309,17 +319,17 @@ export default function MonitorOrchestra({ chatsPanel }) {
                         {pages.map((p) => (
                             <div key={p.url} className={`orch-ready-row orch2-page${stackUp(p) ? '' : ' is-stopped'}`} data-orch2-page={stackUp(p) ? 'up' : 'stopped'}>
                                 <span className="orch-ready-text"><strong>{p.from}</strong>
-                                    <span className="monitor-meta">{stackNote[p.tree] || (stackUp(p) ? p.url : 'its dev stack is stopped, so nothing to show')}</span></span>
+                                    <span className="monitor-meta">{stackNote[p.tree] || (stackUp(p) ? p.url : STACK_WORDS[stackState(p)])}</span></span>
                                 {stackUp(p)
                                     ? <button type="button" className={`preferences-inline-action orch-act${page?.url === p.url ? ' is-on' : ''}`} onClick={() => openPage(p)}>{page?.url === p.url ? 'Shown' : 'Show'}</button>
-                                    : <button type="button" className="preferences-inline-action orch-act" data-orch2-stack-up={p.tree} disabled={stackNote[p.tree] === 'starting…'} onClick={() => startStack(p.tree)}>Start it</button>}
+                                    : stackState(p) === 'stopped' ? <button type="button" className="preferences-inline-action orch-act" data-orch2-stack-up={p.tree} disabled={stackNote[p.tree] === 'starting…'} onClick={() => startStack(p.tree)}>Start it</button> : null}
                             </div>
                         ))}
                     </> : null}
                     <StartChat folders={folders} onStarted={refresh} />
                 </aside>
             </div>
-            {page ? <PagePane page={page} onClose={() => setPage(null)} /> : null}
+            {page && stackUp(page) ? <PagePane page={page} onClose={() => setPage(null)} /> : null}
         </div>
     )
 }

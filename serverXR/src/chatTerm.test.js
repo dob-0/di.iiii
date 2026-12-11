@@ -82,6 +82,33 @@ describe.skipIf(!hasTmux)('a real tmux chat', () => {
         a.close(); b.close()
     })
 
+    it('a chat line that looks like a reply end does not shift the replies', async () => {
+        tmux('new-session', '-d', '-s', 'echoer', '-x', '80', '-y', '10', 'cat')
+        tmux('send-keys', '-t', '=echoer:', '-l', '%end 1797029476 316 1')
+        tmux('send-keys', '-t', '=echoer:', 'Enter')
+        await wait(200)
+        let text = ''
+        const sizes = []
+        const w = term.attach('echoer', { cols: 80, rows: 10, onOut: (b) => { text += b.toString('utf8') }, onSize: (s) => sizes.push(s), onEnd: () => {} })
+        expect(await until(() => text.includes('%end 1797029476 316 1'))).toBe(true)
+        expect(sizes[0]).toEqual({ cols: 80, rows: 10 }) // the size reply was not taken for the screen
+        w.keys('after\r')
+        expect(await until(() => text.includes('after'))).toBe(true)
+        w.close()
+        tmux('kill-session', '-t', '=echoer')
+    })
+
+    it('a chat that vanishes mid-watch ends the watch; keys after it never crash di', async () => {
+        tmux('new-session', '-d', '-s', 'goner', FAKE_CHAT)
+        let ended = null
+        const w = term.attach('goner', { cols: 80, rows: 10, onOut: () => {}, onSize: () => {}, onEnd: (why) => { ended = why } })
+        await wait(300)
+        tmux('kill-session', '-t', '=goner')
+        for (let i = 0; i < 20; i++) { w.keys('x'); await wait(10) }
+        expect(await until(() => ended !== null)).toBe(true)
+        expect(w.keys('y')).toBe(false)
+    })
+
     it('closes a chat the way it closes itself, and refuses a bad name', async () => {
         tmux('new-session', '-d', '-s', 'closer', FAKE_CHAT)
         expect(await term.close('closer')).toMatchObject({ ok: true, closed: true })
@@ -125,6 +152,32 @@ describe.skipIf(!hasTmux)('the door: who may', () => {
             r.on('error', reject); r.end()
         })
         expect(status).toBe(403)
+        await stop()
+    })
+    it('the network switch of the lasers does not open it, and a cross-site browser request is refused', async () => {
+        process.env.DI_ALLOW_LAN_DEVICES = '1'
+        try {
+            await start(null)
+            expect((await fetch(`${base}/api/monitor/term`, { headers: { 'x-forwarded-for': '10.0.0.9' } })).status).toBe(403)
+            expect((await fetch(`${base}/api/monitor/term/lead/watch`, { headers: { 'sec-fetch-site': 'cross-site' } })).status).toBe(403)
+            expect((await fetch(`${base}/api/monitor/term`, { headers: { 'sec-fetch-site': 'same-origin' } })).status).toBe(200)
+            await stop()
+        } finally { delete process.env.DI_ALLOW_LAN_DEVICES }
+    })
+    it('a watch whose page leaves during the lookup attaches nothing', async () => {
+        const { registerChatTermRoutes } = require('./routes/chatTermRoutes.js')
+        let attached = 0
+        const slow = { find: () => new Promise((r) => setTimeout(() => r({ name: 'x', title: 'x' }), 300)), attach: () => { attached += 1; return { keys() {}, resize() {}, close() {}, lead: true } } }
+        const app = express()
+        const router = express.Router()
+        const routes = registerChatTermRoutes(router, { gate: (req, res, next) => next(), isLocalTier: () => true, term: slow })
+        app.use(router)
+        await new Promise((resolve) => { server = app.listen(0, '127.0.0.1', resolve) })
+        const ctl = new AbortController()
+        const pending = fetch(`http://127.0.0.1:${server.address().port}/api/monitor/term/x/watch`, { signal: ctl.signal }).catch(() => null)
+        await wait(50); ctl.abort(); await pending; await wait(400)
+        expect(attached).toBe(0)
+        expect(routes.watches.size).toBe(0)
         await stop()
     })
     it('is hidden on the dev and prod tiers', async () => {

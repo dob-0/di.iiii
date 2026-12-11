@@ -187,15 +187,18 @@ function createChatTerm({
             for (const r of replies.splice(0)) r.resolve(null)
             onEnd?.(why)
         }
-        const command = (line) => new Promise((resolve) => {
+        // onReply runs at the very line the reply ends, before any later %output of the same chunk
+        const command = (line, onReply) => new Promise((resolve) => {
             if (ended) { resolve(null); return }
-            replies.push({ resolve })
+            replies.push({ resolve: (text) => { onReply?.(text); resolve(text) } })
             proc.stdin.write(`${line}\n`)
         })
         const onLine = (buf) => {
             const line = buf.toString('latin1')
             if (block) {
-                if (/^%(end|error) /.test(line)) {
+                // only the %end/%error with the %begin's own number closes it: a chat's text may hold such lines
+                const close = line.match(/^%(end|error) \S+ (\S+) /)
+                if (close && close[2] === block.num) {
                     const done = block
                     block = null
                     if (done.own === false) return // the attach's own reply (flags 0): no command of ours waits for it
@@ -204,7 +207,7 @@ function createChatTerm({
                 } else block.push(line)
                 return
             }
-            if (line.startsWith('%begin ')) { block = []; block.own = line.trim().split(' ')[3] !== '0'; return }
+            if (line.startsWith('%begin ')) { const f = line.trim().split(' '); block = []; block.num = f[2]; block.own = f[3] !== '0'; return }
             if (line.startsWith('%output ')) {
                 const sp = line.indexOf(' ', 8)
                 if (sp > 0 && line.slice(8, sp) === pane && ready) onOut(decodeOutput(line.slice(sp + 1)))
@@ -221,6 +224,8 @@ function createChatTerm({
                 pending = pending.subarray(at + 1)
             }
         })
+        // tmux gone while a write is on its way: EPIPE on stdin must end the watch, never crash di
+        proc.stdin.on('error', () => end('tmux went away'))
         proc.on('error', (error) => end(error?.code === 'ENOENT' ? 'tmux is not installed on this computer' : 'tmux could not start'))
         proc.on('exit', () => end('the watch ended'))
 
@@ -240,12 +245,14 @@ function createChatTerm({
             if (lead) await command(`refresh-client -C ${clamp(cols, 20, 400, 120)}x${clamp(rows, 5, 150, 40)}`)
             else await command('refresh-client -f ignore-size')
             const geo = await command(`display-message -p -t ${pane} '#{pane_width} #{pane_height} #{cursor_x} #{cursor_y}'`)
-            const screen = await command(`capture-pane -p -e -N -t ${pane}`)
             const [w, h, cx, cy] = String(geo || '').trim().split(' ').map(Number)
             if (w && h) onSize({ cols: w, rows: h })
-            const lines = String(screen || '').split('\n').slice(0, h || undefined)
-            onOut(Buffer.from(`\u001b[0m\u001b[H\u001b[2J${lines.join('\r\n')}\u001b[${(cy || 0) + 1};${(cx || 0) + 1}H`, 'utf8'))
-            ready = true
+            // the first screen, sent at the line its reply ends; from there on every %output is new
+            await command(`capture-pane -p -e -N -t ${pane}`, (screen) => {
+                const lines = String(screen || '').split('\n').slice(0, h || undefined)
+                onOut(Buffer.from(`\u001b[0m\u001b[H\u001b[2J${lines.join('\r\n')}\u001b[${(cy || 0) + 1};${(cx || 0) + 1}H`, 'utf8'))
+                ready = true
+            })
         })().catch(() => end('the watch could not start'))
 
         return {
