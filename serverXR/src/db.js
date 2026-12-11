@@ -785,6 +785,14 @@ function initDb(dbPath) {
   // `di connect` (docs/architecture/CLI_LOGIN.md, "Connecting a machine"): a device code asks for 'login' (a terminal token, as before) or 'connect' (one editor key per ticked space); `spaces` is the JSON list the person ticked.
   ensureColumn(db, 'cli_device_codes', 'scope', "TEXT NOT NULL DEFAULT 'login'")
   ensureColumn(db, 'cli_device_codes', 'spaces', 'TEXT')
+  // The approve tap (docs/architecture/APPROVE_TAP.md): a pending action a terminal login ASKED for carries the words
+  // shown to the person (JSON: what, where, undo, why, askedBy), the asking login's id, the hash of the pickup secret only
+  // that terminal holds, and the outcome the person sees. Rows without `ask` are the admin gate's, unchanged.
+  ensureColumn(db, 'pending_actions', 'ask', 'TEXT')
+  ensureColumn(db, 'pending_actions', 'ask_token_id', 'TEXT')
+  ensureColumn(db, 'pending_actions', 'pickup_hash', 'TEXT')
+  ensureColumn(db, 'pending_actions', 'picked_up_at', 'INTEGER')
+  ensureColumn(db, 'pending_actions', 'outcome', 'TEXT')
   ensureColumn(db, 'spaces', 'is_public', 'INTEGER NOT NULL DEFAULT 0')
   ensureColumn(db, 'spaces', 'kind', "TEXT NOT NULL DEFAULT 'normal'")
   ensureColumn(db, 'spaces', 'owner_user_id', 'TEXT')

@@ -59,6 +59,11 @@ const REFUSED_THROUGH_DI_BO = Object.freeze([
     reason: 'An approval is a person\'s decision, by definition.'
   },
   {
+    rule: 'ANY /api/asks/**',
+    test: (method, path) => /^\/api\/asks(?:\/|$)/i.test(path),
+    reason: 'What your agents asked for is answered by you, in your own signed-in browser (/yes) or in di.net — never by a key.'
+  },
+  {
     rule: 'POST /api/invites/redeem',
     test: (method, path) => method === 'POST' && /^\/api\/invites\/redeem\/?$/i.test(path),
     reason: 'Redeeming an invite widens the account\'s own scope; the person opens the invite link themselves. (Minting and revoking invites for a space they own stays allowed.)'

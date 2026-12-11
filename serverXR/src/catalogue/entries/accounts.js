@@ -254,6 +254,31 @@ module.exports = [
     note: "closing a door: it takes effect on the terminal's next request."
   },
   {
+    route: "POST /api/auth/cli/asks/:id",
+    summary: "a terminal asks how a step it asked for stands (the approve tap); a result meant for it is handed over once",
+    reach: "private",
+    role: "viewer",
+    agent: false,
+    note: "answers only to the terminal login that made the ask, with the pickup secret it got then (body { pickup }). Status words from RFC 8628 §3.5: authorization_pending, access_denied, expired_token; then done or failed. docs/architecture/APPROVE_TAP.md."
+  },
+  {
+    route: "GET /api/asks",
+    summary: "the steps your own terminal logins asked for: the waiting ones and the last day's answered ones (the /yes page)",
+    reach: "read",
+    role: "viewer",
+    agent: false,
+    note: "a signed-in account's own cookie session only; refused to every token (a key never answers an ask)."
+  },
+  {
+    route: "POST /api/asks/:id/decision",
+    summary: "say yes or no to a step one of your terminal logins asked for; a yes runs it as you, re-checked now",
+    reach: "private",
+    role: "viewer",
+    agent: false,
+    input: { body: { type: "object", required: ["intentHash", "approve"], properties: { intentHash: { type: "string" }, approve: { type: "boolean" } } } },
+    note: "a person who signed in (not a cookie made another way) for a yes; only asks made by the same account. Refused to every token."
+  },
+  {
     route: "GET /api/auth/cli/whoami",
     summary: "a terminal asks who its login is and when it ends",
     reach: "read",

@@ -106,7 +106,7 @@ logged once with the token id, never the token.
 | Two polls both receive the token | The device row is consumed and the token inserted in one synchronous step; the second poll finds it spent. |
 | A guest or a bot approves | Approval needs a cookie session of a real account. A guest, a sync key, a di.bo token or another terminal token cannot (the gate refuses `/api/auth/**` to the last two). |
 | Cross-site request approves | The session cookie is `SameSite=Lax` and the body must be JSON; a cross-site form cannot carry either. |
-| A stolen token file | 0600 file; only a hash on the server; ends by idle expiry or revoke; and it can never publish, delete, mint keys or touch accounts. |
+| A stolen token file | 0600 file; only a hash on the server; ends by idle expiry or revoke; and it can never publish, delete, mint keys or touch accounts by itself (a few such steps may be *asked* for and then wait for the person's own yes: [APPROVE_TAP.md](APPROVE_TAP.md)). |
 | The label lies | It is text the machine chose; the page shows it as plain text beside the address and the time, and never as the person's name. |
 
 ## Where it lives

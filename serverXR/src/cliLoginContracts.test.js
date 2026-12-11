@@ -315,6 +315,49 @@ describe('what a terminal login is', () => {
         expect(doors.length).toBeGreaterThanOrEqual(4)
     })
 
+    it('asks for a door step instead of stopping; the person\'s own yes runs it; four words reach only the asking login, once (APPROVE_TAP.md)', async () => {
+        const { server, ann } = await setup()
+        expect((await post(server, '/api/spaces', { slug: 'ann-own', label: 'Ann own', permanent: true }, ann)).status).toBe(201)
+        const project = await post(server, '/api/spaces/ann-own/projects', { title: 'Old wiki', slug: 'old-wiki', source: 'studio-v3' }, ann)
+        expect(project.status).toBe(201)
+        const { body } = await signIn(server, ann, { label: 'ann-laptop' })
+        const as = (extra = {}) => bearer(body.token, { ...json, ...extra })
+        // A yes needs a person who signed in in person (`via: 'signin'`), as approving a machine does.
+        const { value: inPerson } = createAuthSessionValue({
+            secret: SESSION_SECRET, session: { subject: 'ann', label: 'ann', role: 'editor', spaces: ['ann-space'], tokenVersion: 0, via: 'signin' }
+        })
+        const annInPerson = { Cookie: `dii_serverxr_session=${inPerson}` }
+
+        // Without the header: the 403 it always was.
+        expect((await fetch(`${server.baseUrl}/api/projects/old-wiki`, { method: 'DELETE', headers: as() })).status).toBe(403)
+        // With it: 202 and an ask; the project is still there.
+        const asked = await fetch(`${server.baseUrl}/api/projects/old-wiki`, { method: 'DELETE', headers: as({ 'X-Di-Ask': 'yes' }) })
+        expect(asked.status).toBe(202)
+        const ask = await asked.json()
+        expect((await fetch(`${server.baseUrl}/api/projects/old-wiki`, { headers: bearer(API_TOKEN) })).status).toBe(200)
+        // The terminal cannot list or decide it; the person sees it on /yes.
+        expect((await fetch(`${server.baseUrl}/api/asks`, { headers: as() })).status).toBe(403)
+        const listed = await (await fetch(`${server.baseUrl}/api/asks`, { headers: annInPerson })).json()
+        const mine = listed.asks.find((a) => a.id === ask.ask.id)
+        expect(mine.what).toBe('Put "Old wiki" in the trash')
+        expect((await post(server, `/api/auth/cli/asks/${ask.ask.id}`, { pickup: ask.pickup }, as())).status).toBe(200)
+        const yes = await post(server, `/api/asks/${ask.ask.id}/decision`, { intentHash: mine.intentHash, approve: true }, annInPerson)
+        expect(await yes.json()).toMatchObject({ status: 'approved', executed: true })
+        expect((await fetch(`${server.baseUrl}/api/projects/old-wiki`, { headers: bearer(API_TOKEN) })).status).toBe(404)
+        expect((await (await post(server, `/api/auth/cli/asks/${ask.ask.id}`, { pickup: ask.pickup }, as())).json()).status).toBe('done')
+
+        // Four words for a machine to follow the space: made only when the asking login picks them up.
+        const wordsAsk = await (await fetch(`${server.baseUrl}/api/spaces/ann-own/join-codes`, { method: 'POST', headers: as({ 'X-Di-Ask': 'yes' }), body: '{}' })).json()
+        const listed2 = await (await fetch(`${server.baseUrl}/api/asks`, { headers: annInPerson })).json()
+        const wordsRow = listed2.asks.find((a) => a.id === wordsAsk.ask.id)
+        await post(server, `/api/asks/${wordsAsk.ask.id}/decision`, { intentHash: wordsRow.intentHash, approve: true }, annInPerson)
+        const got = await (await post(server, `/api/auth/cli/asks/${wordsAsk.ask.id}`, { pickup: wordsAsk.pickup }, as())).json()
+        expect(got.status).toBe('done')
+        expect(got.result.words).toHaveLength(4)
+        expect((await (await post(server, `/api/auth/cli/asks/${wordsAsk.ask.id}`, { pickup: wordsAsk.pickup }, as())).json()).status).toBe('expired_token')
+        expect(server.logs()).not.toContain(got.result.words.join(' '))
+    })
+
     it('shuts the owner doors again with one switch', async () => {
         const { server, ann } = await setup({ DI_CLI_OWNER_DOORS: 'off' })
         expect((await post(server, '/api/spaces', { slug: 'ann-own', label: 'Ann own' }, ann)).status).toBe(201)

@@ -826,12 +826,32 @@ export const WIKI_ARTICLES = [
                 'The terminal then says who it is signed in as. If that is not you, run di logout.'
             ] },
             'A code works once, for ten minutes.',
-            'A signed-in terminal acts as you in the spaces that are yours, and no further. It cannot open a space to the public, make an invite, delete a project or a space, change a space’s settings, or touch accounts and keys. Those stay in the browser, with you.',
+            'A signed-in terminal acts as you in the spaces that are yours, and no further. It cannot open a space to the public, make an invite, delete a project or a space, change a space’s settings, or touch accounts and keys. Those stay in the browser, with you. Two of them, putting a project in the trash and four words for a machine to follow a space, the terminal may ask you for instead: see “Say yes to what your agents ask”.',
             'To end a terminal, run di logout in it, or open /device and press Revoke beside it under “Terminals signed in as you”. Signing out of the browser does not end it. A terminal nobody has used for 90 days ends by itself, and none lasts longer than a year.',
             'To bring ALL your spaces onto a machine, run di connect. It shows a code the same way; at /device you see the spaces you own or edit, all ticked, and press “Connect this machine”. The machine then follows each one. A space that is already on the machine with work the host does not have is skipped and named, never overwritten. The machine stays connected: spaces you get later are followed on its next check (di up, di connect --sync, or the autoupdate timer on Linux and Raspberry Pi). Your connected machines are listed at /device and in admin, each with Disconnect. di login ends by offering this with one Enter. di disconnect stops it all and deletes no work, and a machine with no login keeps working alone.'
         ],
         tags: ['terminal', 'cli', 'login', 'di login', 'di logout', 'di connect', 'di disconnect', 'sign in', 'token', 'claude', 'revoke', 'device'],
-        updated: '2026-11-22'
+        updated: '2026-12-11'
+    },
+    {
+        id: 'approve-tap',
+        category: 'Spaces & access',
+        title: 'Say yes to what your agents ask',
+        summary: 'A signed-in terminal may not open a door alone. For a few steps it can ask you instead: the step waits at /yes until you say yes or no.',
+        body: [
+            'A terminal you signed in with di login acts as you, but some steps it may not take alone. For two of them it can ask you instead of stopping: putting a project in the trash, and making the four words another machine types to follow one of your spaces.',
+            { list: [
+                'The terminal asks. The step does not run; it waits for you.',
+                'Open /yes in a browser where you are signed in, on your desk or your phone. Each waiting step says what happens, where, how to undo it, why the terminal asked and which terminal asked.',
+                'Press “Yes, do it” and it runs as you, at that moment. Press “No” and nothing runs. With no answer in an hour it ends as a no.',
+                'The terminal learns your answer by itself. Four words go only to the terminal that asked, once, and are not kept anywhere.'
+            ] },
+            'Only you can answer your own terminals’ asks: never another person, never a key or a token, never the terminal itself. A yes needs you signed in yourself on that browser. Your right is checked again when you say yes: if the space is no longer yours, nothing runs. If you end the terminal before you answer, its asks end too.',
+            'To undo: a project in the trash comes back from the space’s trash within 30 days. A machine that follows your space stops from its own sync light: Stop following. Nothing is deleted.',
+            'Up to ten asks can wait for you at a time. A notice on your phone in di.net is not there yet; for now, open /yes.'
+        ],
+        tags: ['yes', 'approve', 'ask', 'agent', 'terminal', 'di login', 'trash', 'four words', 'join code', 'follow', 'claude'],
+        updated: '2026-12-11'
     },
     {
         id: 'public-page-node',

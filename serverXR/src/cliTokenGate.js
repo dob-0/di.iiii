@@ -42,6 +42,8 @@ const { TOKEN_PREFIX } = require('./cliLoginStore')
 // end itself. Each affects only the token that is calling.
 const OWN_ROUTES = Object.freeze([
   { method: 'GET', test: /^\/api\/auth\/cli\/whoami\/?$/i },
+  // The approve tap: the terminal asks how its own ask stands (pickup secret + its own login id; asksRoutes.js).
+  { method: 'POST', test: /^\/api\/auth\/cli\/asks\/[a-f0-9]{24}\/?$/i },
   { method: 'DELETE', test: /^\/api\/auth\/cli\/token\/?$/i }
 ])
 
@@ -93,6 +95,35 @@ const ownerDoorFor = (method, path, body, env = process.env) => {
   return door ? door.name : null
 }
 
+// The ask doors (the approve tap, owner 2026-12-11 N9157 "i dont want to do nothing that we have mcp and the api and the
+// other ways that u can do", N9159 "yes"; docs/architecture/APPROVE_TAP.md). A few door-opening steps a terminal login is
+// refused may instead be ASKED for: the request carries `X-Di-Ask: yes`, the gate answers it itself with 202 and an ask id,
+// and NOTHING reaches the route's handler. The step waits for the person's own yes (on /yes with their session, or in
+// di.net) and runs then, as that person, re-checked at that moment. Without the header the answer is the 403 it always was.
+// One switch turns asking off: DI_CLI_ASKS=off.
+const ASK_HEADER = 'x-di-ask'
+const ASK_DOORS = Object.freeze([
+  { kind: 'ask.project.trash', method: 'DELETE', test: /^\/api\/projects\/([^/]+)\/?$/i },
+  { kind: 'ask.space.join-code', method: 'POST', test: /^\/api\/spaces\/([^/]+)\/join-codes\/?$/i }
+])
+
+const asksOn = (env = process.env) => String(env.DI_CLI_ASKS || '').toLowerCase() !== 'off'
+
+// The ask door a request goes through, or null: { kind, target } (target = the id in the path). Pure.
+const askDoorFor = (method, path, headers = {}, env = process.env) => {
+  if (!asksOn(env)) return null
+  if (String(headers[ASK_HEADER] || '').toLowerCase() !== 'yes') return null
+  const verb = String(method || '').toUpperCase()
+  const where = String(path || '')
+  for (const door of ASK_DOORS) {
+    if (door.method !== verb) continue
+    const m = where.match(door.test)
+    if (!m) continue
+    try { return { kind: door.kind, target: decodeURIComponent(m[1]) } } catch { return null } // a broken %-escape: no ask
+  }
+  return null
+}
+
 // "Reach: public" is the catalogue's word for a move that opens a door
 // (sdk/reach.js). Several entries can match one path; any one being public is
 // enough to refuse, because the guard cannot know which handler Express runs.
@@ -117,9 +148,27 @@ const reachRefusalFor = (method, path) => {
 
 // readToken(req)           -> the bearer, or null
 // resolveState(req, token) -> the auth state the token stands for, or null
-const createCliTokenGate = ({ readToken, resolveState, cookieName, logger }) => (req, res, next) => {
+// onAsk(req, res, state, door) -> answers an ask door itself (asksRoutes.js); absent = asking is not offered here
+const createCliTokenGate = ({ readToken, resolveState, cookieName, logger, onAsk = null }) => (req, res, next) => {
   const token = readToken(req)
   if (!token || !String(token).startsWith(TOKEN_PREFIX)) return next()
+
+  const ask = typeof onAsk === 'function' ? askDoorFor(req.method, req.path, req.headers) : null
+  if (ask) {
+    const state = resolveState(req, token)
+    if (!state) {
+      return res.status(401).json({
+        error: 'cli_token_invalid',
+        reason: 'This terminal login is unknown, expired or ended. Run `di login` again.'
+      })
+    }
+    holdBackSessionCookie(res, cookieName, () => {})
+    logger.warn(`[cli-token] ask ${JSON.stringify({ kind: ask.kind, subject: state.subject, tokenId: state.cliTokenId || null, method: req.method, path: req.path })}`)
+    // Answered here, never by the route: the step itself runs only after the person's yes.
+    return Promise.resolve(onAsk(req, res, state, ask)).catch((error) => {
+      if (!res.headersSent) res.status(error?.status || 500).json({ error: error?.status ? error.message : 'The ask could not be made.' })
+    })
+  }
 
   const door = isOwnRoute(req.method, req.path) ? null : ownerDoorFor(req.method, req.path, req.body)
   if (!isOwnRoute(req.method, req.path)) {
@@ -171,4 +220,4 @@ const createCliTokenGate = ({ readToken, resolveState, cookieName, logger }) => 
   next()
 }
 
-module.exports = { createCliTokenGate, reachRefusalFor, ownerDoorFor, isOwnRoute, OWN_ROUTES }
+module.exports = { createCliTokenGate, reachRefusalFor, ownerDoorFor, askDoorFor, isOwnRoute, OWN_ROUTES, ASK_DOORS, ASK_HEADER }
