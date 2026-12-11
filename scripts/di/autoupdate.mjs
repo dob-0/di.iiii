@@ -19,6 +19,7 @@
  */
 
 import { spawnSync } from 'node:child_process'
+import http from 'node:http'
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import os from 'node:os'
@@ -138,6 +139,75 @@ export const readPackageTemp = ({
     return null
 }
 
+/**
+ * Is the light desk lighting a rig right now? An update restarts the server, and the desk goes
+ * dark for about 30 s, so a tick waits while it is (owner rule "do not disturb what he is using",
+ * 2026-11-24; topic 12, 2026-12-07). Pure over the desk's own GET /light/api/summary.
+ *
+ * Lit = light is going out (output on, not blacked out, master up, a layer, scene or chase on)
+ * AND a rig takes it (an Art-Net node answered a poll in the last minute, or an ENTTEC is open),
+ * OR the cue list is playing by itself (a show runs, rig or not). A desk that is only holding
+ * its last cue with nothing plugged in (it resumes that cue at every start) is not lit, or no
+ * update would ever install on a laptop that left a look up.
+ * Limit, said: an Art-Net node that never answers a poll is not seen; ArtPoll replies are the
+ * only rig signal the desk has (artnet.js nodeList, outputStatus.js header).
+ * Returns { lit: boolean, why: string }; an unreadable desk is { lit: false, why: 'light desk not read: …' }.
+ */
+export const deskLit = (summary) => {
+    if (!summary || typeof summary !== 'object') return { lit: false, why: '' }
+    const cues = summary.cues || {}
+    const cueName = cues.name ? ` (cue ${cues.name})` : ''
+    const out = summary.output || {}
+    const answering = Number(out.answering) || 0
+    const routes = out.bus?.routes || []
+    const enttec = routes.some((r) => r && r.driver === 'enttec' && r.status === 'ok')
+    // sACN is multicast: no node ever answers, so an sACN route that is sending counts as a rig (cautious).
+    const sacn = routes.some((r) => r && r.driver === 'sacn' && r.status === 'ok')
+    const rig = [answering ? `${answering} Art-Net node${answering === 1 ? '' : 's'} answering` : '', enttec ? 'an ENTTEC open' : '', sacn ? 'sACN sending' : ''].filter(Boolean).join(', ')
+    // A cue list playing by itself holds only with a rig: the desk resumes a saved running list at every
+    // start, so a list left on autoplay at home would hold updates forever (review 2026-12-07).
+    if (cues.running && cues.autoplay && rig) return { lit: true, why: `the light desk is playing its cue list by itself on the rig (${rig})${cueName}` }
+    const lightOn = out.enabled !== false && !summary.blackout && Number(summary.master) > 0 &&
+        ((summary.layers || []).some((l) => l && l.on && Number(l.level) > 0) || Boolean(summary.activeScene) || Boolean(summary.chase?.enabled))
+    if (!lightOn || !rig) return { lit: false, why: '' }
+    return { lit: true, why: `the light desk is lighting the rig (${rig})${cueName}` }
+}
+
+/**
+ * The local desk's summary, or null (not running, no desk, or slow). Tries, in order, the addresses a local
+ * di answers on: http://diiii.localhost (asked on loopback port 80 with that Host — the one link that works on
+ * every machine, and the only one on aylmo, where a proxy holds 80 and 443), the install's own https name,
+ * then loopback on its port. The first answer that is a desk summary wins. 2 s each, loopback only.
+ * (Review 2026-12-07: 127.0.0.1:<port> alone never reached the desk on aylmo — PORT=443 is https behind a proxy.)
+ */
+export const readDeskSummary = async ({ port, name = null, fetchImpl = globalThis.fetch, getLocal = getViaLoopback, timeoutMs = 2000 } = {}) => {
+    const isDesk = (j) => (j && typeof j === 'object' && j.output && typeof j.output === 'object') ? j : null
+    try { const j = isDesk(await getLocal({ host: 'diiii.localhost', port: 80, path: '/light/api/summary', timeoutMs })); if (j) return j } catch { /* next */ }
+    const urls = [name ? `https://${name}${port === 443 ? '' : `:${port}`}/light/api/summary` : null, `http://127.0.0.1:${port}/light/api/summary`].filter(Boolean)
+    for (const url of urls) {
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), timeoutMs)
+        try {
+            const response = await fetchImpl(url, { signal: controller.signal })
+            if (response.ok) { const j = isDesk(await response.json()); if (j) return j }
+        } catch { /* next */ } finally { clearTimeout(timer) }
+    }
+    return null
+}
+
+/** GET over loopback with a chosen Host header (fetch may not set Host). Resolves the parsed JSON, or throws. */
+export const getViaLoopback = ({ host, port, path: urlPath, timeoutMs = 2000 }) => new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, path: urlPath, headers: { Host: host }, timeout: timeoutMs }, (res) => {
+        let body = ''
+        res.setEncoding('utf8')
+        res.on('data', (d) => { body += d; if (body.length > 1e6) req.destroy(new Error('too big')) })
+        res.on('end', () => { try { resolve(res.statusCode === 200 ? JSON.parse(body) : null) } catch (e) { reject(e) } })
+    })
+    req.on('timeout', () => req.destroy(new Error('timeout')))
+    req.on('error', reject)
+    req.end()
+})
+
 /** One extra line in the autoupdate log (an allowed downgrade is written here, never silent). */
 export const logLine = async ({ home, outcome, detail, now = () => new Date() }) => {
     await fsp.mkdir(paths(home).logs, { recursive: true })
@@ -150,7 +220,7 @@ const line = (now, outcome, detail) => `${now.toISOString()} ${outcome}${detail 
  * One run of the job. Always appends exactly one line to the log and records
  * the same in state.json — a failure is a line that says why, never silence.
  *
- *   skipped-heat · up-to-date · pending · held (would step back) · updated · failed
+ *   skipped-heat · held-live (the light desk is lighting a rig) · up-to-date · pending · held (would step back) · updated · failed
  */
 export const runAutoUpdate = async ({
     home,
@@ -158,7 +228,8 @@ export const runAutoUpdate = async ({
     temp = () => readPackageTemp(),
     update = async () => ({ code: 1, output: 'no update runner' }),
     heatLimit = HEAT_LIMIT_C,
-    heatWaitMaxRuns = HEAT_WAIT_MAX_RUNS
+    heatWaitMaxRuns = HEAT_WAIT_MAX_RUNS,
+    desk = async () => null
 }) => {
     const p = paths(home)
     const at = now()
@@ -173,6 +244,21 @@ export const runAutoUpdate = async ({
     let hotNote = ''
 
     try {
+        const live = deskLit(await desk())
+        if (live.lit) {
+            // Never darken a room in use: wait, with no cap (a show can run for hours), and say so.
+            outcome = 'held-live'
+            hubDownRuns = savedHubDownRuns(state)
+            heatSkipRuns = savedHeatSkipRuns(state)
+            const liveRuns = (Number(state.autoupdate?.liveHeldRuns) || 0) + 1
+            const hours = Math.floor(liveRuns * EVERY_MINUTES / 60)
+            // No cap (never darken a room in use), but never quiet either: past 6 hours every line says how long.
+            detail = `channel=${channel} ${live.why} — not updating now; it installs at the first tick after the desk goes dark or is blacked out${hours >= 6 ? ` (HELD ${hours} h — blackout or di update installs it)` : ''}`
+            await fsp.mkdir(p.logs, { recursive: true })
+            await fsp.appendFile(logFile(home), line(at, outcome, detail))
+            await writeState(home, { autoupdate: { ...(state.autoupdate || {}), lastCheck: at.toISOString(), lastOutcome: outcome, hubDownRuns, heatSkipRuns, liveHeldRuns: liveRuns } })
+            return { outcome, detail, failed: false }
+        }
         const degrees = temp()
         const hot = degrees !== null && degrees > heatLimit
         const waited = savedHeatSkipRuns(state)
@@ -202,6 +288,10 @@ export const runAutoUpdate = async ({
                 }
             } else if (/already the newest|up to date|nothing to update to/i.test(text)) {
                 outcome = 'up-to-date'
+                detail = `channel=${channel} ${text}`
+            } else if (/^held-live: /i.test(text)) {
+                // the desk lit up while the update staged (cli.mjs re-check before the stop): the same wait as above
+                outcome = 'held-live'
                 detail = `channel=${channel} ${text}`
             } else if (/^held: /i.test(text)) {
                 outcome = 'held'

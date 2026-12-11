@@ -1831,6 +1831,7 @@ export const WIKI_ARTICLES = [
                 'di restore — reads one back in',
                 'di update — installs the newest version, and never touches your work; di update --rollback returns to the one before',
                 'di update --from FILE — updates from a file on this machine, for a venue with no network',
+                'di autoupdate on — on Linux, takes every new build of its channel by itself (a check every 5 minutes). It waits while the light desk lights a rig, or plays its cue list by itself, and installs at the first check after the desk goes dark — an update never darkens a room in use. di autoupdate status says what the last check did; di autoupdate off stops it. If two updates are asked for at once, the second waits for the first and then says what happened.',
                 'di restore --snapshot — the copies di.iiii takes of your work by itself, before an update that changes how it is stored',
                 'di status — what is running, on which address, whether the room can reach it, and how much space your work takes',
                 'di service install — on Linux, hands the server to systemd: it starts at login and is started again within seconds if it ever stops without being asked (a crash, a stray kill). di down still stops it for good; di service remove undoes it',
@@ -1846,7 +1847,7 @@ export const WIKI_ARTICLES = [
             'Phones and headsets in this place: on the local home, the Wifi button (or http://diiii.localhost/#join) shows that https name as a QR code, for a phone, a headset or a guest\u2019s laptop that has no di of its own. It draws the code only when it is real: a certificate is there, this start is di up --lan, and the name points at this machine as this machine looks it up. Otherwise it says which of those is missing and the setting or command that fixes it. Auth is off on a local di.iiii, so whoever scans it can edit; di up --lan --guests gives each guest their own sandbox instead.'
         ],
         tags: ['install', 'local', 'offline', 'cli', 'di', 'self-host', 'venue', 'backup', 'https', 'certificate', 'diiii.localhost', 'link', 'address', 'qr', 'phone', 'headset', 'guest'],
-        updated: '2026-10-13'
+        updated: '2026-12-07'
     },
     {
         id: 'wifi-door',
