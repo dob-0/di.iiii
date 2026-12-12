@@ -2181,3 +2181,10 @@ Guard: `serverXR/src/lighting/ui/studioPortUi.test.js` "a refresh never re-frame
 **Cause:** `ui/aimpanel.js` folded them by default on any window under 1200 px tall (#1372) — every laptop — and the only way back was the small Patch ▾ button in the Aim panel.
 **Fix:** they open by default; Patch ▾ still folds them, and a fold is still remembered per browser (`aimPatchHidden`).
 Guard: `serverXR/src/lighting/ui/studioPortUi.test.js` "Setup opens with the library and the patch list showing".
+
+### 2026-12-12 — A chat's text could end a tmux control-mode reply early
+
+**Symptom:** (found in review before shipping) a chat whose screen held a line starting `%end …` shifted every later reply of the Monitor's chat watch by one: sizes read as screens, screens as sizes.
+**Cause:** `serverXR/src/chatTerm.js` closed a `%begin` block at the first line matching `%end|%error`, and `capture-pane` output inside the block is the chat's raw text.
+**Fix:** a block closes only at the `%end`/`%error` carrying its own `%begin`'s command number (man tmux, CONTROL MODE).
+Guard: `serverXR/src/chatTerm.test.js` "a chat line that looks like a reply end does not shift the replies" (red on the old parser).

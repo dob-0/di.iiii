@@ -834,6 +834,28 @@ export const WIKI_ARTICLES = [
         updated: '2026-12-11'
     },
     {
+        id: 'monitor-chats',
+        category: 'Spaces & access',
+        title: 'Steer your agent chats from the Monitor',
+        summary: 'The Monitor’s Chats tab shows the lead chat’s own screen live: read it, type to it, answer its question with a tap, and watch the chats that run in the background.',
+        body: [
+            'Agent chats started with di-chat run in the background, with no window. The Chats tab of the Monitor (key 2) shows them on the computer they run on, in your own di at http://diiii.localhost/.',
+            { list: [
+                'The lead chat’s screen is the chat itself, live. Click into it and type: every key goes to the chat, Esc and the arrows too, so its menus work.',
+                'The box under it sends one line and Enter, the way you would type it.',
+                'When the lead asks you something, its question shows with one button per answer. A tap types your answer and the question into the lead, word for word.',
+                'Watch shows a background chat in the same place; what you type then goes to that chat. Back to the lead returns.',
+                'Close chat (on a chat that is not working) asks once more, then closes it the way it closes itself, with /exit. A busy chat is not stopped.',
+                'Pages the chats want you to see are listed with Show (Reload, Own window, Close). A page whose dev stack is stopped says so and offers Start it, never an empty frame.',
+                'New chat starts one in the background, in a folder a chat already works in, and types its first message.',
+                'If a terminal window of yours also shows a chat, it keeps its size and the Monitor draws the chat at that size.'
+            ] },
+            'This works only in your own di, opened at its own address on the same computer: a di on the internet, another device or a page through a proxy cannot reach the chats, and the tab says so.'
+        ],
+        tags: ['monitor', 'chats', 'agents', 'lead chat', 'di-chat', 'terminal', 'orchestra', 'background'],
+        updated: '2026-12-12'
+    },
+    {
         id: 'approve-tap',
         category: 'Spaces & access',
         title: 'Say yes to what your agents ask',

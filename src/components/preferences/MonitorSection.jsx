@@ -13,6 +13,7 @@ import MonitorShared from './MonitorShared.jsx'
 import MonitorVersions from './MonitorVersions.jsx'
 import MonitorPrs from './MonitorPrs.jsx'
 import MonitorTasks, { TaskActions } from './MonitorTasks.jsx'
+import MonitorOrchestra from './MonitorOrchestra.jsx'
 import MonitorDetail from './MonitorDetail.jsx'
 import PanelLive from './MonitorLive.jsx'
 import { rowMatches, searchCounts } from './monitorDetail.js'
@@ -26,14 +27,14 @@ import { panelLayer, machineRowLayer } from '../../utils/infoLayers.js'
 // triple for state, motion under 0.2 s on named properties only.
 
 const POLL_MS = 5000
-const TABS = [['board', 'Board'], ['map', 'Map'], ['workspace', 'Work'], ['parts', 'Parts'], ['versions', 'Versions'], ['tasks', 'Tasks'], ['shared', 'Shared']]
+const TABS = [['board', 'Board'], ['chats', 'Chats'], ['map', 'Map'], ['workspace', 'Work'], ['parts', 'Parts'], ['versions', 'Versions'], ['tasks', 'Tasks'], ['shared', 'Shared']]
 const FLASH_MS = 2500
 const FULL_KEY = 'di.monitor.full'
 const LAYER_KEY = 'di.monitor.layer'
 // the board's layer filter: everything, the studio's own work, or the personal side (info layers; the same names as shared/infoLayers.cjs)
 const LAYER_PICKS = [['all', 'All'], ['private', 'Private'], ['personal', 'Personal']]
 const SPARK_SAMPLES = 30
-const TAB_KEYS = { 1: 'board', 2: 'map', 3: 'workspace', 4: 'parts', 5: 'versions', 6: 'tasks', 7: 'shared' }
+const TAB_KEYS = Object.fromEntries(TABS.map(([id], i) => [String(i + 1), id]))
 const KEYS_HELP = [['1  2  3  4  5  6', 'Board, Map, Work, Parts, Versions, Tasks'], ['/', 'Filter everything'], ['f', 'Full screen on or off'], ['Esc', 'Close the inspector, then leave full screen'], ['?', 'This card']]
 
 // remembered per browser; storage can be blocked, so every touch is guarded
@@ -392,6 +393,7 @@ export default function MonitorSection({ onStats }) {
     useEffect(() => {
         const onKey = (ev) => {
             if (ev.ctrlKey || ev.metaKey || ev.altKey) return
+            if (ev.target?.closest?.('.xterm')) return // every key typed in a chat's screen is the chat's, Esc too
             if (ev.key === 'Escape') {
                 if (keysOpen) setKeysOpen(false)
                 else if (selected) setSelected(null)
@@ -602,6 +604,11 @@ export default function MonitorSection({ onStats }) {
                     {tab === 'shared' ? (
                         <ModuleSection title="Shared" subtitle="One picture from the dev server, the same on every machine — machines, versions, pull requests, spaces, shows, asks, tasks">
                             <MonitorShared shared={snap?.shared || null} query={query} />
+                        </ModuleSection>
+                    ) : null}
+                    {tab === 'chats' ? (
+                        <ModuleSection title="Chats" subtitle="The lead chat live — read it and type to it here; the background chats beside it">
+                            <MonitorOrchestra chatsPanel={snap?.chats} />
                         </ModuleSection>
                     ) : null}
                     {tab === 'map' ? (

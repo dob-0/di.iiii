@@ -102,13 +102,44 @@ function registerAsks(router, {
           ttlSeconds: joinCodeTtlSeconds
         }
       }
+    },
+    // A chat's open question (the Monitor's Chats tab, owner N9179/N9186). The machine's monitor reporter asks with the
+    // chat's question and its picks; the person taps one; the reporter picks the answer up ONCE and types it into that
+    // chat as the person's own line (di-chat-say). Nothing runs on the server: the answer is handed to the asker only.
+    'ask.chat.answer': {
+      onPickup: true,
+      async prepare(target, state, req) {
+        const body = req.body || {}
+        const chatId = cleanText(target, 80)
+        const question = cleanText(body.question, 240)
+        const picks = Array.isArray(body.picks) ? body.picks.map((p) => cleanText(p, 40)).filter(Boolean) : []
+        if (!chatId || !question) throw httpError(400, 'A chat question needs the chat and the question.')
+        if (picks.length < 2 || picks.length > 4 || new Set(picks).size !== picks.length) throw httpError(400, 'A chat question needs 2 to 4 different picks.')
+        const title = cleanText(body.title || chatId, 80)
+        const host = cleanText(body.host || state.cliTokenLabel || '', 63)
+        return {
+          args: { chatId, host, title, question, picks },
+          words: {
+            what: `Answer "${title}": ${question}`,
+            where: [host, `chat ${title}`].filter(Boolean).join(' · '),
+            undo: 'Your answer is typed into that chat; to change it, tell the chat.'
+          }
+        }
+      },
+      // only the person who asked through their own terminal login reaches this; their own chat, no other right needed
+      reauthorize: async () => true,
+      async run({ question }, { answer }) {
+        if (!answer) throw new Error('no answer was given')
+        // the exact line the chat receives; the Chats tab shows the same line before the tap
+        return { outcome: 'Handed to the machine; it types it into the chat.', text: `${answer} — to your question: ${question}` }
+      }
     }
   }
 
   for (const [kind, def] of Object.entries(KINDS)) {
     approvalGate.registerExecutor(kind, (args, actor) => def.run(args, actor || {}), { onPickup: Boolean(def.onPickup) })
     // The right is the account's own, read again when the step runs: an hour can pass, ownership can move.
-    approvalGate.registerReauthorizer(kind, (args, subject) => ownerOrAdminNow(args?.spaceId, subject))
+    approvalGate.registerReauthorizer(kind, def.reauthorize || ((args, subject) => ownerOrAdminNow(args?.spaceId, subject)))
   }
 
   // ── the terminal's side ────────────────────────────────────────────────────
@@ -170,7 +201,9 @@ function registerAsks(router, {
       res.set('Cache-Control', 'no-store')
       const who = requirePerson(req, res)
       if (!who) return
-      res.json({ asks: approvalGate.listAsks(who.user.id) })
+      // ?kind=chat: the Chats tab's questions; else the door asks for /yes (chat questions are answered in the Chats tab)
+      const chat = req.query?.kind === 'chat'
+      res.json({ asks: approvalGate.listAsks(who.user.id, chat ? { kinds: ['ask.chat.answer'] } : { notKinds: ['ask.chat.answer'] }) })
     } catch (error) { next(error) }
   })
 
@@ -183,7 +216,8 @@ function registerAsks(router, {
       if (typeof req.body?.intentHash !== 'string') return res.status(400).json({ error: 'intentHash is required' })
       // A yes runs a door step as the person: it needs a person who signed in, as approving a machine does.
       if (req.body.approve && !isSignedInPerson(who.state)) return res.status(403).json({ error: 'signin_required' })
-      const outcome = await approvalGate.decideAsk({ id: req.params.id, subject: who.user.id, intentHash: req.body.intentHash, approve: req.body.approve })
+      const answer = req.body.answer === undefined ? null : req.body.answer
+      const outcome = await approvalGate.decideAsk({ id: req.params.id, subject: who.user.id, intentHash: req.body.intentHash, approve: req.body.approve, answer })
       logger.info(`[asks] decision ${JSON.stringify({ id: req.params.id, subject: who.user.id, approve: req.body.approve, status: outcome.body?.status || null })}`)
       res.status(outcome.status).json(outcome.body)
     } catch (error) { next(error) }
