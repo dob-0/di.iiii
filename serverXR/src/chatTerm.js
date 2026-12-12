@@ -19,7 +19,8 @@ const PANE_RE = /^%\d+$/
 const LINE_MAX = 2000
 const KEYS_MAX = 4096
 // A printable separator: with a \u001f one, CI's tmux 3.4 (Ubuntu 24.04) listed no chats at all, while
-// tmux 3.8 did — tmux may rewrite control characters in its output. The title, which may hold anything,
+// tmux 3.8 did — 3.4 prints command output through utf8_stravisx (VIS_OCTAL), so \u001f
+// came back as the text \037. Never go back to a control-character separator. The title, which may hold anything,
 // is the LAST field, so a separator inside it cannot shift the others.
 const SEP = '~|di|~'
 const PANE_FIELDS = ['session_name', 'pane_id', 'pane_current_path', 'pane_width', 'pane_height', 'session_attached', 'session_activity', 'pane_dead', 'pane_title']
