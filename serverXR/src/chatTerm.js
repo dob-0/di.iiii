@@ -18,8 +18,11 @@ const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/
 const PANE_RE = /^%\d+$/
 const LINE_MAX = 2000
 const KEYS_MAX = 4096
-const SEP = '\u001f'
-const PANE_FIELDS = ['session_name', 'pane_id', 'pane_title', 'pane_current_path', 'pane_width', 'pane_height', 'session_attached', 'session_activity', 'pane_dead']
+// A printable separator: with a \u001f one, CI's tmux 3.4 (Ubuntu 24.04) listed no chats at all, while
+// tmux 3.8 did — tmux may rewrite control characters in its output. The title, which may hold anything,
+// is the LAST field, so a separator inside it cannot shift the others.
+const SEP = '~|di|~'
+const PANE_FIELDS = ['session_name', 'pane_id', 'pane_current_path', 'pane_width', 'pane_height', 'session_attached', 'session_activity', 'pane_dead', 'pane_title']
 const START_EXIT = {
     2: 'the name or the wait was refused',
     3: 'a chat with this name already runs',
@@ -69,7 +72,8 @@ function createChatTerm({
         const chats = []
         for (const line of out.stdout.split('\n')) {
             if (!line.trim()) continue
-            const v = line.split(SEP)
+            const split = line.split(SEP)
+            const v = [...split.slice(0, PANE_FIELDS.length - 1), split.slice(PANE_FIELDS.length - 1).join(SEP)]
             const row = Object.fromEntries(PANE_FIELDS.map((f, i) => [f, v[i] ?? '']))
             if (seen.has(row.session_name) || !isName(row.session_name)) continue // the first pane of a session is the chat
             seen.add(row.session_name)

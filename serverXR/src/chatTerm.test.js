@@ -33,6 +33,21 @@ describe('control-mode output', () => {
     })
 })
 
+describe('the chat list from tmux output', () => {
+    it('reads every field with a printable separator, and a title that holds the separator stays whole', async () => {
+        const row = ['lead', '%3', '/home/x/work', '120', '40', '1', '1700000000', '0', '✳ Lead ~|di|~ chat'].join('~|di|~')
+        const dead = ['old', '%4', '/tmp', '80', '24', '0', '1700000001', '1', 'Old'].join('~|di|~')
+        let asked = null
+        const execFileImpl = (bin, args, opts, cb) => { asked = args; cb(null, `${row}\n${dead}\n`, '') }
+        const out = await createChatTerm({ socket: 'x', execFileImpl }).list()
+        expect([...asked.join(' ')].some((ch) => ch.charCodeAt(0) < 32)).toBe(false) // no control character in the format
+        expect(out).toEqual({ ok: true, chats: [
+            { name: 'lead', pane: '%3', title: 'Lead ~|di|~ chat', folder: '/home/x/work', cols: 120, rows: 40, watchers: 1, activity: 1700000000, ended: false },
+            { name: 'old', pane: '%4', title: 'Old', folder: '/tmp', cols: 80, rows: 24, watchers: 0, activity: 1700000001, ended: true }
+        ] })
+    })
+})
+
 describe.skipIf(!hasTmux)('a real tmux chat', () => {
     let term
     beforeAll(() => {
