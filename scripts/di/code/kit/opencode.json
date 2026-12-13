@@ -1,0 +1,47 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "autoupdate": false,
+  "share": "disabled",
+  "model": "local/@LOCAL_MODEL@",
+  "small_model": "local/@LOCAL_MODEL@",
+  "default_agent": "@DEFAULT_AGENT@",
+  "provider": {
+    "local": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "your computer (Ollama)",
+      "options": { "baseURL": "http://127.0.0.1:11434/v1", "apiKey": "ollama" },
+      "models": { "@LOCAL_MODEL@": { "name": "@LOCAL_LABEL@ on this computer", "limit": { "context": @LOCAL_CTX@, "output": 2048 } } }
+    },
+    "di-team": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "di team model",
+      "options": { "baseURL": "https://model.diiii.xyz/v1", "apiKey": "{file:@TEAM_KEY_FILE@}" },
+      "models": { "qwen3-4b": { "name": "di team model (small questions)", "limit": { "context": 4096, "output": 1024 } } }
+    }
+  },
+  "agents": {
+    "di": {
+      "mode": "primary",
+      "description": "di helper on your own computer: reads and changes files in this folder, asks before it edits or runs",
+      "color": "#b6e89a",
+      "system": "@DI_PROMPT@",
+      "permissions": [
+        { "action": "*", "resource": "*", "effect": "deny" },
+        { "action": "read", "resource": "*", "effect": "allow" },
+        { "action": "grep", "resource": "*", "effect": "allow" },
+        { "action": "glob", "resource": "*", "effect": "allow" },
+        { "action": "edit", "resource": "*", "effect": "ask" },
+        { "action": "write", "resource": "*", "effect": "ask" },
+        { "action": "shell", "resource": "*", "effect": "ask" }
+      ]
+    },
+    "ask": {
+      "mode": "primary",
+      "description": "short questions to the di team model; no tools, nothing on this computer is read or changed",
+      "color": "#8ec2ff",
+      "model": { "providerID": "di-team", "model": "qwen3-4b" },
+      "system": "@ASK_PROMPT@",
+      "permissions": [ { "action": "*", "resource": "*", "effect": "deny" } ]
+    }
+  }
+}
