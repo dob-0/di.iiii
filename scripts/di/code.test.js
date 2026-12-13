@@ -3,7 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-import { derivedName, opencodeAsset, pickLocalModel, renderConfig, saveTeamKey } from './code.mjs'
+import { derivedName, opencodeAsset, pickLocalModel, renderConfig, saveTeamKey, tuiArgs } from './code.mjs'
 
 const KIT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'code', 'kit')
 const GB = 2 ** 30
@@ -107,5 +107,18 @@ describe('saveTeamKey', () => {
         } finally {
             fs.rmSync(home, { recursive: true, force: true })
         }
+    })
+})
+
+describe('tuiArgs', () => {
+    const none = () => false
+    it('the TUI gets a private server, so it never shares or blocks another OpenCode', () => {
+        expect(tuiArgs([], none)).toEqual(['--standalone'])
+        expect(tuiArgs(['-c'], none)).toEqual(['--standalone', '-c'])
+        expect(tuiArgs(['my-show'], (p) => p === 'my-show')).toEqual(['--standalone', 'my-show'])
+    })
+    it('a subcommand is passed as typed', () => {
+        expect(tuiArgs(['run', 'hi'], none)).toEqual(['run', 'hi'])
+        expect(tuiArgs(['--standalone'], none)).toEqual(['--standalone'])
     })
 })

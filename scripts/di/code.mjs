@@ -334,6 +334,13 @@ const askYes = (question) => new Promise((resolve) => {
     rl.question(`${question} [Y/n] `, (answer) => { rl.close(); resolve(!/^n/i.test(answer.trim())) })
 })
 
+/** The TUI (no subcommand, or a folder) runs on a private server; a subcommand is passed as typed. */
+export const tuiArgs = (args, exists = fs.existsSync) => {
+    const first = args[0]
+    const tui = first === undefined || first.startsWith('-') || exists(first)
+    return tui && !args.includes('--standalone') ? ['--standalone', ...args] : args
+}
+
 // ── the command ─────────────────────────────────────────────────────────────
 
 /**
@@ -411,7 +418,10 @@ export const runCode = async (argv, { home, say, fail, warn = say }) => {
     if (flags.setup) return 0
 
     return new Promise((resolve) => {
-        const child = spawn(c.bin, passThrough, {
+        // The TUI otherwise starts OpenCode's per-user background service on one fixed port, which is then
+        // shared with (and blocks) any other OpenCode on the machine - measured 2026-12-14: a di test's service
+        // made the owner's own OpenCode exit with "port 49374 ... already in use". A private server, always.
+        const child = spawn(c.bin, tuiArgs(passThrough), {
             stdio: 'inherit',
             env: {
                 ...process.env,
