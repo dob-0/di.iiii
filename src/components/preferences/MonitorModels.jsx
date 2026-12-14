@@ -45,12 +45,12 @@ function Group({ g, left, burning, busy, onStart, onStop, onTry, picked }) {
     const next = g.state === 'next'
     const canAct = g.try === 'chat' || g.canStart
     let button
-    if (g.state === 'running' && g.canStop) button = <button type="button" className="preferences-inline-action models-go" disabled={busy} onClick={() => onStop(g)}>Stop</button>
+    if ((g.state === 'running' || g.state === 'starting') && g.canStop) button = <button type="button" className="preferences-inline-action models-go" disabled={busy} onClick={() => onStop(g)}>Stop</button>
     else if (g.state === 'starting') button = <button type="button" className="preferences-inline-action models-go" disabled>Starting</button>
     else button = <button type="button" className="preferences-inline-action models-go" disabled={busy || !g.canStart} onClick={() => onStart(g)}>Start</button>
     // a button that cannot act says why: while it starts, Stop comes once it runs (colab-llm refuses a stop mid-start)
-    const note = g.state === 'starting' ? `${g.said || 'Starting on Colab'}. Stop comes once it runs; unused, it stops by itself ${IDLE_MINS} min later.`
-        : g.state === 'running' ? g.said : (!g.canStart && !next ? g.why : null)
+    const note = g.state === 'starting' && !g.canStop ? `${g.said || 'Starting on Colab'}. Stop comes once it runs; unused, it stops by itself ${IDLE_MINS} min later.`
+        : g.state === 'running' || g.state === 'starting' ? g.said : (!g.canStart && !next ? g.why : null)
     // another card than the usual one (an H100 or A100 for the coder) bills its own rate: the live units/h then, not the G4's
     const otherCard = g.onCard && g.onCard !== g.card
     const rate = otherCard ? (g.state === 'running' ? burning : null) : g.rate
