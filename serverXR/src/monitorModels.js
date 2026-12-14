@@ -1,6 +1,6 @@
 // The owner's models on his Colab, for the Monitor's Models tab (owner N9316 "i need to di ui for the models", N9350 "yes build
 // the models page"). This module runs ONE program, di-models (di-atlas tools/colab-models), with a fixed verb and a group from an
-// allow-list: no shell, no free argument. di-models runs on di-server, where the Colab sign-in and the answer key live, and asks it
+// allow-list: no shell, no free argument. di-models runs on the main server, where the Colab sign-in and the answer key live, and asks it
 // over ssh from any other machine, so no key is ever here (A10). The words of a try go on its stdin, never on a command line.
 // Owner only: Colab's terms allow his own use; the routes (routes/modelsRoutes.js) take the strictest local door di has.
 const fs = require('fs')

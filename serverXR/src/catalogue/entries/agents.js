@@ -91,11 +91,11 @@ module.exports = [
   },
   {
     route: "GET /api/monitor/models",
-    summary: "the owner's models on his Colab for Monitor → Models: units left, units per hour now, each group's state (running, starting, stopped), card, rate and rows; through di-models on di-server",
+    summary: "the owner's models on his Colab for Monitor → Models: units left, units per hour now, each group's state (running, starting, stopped), card, rate and rows; through di-models on the main server",
     reach: "read",
     role: "admin",
     agent: false,
-    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Read every 8 s at most (cache); keys stay on di-server."
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Read every 8 s at most (cache); keys stay on the main server."
   },
   {
     route: "POST /api/monitor/models/:group/start",
@@ -119,7 +119,7 @@ module.exports = [
     reach: "private",
     role: "admin",
     agent: false,
-    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Group from an allow-list; the words go on stdin, never a command line; the answer key never leaves di-server; 12 a minute (429)."
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Group from an allow-list; the words go on stdin, never a command line; the answer key never leaves the main server; 12 a minute (429)."
   },
   {
     route: "GET /api/monitor/term",

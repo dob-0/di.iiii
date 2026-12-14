@@ -5,7 +5,7 @@ import MonitorModels, { doorWords } from './MonitorModels.jsx'
 // the shape di-models status gives (tools/colab-models in di-atlas), cut to what the tab reads
 const group = (id, card, extra = {}) => ({ id, card, memory: '16 GB', rate: 1.32, startMins: 2, try: 'chat', canStart: true, idleStop: true, said: '', state: 'stopped', rows: [{ kind: id === 'text' ? 'Text' : 'Code', name: `${id} model`, does: 'answers', speed: '32.5 tokens/s' }], ...extra })
 const status = (over = {}) => ({
-    ok: true, read: '2026-12-14T15:47:34+0400', server: 'di-server', idleStopMins: 20, unitsLeft: 1803.8, burning: 0,
+    ok: true, read: '2026-12-14T15:47:34+0400', server: 'main-server', idleStopMins: 20, unitsLeft: 1803.8, burning: 0,
     groups: [
         group('text', 'T4', over.text),
         group('code', 'G4', { rate: 15.08, startMins: 21, ...over.code }),

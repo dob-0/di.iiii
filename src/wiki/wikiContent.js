@@ -861,7 +861,7 @@ export const WIKI_ARTICLES = [
         title: 'Your models on Colab, from the Monitor',
         summary: 'The Monitor’s Models tab shows your models on your own Colab: which card each runs on, whether it runs, what it costs an hour, the units you have left, Start and Stop, and a box to try them.',
         body: [
-            'The Models tab of the Monitor (key 9) sits beside Chats. It works in your own di on your own computer, at http://diiii.localhost/. Colab is for your own use, so nobody else sees this tab, and the keys stay on di-server.',
+            'The Models tab of the Monitor (key 9) sits beside Chats. It works in your own di on your own computer, at http://diiii.localhost/. Colab is for your own use, so nobody else sees this tab, and the keys stay on your main server.',
             { list: [
                 'The strip at the top: units left on your Colab plan, units burning per hour right now, and when Colab was read.',
                 'One block per card (T4, G4, L4, A100): Running, Starting or Stopped, its cost in units per hour, how many hours your units last at that rate, and how long a start takes.',

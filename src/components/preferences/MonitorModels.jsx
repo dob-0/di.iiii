@@ -4,7 +4,7 @@ import '../../styles/models.css'
 
 // The Monitor's Models tab (owner 12-14 N9316 "i need to di ui for the models"; sketch yes N9350 "yes build the models page"):
 // his models on his Colab, one group per card, with state, cost per hour, units left, Start and Stop, and one try box.
-// Source: GET /api/monitor/models (serverXR → di-models on di-server, where the Colab sign-in and the key live; keys never here).
+// Source: GET /api/monitor/models (serverXR → di-models on the main server, where the Colab sign-in and the key live; keys never here).
 // Start and Stop are the coder-on-demand tools (start on use, the idle timer stops after 20 quiet minutes): never a second start.
 // Owner only: Colab's terms allow his own use; the door is the local one (your own di on this computer).
 // Every button does what it says, or says why it cannot.
@@ -201,7 +201,7 @@ export default function MonitorModels({ load = call }) {
             <div className="models-strip">
                 <span className="models-big" data-models-left="">{data.unitsLeft == null ? '—' : units(data.unitsLeft)}<i>units left</i></span>
                 <span className="models-big" data-models-burn="">{data.burning == null ? '—' : units(data.burning)}<i>units/h now</i></span>
-                <p className="models-only">Only you see this tab. Colab is for your own use; keys stay on {data.server || 'di-server'}. {selfStop.length ? `${selfStop.join(' and ')} stop${selfStop.length === 1 ? 's' : ''} by ${selfStop.length === 1 ? 'itself' : 'themselves'} after ${data.idleStopMins} quiet minutes.` : ''}</p>
+                <p className="models-only">Only you see this tab. Colab is for your own use; keys stay on {data.server || 'your main server'}. {selfStop.length ? `${selfStop.join(' and ')} stop${selfStop.length === 1 ? 's' : ''} by ${selfStop.length === 1 ? 'itself' : 'themselves'} after ${data.idleStopMins} quiet minutes.` : ''}</p>
                 <span className="models-read">Colab read {clock(data.read)}</span>
             </div>
             {said || data.balanceSaid || data.sessionsSaid ? <div className="monitor-note models-said" role="status" data-models-said="">{said || data.balanceSaid || data.sessionsSaid}</div> : null}
