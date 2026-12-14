@@ -3,6 +3,7 @@ import MonitorChatTerm from './MonitorChatTerm.jsx'
 import { apiBaseUrl } from '../../services/apiClient.js'
 import { idleLabel } from './MonitorChats.jsx'
 import '../../styles/orchestra.css'
+import MonitorChatsDesk from './MonitorChatsDesk.jsx'
 
 // The Monitor's Chats tab (owner 12-11 N9179 "to easy orchestra the agents"; 12-12 N9201 "i need to lead chat
 // there ... the same chat but there", N9209 the others headless in the background "to see what is what",
@@ -16,8 +17,8 @@ import '../../styles/orchestra.css'
 // 12-14 (N9502 "there are some bags"): only a chat NAMED lead is the lead; without one the page says so. Chats of
 // yours that run in a terminal window outside tmux are listed from the report: they cannot be watched or typed to here.
 
-const GROUP_TONE = { ask: 'warning', working: 'success', idle: 'muted', done: 'accent' }
-const GROUP_LABEL = { ask: 'asks you', working: 'working', idle: 'idle', done: 'finished' }
+export const GROUP_TONE = { ask: 'warning', working: 'success', idle: 'muted', done: 'accent' }
+export const GROUP_LABEL = { ask: 'asks you', working: 'working', idle: 'idle', done: 'finished' }
 const LEAD_NAME = 'lead'
 const POLL_MS = 4000
 export const plain = (t) => String(t || '').replace(/^\s*(?:!!|\?\?|\+\+|\.\.|->|==|--)\s*(?:[A-Z]{3,6}\s)?/, '').trim()
@@ -28,12 +29,12 @@ export const questionOf = (row) => {
     const q = (row?.asks || []).find((a) => /^\s*\?\?/.test(a))
     return q ? { question: q, picks: /,\s*or wait\b/i.test(q) ? ['Go on now', 'Wait'] : ['Yes', 'No'] } : null
 }
-const treeOf = (url) => {
+export const treeOf = (url) => {
     try { return new URL(url).hostname.match(/^([a-z0-9][a-z0-9-]*)\.diiii\.localhost$/)?.[1] || null } catch { return null }
 }
-const folderLabel = (path) => String(path || '').split('/').filter(Boolean).slice(-1)[0] || path
+export const folderLabel = (path) => String(path || '').split('/').filter(Boolean).slice(-1)[0] || path
 
-async function call(path, { method = 'GET', body } = {}) {
+export async function call(path, { method = 'GET', body } = {}) {
     try {
         const res = await fetch(`${apiBaseUrl}${path}`, { method, credentials: 'include', headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined })
         const json = await res.json().catch(() => ({}))
@@ -44,7 +45,7 @@ async function call(path, { method = 'GET', body } = {}) {
 }
 
 // why the door is shut, in words: hidden (not this computer's di) or refused (a proxy, another device)
-const doorWords = (out) => {
+export const doorWords = (out) => {
     if (out.status === 404) return 'The chats’ screens open only in your own di on the computer they run on: http://diiii.localhost/ there.'
     if (out.status === 403) return `${out.detail || out.error || 'Refused'} Open http://diiii.localhost/ on this computer to type into the chats.`
     if (out.status === 401) return 'Sign in to your di to see the chats.'
@@ -71,7 +72,7 @@ function LeadAsks({ ask, sent, busy, onPick }) {
     )
 }
 
-function TypeBox({ name, title, onSent }) {
+export function TypeBox({ name, title, onSent }) {
     const [text, setText] = useState('')
     const [note, setNote] = useState(null)
     const [busy, setBusy] = useState(false)
@@ -166,7 +167,7 @@ function BgCard({ chat, row, watching, onWatch, onPage, pageOpen, pageReady, onC
     )
 }
 
-function PagePane({ page, onClose }) {
+export function PagePane({ page, onClose }) {
     const [key, setKey] = useState(0)
     return (
         <section className="orch-pane orch2-pane" data-orch-pane={page.url}>
@@ -183,7 +184,7 @@ function PagePane({ page, onClose }) {
     )
 }
 
-function StartChat({ folders, onStarted }) {
+export function StartChat({ folders, onStarted }) {
     const [open, setOpen] = useState(false)
     const [name, setName] = useState('')
     const [folder, setFolder] = useState('')
@@ -220,7 +221,7 @@ function StartChat({ folders, onStarted }) {
     )
 }
 
-export default function MonitorOrchestra({ chatsPanel }) {
+function ChatsCards({ chatsPanel, onLook }) {
     const [door, setDoor] = useState({ phase: 'loading', chats: [] })
     const [stacks, setStacks] = useState(null)
     const [watch, setWatch] = useState(null)
@@ -331,6 +332,7 @@ export default function MonitorOrchestra({ chatsPanel }) {
             <div className={`monitor-hero tone-${!lead ? 'muted' : openAsk ? 'warning' : 'success'}`} data-orch-hero={lead ? 'lead' : 'no-lead'}>
                 <span className="monitor-hero-text">{!lead ? 'No lead chat runs in the background' : openAsk ? 'The lead asks you 1 thing' : 'The lead waits for your word'}</span>
                 <span className="monitor-meta">{background.length} chat{background.length === 1 ? '' : 's'} in the background, no windows{own.length ? ` · ${own.length} in your terminal, listed below` : ''}{!lead ? ' · a chat named “lead” would be steered from here' : ''}</span>
+                {onLook ? <button type="button" className="preferences-inline-action orch-act" data-orch-look="desk" onClick={() => onLook('desk')}>New look</button> : null}
             </div>
             <div className="orch2-body">
                 <section ref={leadRef} className={`orch2-lead tone-${lead && shown === lead ? 'warning' : 'accent'}`} data-orch2-lead={shown.name}>
@@ -378,4 +380,13 @@ export default function MonitorOrchestra({ chatsPanel }) {
             {page && stackUp(page) ? <PagePane page={page} onClose={() => setPage(null)} /> : null}
         </div>
     )
+}
+
+// 12-14 (N9511 "rearrange and reorganize ... cool and minimalistic"): the new look is the chats desk; the card look
+// above stays as a mode (rule A3), one tap away, remembered on this device
+const LOOK_KEY = 'di.monitor.chats.look'
+export default function MonitorOrchestra({ chatsPanel }) {
+    const [look, setLook] = useState(() => { try { return localStorage.getItem(LOOK_KEY) || 'desk' } catch { return 'desk' } })
+    const pick = (l) => { setLook(l); try { localStorage.setItem(LOOK_KEY, l) } catch { /* private window */ } }
+    return look === 'cards' ? <ChatsCards chatsPanel={chatsPanel} onLook={pick} /> : <MonitorChatsDesk chatsPanel={chatsPanel} onLook={pick} />
 }
