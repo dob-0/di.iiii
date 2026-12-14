@@ -202,7 +202,8 @@ const main = async () => {
     const naming = decideCommandName({ foreignDiOnPath: foreign.found && foreign.foreign })
     if (naming.shadowed) warn(ui.nameTaken(foreign.path))
 
-    const names = [naming.primary, naming.alias].filter(Boolean)
+    // `diiii` opens di's own OpenCode (code.mjs); the same shim, read by its name.
+    const names = [naming.primary, naming.alias, 'diiii'].filter(Boolean)
     const { hint } = await installShim({ home, names, versionDir: finalDir })
 
     say('')
@@ -210,6 +211,7 @@ const main = async () => {
     say(style.dim(`  ${mode} mode · ${home}`))
     say('')
     say(`  ${style.cyan(`${naming.primary} up`)}   start it, and open it`)
+    say(`  ${style.cyan('diiii')}     di's helper: OpenCode with our models`)
     say(style.dim(`  ${naming.primary} help  everything else`))
     say('')
     say(hint || ui.freshTerminal(naming.primary))

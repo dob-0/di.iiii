@@ -113,6 +113,7 @@ jobs:
           di version
           di up --port 4300 --no-open
           di status
+          command -v diiii >/dev/null || { echo 'the installer put no diiii on PATH'; exit 1; }
 
       - name: the app is actually served, not just the API
         run: |
@@ -369,6 +370,27 @@ jobs:
           $body = (Invoke-WebRequest -Uri http://127.0.0.1:4302/main -UseBasicParsing).Content
           if ($body -notmatch 'id="root"') { throw 'GET /main did not return the app' }
           di down
+          # `diiii` is the same shim under its own name (bootstrap.mjs); its OpenCode is checked in the diiii job.
+          if (-not (Test-Path "$env:USERPROFILE\.di\bin\diiii.cmd")) { throw 'the installer wrote no diiii.cmd' }
+
+  diiii:
+    # `diiii` opens di's own OpenCode (scripts/di/code.mjs). This fetches the pinned
+    # OpenCode build for each OS (checksum checked, zip on Mac and Windows), writes
+    # the di kit and asks OpenCode which agents a person can switch to. No model runs.
+    name: diiii opens OpenCode (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest, macos-15-intel]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: OpenCode with the di kit
+        run: node scripts/di/code-check.mjs
 
   docker-mode:
     # Runs on the host runner, which has a real daemon. Self-skips while the
