@@ -414,7 +414,7 @@ export const runCode = async (argv, { home, say, fail, warn = say }) => {
         return 1
     }
     await writeKit(home, { pick, team, local })
-    say(`di code: ${local ? `${pick.label} on this computer` : 'no local model'}${team ? ' · team model for short questions (agent "ask", Tab switches)' : ''}`)
+    say(`di code: ${local ? `${pick.label} on this computer` : 'no local model'}${team ? ' · team model for short questions (agent "ask": Shift+Tab switches)' : ''}`)
     if (flags.setup) return 0
 
     return new Promise((resolve) => {

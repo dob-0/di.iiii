@@ -8,18 +8,20 @@
   "provider": {
     "local": {
       "npm": "@ai-sdk/openai-compatible",
-      "name": "your computer (Ollama)",
+      "name": "on your computer",
       "options": { "baseURL": "http://127.0.0.1:11434/v1", "apiKey": "ollama" },
-      "models": { "@LOCAL_MODEL@": { "name": "@LOCAL_LABEL@ on this computer", "limit": { "context": @LOCAL_CTX@, "output": 2048 } } }
+      "models": { "@LOCAL_MODEL@": { "name": "@LOCAL_LABEL@", "limit": { "context": @LOCAL_CTX@, "output": 2048 } } }
     },
     "di-team": {
       "npm": "@ai-sdk/openai-compatible",
-      "name": "di team model",
+      "name": "di team model, short questions",
       "options": { "baseURL": "https://model.diiii.xyz/v1", "apiKey": "{file:@TEAM_KEY_FILE@}" },
-      "models": { "qwen3-4b": { "name": "di team model (small questions)", "limit": { "context": 4096, "output": 1024 } } }
+      "models": { "qwen3-4b": { "name": "Qwen3 4B", "limit": { "context": 4096, "output": 1024 } } }
     }
   },
   "agents": {
+    "build": { "disabled": true },
+    "plan": { "disabled": true },
     "di": {
       "mode": "primary",
       "description": "di helper on your own computer: reads and changes files in this folder, asks before it edits or runs",
