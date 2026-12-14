@@ -856,6 +856,25 @@ export const WIKI_ARTICLES = [
         updated: '2026-12-12'
     },
     {
+        id: 'monitor-models',
+        category: 'Spaces & access',
+        title: 'Your models on Colab, from the Monitor',
+        summary: 'The Monitor’s Models tab shows your models on your own Colab: which card each runs on, whether it runs, what it costs an hour, the units you have left, Start and Stop, and a box to try them.',
+        body: [
+            'The Models tab of the Monitor (key 9) sits beside Chats. It works in your own di on your own computer, at http://diiii.localhost/. Colab is for your own use, so nobody else sees this tab, and the keys stay on di-server.',
+            { list: [
+                'The strip at the top: units left on your Colab plan, units burning per hour right now, and when Colab was read.',
+                'One block per card (T4, G4, L4, A100): Running, Starting or Stopped, its cost in units per hour, how many hours your units last at that rate, and how long a start takes.',
+                'Start starts a model on use. Text and Code stop by themselves after 20 minutes without a request, so a forgotten model never burns your units. Stop stops it at once.',
+                'Try (on a row) picks that model in the box on the right. Write your words and press Make it: a running model answers at once; a stopped one is started first, and your words wait and go by themselves when it runs.',
+                'Picture, voice, speech to text and music show their card and state; their Start and Try come with the make-server, the next step. 3D is not set up yet.'
+            ] },
+            'A button that cannot do something says why in words under it, never a silent grey.'
+        ],
+        tags: ['monitor', 'models', 'colab', 'gpu', 'units', 'text', 'code', 'try'],
+        updated: '2026-12-14'
+    },
+    {
         id: 'approve-tap',
         category: 'Spaces & access',
         title: 'Say yes to what your agents ask',

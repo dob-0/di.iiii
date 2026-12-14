@@ -90,6 +90,38 @@ module.exports = [
     note: "the owner only (MONITOR_OWNER_USER_IDS on the dev tier; others 404), a browser session, a terminal login is refused; 2000 characters, 30 per hour; 404 on prod."
   },
   {
+    route: "GET /api/monitor/models",
+    summary: "the owner's models on his Colab for Monitor → Models: units left, units per hour now, each group's state (running, starting, stopped), card, rate and rows; through di-models on di-server",
+    reach: "read",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Read every 8 s at most (cache); keys stay on di-server."
+  },
+  {
+    route: "POST /api/monitor/models/:group/start",
+    summary: "starts one group of his Colab models on use (di-models start → colab-llm.sh wake); the idle timer stops it after 20 quiet minutes",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Group from an allow-list; fixed argument list, no shell; 12 starts, stops and tries a minute (429). Spends his Colab units: his own use only (Colab's terms)."
+  },
+  {
+    route: "POST /api/monitor/models/:group/stop",
+    summary: "stops one group of his Colab models now (di-models stop → colab-llm.sh down); refused while it starts",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Group from an allow-list; fixed argument list, no shell; 12 a minute (429)."
+  },
+  {
+    route: "POST /api/monitor/models/:group/try",
+    summary: "sends his words to one running model and returns its answer (di-models try; words on stdin, 4000 characters)",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Group from an allow-list; the words go on stdin, never a command line; the answer key never leaves di-server; 12 a minute (429)."
+  },
+  {
     route: "GET /api/monitor/term",
     summary: "the agent chats running on this computer's di-chat tmux socket: name, title, folder, size, watchers, ended",
     reach: "read",

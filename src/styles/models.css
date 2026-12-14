@@ -93,3 +93,13 @@
     .models-kind, .models-name, .models-speed { grid-column: 1; text-align: left; }
     .models-try { grid-column: 2; grid-row: 1 / span 3; }
 }
+
+/* live: a group's own line (what Colab said), a refusal, the model's answer */
+.models-note { margin: 0; padding: var(--di-space-2) var(--di-space-4) 0; font-size: var(--di-text-3); color: var(--di-front-sub); overflow-wrap: anywhere; }
+.models-said { overflow-wrap: anywhere; }
+.models-answer {
+    margin: 0; padding: var(--di-space-2) var(--di-space-3); background: var(--di-black); color: var(--di-text);
+    font: var(--di-text-4) / 1.5 var(--di-sans); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.models-result.is-refused figcaption b { color: rgb(var(--di-warning-rgb)); }
+.models-result figcaption { overflow-wrap: anywhere; }
