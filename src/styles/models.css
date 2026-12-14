@@ -1,0 +1,95 @@
+/* The Monitor's Models tab (MonitorModels.jsx): his models on his Colab. The Monitor's own parts (tabs, inline
+   actions, notes), tokens only, corners 0, state is an inset 2px edge (no glow, no shadow), mono for every fact.
+   Wide screens: the models left, the try box right; under 1100 px the try box goes under the list. */
+
+.models { display: grid; gap: var(--di-space-3); min-width: 0; }
+
+/* the strip: units left, burning now, who sees it */
+.models-strip {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--di-space-2) var(--di-space-5);
+    padding: var(--di-space-3) var(--di-space-4);
+    background: var(--di-surface); box-shadow: inset 2px 0 0 var(--pref-border, rgba(255, 255, 255, 0.2));
+}
+.models-big { font-family: var(--di-mono); font-size: var(--di-text-7); font-variant-numeric: tabular-nums; color: var(--di-text); white-space: nowrap; }
+.models-big i, .models-card-name i, .models-cost i, .models-name i {
+    display: block; font-style: normal; font-family: var(--di-mono); font-size: var(--di-text-2);
+    letter-spacing: 0.12em; text-transform: uppercase; color: var(--ui-text-muted);
+}
+.models-only { flex: 1 1 22rem; margin: 0; color: var(--di-front-sub); font-size: var(--di-text-4); }
+.models-read { font-family: var(--di-mono); font-size: var(--di-text-2); color: var(--ui-text-muted); white-space: nowrap; }
+
+.models-body { display: grid; gap: var(--di-space-3); min-width: 0; }
+@media (min-width: 1100px) {
+    .models-body { grid-template-columns: minmax(0, 1.45fr) minmax(22rem, 1fr); align-items: start; }
+    .models-try-box { position: sticky; top: var(--di-space-2); }
+}
+.models-list { display: grid; gap: var(--di-space-2); min-width: 0; }
+
+/* one card on Colab = one group: its head says card, state, cost, start time and the one Start */
+.models-group { --tone-rgb: 130, 130, 140; background: var(--di-surface); box-shadow: inset 2px 0 0 rgb(var(--tone-rgb)); min-width: 0; }
+.models-group.tone-success, .models-state.tone-success { --tone-rgb: var(--di-success-rgb); }
+.models-group.tone-warning, .models-state.tone-warning { --tone-rgb: var(--di-warning-rgb); }
+.models-group[data-state='next'] { opacity: 0.62; }
+.models-card {
+    display: grid; grid-template-columns: minmax(5.5rem, auto) minmax(7rem, auto) minmax(9rem, 1fr) minmax(0, auto) auto;
+    align-items: center; gap: var(--di-space-2) var(--di-space-4);
+    padding: var(--di-space-2) var(--di-space-3) var(--di-space-2) var(--di-space-4);
+    border-bottom: 1px solid var(--di-front-rule);
+}
+.models-card-name { font-family: var(--di-mono); font-size: var(--di-text-5); color: var(--di-text); }
+.models-state { display: inline-flex; align-items: center; gap: var(--di-space-2); font-family: var(--di-mono); font-size: var(--di-text-3); letter-spacing: 0.12em; text-transform: uppercase; color: rgb(var(--tone-rgb)); }
+.models-state b { width: 8px; height: 8px; background: rgb(var(--tone-rgb)); }
+.models-cost { font-family: var(--di-mono); font-size: var(--di-text-4); font-variant-numeric: tabular-nums; color: var(--di-text); }
+.models-start-time { font-family: var(--di-mono); font-size: var(--di-text-3); color: var(--ui-text-muted); white-space: nowrap; }
+.models-go { min-height: 44px; min-width: 6.5rem; font-family: var(--di-mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.models-go:disabled, .models-try:disabled { opacity: 0.45; cursor: default; }
+.models-shared { margin: 0; padding: var(--di-space-2) var(--di-space-4) 0; font-size: var(--di-text-3); color: var(--ui-text-muted); }
+
+.models-rows { list-style: none; margin: 0; padding: var(--di-space-1) 0; }
+.models-row {
+    display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) minmax(0, auto) auto; align-items: center;
+    gap: var(--di-space-1) var(--di-space-4); padding: var(--di-space-2) var(--di-space-3) var(--di-space-2) var(--di-space-4);
+}
+.models-row + .models-row { border-top: 1px solid var(--di-front-rule); }
+.models-kind { font-family: var(--di-mono); font-size: var(--di-text-2); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ui-text-muted); }
+/* the row being tried: the one accent marks it (selected), nothing else is cyan */
+.models-row.is-picked { background: var(--di-cyan-wash); box-shadow: inset 2px 0 0 var(--di-cyan); }
+.models-row.is-picked .models-kind { color: var(--di-cyan); }
+.models-name { font-size: var(--di-text-4); color: var(--di-text); min-width: 0; }
+.models-name i { text-transform: none; letter-spacing: 0; font-family: var(--di-sans); font-size: var(--di-text-3); }
+.models-speed { font-family: var(--di-mono); font-size: var(--di-text-3); font-variant-numeric: tabular-nums; color: var(--di-front-sub); text-align: right; }
+.models-try { min-height: 36px; font-family: var(--di-mono); font-size: var(--di-text-3); letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* the try box: pick a model, write, make; the answer under it */
+.models-try-box { display: grid; gap: var(--di-space-3); padding: var(--di-space-3) var(--di-space-4); background: var(--di-surface); min-width: 0; }
+.models-try-kinds { display: flex; flex-wrap: wrap; gap: var(--di-space-1); }
+.models-prompt {
+    width: 100%; box-sizing: border-box; resize: vertical; padding: var(--di-space-2) var(--di-space-3);
+    background: var(--di-black); color: var(--di-text); border: 1px solid var(--pref-border-active, rgba(255, 255, 255, 0.2)); border-radius: 0;
+    font: var(--di-text-4) / 1.45 var(--di-sans);
+    /* grows with its words: the whole prompt is always seen */
+    field-sizing: content; min-height: 4.6em;
+}
+.models-prompt:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--di-cyan); }
+.models-send { display: flex; flex-wrap: wrap; align-items: center; gap: var(--di-space-2) var(--di-space-3); }
+.models-send span { flex: 1 1 14rem; color: var(--ui-text-muted); font-size: var(--di-text-3); }
+.models-result { margin: 0; display: grid; gap: var(--di-space-2); }
+.models-result img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--di-black); }
+.models-result figcaption { font-family: var(--di-mono); font-size: var(--di-text-2); color: var(--ui-text-muted); }
+.models-result figcaption b { display: block; color: var(--di-text); font-weight: 400; font-size: var(--di-text-3); }
+
+/* narrow (half window, phone): the card head and the rows fold to two lines; nothing is cut */
+@media (max-width: 820px) {
+    /* card head in two lines: card + state | cost + start time, the Start beside both */
+    .models-card { grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--di-space-1) var(--di-space-3); }
+    .models-card-name { grid-column: 1; grid-row: 1; }
+    .models-state { grid-column: 2; grid-row: 1; }
+    .models-cost { grid-column: 1 / span 2; grid-row: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--di-space-3); }
+    .models-start-time { grid-column: 1 / span 2; grid-row: 3; }
+    .models-card .models-go { grid-column: 3; grid-row: 1 / span 3; }
+    .models-card-name i { display: inline; margin-left: var(--di-space-2); }
+    .models-result img { aspect-ratio: auto; max-height: 62vh; }
+    .models-row { grid-template-columns: minmax(0, 1fr) auto; }
+    .models-kind, .models-name, .models-speed { grid-column: 1; text-align: left; }
+    .models-try { grid-column: 2; grid-row: 1 / span 3; }
+}
