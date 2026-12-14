@@ -182,14 +182,20 @@ const sameOriginAsHost = (origin, hostHeader, scheme) => {
     return url.hostname.toLowerCase().replace(/\.$/, '') === host.name && originPort === hostPort
 }
 
-const ownPageRefusal = (req) => {
+// opts.routerScheme (the chat terminals' and Models doors only, N9429): behind the owner's address router the browser is at
+// http://diiii.localhost while the router reaches di over TLS, so the socket says https and di's own page (Referer/Origin
+// http://diiii.localhost) read as another site (measured 12-14: "cross-site request" on the Models tab). When the request is the
+// owner at this machine through that router (isOwnerAtMachineRequest: loopback, X-Forwarded-Proto: http alone), its scheme is http.
+// The laser door keeps the socket's scheme.
+const ownPageRefusal = (req, opts = {}) => {
     const hostHeader = req.headers?.host
     if (!isOwnHost(hostHeader)) {
         return { error: 'foreign host', detail: `This di answers its lasers only under this computer's own names (http://diiii.localhost/, localhost, 127.0.0.1). The request named "${String(hostHeader || '').slice(0, 80)}".` }
     }
     const origin = req.headers?.origin
     const referer = req.headers?.referer
-    const scheme = req.socket?.encrypted ? 'https:' : 'http:'
+    const viaRouter = Boolean(opts.routerScheme) && req.headers?.['x-forwarded-proto'] === 'http' && isOwnerAtMachineRequest(req)
+    const scheme = viaRouter ? 'http:' : (req.socket?.encrypted ? 'https:' : 'http:')
     if (origin !== undefined) {
         if (!sameOriginAsHost(origin, hostHeader, scheme)) return { error: 'cross-site request', detail: `Only di's own page at ${hostHeader} may drive the lasers; this request came from ${String(origin).slice(0, 80)}.` }
         return null
@@ -209,4 +215,11 @@ const requireOwnPage = (req, res, next) => {
     next()
 }
 
-module.exports = { requireLocalRuntime, requireSameMachine, requireOwnPage, ownPageRefusal, isOwnHost, sameOriginAsHost, hasLocalRuntime, isLoopbackRequest, isSameMachineRequest, isOwnerAtMachineRequest, isForwardedRequest, isLanAllowed }
+// the own-page rule for the chat terminals' and Models doors: the same test, with the owner's address router's scheme (above)
+const requireOwnerPage = (req, res, next) => {
+    const refusal = ownPageRefusal(req, { routerScheme: true })
+    if (refusal) { res.status(403).json(refusal); return }
+    next()
+}
+
+module.exports = { requireLocalRuntime, requireSameMachine, requireOwnPage, requireOwnerPage, ownPageRefusal, isOwnHost, sameOriginAsHost, hasLocalRuntime, isLoopbackRequest, isSameMachineRequest, isOwnerAtMachineRequest, isForwardedRequest, isLanAllowed }

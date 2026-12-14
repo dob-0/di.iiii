@@ -1,13 +1,13 @@
 // /api/monitor/term — the agent chats' own terminals on the Monitor's Chats tab (chatTerm.js).
 // Who may: the LOCAL tier only (a dev or prod server hides it: 404 by falling through), an admin
 // (the Monitor's own gate), a browser on this same computer at di's own address with no proxy in
-// between (requireSameMachine), and di's own page (requireOwnPage: no other site, no rebinding).
+// between (requireSameMachine), and di's own page (requireOwnerPage: no other site, no rebinding; the router's http scheme).
 // This door types into agent chats that can run commands on this computer, so it takes the
 // lasers' strict rule with one allowance (localRuntimeGuard.isOwnerAtMachineRequest, N9429): the owner's
 // address router's X-Forwarded-Proto: http alone; any client mark still refuses. A refusal on a local di is a named 403 the
 // page shows ("open your di at http://diiii.localhost/"), never a silent dead button.
 const crypto = require('crypto')
-const { requireOwnPage, hasLocalRuntime, isOwnerAtMachineRequest } = require('../localRuntimeGuard')
+const { requireOwnerPage, hasLocalRuntime, isOwnerAtMachineRequest } = require('../localRuntimeGuard')
 const { createChatTerm } = require('../chatTerm')
 
 const WATCHES_MAX = 6
@@ -36,7 +36,7 @@ function registerChatTermRoutes(router, { gate, isLocalTier, term = createChatTe
         if (site !== undefined && site !== 'same-origin') { res.status(403).json({ error: 'cross-site request', detail: 'Only di’s own page may reach the chats.' }); return }
         next()
     }
-    const guards = [localOnly, gate, sameMachineOnly, ownSiteOnly, requireOwnPage]
+    const guards = [localOnly, gate, sameMachineOnly, ownSiteOnly, requireOwnerPage]
     const answer = (res, out) => {
         if (out.ok) res.json(out)
         else res.status(out.status || 502).json({ error: out.error, detail: out.detail })
