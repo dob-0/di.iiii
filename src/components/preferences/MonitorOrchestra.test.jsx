@@ -150,4 +150,18 @@ describe('MonitorOrchestra with no lead (12-14)', () => {
         expect(document.querySelector('[data-orch2-own="dddd4444"]')).toBeNull() // another machine's chat is not "yours here"
         expect(document.querySelector('[data-orch2-own-list]').textContent).toContain('1 chat outside tmux')
     })
+
+    it('the chat shown keeps its place when another one starts asking (no swap under his hands)', async () => {
+        mockDoor({ term: { status: 200, body: { ok: true, host: 'host-a', chats: NO_LEAD } } })
+        const { rerender } = render(<MonitorOrchestra chatsPanel={NO_LEAD_PANEL} />)
+        await waitFor(() => expect(document.querySelector('[data-fake-term="ps5-pad"]')).not.toBeNull())
+        const box = screen.getByLabelText('Type to PS5 pad')
+        fireEvent.change(box, { target: { value: 'half a line' } })
+        // next poll: ps5-pad was answered, the 3d chat asks now
+        const next = { rows: NO_LEAD_PANEL.rows.map((r) => (r.id === 'bbbb2222' ? { ...r, group: 'idle', asks: [] } : r.id === 'aaaa1111' ? { ...r, group: 'ask', asks: ['?? Look now?'] } : r)) }
+        rerender(<MonitorOrchestra chatsPanel={next} />)
+        await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+        expect(document.querySelector('[data-fake-term="ps5-pad"]')).not.toBeNull()
+        expect(screen.getByLabelText('Type to PS5 pad').value).toBe('half a line')
+    })
 })

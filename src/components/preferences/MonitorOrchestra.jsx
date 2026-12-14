@@ -254,6 +254,15 @@ export default function MonitorOrchestra({ chatsPanel }) {
     const shown = (watch && door.chats.find((c) => c.name === watch)) || lead || firstAsking
     const background = door.chats.filter((c) => c !== lead)
     const own = useMemo(() => terminalRows(rows, door.chats, door.host), [rows, door.chats, door.host])
+    // with no lead the automatic pick is pinned once (review 12-14): a poll where another chat starts asking must not swap the
+    // screen and the typing box under his hands; it moves again only when the pinned chat is gone
+    const autoName = !lead && firstAsking ? firstAsking.name : null
+    const watchGone = Boolean(watch) && door.phase === 'ok' && !door.chats.some((c) => c.name === watch)
+    useEffect(() => {
+        if (door.phase !== 'ok') return
+        if (watchGone) setWatch(null)
+        else if (!watch && autoName) setWatch(autoName)
+    }, [door.phase, watch, watchGone, autoName])
     const leadAsk = lead ? questionOf(rowOf(lead)) : null
     const openAsk = leadAsk && !sent[leadAsk.question] ? leadAsk : null
     const pages = useMemo(() => rows.filter((r) => r.page).map((r) => ({ url: r.page, from: r.title, tree: treeOf(r.page) })), [rows])
@@ -344,7 +353,7 @@ export default function MonitorOrchestra({ chatsPanel }) {
                         {background.length ? background.map((c) => {
                             const row = rowOf(c)
                             return (
-                                <BgCard key={c.name} chat={c} row={row} hasLead={Boolean(lead)} watching={shown?.name === c.name} onWatch={() => setWatch(watch === c.name ? null : c.name)}
+                                <BgCard key={c.name} chat={c} row={row} hasLead={Boolean(lead)} watching={shown?.name === c.name} onWatch={() => setWatch(watch === c.name && lead ? null : c.name)}
                                     pageOpen={Boolean(row?.page && page?.url === row.page)} pageReady={Boolean(row?.page) && stackUp({ tree: treeOf(row.page) })} onPage={() => openPage({ url: row.page, from: c.title, tree: treeOf(row.page) })}
                                     onClosed={() => { if (watch === c.name) setWatch(null); refresh() }} />
                             )

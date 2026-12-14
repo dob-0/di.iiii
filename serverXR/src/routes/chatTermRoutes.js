@@ -101,9 +101,10 @@ function registerChatTermRoutes(router, { gate, isLocalTier, term = createChatTe
         const chat = await term.find(req.params.name)
         if (gone || req.destroyed || res.destroyed) return
         if (!chat) { res.status(404).json({ error: 'no such chat' }); return }
-        while (watches.size >= WATCHES_MAX) {
-            const [oldest] = watches.values()
+        for (const [oldId, oldest] of [...watches]) {
+            if (watches.size < WATCHES_MAX) break
             oldest.finish(`a newer watch took its place: at most ${WATCHES_MAX} chats are watched at once`)
+            watches.delete(oldId) // bounded: one pass, an entry is gone even if its finish already ran
         }
         const id = crypto.randomBytes(12).toString('hex')
         res.status(200).set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' })

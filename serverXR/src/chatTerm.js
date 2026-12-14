@@ -61,8 +61,8 @@ function readSessionFiles(dirs) {
             const pid = Number(s?.pid)
             if (!m || !Number.isInteger(pid) || pid < 2 || !alive(pid)) continue
             byPane.set(`${m[1]} ${m[2]}`, {
-                // eslint-disable-next-line no-control-regex -- control characters are exactly what a name must not carry
-                name: String(s.name || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 120) || null,
+                // eslint-disable-next-line no-control-regex -- control and direction characters are exactly what a name must not carry
+                name: String(s.name || '').replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 120) || null,
                 sessionId: /^[0-9a-f-]{8,64}$/i.test(String(s.sessionId || '')) ? String(s.sessionId) : null
             })
         }
@@ -310,7 +310,8 @@ function createChatTerm({
             pane = id
             // this client gives the size unless a terminal window shows the chat; other pages' watches do not count
             const others = await command(`list-clients -t '=${name}' -F '#{client_control_mode}'`)
-            lead = !String(others || '').split('\n').some((l) => l.trim() === '0')
+            // no answer = do not know: then this page never sizes the chat (A4: a window of his may show it)
+            lead = others !== null && !String(others).split('\n').some((l) => l.trim() === '0')
             if (lead) await command(`refresh-client -C ${clamp(cols, 20, 400, 120)}x${clamp(rows, 5, 150, 40)}`)
             else await command('refresh-client -f ignore-size')
             const geo = await command(`display-message -p -t ${pane} '#{pane_width} #{pane_height} #{cursor_x} #{cursor_y}'`)
