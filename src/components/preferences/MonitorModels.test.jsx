@@ -43,7 +43,7 @@ describe('MonitorModels', () => {
     it('Make it on a stopped model starts it, waits, and sends the words when it runs', async () => {
         let phase = 'stopped'
         const d = door({
-            'GET /api/monitor/models': () => status({ text: { state: phase, said: phase === 'running' ? 'up: https://llm.di-studio.xyz' : '' } }),
+            'GET /api/monitor/models': () => status({ text: { state: phase, said: phase === 'running' ? 'up: the text model answers' : '' } }),
             'POST /api/monitor/models/text/start': () => { phase = 'starting'; return { ok: true, state: 'starting' } },
             'POST /api/monitor/models/text/try': { ok: true, text: 'Ready.', seconds: 1.2, tokens: 3, perSecond: 31.9, card: 'T4' }
         })
@@ -65,7 +65,7 @@ describe('MonitorModels', () => {
 
     it('Stop on a running model, and a refusal is said in words', async () => {
         const d = door({
-            'GET /api/monitor/models': status({ code: { state: 'running', canStop: true, said: 'up: https://code.di-studio.xyz' } }),
+            'GET /api/monitor/models': status({ code: { state: 'running', canStop: true, said: 'up: the code model answers' } }),
             'POST /api/monitor/models/code/stop': { ok: false, said: 'the stop did not take: di-code is still booked (exit 1)' }
         })
         render(<MonitorModels load={d.load} />)
