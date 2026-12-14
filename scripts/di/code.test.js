@@ -3,7 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-import { derivedName, opencodeAsset, pickLocalModel, renderConfig, saveTeamKey, tuiArgs } from './code.mjs'
+import { derivedName, needsBaseline, opencodeAsset, pickLocalModel, renderConfig, saveTeamKey, tuiArgs } from './code.mjs'
 
 const KIT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'code', 'kit')
 const GB = 2 ** 30
@@ -19,6 +19,10 @@ describe('opencodeAsset', () => {
         expect(opencodeAsset({ platform: 'linux', arch: 'arm64', musl: true })).toBe('opencode-linux-arm64-musl.tar.gz')
         expect(opencodeAsset({ platform: 'darwin', arch: 'arm64' })).toBe('opencode-darwin-arm64.zip')
         expect(opencodeAsset({ platform: 'win32', arch: 'x64' })).toBe('opencode-windows-x64.zip')
+        expect(opencodeAsset({ platform: 'win32', arch: 'x64', baseline: true })).toBe('opencode-windows-x64-baseline.zip')
+        expect(opencodeAsset({ platform: 'darwin', arch: 'x64', baseline: true })).toBe('opencode-darwin-x64-baseline.zip')
+        expect(opencodeAsset({ platform: 'linux', arch: 'x64', musl: true, baseline: true })).toBe('opencode-linux-x64-baseline-musl.tar.gz')
+        expect(opencodeAsset({ platform: 'linux', arch: 'arm64', baseline: true })).toBe('opencode-linux-arm64.tar.gz')
     })
     it('says null for a machine OpenCode does not build for', () => {
         expect(opencodeAsset({ platform: 'freebsd', arch: 'x64' })).toBeNull()
@@ -120,5 +124,17 @@ describe('tuiArgs', () => {
     it('a subcommand is passed as typed', () => {
         expect(tuiArgs(['run', 'hi'], none)).toEqual(['run', 'hi'])
         expect(tuiArgs(['--standalone'], none)).toEqual(['--standalone'])
+    })
+})
+
+describe('needsBaseline', () => {
+    it('takes the baseline build only for an x64 CPU without AVX2, and always on Windows x64', () => {
+        expect(needsBaseline({ platform: 'linux', arch: 'x64', cpuinfo: 'flags : fpu sse4_2 avx avx2 bmi2' })).toBe(false)
+        expect(needsBaseline({ platform: 'linux', arch: 'x64', cpuinfo: 'flags : fpu sse4_2 avx' })).toBe(true)
+        expect(needsBaseline({ platform: 'darwin', arch: 'x64', sysctl: 'RDWRFSGS TSC_THREAD_OFFSET BMI1 AVX2 SMEP BMI2' })).toBe(false)
+        expect(needsBaseline({ platform: 'darwin', arch: 'x64', sysctl: 'RDWRFSGS TSC_THREAD_OFFSET' })).toBe(true)
+        expect(needsBaseline({ platform: 'win32', arch: 'x64' })).toBe(true)
+        expect(needsBaseline({ platform: 'darwin', arch: 'arm64' })).toBe(false)
+        expect(needsBaseline({ platform: 'win32', arch: 'arm64' })).toBe(false)
     })
 })

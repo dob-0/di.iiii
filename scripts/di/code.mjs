@@ -26,7 +26,7 @@
  * without it, `diiii` opens the `ask` agent, which explains how (grounded in
  * the same guide), and says so in one line.
  */
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
@@ -60,13 +60,30 @@ export const codePaths = (home) => {
 // ── which build of OpenCode ─────────────────────────────────────────────────
 
 /** The release asset for this machine, by the names OpenCode publishes. */
-export const opencodeAsset = ({ platform = process.platform, arch = process.arch, musl = false } = {}) => {
+export const opencodeAsset = ({ platform = process.platform, arch = process.arch, musl = false, baseline = false } = {}) => {
     const cpu = { x64: 'x64', arm64: 'arm64' }[arch]
     if (!cpu) return null
-    if (platform === 'linux') return `opencode-linux-${cpu}${musl ? '-musl' : ''}.tar.gz`
-    if (platform === 'darwin') return `opencode-darwin-${cpu}.zip`
-    if (platform === 'win32') return `opencode-windows-${cpu}.zip`
+    // The plain x64 builds need AVX2 (Intel 2013+); "baseline" runs on any x64. arm64 has no such split.
+    const base = cpu === 'x64' && baseline ? '-baseline' : ''
+    if (platform === 'linux') return `opencode-linux-${cpu}${base}${musl ? '-musl' : ''}.tar.gz`
+    if (platform === 'darwin') return `opencode-darwin-${cpu}${base}.zip`
+    if (platform === 'win32') return `opencode-windows-${cpu}${base}.zip`
     return null
+}
+
+/**
+ * Does this x64 CPU lack AVX2? Linux reads /proc/cpuinfo, an Intel Mac asks
+ * sysctl. Windows has no cheap way to ask, so it always takes the baseline
+ * build: a little slower, never an "illegal instruction" on an old laptop.
+ */
+export const needsBaseline = ({ platform = process.platform, arch = process.arch, cpuinfo = null, sysctl = null } = {}) => {
+    if (arch !== 'x64') return false
+    if (platform === 'win32') return true
+    try {
+        if (platform === 'linux') return !/\bavx2\b/.test(cpuinfo ?? fs.readFileSync('/proc/cpuinfo', 'utf8'))
+        if (platform === 'darwin') return !/\bAVX2\b/.test(sysctl ?? execFileSync('sysctl', ['-n', 'machdep.cpu.leaf7_features'], { encoding: 'utf8' }))
+    } catch { return true }
+    return true
 }
 
 const isMusl = () => {
@@ -206,7 +223,7 @@ const unpack = async (archive, into) => {
 export const ensureOpenCode = async (home, { onStep = () => {}, onProgress = null } = {}) => {
     const c = codePaths(home)
     if (fs.existsSync(c.bin)) return c.bin
-    const name = opencodeAsset({ musl: isMusl() })
+    const name = opencodeAsset({ musl: isMusl(), baseline: needsBaseline() })
     if (!name) throw new Error(`OpenCode publishes no build for ${process.platform}-${process.arch}`)
     onStep(`looking up OpenCode v${OPENCODE.version}`)
     const asset = await releaseAsset(name)
