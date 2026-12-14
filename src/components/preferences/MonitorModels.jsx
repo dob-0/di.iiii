@@ -12,6 +12,7 @@ import '../../styles/models.css'
 const STATE = { running: ['Running', 'success'], starting: ['Starting', 'warning'], stopped: ['Stopped', 'muted'], next: ['Not set up', 'muted'] }
 const POLL_MS = 30000
 const POLL_BUSY_MS = 8000
+const IDLE_MINS = 20
 const units = (n) => Number(n).toLocaleString('en-US', { maximumFractionDigits: 1 })
 const hoursLeft = (left, rate) => (rate && Number.isFinite(left) ? `${units(Math.floor(left / rate))} h left` : 'rate at first start')
 const clock = (iso) => {
@@ -39,21 +40,26 @@ export const doorWords = (out) => {
 
 const startLabel = (g) => (g.startMins ? `starts in about ${g.startMins} min` : 'start time: first start')
 
-function Group({ g, left, busy, onStart, onStop, onTry, picked }) {
+function Group({ g, left, burning, busy, onStart, onStop, onTry, picked }) {
     const [label, tone] = STATE[g.state] || STATE.stopped
     const next = g.state === 'next'
     const canAct = g.try === 'chat' || g.canStart
     let button
-    if (g.state === 'running' && g.try === 'chat') button = <button type="button" className="preferences-inline-action models-go" disabled={busy} onClick={() => onStop(g)}>Stop</button>
+    if (g.state === 'running' && g.canStop) button = <button type="button" className="preferences-inline-action models-go" disabled={busy} onClick={() => onStop(g)}>Stop</button>
     else if (g.state === 'starting') button = <button type="button" className="preferences-inline-action models-go" disabled>Starting</button>
     else button = <button type="button" className="preferences-inline-action models-go" disabled={busy || !g.canStart} onClick={() => onStart(g)}>Start</button>
-    const note = g.state === 'starting' || g.state === 'running' ? g.said : (!g.canStart && !next ? g.why : null)
+    // a button that cannot act says why: while it starts, Stop comes once it runs (colab-llm refuses a stop mid-start)
+    const note = g.state === 'starting' ? `${g.said || 'Starting on Colab'}. Stop comes once it runs; unused, it stops by itself ${IDLE_MINS} min later.`
+        : g.state === 'running' ? g.said : (!g.canStart && !next ? g.why : null)
+    // another card than the usual one (an H100 or A100 for the coder) bills its own rate: the live units/h then, not the G4's
+    const otherCard = g.onCard && g.onCard !== g.card
+    const rate = otherCard ? (g.state === 'running' ? burning : null) : g.rate
     return (
         <section className={`models-group tone-${tone}`} data-models-group={g.id} data-state={g.state}>
             <header className="models-card">
                 <span className="models-card-name">{g.onCard || g.card}<i>{g.memory}</i></span>
                 <span className={`models-state tone-${tone}`}><b aria-hidden="true" />{label}</span>
-                <span className="models-cost">{next ? 'not set up' : g.rate ? `${g.rate} units/h` : '— units/h'}<i>{next ? `${g.card} card, ${g.memory}` : hoursLeft(left, g.rate)}</i></span>
+                <span className="models-cost">{next ? 'not set up' : rate ? `${otherCard ? units(rate) : rate} units/h` : '— units/h'}<i>{next ? `${g.card} card, ${g.memory}` : otherCard && !rate ? `${g.onCard}: its rate shows once it runs` : hoursLeft(left, rate)}</i></span>
                 <span className="models-start-time">{next ? 'next wave' : startLabel(g)}</span>
                 {button}
             </header>
@@ -95,7 +101,7 @@ function TryBox({ groups, kind, setKind, words, setWords, waiting, answer, busy,
             <textarea ref={promptRef} className="models-prompt" rows={3} value={words} onChange={(e) => setWords(e.target.value)} aria-label="Your words for the model" placeholder="Write what you want…" disabled={!can} />
             <div className="models-send">
                 <button type="button" className="preferences-inline-action models-go" disabled={!can || busy || Boolean(waiting) || !words.trim()} onClick={() => onMake(g)}>{waiting ? 'Waiting' : busy ? 'Sending' : 'Make it'}</button>
-                <span data-models-hint="">{waiting ? `Your words wait for the ${waiting.card}: they go when it runs.` : hint}</span>
+                <span data-models-hint="">{waiting ? `Your words wait on this page for the ${waiting.card}: they go when it runs (keep this tab open).` : hint}</span>
             </div>
             {answer ? (
                 <figure className={`models-result${answer.ok ? '' : ' is-refused'}`} data-models-answer="">
@@ -136,8 +142,8 @@ export default function MonitorModels({ load = call }) {
         const w = waitRef.current
         const g = w ? out.groups.find((x) => x.id === w.id) : null
         if (g?.state === 'running') { waitRef.current = null; setWaitingShown(null); sendRef.current?.(g, w.words, w.kind) }
-        else if (g?.state === 'stopped' && w.seen) { waitRef.current = null; setWaitingShown(null); setAnswer({ ok: false, said: g.said || `The ${w.card} did not start.` }) }
-        else if (w) w.seen = true // one read after the start may still say stopped; the second one counts
+        else if (g?.state === 'stopped' && (w.stopped || 0) >= 1) { waitRef.current = null; setWaitingShown(null); setAnswer({ ok: false, said: g.said || `The ${w.card} did not start.` }) }
+        else if (w) w.stopped = g?.state === 'stopped' ? (w.stopped || 0) + 1 : 0 // two stopped reads in a row, not one blip
         return out
     }, [load])
 
@@ -189,19 +195,19 @@ export default function MonitorModels({ load = call }) {
     if (door) return <div className="monitor-note" data-models-door="">{door}</div>
     if (!data) return <div className="monitor-note" data-models-loading="">{said || 'Reading your models on Colab…'}</div>
     const left = Number(data.unitsLeft)
-    const textGroups = data.groups.filter((g) => g.try === 'chat').map((g) => g.card)
+    const selfStop = data.groups.filter((g) => g.idleStop).flatMap((g) => g.rows.map((r) => r.kind))
     return (
         <div className="models" data-models-tab="">
             <div className="models-strip">
                 <span className="models-big" data-models-left="">{data.unitsLeft == null ? '—' : units(data.unitsLeft)}<i>units left</i></span>
                 <span className="models-big" data-models-burn="">{data.burning == null ? '—' : units(data.burning)}<i>units/h now</i></span>
-                <p className="models-only">Only you see this tab. Colab is for your own use; keys stay on {data.server || 'di-server'}. {textGroups.length ? `Text and Code stop by themselves after ${data.idleStopMins} quiet minutes.` : ''}</p>
+                <p className="models-only">Only you see this tab. Colab is for your own use; keys stay on {data.server || 'di-server'}. {selfStop.length ? `${selfStop.join(' and ')} stop${selfStop.length === 1 ? 's' : ''} by ${selfStop.length === 1 ? 'itself' : 'themselves'} after ${data.idleStopMins} quiet minutes.` : ''}</p>
                 <span className="models-read">Colab read {clock(data.read)}</span>
             </div>
             {said || data.balanceSaid || data.sessionsSaid ? <div className="monitor-note models-said" role="status" data-models-said="">{said || data.balanceSaid || data.sessionsSaid}</div> : null}
             <div className="models-body">
                 <div className="models-list">
-                    {data.groups.map((g) => <Group key={g.id} g={g} left={left} busy={Boolean(busy)} onStart={start} onStop={stop} onTry={tryKind} picked={kind} />)}
+                    {data.groups.map((g) => <Group key={g.id} g={g} left={left} burning={Number(data.burning)} busy={busy.startsWith('start') || busy.startsWith('stop')} onStart={start} onStop={stop} onTry={tryKind} picked={kind} />)}
                 </div>
                 <TryBox groups={data.groups} kind={kind} setKind={setKind} words={words} setWords={setWords} waiting={waiting} answer={answer} busy={busy === 'try'} onMake={make} promptRef={promptRef} />
             </div>

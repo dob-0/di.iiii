@@ -52,7 +52,7 @@ describe('MonitorModels', () => {
         fireEvent.change(screen.getByLabelText('Your words for the model'), { target: { value: 'Say Ready.' } })
         fireEvent.click(screen.getByText('Make it'))
         await waitFor(() => expect(d.calls.some((c) => c.path === '/api/monitor/models/text/start')).toBe(true))
-        expect(await screen.findByText(/Your words wait for the T4/)).toBeTruthy()
+        expect(await screen.findByText(/Your words wait on this page for the T4/)).toBeTruthy()
         expect(d.calls.some((c) => c.path.endsWith('/try'))).toBe(false)
         phase = 'running'
         view.rerender(<MonitorModels load={d.load} />)
@@ -65,13 +65,23 @@ describe('MonitorModels', () => {
 
     it('Stop on a running model, and a refusal is said in words', async () => {
         const d = door({
-            'GET /api/monitor/models': status({ code: { state: 'running', said: 'up: https://code.di-studio.xyz' } }),
+            'GET /api/monitor/models': status({ code: { state: 'running', canStop: true, said: 'up: https://code.di-studio.xyz' } }),
             'POST /api/monitor/models/code/stop': { ok: false, said: 'the stop did not take: di-code is still booked (exit 1)' }
         })
         render(<MonitorModels load={d.load} />)
         await screen.findByText('1,803.8')
         fireEvent.click(document.querySelector('[data-models-group="code"] .models-go'))
         expect(await screen.findByText(/the stop did not take/)).toBeTruthy()
+    })
+
+    it('while a card starts it says why there is no Stop yet; another card shows the live rate', async () => {
+        render(<MonitorModels load={door({ 'GET /api/monitor/models': { ...status({ code: { state: 'starting', onCard: 'A100', said: 'starting on Colab' } }), burning: 4.2 } }).load} />)
+        await screen.findByText('1,803.8')
+        const code = document.querySelector('[data-models-group="code"]')
+        expect(code.querySelector('.models-go').disabled).toBe(true)
+        expect(code.textContent).toContain('Stop comes once it runs')
+        expect(code.textContent).toContain('A100: its rate shows once it runs')
+        expect(code.textContent).not.toContain('15.08')
     })
 
     it('a start the idle stop does not cover is greyed with its reason', async () => {

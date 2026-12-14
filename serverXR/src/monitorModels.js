@@ -23,6 +23,7 @@ const defaultBin = () => {
 function createModels({ bin = null, execFileImpl = execFile, now = () => Date.now() } = {}) {
     let cached = null // { at, value }
     let inflight = null
+    let generation = 0 // a read that started before a start or stop never lands in the cache after it
 
     const run = (args, { timeout, input } = {}) => new Promise((resolve) => {
         const child = execFileImpl(bin || defaultBin(), args, { timeout, maxBuffer: 1024 * 1024 }, (error, stdout) => {
@@ -42,17 +43,21 @@ function createModels({ bin = null, execFileImpl = execFile, now = () => Date.no
     const status = async ({ fresh = false } = {}) => {
         if (!fresh && cached && now() - cached.at < STATUS_TTL_MS) return cached.value
         if (inflight) return inflight
-        inflight = run(['status'], { timeout: 60000 }).then((value) => {
-            if (value.ok) cached = { at: now(), value }
-            inflight = null
+        const mine = generation
+        const read = run(['status'], { timeout: 60000 }).then((value) => {
+            if (value.ok && mine === generation) cached = { at: now(), value }
+            if (inflight === read) inflight = null
             return value
         })
-        return inflight
+        inflight = read
+        return read
     }
-    const act = async (verb, group, { timeout = 150000, input } = {}) => {
+    // longer than di-models' own ssh wait (240 s), so its own words come back, not ours
+    const act = async (verb, group, { timeout = 260000, input } = {}) => {
         if (!GROUPS.has(String(group))) return { ok: false, status: 404, said: 'no such group' }
+        generation += 1; cached = null; inflight = null // the next read is fresh: the state is changing
         const out = await run([verb, group], { timeout, input })
-        cached = null // the next read is fresh: the state just changed
+        generation += 1; cached = null; inflight = null
         return out
     }
     return {
@@ -62,7 +67,7 @@ function createModels({ bin = null, execFileImpl = execFile, now = () => Date.no
         tryIt: (group, prompt) => {
             const words = String(prompt ?? '').trim().slice(0, PROMPT_MAX)
             if (!words) return Promise.resolve({ ok: false, status: 400, said: 'no words to send' })
-            return act('try', group, { timeout: 240000, input: JSON.stringify({ prompt: words }) })
+            return act('try', group, { input: JSON.stringify({ prompt: words }) })
         }
     }
 }
