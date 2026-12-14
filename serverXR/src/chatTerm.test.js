@@ -86,7 +86,12 @@ describe.skipIf(!hasTmux)('a real tmux chat', () => {
         tmux('new-session', '-d', '-s', 'fake', '-x', '90', '-y', '20', FAKE_CHAT)
         term = createChatTerm({ socket: SOCKET, typePauseMs: () => 50, closeWaitMs: 3000 })
     })
-    afterAll(() => { try { tmux('kill-server') } catch { /* already gone */ } })
+    afterAll(() => {
+        try { tmux('kill-server') } catch { /* already gone */ }
+        // a killed tmux server leaves its socket file behind: 15 of them had piled up in the tmux folder (12-14)
+        const dir = path.join(process.env.TMUX_TMPDIR || '/tmp', `tmux-${process.getuid?.() ?? ''}`)
+        for (const name of [SOCKET, `${SOCKET}-none`, `${SOCKET}-door`]) fs.rmSync(path.join(dir, name), { force: true })
+    })
 
     it('lists the chat with its pane and size', async () => {
         const out = await term.list()
