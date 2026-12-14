@@ -160,6 +160,11 @@ describe.skipIf(!hasTmux)('the door: who may', () => {
         await start(null)
         expect((await fetch(`${base}/api/monitor/term/x/type`, { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://evil.example' }, body: '{"text":"hi"}' })).status).toBe(403)
         expect((await fetch(`${base}/api/monitor/term`, { headers: { 'x-forwarded-for': '10.0.0.9' } })).status).toBe(403)
+        // the owner's address router: a scheme note alone passes (N9429); with any client mark it is still a proxy
+        expect((await fetch(`${base}/api/monitor/term`, { headers: { 'x-forwarded-proto': 'http' } })).status).toBe(200)
+        for (const mark of [{ 'x-forwarded-host': 'local.example' }, { 'x-forwarded-for': '127.0.0.1' }, { via: '1.1 caddy' }, { 'cf-connecting-ip': '203.0.113.9' }]) {
+            expect((await fetch(`${base}/api/monitor/term`, { headers: { 'x-forwarded-proto': 'https', ...mark } })).status).toBe(403)
+        }
         // fetch drops a Host header; a raw request carries it the way a rebinding page would
         const http = require('http')
         const status = await new Promise((resolve, reject) => {

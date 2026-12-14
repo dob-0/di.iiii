@@ -80,6 +80,8 @@ describe('the door: who may', () => {
         const r = await fetch(`${s.base}/api/monitor/models`)
         expect(r.status).toBe(200)
         expect(await r.json()).toEqual({ ok: true, groups: [] })
+        // through the owner's address router, which adds only a scheme note (N9429)
+        expect((await fetch(`${s.base}/api/monitor/models`, { headers: { 'x-forwarded-proto': 'http' } })).status).toBe(200)
         const st = await post(`${s.base}/api/monitor/models/text/start`)
         expect(st.status).toBe(200)
         expect((await st.json()).said).toMatch(/idle stop/)
@@ -94,6 +96,9 @@ describe('the door: who may', () => {
             const s = await serve(null)
             expect((await post(`${s.base}/api/monitor/models/text/start`, {}, { origin: 'https://evil.example' })).status).toBe(403)
             expect((await fetch(`${s.base}/api/monitor/models`, { headers: { 'x-forwarded-for': '10.0.0.9' } })).status).toBe(403)
+            for (const mark of [{ 'x-forwarded-host': 'local.example' }, { 'x-forwarded-for': '127.0.0.1' }, { forwarded: 'for=203.0.113.9' }, { 'tailscale-user-login': 'a@b' }]) {
+                expect((await fetch(`${s.base}/api/monitor/models`, { headers: { 'x-forwarded-proto': 'https', ...mark } })).status).toBe(403)
+            }
             expect((await post(`${s.base}/api/monitor/models/text/try`, { prompt: 'x' }, { 'sec-fetch-site': 'cross-site' })).status).toBe(403)
             expect(s.calls).toEqual([])
             await s.close()
