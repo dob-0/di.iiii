@@ -199,6 +199,7 @@ export const FAMILY_BY_TYPE = {
     'view.director': 'watch',
     'stream.monitor': 'watch',
     'view.desk': 'watch',
+    'view.models': 'watch',
     // send out — leave the browser: MIDI/OSC out, streams, recordings
     // Publish sits with the things that leave the browser: what this panel
     // changes is what a stranger receives, not what the graph makes.
@@ -1177,6 +1178,23 @@ export const NODE_TYPES = {
         outputs: [],
         defaultValues: {},
         render: 'panel-2d',
+    },
+
+    'view.models': {
+        id: 'view.models',
+        label: 'Models',
+        category: 'view',
+        runtime: 'web',
+        singleton: false,
+        // His models on his Colab (N9473 "yes add it on the desk too"): the Monitor's Models tab as a card — the same
+        // parts and data (GET /api/monitor/models), state, cost, units left, Start and Stop, the try box. Owner only:
+        // the door is the local one, so on any other machine the card says where they open.
+        keywords: ['models', 'colab', 'ai', 'text', 'code', 'picture', 'voice', 'music', 'gpu', 'try'],
+        inputs: [],
+        outputs: [],
+        defaultValues: {},
+        render: 'panel-2d',
+        defaultFrame: { width: 760, height: 640 },
     },
 
     'stream.monitor': {

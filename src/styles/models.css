@@ -1,8 +1,13 @@
 /* The Monitor's Models tab (MonitorModels.jsx): his models on his Colab. The Monitor's own parts (tabs, inline
    actions, notes), tokens only, corners 0, state is an inset 2px edge (no glow, no shadow), mono for every fact.
-   Wide screens: the models left, the try box right; under 1100 px the try box goes under the list. */
+   Wide: the models left, the try box right; under 1100 px the try box goes under the list. The widths are the view's
+   own (a container), not the screen's: the same parts live in the Monitor tab and in the Models card on the Desk (N9473),
+   where a narrow card on a wide screen must fold like a phone. */
 
-.models { display: grid; gap: var(--di-space-3); min-width: 0; }
+.models { display: grid; gap: var(--di-space-3); min-width: 0; container: models / inline-size;
+    /* the Monitor's two edge colours (preferences.css .preferences-page), the same values: on the Desk card no Monitor page
+       is around it, and a button's border read them unset (0 px, 12-14 card check) */
+    --pref-border: rgba(255, 255, 255, 0.1); --pref-border-active: var(--di-cyan-border); }
 
 /* the strip: units left, burning now, who sees it */
 .models-strip {
@@ -19,7 +24,7 @@
 .models-read { font-family: var(--di-mono); font-size: var(--di-text-2); color: var(--ui-text-muted); white-space: nowrap; }
 
 .models-body { display: grid; gap: var(--di-space-3); min-width: 0; }
-@media (min-width: 1100px) {
+@container models (min-width: 1100px) {
     .models-body { grid-template-columns: minmax(0, 1.45fr) minmax(22rem, 1fr); align-items: start; }
     .models-try-box { position: sticky; top: var(--di-space-2); }
 }
@@ -82,7 +87,7 @@
 .models-result figcaption b { display: block; color: var(--di-text); font-weight: 400; font-size: var(--di-text-3); }
 
 /* narrow (half window, phone): the card head and the rows fold to two lines; nothing is cut */
-@media (max-width: 820px) {
+@container models (max-width: 820px) {
     /* card head in two lines: card + state | cost + start time, the Start beside both */
     .models-card { grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--di-space-1) var(--di-space-3); }
     .models-card-name { grid-column: 1; grid-row: 1; }

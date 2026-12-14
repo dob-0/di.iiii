@@ -23,7 +23,7 @@ const STANDING_NODE_KINDS = new Set([
 // Windows: furniture, neither a thing nor a connection.
 const WINDOW_NODE_KINDS = new Set([
   'agent', 'agent.keeper', 'stream.monitor', 'view.desk', 'view.director',
-  'view.inspector', 'view.library', 'view.outliner', 'view.publish',
+  'view.inspector', 'view.library', 'view.models', 'view.outliner', 'view.publish',
   'view.timeline', 'work.agent', 'work.status'
 ])
 
