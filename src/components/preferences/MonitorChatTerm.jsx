@@ -35,6 +35,15 @@ export default function MonitorChatTerm({ name, title, onEnded }) {
             method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
         }).catch(() => null)
 
+        // the page leaves this chat (another chat, the tab closes): say so, because a proxy between the page and di
+        // may keep the closed stream open (12-14: six stuck watches, the seventh refused)
+        const unwatch = () => {
+            if (!watchId) return
+            const id = watchId
+            watchId = null
+            fetch(`${apiBaseUrl}/api/monitor/term/${encodeURIComponent(name)}/unwatch`, { method: 'POST', credentials: 'include', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }).catch(() => null)
+        }
+        window.addEventListener('pagehide', unwatch)
         const fitFont = (cols) => {
             const width = boxRef.current?.clientWidth || 600
             const size = Math.max(MIN_FONT, Math.min(MAX_FONT, Math.floor((width - 16) / (cols * 0.62))))
@@ -106,6 +115,8 @@ export default function MonitorChatTerm({ name, title, onEnded }) {
             clearTimeout(flush)
             observer?.disconnect()
             es?.close()
+            window.removeEventListener('pagehide', unwatch)
+            unwatch()
             term?.dispose()
         }
     }, [name, round])

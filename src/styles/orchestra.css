@@ -150,3 +150,5 @@
 .orch2-field { min-width: 0; padding: var(--di-space-1) var(--di-space-2); border: 1px solid var(--pref-border); background: #000; color: var(--di-text); font: inherit; font-size: var(--di-text-3); }
 .orch2-pane { margin-top: var(--di-space-3); }
 .orch2-pane .orch-frame { width: 100%; min-height: 28rem; }
+/* 12-14 (B10): a chat's last line shows whole on its card (at most 240 letters come from the report), never cut */
+.orch2 .orch2-bg .monitor-chat-says { display: block; -webkit-line-clamp: unset; overflow: visible; overflow-wrap: anywhere; }

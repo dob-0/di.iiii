@@ -2244,12 +2244,16 @@ button.monitor-chat:focus-visible, button.monitor-ask:focus-visible { outline: 1
 .monitor-page .monitor-hero-live { font-size: var(--di-text-2); letter-spacing: 0.14em; text-transform: uppercase; }
 .monitor-page .monitor-live-mark { width: 0.5rem; height: 0.5rem; }
 .monitor-page .monitor-hero-issues { flex-wrap: wrap; }
+/* 12-14 (N9507, B10): a chip shows its whole text, wrapped, never cut with "…" */
 .monitor-page .monitor-hero-issues li {
-    flex: 0 1 auto; max-width: 30rem; min-width: 8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    flex: 0 1 auto; max-width: min(100%, 40rem); min-width: 8rem; overflow-wrap: anywhere; white-space: normal;
     background: transparent; border: 1px solid var(--pref-border); color: var(--ui-text-muted);
     font-size: var(--di-text-2); padding: var(--di-space-1) var(--di-space-2);
 }
-.monitor-page .monitor-hero-issues li button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.monitor-page .monitor-hero-issues li button { max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+/* a chip that opens something is a button the size of the chip (a hand's target, 36 px), not a line of text inside it */
+.monitor-page .monitor-hero-issues li:has(> button) { padding: 0; }
+.monitor-page .monitor-hero-issues li > button { display: block; width: 100%; min-height: 36px; padding: var(--di-space-1) var(--di-space-2); }
 .monitor-page .monitor-tier, .monitor-page .monitor-count {
     min-height: 36px; border: 1px solid var(--pref-border); border-top-width: 1px;
     /* The 2px inset bar carries the state (di-brand tool register: no glow, no shadow). */
@@ -2296,7 +2300,6 @@ button.monitor-chat:focus-visible, button.monitor-ask:focus-visible { outline: 1
 /* A phone: issue chips and the filter never run past the screen edge. */
 @media (max-width: 600px) {
     .monitor-page .monitor-hero-issues, .monitor-page .monitor-hero-issues li { max-width: 100%; min-width: 0; }
-    .monitor-page .monitor-hero-issues li { overflow: hidden; text-overflow: ellipsis; }
     .monitor-page .monitor-bar-actions { flex: 1 1 100%; max-width: 100%; min-width: 0; }
     .monitor-page .monitor-bar-actions input, .monitor-page .monitor-bar-actions .monitor-filter { max-width: 100%; min-width: 0; width: 100%; }
 }

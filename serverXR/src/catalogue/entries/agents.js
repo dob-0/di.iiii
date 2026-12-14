@@ -191,7 +191,15 @@ module.exports = [
     reach: "read",
     role: "admin",
     agent: false,
-    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). At most 6 watches; heartbeat every 20 s."
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). At most 6 watches: at the cap the oldest makes room and is told why; heartbeat every 20 s."
+  },
+  {
+    route: "POST /api/monitor/term/:name/unwatch",
+    summary: "ends this page's watch of a chat when the page leaves it (frees it even if a proxy keeps the stream open)",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Only an open watch of this chat, by its id."
   },
   {
     route: "GET /api/agent-board/session/:sessionId",

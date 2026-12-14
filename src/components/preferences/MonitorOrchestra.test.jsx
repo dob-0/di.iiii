@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import MonitorOrchestra, { answerLine, questionOf } from './MonitorOrchestra.jsx'
+import MonitorOrchestra, { answerLine, leadOf, questionOf, rowFor, terminalRows } from './MonitorOrchestra.jsx'
 
 // the live screen needs a real browser (xterm.js); here it is a stand-in that names the chat it shows
 vi.mock('./MonitorChatTerm.jsx', () => ({ default: ({ name }) => <div data-fake-term={name} /> }))
@@ -104,5 +104,50 @@ describe('MonitorOrchestra', () => {
         mockDoor({ term: { status: 403, body: { error: 'same machine only', detail: 'Refused here.' } } })
         render(<MonitorOrchestra chatsPanel={PANEL} />)
         await screen.findByText(/Refused here\. Open http:\/\/diiii\.localhost\//)
+    })
+})
+
+// 12-14 (N9502): six chats carried a window marker as their pane title, none was named lead, and the page
+// took the first one as "the lead"; its report row was never found (matched by title)
+const NO_LEAD = [
+    { name: '3d-model', pane: '%4', title: 'HANDOVER-3d-model job continuation', sessionId: 'aaaa1111', folder: '/work', cols: 80, rows: 30, watchers: 0, watches: 6, activity: 1, ended: false },
+    { name: 'ps5-pad', pane: '%5', title: 'PS5 pad', sessionId: 'bbbb2222', folder: '/work', cols: 80, rows: 30, watchers: 0, watches: 0, activity: 1, ended: false }
+]
+const NO_LEAD_PANEL = { rows: [
+    { id: 'aaaa1111', title: 'old name', group: 'idle', idleMinutes: 4, host: 'host-a' },
+    { id: 'bbbb2222', title: 'PS5 pad', group: 'ask', asks: ['?? Map it now?'], idleMinutes: 9, host: 'host-a' },
+    { id: 'cccc3333', title: 'Admin chat', group: 'working', says: '.. Checking the page', idleMinutes: 0, host: 'host-a' },
+    { id: 'dddd4444', title: 'On the server', group: 'idle', idleMinutes: 2, host: 'host-b' }
+] }
+
+describe('MonitorOrchestra with no lead (12-14)', () => {
+    afterEach(() => { vi.restoreAllMocks() })
+
+    it('rows match by session id, only a chat named lead leads, terminal chats are this computer\'s unmatched rows', () => {
+        expect(rowFor(NO_LEAD_PANEL.rows, NO_LEAD[0]).id).toBe('aaaa1111') // its title differs: the id still finds it
+        expect(rowFor(NO_LEAD_PANEL.rows, { title: 'PS5 pad' }).id).toBe('bbbb2222') // no id: the title
+        expect(leadOf(NO_LEAD)).toBeNull() // a chat with watches is no lead
+        expect(leadOf(CHATS).name).toBe('lead')
+        expect(terminalRows(NO_LEAD_PANEL.rows, NO_LEAD, 'host-a').map((r) => r.id)).toEqual(['cccc3333'])
+    })
+
+    it('says no lead runs, shows the chat that asks, its report, and the terminal chats as such', async () => {
+        mockDoor({ term: { status: 200, body: { ok: true, host: 'host-a', chats: NO_LEAD } } })
+        render(<MonitorOrchestra chatsPanel={NO_LEAD_PANEL} />)
+        await screen.findByText('No lead chat runs in the background')
+        expect(screen.queryByText('The lead waits for your word')).toBeNull()
+        expect(document.querySelector('[data-fake-term="ps5-pad"]')).not.toBeNull() // the one that asks you
+        expect(document.querySelector('[data-orch2-back]')).toBeNull() // no lead to go back to
+        expect(document.querySelector('[data-orch-watch="ps5-pad"]').textContent).toBe('Watching') // its card says it is the one shown
+        expect(document.querySelector('[data-orch2-side]').textContent).not.toContain('the lead steers them')
+        const card = document.querySelector('[data-orch2-bg="3d-model"]')
+        expect(card.textContent).toContain('idle')
+        expect(card.textContent).not.toContain('no report yet')
+        expect(card.textContent).not.toContain('idle time unknown')
+        const own = document.querySelector('[data-orch2-own="cccc3333"]')
+        expect(own.textContent).toContain('Admin chat')
+        expect(own.textContent).toContain('in its own terminal window')
+        expect(document.querySelector('[data-orch2-own="dddd4444"]')).toBeNull() // another machine's chat is not "yours here"
+        expect(document.querySelector('[data-orch2-own-list]').textContent).toContain('1 chat outside tmux')
     })
 })
