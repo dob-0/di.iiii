@@ -10,7 +10,7 @@ const express = require('express')
 const { createModels, PROMPT_MAX } = require('./monitorModels.js')
 const { registerMonitorRoutes } = require('./routes/monitorRoutes.js')
 const { ACTIONS_PER_MIN } = require('./routes/modelsRoutes.js')
-const { isOwnerAtMachineRequest } = require('./localRuntimeGuard.js')
+const { isOwnerAtMachineRequest, ownPageRefusal } = require('./localRuntimeGuard.js')
 
 // a fake execFile: records argv and stdin, answers with one JSON line
 function fakeExec(answer = (args) => ({ ok: true, args })) {
@@ -136,5 +136,17 @@ describe('isOwnerAtMachineRequest (the owner at his own address, N9429)', () => 
         expect(at('127.0.0.1', { 'x-forwarded-proto': 'http', 'x-forwarded-port': '443' })).toBe(false)
         process.env.TRUST_PROXY = '1'
         try { expect(at('127.0.0.1', { 'x-forwarded-proto': 'http' })).toBe(false) } finally { delete process.env.TRUST_PROXY }
+    })
+})
+
+describe('ownPageRefusal behind the owner\'s address router (TLS to di, http in the browser; 12-14)', () => {
+    const req = (headers) => ({ socket: { remoteAddress: '127.0.0.1', encrypted: true }, headers: { host: 'diiii.localhost', 'x-forwarded-proto': 'http', ...headers } })
+    it('di\'s own http page passes with routerScheme only; another site or a client mark still refuses', () => {
+        expect(ownPageRefusal(req({ referer: 'http://diiii.localhost/admin' }), { routerScheme: true })).toBe(null)
+        expect(ownPageRefusal(req({ origin: 'http://diiii.localhost' }), { routerScheme: true })).toBe(null)
+        expect(ownPageRefusal(req({ referer: 'http://diiii.localhost/admin' }))?.error).toBe('cross-site request') // the laser door: unchanged
+        expect(ownPageRefusal(req({ origin: 'https://evil.example' }), { routerScheme: true })?.error).toBe('cross-site request')
+        expect(ownPageRefusal(req({ referer: 'http://diiii.localhost/admin', 'x-forwarded-for': '203.0.113.9' }), { routerScheme: true })?.error).toBe('cross-site request')
+        expect(ownPageRefusal(req({ referer: 'http://diiii.localhost/admin', host: 'rebound.example' }), { routerScheme: true })?.error).toBe('foreign host')
     })
 })

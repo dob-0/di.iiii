@@ -3,7 +3,7 @@
 // allow his own use only: the LOCAL tier only (dev and prod fall through to the unknown-route 404), an admin (the Monitor's
 // gate), a browser on this same machine at di's own address with nothing in between, and di's own page. DI_ALLOW_LAN_DEVICES
 // does not open it. A refusal on a local di is a named 403 the page shows, never a silent dead button.
-const { requireOwnPage, hasLocalRuntime, isOwnerAtMachineRequest } = require('../localRuntimeGuard')
+const { requireOwnerPage, hasLocalRuntime, isOwnerAtMachineRequest } = require('../localRuntimeGuard')
 const { createModels } = require('../monitorModels')
 
 const ACTIONS_PER_MIN = 12
@@ -34,7 +34,7 @@ function registerModelsRoutes(router, { gate, isLocalTier, models = createModels
         stamps.push(t)
         next()
     }
-    const guards = [localOnly, gate, sameMachineOnly, ownSiteOnly, requireOwnPage]
+    const guards = [localOnly, gate, sameMachineOnly, ownSiteOnly, requireOwnerPage]
     const answer = (res, out) => {
         if (out.ok) { res.json(out); return }
         res.status(out.status || 200).json(out) // a refusal di-models explains (ok:false + said) is a plain answer the page shows
