@@ -31,16 +31,19 @@
 .models-group.tone-warning, .models-state.tone-warning { --tone-rgb: var(--di-warning-rgb); }
 .models-group[data-state='next'] { opacity: 0.62; }
 .models-card {
-    display: grid; grid-template-columns: minmax(5.5rem, auto) minmax(7rem, auto) minmax(9rem, 1fr) minmax(0, auto) auto;
-    align-items: center; gap: var(--di-space-2) var(--di-space-4);
+    /* card | state | cost | Start; the start time is a second line under state and cost, so it is never cut by the button */
+    display: grid; grid-template-columns: minmax(5.5rem, auto) minmax(7rem, auto) minmax(0, 1fr) auto;
+    align-items: center; gap: var(--di-space-1) var(--di-space-4);
     padding: var(--di-space-2) var(--di-space-3) var(--di-space-2) var(--di-space-4);
     border-bottom: 1px solid var(--di-front-rule);
 }
 .models-card-name { font-family: var(--di-mono); font-size: var(--di-text-5); color: var(--di-text); }
-.models-state { display: inline-flex; align-items: center; gap: var(--di-space-2); font-family: var(--di-mono); font-size: var(--di-text-3); letter-spacing: 0.12em; text-transform: uppercase; color: rgb(var(--tone-rgb)); }
+.models-state { display: inline-flex; align-items: center; white-space: nowrap; gap: var(--di-space-2); font-family: var(--di-mono); font-size: var(--di-text-3); letter-spacing: 0.12em; text-transform: uppercase; color: rgb(var(--tone-rgb)); }
 .models-state b { width: 8px; height: 8px; background: rgb(var(--tone-rgb)); }
 .models-cost { font-family: var(--di-mono); font-size: var(--di-text-4); font-variant-numeric: tabular-nums; color: var(--di-text); }
-.models-start-time { font-family: var(--di-mono); font-size: var(--di-text-3); color: var(--ui-text-muted); white-space: nowrap; }
+.models-start-time { grid-column: 2 / span 2; grid-row: 2; font-family: var(--di-mono); font-size: var(--di-text-3); color: var(--ui-text-muted); }
+.models-card-name { grid-row: 1 / span 2; }
+.models-card > .models-go { grid-column: 4; grid-row: 1 / span 2; }
 .models-go { min-height: 44px; min-width: 6.5rem; font-family: var(--di-mono); letter-spacing: 0.08em; text-transform: uppercase; }
 .models-go:disabled, .models-try:disabled { opacity: 0.45; cursor: default; }
 .models-shared { margin: 0; padding: var(--di-space-2) var(--di-space-4) 0; font-size: var(--di-text-3); color: var(--ui-text-muted); }
@@ -87,7 +90,7 @@
     .models-cost { grid-column: 1 / span 2; grid-row: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--di-space-3); }
     .models-start-time { grid-column: 1 / span 2; grid-row: 3; }
     .models-card .models-go { grid-column: 3; grid-row: 1 / span 3; }
-    .models-card-name i { display: inline; margin-left: var(--di-space-2); }
+    .models-card-name i { display: block; margin-left: 0; }  /* memory under the card name, so the state never wraps (phone, 12-14) */
     .models-result img { aspect-ratio: auto; max-height: 62vh; }
     .models-row { grid-template-columns: minmax(0, 1fr) auto; }
     .models-kind, .models-name, .models-speed { grid-column: 1; text-align: left; }

@@ -13,7 +13,7 @@ const STATE = { running: ['Running', 'success'], starting: ['Starting', 'warning
 const POLL_MS = 30000
 const POLL_BUSY_MS = 8000
 const units = (n) => Number(n).toLocaleString('en-US', { maximumFractionDigits: 1 })
-const hoursLeft = (left, rate) => (rate && Number.isFinite(left) ? `${units(Math.floor(left / rate))} h left` : 'rate read at first start')
+const hoursLeft = (left, rate) => (rate && Number.isFinite(left) ? `${units(Math.floor(left / rate))} h left` : 'rate at first start')
 const clock = (iso) => {
     const d = new Date(iso)
     return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
