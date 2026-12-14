@@ -67,6 +67,7 @@ const requireLocalRuntime = (req, res, next) => {
 // §7.6.3; Cloudflare's CF-Connecting-IP and True-Client-IP; X-Real-IP, X-Client-IP; Tailscale serve's
 // Tailscale-User-Login). Review round 2 (2026-10-14): a request with only X-Forwarded-Host/-Proto
 // counted as the same machine. A false refusal costs a reload at http://diiii.localhost/.
+// This list (plus every X-Forwarded-*) is the STRICT one on purpose; the router's and localOwner.js's 4 marks are fewer. Never sync it down.
 const FORWARDING_HEADERS = ['forwarded', 'x-real-ip', 'x-client-ip', 'via', 'cf-connecting-ip', 'true-client-ip', 'tailscale-user-login']
 
 const isForwardedRequest = (req) => Object.keys(req.headers || {}).some((h) => {
@@ -79,6 +80,27 @@ const isProxyTrustedByEnv = () => Boolean((process.env.TRUST_PROXY || '').trim()
 const isSameMachineRequest = (req) => {
     const peer = req.socket?.remoteAddress || ''
     return LOOPBACK_ADDRESSES.has(peer) && !isForwardedRequest(req) && !isProxyTrustedByEnv()
+}
+
+// THE OWNER AT THIS MACHINE, through his own address router — for the Monitor's chat terminals and Models tab only
+// (chatTermRoutes.js, modelsRoutes.js; owner 2026-12-14 N9429 "yes fix the guard"). On the owner's laptop http://diiii.localhost
+// is served by the dev-router (di-atlas tools/dev-router.mjs), which forwards a loopback browser to the installed di with NO
+// client-address mark but with X-Forwarded-Proto: http, kept on purpose because sign-in callbacks read the scheme (di-atlas bd51bfd).
+// The strict rule above counts that scheme note as a proxy, so both doors answered 403 to the owner at his own address (measured
+// 12-14: direct "200", the same request plus X-Forwarded-Proto "403"). Here X-Forwarded-Proto ALONE is allowed: it names a scheme,
+// never a client, and every front door that re-originates a visitor adds a client mark too (X-Forwarded-For, Forwarded, Via,
+// CF-Connecting-IP, Tailscale-User-Login…), which still refuses — the same list localOwner.js reads for the owner grant.
+// The laser door keeps the strict rule above (review round 2, 2026-10-14): a class-4 laser stays on the stricter test.
+const isOwnerAtMachineRequest = (req) => {
+    const peer = req.socket?.remoteAddress || ''
+    const marks = Object.keys(req.headers || {}).filter((h) => {
+        const name = h.toLowerCase()
+        return (name.startsWith('x-forwarded-') || FORWARDING_HEADERS.includes(name)) && name !== 'x-forwarded-proto'
+    })
+    // only the router's own value: a TLS-offload door (nginx/HAProxy hand-set X-Forwarded-Proto: https, no client mark) still refuses
+    const proto = req.headers?.['x-forwarded-proto']
+    const schemeOk = proto === undefined || proto === 'http'
+    return LOOPBACK_ADDRESSES.has(peer) && marks.length === 0 && schemeOk && !isProxyTrustedByEnv()
 }
 
 const requireSameMachine = (req, res, next) => {
@@ -187,4 +209,4 @@ const requireOwnPage = (req, res, next) => {
     next()
 }
 
-module.exports = { requireLocalRuntime, requireSameMachine, requireOwnPage, ownPageRefusal, isOwnHost, sameOriginAsHost, hasLocalRuntime, isLoopbackRequest, isSameMachineRequest, isForwardedRequest, isLanAllowed }
+module.exports = { requireLocalRuntime, requireSameMachine, requireOwnPage, ownPageRefusal, isOwnHost, sameOriginAsHost, hasLocalRuntime, isLoopbackRequest, isSameMachineRequest, isOwnerAtMachineRequest, isForwardedRequest, isLanAllowed }
