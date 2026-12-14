@@ -10,6 +10,7 @@ const express = require('express')
 const { createModels, PROMPT_MAX } = require('./monitorModels.js')
 const { registerMonitorRoutes } = require('./routes/monitorRoutes.js')
 const { ACTIONS_PER_MIN } = require('./routes/modelsRoutes.js')
+const { isOwnerAtMachineRequest } = require('./localRuntimeGuard.js')
 
 // a fake execFile: records argv and stdin, answers with one JSON line
 function fakeExec(answer = (args) => ({ ok: true, args })) {
@@ -82,6 +83,7 @@ describe('the door: who may', () => {
         expect(await r.json()).toEqual({ ok: true, groups: [] })
         // through the owner's address router, which adds only a scheme note (N9429)
         expect((await fetch(`${s.base}/api/monitor/models`, { headers: { 'x-forwarded-proto': 'http' } })).status).toBe(200)
+        expect((await fetch(`${s.base}/api/monitor/models`, { headers: { 'x-forwarded-proto': 'https' } })).status).toBe(403) // a TLS-offload door, not the router
         const st = await post(`${s.base}/api/monitor/models/text/start`)
         expect(st.status).toBe(200)
         expect((await st.json()).said).toMatch(/idle stop/)
@@ -121,5 +123,18 @@ describe('the door: who may', () => {
             expect(s.calls).toEqual([])
             await s.close()
         }
+    })
+})
+
+describe('isOwnerAtMachineRequest (the owner at his own address, N9429)', () => {
+    const at = (remoteAddress, headers = {}) => isOwnerAtMachineRequest({ socket: { remoteAddress }, headers })
+    it('a loopback peer with no mark or the router\'s scheme note passes; another peer, https or TRUST_PROXY refuses', () => {
+        expect(at('127.0.0.1')).toBe(true)
+        expect(at('::1', { 'x-forwarded-proto': 'http' })).toBe(true)
+        expect(at('10.42.0.5', { 'x-forwarded-proto': 'http' })).toBe(false)
+        expect(at('127.0.0.1', { 'x-forwarded-proto': 'https' })).toBe(false)
+        expect(at('127.0.0.1', { 'x-forwarded-proto': 'http', 'x-forwarded-port': '443' })).toBe(false)
+        process.env.TRUST_PROXY = '1'
+        try { expect(at('127.0.0.1', { 'x-forwarded-proto': 'http' })).toBe(false) } finally { delete process.env.TRUST_PROXY }
     })
 })

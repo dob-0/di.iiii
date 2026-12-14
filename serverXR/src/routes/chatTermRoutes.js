@@ -3,7 +3,8 @@
 // (the Monitor's own gate), a browser on this same computer at di's own address with no proxy in
 // between (requireSameMachine), and di's own page (requireOwnPage: no other site, no rebinding).
 // This door types into agent chats that can run commands on this computer, so it takes the
-// strictest local rule di has, the one the lasers use. A refusal on a local di is a named 403 the
+// lasers' strict rule with one allowance (localRuntimeGuard.isOwnerAtMachineRequest, N9429): the owner's
+// address router's X-Forwarded-Proto: http alone; any client mark still refuses. A refusal on a local di is a named 403 the
 // page shows ("open your di at http://diiii.localhost/"), never a silent dead button.
 const crypto = require('crypto')
 const { requireOwnPage, hasLocalRuntime, isOwnerAtMachineRequest } = require('../localRuntimeGuard')

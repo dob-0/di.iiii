@@ -12,3 +12,6 @@ counts any `x-forwarded-*` header as a proxy. Measured: direct "200", the same r
 - Used by the chat terminals' door and the Models door only. The laser door keeps the strict test (review round 2, 2026-10-14).
 - Tests: the scheme note alone passes on both doors; with any client mark still 403; the laser "X-Forwarded-Proto alone" case
   stays refused. Control: the new tests fail on the old guard (2 failed).
+- Fresh Opus review: READY, no must-fix. Its hardening taken: only the router's exact value `http` passes (a TLS-offload door
+  hand-setting `https` with no client mark still refuses); unit tests for another peer, https, an extra X-Forwarded-Port and
+  TRUST_PROXY; the chat terminals' header comment no longer says "the lasers' rule"; the strict list is marked "never sync down".

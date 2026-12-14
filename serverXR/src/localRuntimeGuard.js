@@ -67,6 +67,7 @@ const requireLocalRuntime = (req, res, next) => {
 // §7.6.3; Cloudflare's CF-Connecting-IP and True-Client-IP; X-Real-IP, X-Client-IP; Tailscale serve's
 // Tailscale-User-Login). Review round 2 (2026-10-14): a request with only X-Forwarded-Host/-Proto
 // counted as the same machine. A false refusal costs a reload at http://diiii.localhost/.
+// This list (plus every X-Forwarded-*) is the STRICT one on purpose; the router's and localOwner.js's 4 marks are fewer. Never sync it down.
 const FORWARDING_HEADERS = ['forwarded', 'x-real-ip', 'x-client-ip', 'via', 'cf-connecting-ip', 'true-client-ip', 'tailscale-user-login']
 
 const isForwardedRequest = (req) => Object.keys(req.headers || {}).some((h) => {
@@ -96,7 +97,10 @@ const isOwnerAtMachineRequest = (req) => {
         const name = h.toLowerCase()
         return (name.startsWith('x-forwarded-') || FORWARDING_HEADERS.includes(name)) && name !== 'x-forwarded-proto'
     })
-    return LOOPBACK_ADDRESSES.has(peer) && marks.length === 0 && !isProxyTrustedByEnv()
+    // only the router's own value: a TLS-offload door (nginx/HAProxy hand-set X-Forwarded-Proto: https, no client mark) still refuses
+    const proto = req.headers?.['x-forwarded-proto']
+    const schemeOk = proto === undefined || proto === 'http'
+    return LOOPBACK_ADDRESSES.has(peer) && marks.length === 0 && schemeOk && !isProxyTrustedByEnv()
 }
 
 const requireSameMachine = (req, res, next) => {
