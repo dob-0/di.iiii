@@ -125,7 +125,7 @@ export default function CreateSurface({ spaceId }) {
     }, [canMake, spaceId, kind, prompt, shapeNow, seconds, secondsSpec, hasShape, extraOptions, extra, start, needsYes, agreed, reload])
 
     const made = state.made || []
-    const status = state.sketch ? state.wake : null
+    const status = state.sketch ? (state.wake || {})[mainNow?.key] || null : null
     const models = state.models || null
     const details = state.details || null
 
@@ -194,18 +194,6 @@ export default function CreateSurface({ spaceId }) {
             <div className={`cr-work${more ? ' cr-work--more' : ''}`}>
                 {/* 2 · say it, then Make */}
                 <section className="cr-ask" aria-label="Make">
-                    {mainNow?.tools?.length ? (
-                        <div className="cr-tools">
-                            <span className="cr-eyebrow">Or start from a {current?.input && current.input !== 'none' ? current.input : (mainNow.key === 'voice' ? 'sound' : 'picture')} you have</span>
-                            <div className="cr-seg" role="radiogroup" aria-label="Tools">
-                                {[mainNow.key, ...mainNow.tools].map((key) => (
-                                    <button key={key} type="button" role="radio" aria-checked={kind === key} className="cr-seg-btn" onClick={() => pick(key)}>
-                                        {key === mainNow.key ? `New ${mainNow.name.toLowerCase()}` : labelOf(key)}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                    ) : null}
                     {needsStart ? startBlock : null}
                     {takesWords ? (
                         <>
@@ -220,23 +208,16 @@ export default function CreateSurface({ spaceId }) {
                             />
                         </>
                     ) : null}
-                    {state.tries?.length ? (
-                        <div className="cr-tries">
-                            <span className="cr-eyebrow">Try one of yours</span>
-                            {state.tries.map((t) => (
-                                <button key={t.short} type="button" className="cr-try" aria-pressed={prompt === t.prompt} onClick={() => setPrompt(t.prompt)}>{t.short}</button>
-                            ))}
-                        </div>
-                    ) : null}
                     <div className="cr-go">
                         <button type="button" className="cr-btn cr-btn--live cr-make" disabled={!canMake && !state.sketch} aria-disabled={!canMake} onClick={make}>
                             {making ? 'Making…' : 'Make'}
                         </button>
                         {status ? (
                             <div className="cr-status" aria-live="polite">
-                                <p className="cr-status-words"><b>The {status.what} is {status.state}.</b> Make wakes it: about {status.wakeMins} min, then each picture about {status.eachSeconds} s.</p>
-                                <div className="cr-wake" aria-label={`waking: 0 of ${status.wakeMins} min`}><i style={{ width: '0%' }} /></div>
-                                <span className="cr-fact">0 / {status.wakeMins} min · nothing is spent while it sleeps</span>
+                                <span className="cr-eyebrow cr-state"><span className="cr-sq" aria-hidden="true" />{status.what} · {status.state}</span>
+                                <p className="cr-status-words">{status.wakeMins ? `Make wakes it: about ${status.wakeMins} min, then ${status.each.replace(/^then /, '')}.` : `Not set up here yet; ${status.each}.`}</p>
+                                {status.wakeMins ? <div className="cr-wake" aria-label={`waking: 0 of ${status.wakeMins} min`}><i style={{ width: '0%' }} /></div> : null}
+                                {status.wakeMins ? <span className="cr-fact">0 / {status.wakeMins} min · nothing is spent while it sleeps</span> : null}
                             </div>
                         ) : null}
                     </div>
@@ -245,6 +226,26 @@ export default function CreateSurface({ spaceId }) {
                         <p className="cr-fact cr-modelline">{current.model.name} · {current.model.licence} · {current.model.runsOn}</p>
                     ) : null}
                     {!state.sketch && state.note ? <p className="cr-note">{state.note}</p> : null}
+                    {state.tries?.length ? (
+                        <div className="cr-tries">
+                            <span className="cr-eyebrow">Try one of yours</span>
+                            {state.tries.map((t) => (
+                                <button key={t.short} type="button" className="cr-try" aria-pressed={prompt === t.prompt} onClick={() => setPrompt(t.prompt)}>{t.short}</button>
+                            ))}
+                        </div>
+                    ) : null}
+                    {mainNow?.tools?.length ? (
+                        <div className="cr-tools">
+                            <span className="cr-eyebrow">Or start from a {current?.input && current.input !== 'none' ? current.input : (mainNow.key === 'voice' ? 'sound' : 'picture')} you have</span>
+                            <div className="cr-seg" role="radiogroup" aria-label="Tools">
+                                {[mainNow.key, ...mainNow.tools].map((key) => (
+                                    <button key={key} type="button" role="radio" aria-checked={kind === key} className="cr-seg-btn" onClick={() => pick(key)}>
+                                        {key === mainNow.key ? `New ${mainNow.name.toLowerCase()}` : labelOf(key)}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    ) : null}
                 </section>
                 {/* 4 · what you made: a contact sheet */}
                 <section className="cr-made" aria-label="Made here">
@@ -288,7 +289,7 @@ export default function CreateSurface({ spaceId }) {
                             <span className="cr-dim">every choice has a safe default</span>
                         </div>
                         <div className="cr-opt">
-                            <div className="cr-opt-l"><span>Quality</span><span className="cr-dim">more detail takes longer</span></div>
+                            <div className="cr-opt-l"><span>Quality <span className="cr-proposed">proposed</span></span><span className="cr-dim">more detail takes longer</span></div>
                             <input className="cr-range" type="range" min={0} max={3} step={1} value={quality} aria-label="Quality" onChange={(e) => setQuality(Number(e.target.value))} />
                             <div className="cr-ends cr-fact">{QUALITY.map((q, i) => <span key={q} className={i === quality ? 'is-on' : ''}>{q}</span>)}</div>
                         </div>
@@ -329,13 +330,13 @@ export default function CreateSurface({ spaceId }) {
                             </div>
                         ) : null}
                         <div className="cr-opt">
-                            <div className="cr-opt-l"><span>How many</span><span className="cr-dim">to choose from</span></div>
+                            <div className="cr-opt-l"><span>How many <span className="cr-proposed">proposed</span></span><span className="cr-dim">to choose from</span></div>
                             <div className="cr-seg" role="radiogroup" aria-label="How many">
                                 {[1, 2, 3, 4].map((n) => <button key={n} type="button" role="radio" aria-checked={howMany === n} className="cr-seg-btn" onClick={() => setHowMany(n)}>{n}</button>)}
                             </div>
                         </div>
                         <div className="cr-opt">
-                            <div className="cr-opt-l"><span>Same result again</span><span className="cr-dim">keep it to repeat a look</span></div>
+                            <div className="cr-opt-l"><span>Same result again <span className="cr-proposed">proposed</span></span><span className="cr-dim">keep it to repeat a look</span></div>
                             <div className="cr-seg" role="radiogroup" aria-label="Same result again">
                                 <button type="button" role="radio" aria-checked={!keepLook} className="cr-seg-btn" onClick={() => setKeepLook(false)}>New each time</button>
                                 <button type="button" role="radio" aria-checked={keepLook} className="cr-seg-btn" onClick={() => setKeepLook(true)}>Keep this one</button>
@@ -354,6 +355,7 @@ export default function CreateSurface({ spaceId }) {
                                     <button type="button" role="radio" aria-checked="true" className="cr-seg-btn">{current.model.name}</button>
                                     <button type="button" className="cr-seg-btn">+ more models</button>
                                 </div>
+                                <span className="cr-dim">More models: you pick which kind gets them first.</span>
                                 <dl className="cr-facts">
                                     <dt>Model</dt><dd>{current.model.card ? <a className="cr-link" href={current.model.card} target="_blank" rel="noreferrer">{current.model.name}</a> : current.model.name}</dd>
                                     <dt>Licence</dt><dd>{current.model.licence} · {current.model.use}</dd>
@@ -365,7 +367,7 @@ export default function CreateSurface({ spaceId }) {
                         ) : null}
                         {state.other?.length ? (
                             <div className="cr-opt">
-                                <div className="cr-opt-l"><span>Other kinds show their own</span></div>
+                                <div className="cr-opt-l"><span>Other kinds show their own <span className="cr-proposed">proposed</span></span></div>
                                 <dl className="cr-facts cr-facts--other">
                                     {state.other.map((o) => <Fragment key={o.kind}><dt>{o.kind}</dt><dd>{o.options}</dd></Fragment>)}
                                 </dl>
@@ -382,6 +384,7 @@ export default function CreateSurface({ spaceId }) {
                         <h2 className="cr-h2">Your models</h2>
                         <span className="cr-fact">asleep costs nothing · Make wakes the one it needs</span>
                     </div>
+                    {state.memory ? <p className="cr-note cr-memory"><span className="cr-eyebrow">Where they stay</span> {state.memory}</p> : null}
                     <ul className="cr-model-row">
                         {models.map((m) => (
                             <li key={m.name} className={`cr-model cr-model--${m.state === 'on' ? 'on' : m.state === 'asleep' ? 'asleep' : 'none'}`}>

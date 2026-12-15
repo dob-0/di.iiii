@@ -1,6 +1,6 @@
 {
- "read": "2026-12-15T06:01:35+0400",
- "note": "Sketch: what you see is real data from 14-15 Dec; Make is not wired yet.",
+ "read": "2026-12-15T06:17:05+0400",
+ "note": "Pictures, words, times and model states are real (14-15 Dec). Controls marked proposed do not exist yet; Make is not wired.",
  "kinds": [
   {
    "key": "picture",
@@ -476,8 +476,8 @@
    "kind": "picture",
    "prompt": "A wide photo of a laser show in a dark concert hall: thin green beams fan out through haze over a crowd in silhouette, a DJ booth glowing at the far end",
    "seconds": 6.3,
-   "at": "2026-12-14T10:12:00Z",
    "short": "Laser hall",
+   "at": "2026-12-14T00:32:04.472044+00:00",
    "url": "/create-sketch/made-1.jpg",
    "id": "sketch-1",
    "name": "picture-1.jpg",
@@ -488,8 +488,8 @@
    "kind": "edit",
    "prompt": "The same scene, but the laser beams are deep red and violet, and snow falls through the beams",
    "seconds": 7.9,
-   "at": "2026-12-14T10:13:00Z",
    "short": "Red beams + snow",
+   "at": "2026-12-14T00:32:04.472044+00:00",
    "url": "/create-sketch/made-2.jpg",
    "id": "sketch-2",
    "name": "edit-2.jpg",
@@ -500,8 +500,8 @@
    "kind": "picture",
    "prompt": "A vintage 16mm cine film camera standing on a wooden tripod, studio product photo, the whole object in view, plain light grey background, soft even light",
    "seconds": 4.5,
-   "at": "2026-12-14T15:40:00Z",
    "short": "Cine camera",
+   "at": "2026-12-14T16:34:09.329649+00:00",
    "url": "/create-sketch/made-3.jpg",
    "id": "sketch-3",
    "name": "picture-3.jpg",
@@ -512,8 +512,8 @@
    "kind": "picture",
    "prompt": "A vintage 16mm cine film camera standing on a wooden tripod, studio product photo, the whole object in view, plain light grey background, soft even light",
    "seconds": 4.5,
-   "at": "2026-12-14T19:02:00Z",
    "short": "Camera on wood",
+   "at": "2026-12-14T17:41:13.858900+00:00",
    "url": "/create-sketch/made-4.jpg",
    "id": "sketch-4",
    "name": "picture-4.jpg",
@@ -524,8 +524,8 @@
    "kind": "video",
    "prompt": "A slow camera move through a dark concert hall during a laser show: thin green laser beams sweep through haze above a dancing crowd in silhouette, the beams fan open and close to the beat, a DJ booth glows at the far end",
    "seconds": 1321,
-   "at": "2026-12-14T13:30:00Z",
-   "short": "Laser hall, moving",
+   "short": "Laser hall, moving (one frame)",
+   "at": "2026-12-14T20:19:48.039183+00:00",
    "url": "/create-sketch/made-5.jpg",
    "id": "sketch-5",
    "name": "video-5.jpg",
@@ -536,8 +536,8 @@
    "kind": "model3d",
    "prompt": "",
    "seconds": null,
-   "at": "2026-12-14T19:20:00Z",
-   "short": "Cine camera in 3D",
+   "short": "Cine camera in 3D (one side)",
+   "at": "2026-12-14T17:41:39.554116+00:00",
    "url": "/create-sketch/made-6.jpg",
    "id": "sketch-6",
    "name": "model3d-6.jpg",
@@ -545,10 +545,6 @@
    "by": "you"
   }
  ],
- "share": {
-  "used": 0,
-  "max": 20
- },
  "tries": [
   {
    "short": "Laser hall",
@@ -559,20 +555,49 @@
    "prompt": "The same scene, but the laser beams are deep red and violet, and snow falls through the beams"
   },
   {
-   "short": "Cine camera",
-   "prompt": "A vintage 16mm cine film camera standing on a wooden tripod, studio product photo, the whole object in view, plain light grey background, soft even light"
-  },
-  {
    "short": "Camera on wood",
    "prompt": "A vintage 16mm cine film camera standing on a wooden tripod, studio product photo, the whole object in view, plain light grey background, soft even light"
   }
  ],
  "status": {
-  "state": "asleep",
-  "wakeMins": 7,
-  "eachSeconds": 6,
-  "what": "picture maker"
+  "picture": {
+   "what": "picture maker",
+   "state": "asleep",
+   "wakeMins": 7,
+   "each": "each picture about 6 s"
+  },
+  "video": {
+   "what": "video maker",
+   "state": "asleep",
+   "wakeMins": 7,
+   "each": "each 5 s clip about 22 min"
+  },
+  "model3d": {
+   "what": "3D maker",
+   "state": "not set up yet",
+   "wakeMins": null,
+   "each": "it ran once on 14 Dec (A100 card, about 2 min an object)"
+  },
+  "voice": {
+   "what": "voice maker",
+   "state": "asleep",
+   "wakeMins": 7,
+   "each": "each sentence about 4 s"
+  },
+  "music": {
+   "what": "music maker",
+   "state": "asleep",
+   "wakeMins": 7,
+   "each": "a 30 s track about 21 s"
+  },
+  "text": {
+   "what": "text model",
+   "state": "asleep",
+   "wakeMins": 2,
+   "each": "then 32.5 tokens/s"
+  }
  },
+ "memory": "A model sits in the Colab card memory only while its session runs. The making models (picture, voice, music, video, 3D) download their weights again at each start; text and code were not checked. Source: the Models tab, read 2026-12-15 06:17.",
  "models": [
   {
    "name": "Picture · voice · music",
