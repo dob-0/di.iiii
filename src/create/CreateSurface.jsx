@@ -160,30 +160,26 @@ export default function CreateSurface({ spaceId }) {
             <SurfaceBar here="create" space={spaceId} isLocalInstall={localInstall.isLocal} />
             <header className="cr-head">
                 <div className="cr-head-words">
-                    <span className="cr-eyebrow">Create · open models · kept in this space</span>
-                    <h1 className="cr-title">Make something<span className="cr-dot">.</span></h1>
-                    <p className="cr-lead">Pick what to make, say it in your words, press Make.</p>
+                    <h1 className="cr-title">What do you want to make<span className="cr-dot">?</span></h1>
                 </div>
                 <div className="cr-head-facts">
-                    {share ? <span className="cr-fact"><span className="cr-eyebrow">Your share today</span> {left} of {share.max} left</span> : null}
                     <button type="button" role="switch" aria-checked={more} className="cr-switch" onClick={() => setMore((v) => !v)}>
                         <span className="cr-switch-box" aria-hidden="true"><span /></span>
                         More options
                     </button>
                 </div>
             </header>
-            {state.sketch ? <p className="cr-sketchline"><span className="cr-eyebrow">Sketch</span> {state.note} Read {when(state.read)}.</p> : null}
+            {state.sketch ? <p className="cr-sketchline"><span className="cr-eyebrow">Sketch</span> real data of 14-15 Dec · Make is not wired · options marked proposed do not exist yet</p> : null}
 
             {/* 1 · what to make: six tiles, each shown by what it made */}
             <div className="cr-kinds" role="tablist" aria-label="What to make">
-                {main.map((m, i) => (
+                {main.map((m) => (
                     <button key={m.key} type="button" role="tab" className="cr-kind" aria-selected={mainNow?.key === m.key}
                         disabled={!kinds.find((k) => k.key === m.key)?.ready} onClick={() => pick(m.key)}>
                         <span className="cr-kind-pic">
-                            {m.pic ? <img src={m.pic} alt="" /> : <span className="cr-fact cr-kind-none">{m.none || m.name}</span>}
+                            {m.pic ? <img src={m.pic} alt="" /> : <span className="cr-kind-glyph" aria-hidden="true">Aa</span>}
                         </span>
                         <span className="cr-kind-words">
-                            <span className="cr-eyebrow">{String(i + 1).padStart(2, '0')}<span className="cr-kind-group"> · {kinds.find((k) => k.key === m.key)?.group || ''}</span></span>
                             <span className="cr-kind-name">{m.name}</span>
                             <span className="cr-kind-line">{m.line}</span>
                         </span>
@@ -197,61 +193,44 @@ export default function CreateSurface({ spaceId }) {
                     {needsStart ? startBlock : null}
                     {takesWords ? (
                         <>
-                            <label className="cr-eyebrow" htmlFor="cr-prompt">{needsWords ? (current?.wordsLabel || 'Say what to make') : 'Words (if you like)'}</label>
+                            <label className="cr-hide" htmlFor="cr-prompt">{needsWords ? (current?.wordsLabel || 'Say what to make') : 'Words (if you like)'}</label>
                             <textarea
                                 id="cr-prompt"
                                 className="cr-prompt"
-                                placeholder={current?.placeholder || 'A wide photo of …'}
+                                placeholder={current?.placeholder || 'Say what you want, in your own words'}
                                 value={prompt}
                                 onChange={(e) => setPrompt(e.target.value)}
                                 onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) make() }}
                             />
                         </>
                     ) : null}
-                    <div className="cr-go">
-                        <button type="button" className="cr-btn cr-btn--live cr-make" disabled={!canMake && !state.sketch} aria-disabled={!canMake} onClick={make}>
-                            {making ? 'Making…' : 'Make'}
-                        </button>
-                        {status ? (
-                            <div className="cr-status" aria-live="polite">
-                                <span className="cr-eyebrow cr-state"><span className="cr-sq" aria-hidden="true" />{status.what} · {status.state}</span>
-                                <p className="cr-status-words">{status.wakeMins ? `Make wakes it: about ${status.wakeMins} min, then ${status.each.replace(/^then /, '')}.` : `Not set up here yet; ${status.each}.`}</p>
-                                {status.wakeMins ? <div className="cr-wake" aria-label={`waking: 0 of ${status.wakeMins} min`}><i style={{ width: '0%' }} /></div> : null}
-                                {status.wakeMins ? <span className="cr-fact">0 / {status.wakeMins} min · nothing is spent while it sleeps</span> : null}
-                            </div>
-                        ) : null}
-                    </div>
-                    {state.makeError ? <p className="cr-note cr-note--danger">{state.makeError}</p> : null}
-                    {current?.model ? (
-                        <p className="cr-fact cr-modelline">{current.model.name} · {current.model.licence} · {current.model.runsOn}</p>
-                    ) : null}
-                    {!state.sketch && state.note ? <p className="cr-note">{state.note}</p> : null}
                     {state.tries?.length ? (
                         <div className="cr-tries">
-                            <span className="cr-eyebrow">Try one of yours</span>
+                            <span className="cr-dim">Try one of yours:</span>
                             {state.tries.map((t) => (
                                 <button key={t.short} type="button" className="cr-try" aria-pressed={prompt === t.prompt} onClick={() => setPrompt(t.prompt)}>{t.short}</button>
                             ))}
                         </div>
                     ) : null}
-                    {mainNow?.tools?.length ? (
-                        <div className="cr-tools">
-                            <span className="cr-eyebrow">Or start from a {current?.input && current.input !== 'none' ? current.input : (mainNow.key === 'voice' ? 'sound' : 'picture')} you have</span>
-                            <div className="cr-seg" role="radiogroup" aria-label="Tools">
-                                {[mainNow.key, ...mainNow.tools].map((key) => (
-                                    <button key={key} type="button" role="radio" aria-checked={kind === key} className="cr-seg-btn" onClick={() => pick(key)}>
-                                        {key === mainNow.key ? `New ${mainNow.name.toLowerCase()}` : labelOf(key)}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                    ) : null}
+                    <div className="cr-go">
+                        <button type="button" className="cr-btn cr-btn--live cr-make" disabled={!canMake && !state.sketch} aria-disabled={!canMake} onClick={make}>
+                            {making ? 'Making…' : 'Make'}
+                        </button>
+                        {status ? (
+                            <p className="cr-status" aria-live="polite">
+                                {status.wakeMins ? `The first one takes about ${status.wakeMins} min while the ${status.what} wakes up, then ${status.each.replace(/^then /, '')}.` : `The ${status.what} is not set up here yet.`}
+                                {share ? <span className="cr-fact cr-left">{left} of {share.max} left today</span> : null}
+                            </p>
+                        ) : (share ? <span className="cr-fact cr-left">{left} of {share.max} left today</span> : null)}
+                    </div>
+                    {state.makeError ? <p className="cr-note cr-note--danger">{state.makeError}</p> : null}
+                    {!state.sketch && state.note ? <p className="cr-note">{state.note}</p> : null}
                 </section>
                 {/* 4 · what you made: a contact sheet */}
                 <section className="cr-made" aria-label="Made here">
                     <div className="cr-section-head">
                         <h2 className="cr-h2">Your makes</h2>
-                        <span className="cr-fact">{made.length} in this space · tap one to make more like it, change it or keep it</span>
+                        <span className="cr-fact">{made.length}</span>
                     </div>
                     {made.length || making ? (
                         <ul className="cr-grid">
@@ -266,7 +245,7 @@ export default function CreateSurface({ spaceId }) {
                                     <Made m={m} />
                                     <div className="cr-tile-words">
                                         <p className="cr-words">{m.short || m.prompt || m.name}</p>
-                                        <p className="cr-fact">{[labelOf(m.kind), m.by, when(m.at), took(m.seconds)].filter(Boolean).join(' · ')}</p>
+                                        <p className="cr-fact" title={[m.by, when(m.at)].filter(Boolean).join(' · ')}>{[labelOf(m.kind), when(m.at).split(' ').slice(0, 2).join(' '), took(m.seconds)].filter(Boolean).join(' · ')}</p>
                                         <div className="cr-acts">
                                             <button type="button" className="cr-act" onClick={() => { if (m.prompt) setPrompt(m.prompt); pick(mainOf(m.kind)?.key || m.kind) }}>More like this</button>
                                             <button type="button" className="cr-act" onClick={() => { pick('edit'); setStart({ assetId: m.id, label: m.short || m.name }) }}>Change</button>
@@ -288,6 +267,18 @@ export default function CreateSurface({ spaceId }) {
                             <span className="cr-eyebrow">More options · {kind === mainNow?.key ? mainNow?.name : current?.label || ''}</span>
                             <span className="cr-dim">every choice has a safe default</span>
                         </div>
+                        {mainNow?.tools?.length ? (
+                        <div className="cr-opt cr-tools">
+                            <span className="cr-opt-l"><span>Start from a {current?.input && current.input !== 'none' ? current.input : (mainNow.key === 'voice' ? 'sound' : 'picture')} you have</span></span>
+                            <div className="cr-seg" role="radiogroup" aria-label="Tools">
+                                {[mainNow.key, ...mainNow.tools].map((key) => (
+                                    <button key={key} type="button" role="radio" aria-checked={kind === key} className="cr-seg-btn" onClick={() => pick(key)}>
+                                        {key === mainNow.key ? `New ${mainNow.name.toLowerCase()}` : labelOf(key)}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    ) : null}
                         <div className="cr-opt">
                             <div className="cr-opt-l"><span>Quality <span className="cr-proposed">proposed</span></span><span className="cr-dim">more detail takes longer</span></div>
                             <input className="cr-range" type="range" min={0} max={3} step={1} value={quality} aria-label="Quality" onChange={(e) => setQuality(Number(e.target.value))} />
@@ -380,10 +371,11 @@ export default function CreateSurface({ spaceId }) {
             {/* 5 · your models: asleep or on, and where each one runs */}
             {models ? (
                 <section className="cr-models" aria-label="Your models">
-                    <div className="cr-section-head">
+                    <details className="cr-models-fold">
+                    <summary className="cr-section-head">
                         <h2 className="cr-h2">Your models</h2>
-                        <span className="cr-fact">asleep costs nothing · Make wakes the one it needs</span>
-                    </div>
+                        <span className="cr-fact">{models.filter((m) => m.state === 'asleep').length} asleep · {models.filter((m) => m.state === 'on').length} on · {models.filter((m) => !['asleep', 'on'].includes(m.state)).length} not set up · asleep costs nothing · open to see where they run</span>
+                    </summary>
                     {state.memory ? <p className="cr-note cr-memory"><span className="cr-eyebrow">Where they stay</span> {state.memory}</p> : null}
                     <ul className="cr-model-row">
                         {models.map((m) => (
@@ -413,6 +405,7 @@ export default function CreateSurface({ spaceId }) {
                             <p className="cr-note">A model is only on while its card session runs. Text and code go to sleep by themselves after {state.idleStopMins} min with nothing to do; the making models get the same sleep with the make server. One L4 card holds one big model at a time, so switching kind may take a short wait. Units left: {state.unitsLeft}.</p>
                         </details>
                     ) : null}
+                    </details>
                 </section>
             ) : null}
         </div>

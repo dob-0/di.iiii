@@ -39,6 +39,7 @@
 .cr-fact { letter-spacing: 0.04em; text-transform: none; color: var(--cr-sub); margin: 0; }
 .cr-fact .cr-eyebrow { margin-right: 6px; }
 .cr-dim { color: var(--cr-dim); }
+.cr-hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .cr-note { margin: 0; font-size: var(--di-text-3); line-height: 1.5; color: var(--cr-sub); }
 .cr-note--danger { color: var(--di-danger); }
 .cr-link { color: inherit; text-decoration: underline; text-decoration-color: var(--cr-line-strong); text-underline-offset: 3px; }
@@ -126,6 +127,7 @@
 .cr-kind-pic { display: flex; align-items: center; justify-content: center; aspect-ratio: 2 / 1; overflow: hidden; background: var(--di-surface); border-bottom: 1px solid var(--cr-line); }
 .cr-kind-pic img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0.72; transition: opacity 0.15s; }
 .cr-kind-none { padding: 0 12px; text-align: center; color: var(--cr-dim); }
+.cr-kind-glyph { font-size: 64px; font-weight: 700; letter-spacing: -0.04em; color: var(--cr-sub); line-height: 1; }
 .cr-kind-words { display: flex; flex-direction: column; gap: 2px; padding: 8px 14px 10px; min-width: 0; }
 .cr-kind-name { font-size: var(--di-text-7); font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
 .cr-kind-line { font-size: var(--di-text-3); color: var(--cr-sub); line-height: 1.35; }
@@ -160,7 +162,9 @@
 .cr-prompt::placeholder { color: var(--cr-dim); }
 .cr-tries { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
 .cr-tries .cr-eyebrow { margin-right: 6px; }
-.cr-try, .cr-act {
+.cr-act { padding: 0; min-height: 24px; background: transparent; border: 0; color: var(--cr-sub); font-family: var(--di-mono); font-size: var(--di-text-1); letter-spacing: 0.04em; text-decoration: underline; text-decoration-color: var(--cr-line-strong); text-underline-offset: 3px; cursor: pointer; }
+.cr-act:hover { color: var(--di-ink); text-decoration-color: var(--di-ink); }
+.cr-try {
     display: inline-flex;
     align-items: center;
     min-height: 30px;
@@ -175,11 +179,12 @@
     cursor: pointer;
     transition: border-color 0.12s, color 0.12s;
 }
-.cr-try:hover, .cr-act:hover { border-color: var(--cr-line-strong); color: var(--di-ink); }
+.cr-try:hover { border-color: var(--cr-line-strong); color: var(--di-ink); }
 .cr-try[aria-pressed='true'] { border-color: var(--di-cyan-line); color: var(--di-cyan); }
 
 .cr-go { display: flex; align-items: center; flex-wrap: wrap; gap: var(--di-space-3) var(--di-space-5); margin-top: 4px; }
-.cr-status { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 280px; }
+.cr-status { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 280px; margin: 0; font-size: var(--di-text-4); color: var(--cr-sub); line-height: 1.4; }
+.cr-left { color: var(--cr-dim); }
 .cr-status-words { margin: 0; font-size: var(--di-text-4); color: var(--cr-sub); line-height: 1.4; }
 .cr-status-words b { color: var(--di-ink); font-weight: 600; }
 .cr-wake { height: 2px; width: min(320px, 100%); background: var(--cr-line); }
@@ -228,7 +233,7 @@
 .cr-btn:disabled { opacity: 0.38; cursor: default; }
 .cr-btn--live { border-color: var(--di-cyan); color: var(--di-cyan); }
 .cr-btn--live:hover:not(:disabled) { background: var(--di-cyan-wash); }
-.cr-make { min-height: 52px; min-width: 180px; font-size: var(--di-text-4); letter-spacing: 0.2em; }
+.cr-make { min-height: 60px; min-width: 240px; font-size: var(--di-text-5); letter-spacing: 0.2em; background: var(--di-cyan-wash); }
 
 /* the options, one hairline column; facts in mono */
 .cr-more { display: flex; flex-direction: column; min-width: 0; border-left: 1px solid var(--cr-line); border-bottom: 1px solid var(--cr-line); }
@@ -267,6 +272,10 @@
 /* ── 3 · your makes: a contact sheet ── */
 .cr-section-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; padding: var(--di-space-5) var(--cr-pad) var(--di-space-3); }
 .cr-models .cr-section-head { padding-top: var(--di-space-6); }
+.cr-models-fold > summary { list-style: none; cursor: pointer; }
+.cr-models-fold > summary::-webkit-details-marker { display: none; }
+.cr-models-fold > summary .cr-h2::before { content: '+ '; color: var(--cr-dim); }
+.cr-models-fold[open] > summary .cr-h2::before { content: '− '; }
 .cr-h2 { margin: 0; font-size: var(--di-text-7); font-weight: 700; letter-spacing: -0.02em; }
 .cr-grid {
     list-style: none;
@@ -288,7 +297,7 @@
 .cr-pic--sound audio { width: 100%; }
 video.cr-pic { width: 100%; height: auto; object-fit: cover; background: #000; }
 .cr-words { margin: 0; font-size: var(--di-text-4); font-weight: 600; line-height: 1.3; color: var(--di-ink); overflow-wrap: anywhere; }
-.cr-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.cr-acts { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .cr-empty { padding: 0 var(--cr-pad); }
 
 /* ── 4 · your models and where they run ── */
