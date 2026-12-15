@@ -163,14 +163,13 @@ export default function CreateSurface({ spaceId }) {
                     <h1 className="cr-title">What do you want to make<span className="cr-dot">?</span></h1>
                 </div>
                 <div className="cr-head-facts">
-                    <button type="button" role="switch" aria-checked={more} className="cr-switch" onClick={() => setMore((v) => !v)}>
-                        <span className="cr-switch-box" aria-hidden="true"><span /></span>
-                        More options
-                    </button>
                 </div>
             </header>
             {state.sketch ? <p className="cr-sketchline"><span className="cr-eyebrow">Sketch</span> real data of 14-15 Dec · Make is not wired · options marked proposed do not exist yet</p> : null}
 
+            <div className="cr-layout">
+            <div className="cr-side">
+                <p className="cr-step"><span className="cr-step-n">1</span>Pick what to make</p>
             {/* 1 · what to make: six tiles, each shown by what it made */}
             <div className="cr-kinds" role="tablist" aria-label="What to make">
                 {main.map((m) => (
@@ -186,10 +185,9 @@ export default function CreateSurface({ spaceId }) {
                     </button>
                 ))}
             </div>
-
-            <div className={`cr-work${more ? ' cr-work--more' : ''}`}>
                 {/* 2 · say it, then Make */}
                 <section className="cr-ask" aria-label="Make">
+                    <p className="cr-step"><span className="cr-step-n">2</span>Say it in your words</p>
                     {needsStart ? startBlock : null}
                     {takesWords ? (
                         <>
@@ -212,6 +210,7 @@ export default function CreateSurface({ spaceId }) {
                             ))}
                         </div>
                     ) : null}
+                    <p className="cr-step"><span className="cr-step-n">3</span>Make it</p>
                     <div className="cr-go">
                         <button type="button" className="cr-btn cr-btn--live cr-make" disabled={!canMake && !state.sketch} aria-disabled={!canMake} onClick={make}>
                             {making ? 'Making…' : 'Make'}
@@ -223,9 +222,121 @@ export default function CreateSurface({ spaceId }) {
                             </p>
                         ) : (share ? <span className="cr-fact cr-left">{left} of {share.max} left today</span> : null)}
                     </div>
+                    <button type="button" role="switch" aria-checked={more} className="cr-switch" onClick={() => setMore((v) => !v)}>
+                        <span className="cr-switch-box" aria-hidden="true"><span /></span>
+                        More options
+                    </button>
+                {/* 3 · every other choice, behind the switch */}
+                    {more ? (
+                        <aside className="cr-more" aria-label="More options">
+                            <div className="cr-more-head">
+                                <span className="cr-eyebrow">More options · {kind === mainNow?.key ? mainNow?.name : current?.label || ''}</span>
+                                <span className="cr-dim">every choice has a safe default</span>
+                            </div>
+                            {mainNow?.tools?.length ? (
+                            <div className="cr-opt cr-tools">
+                                <span className="cr-opt-l"><span>Start from a {current?.input && current.input !== 'none' ? current.input : (mainNow.key === 'voice' ? 'sound' : 'picture')} you have</span></span>
+                                <div className="cr-seg" role="radiogroup" aria-label="Tools">
+                                    {[mainNow.key, ...mainNow.tools].map((key) => (
+                                        <button key={key} type="button" role="radio" aria-checked={kind === key} className="cr-seg-btn" onClick={() => pick(key)}>
+                                            {key === mainNow.key ? `New ${mainNow.name.toLowerCase()}` : labelOf(key)}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        ) : null}
+                            <div className="cr-opt">
+                                <div className="cr-opt-l"><span>Quality <span className="cr-proposed">proposed</span></span><span className="cr-dim">more detail takes longer</span></div>
+                                <input className="cr-range" type="range" min={0} max={3} step={1} value={quality} aria-label="Quality" onChange={(e) => setQuality(Number(e.target.value))} />
+                                <div className="cr-ends cr-fact">{QUALITY.map((q, i) => <span key={q} className={i === quality ? 'is-on' : ''}>{q}</span>)}</div>
+                            </div>
+                            {hasShape ? (
+                                <div className="cr-opt">
+                                    <div className="cr-opt-l"><span>Shape</span></div>
+                                    <div className="cr-seg" role="radiogroup" aria-label="Shape">
+                                        {current.options.shape.choices.map((key) => (
+                                            <button key={key} type="button" role="radio" aria-checked={shapeNow === key} className="cr-seg-btn" onClick={() => setShape(key)}>
+                                                {SHAPE_LABEL[key] || key}{current.options.shape.sizes?.[key] ? <span className="cr-dim"> {current.options.shape.sizes[key].join('×')}</span> : null}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            ) : null}
+                            {extraOptions.map(([name, spec]) => (
+                                <div className="cr-opt" key={name}>
+                                    <div className="cr-opt-l"><span>{OPTION_LABEL[name] || name}</span></div>
+                                    {spec.choices.length <= 4 ? (
+                                        <div className="cr-seg" role="radiogroup" aria-label={OPTION_LABEL[name] || name}>
+                                            {spec.choices.map((value) => (
+                                                <button key={value} type="button" role="radio" aria-checked={(extra[name] ?? spec.default) === value} className="cr-seg-btn" onClick={() => setExtra((prev) => ({ ...prev, [name]: value }))}>
+                                                    {choiceLabel(name, value)}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <select className="cr-select cr-select--short" aria-label={OPTION_LABEL[name] || name} value={extra[name] ?? spec.default} onChange={(e) => setExtra((prev) => ({ ...prev, [name]: e.target.value }))}>
+                                            {spec.choices.map((value) => <option key={value} value={value}>{value === 'auto' ? 'find it by itself' : value}</option>)}
+                                        </select>
+                                    )}
+                                </div>
+                            ))}
+                            {secondsSpec ? (
+                                <div className="cr-opt">
+                                    <label className="cr-opt-l" htmlFor="cr-seconds"><span>Length</span><span className="cr-fact">{seconds ?? secondsSpec.default} s</span></label>
+                                    <input id="cr-seconds" className="cr-range" type="range" min={secondsSpec.min} max={secondsSpec.max} step={1} value={seconds ?? secondsSpec.default} onChange={(e) => setSeconds(Number(e.target.value))} />
+                                </div>
+                            ) : null}
+                            <div className="cr-opt">
+                                <div className="cr-opt-l"><span>How many <span className="cr-proposed">proposed</span></span><span className="cr-dim">to choose from</span></div>
+                                <div className="cr-seg" role="radiogroup" aria-label="How many">
+                                    {[1, 2, 3, 4].map((n) => <button key={n} type="button" role="radio" aria-checked={howMany === n} className="cr-seg-btn" onClick={() => setHowMany(n)}>{n}</button>)}
+                                </div>
+                            </div>
+                            <div className="cr-opt">
+                                <div className="cr-opt-l"><span>Same result again <span className="cr-proposed">proposed</span></span><span className="cr-dim">keep it to repeat a look</span></div>
+                                <div className="cr-seg" role="radiogroup" aria-label="Same result again">
+                                    <button type="button" role="radio" aria-checked={!keepLook} className="cr-seg-btn" onClick={() => setKeepLook(false)}>New each time</button>
+                                    <button type="button" role="radio" aria-checked={keepLook} className="cr-seg-btn" onClick={() => setKeepLook(true)}>Keep this one</button>
+                                </div>
+                            </div>
+                            {!needsStart ? (startBlock || (
+                                <div className="cr-start">
+                                    <span className="cr-eyebrow">Start from a picture · to change one you have</span>
+                                    <div className="cr-drop"><button type="button" className="cr-btn" onClick={() => pick('edit')}>Choose a picture</button><span className="cr-dim">drop one here, or tap one you made</span></div>
+                                </div>
+                            )) : null}
+                            {current?.model ? (
+                                <div className="cr-opt">
+                                    <div className="cr-opt-l"><span>Model</span></div>
+                                    <div className="cr-seg" role="radiogroup" aria-label="Model">
+                                        <button type="button" role="radio" aria-checked="true" className="cr-seg-btn">{current.model.name}</button>
+                                        <button type="button" className="cr-seg-btn">+ more models</button>
+                                    </div>
+                                    <span className="cr-dim">More models: every kind gets every open model that can run; the list per kind (fits a card, licence, gated) comes next.</span>
+                                    <dl className="cr-facts">
+                                        <dt>Model</dt><dd>{current.model.card ? <a className="cr-link" href={current.model.card} target="_blank" rel="noreferrer">{current.model.name}</a> : current.model.name}</dd>
+                                        <dt>Licence</dt><dd>{current.model.licence} · {current.model.use}</dd>
+                                        <dt>Runs on</dt><dd>{current.model.runsOn}</dd>
+                                        <dt>Kept in</dt><dd>this space&apos;s files, with your words</dd>
+                                        {current.rules ? <><dt>Rules</dt><dd>{current.rules}</dd></> : null}
+                                    </dl>
+                                </div>
+                            ) : null}
+                            {state.other?.length ? (
+                                <div className="cr-opt">
+                                    <div className="cr-opt-l"><span>Other kinds show their own <span className="cr-proposed">proposed</span></span></div>
+                                    <dl className="cr-facts cr-facts--other">
+                                        {state.other.map((o) => <Fragment key={o.kind}><dt>{o.kind}</dt><dd>{o.options}</dd></Fragment>)}
+                                    </dl>
+                                </div>
+                            ) : null}
+                        </aside>
+                    ) : null}
                     {state.makeError ? <p className="cr-note cr-note--danger">{state.makeError}</p> : null}
                     {!state.sketch && state.note ? <p className="cr-note">{state.note}</p> : null}
                 </section>
+            </div>
+            <div className="cr-stage">
                 {/* 4 · what you made: a contact sheet */}
                 <section className="cr-made" aria-label="Made here">
                     <div className="cr-section-head">
@@ -259,114 +370,6 @@ export default function CreateSurface({ spaceId }) {
                         <p className="cr-note cr-empty">{state.status === 'error' ? state.error : (state.note || 'Nothing made here yet.')}</p>
                     )}
                 </section>
-
-                {/* 3 · every other choice, behind the switch */}
-                {more ? (
-                    <aside className="cr-more" aria-label="More options">
-                        <div className="cr-more-head">
-                            <span className="cr-eyebrow">More options · {kind === mainNow?.key ? mainNow?.name : current?.label || ''}</span>
-                            <span className="cr-dim">every choice has a safe default</span>
-                        </div>
-                        {mainNow?.tools?.length ? (
-                        <div className="cr-opt cr-tools">
-                            <span className="cr-opt-l"><span>Start from a {current?.input && current.input !== 'none' ? current.input : (mainNow.key === 'voice' ? 'sound' : 'picture')} you have</span></span>
-                            <div className="cr-seg" role="radiogroup" aria-label="Tools">
-                                {[mainNow.key, ...mainNow.tools].map((key) => (
-                                    <button key={key} type="button" role="radio" aria-checked={kind === key} className="cr-seg-btn" onClick={() => pick(key)}>
-                                        {key === mainNow.key ? `New ${mainNow.name.toLowerCase()}` : labelOf(key)}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                    ) : null}
-                        <div className="cr-opt">
-                            <div className="cr-opt-l"><span>Quality <span className="cr-proposed">proposed</span></span><span className="cr-dim">more detail takes longer</span></div>
-                            <input className="cr-range" type="range" min={0} max={3} step={1} value={quality} aria-label="Quality" onChange={(e) => setQuality(Number(e.target.value))} />
-                            <div className="cr-ends cr-fact">{QUALITY.map((q, i) => <span key={q} className={i === quality ? 'is-on' : ''}>{q}</span>)}</div>
-                        </div>
-                        {hasShape ? (
-                            <div className="cr-opt">
-                                <div className="cr-opt-l"><span>Shape</span></div>
-                                <div className="cr-seg" role="radiogroup" aria-label="Shape">
-                                    {current.options.shape.choices.map((key) => (
-                                        <button key={key} type="button" role="radio" aria-checked={shapeNow === key} className="cr-seg-btn" onClick={() => setShape(key)}>
-                                            {SHAPE_LABEL[key] || key}{current.options.shape.sizes?.[key] ? <span className="cr-dim"> {current.options.shape.sizes[key].join('×')}</span> : null}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                        ) : null}
-                        {extraOptions.map(([name, spec]) => (
-                            <div className="cr-opt" key={name}>
-                                <div className="cr-opt-l"><span>{OPTION_LABEL[name] || name}</span></div>
-                                {spec.choices.length <= 4 ? (
-                                    <div className="cr-seg" role="radiogroup" aria-label={OPTION_LABEL[name] || name}>
-                                        {spec.choices.map((value) => (
-                                            <button key={value} type="button" role="radio" aria-checked={(extra[name] ?? spec.default) === value} className="cr-seg-btn" onClick={() => setExtra((prev) => ({ ...prev, [name]: value }))}>
-                                                {choiceLabel(name, value)}
-                                            </button>
-                                        ))}
-                                    </div>
-                                ) : (
-                                    <select className="cr-select cr-select--short" aria-label={OPTION_LABEL[name] || name} value={extra[name] ?? spec.default} onChange={(e) => setExtra((prev) => ({ ...prev, [name]: e.target.value }))}>
-                                        {spec.choices.map((value) => <option key={value} value={value}>{value === 'auto' ? 'find it by itself' : value}</option>)}
-                                    </select>
-                                )}
-                            </div>
-                        ))}
-                        {secondsSpec ? (
-                            <div className="cr-opt">
-                                <label className="cr-opt-l" htmlFor="cr-seconds"><span>Length</span><span className="cr-fact">{seconds ?? secondsSpec.default} s</span></label>
-                                <input id="cr-seconds" className="cr-range" type="range" min={secondsSpec.min} max={secondsSpec.max} step={1} value={seconds ?? secondsSpec.default} onChange={(e) => setSeconds(Number(e.target.value))} />
-                            </div>
-                        ) : null}
-                        <div className="cr-opt">
-                            <div className="cr-opt-l"><span>How many <span className="cr-proposed">proposed</span></span><span className="cr-dim">to choose from</span></div>
-                            <div className="cr-seg" role="radiogroup" aria-label="How many">
-                                {[1, 2, 3, 4].map((n) => <button key={n} type="button" role="radio" aria-checked={howMany === n} className="cr-seg-btn" onClick={() => setHowMany(n)}>{n}</button>)}
-                            </div>
-                        </div>
-                        <div className="cr-opt">
-                            <div className="cr-opt-l"><span>Same result again <span className="cr-proposed">proposed</span></span><span className="cr-dim">keep it to repeat a look</span></div>
-                            <div className="cr-seg" role="radiogroup" aria-label="Same result again">
-                                <button type="button" role="radio" aria-checked={!keepLook} className="cr-seg-btn" onClick={() => setKeepLook(false)}>New each time</button>
-                                <button type="button" role="radio" aria-checked={keepLook} className="cr-seg-btn" onClick={() => setKeepLook(true)}>Keep this one</button>
-                            </div>
-                        </div>
-                        {!needsStart ? (startBlock || (
-                            <div className="cr-start">
-                                <span className="cr-eyebrow">Start from a picture · to change one you have</span>
-                                <div className="cr-drop"><button type="button" className="cr-btn" onClick={() => pick('edit')}>Choose a picture</button><span className="cr-dim">drop one here, or tap one you made</span></div>
-                            </div>
-                        )) : null}
-                        {current?.model ? (
-                            <div className="cr-opt">
-                                <div className="cr-opt-l"><span>Model</span></div>
-                                <div className="cr-seg" role="radiogroup" aria-label="Model">
-                                    <button type="button" role="radio" aria-checked="true" className="cr-seg-btn">{current.model.name}</button>
-                                    <button type="button" className="cr-seg-btn">+ more models</button>
-                                </div>
-                                <span className="cr-dim">More models: every kind gets every open model that can run; the list per kind (fits a card, licence, gated) comes next.</span>
-                                <dl className="cr-facts">
-                                    <dt>Model</dt><dd>{current.model.card ? <a className="cr-link" href={current.model.card} target="_blank" rel="noreferrer">{current.model.name}</a> : current.model.name}</dd>
-                                    <dt>Licence</dt><dd>{current.model.licence} · {current.model.use}</dd>
-                                    <dt>Runs on</dt><dd>{current.model.runsOn}</dd>
-                                    <dt>Kept in</dt><dd>this space&apos;s files, with your words</dd>
-                                    {current.rules ? <><dt>Rules</dt><dd>{current.rules}</dd></> : null}
-                                </dl>
-                            </div>
-                        ) : null}
-                        {state.other?.length ? (
-                            <div className="cr-opt">
-                                <div className="cr-opt-l"><span>Other kinds show their own <span className="cr-proposed">proposed</span></span></div>
-                                <dl className="cr-facts cr-facts--other">
-                                    {state.other.map((o) => <Fragment key={o.kind}><dt>{o.kind}</dt><dd>{o.options}</dd></Fragment>)}
-                                </dl>
-                            </div>
-                        ) : null}
-                    </aside>
-                ) : null}
-            </div>
 
             {/* 5 · your models: asleep or on, and where each one runs */}
             {models ? (
@@ -408,6 +411,8 @@ export default function CreateSurface({ spaceId }) {
                     </details>
                 </section>
             ) : null}
+            </div>
+            </div>
         </div>
     )
 }

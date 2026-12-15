@@ -374,3 +374,50 @@ video.cr-pic { width: 100%; height: auto; object-fit: cover; background: #000; }
     .cr-table td { border: 0; padding: 2px 0; }
     .cr-table td:not(:first-child)::before { content: attr(data-th) ' · '; color: var(--cr-dim); }
 }
+
+/* sketch v5 (his N9675 "not intuitive, bad organized"): the workspace every make tool uses: steps on the left, what you made on the right */
+.cr-layout { display: grid; grid-template-columns: minmax(360px, 440px) minmax(0, 1fr); border-top: 1px solid var(--cr-line); align-items: start; }
+.cr-side { display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--cr-line); position: sticky; top: 0; }
+.cr-step { display: flex; align-items: center; gap: 10px; margin: 0; padding: var(--di-space-4) var(--cr-pad) var(--di-space-2); font: 600 var(--di-text-2)/1.2 var(--di-font-mono, 'JetBrains Mono', monospace); letter-spacing: 0.14em; text-transform: uppercase; color: var(--di-ink); }
+.cr-step-n { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px solid var(--cr-line-strong, rgba(255,255,255,.3)); font-size: var(--di-text-2); letter-spacing: 0; }
+.cr-ask .cr-step { padding-left: 0; padding-right: 0; }
+.cr-side .cr-kinds { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 var(--cr-pad); border: 1px solid var(--cr-line); }
+.cr-side .cr-kind:nth-child(3n) { border-right: 0; }
+.cr-side .cr-kind:nth-child(-n+3) { border-bottom: 1px solid var(--cr-line); }
+.cr-side .cr-kind-pic { aspect-ratio: 3 / 2; }
+.cr-side .cr-kind-name { font-size: var(--di-text-5); }
+.cr-side .cr-kind-line { font-size: var(--di-text-2); }
+.cr-side .cr-kind-glyph { font-size: 40px; }
+.cr-side .cr-ask { border-bottom: 0; padding-top: 0; }
+.cr-side .cr-more { border: 1px solid var(--cr-line); }
+.cr-side .cr-make { width: 100%; }
+.cr-side .cr-go { flex-direction: column; align-items: stretch; }
+.cr-stage { min-width: 0; }
+.cr-stage .cr-made { padding-top: var(--di-space-4); }
+.cr-stage .cr-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: dense; }
+.cr-stage .cr-tile:first-child { grid-column: span 2; grid-row: span 2; }
+.cr-stage .cr-tile:first-child .cr-words { font-size: var(--di-text-5); }
+@media (max-width: 1100px) {
+    .cr-layout { grid-template-columns: minmax(0, 1fr); }
+    .cr-side { position: static; border-right: 0; border-bottom: 1px solid var(--cr-line); }
+    .cr-stage .cr-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+    .cr-side .cr-kind-line { display: none; }
+    .cr-stage .cr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cr-stage .cr-tile:first-child { grid-row: span 1; }
+}
+.cr-head .cr-title { font-size: clamp(28px, 3vw, 44px); }
+.cr-side .cr-switch { align-self: flex-start; margin-top: var(--di-space-2); }
+.cr-stage .cr-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 640px) { .cr-stage .cr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cr-side .cr-prompt { font-size: var(--di-text-5); min-height: 104px; }
+.cr-side .cr-kind-line { display: none; }
+.cr-side .cr-kind-pic { aspect-ratio: 2 / 1; }
+.cr-side .cr-kind-words { padding: 6px 10px 8px; }
+.cr-side .cr-step { padding-top: var(--di-space-3); }
+.cr-head { padding-bottom: var(--di-space-3); }
+@media (max-width: 640px) { .cr-stage .cr-tile:first-child { grid-column: auto; } }
+@media (max-width: 1100px) { .cr-side .cr-kind-pic { aspect-ratio: 3 / 1; } .cr-side .cr-prompt { min-height: 84px; } .cr-sketchline { padding-top: 4px; padding-bottom: 4px; } }
+@media (max-width: 640px) { .cr-head { padding-top: var(--di-space-4); } .cr-side .cr-prompt { min-height: 72px; } }
+@media (max-width: 640px) { .cr-side .cr-kind-pic { aspect-ratio: 4 / 1; } }
