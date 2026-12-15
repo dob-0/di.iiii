@@ -28,9 +28,9 @@ export default function TvSurface() {
                 <span className="tv-mark">di<span className="tv-dot">.</span>iiii</span>
                 <span className="tv-sep">·</span>
                 <span className="tv-where">TV</span>
-                <span className="tv-chip" data-live="true">
+                <span className="tv-chip" data-live="false">
                     <span className="tv-chip-sq" aria-hidden="true" />
-                    ON · HOME NETWORK
+                    SAMSUNG 32″ · WI-FI
                 </span>
             </header>
 
@@ -77,13 +77,16 @@ export default function TvSurface() {
                     <p className="tv-eyebrow">A LINK WORKS TOO · PASTE IT IN THE SEARCH BOX</p>
                     <ul className="tv-routes">
                         <li><span className="tv-route-what">YouTube link</span><span className="tv-route-how">plays in YouTube on the TV</span></li>
-                        <li><span className="tv-route-what">Video or music file</span><span className="tv-route-how">plays straight on the TV</span></li>
+                        <li><span className="tv-route-what">Link to a video or music file</span><span className="tv-route-how">may play · not checked yet</span></li>
                     </ul>
                 </section>
                 <section className="tv-cant" aria-label="What stays on the TV remote">
                     <p className="tv-eyebrow">ON THE TV&apos;S OWN REMOTE</p>
                     <p className="tv-cant-text">
                         Volume, input and power. This TV has no network remote, so the phone cannot reach them.
+                    </p>
+                    <p className="tv-cant-text tv-cant-web">
+                        Web pages stay on the phone: the TV&apos;s own browser could not even load Wikipedia.
                     </p>
                 </section>
             </div>
