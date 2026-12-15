@@ -1,0 +1,703 @@
+{
+ "read": "2026-12-15T06:01:35+0400",
+ "note": "Sketch: what you see is real data from 14-15 Dec; Make is not wired yet.",
+ "kinds": [
+  {
+   "key": "picture",
+   "label": "Make",
+   "group": "Pictures",
+   "ready": true,
+   "input": "none",
+   "prompt": "required",
+   "placeholder": "a dark hall, one cyan beam through the haze",
+   "rules": "Do not make or change pictures, videos or voices of a real person without their yes.",
+   "inputOptional": false,
+   "consent": null,
+   "output": "image/png",
+   "options": {
+    "shape": {
+     "choices": [
+      "square",
+      "wide",
+      "tall"
+     ],
+     "default": "square",
+     "sizes": {
+      "square": [
+       1024,
+       1024
+      ],
+      "wide": [
+       1344,
+       768
+      ],
+      "tall": [
+       768,
+       1344
+      ]
+     }
+    }
+   },
+   "model": {
+    "name": "black-forest-labs/FLUX.2-klein-4B",
+    "licence": "apache-2.0",
+    "use": "public and commercial use allowed",
+    "card": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B",
+    "runsOn": "your Colab · L4 card"
+   }
+  },
+  {
+   "key": "edit",
+   "label": "Change",
+   "group": "Pictures",
+   "ready": true,
+   "input": "picture",
+   "prompt": "required",
+   "placeholder": "make the sky stormy, keep the people",
+   "rules": "Do not make or change pictures, videos or voices of a real person without their yes.",
+   "inputOptional": false,
+   "consent": null,
+   "output": "image/png",
+   "options": {},
+   "model": {
+    "name": "black-forest-labs/FLUX.2-klein-4B",
+    "licence": "apache-2.0",
+    "use": "public and commercial use allowed",
+    "card": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B",
+    "runsOn": "your Colab · L4 card"
+   }
+  },
+  {
+   "key": "upscale",
+   "label": "Sharpen",
+   "group": "Pictures",
+   "ready": true,
+   "input": "picture",
+   "prompt": "none",
+   "placeholder": null,
+   "rules": null,
+   "inputOptional": false,
+   "consent": null,
+   "output": "image/png",
+   "options": {
+    "scale": {
+     "choices": [
+      2,
+      4
+     ],
+     "default": 2
+    }
+   },
+   "model": {
+    "name": "ByteDance-Seed/SeedVR2-3B",
+    "licence": "apache-2.0",
+    "use": "public and commercial use allowed",
+    "card": "https://huggingface.co/ByteDance-Seed/SeedVR2-3B",
+    "runsOn": "your Colab · L4 card"
+   }
+  },
+  {
+   "key": "cutout",
+   "label": "Cut out",
+   "group": "Pictures",
+   "ready": true,
+   "input": "picture",
+   "prompt": "none",
+   "placeholder": null,
+   "rules": null,
+   "inputOptional": false,
+   "consent": null,
+   "output": "image/png",
+   "options": {},
+   "model": {
+    "name": "ZhengPeng7/BiRefNet",
+    "licence": "mit",
+    "use": "public and commercial use allowed",
+    "card": "https://huggingface.co/ZhengPeng7/BiRefNet",
+    "runsOn": "your Colab · T4 card"
+   }
+  },
+  {
+   "key": "depth",
+   "label": "Depth",
+   "group": "Pictures",
+   "ready": true,
+   "input": "picture",
+   "prompt": "none",
+   "placeholder": null,
+   "rules": null,
+   "inputOptional": false,
+   "consent": null,
+   "output": "image/png",
+   "options": {},
+   "model": {
+    "name": "depth-anything/DA3MONO-LARGE",
+    "licence": "apache-2.0",
+    "use": "public and commercial use allowed",
+    "card": "https://huggingface.co/depth-anything/DA3MONO-LARGE",
+    "runsOn": "your Colab · T4 card"
+   }
+  },
+  {
+   "key": "model3d",
+   "label": "3D",
+   "group": "3D and video",
+   "ready": true,
+   "input": "picture",
+   "prompt": "none",
+   "placeholder": null,
+   "rules": "Uses Meta's DINOv3 inside: not for military, weapons or ITAR-controlled use.",
+   "inputOptional": false,
+   "consent": null,
+   "output": "model/gltf-binary",
+   "options": {},
+   "model": {
+    "name": "microsoft/TRELLIS.2-4B",
+    "licence": "mit (TRELLIS.2) + DINOv3 licence",
+    "use": "public and commercial use allowed",
+    "card": "https://huggingface.co/microsoft/TRELLIS.2-4B",
+    "runsOn": "your Colab · A100 card"
+   }
+  },
+  {
+   "key": "video",
+   "label": "Video",
+   "group": "3D and video",
+   "ready": true,
+   "input": "picture",
+   "prompt": "required",
+   "placeholder": "slow camera move through a hall full of haze and one cyan beam",
+   "rules": "Do not make or change pictures, videos or voices of a real person without their yes.",
+   "inputOptional": true,
+   "consent": null,
+   "output": "video/mp4",
+   "options": {
+    "seconds": {
+     "min": 3,
+     "max": 5,
+     "default": 5
+    },
+    "shape": {
+     "choices": [
+      "wide",
+      "tall"
+     ],
+     "default": "wide"
+    }
+   },
+   "model": {
+    "name": "Wan-AI/Wan2.2-TI2V-5B",
+    "licence": "apache-2.0",
+    "use": "public and commercial use allowed",
+    "card": "https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B",
+    "runsOn": "your Colab · L4 card"
+   }
+  },
+  {
+   "key": "voice",
+   "label": "Voice",
+   "group": "Sound",
+   "ready": true,
+   "input": "sound",
+   "prompt": "required",
+   "placeholder": "Welcome to the hall. Doors open at eight.",
+   "rules": "Do not make or change pictures, videos or voices of a real person without their yes.",
+   "inputOptional": true,
+   "consent": "The voice sample is mine, or its owner said yes to copying it.",
+   "output": "audio/flac",
+   "options": {},
+   "model": {
+    "name": "openbmb/VoxCPM2",
+    "licence": "apache-2.0",
+    "use": "public and commercial use allowed",
+    "card": "https://huggingface.co/openbmb/VoxCPM2",
+    "runsOn": "your Colab · L4 card"
+   }
+  },
+  {
+   "key": "music",
+   "label": "Music",
+   "group": "Sound",
+   "ready": true,
+   "input": "none",
+   "prompt": "required",
+   "placeholder": "warm analog synth, slow build, night drive\n\n(lyrics after an empty line, or none for music only)",
+   "rules": null,
+   "inputOptional": false,
+   "consent": null,
+   "output": "audio/mpeg",
+   "options": {
+    "seconds": {
+     "min": 10,
+     "max": 120,
+     "default": 30
+    }
+   },
+   "model": {
+    "name": "ACE-Music/Ace-Step1.5",
+    "licence": "mit",
+    "use": "public and commercial use allowed",
+    "card": "https://huggingface.co/ACE-Music/Ace-Step1.5",
+    "runsOn": "your Colab · L4 card"
+   }
+  },
+  {
+   "key": "transcribe",
+   "label": "To text",
+   "group": "Sound",
+   "ready": true,
+   "input": "sound",
+   "prompt": "none",
+   "placeholder": null,
+   "rules": null,
+   "inputOptional": false,
+   "consent": null,
+   "output": "text/plain",
+   "options": {
+    "format": {
+     "choices": [
+      "text",
+      "srt"
+     ],
+     "default": "text"
+    },
+    "language": {
+     "choices": [
+      "auto",
+      "en",
+      "zh",
+      "de",
+      "es",
+      "ru",
+      "ko",
+      "fr",
+      "ja",
+      "pt",
+      "tr",
+      "pl",
+      "ca",
+      "nl",
+      "ar",
+      "sv",
+      "it",
+      "id",
+      "hi",
+      "fi",
+      "vi",
+      "he",
+      "uk",
+      "el",
+      "ms",
+      "cs",
+      "ro",
+      "da",
+      "hu",
+      "ta",
+      "no",
+      "th",
+      "ur",
+      "hr",
+      "bg",
+      "lt",
+      "la",
+      "mi",
+      "ml",
+      "cy",
+      "sk",
+      "te",
+      "fa",
+      "lv",
+      "bn",
+      "sr",
+      "az",
+      "sl",
+      "kn",
+      "et",
+      "mk",
+      "br",
+      "eu",
+      "is",
+      "hy",
+      "ne",
+      "mn",
+      "bs",
+      "kk",
+      "sq",
+      "sw",
+      "gl",
+      "mr",
+      "pa",
+      "si",
+      "km",
+      "sn",
+      "yo",
+      "so",
+      "af",
+      "oc",
+      "ka",
+      "be",
+      "tg",
+      "sd",
+      "gu",
+      "am",
+      "yi",
+      "lo",
+      "uz",
+      "fo",
+      "ht",
+      "ps",
+      "tk",
+      "nn",
+      "mt",
+      "sa",
+      "lb",
+      "my",
+      "bo",
+      "tl",
+      "mg",
+      "as",
+      "tt",
+      "haw",
+      "ln",
+      "ha",
+      "ba",
+      "jw",
+      "su"
+     ],
+     "default": "auto"
+    }
+   },
+   "model": {
+    "name": "openai/whisper-large-v3-turbo",
+    "licence": "mit",
+    "use": "public and commercial use allowed",
+    "card": "https://huggingface.co/openai/whisper-large-v3-turbo",
+    "runsOn": "your Colab · L4 card"
+   }
+  },
+  {
+   "key": "cleanvoice",
+   "label": "Clean",
+   "group": "Sound",
+   "ready": true,
+   "input": "sound",
+   "prompt": "none",
+   "placeholder": null,
+   "rules": null,
+   "inputOptional": false,
+   "consent": null,
+   "output": "audio/flac",
+   "options": {},
+   "model": {
+    "name": "inworld/voice-isolator",
+    "licence": "apache-2.0",
+    "use": "public and commercial use allowed",
+    "card": "https://huggingface.co/inworld/voice-isolator",
+    "runsOn": "your Colab · L4 card"
+   }
+  },
+  {
+   "key": "text",
+   "label": "Text",
+   "group": "Words",
+   "ready": true,
+   "input": "none",
+   "prompt": "required",
+   "placeholder": "Ask, or say what to write",
+   "rules": null,
+   "inputOptional": false,
+   "consent": null,
+   "output": "text/plain",
+   "options": {},
+   "model": {
+    "name": "Qwen3.5 9B",
+    "licence": "apache-2.0",
+    "use": "public and commercial use allowed",
+    "card": null,
+    "runsOn": "your Colab · T4 card"
+   }
+  }
+ ],
+ "main": [
+  {
+   "key": "picture",
+   "name": "Picture",
+   "line": "A picture from your words",
+   "pic": "/create-sketch/kind-picture.jpg",
+   "tools": [
+    "edit",
+    "upscale",
+    "cutout",
+    "depth"
+   ]
+  },
+  {
+   "key": "video",
+   "name": "Video",
+   "line": "A 5-second clip",
+   "pic": "/create-sketch/kind-video.jpg",
+   "tools": []
+  },
+  {
+   "key": "model3d",
+   "name": "3D",
+   "line": "An object you can turn",
+   "pic": "/create-sketch/kind-3d.jpg",
+   "tools": []
+  },
+  {
+   "key": "voice",
+   "name": "Voice",
+   "line": "Your words, spoken",
+   "pic": "/create-sketch/kind-voice.png",
+   "tools": [
+    "transcribe",
+    "cleanvoice"
+   ]
+  },
+  {
+   "key": "music",
+   "name": "Music",
+   "line": "A track in any style",
+   "pic": "/create-sketch/kind-music.png",
+   "tools": []
+  },
+  {
+   "key": "text",
+   "name": "Text",
+   "line": "Answers and writing",
+   "pic": null,
+   "none": "no example yet · 32.5 tokens/s",
+   "tools": []
+  }
+ ],
+ "made": [
+  {
+   "kind": "picture",
+   "prompt": "A wide photo of a laser show in a dark concert hall: thin green beams fan out through haze over a crowd in silhouette, a DJ booth glowing at the far end",
+   "seconds": 6.3,
+   "at": "2026-12-14T10:12:00Z",
+   "short": "Laser hall",
+   "url": "/create-sketch/made-1.jpg",
+   "id": "sketch-1",
+   "name": "picture-1.jpg",
+   "mime": "image/jpeg",
+   "by": "you"
+  },
+  {
+   "kind": "edit",
+   "prompt": "The same scene, but the laser beams are deep red and violet, and snow falls through the beams",
+   "seconds": 7.9,
+   "at": "2026-12-14T10:13:00Z",
+   "short": "Red beams + snow",
+   "url": "/create-sketch/made-2.jpg",
+   "id": "sketch-2",
+   "name": "edit-2.jpg",
+   "mime": "image/jpeg",
+   "by": "you"
+  },
+  {
+   "kind": "picture",
+   "prompt": "A vintage 16mm cine film camera standing on a wooden tripod, studio product photo, the whole object in view, plain light grey background, soft even light",
+   "seconds": 4.5,
+   "at": "2026-12-14T15:40:00Z",
+   "short": "Cine camera",
+   "url": "/create-sketch/made-3.jpg",
+   "id": "sketch-3",
+   "name": "picture-3.jpg",
+   "mime": "image/jpeg",
+   "by": "you"
+  },
+  {
+   "kind": "picture",
+   "prompt": "A vintage 16mm cine film camera standing on a wooden tripod, studio product photo, the whole object in view, plain light grey background, soft even light",
+   "seconds": 4.5,
+   "at": "2026-12-14T19:02:00Z",
+   "short": "Camera on wood",
+   "url": "/create-sketch/made-4.jpg",
+   "id": "sketch-4",
+   "name": "picture-4.jpg",
+   "mime": "image/jpeg",
+   "by": "you"
+  },
+  {
+   "kind": "video",
+   "prompt": "A slow camera move through a dark concert hall during a laser show: thin green laser beams sweep through haze above a dancing crowd in silhouette, the beams fan open and close to the beat, a DJ booth glows at the far end",
+   "seconds": 1321,
+   "at": "2026-12-14T13:30:00Z",
+   "short": "Laser hall, moving",
+   "url": "/create-sketch/made-5.jpg",
+   "id": "sketch-5",
+   "name": "video-5.jpg",
+   "mime": "image/jpeg",
+   "by": "you"
+  },
+  {
+   "kind": "model3d",
+   "prompt": "",
+   "seconds": null,
+   "at": "2026-12-14T19:20:00Z",
+   "short": "Cine camera in 3D",
+   "url": "/create-sketch/made-6.jpg",
+   "id": "sketch-6",
+   "name": "model3d-6.jpg",
+   "mime": "image/jpeg",
+   "by": "you"
+  }
+ ],
+ "share": {
+  "used": 0,
+  "max": 20
+ },
+ "tries": [
+  {
+   "short": "Laser hall",
+   "prompt": "A wide photo of a laser show in a dark concert hall: thin green beams fan out through haze over a crowd in silhouette, a DJ booth glowing at the far end"
+  },
+  {
+   "short": "Red beams + snow",
+   "prompt": "The same scene, but the laser beams are deep red and violet, and snow falls through the beams"
+  },
+  {
+   "short": "Cine camera",
+   "prompt": "A vintage 16mm cine film camera standing on a wooden tripod, studio product photo, the whole object in view, plain light grey background, soft even light"
+  },
+  {
+   "short": "Camera on wood",
+   "prompt": "A vintage 16mm cine film camera standing on a wooden tripod, studio product photo, the whole object in view, plain light grey background, soft even light"
+  }
+ ],
+ "status": {
+  "state": "asleep",
+  "wakeMins": 7,
+  "eachSeconds": 6,
+  "what": "picture maker"
+ },
+ "models": [
+  {
+   "name": "Picture · voice · music",
+   "state": "asleep",
+   "wake": 7,
+   "card": "L4",
+   "rate": null
+  },
+  {
+   "name": "Video",
+   "state": "asleep",
+   "wake": 7,
+   "card": "L4",
+   "rate": null
+  },
+  {
+   "name": "3D",
+   "state": "not set up yet",
+   "wake": null,
+   "card": "A100",
+   "rate": null
+  },
+  {
+   "name": "Text",
+   "state": "asleep",
+   "wake": 2,
+   "card": "T4",
+   "rate": 1.32
+  },
+  {
+   "name": "Code",
+   "state": "asleep",
+   "wake": 21,
+   "card": "G4",
+   "rate": 15.08
+  }
+ ],
+ "details": [
+  {
+   "kind": "Picture",
+   "model": "FLUX.2 klein 4B",
+   "card": "L4",
+   "memory": "19.8 GB",
+   "between": "downloaded again at each start",
+   "cost": "not read yet"
+  },
+  {
+   "kind": "Video",
+   "model": "Wan 2.2 5B",
+   "card": "L4",
+   "memory": "22.0 GB",
+   "between": "downloaded again at each start",
+   "cost": "not read yet"
+  },
+  {
+   "kind": "3D",
+   "model": "TRELLIS.2 4B",
+   "card": "A100",
+   "memory": "18.3 GB",
+   "between": "downloaded again at each start",
+   "cost": "9.6 units/h (read 14 Dec)"
+  },
+  {
+   "kind": "Voice",
+   "model": "VoxCPM2",
+   "card": "L4",
+   "memory": "6.4 GB",
+   "between": "downloaded again at each start",
+   "cost": "not read yet"
+  },
+  {
+   "kind": "Listening",
+   "model": "Whisper large v3 turbo",
+   "card": "L4",
+   "memory": "1.9 GB",
+   "between": "downloaded again at each start",
+   "cost": "not read yet"
+  },
+  {
+   "kind": "Music",
+   "model": "ACE-Step 1.5",
+   "card": "L4",
+   "memory": "14.0 GB",
+   "between": "downloaded again at each start",
+   "cost": "not read yet"
+  },
+  {
+   "kind": "Text",
+   "model": "Qwen3.5 9B",
+   "card": "T4",
+   "memory": "not measured",
+   "between": "not checked",
+   "cost": "1.32 units/h"
+  },
+  {
+   "kind": "Code",
+   "model": "Qwen3-Coder-Next 80B",
+   "card": "G4",
+   "memory": "not measured",
+   "between": "not checked",
+   "cost": "15.08 units/h"
+  }
+ ],
+ "other": [
+  {
+   "kind": "Video",
+   "options": "Length · Smoothness · Start from a picture"
+  },
+  {
+   "kind": "3D",
+   "options": "Detail of the surface · Texture sharpness"
+  },
+  {
+   "kind": "Voice",
+   "options": "Speak in a voice you upload"
+  },
+  {
+   "kind": "Music",
+   "options": "Length · Style words"
+  },
+  {
+   "kind": "Text",
+   "options": "Model · How long the answer is"
+  }
+ ],
+ "idleStopMins": 20,
+ "unitsLeft": 1795
+}
