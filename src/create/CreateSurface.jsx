@@ -355,7 +355,7 @@ export default function CreateSurface({ spaceId }) {
                                     <button type="button" role="radio" aria-checked="true" className="cr-seg-btn">{current.model.name}</button>
                                     <button type="button" className="cr-seg-btn">+ more models</button>
                                 </div>
-                                <span className="cr-dim">More models: you pick which kind gets them first.</span>
+                                <span className="cr-dim">More models: every kind gets every open model that can run; the list per kind (fits a card, licence, gated) comes next.</span>
                                 <dl className="cr-facts">
                                     <dt>Model</dt><dd>{current.model.card ? <a className="cr-link" href={current.model.card} target="_blank" rel="noreferrer">{current.model.name}</a> : current.model.name}</dd>
                                     <dt>Licence</dt><dd>{current.model.licence} · {current.model.use}</dd>
