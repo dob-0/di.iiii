@@ -1,96 +1,85 @@
 /*
- * The TV remote on your phone — /tv. SKETCH (owner 2026-12-15, N9703/N9704):
- * "a mobile UI where in local network you can open the browser", the Pi does no work.
+ * The TV remote on your phone — /tv. SKETCH v2 (owner 2026-12-15, N9716 "sketch is ugly",
+ * N9719 "we need to smart ui"): search on the phone, see the pictures, tap one, it plays on the TV.
  *
- * The phone page talks to the TV over the home network. What the TV answers
- * (read 2026-12-15, Samsung 32" of 2015):
- *   - the YouTube door (DIAL, port 8080): answered, started YouTube "201 Created" → "running";
- *   - the media door (UPnP, port 7676): open — plays a video or music link sent to it;
- *   - the remote-key door (port 8001): closed — so no volume, input or power from here;
- *   - the TV's own browser (DIAL WebBrowser): answered "201 Created" to a page link.
- * Nothing on this page is wired yet: every button is the sketch of what it will do.
- * The data below is real (the TV's answers, your di's clips and music of 14-15 Dec).
+ * What the TV can do (read 2026-12-15, Samsung UA32J4303, 32" of 2015):
+ *   - the YouTube door (DIAL, port 8080): plays a YouTube video by its link; the TV lets the phone stop it;
+ *   - the media door (UPnP, port 7676): plays a video or music file sent to it;
+ *   - no remote-key door (8001/8002/55000 closed): no volume, input or power from the phone;
+ *   - its own browser is too weak (Wikipedia did not load, his eyes): no web pages on the TV.
+ * The search answers are real (YouTube Data API, 10 Dec). Nothing is wired yet.
  */
 import { useState } from 'react'
+import { QUERY, ASKED, RESULTS } from './tvSample'
 import './tvSurface.css'
 
-const TV = {
-    name: 'Samsung 32″ TV',
-    model: '2015',
-    state: 'on',
-    network: 'Wi-Fi now · cable next',
-    answered: '10 ms on 15 Dec'
-}
-
-// The TV's own answer (DIAL state); allowStop="true" — the TV lets the phone close it.
-const NOW_ON = { app: 'YouTube', detail: 'Opened from this page · 19:13' }
-
-// One tap each. Both are DIAL apps the TV answered for on 15 Dec (YouTube "running"
-// after the test; WebBrowser "201 Created", the page on screen not yet confirmed).
-const OPEN = [
-    { id: 'youtube', name: 'YouTube', line: 'Open it on the TV' },
-    { id: 'browser', name: 'Browser', line: 'Open the TV’s own browser' }
-]
+const TV = { name: 'Samsung 32″ TV', model: '2015', network: 'Wi-Fi' }
+const thumb = (id) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`
 
 export default function TvSurface() {
-    const [link, setLink] = useState('')
+    const [q, setQ] = useState(QUERY)
+    // The sketch shows the page while one answer plays: picked here as the example.
+    const [playing, setPlaying] = useState(RESULTS[2].id)
+    const now = RESULTS.find((r) => r.id === playing)
 
     return (
-        <main className="tv" data-sketch="tv-remote">
+        <main className="tv" data-sketch="tv-remote-v2">
             <header className="tv-top">
                 <span className="tv-mark">di<span className="tv-dot">.</span>iiii</span>
                 <span className="tv-sep">·</span>
                 <span className="tv-where">TV</span>
-                <span className="tv-chip" data-live={TV.state === 'on'}>
+                <span className="tv-chip" data-live="true">
                     <span className="tv-chip-sq" aria-hidden="true" />
-                    {TV.state === 'on' ? 'ON' : 'OFF'} · HOME NETWORK
+                    ON · HOME NETWORK
                 </span>
             </header>
 
-            <p className="tv-sketch-line">
-                SKETCH · real answers of the TV on 15 Dec · buttons not wired yet
-            </p>
+            <p className="tv-sketch-line">SKETCH · REAL YOUTUBE SEARCH OF {ASKED} · THE PLAYING ONE IS AN EXAMPLE · NOT WIRED YET</p>
 
-            <div className="tv-main">
-                <section className="tv-now" aria-label="On the TV now">
-                    <p className="tv-eyebrow">ON THE TV NOW</p>
-                    <h1 className="tv-now-app">{NOW_ON.app}</h1>
-                    <p className="tv-now-detail">{NOW_ON.detail}</p>
-                    <button type="button" className="tv-btn tv-btn-plain">Close it</button>
-                </section>
+            <form className="tv-search" role="search" onSubmit={(e) => e.preventDefault()}>
+                <input
+                    className="tv-input"
+                    type="search"
+                    aria-label="Search YouTube or paste a link"
+                    placeholder="Search or paste a link"
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                />
+                <button type="submit" className="tv-btn tv-btn-go">Search</button>
+            </form>
 
-                <section className="tv-tiles" aria-label="Open on the TV">
-                    {OPEN.map((o) => (
-                        <button key={o.id} type="button" className="tv-tile" data-on={NOW_ON.app === o.name}>
-                            <span className="tv-tile-name">{o.name}</span>
-                            <span className="tv-tile-line">{NOW_ON.app === o.name ? 'On the TV now' : o.line}</span>
-                        </button>
-                    ))}
-                </section>
-            </div>
+            <p className="tv-count">{RESULTS.length} ANSWERS · YOUTUBE · TAP ONE, IT PLAYS ON THE TV</p>
 
-            <div className="tv-side">
-                <section className="tv-send" aria-label="Send a link to the TV">
-                    <label className="tv-eyebrow" htmlFor="tv-link">SEND A LINK TO THE TV</label>
-                    <div className="tv-send-row">
-                        <input
-                            id="tv-link"
-                            className="tv-input"
-                            type="url"
-                            inputMode="url"
-                            placeholder="Paste a link"
-                            value={link}
-                            onChange={(e) => setLink(e.target.value)}
-                        />
-                        <button type="button" className="tv-btn tv-btn-go">Send</button>
-                    </div>
+            <section className="tv-results" aria-label="Search answers">
+                {RESULTS.map((r) => (
+                    <button
+                        key={r.id}
+                        type="button"
+                        className="tv-hit"
+                        data-on={r.id === playing}
+                        onClick={() => setPlaying(r.id)}
+                    >
+                        <span className="tv-hit-pic">
+                            <img src={thumb(r.id)} alt="" loading="lazy" />
+                            <span className="tv-hit-len">{r.length}</span>
+                        </span>
+                        <span className="tv-hit-text">
+                            <span className="tv-hit-title">{r.title}</span>
+                            <span className="tv-hit-meta">{r.channel.trim()} · {r.year}</span>
+                            {r.id === playing && <span className="tv-hit-on">ON THE TV</span>}
+                        </span>
+                    </button>
+                ))}
+            </section>
+
+            <div className="tv-info">
+                <section className="tv-links" aria-label="A link works too">
+                    <p className="tv-eyebrow">A LINK WORKS TOO · PASTE IT IN THE SEARCH BOX</p>
                     <ul className="tv-routes">
-                        <li><span className="tv-route-what">YouTube link</span><span className="tv-route-how">plays in YouTube</span></li>
-                        <li><span className="tv-route-what">Web page</span><span className="tv-route-how">opens in the TV’s browser</span></li>
+                        <li><span className="tv-route-what">YouTube link</span><span className="tv-route-how">plays in YouTube on the TV</span></li>
                         <li><span className="tv-route-what">Video or music file</span><span className="tv-route-how">plays straight on the TV</span></li>
                     </ul>
                 </section>
-
                 <section className="tv-cant" aria-label="What stays on the TV remote">
                     <p className="tv-eyebrow">ON THE TV&apos;S OWN REMOTE</p>
                     <p className="tv-cant-text">
@@ -101,9 +90,19 @@ export default function TvSurface() {
 
             <footer className="tv-foot">
                 <span>{TV.name.toUpperCase()} · {TV.model}</span>
-                <span>ANSWERED {TV.answered.toUpperCase()}</span>
                 <span>{TV.network.toUpperCase()}</span>
             </footer>
+
+            {now && (
+                <section className="tv-now" aria-label="On the TV now">
+                    <img className="tv-now-pic" src={thumb(now.id)} alt="" />
+                    <span className="tv-now-text">
+                        <span className="tv-eyebrow tv-now-eyebrow">ON THE TV NOW</span>
+                        <span className="tv-now-title">{now.title}</span>
+                    </span>
+                    <button type="button" className="tv-btn tv-btn-plain" onClick={() => setPlaying(null)}>Stop</button>
+                </section>
+            )}
         </main>
     )
 }
