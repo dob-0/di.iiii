@@ -55,6 +55,9 @@ export const APP_PAGE_DEVICE = 'device'
 // happens and the undo. Checked before reserving, 2026-12-11: /serverXR/api/spaces/yes,
 // /projects/yes and /resolve/yes answer 404 on diiii.xyz and dev.diiii.xyz.
 export const APP_PAGE_YES = 'yes'
+// The TV remote on your phone — /tv (src/tv/TvSurface.jsx). SKETCH 2026-12-15 (owner N9704):
+// a page on the home network that sends YouTube and links to the TV; no Pi in between.
+export const APP_PAGE_TV = 'tv'
 // How a person connects an assistant to di.iiii — /ai/setup (src/pages/AiSetupPage.jsx).
 // The rest of /ai/ is serverXR's (the markdown files and the context an assistant
 // reads, serverXR/src/aiPublic.js and aiContext.js), so only /ai/setup is a page here.
@@ -77,6 +80,7 @@ export const RESERVED_APP_SEGMENTS = [
     APP_PAGE_SHOOT,
     APP_PAGE_DEVICE,
     APP_PAGE_YES,
+    APP_PAGE_TV,
     APP_PAGE_AI,
     // The language codes (src/i18n/languages.js): /hy/… and /ru/… are language forms of an address.
     ...LANGUAGE_CODES,
@@ -348,6 +352,7 @@ export const isToolsPageSegment = (value = '') => (value || '').trim().toLowerCa
 export const isForAppsPageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_FOR_APPS
 export const isShootPageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_SHOOT
 export const isDevicePageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_DEVICE
+export const isTvPageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_TV
 export const isYesPageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_YES
 export const isAiPageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_AI
 export const isSpaceContentsSegment = (value = '') => (value || '').trim().toLowerCase() === SPACE_CONTENTS_SEGMENT
@@ -469,6 +474,12 @@ export const getAppLocationState = (locationLike = null) => {
         if (isDevicePageSegment(segment)) {
             return {
                 page: APP_PAGE_DEVICE,
+                spaceId: null
+            }
+        }
+        if (isTvPageSegment(segment) && !relative.split('/')[1]) {
+            return {
+                page: APP_PAGE_TV,
                 spaceId: null
             }
         }

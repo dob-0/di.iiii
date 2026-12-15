@@ -48,7 +48,7 @@ import { getBuildLocationState, isBuildLocation } from './rigbuild/buildRouting.
 import { getChatLocationState, getPrivateChatTarget } from './chat/chatRouting.js'
 import { workSurface } from './works/routes.jsx'
 import { workForSegment } from './works/segments.js'
-import { APP_PAGE_AI_SETUP, APP_PAGE_DEVICE, APP_PAGE_YES, APP_PAGE_EDITOR, APP_PAGE_FOR_APPS, APP_PAGE_PREFERENCES, APP_PAGE_PRIVACY, APP_PAGE_SHOOT, APP_PAGE_SCAN, APP_PAGE_CREATE, APP_PAGE_SPACE_CONTENTS, APP_PAGE_TERMS, APP_PAGE_TOOLS, APP_PAGE_WIKI, buildPublicProjectPath, buildVanityProjectPath, getAppLocationState, getBareReservedSegment, isSignInPath, TOOL_SEGMENT_RAW, TOOL_SEGMENT_STUDIO } from './utils/spaceRouting.js'
+import { APP_PAGE_AI_SETUP, APP_PAGE_DEVICE, APP_PAGE_YES, APP_PAGE_TV, APP_PAGE_EDITOR, APP_PAGE_FOR_APPS, APP_PAGE_PREFERENCES, APP_PAGE_PRIVACY, APP_PAGE_SHOOT, APP_PAGE_SCAN, APP_PAGE_CREATE, APP_PAGE_SPACE_CONTENTS, APP_PAGE_TERMS, APP_PAGE_TOOLS, APP_PAGE_WIKI, buildPublicProjectPath, buildVanityProjectPath, getAppLocationState, getBareReservedSegment, isSignInPath, TOOL_SEGMENT_RAW, TOOL_SEGMENT_STUDIO } from './utils/spaceRouting.js'
 import ReservedAddressCard, { hasReservedAddressCard } from './components/ReservedAddressCard.jsx'
 
 const RawApp = lazy(() => import('./raw/RawApp.jsx'))
@@ -109,6 +109,7 @@ const AiSetupPage = lazy(() => import('./pages/AiSetupPage.jsx'))
 const ShootPage = lazy(() => import('./pages/shoot/ShootPage.jsx'))
 const DeviceLoginPage = lazy(() => import('./pages/DeviceLoginPage.jsx'))
 const YesPage = lazy(() => import('./pages/YesPage.jsx'))
+const TvSurface = lazy(() => import('./tv/TvSurface.jsx'))
 // AuthGate pulls in MUI + AccountButton -- lazy so public routes (landing,
 // wiki, any public space) that never render a gate don't pay for MUI in
 // their eager bundle (2026-07-17 perf audit).
@@ -940,6 +941,15 @@ function AppRouter() {
         )
     }
 
+    // `/tv` — the TV remote on your phone (src/tv/TvSurface.jsx). SKETCH, real data of 15 Dec.
+    if (appState.page === APP_PAGE_TV) {
+        return (
+            <Suspense fallback={<RouteSurfaceFallback label="Finding the TV" detail="" />}>
+                <TvSurface />
+            </Suspense>
+        )
+    }
+
     // `/yes` — the approve tap (src/pages/YesPage.jsx): steps your own terminal logins asked
     // for wait here for your yes. Not behind the gate, for the same reason as /device.
     if (appState.page === APP_PAGE_YES) {
@@ -960,6 +970,7 @@ function AppRouter() {
         && appState.page !== APP_PAGE_SHOOT
         && appState.page !== APP_PAGE_DEVICE
         && appState.page !== APP_PAGE_YES
+        && appState.page !== APP_PAGE_TV
 
     if (isRootLanding) {
         // ?tour=1 keeps the landing reachable on a local install, where `/` is
