@@ -24,6 +24,8 @@ export const SPACE_CONTENTS_SEGMENT = 'projects'
 // A space IS a place, and this is the address where the place walks in: the
 // camera, the walk, the stills, and the wall they land on.
 export const APP_PAGE_SCAN = 'scan'
+// `/{space}/plan` — calendars, tasks and di.bo on one page (src/plan/PlanSurface.jsx). Sketch 2026-12-16.
+export const APP_PAGE_PLAN = 'plan'
 export const SCAN_SEGMENT = 'scan'
 export const APP_PAGE_PRIVACY = 'privacy'
 export const APP_PAGE_TERMS = 'terms'
@@ -480,6 +482,12 @@ export const getAppLocationState = (locationLike = null) => {
             if (segments.length === 2 && !isReservedAppSegment(segment) && isScanSegment(segments[1])) {
                 return {
                     page: APP_PAGE_SCAN,
+                    spaceId: segment
+                }
+            }
+            if (segments.length === 2 && !isReservedAppSegment(segment) && segments[1] === APP_PAGE_PLAN) {
+                return {
+                    page: APP_PAGE_PLAN,
                     spaceId: segment
                 }
             }
