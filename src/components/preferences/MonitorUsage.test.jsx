@@ -8,7 +8,7 @@ const NOW = Math.floor(Date.UTC(2026, 11, 16, 13, 0) / 1000)
 const hour = (t) => Math.floor(t / 3600) * 3600
 // a week that began 4 days ago (pace 57 %), read every 6 hours, rising to `top`
 const weekOf = (reset, top, n = 16) => ({ reset, start: reset - 7 * DAY, end: reset, points: Array.from({ length: n }, (_, i) => [reset - 7 * DAY + (i + 1) * 6 * 3600, 5, Math.round(((i + 1) / n) * top)]) })
-const chat = (over) => ({ id: 'aaaaaaaa', title: 'Usage page build', folder: 'work', login: 'dob', machine: 'aylmo', model: 'opus', helpers: 2, units: 10, helperUnits: 4, first: NOW - 7200, last: NOW - 600, hours: [[hour(NOW - 7200), 6], [hour(NOW - 600), 4]], helperHours: [[hour(NOW - 600), 4]], ...over })
+const chat = (over) => ({ id: 'aaaaaaaa', title: 'Usage page build', folder: 'work', login: 'dob', machine: 'box-a', model: 'opus', helpers: 2, units: 10, helperUnits: 4, first: NOW - 7200, last: NOW - 600, hours: [[hour(NOW - 7200), 6], [hour(NOW - 600), 4]], helperHours: [[hour(NOW - 600), 4]], ...over })
 const page = (over = {}) => ({
     ok: true, madeAt: NOW, hub: 'main-server', unknownShare: 0, creditsAt: NOW - 120,
     logins: [
@@ -16,9 +16,9 @@ const page = (over = {}) => ({
         // di: last week ended early (its reset moved), nothing read since
         { nick: 'di', lastRead: NOW - 2 * DAY, weeks: [{ ...weekOf(NOW + 1 * DAY, 47), end: NOW - 2 * DAY, moved: true }] }
     ],
-    chats: [chat(), chat({ id: 'jobs', title: null, jobs: 7, folder: 'home folder', login: 'di', model: 'haiku', helpers: 0, units: 0.5, helperUnits: 0, helperHours: [], hours: [[hour(NOW - 3600), 0.5]] }), chat({ id: 'bbbbbbbb', title: null, folder: 'serverXR', login: 'di', machine: 'di-work', model: 'haiku', helpers: 0, units: 1, helperUnits: 0, hours: [[hour(NOW - 3600), 1]] })],
+    chats: [chat(), chat({ id: 'jobs', title: null, jobs: 7, folder: 'home folder', login: 'di', model: 'haiku', helpers: 0, units: 0.5, helperUnits: 0, helperHours: [], hours: [[hour(NOW - 3600), 0.5]] }), chat({ id: 'bbbbbbbb', title: null, folder: 'serverXR', login: 'di', machine: 'box-b', model: 'haiku', helpers: 0, units: 1, helperUnits: 0, hours: [[hour(NOW - 3600), 1]] })],
     chatCount: 2,
-    machines: [{ name: 'aylmo', madeAt: NOW - 300, chats: 1 }, { name: 'di-work', madeAt: NOW - 1200, chats: 1 }],
+    machines: [{ name: 'box-a', madeAt: NOW - 300, chats: 1 }, { name: 'box-b', madeAt: NOW - 1200, chats: 1 }],
     credits: [{ name: 'colab', ok: true, what: '1795.4 units left', have: 'login', note: '' }, { name: 'plan:di', ok: false, what: 'n/a', have: 'token FAILED', note: 'FAILED: probe failed (real call 0s ago)' }, { name: 'api:studio', ok: false, what: '', have: 'key INVALID', note: 'INVALID: 401 key/token refused' }],
     ...over
 })
@@ -62,10 +62,10 @@ describe('MonitorUsage', () => {
         expect(chats).toContain('Usage page build')
         expect(chats).toContain('No title · in serverXR')
         expect(chats).toContain('7 small jobs with no title · in home folder')
-        expect(chats).toContain('di-work')
+        expect(chats).toContain('box-b')
         expect(chats).toContain('3 chats this week on 2 machines')
         expect(document.querySelector('.usage-chat-table tbody tr').textContent).toContain('40%') // helpers 4 of this week's 10
-        expect(document.querySelector('[data-usage-source]').textContent).toMatch(/aylmo \(1 chat, read 5 min ago\), di-work \(1 chat, read 20 min ago\)/)
+        expect(document.querySelector('[data-usage-source]').textContent).toMatch(/box-a \(1 chat, read 5 min ago\), box-b \(1 chat, read 20 min ago\)/)
         expect(document.querySelector('[data-usage-weeks]').textContent).toContain('ended early')
         expect(document.querySelector('[data-usage-warnings]').textContent).toContain('status line')
     })
@@ -103,8 +103,8 @@ describe('MonitorUsage', () => {
     })
 
     it('says why when the door refuses, and keeps nothing invented', async () => {
-        render(<MonitorUsage load={async () => ({ ok: false, said: 'di-server did not answer (ssh exit 255)' })} />)
-        expect((await screen.findByText(/di-server did not answer/)).getAttribute('data-usage-loading')).toBe('')
+        render(<MonitorUsage load={async () => ({ ok: false, said: 'the main server did not answer (ssh exit 255)' })} />)
+        expect((await screen.findByText(/the main server did not answer/)).getAttribute('data-usage-loading')).toBe('')
         expect(document.querySelector('[data-usage-tab]')).toBe(null)
     })
 })

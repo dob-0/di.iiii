@@ -37,9 +37,9 @@ describe('monitorUsage: one program, one verb', () => {
     })
     it('a refusal is not kept; no JSON is a named 502; a missing program says to install it', async () => {
         let n = 0
-        const f = fakeExec(() => (++n === 1 ? { ok: false, said: 'di-server did not answer' } : { ok: true }))
+        const f = fakeExec(() => (++n === 1 ? { ok: false, said: 'the main server did not answer' } : { ok: true }))
         const u = createUsage({ execFileImpl: f.impl })
-        expect(await u.status()).toMatchObject({ ok: false, said: 'di-server did not answer' })
+        expect(await u.status()).toMatchObject({ ok: false, said: 'the main server did not answer' })
         expect(await u.status()).toMatchObject({ ok: true })
         const bad = createUsage({ execFileImpl: fakeExec(() => ({ raw: 'boom' })).impl })
         expect(await bad.status()).toMatchObject({ ok: false, status: 502, said: 'di-usage gave no answer' })
