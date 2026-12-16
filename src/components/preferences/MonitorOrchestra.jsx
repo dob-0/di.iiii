@@ -25,10 +25,28 @@ const POLL_MS = 4000
 export const plain = (t) => String(t || '').replace(/^\s*(?:!!|\?\?|\+\+|\.\.|->|==|--)\s*(?:[A-Z]{3,6}\s)?/, '').trim()
 export const answerLine = (pick, question) => `${pick} — to your question: ${plain(question)}`
 // the chat's open question: the reported ask with its picks, else its first "??" line with Yes / No
+// the taps a question gets (12-16, seen on his di and in 99 real "??" lines of 4 days): Yes / No only for a yes-no question;
+// "…, or wait?" -> Go on now / Wait; "now or later?" -> Now / Later; any other either/or question and any open question (which,
+// what, where …) gets none: it is answered in words (Watch the chat and type). A wrong tap is worse than none.
+const YES_NO = /^(?:go|shall|should|do|does|did|is|are|was|were|can|could|will|would|may|might|must|have|has|had|am|want|ready)\b/i
+// the question itself: its last sentence without a list number ("1. … Should the fix chat go on?"); a yes-no question may stand
+// before a colon ("Is this the direction to build: the jam as nodes …?") or after a lead-in ("A new week started: shall I go on?")
+const sentenceOf = (text) => text.split(/(?<=[.!])\s+(?=[A-Z0-9])/).pop().replace(/^\d+[.)]\s*/, '').trim()
+export const picksFor = (q) => {
+    const text = plain(q)
+    if (/,\s*or wait\b/i.test(text)) return ['Go on now', 'Wait']
+    if (/\bnow,?\s+or\s+later\b/i.test(text)) return ['Now', 'Later']
+    const sentence = sentenceOf(text)
+    if (/\bor\b/i.test(sentence) && !/\byes or no\b|\bor not\b/i.test(sentence)) return []
+    const parts = sentence.split(/:\s+/)
+    return YES_NO.test(parts[0]) || YES_NO.test(parts[parts.length - 1]) ? ['Yes', 'No'] : []
+}
+// a "??" line that is a question in words (a git status line "?? shots/x.png" is not)
+const isAsk = (a) => /^\s*\?\?/.test(a) && /\s/.test(plain(a))
 export const questionOf = (row) => {
-    if (row?.ask?.question) return { question: row.ask.question, picks: row.ask.picks?.length >= 2 ? row.ask.picks : ['Yes', 'No'] }
-    const q = (row?.asks || []).find((a) => /^\s*\?\?/.test(a))
-    return q ? { question: q, picks: /,\s*or wait\b/i.test(q) ? ['Go on now', 'Wait'] : ['Yes', 'No'] } : null
+    if (row?.ask?.question) return { question: row.ask.question, picks: row.ask.picks?.length >= 2 ? row.ask.picks : picksFor(row.ask.question) }
+    const q = (row?.asks || []).find(isAsk)
+    return q ? { question: q, picks: picksFor(q) } : null
 }
 const treeOf = (url) => {
     try { return new URL(url).hostname.match(/^([a-z0-9][a-z0-9-]*)\.diiii\.localhost$/)?.[1] || null } catch { return null }
@@ -80,6 +98,8 @@ function TopAsk({ item, done, busy, stale, watching, onPick, onWatch }) {
             <p className="orch2-ask-text">{plain(item.ask.question)}</p>
             {done ? <span className="orch2-sent" data-orch2-sent="" title={`typed into ${item.title}: “${done.line}”`}>typed into {item.title}: <b>{done.pick}</b></span> : stale && item.name ? (
                 <span className="monitor-meta" data-orch2-ask-stale="">the chat report is old: Watch it to see whether it still asks</span>
+            ) : item.name && !item.ask.picks.length ? (
+                <span className="monitor-meta" data-orch2-ask-words="">asked in words: Watch it and type your answer</span>
             ) : item.name ? (
                 <span className="orch-picks" role="group" aria-label={`Answer ${item.title}`}>
                     {item.ask.picks.map((p, i) => (
