@@ -851,7 +851,7 @@ export const WIKI_ARTICLES = [
                 'If a terminal window of yours also shows a chat, it keeps its size and the Monitor draws the chat at that size.',
                 'Only a chat named lead is the lead. With none, the tab says so and shows the chat that asks you; pick any other with Watch.',
                 'Chats of yours that run in a terminal window outside tmux are listed under In your terminal, from the chat report: you read them here and type to them in their own window.',
-                'At most 6 chats are watched at once; a new Watch makes room by ending the oldest, which says why and offers Open again.'
+                'At most 6 chats are watched at once; a new Watch ends the oldest one, which says why and offers Open again.'
             ] },
             'This works only in your own di, opened at its own address on the same computer: a di on the internet, another device or a page through a proxy cannot reach the chats, and the tab says so.'
         ],
