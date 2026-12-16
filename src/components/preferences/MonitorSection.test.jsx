@@ -10,7 +10,7 @@ vi.mock('../../services/apiClient.js', () => ({
 }))
 
 import { getMonitor, postMonitorAsk } from '../../services/apiClient.js'
-import MonitorSection, { feedsSubtitle, machinesSubtitle, formatBytes, nextBackoff, timeAgo } from './MonitorSection.jsx'
+import MonitorSection, { feedsSubtitle, hashFor, machinesSubtitle, formatBytes, nextBackoff, tabFromHash, timeAgo } from './MonitorSection.jsx'
 import { tierState, heroState } from './MonitorOverview.jsx'
 
 const snapshot = (over = {}) => ({
@@ -102,7 +102,11 @@ class FakeEventSource {
 }
 
 describe('MonitorSection', () => {
-    beforeEach(() => { getMonitor.mockReset(); try { window.localStorage.removeItem('di.monitor.layer') } catch { /* none */ } })
+    beforeEach(() => {
+        getMonitor.mockReset()
+        try { window.localStorage.removeItem('di.monitor.layer'); window.localStorage.removeItem('di.monitor.tab') } catch { /* none */ }
+        window.history.replaceState(null, '', '/') // the tab lives in the link now: each test starts on Board
+    })
     afterEach(() => { vi.useRealTimers() })
 
     it('shows its data under StrictMode (mount, unmount, mount again)', async () => {
@@ -201,7 +205,29 @@ describe('MonitorSection', () => {
         expect(window.location.hash).toBe('#monitor/machine/100.1.1.1')
         fireEvent.keyDown(window, { key: 'Escape' })
         expect(document.querySelector('.monitor-drawer')).toBeNull()
-        expect(window.location.hash).toBe('#monitor')
+        expect(window.location.hash).toBe('#monitor/tab/workspace') // the drawer closed: the link keeps the tab it is on
+    })
+
+    // 12-15 N9650 / 12-16 N9867: a link opens the Chats tab (di-open lands there), a picked tab is in the link and remembered
+    it('#monitor-full/tab/chats opens the Chats tab; a picked tab goes into the link and is the next visit\'s tab', async () => {
+        getMonitor.mockResolvedValue(contract())
+        window.history.replaceState(null, '', '/#monitor-full/tab/chats')
+        const first = render(<MonitorSection />)
+        await waitFor(() => expect(document.querySelector('[data-monitor-tab="chats"]').className).toContain('is-active'))
+        expect(window.location.hash).toBe('#monitor-full/tab/chats')
+        fireEvent.click(document.querySelector('[data-monitor-tab="models"]'))
+        expect(window.location.hash).toBe('#monitor-full/tab/models')
+        fireEvent.click(document.querySelector('[data-monitor-tab="board"]'))
+        expect(window.location.hash).toBe('#monitor-full') // Board is the plain link
+        fireEvent.click(document.querySelector('[data-monitor-tab="usage"]'))
+        first.unmount()
+        window.history.replaceState(null, '', '/#monitor')
+        render(<MonitorSection />)
+        await waitFor(() => expect(document.querySelector('[data-monitor-tab="usage"]').className).toContain('is-active'))
+        // a link to an unknown tab is no tab and no open item
+        expect(tabFromHash('#monitor/tab/nope')).toBeNull()
+        expect(tabFromHash('#monitor-full/tab/chats')).toBe('chats')
+        expect(hashFor(false, { kind: 'chat', id: 'c1' }, 'chats')).toBe('#monitor/chat/c1') // the open item's link wins
     })
 
     it('the filter reaches chats and counts what matches', async () => {
@@ -556,7 +582,11 @@ describe('MonitorSection', () => {
 })
 
 describe('MonitorSection overview, map, workspace and live', () => {
-    beforeEach(() => { getMonitor.mockReset(); postMonitorAsk.mockReset(); FakeEventSource.instances = [] })
+    beforeEach(() => {
+        getMonitor.mockReset(); postMonitorAsk.mockReset(); FakeEventSource.instances = []
+        try { window.localStorage.removeItem('di.monitor.tab') } catch { /* none */ }
+        window.history.replaceState(null, '', '/')
+    })
     afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); delete window.matchMedia })
 
     it('overview shows each tier and paints drift in the warning colour', async () => {

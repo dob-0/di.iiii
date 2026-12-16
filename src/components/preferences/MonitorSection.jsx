@@ -34,6 +34,7 @@ const TABS = [['board', 'Board', 1], ['chats', 'Chats', 2], ['models', 'Models',
 const FLASH_MS = 2500
 const FULL_KEY = 'di.monitor.full'
 const LAYER_KEY = 'di.monitor.layer'
+const TAB_KEY = 'di.monitor.tab'
 // the board's layer filter: everything, the studio's own work, or the personal side (info layers; the same names as shared/infoLayers.cjs)
 const LAYER_PICKS = [['all', 'All'], ['private', 'Private'], ['personal', 'Personal']]
 const SPARK_SAMPLES = 30
@@ -70,7 +71,20 @@ export const parseHash = (hash) => {
     try { return { kind: m[2], id: decodeURIComponent(m[3]) } } catch { return null }
 }
 export const buildHash = (full, selected) => `#monitor${full ? '-full' : ''}${selected ? `/${selected.kind}/${encodeURIComponent(String(selected.id))}` : ''}`
-const readSelected = () => { try { const got = parseHash(window.location.hash); return got ? { ...got, id: /^\d+$/.test(got.id) && got.kind === 'pr' ? Number(got.id) : got.id } : null } catch { return null } }
+// #monitor-full/tab/chats opens a tab (owner 12-15 N9650, 12-16 N9867: di-open lands on Chats); the open item's link wins over it
+export const tabFromHash = (hash) => { const got = parseHash(hash); return got?.kind === 'tab' && TABS.some(([id]) => id === got.id) ? got.id : null }
+const readSelected = () => { try { const got = parseHash(window.location.hash); return got && got.kind !== 'tab' ? { ...got, id: /^\d+$/.test(got.id) && got.kind === 'pr' ? Number(got.id) : got.id } : null } catch { return null } }
+// the tab: the link's, else the last one picked in this browser, else Board
+const readTab = () => {
+    try {
+        const fromLink = tabFromHash(window.location.hash)
+        if (fromLink) return fromLink
+        const got = window.localStorage.getItem(TAB_KEY)
+        return TABS.some(([id]) => id === got) ? got : 'board'
+    } catch { return 'board' }
+}
+// what the address carries: the open item, else the tab when it is not Board
+export const hashFor = (full, selected, tab) => buildHash(full, selected || (tab && tab !== 'board' ? { kind: 'tab', id: tab } : null))
 const typing = (el) => !!el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable)
 
 export { timeAgo, formatBytes }
@@ -202,7 +216,7 @@ export default function MonitorSection({ onStats }) {
     const [selected, setSelected] = useState(readSelected)
     // how old each panel's last read is (server ages + when the page heard them), for 'live · heard N s ago'
     const [ages, setAges] = useState({})
-    const [tab, setTab] = useState('board')
+    const [tab, setTab] = useState(readTab)
     const [streaming, setStreaming] = useState(false)
     // when the page last heard from the server (a snapshot or a heartbeat), not when the data was built
     const [heardAt, setHeardAt] = useState(null)
@@ -367,16 +381,24 @@ export default function MonitorSection({ onStats }) {
     const pickNode = useCallback((n) => setSelected({ kind: 'node', id: n.id }), [])
 
     const selectedRef = useRef(selected)
+    const tabRef = useRef(tab)
     useEffect(() => {
         selectedRef.current = selected
+        tabRef.current = tab
         try {
-            const want = buildHash(String(window.location.hash || '').startsWith('#monitor-full'), selected)
+            const want = hashFor(String(window.location.hash || '').startsWith('#monitor-full'), selected, tab)
             if (window.location.hash !== want) window.history.replaceState(null, '', want)
         } catch { /* no history here */ }
-    }, [selected])
-    // back / a pasted link changes the hash: the drawer follows it
+        try { window.localStorage.setItem(TAB_KEY, tab) } catch { /* storage blocked: the tab lasts this visit */ }
+    }, [selected, tab])
+    // back / a pasted link changes the hash: the drawer and the tab follow it
     useEffect(() => {
-        const onHash = () => { if (String(window.location.hash || '').startsWith('#monitor')) setSelected(readSelected()) }
+        const onHash = () => {
+            if (!String(window.location.hash || '').startsWith('#monitor')) return
+            setSelected(readSelected())
+            const t = tabFromHash(window.location.hash)
+            if (t) setTab(t)
+        }
         window.addEventListener('hashchange', onHash)
         return () => window.removeEventListener('hashchange', onHash)
     }, [])
@@ -389,7 +411,7 @@ export default function MonitorSection({ onStats }) {
     const setFullScreen = useCallback((on) => {
         setFull(on)
         try { window.localStorage.setItem(FULL_KEY, on ? '1' : '0') } catch { /* storage blocked: the choice lasts this visit */ }
-        try { window.history.replaceState(null, '', buildHash(on, selectedRef.current)) } catch { /* no history here */ }
+        try { window.history.replaceState(null, '', hashFor(on, selectedRef.current, tabRef.current)) } catch { /* no history here */ }
     }, [])
 
     // keys: ignored while typing in a field (Esc still works: it closes things)
