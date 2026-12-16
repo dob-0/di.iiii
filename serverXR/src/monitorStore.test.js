@@ -704,7 +704,7 @@ describe('monitor brain panel (owner N9896, N9899)', () => {
     // an unknown state is bad (never a quiet green), an unknown group a part, control characters gone, text clipped
     expect(brain.rows[2]).toMatchObject({ group: 'part', state: 'bad' })
     expect(brain.rows[2].text).toHaveLength(200)
-    expect(brain.rows[2].text).not.toMatch(/\u0007/)
+    expect(brain.rows[2].text.includes(String.fromCharCode(7))).toBe(false)
   })
 
   it('the main server did not answer: the panel greys with its words', async () => {

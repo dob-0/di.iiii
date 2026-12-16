@@ -50,7 +50,8 @@ function sanitizeBrain(parsed) {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('the brain answer was not in the expected shape')
   if (parsed.ok === false) throw new Error(String(parsed.error || 'the main server did not answer').slice(0, 160))
   if (!Array.isArray(parsed.rows)) throw new Error('the brain answer had no rows')
-  const text = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').slice(0, n) : '')
+  // control characters become spaces (by code, not a regex range: the lint forbids control characters in a pattern)
+  const text = (v, n) => (typeof v === 'string' ? Array.from(v, (c) => (c.charCodeAt(0) < 32 ? ' ' : c)).join('').slice(0, n) : '')
   const rows = parsed.rows.slice(0, 24).map((r) => (r && typeof r === 'object' ? {
     id: text(r.id, 60), group: BRAIN_GROUPS.has(r.group) ? r.group : 'part', name: text(r.name, 60),
     state: BRAIN_STATES.has(r.state) ? r.state : 'bad', text: text(r.text, 200),
