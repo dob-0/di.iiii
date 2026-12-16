@@ -3,6 +3,13 @@
 **Check here before investigating any bug.** If a symptom matches a row, use the recorded fix instead of re-investigating.
 When you solve something that took >5 min to find, add a row here and update `CURRENT.md`'s Last commit line.
 
+## Chats tab offered Yes / No for a question asked in words (2026-12-16, seen on his installed di)
+
+Symptom: right after the install, his Chats tab showed Yes / No under "Which part of a card feels most wrong to you: the colours, the frame, the small kind label, or where things sit inside it?"; a tap would have typed "Yes — to your question: Which part …".
+Cause: `questionOf` gave every "??" line Yes / No unless it said "or wait".
+Fix: Yes / No only when the question (or the part after its last colon) starts like a yes-no question (shall, should, do, is, can, will, go…); any other question shows "asked in words: Watch it and type your answer" and no taps. Picks the report names still win.
+Regression test: `src/components/preferences/MonitorOrchestra.test.jsx` "answers in the words the chat reads" (the open question and the lead-in cases).
+
 ## Monitor feed said "agent '…' ended" of a chat alive and idle; a background chat's question had no place to answer (2026-12-16, N9867, N9869)
 
 Symptom: his Monitor's "What changed" column said "agent 'N9835 raw cards readable' ended 48m ago" while that chat ran (its session file's pid alive, tmux session up, status idle). The same chat's open "??" question showed only in a small card in the Chats tab's background column, "its question goes through the lead", and no lead relayed it: "so its waiting but where".

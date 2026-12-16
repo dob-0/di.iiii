@@ -28,8 +28,15 @@ export const answerLine = (pick, question) => `${pick} — to your question: ${p
 export const questionOf = (row) => {
     if (row?.ask?.question) return { question: row.ask.question, picks: row.ask.picks?.length >= 2 ? row.ask.picks : ['Yes', 'No'] }
     const q = (row?.asks || []).find((a) => /^\s*\?\?/.test(a))
-    return q ? { question: q, picks: /,\s*or wait\b/i.test(q) ? ['Go on now', 'Wait'] : ['Yes', 'No'] } : null
+    if (!q) return null
+    if (/,\s*or wait\b/i.test(q)) return { question: q, picks: ['Go on now', 'Wait'] }
+    // Yes / No only for a yes-no question (12-16, seen on his di: "Which part of a card feels most wrong to you: …?" got Yes / No);
+    // any other question is answered in words: Watch the chat and type
+    return { question: q, picks: isYesNo(plain(q)) ? ['Yes', 'No'] : [] }
 }
+// a lead-in before a colon counts as context: "A new week started: shall I go on?" is a yes-no question
+const isYesNo = (q) => YES_NO.test(q) || YES_NO.test(q.split(/:\s+/).pop())
+const YES_NO = /^(?:go|ok|okay|ready|shall|should|do|does|did|is|are|was|were|can|could|will|would|may|might|must|have|has|had|am)\b/i
 const treeOf = (url) => {
     try { return new URL(url).hostname.match(/^([a-z0-9][a-z0-9-]*)\.diiii\.localhost$/)?.[1] || null } catch { return null }
 }
@@ -80,6 +87,8 @@ function TopAsk({ item, done, busy, stale, watching, onPick, onWatch }) {
             <p className="orch2-ask-text">{plain(item.ask.question)}</p>
             {done ? <span className="orch2-sent" data-orch2-sent="" title={`typed into ${item.title}: “${done.line}”`}>typed into {item.title}: <b>{done.pick}</b></span> : stale && item.name ? (
                 <span className="monitor-meta" data-orch2-ask-stale="">the chat report is old: Watch it to see whether it still asks</span>
+            ) : item.name && !item.ask.picks.length ? (
+                <span className="monitor-meta" data-orch2-ask-words="">asked in words: Watch it and type your answer</span>
             ) : item.name ? (
                 <span className="orch-picks" role="group" aria-label={`Answer ${item.title}`}>
                     {item.ask.picks.map((p, i) => (

@@ -38,6 +38,11 @@ describe('MonitorOrchestra parts', () => {
         expect(questionOf({ asks: ['!! plug it', '?? Go on now, or wait?'] })).toEqual({ question: '?? Go on now, or wait?', picks: ['Go on now', 'Wait'] })
         expect(questionOf({ ask: { question: '?? A?', picks: [] } }).picks).toEqual(['Yes', 'No'])
         expect(questionOf({ says: 'x' })).toBeNull()
+        // 12-16, seen on his di: an open question gets no Yes / No
+        expect(questionOf({ asks: ['?? Which part of a card feels most wrong to you: the colours, the frame?'] }).picks).toEqual([])
+        expect(questionOf({ asks: ['?? Should the memory chat start steps 5 to 8 now?'] }).picks).toEqual(['Yes', 'No'])
+        expect(questionOf({ asks: ['?? ASK Do you want it?'] }).picks).toEqual(['Yes', 'No'])
+        expect(questionOf({ asks: ['?? A new week started: shall I go on with this job in the new week?'] }).picks).toEqual(['Yes', 'No'])
     })
 })
 
