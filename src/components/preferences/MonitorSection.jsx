@@ -15,6 +15,7 @@ import MonitorPrs from './MonitorPrs.jsx'
 import MonitorTasks, { TaskActions } from './MonitorTasks.jsx'
 import MonitorOrchestra from './MonitorOrchestra.jsx'
 import MonitorModels from './MonitorModels.jsx'
+import MonitorUsage from './MonitorUsage.jsx'
 import MonitorDetail from './MonitorDetail.jsx'
 import PanelLive from './MonitorLive.jsx'
 import { rowMatches, searchCounts } from './monitorDetail.js'
@@ -29,7 +30,7 @@ import { panelLayer, machineRowLayer } from '../../utils/infoLayers.js'
 
 const POLL_MS = 5000
 // [id, label, key]: Models sits beside Chats (the sketch he said yes to, N9350) but takes the free key 9, so 1-8 keep their tabs
-const TABS = [['board', 'Board', 1], ['chats', 'Chats', 2], ['models', 'Models', 9], ['map', 'Map', 3], ['workspace', 'Work', 4], ['parts', 'Parts', 5], ['versions', 'Versions', 6], ['tasks', 'Tasks', 7], ['shared', 'Shared', 8]]
+const TABS = [['board', 'Board', 1], ['chats', 'Chats', 2], ['models', 'Models', 9], ['usage', 'Usage', 0], ['map', 'Map', 3], ['workspace', 'Work', 4], ['parts', 'Parts', 5], ['versions', 'Versions', 6], ['tasks', 'Tasks', 7], ['shared', 'Shared', 8]]
 const FLASH_MS = 2500
 const FULL_KEY = 'di.monitor.full'
 const LAYER_KEY = 'di.monitor.layer'
@@ -37,7 +38,7 @@ const LAYER_KEY = 'di.monitor.layer'
 const LAYER_PICKS = [['all', 'All'], ['private', 'Private'], ['personal', 'Personal']]
 const SPARK_SAMPLES = 30
 const TAB_KEYS = Object.fromEntries(TABS.map(([id, , key]) => [String(key), id]))
-const KEYS_HELP = [['1  2  3  4  5  6', 'Board, Chats, Map, Work, Parts, Versions'], ['7  8  9', 'Tasks, Shared, Models'], ['/', 'Filter everything'], ['f', 'Full screen on or off'], ['Esc', 'Close the inspector, then leave full screen'], ['?', 'This card']]
+const KEYS_HELP = [['1  2  3  4  5  6', 'Board, Chats, Map, Work, Parts, Versions'], ['7  8  9  0', 'Tasks, Shared, Models, Usage'], ['/', 'Filter everything'], ['f', 'Full screen on or off'], ['Esc', 'Close the inspector, then leave full screen'], ['?', 'This card']]
 
 // remembered per browser; storage can be blocked, so every touch is guarded
 const readFull = () => {
@@ -611,6 +612,11 @@ export default function MonitorSection({ onStats }) {
                     {tab === 'chats' ? (
                         <ModuleSection title="Chats" subtitle="The lead chat live — read it and type to it here; the background chats beside it">
                             <MonitorOrchestra chatsPanel={snap?.chats} />
+                        </ModuleSection>
+                    ) : null}
+                    {tab === 'usage' ? (
+                        <ModuleSection title="Usage" subtitle="How the AI week goes: every login, chat and helper, keys, Colab and credits — where it is now and where it is going">
+                            <MonitorUsage />
                         </ModuleSection>
                     ) : null}
                     {tab === 'models' ? (

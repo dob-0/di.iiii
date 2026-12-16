@@ -875,6 +875,25 @@ export const WIKI_ARTICLES = [
         updated: '2026-12-14'
     },
     {
+        id: 'monitor-usage',
+        category: 'Spaces & access',
+        title: 'How your AI week goes, from the Monitor',
+        summary: 'The Monitor’s Usage tab shows where each plan login stands in its week and where it is going: a week line with the safe pace and a forecast, day by day, weeks compared, a warning when a week runs over pace, every chat and helper on every machine, and your keys, Colab and credits.',
+        body: [
+            'The Usage tab of the Monitor (key 0) sits beside Models. It works in your own di on your own computer, at http://diiii.localhost/: chat titles and logins are yours alone, and the keys stay on your main server. It reads again every minute.',
+            { list: [
+                'The strip at the top, one block per plan login: how much of the week is used, On pace or Over pace, the safe pace now, the 5-hour window and when the week resets. A login with no reading this week says so, and why when its sign-in check fails.',
+                'The week line: this week against the safe pace (even use until the reset), the weeks before it faint, and a dotted forecast at today’s speed. Pick the login and the week above it. Under it: used, safe pace, where it lands at today’s speed and if it goes like last week.',
+                'Over pace lists the weeks that went more than 5 points above the safe line, from when. The status line under each chat says “over pace” beside its week meter by the same rule.',
+                'Day by day: 14 days by hour, darker = more AI work, and a bar for the whole day. Weeks compared: each week’s shape, how much it used, and “reset moved” when a reset came early.',
+                'Chats and helpers: every chat of the chosen week on every machine, with its login, machine, helpers, its share of the week, the share its helpers used, its model and when it was last active.'
+            ] },
+            'Share means tokens weighted by list price (Opus 5× Sonnet, output 5×, cache reads 0.1×): an estimate of what a chat cost the plan, since the plan’s own weights are not published. Each machine sends its numbers to the main server every 30 minutes; no message text leaves a machine.'
+        ],
+        tags: ['monitor', 'usage', 'limits', 'week', 'pace', 'forecast', 'chats', 'helpers', 'credits', 'logins'],
+        updated: '2026-12-16'
+    },
+    {
         id: 'approve-tap',
         category: 'Spaces & access',
         title: 'Say yes to what your agents ask',
