@@ -92,7 +92,7 @@
 /* the terminal: black, mono, newest line at the bottom like the CLI */
 .orch2-term {
     display: flex; flex-direction: column; justify-content: flex-end; gap: var(--di-space-1);
-    height: clamp(9rem, calc(100vh - 30rem), 40rem); overflow-y: auto; padding: var(--di-space-3);
+    height: clamp(9rem, calc(100vh - 30rem - var(--orch-asks, 0) * 4.5rem), 40rem); overflow-y: auto; padding: var(--di-space-3);
     background: #000; border: 1px solid var(--pref-border);
     font-family: var(--di-mono); font-size: var(--di-text-3); line-height: 1.45; color: var(--di-text);
 }
@@ -152,3 +152,15 @@
 .orch2-pane .orch-frame { width: 100%; min-height: 28rem; }
 /* 12-14 (B10): a chat's last line shows whole on its card (at most 240 letters come from the report), never cut */
 .orch2 .orch2-bg .monitor-chat-says { display: block; -webkit-line-clamp: unset; overflow: visible; overflow-wrap: anywhere; }
+
+/* every chat's open question on top of the tab (owner 12-16 N9867/N9869): one row each inside the hero, who asks, the
+   question, its taps, Watch; the chat's screen under them gives up the rows' height so the typing box stays on screen */
+.orch2-hero { align-items: start; }
+.orch2-top-asks { flex: 1 1 100%; display: grid; gap: var(--di-space-1); margin: 0; padding: 0; list-style: none; min-width: 0; }
+.orch2-top-ask { background: var(--di-surface); }
+.orch2-ask-from { display: grid; flex: 0 1 13rem; min-width: 0; overflow-wrap: anywhere; }
+.orch2-ask-from strong { font-size: var(--di-text-3); }
+.orch2-top-ask .orch2-ask-text { font-size: var(--di-text-4); }
+/* Watch and Watching take one width, so the Yes / No of every row line up */
+.orch2-top-ask [data-orch2-ask-watch] { min-width: 8.5rem; }
+@media (max-width: 700px) { .orch2-ask-from { flex-basis: 100%; } .orch2-top-ask .orch-picks { flex: 1 1 auto; } }

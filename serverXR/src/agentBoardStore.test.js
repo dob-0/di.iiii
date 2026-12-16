@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm, utimes, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
@@ -122,6 +122,22 @@ describe('agentBoardStore', () => {
 
     // the dead pid's record is a stale file, not a live session
     expect(board.live.map((entry) => entry.sessionId)).toEqual([SESSION_ID])
+  })
+
+  it('keeps a live chat on the board when 60 newer transcripts push it out of the recent window (12-16 N9867: false "ended")', async () => {
+    const home = await makeClaudeHome()
+    const projectDir = path.join(home, 'projects', '-home-user')
+    const old = new Date(Date.now() - 3600_000)
+    await utimes(path.join(projectDir, `${SESSION_ID}.jsonl`), old, old)
+    for (let i = 0; i < 61; i += 1) {
+      const id = `0000${String(i).padStart(4, '0')}-0000-4ec5-b75d-043cd693e835`
+      await writeFile(path.join(projectDir, `${id}.jsonl`), `${JSON.stringify({ type: 'user', uuid: `u${i}`, message: { role: 'user', content: 'one-shot' } })}\n`)
+    }
+    const board = await createAgentBoardStore({ claudeHome: home }).getBoard()
+    expect(board.totalSessions).toBe(62)
+    const kept = board.sessions.find((s) => s.sessionId === SESSION_ID)
+    expect(kept?.live).toEqual({ pid: process.pid, kind: 'interactive', status: 'busy' })
+    expect(board.sessions).toHaveLength(61) // the 60 newest + the live one; the oldest one-shot run stays out
   })
 
   it('reads detail: deduped tail, subagent tree, job state', async () => {

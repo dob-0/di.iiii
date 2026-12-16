@@ -3,6 +3,13 @@
 **Check here before investigating any bug.** If a symptom matches a row, use the recorded fix instead of re-investigating.
 When you solve something that took >5 min to find, add a row here and update `CURRENT.md`'s Last commit line.
 
+## Monitor feed said "agent '…' ended" of a chat alive and idle; a background chat's question had no place to answer (2026-12-16, N9867, N9869)
+
+Symptom: his Monitor's "What changed" column said "agent 'N9835 raw cards readable' ended 48m ago" while that chat ran (its session file's pid alive, tmux session up, status idle). The same chat's open "??" question showed only in a small card in the Chats tab's background column, "its question goes through the lead", and no lead relayed it: "so its waiting but where".
+Cause: (1) `serverXR/src/agentBoardStore.js` `getBoard` indexed only the 60 newest transcripts (`MAX_SESSIONS`), and the live overlay was applied only to those; one-shot `claude -p` runs on the owner's desktop write about 250 transcripts an hour (measured 12-16: 250 between 19:50 and 20:41), so an idle chat fell out of the window within minutes, left `panels.agents`, and `monitorFeed.diffSnapshots` read the gap as its end. (2) The Chats tab offered answer taps only for the lead's own question.
+Fix: `getBoard` keeps every live session (its id from `sessions/<pid>.json`, pid alive) on the board, however old its transcript. The Chats tab lists every chat's open question at the top (lead first, then background chats, then chats in a terminal window, which have no taps), each with its answer taps typed into THAT chat and Watch; the hero says "N chats ask you".
+Regression tests: `serverXR/src/agentBoardStore.test.js` "keeps a live chat on the board when 60 newer transcripts…" (fails on the old code); `src/components/preferences/MonitorOrchestra.test.jsx` "every chat's question at the top (12-16)".
+
 ## Monitor Chats tab: chats named "dishow-mark-…", a false lead, "watch could not open", no report on six chats (2026-12-14, N9502, N9507)
 
 Symptom: on his di (Monitor, Chats tab) 6 of 12 background chats were named `dishow-mark-<pid>-<n>`, showed "no report yet" and "idle time unknown"; no chat was named lead, yet the tab said "The lead waits for your word" and took one of the renamed chats as the lead; Watch gave a black screen or "Closed: the watch could not open"; the alert strip cut chat asks with "…".

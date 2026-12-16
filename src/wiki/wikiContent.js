@@ -837,13 +837,14 @@ export const WIKI_ARTICLES = [
         id: 'monitor-chats',
         category: 'Spaces & access',
         title: 'Steer your agent chats from the Monitor',
-        summary: 'The Monitor’s Chats tab shows the lead chat’s own screen live: read it, type to it, answer its question with a tap, and watch the chats that run in the background.',
+        summary: 'The Monitor’s Chats tab puts every chat’s question at the top with a tap to answer it, and shows the lead chat’s own screen live: read it, type to it, and watch the chats that run in the background.',
         body: [
-            'Agent chats started with di-chat run in the background, with no window. The Chats tab of the Monitor (key 2) shows them on the computer they run on, in your own di at http://diiii.localhost/.',
+            'Agent chats started with di-chat run in the background, with no window. The Chats tab of the Monitor (key 2) shows them on the computer they run on, in your own di at http://diiii.localhost/. The link http://diiii.localhost/admin#monitor-full/tab/chats opens it straight away, and the Monitor opens again on the tab you picked last.',
             { list: [
                 'The lead chat’s screen is the chat itself, live. Click into it and type: every key goes to the chat, Esc and the arrows too, so its menus work.',
                 'The box under it sends one line and Enter, the way you would type it.',
-                'When the lead asks you something, its question shows with one button per answer. A tap types your answer and the question into the lead, word for word.',
+                'Every chat that asks you something, the lead or one in the background, is a row at the top of the tab: who asks, the question, one button per answer and Watch. A tap types your answer and the question into THAT chat, word for word; the top line counts the questions still open.',
+                'A chat in a terminal window of yours that asks is listed there too; you answer it in its own window.',
                 'Watch shows a background chat in the same place; what you type then goes to that chat. Back to the lead returns.',
                 'Close chat (on a chat that is not working) asks once more, then closes it the way it closes itself, with /exit. A busy chat is not stopped.',
                 'Pages the chats want you to see are listed with Show (Reload, Own window, Close). A page whose dev stack is stopped says so and offers Start it, never an empty frame.',
@@ -856,7 +857,7 @@ export const WIKI_ARTICLES = [
             'This works only in your own di, opened at its own address on the same computer: a di on the internet, another device or a page through a proxy cannot reach the chats, and the tab says so.'
         ],
         tags: ['monitor', 'chats', 'agents', 'lead chat', 'di-chat', 'terminal', 'orchestra', 'background'],
-        updated: '2026-12-14'
+        updated: '2026-12-16'
     },
     {
         id: 'monitor-models',

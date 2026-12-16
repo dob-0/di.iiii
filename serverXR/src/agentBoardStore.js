@@ -201,7 +201,12 @@ function createAgentBoardStore({ claudeHome = path.join(os.homedir(), '.claude')
 
     const files = await listTranscriptFiles()
     files.sort((a, b) => b.stat.mtime - a.stat.mtime)
-    const recent = files.slice(0, MAX_SESSIONS)
+    const live = await readLiveSessions()
+    // A live chat is always on the board, however old its transcript (owner 12-16 N9867: the feed said "agent … ended 48m ago"
+    // of a chat alive and idle). The board keeps the newest MAX_SESSIONS transcripts, and one-shot runs write ~250 an hour here,
+    // so an idle chat fell out of that window within minutes and the Monitor's feed read the gap as its end.
+    const liveIds = new Set(live.map((entry) => entry.sessionId))
+    const recent = files.filter((file, i) => i < MAX_SESSIONS || liveIds.has(file.fileName.slice(0, -'.jsonl'.length)))
     const sessions = []
     for (const file of recent) {
       try {
@@ -211,7 +216,6 @@ function createAgentBoardStore({ claudeHome = path.join(os.homedir(), '.claude')
       }
     }
 
-    const live = await readLiveSessions()
     const liveById = new Map(live.map((entry) => [entry.sessionId, entry]))
     for (const session of sessions) {
       const liveEntry = liveById.get(session.sessionId)

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import MonitorOrchestra, { answerLine, leadOf, questionOf, rowFor, terminalRows } from './MonitorOrchestra.jsx'
+import MonitorOrchestra, { answerLine, asksOf, asksWords, leadOf, questionOf, rowFor, terminalRows } from './MonitorOrchestra.jsx'
 
 // the live screen needs a real browser (xterm.js); here it is a stand-in that names the chat it shows
 vi.mock('./MonitorChatTerm.jsx', () => ({ default: ({ name }) => <div data-fake-term={name} /> }))
@@ -47,7 +47,7 @@ describe('MonitorOrchestra', () => {
 
     it('shows the lead live, its question as taps, and the others in the background', async () => {
         render(<MonitorOrchestra chatsPanel={PANEL} />)
-        await screen.findByText('The lead asks you 1 thing')
+        await screen.findByText('1 chat asks you')
         expect(document.querySelector('[data-fake-term="lead"]')).not.toBeNull()
         expect(document.querySelectorAll('[data-orch2-bg]').length).toBe(2)
         // a working chat has no Close; an idle one does
@@ -58,7 +58,7 @@ describe('MonitorOrchestra', () => {
     it('a tap types the answer into the lead, and says so', async () => {
         render(<MonitorOrchestra chatsPanel={PANEL} />)
         fireEvent.click(await screen.findByRole('button', { name: 'Yes' }))
-        await screen.findByText(/typed into the lead/)
+        await waitFor(() => expect(document.querySelector('[data-orch2-sent]')?.textContent).toBe('typed into Lead chat: Yes'))
         expect(calls.find((c) => c.url === '/api/monitor/term/lead/type').body).toEqual({ text: 'Yes — to your question: Merge it now?' })
     })
 
@@ -134,7 +134,8 @@ describe('MonitorOrchestra with no lead (12-14)', () => {
     it('says no lead runs, shows the chat that asks, its report, and the terminal chats as such', async () => {
         mockDoor({ term: { status: 200, body: { ok: true, host: 'host-a', chats: NO_LEAD } } })
         render(<MonitorOrchestra chatsPanel={NO_LEAD_PANEL} />)
-        await screen.findByText('No lead chat runs in the background')
+        await screen.findByText('1 chat asks you') // the open question leads the hero, lead or not
+        expect(document.querySelector('[data-orch-hero]').textContent).toContain('a chat named “lead” would be steered from here')
         expect(screen.queryByText('The lead waits for your word')).toBeNull()
         expect(document.querySelector('[data-fake-term="ps5-pad"]')).not.toBeNull() // the one that asks you
         expect(document.querySelector('[data-orch2-back]')).toBeNull() // no lead to go back to
@@ -163,5 +164,90 @@ describe('MonitorOrchestra with no lead (12-14)', () => {
         await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
         expect(document.querySelector('[data-fake-term="ps5-pad"]')).not.toBeNull()
         expect(screen.getByLabelText('Type to PS5 pad').value).toBe('half a line')
+    })
+})
+
+// 12-16 (N9867 "so its waiting but where", N9869): a background chat's question sat in a small card "through the lead",
+// and no lead relayed it. Every chat's open question is a row at the top, answered with a tap typed into THAT chat.
+describe('every chat\'s question at the top (12-16)', () => {
+    beforeEach(() => { try { window.sessionStorage.clear() } catch { /* none */ } })
+    afterEach(() => { vi.restoreAllMocks() })
+    const ASKING = { rows: [
+        { id: 's1', title: 'Lead chat', group: 'idle', idleMinutes: 1 },
+        { id: 's2', title: 'Job A', group: 'idle', asks: ['?? Shall I go on and make the sketch now?'], idleMinutes: 48 },
+        { id: 's3', title: 'Job B', group: 'ask', ask: { question: '?? Merge B?', picks: ['Yes', 'No'] } },
+        { id: 'own1', title: 'My terminal chat', group: 'ask', asks: ['?? Start the build now?'], host: 'host-a' }
+    ] }
+
+    it('lists the lead first, then each background chat, then terminal chats (no door: no taps)', () => {
+        const own = terminalRows(ASKING.rows, CHATS, 'host-a')
+        const asks = asksOf({ chats: CHATS, rows: ASKING.rows, own, lead: leadOf(CHATS) })
+        expect(asks.map((a) => [a.name, a.title])).toEqual([['job-a', 'Job A'], ['job-b', 'Job B'], [null, 'My terminal chat']])
+        expect(asksWords(1)).toBe('1 chat asks you')
+        expect(asksWords(3)).toBe('3 chats ask you')
+    })
+
+    it('a background chat\'s Yes is typed into that chat, the hero counts what is still open, Watch shows it', async () => {
+        mockDoor({ term: { status: 200, body: { ok: true, host: 'host-a', chats: CHATS } } })
+        render(<MonitorOrchestra chatsPanel={ASKING} />)
+        await screen.findByText('3 chats ask you')
+        const rows = document.querySelectorAll('[data-orch2-top-ask]')
+        expect([...rows].map((r) => r.getAttribute('data-orch2-top-ask'))).toEqual(['job-a', 'job-b', 'own'])
+        expect(rows[2].querySelector('[data-orch-pick]')).toBeNull()
+        expect(rows[2].textContent).toContain('answer it in its own terminal window')
+        // the card beside no longer says "through the lead"
+        expect(document.querySelector('[data-orch2-bg="job-a"]').textContent).toContain('answer at the top')
+        fireEvent.click(rows[0].querySelector('[data-orch-pick="Yes"]'))
+        await screen.findByText('2 chats ask you')
+        expect(calls.find((c) => c.url === '/api/monitor/term/job-a/type').body).toEqual({ text: 'Yes — to your question: Shall I go on and make the sketch now?' })
+        expect(calls.some((c) => c.url === '/api/monitor/term/lead/type')).toBe(false)
+        const sentNote = document.querySelector('[data-orch2-top-ask="job-a"] [data-orch2-sent]')
+        expect(sentNote.textContent).toBe('typed into Job A: Yes') // short: the whole typed line is its title
+        expect(sentNote.getAttribute('title')).toBe('typed into Job A: “Yes — to your question: Shall I go on and make the sketch now?”')
+        fireEvent.click(document.querySelector('[data-orch2-ask-watch="job-b"]'))
+        expect(document.querySelector('[data-fake-term="job-b"]')).not.toBeNull()
+        expect(document.querySelector('[data-orch2-ask-watch="job-b"]').textContent).toBe('Watching')
+    })
+
+    it('with no question open the hero says the lead waits, and no row shows', async () => {
+        mockDoor()
+        render(<MonitorOrchestra chatsPanel={{ rows: [{ id: 's1', title: 'Lead chat', group: 'idle' }] }} />)
+        await screen.findByText('The lead waits for your word')
+        expect(document.querySelector('[data-orch2-top-asks]')).toBeNull()
+    })
+
+    // review 12-16: an answer is remembered only while its question is in the report; kept across leaving the tab
+    it('the same words asked again later get their taps back; leaving and coming back never offers a second tap', async () => {
+        mockDoor({ term: { status: 200, body: { ok: true, host: 'host-a', chats: CHATS } } })
+        const one = { rows: [{ id: 's1', title: 'Lead chat', group: 'idle' }, { id: 's2', title: 'Job A', group: 'idle', asks: ['?? Go on now?'] }] }
+        const first = render(<MonitorOrchestra chatsPanel={one} />)
+        await screen.findByText('1 chat asks you')
+        fireEvent.click(document.querySelector('[data-orch2-top-ask="job-a"] [data-orch-pick="Yes"]'))
+        await waitFor(() => expect(document.querySelector('[data-orch2-top-ask="job-a"] [data-orch2-sent]')).not.toBeNull())
+        first.unmount()
+        // back on the tab before the next report: still answered, no taps
+        const again = render(<MonitorOrchestra chatsPanel={one} />)
+        await waitFor(() => expect(document.querySelector('[data-orch2-top-ask="job-a"] [data-orch2-sent]')).not.toBeNull())
+        expect(document.querySelector('[data-orch2-top-ask="job-a"] [data-orch-pick]')).toBeNull()
+        // the report drops the answered question, later the chat asks the same words again: taps again, counted again
+        again.rerender(<MonitorOrchestra chatsPanel={{ rows: [one.rows[0], { ...one.rows[1], asks: [] }] }} />)
+        await waitFor(() => expect(document.querySelector('[data-orch2-top-ask]')).toBeNull())
+        again.rerender(<MonitorOrchestra chatsPanel={one} />)
+        await waitFor(() => expect(document.querySelector('[data-orch2-top-ask="job-a"] [data-orch-pick="Yes"]')).not.toBeNull())
+        expect(screen.getByText('1 chat asks you')).toBeTruthy()
+    })
+
+    it('an old chat report gives no taps, only the way to look', async () => {
+        mockDoor({ term: { status: 200, body: { ok: true, host: 'host-a', chats: CHATS } } })
+        render(<MonitorOrchestra chatsPanel={{ state: 'stale', rows: [{ id: 's2', title: 'Job A', group: 'ask', asks: ['?? Go on now?'] }] }} />)
+        await waitFor(() => expect(document.querySelector('[data-orch2-ask-stale]')).not.toBeNull())
+        expect(document.querySelector('[data-orch2-top-ask="job-a"] [data-orch-pick]')).toBeNull()
+        expect(document.querySelector('[data-orch2-ask-watch="job-a"]')).not.toBeNull()
+    })
+
+    it('a title matches only a chat of this computer', () => {
+        const rows = [{ id: 'x', title: 'Same', host: 'host-b', asks: ['?? Other machine?'] }]
+        expect(rowFor(rows, { title: 'Same' }, 'host-a')).toBeNull()
+        expect(rowFor(rows, { title: 'Same' }, 'host-b').id).toBe('x')
     })
 })
