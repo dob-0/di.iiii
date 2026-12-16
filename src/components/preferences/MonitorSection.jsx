@@ -534,9 +534,12 @@ export default function MonitorSection({ onStats }) {
     }, [panels, failed])
     const pickedTiles = countTiles.filter((t) => inPick(t.panel === 'prs' ? 'pullRequests' : t.panel))
 
-    // a strip item opens what it is about: a chat, a tier
+    // a strip item opens what it is about: a chat that asks (on this machine) opens the Chats tab, where its question has its taps
+    // (12-16 N9867 "so its waiting but where"); a chat of another machine opens its drawer; a tier its drawer
     const openIssue = (issue) => {
-        if (issue.chat) { const row = (snap?.chats?.rows || []).find((c) => c.id === issue.chat); setSelected({ kind: 'chat', id: issue.chat, row }) } else if (issue.tier) {
+        const chatRow = issue.chat ? (snap?.chats?.rows || []).find((c) => c.id === issue.chat) : null
+        const here = (h) => !h || !snap?.host || String(h).split('.')[0] === String(snap.host).split('.')[0]
+        if (issue.chat && chatRow && here(chatRow.host)) { setSelected(null); setTab('chats') } else if (issue.chat) { setSelected({ kind: 'chat', id: issue.chat, row: chatRow }) } else if (issue.tier) {
             const row = (snap?.tiers?.rows || []).find((t) => t.id === issue.tier)
             setSelected({ kind: 'tier', id: issue.tier, row })
         } else if (issue.key === 'chats-more' || issue.key === 'chats-stale') { setTab('workspace') }

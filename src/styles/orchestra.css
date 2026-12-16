@@ -161,4 +161,6 @@
 .orch2-ask-from { display: grid; flex: 0 1 13rem; min-width: 0; overflow-wrap: anywhere; }
 .orch2-ask-from strong { font-size: var(--di-text-3); }
 .orch2-top-ask .orch2-ask-text { font-size: var(--di-text-4); }
+/* Watch and Watching take one width, so the Yes / No of every row line up */
+.orch2-top-ask [data-orch2-ask-watch] { min-width: 8.5rem; }
 @media (max-width: 700px) { .orch2-ask-from { flex-basis: 100%; } .orch2-top-ask .orch-picks { flex: 1 1 auto; } }

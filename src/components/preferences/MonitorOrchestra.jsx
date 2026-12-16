@@ -19,6 +19,8 @@ import '../../styles/orchestra.css'
 const GROUP_TONE = { ask: 'warning', working: 'success', idle: 'muted', done: 'accent' }
 const GROUP_LABEL = { ask: 'asks you', working: 'working', idle: 'idle', done: 'finished' }
 const LEAD_NAME = 'lead'
+const SENT_KEY = 'di.monitor.chats.sent'
+const readSent = () => { try { const got = JSON.parse(window.sessionStorage.getItem(SENT_KEY) || '{}'); return got && typeof got === 'object' && !Array.isArray(got) ? got : {} } catch { return {} } }
 const POLL_MS = 4000
 export const plain = (t) => String(t || '').replace(/^\s*(?:!!|\?\?|\+\+|\.\.|->|==|--)\s*(?:[A-Z]{3,6}\s)?/, '').trim()
 export const answerLine = (pick, question) => `${pick} — to your question: ${plain(question)}`
@@ -54,10 +56,10 @@ const doorWords = (out) => {
 // every open question of every chat, the lead's first (owner 12-16 N9867 "so its waiting but where", N9869): one row
 // each at the top of the tab, answered with a tap typed into THAT chat. A chat in a terminal window outside tmux is
 // listed too, but it can be answered only in its own window (no door types into it).
-export const asksOf = ({ chats, rows, own = [], lead = null }) => {
+export const asksOf = ({ chats, rows, own = [], lead = null, host = null }) => {
     const out = []
     for (const c of lead ? [lead, ...chats.filter((x) => x !== lead)] : chats) {
-        const ask = questionOf(rowFor(rows, c))
+        const ask = questionOf(rowFor(rows, c, host))
         if (ask) out.push({ key: `${c.name}\n${ask.question}`, name: c.name, title: c.title, isLead: c === lead, ask })
     }
     for (const r of own) {
@@ -68,7 +70,7 @@ export const asksOf = ({ chats, rows, own = [], lead = null }) => {
 }
 export const asksWords = (n) => `${n} chat${n === 1 ? ' asks' : 's ask'} you`
 
-function TopAsk({ item, done, busy, watching, onPick, onWatch }) {
+function TopAsk({ item, done, busy, stale, watching, onPick, onWatch }) {
     return (
         <li className="orch2-ask orch2-top-ask" data-orch2-top-ask={item.name || 'own'}>
             <span className="orch2-ask-from">
@@ -76,7 +78,9 @@ function TopAsk({ item, done, busy, watching, onPick, onWatch }) {
                 <strong>{item.title}</strong>
             </span>
             <p className="orch2-ask-text">{plain(item.ask.question)}</p>
-            {done ? <span className="orch2-sent" data-orch2-sent="" title={`typed into ${item.title}: “${done.line}”`}>typed into {item.title}: <b>{done.pick}</b></span> : item.name ? (
+            {done ? <span className="orch2-sent" data-orch2-sent="" title={`typed into ${item.title}: “${done.line}”`}>typed into {item.title}: <b>{done.pick}</b></span> : stale && item.name ? (
+                <span className="monitor-meta" data-orch2-ask-stale="">the chat report is old: Watch it to see whether it still asks</span>
+            ) : item.name ? (
                 <span className="orch-picks" role="group" aria-label={`Answer ${item.title}`}>
                     {item.ask.picks.map((p, i) => (
                         <button key={p} type="button" className={`orch-pick${i === 0 ? ' is-first' : ''}`} data-orch-pick={p} disabled={busy}
@@ -118,7 +122,9 @@ function TypeBox({ name, title, onSent }) {
 }
 
 // the report row of a tmux chat: the same session id, else (an older report or no session file) the same title
-export const rowFor = (rows, chat) => (chat?.sessionId && rows.find((r) => r.id === chat.sessionId)) || rows.find((r) => r.title === chat?.title) || null
+// (review 12-16: a tap now types into the chat, so a title never matches another computer's chat)
+export const rowFor = (rows, chat, host = null) => (chat?.sessionId && rows.find((r) => r.id === chat.sessionId))
+    || rows.find((r) => r.title === chat?.title && (!host || !r.host || r.host === host)) || null
 // the leader: only a chat named "lead" (di-chat's convention); a chat that merely has a watcher is no lead (12-14)
 export const leadOf = (chats) => chats.find((c) => c.name === LEAD_NAME) || null
 // the chats of this computer the report knows that run in no tmux pane: his own terminal windows
@@ -244,7 +250,7 @@ export default function MonitorOrchestra({ chatsPanel }) {
     const [stacks, setStacks] = useState(null)
     const [watch, setWatch] = useState(null)
     const [page, setPage] = useState(null)
-    const [sent, setSent] = useState({})
+    const [sent, setSent] = useState(readSent)
     const [busy, setBusy] = useState(false)
     const [pickNote, setPickNote] = useState(null)
     const [stackNote, setStackNote] = useState({})
@@ -267,10 +273,10 @@ export default function MonitorOrchestra({ chatsPanel }) {
     }, [tick])
 
     const rows = useMemo(() => chatsPanel?.rows || [], [chatsPanel])
-    const rowOf = useCallback((chat) => rowFor(rows, chat), [rows])
+    const rowOf = useCallback((chat) => rowFor(rows, chat, door.host), [rows, door.host])
     const lead = leadOf(door.chats)
     // without a lead the big screen shows the chat you picked, else the first that asks you, else the first
-    const firstAsking = door.chats.find((c) => rowFor(rows, c)?.group === 'ask') || door.chats[0] || null
+    const firstAsking = door.chats.find((c) => rowFor(rows, c, door.host)?.group === 'ask') || door.chats[0] || null
     const shown = (watch && door.chats.find((c) => c.name === watch)) || lead || firstAsking
     const background = door.chats.filter((c) => c !== lead)
     const own = useMemo(() => terminalRows(rows, door.chats, door.host), [rows, door.chats, door.host])
@@ -283,7 +289,21 @@ export default function MonitorOrchestra({ chatsPanel }) {
         if (watchGone) setWatch(null)
         else if (!watch && autoName) setWatch(autoName)
     }, [door.phase, watch, watchGone, autoName])
-    const asks = useMemo(() => asksOf({ chats: door.chats, rows, own, lead }), [door.chats, rows, own, lead])
+    const asks = useMemo(() => asksOf({ chats: door.chats, rows, own, lead, host: door.host }), [door.chats, rows, own, lead, door.host])
+    // an answer is remembered only while its question is still in the report (review 12-16): the report drops a question once it
+    // was answered, so the same words asked again later get their taps back; kept for the visit, so leaving the tab and coming
+    // back before the next report never offers the taps a second time
+    const askKeys = asks.map((a) => a.key).join('\u0000')
+    useEffect(() => {
+        if (door.phase !== 'ok' || chatsPanel?.state === 'stale') return
+        const live = new Set(askKeys ? askKeys.split('\u0000') : [])
+        setSent((s) => {
+            const kept = Object.fromEntries(Object.entries(s).filter(([k]) => live.has(k)))
+            return Object.keys(kept).length === Object.keys(s).length ? s : kept
+        })
+    }, [askKeys, door.phase, chatsPanel?.state])
+    useEffect(() => { try { window.sessionStorage.setItem(SENT_KEY, JSON.stringify(sent)) } catch { /* storage blocked: kept in the page */ } }, [sent])
+    const stale = chatsPanel?.state === 'stale'
     const openAsks = asks.filter((a) => !sent[a.key])
     const pages = useMemo(() => rows.filter((r) => r.page).map((r) => ({ url: r.page, from: r.title, tree: treeOf(r.page) })), [rows])
     const pagesKey = pages.map((p) => p.url).join('\n')
@@ -358,7 +378,7 @@ export default function MonitorOrchestra({ chatsPanel }) {
                 <span className="monitor-meta">{background.length} chat{background.length === 1 ? '' : 's'} in the background, no windows{own.length ? ` · ${own.length} in your terminal, listed below` : ''}{!lead ? ' · a chat named “lead” would be steered from here' : ''}</span>
                 {asks.length ? (
                     <ul className="orch2-top-asks" data-orch2-top-asks="" aria-label="Questions from the chats">
-                        {asks.map((a) => <TopAsk key={a.key} item={a} done={sent[a.key]} busy={busy} watching={a.isLead ? shown === lead : shown?.name === a.name}
+                        {asks.map((a) => <TopAsk key={a.key} item={a} done={sent[a.key]} busy={busy} stale={stale} watching={a.isLead ? shown === lead : shown?.name === a.name}
                             onPick={pick} onWatch={watchAsk} />)}
                     </ul>
                 ) : null}

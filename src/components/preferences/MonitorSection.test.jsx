@@ -963,6 +963,21 @@ describe('MonitorSection look: full screen, status line, tiles, feed, drawer, ke
         expect(hero.textContent).toMatch(/heard just now|heard \d+ s ago/)
     })
 
+    // 12-16 N9867 "so its waiting but where": a chat of this machine that asks opens the Chats tab, where its question has its taps
+    it('a strip item of a chat that asks here opens the Chats tab; one of another machine opens its drawer', async () => {
+        const data = contract({ chats: { ok: true, state: 'live', counts: { ask: 2, working: 0, idle: 0, total: 2 }, heardSecondsAgo: 3, rows: [
+            { id: 'here-1', title: 'Here job', group: 'ask', status: 'idle', asks: ['?? Go on here?'], idleMinutes: 4, host: 'main-desk' },
+            { id: 'far-1', title: 'Far job', group: 'ask', status: 'idle', asks: ['?? Go on there?'], idleMinutes: 4, host: 'other-box' }
+        ] } })
+        data.host = 'main-desk.tailnet'
+        await open(data)
+        fireEvent.click(document.querySelector('[data-issue="chat-here-1"]'))
+        expect(document.querySelector('[data-monitor-tab="chats"]').getAttribute('aria-selected')).toBe('true')
+        expect(document.querySelector('.monitor-drawer')).toBeNull()
+        fireEvent.click(document.querySelector('[data-issue="chat-far-1"]'))
+        expect(document.querySelector('.monitor-drawer').getAttribute('data-drawer-kind')).toBe('chat')
+    })
+
     it('All well when tiers agree and nothing failed', async () => {
         const calm = contract()
         calm.tiers.rows = calm.tiers.rows.filter((r) => r.id !== 'prod' && r.id !== 'local:main-desk')
