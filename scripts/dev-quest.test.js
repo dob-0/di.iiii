@@ -15,7 +15,11 @@ describe('dev-quest', () => {
         expect(pickQuest(parseDevices(QUEST_ASKS)).reason).toMatch(/Always allow/)
     })
     it('says how to plug in when nothing is there', () => {
-        expect(pickQuest(parseDevices('List of devices attached\n')).reason).toMatch(/Developer Mode/)
+        expect(pickQuest(parseDevices('List of devices attached\n'), '', 'linux').reason).toMatch(/Developer Mode/)
+        expect(pickQuest(parseDevices('List of devices attached\n'), '', 'win32').reason).toMatch(/ADB driver/)
+    })
+    it('names an offline device', () => {
+        expect(pickQuest(parseDevices('List of devices attached\n1WMHHB6A5Z2156 offline usb:3-3 transport_id:2\n')).reason).toMatch(/offline/)
     })
     it('marks a wifi link', () => {
         const d = parseDevices('List of devices attached\n10.0.0.232:5555 device product:hollywood model:Quest_2 device:hollywood transport_id:4\n')
