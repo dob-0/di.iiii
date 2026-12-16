@@ -22,6 +22,7 @@ const { config } = require('../config')
 const { isLocalOperatorRequest, isAdminCaller } = require('./agentBoardRoutes')
 const { registerChatTermRoutes } = require('./chatTermRoutes')
 const { registerModelsRoutes } = require('./modelsRoutes')
+const { registerUsageRoutes } = require('./usageRoutes')
 
 const TASK_WRITES_PER_MIN = 30
 const STREAM_MIN_MS = 2000
@@ -48,6 +49,7 @@ function registerMonitorRoutes(router, {
   accountFeed = null,
   chatTerm = undefined,
   models = undefined,
+  usage = undefined,
   now = () => Date.now()
 } = {}) {
   const overview = hub || createHub({ store })
@@ -339,6 +341,8 @@ function registerMonitorRoutes(router, {
   const terms = registerChatTermRoutes(router, { gate, isLocalTier: () => tierOfDeployEnv(deployEnv()) === 'local', ...(chatTerm ? { term: chatTerm } : {}) })
   // his models on his Colab: the same local door (modelsRoutes.js)
   registerModelsRoutes(router, { gate, isLocalTier: () => tierOfDeployEnv(deployEnv()) === 'local', ...(models ? { models } : {}) })
+  // his AI use: logins, chats and helpers, credits; the same local door (usageRoutes.js)
+  registerUsageRoutes(router, { gate, isLocalTier: () => tierOfDeployEnv(deployEnv()) === 'local', ...(usage ? { usage } : {}) })
 
   // Shutdown: an open stream counts as a request in flight, so the stop would wait for it.
   const closeAll = () => { for (const client of [...clients]) client.close(); terms.closeAll() }
