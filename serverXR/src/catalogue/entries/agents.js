@@ -98,6 +98,14 @@ module.exports = [
     note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Read every 8 s at most (cache); keys stay on the main server."
   },
   {
+    route: "GET /api/monitor/usage",
+    summary: "the owner's AI use for Monitor → Usage: each plan login's weeks (meter readings, resets, early resets), every machine's chats and helpers by hour with login, model and title, keys, Colab and credits; through di-usage on the main server",
+    reach: "read",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Read once a minute at most (cache); no message text; keys stay on the main server."
+  },
+  {
     route: "POST /api/monitor/models/:group/start",
     summary: "starts one group of his Colab models on use (di-models start → colab-llm.sh wake); the idle timer stops it after 20 quiet minutes",
     reach: "private",
