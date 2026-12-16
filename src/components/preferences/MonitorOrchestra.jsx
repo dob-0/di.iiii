@@ -76,7 +76,7 @@ function TopAsk({ item, done, busy, watching, onPick, onWatch }) {
                 <strong>{item.title}</strong>
             </span>
             <p className="orch2-ask-text">{plain(item.ask.question)}</p>
-            {done ? <q className="orch2-sent" data-orch2-sent="">typed into {item.title}: {done}</q> : item.name ? (
+            {done ? <span className="orch2-sent" data-orch2-sent="" title={`typed into ${item.title}: “${done.line}”`}>typed into {item.title}: <b>{done.pick}</b></span> : item.name ? (
                 <span className="orch-picks" role="group" aria-label={`Answer ${item.title}`}>
                     {item.ask.picks.map((p, i) => (
                         <button key={p} type="button" className={`orch-pick${i === 0 ? ' is-first' : ''}`} data-orch-pick={p} disabled={busy}
@@ -310,7 +310,7 @@ export default function MonitorOrchestra({ chatsPanel }) {
         const line = answerLine(choice, item.ask.question)
         const out = await call(`/api/monitor/term/${encodeURIComponent(item.name)}/type`, { method: 'POST', body: { text: line } })
         setBusy(false)
-        if (out.ok) { setSent((s) => ({ ...s, [item.key]: `“${out.typed}”` })); setPickNote(null) } else setPickNote(`not typed into ${item.title}: ${out.error || 'no answer'}`)
+        if (out.ok) { setSent((s) => ({ ...s, [item.key]: { pick: choice, line: out.typed } })); setPickNote(null) } else setPickNote(`not typed into ${item.title}: ${out.error || 'no answer'}`)
     }
     // Watch on an ask: its chat takes the big screen (the lead's own row goes back to the lead), and the screen comes into view
     const watchAsk = (item) => {

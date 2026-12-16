@@ -58,7 +58,7 @@ describe('MonitorOrchestra', () => {
     it('a tap types the answer into the lead, and says so', async () => {
         render(<MonitorOrchestra chatsPanel={PANEL} />)
         fireEvent.click(await screen.findByRole('button', { name: 'Yes' }))
-        await screen.findByText(/typed into Lead chat/)
+        await waitFor(() => expect(document.querySelector('[data-orch2-sent]')?.textContent).toBe('typed into Lead chat: Yes'))
         expect(calls.find((c) => c.url === '/api/monitor/term/lead/type').body).toEqual({ text: 'Yes — to your question: Merge it now?' })
     })
 
@@ -200,7 +200,9 @@ describe('every chat\'s question at the top (12-16)', () => {
         await screen.findByText('2 chats ask you')
         expect(calls.find((c) => c.url === '/api/monitor/term/job-a/type').body).toEqual({ text: 'Yes — to your question: Shall I go on and make the sketch now?' })
         expect(calls.some((c) => c.url === '/api/monitor/term/lead/type')).toBe(false)
-        expect(document.querySelector('[data-orch2-top-ask="job-a"] [data-orch2-sent]').textContent).toContain('typed into Job A')
+        const sentNote = document.querySelector('[data-orch2-top-ask="job-a"] [data-orch2-sent]')
+        expect(sentNote.textContent).toBe('typed into Job A: Yes') // short: the whole typed line is its title
+        expect(sentNote.getAttribute('title')).toBe('typed into Job A: “Yes — to your question: Shall I go on and make the sketch now?”')
         fireEvent.click(document.querySelector('[data-orch2-ask-watch="job-b"]'))
         expect(document.querySelector('[data-fake-term="job-b"]')).not.toBeNull()
         expect(document.querySelector('[data-orch2-ask-watch="job-b"]').textContent).toBe('Watching')
