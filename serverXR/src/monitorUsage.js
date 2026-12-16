@@ -21,12 +21,12 @@ function createUsage({ bin = null, execFileImpl = execFile, now = () => Date.now
     let cached = null // { at, value }
     let inflight = null
     const run = () => new Promise((resolve) => {
-        const child = execFileImpl(bin || defaultBin(), ['page'], { timeout: 260000, maxBuffer: 8 * 1024 * 1024 }, (error, stdout) => {
+        const child = execFileImpl(bin || defaultBin(), ['page'], { timeout: 350000, maxBuffer: 8 * 1024 * 1024 }, (error, stdout) => {
             const line = String(stdout || '').trim().split('\n').pop()
             try {
                 resolve(JSON.parse(line))
             } catch {
-                const why = error?.killed ? 'no answer in 260 s' : error?.code === 'ENOENT' ? 'di-usage is not installed on this machine (install-bin)' : 'di-usage gave no answer'
+                const why = error?.killed ? 'no answer in 350 s' : error?.code === 'ENOENT' ? 'di-usage is not installed on this machine (install-bin)' : 'di-usage gave no answer'
                 resolve({ ok: false, status: 502, said: why })
             }
         })

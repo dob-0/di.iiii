@@ -11,6 +11,8 @@ const POLL_MS = 60000
 const DAY = 86400
 const WEEK = 7 * DAY
 const OVER_BY = 5 // points over the pace line before the week counts as over pace
+const OVER_MIN = 10 // and at least this much used: the first hours of a week are not a warning (review 12-16)
+const weekId = (w) => w.id ?? String(w.reset)
 const fmtDay = (t) => new Date(t * 1000).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
 const fmtWhen = (t) => new Date(t * 1000).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })
 const fmtClock = (t) => new Date(t * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
@@ -28,7 +30,7 @@ const left = (s) => {
 }
 const ago = (s) => (s < 60 ? 'just now' : `${left(s)} ago`)
 const loginName = (nick) => `Plan login ${nick}`
-const chatTitle = (c) => c.title || (c.folder ? `No title · in ${c.folder}` : 'No title')
+const chatTitle = (c) => (c.jobs ? `${c.jobs} small jobs with no title${c.folder ? ` · in ${c.folder}` : ''}` : c.title || (c.folder ? `No title · in ${c.folder}` : 'No title'))
 const CREDIT_NAME = { 'plan:dob': 'Claude plan · dob', 'plan:di': 'Claude plan · di', 'api:studio': 'API key · studio', 'api:lab': 'API key · lab', colab: 'Colab', ollama: 'Ollama' }
 
 // value of a week's line at time t (last reading at or before t)
@@ -60,10 +62,10 @@ export function readWeek(week, prev, now) {
     // the first reading over the pace line, and when the week reached its top
     let overFrom = null
     for (const p of pts) {
-        if (p[2] > ((p[0] - week.start) / WEEK) * 100 + OVER_BY) { overFrom = p[0]; break }
+        if (p[2] >= OVER_MIN && p[2] > ((p[0] - week.start) / WEEK) * 100 + OVER_BY) { overFrom = p[0]; break }
     }
     const top = pts.find((p) => p[2] >= 99)
-    return { live, used, five, pace, rate, atReset, hits: hits && hits < week.reset ? hits : null, likePrev, overFrom, topAt: top ? top[0] : null, lastRead: last ? last[0] : null, over: used > pace + OVER_BY }
+    return { live, used, five, pace, rate, atReset, hits: hits && hits < week.reset ? hits : null, likePrev, overFrom, topAt: top ? top[0] : null, lastRead: last ? last[0] : null, over: used >= OVER_MIN && used > pace + OVER_BY }
 }
 
 function WeekChart({ login, weekIdx, now }) {
@@ -107,7 +109,7 @@ function WeekChart({ login, weekIdx, now }) {
                         {i < 7 ? <text className="usage-axis" x={x(t + DAY / 2)} y={H - 8} textAnchor="middle">{new Date(t * 1000).toLocaleDateString('en-GB', narrow ? { weekday: 'narrow' } : { weekday: 'short', day: 'numeric' })}</text> : null}
                     </g>
                 ))}
-                {older.map((w) => <polyline key={w.reset} className="usage-line-old" points={line(w)} />)}
+                {older.map((w) => <polyline key={weekId(w)} className="usage-line-old" points={line(w)} />)}
                 <line className="usage-pace" x1={x(week.start)} y1={y(0)} x2={x(week.reset)} y2={y(100)} />
                 <polyline className={`usage-line${info.over ? ' is-over' : ''}`} points={line(week)} />
                 {info.live ? (
@@ -165,7 +167,7 @@ function Warnings({ logins, now }) {
         l.weeks.forEach((w, i) => {
             if (w.start > now) return
             const info = readWeek(w, l.weeks[i - 1], now)
-            if (info.overFrom) rows.push({ key: `${l.nick}${w.reset}`, nick: l.nick, w, info })
+            if (info.overFrom) rows.push({ key: `${l.nick}${weekId(w)}`, nick: l.nick, w, info })
         })
     }
     rows.sort((a, b) => b.w.reset - a.w.reset)
@@ -182,7 +184,7 @@ function Warnings({ logins, now }) {
                     ))}
                 </ul>
             ) : <p className="usage-quiet">No week went over pace.</p>}
-            <p className="usage-quiet">A week is over pace when it is more than {OVER_BY} points above the safe line. The status line under each chat says the same beside its week meter.</p>
+            <p className="usage-quiet">A week is over pace when it is more than {OVER_BY} points above the safe line, from {OVER_MIN}% used. The status line under each chat says the same beside its week meter.</p>
         </section>
     )
 }
@@ -200,6 +202,7 @@ function Credits({ credits }) {
                     </li>
                 ))}
             </ul>
+            <p className="usage-quiet">Keys and Colab show whether they work and what is left; their spending over time is not readable yet. A chat that ran on an API key shows “api key” as its login.</p>
         </section>
     )
 }
@@ -252,8 +255,8 @@ function WeeksCompared({ logins, now }) {
                             const info = readWeek(w, l.weeks[i - 1], now)
                             const pts = w.points.filter((p) => p[0] <= now).map((p) => `${(((p[0] - w.start) / WEEK) * 80).toFixed(1)},${(20 - p[2] / 5).toFixed(1)}`).join(' ')
                             return (
-                                <tr key={`${l.nick}${w.reset}`} className={info.live ? 'is-live' : ''}>
-                                    <td className="usage-nowrap">{info.live ? 'Now, to ' : ''}{fmtDay(w.moved ? w.end : w.reset)}{w.moved ? <i className="usage-moved">reset moved</i> : null}</td>
+                                <tr key={`${l.nick}${weekId(w)}`} className={info.live ? 'is-live' : ''}>
+                                    <td className="usage-nowrap">{info.live ? 'Now, to ' : ''}{fmtDay(w.moved ? w.end : w.reset)}{w.moved ? <i className="usage-moved">ended early</i> : null}</td>
                                     <td>{l.nick}</td>
                                     <td><svg className="usage-mini" viewBox="0 0 80 20" aria-hidden="true"><line x1="0" y1="20" x2="80" y2="0" /><polyline points={pts} /></svg></td>
                                     <td className="usage-num"><span className="usage-bar"><b className={info.over || info.used >= 99 ? 'is-over' : ''} style={{ width: `${info.used}%` }} /></span>{pct(info.used)}</td>
@@ -267,12 +270,12 @@ function WeeksCompared({ logins, now }) {
     )
 }
 
-function Chats({ chats, week, now, machines }) {
+function Chats({ chats, week, now, machines, cut }) {
     const [all, setAll] = useState(false)
     const end = Math.min(now, week.end ?? week.reset)
     const rows = chats.map((c) => {
-        const w = c.hours.filter(([t]) => t >= week.start && t < end).reduce((a, [, v]) => a + v, 0)
-        return { ...c, weekW: w }
+        const inWeek = (list) => (list || []).filter(([t]) => t >= week.start && t < end).reduce((a, [, v]) => a + v, 0)
+        return { ...c, weekW: inWeek(c.hours), weekHelperW: inWeek(c.helperHours) }
     }).filter((c) => c.weekW > 0).sort((a, b) => b.weekW - a.weekW)
     const total = rows.reduce((a, c) => a + c.weekW, 0) || 1
     const shown = all ? rows : rows.slice(0, 10)
@@ -290,7 +293,7 @@ function Chats({ chats, week, now, machines }) {
                                 <td>{c.machine}</td>
                                 <td className="usage-num">{c.helpers}</td>
                                 <td className="usage-num"><span className="usage-bar"><b style={{ width: `${(c.weekW / rows[0].weekW) * 100}%` }} /></span>{((c.weekW / total) * 100).toFixed(1)}%</td>
-                                <td className="usage-num">{c.units ? pct((c.helperUnits / c.units) * 100) : '—'}</td>
+                                <td className="usage-num">{c.weekW ? pct((c.weekHelperW / c.weekW) * 100) : '—'}</td>
                                 <td>{c.model}</td>
                                 <td>{fmtWhen(c.last)}</td>
                             </tr>
@@ -299,7 +302,7 @@ function Chats({ chats, week, now, machines }) {
                 </table></div>
             ) : <p className="usage-quiet">No chat used AI this week yet.</p>}
             <div className="usage-chats-foot">
-                <span className="usage-quiet">{rows.length} chats this week on {machines} machines. Share = their tokens weighted by list price (Opus 5× Sonnet; output 5×, cache reads 0.1×), an estimate of the plan’s cost.</span>
+                <span className="usage-quiet">{rows.length} chats this week on {machines} machines. Share = their tokens weighted by list price (Opus 5× Sonnet; output 5×, cache reads 0.1×), an estimate of the plan’s cost.{cut ? ` The smallest ${cut} chats of the last four weeks are left out.` : ''}</span>
                 {rows.length > 10 ? <button type="button" className="monitor-action" onClick={() => setAll(!all)}>{all ? 'Show the top 10' : `Show all ${rows.length}`}</button> : null}
             </div>
         </section>
@@ -328,7 +331,7 @@ export function hoursOf(chats) {
 export default function MonitorUsage({ load = readUsage }) {
     const [data, setData] = useState(null)
     const [said, setSaid] = useState(null)
-    const [pick, setPick] = useState({ nick: null, idx: null })
+    const [pick, setPick] = useState({ nick: null, week: null }) // the week by its id, never by place: the list moves every minute
     const refresh = useCallback(async (fresh = false) => {
         const out = await load(fresh)
         if (out.ok) { setData(out); setSaid(null) } else setSaid(out.said || 'Usage did not answer.')
@@ -344,7 +347,8 @@ export default function MonitorUsage({ load = readUsage }) {
     if (!data) return <p className="usage-quiet" data-usage-loading="">{said || 'Reading usage from every machine…'}</p>
     if (!login) return <p className="usage-quiet" data-usage-empty="">No plan meter has been read yet.</p>
     const liveIdx = login.weeks.findIndex((w) => w.start <= now && now < (w.end ?? w.reset))
-    const idx = pick.idx ?? (liveIdx >= 0 ? liveIdx : login.weeks.length - 1)
+    const picked = pick.week == null ? -1 : login.weeks.findIndex((w) => weekId(w) === pick.week)
+    const idx = picked >= 0 ? picked : liveIdx >= 0 ? liveIdx : login.weeks.length - 1
     const week = login.weeks[idx]
     const info = readWeek(week, login.weeks[idx - 1], now)
     return (
@@ -357,12 +361,12 @@ export default function MonitorUsage({ load = readUsage }) {
                         <h4>The week, and where it is going</h4>
                         <div className="usage-picks">
                             <div role="tablist" aria-label="Login">
-                                {data.logins.map((l) => <button key={l.nick} type="button" role="tab" aria-selected={l.nick === login.nick} className={`monitor-tab${l.nick === login.nick ? ' is-active' : ''}`} onClick={() => setPick({ nick: l.nick, idx: null })}>{l.nick}</button>)}
+                                {data.logins.map((l) => <button key={l.nick} type="button" role="tab" aria-selected={l.nick === login.nick} className={`monitor-tab${l.nick === login.nick ? ' is-active' : ''}`} onClick={() => setPick({ nick: l.nick, week: null })}>{l.nick}</button>)}
                             </div>
                             <div role="tablist" aria-label="Week">
                                 {login.weeks.slice(-4).map((w) => {
                                     const i = login.weeks.indexOf(w)
-                                    return <button key={w.reset} type="button" role="tab" aria-selected={i === idx} className={`monitor-tab${i === idx ? ' is-active' : ''}`} onClick={() => setPick({ nick: login.nick, idx: i })}>{i === liveIdx ? 'This week' : fmtDay(w.start)}</button>
+                                    return <button key={weekId(w)} type="button" role="tab" aria-selected={i === idx} className={`monitor-tab${i === idx ? ' is-active' : ''}`} onClick={() => setPick({ nick: login.nick, week: weekId(w) })}>{i === liveIdx ? 'This week' : fmtDay(w.start)}</button>
                                 })}
                             </div>
                         </div>
@@ -381,7 +385,7 @@ export default function MonitorUsage({ load = readUsage }) {
                             <>
                                 <div className={info.overFrom ? 'is-over' : ''}><dt>Over pace from</dt><dd>{info.overFrom ? fmtWhen(info.overFrom) : 'never'}</dd></div>
                                 <div><dt>Full at</dt><dd>{info.topAt ? fmtWhen(info.topAt) : 'never'}</dd></div>
-                                <div><dt>Ended</dt><dd>{fmtWhen(week.moved ? week.end : week.reset)}{week.moved ? ' (reset moved)' : ''}</dd></div>
+                                <div><dt>Ended</dt><dd>{fmtWhen(week.moved ? week.end : week.reset)}{week.moved ? ' (ended early)' : ''}</dd></div>
                             </>
                         )}
                     </dl>
@@ -395,7 +399,7 @@ export default function MonitorUsage({ load = readUsage }) {
                 <DayByDay hours={hours} now={now} />
                 <WeeksCompared logins={data.logins} now={now} />
             </div>
-            <Chats chats={data.chats} week={week} now={now} machines={data.machines.length} />
+            <Chats chats={data.chats} week={week} now={now} machines={data.machines.length} cut={Math.max(0, (data.chatCount || 0) - data.chats.length)} />
             <p className="usage-quiet usage-source" data-usage-source="">
                 Read {fmtClock(now)}, again every minute. Machines: {data.machines.map((m) => `${m.name} (${m.chats} chat${m.chats === 1 ? '' : 's'}, ${m.madeAt ? `read ${ago(now - m.madeAt)}` : 'unreadable'})`).join(', ')}.
                 Keys and credits checked {fmtClock(data.creditsAt)}.{data.unknownShare > 0.001 ? ` ${(data.unknownShare * 100).toFixed(1)}% of the use has no recorded login.` : ''}
