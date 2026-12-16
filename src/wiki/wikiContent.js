@@ -844,7 +844,7 @@ export const WIKI_ARTICLES = [
                 'The lead chat’s screen is the chat itself, live. Click into it and type: every key goes to the chat, Esc and the arrows too, so its menus work.',
                 'The box under it sends one line and Enter, the way you would type it.',
                 'Every chat that asks you something, the lead or one in the background, is a row at the top of the tab: who asks, the question, one button per answer and Watch. A tap types your answer and the question into THAT chat, word for word; the top line counts the questions still open.',
-                'Only a yes-or-no question gets Yes and No. A question asked in words (which part, what, where) says so: Watch the chat and type your answer.',
+                'Only a yes-or-no question gets Yes and No (“…, or wait?” gets Go on now and Wait, “now or later?” Now and Later). A question with choices or asked in words (which part, A or B) says so: Watch the chat and type your answer.',
                 'A chat in a terminal window of yours that asks is listed there too; you answer it in its own window.',
                 'Watch shows a background chat in the same place; what you type then goes to that chat. Back to the lead returns.',
                 'Close chat (on a chat that is not working) asks once more, then closes it the way it closes itself, with /exit. A busy chat is not stopped.',

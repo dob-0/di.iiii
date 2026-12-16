@@ -25,18 +25,29 @@ const POLL_MS = 4000
 export const plain = (t) => String(t || '').replace(/^\s*(?:!!|\?\?|\+\+|\.\.|->|==|--)\s*(?:[A-Z]{3,6}\s)?/, '').trim()
 export const answerLine = (pick, question) => `${pick} — to your question: ${plain(question)}`
 // the chat's open question: the reported ask with its picks, else its first "??" line with Yes / No
-export const questionOf = (row) => {
-    if (row?.ask?.question) return { question: row.ask.question, picks: row.ask.picks?.length >= 2 ? row.ask.picks : ['Yes', 'No'] }
-    const q = (row?.asks || []).find((a) => /^\s*\?\?/.test(a))
-    if (!q) return null
-    if (/,\s*or wait\b/i.test(q)) return { question: q, picks: ['Go on now', 'Wait'] }
-    // Yes / No only for a yes-no question (12-16, seen on his di: "Which part of a card feels most wrong to you: …?" got Yes / No);
-    // any other question is answered in words: Watch the chat and type
-    return { question: q, picks: isYesNo(plain(q)) ? ['Yes', 'No'] : [] }
+// the taps a question gets (12-16, seen on his di and in 99 real "??" lines of 4 days): Yes / No only for a yes-no question;
+// "…, or wait?" -> Go on now / Wait; "now or later?" -> Now / Later; any other either/or question and any open question (which,
+// what, where …) gets none: it is answered in words (Watch the chat and type). A wrong tap is worse than none.
+const YES_NO = /^(?:go|shall|should|do|does|did|is|are|was|were|can|could|will|would|may|might|must|have|has|had|am|want|ready)\b/i
+// the question itself: its last sentence without a list number ("1. … Should the fix chat go on?"); a yes-no question may stand
+// before a colon ("Is this the direction to build: the jam as nodes …?") or after a lead-in ("A new week started: shall I go on?")
+const sentenceOf = (text) => text.split(/(?<=[.!])\s+(?=[A-Z0-9])/).pop().replace(/^\d+[.)]\s*/, '').trim()
+export const picksFor = (q) => {
+    const text = plain(q)
+    if (/,\s*or wait\b/i.test(text)) return ['Go on now', 'Wait']
+    if (/\bnow,?\s+or\s+later\b/i.test(text)) return ['Now', 'Later']
+    const sentence = sentenceOf(text)
+    if (/\bor\b/i.test(sentence) && !/\byes or no\b|\bor not\b/i.test(sentence)) return []
+    const parts = sentence.split(/:\s+/)
+    return YES_NO.test(parts[0]) || YES_NO.test(parts[parts.length - 1]) ? ['Yes', 'No'] : []
 }
-// a lead-in before a colon counts as context: "A new week started: shall I go on?" is a yes-no question
-const isYesNo = (q) => YES_NO.test(q) || YES_NO.test(q.split(/:\s+/).pop())
-const YES_NO = /^(?:go|ok|okay|ready|shall|should|do|does|did|is|are|was|were|can|could|will|would|may|might|must|have|has|had|am)\b/i
+// a "??" line that is a question in words (a git status line "?? shots/x.png" is not)
+const isAsk = (a) => /^\s*\?\?/.test(a) && /\s/.test(plain(a))
+export const questionOf = (row) => {
+    if (row?.ask?.question) return { question: row.ask.question, picks: row.ask.picks?.length >= 2 ? row.ask.picks : picksFor(row.ask.question) }
+    const q = (row?.asks || []).find(isAsk)
+    return q ? { question: q, picks: picksFor(q) } : null
+}
 const treeOf = (url) => {
     try { return new URL(url).hostname.match(/^([a-z0-9][a-z0-9-]*)\.diiii\.localhost$/)?.[1] || null } catch { return null }
 }

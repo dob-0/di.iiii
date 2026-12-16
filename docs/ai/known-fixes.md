@@ -7,7 +7,7 @@ When you solve something that took >5 min to find, add a row here and update `CU
 
 Symptom: right after the install, his Chats tab showed Yes / No under "Which part of a card feels most wrong to you: the colours, the frame, the small kind label, or where things sit inside it?"; a tap would have typed "Yes — to your question: Which part …".
 Cause: `questionOf` gave every "??" line Yes / No unless it said "or wait".
-Fix: Yes / No only when the question (or the part after its last colon) starts like a yes-no question (shall, should, do, is, can, will, go…); any other question shows "asked in words: Watch it and type your answer" and no taps. Picks the report names still win.
+Fix (`picksFor`): "…, or wait?" gets Go on now / Wait, "now or later?" Now / Later; any other either/or question (an "or" in its last sentence, not "yes or no" / "or not") and any open question gets no taps and says "asked in words: Watch it and type your answer"; Yes / No only when the last sentence, before or after a colon, starts like a yes-no question (shall, should, do, is, can, will, want, go…). Picks the report names still win; a reported ask without picks goes through the same rule; a "??" line without a space (git status) is no question. Measured on 99 real "??" lines of 4 days: 0 either/or questions with Yes / No (was about 12).
 Regression test: `src/components/preferences/MonitorOrchestra.test.jsx` "answers in the words the chat reads" (the open question and the lead-in cases).
 
 ## Monitor feed said "agent '…' ended" of a chat alive and idle; a background chat's question had no place to answer (2026-12-16, N9867, N9869)

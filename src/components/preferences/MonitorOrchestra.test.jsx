@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import MonitorOrchestra, { answerLine, asksOf, asksWords, leadOf, questionOf, rowFor, terminalRows } from './MonitorOrchestra.jsx'
+import MonitorOrchestra, { answerLine, asksOf, asksWords, leadOf, picksFor, questionOf, rowFor, terminalRows } from './MonitorOrchestra.jsx'
 
 // the live screen needs a real browser (xterm.js); here it is a stand-in that names the chat it shows
 vi.mock('./MonitorChatTerm.jsx', () => ({ default: ({ name }) => <div data-fake-term={name} /> }))
@@ -36,13 +36,21 @@ describe('MonitorOrchestra parts', () => {
     it('answers in the words the chat reads', () => {
         expect(answerLine('Yes', '?? Merge it now?')).toBe('Yes — to your question: Merge it now?')
         expect(questionOf({ asks: ['!! plug it', '?? Go on now, or wait?'] })).toEqual({ question: '?? Go on now, or wait?', picks: ['Go on now', 'Wait'] })
-        expect(questionOf({ ask: { question: '?? A?', picks: [] } }).picks).toEqual(['Yes', 'No'])
+        expect(questionOf({ ask: { question: '?? Is it A?', picks: [] } }).picks).toEqual(['Yes', 'No'])
         expect(questionOf({ says: 'x' })).toBeNull()
         // 12-16, seen on his di: an open question gets no Yes / No
         expect(questionOf({ asks: ['?? Which part of a card feels most wrong to you: the colours, the frame?'] }).picks).toEqual([])
         expect(questionOf({ asks: ['?? Should the memory chat start steps 5 to 8 now?'] }).picks).toEqual(['Yes', 'No'])
         expect(questionOf({ asks: ['?? ASK Do you want it?'] }).picks).toEqual(['Yes', 'No'])
         expect(questionOf({ asks: ['?? A new week started: shall I go on with this job in the new week?'] }).picks).toEqual(['Yes', 'No'])
+        // review 12-16 (99 real "??" lines of 4 days): an either/or question is answered in words, never with Yes / No
+        for (const q of ['Should I download and test the 9B, the 35B, or both?', 'Should the lead job start now, or after your weekly reset in about 39 hours?',
+            'Shall I open your merge window now, or after the jam?', 'Is the Chats tab the page you mean, or do you want the old sketch back?', 'Ok which screen?']) expect(picksFor(`?? ${q}`), q).toEqual([])
+        for (const q of ['The sketch is open beside this chat. Shall I build it like this?', '1. Your week is past its pace. Should the fix chat go on anyway?',
+            'Is this the direction to build: the jam as nodes on one canvas, like this?', 'Do you want the room lights to follow your tapped tempo, yes or no?', 'Want me to go on?']) expect(picksFor(`?? ${q}`), q).toEqual(['Yes', 'No'])
+        expect(picksFor('?? The one question left: should the lights take your tapped tempo now or later?')).toEqual(['Now', 'Later'])
+        expect(questionOf({ ask: { question: '?? Which one, A or B?', picks: [] } }).picks).toEqual([]) // a reported ask without picks too
+        expect(questionOf({ asks: ['?? shots/tap-1280x720.png'] })).toBeNull() // a git status line is no question
     })
 })
 
