@@ -16,6 +16,7 @@ import MonitorTasks, { TaskActions } from './MonitorTasks.jsx'
 import MonitorOrchestra from './MonitorOrchestra.jsx'
 import MonitorModels from './MonitorModels.jsx'
 import MonitorUsage from './MonitorUsage.jsx'
+import MonitorBrain from './MonitorBrain.jsx'
 import MonitorDetail from './MonitorDetail.jsx'
 import PanelLive from './MonitorLive.jsx'
 import { rowMatches, searchCounts } from './monitorDetail.js'
@@ -702,6 +703,7 @@ export default function MonitorSection({ onStats }) {
                                 </Row>
                             ))}
                         </div>
+                        <MonitorBrain brain={panels.brain} />
                     </ModuleSection></div> : null}
 
                     {inPick('credits') ? <div data-panel="credits"><ModuleSection actions={tag('credits')} title="Credits" subtitle="Claude plans, API keys, Ollama, Colab — what is ready to run our work">

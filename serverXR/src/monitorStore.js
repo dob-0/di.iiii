@@ -36,6 +36,30 @@ const LINE_MAX_CHARS = 200
 const CREDITS_FRESH_MS = 60 * 1000 // a good answer is reused this long; then one background refresh runs (a failed one is retried this often)
 const CREDITS_STALE_MS = 5 * 60 * 1000 // a list older than this is marked stale: the renewal is slow or failing
 const CREDITS_DROP_MS = 30 * 60 * 1000 // a list older than this is not shown any more: the panel shows the failure, or "checking" while a new check runs
+// The brain panel (memory, rules, tools, his words, HANDOVERs; owner N9812, N9896, N9899): di-atlas `di-brain-status --json`, one
+// fixed program at a fixed place with one fixed word, nothing from the page. It measures on the main server and asks it over ssh
+// anywhere else, so an answer is reused for BRAIN_FRESH_MS and renewed in the background (as credits).
+const BRAIN_FRESH_MS = 60 * 1000
+const BRAIN_DROP_MS = 30 * 60 * 1000 // an answer older than this is not shown: the panel says why instead
+const BRAIN_COMMAND_MS = 30 * 1000
+const BRAIN_WAIT_MS = 4000 // a first scan waits this long for the first answer, then says "checking"
+const BRAIN_STATES = new Set(['ok', 'late', 'bad', 'off'])
+const BRAIN_GROUPS = new Set(['machine', 'part'])
+/** Only the shown fields of di-brain-status's answer, clipped; a changed shape is an error, never a quiet empty list. */
+function sanitizeBrain(parsed) {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('the brain answer was not in the expected shape')
+  if (parsed.ok === false) throw new Error(String(parsed.error || 'the main server did not answer').slice(0, 160))
+  if (!Array.isArray(parsed.rows)) throw new Error('the brain answer had no rows')
+  const text = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').slice(0, n) : '')
+  const rows = parsed.rows.slice(0, 24).map((r) => (r && typeof r === 'object' ? {
+    id: text(r.id, 60), group: BRAIN_GROUPS.has(r.group) ? r.group : 'part', name: text(r.name, 60),
+    state: BRAIN_STATES.has(r.state) ? r.state : 'bad', text: text(r.text, 200),
+    at: Number.isFinite(r.at) && r.at > 0 ? new Date(r.at * 1000).toISOString() : null
+  } : null)).filter((r) => r && r.id && r.name)
+  if (!rows.length) throw new Error('the brain answer had no rows')
+  const measuredAt = Number.isFinite(parsed.at) ? new Date(parsed.at * 1000).toISOString() : null
+  return { configured: 1, rows, measuredAt, hub: text(parsed.hub, 40), via: text(parsed.via, 60) }
+}
 const CREDITS_WAIT_MS = 3000 // with no list yet, a snapshot waits this long for the command, then says "checking"
 // The command's own limit. A cold probe (12.1 s measured) must end INSIDE it: di-credits writes each route's verdict when that
 // route's probe ends, so a probe still running when the command is killed (the old 8 s limit) never caches and every snapshot
@@ -473,6 +497,26 @@ function createMonitorStore({
     throw new Error(memo.error || 'the credits command has not answered')
   }
 
+  let brainMemo = { value: null, at: 0, triedAt: -Infinity, error: '', renewing: null }
+  async function brain() {
+    const bin = process.env.DI_BRAIN_BIN || path.join(home, '.local', 'bin', 'di-brain-status')
+    // not installed on this machine (install-bin links it on the owner's machines): not configured, not an error
+    if (!fs.existsSync(bin)) return { configured: 0, rows: [] }
+    const memo = brainMemo
+    if (!memo.renewing && now() - memo.triedAt >= BRAIN_FRESH_MS) {
+      memo.renewing = withTimeout(runCommand(bin, ['--json'], { timeout: BRAIN_COMMAND_MS }), BRAIN_COMMAND_MS + 500)
+        .then((out) => { let parsed; try { parsed = JSON.parse(out) } catch { throw new Error('di-brain-status did not print JSON') } return sanitizeBrain(parsed) })
+        .then((value) => { memo.value = value; memo.at = now(); memo.error = '' }, (error) => { memo.error = String(error.message || error) })
+        .then(() => { memo.triedAt = now(); memo.renewing = null })
+    }
+    const usable = () => memo.value && now() - memo.at <= BRAIN_DROP_MS
+    if (!usable() && memo.renewing) await settleWithin(memo.renewing, BRAIN_WAIT_MS)
+    // the last try's own failure is said even while an older good answer is still shown
+    if (usable()) return { ...memo.value, ...(memo.error ? { refreshError: memo.error.slice(0, 160) } : {}) }
+    if (memo.renewing) return { configured: 1, rows: [], checking: true }
+    throw new Error(memo.error || 'di-brain-status has not answered')
+  }
+
   // The chat list of this machine: a feed { panel: 'chats', kind: 'command' } in the config whose output is
   // the chat list as JSON. No such feed is "not configured", not an empty list. Only the shown fields are kept.
   async function chats(config) {
@@ -536,7 +580,10 @@ function createMonitorStore({
       panel('tasks', () => feeds(config, 'tasks')),
       panel('shows', () => feeds(config, 'shows')),
       panel('chats', () => chats(config)),
-      panel('credits', () => credits(config), Math.max(PANEL_CAP_MS, creditsWaitMs + 1000))
+      panel('credits', () => credits(config), Math.max(PANEL_CAP_MS, creditsWaitMs + 1000)),
+      // the brain is read where the page is; a machine REPORT to the hub never carries it (the hub drops it, and a one-shot
+      // report must not wait on an ssh to the main server)
+      ...(reportSpaces ? [] : [panel('brain', brain)])
     ])
     const value = {
       generatedAt: new Date(now()).toISOString(),
@@ -552,4 +599,4 @@ function createMonitorStore({
   return { getMonitor }
 }
 
-module.exports = { createMonitorStore, REMOTE_SESSIONS_COMMAND, findClaudeHomes, DEFAULT_PROBES, CREDITS_COMMAND_MS }
+module.exports = { createMonitorStore, REMOTE_SESSIONS_COMMAND, findClaudeHomes, DEFAULT_PROBES, CREDITS_COMMAND_MS, sanitizeBrain }

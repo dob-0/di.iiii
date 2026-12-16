@@ -1465,6 +1465,9 @@
 .monitor-row.tone-danger { --pref-tone: var(--di-danger); }
 .monitor-row.tone-accent { --pref-tone: var(--di-cyan); }
 .monitor-row.tone-muted { --pref-tone: var(--pref-border); }
+/* a reading-only row (the brain on the Machines card): no pointer, no hover, nothing to press */
+.monitor-row.is-static { cursor: default; }
+.monitor-row.is-static:hover { background: var(--di-surface); }
 .monitor-name {
     overflow: hidden;
     text-overflow: ellipsis;
