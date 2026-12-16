@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { adbCandidates, devTreeFor, headsetUrl, landedTab, needsWifiDoor, parseArgs, parseConnect, parseDevices, pickQuest } from './dev-quest.mjs'
 
-// Real `adb devices -l` output from a Quest 2 by USB, 2026-12-17.
-const QUEST_USB = 'List of devices attached\n1WMHHB6A5Z2156         device usb:3-3 product:hollywood model:Quest_2 device:hollywood transport_id:39\nemulator-5554          device product:grizzly model:Pixel_11_Pro device:grizzly transport_id:30\n'
-const QUEST_ASKS = 'List of devices attached\r\n1WMHHB6A5Z2156         unauthorized usb:3-3 transport_id:39\r\n'
+// The shape of real `adb devices -l` output from a Quest 2 by USB (serial and address made up).
+const QUEST_USB = 'List of devices attached\n1WMHHQUESTTEST         device usb:3-3 product:hollywood model:Quest_2 device:hollywood transport_id:39\nemulator-5554          device product:grizzly model:Pixel_11_Pro device:grizzly transport_id:30\n'
+const QUEST_ASKS = 'List of devices attached\r\n1WMHHQUESTTEST         unauthorized usb:3-3 transport_id:39\r\n'
 
 describe('dev-quest', () => {
     it('reads adb devices and picks the Quest, not the phone', () => {
         const devices = parseDevices(QUEST_USB)
         expect(devices).toHaveLength(2)
-        expect(pickQuest(devices).device).toMatchObject({ serial: '1WMHHB6A5Z2156', transport: 'usb', model: 'Quest_2' })
+        expect(pickQuest(devices).device).toMatchObject({ serial: '1WMHHQUESTTEST', transport: 'usb', model: 'Quest_2' })
     })
     it('says the headset is asking for permission', () => {
         expect(pickQuest(parseDevices(QUEST_ASKS)).reason).toMatch(/Always allow/)
@@ -19,10 +19,10 @@ describe('dev-quest', () => {
         expect(pickQuest(parseDevices('List of devices attached\n'), '', 'win32').reason).toMatch(/ADB driver/)
     })
     it('names an offline device', () => {
-        expect(pickQuest(parseDevices('List of devices attached\n1WMHHB6A5Z2156 offline usb:3-3 transport_id:2\n')).reason).toMatch(/offline/)
+        expect(pickQuest(parseDevices('List of devices attached\n1WMHHQUESTTEST offline usb:3-3 transport_id:2\n')).reason).toMatch(/offline/)
     })
     it('marks a wifi link', () => {
-        const d = parseDevices('List of devices attached\n10.0.0.232:5555 device product:hollywood model:Quest_2 device:hollywood transport_id:4\n')
+        const d = parseDevices('List of devices attached\n192.0.2.10:5555 device product:hollywood model:Quest_2 device:hollywood transport_id:4\n')
         expect(pickQuest(d).device.transport).toBe('wifi')
     })
     it('parses options and builds the headset address', () => {

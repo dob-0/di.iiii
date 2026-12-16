@@ -20,7 +20,7 @@
  *
  * What one run does, so the headset is ready the moment it is picked up:
  *   - by cable, it also opens the headset's wifi door (`adb tcpip 5555`) when a
- *     restart has closed it, so `--connect <headset ip>:5555` works without the cable;
+ *     restart has closed it (unit-tested; not yet seen on a headset), so `--connect <headset ip>:5555` works without the cable;
  *   - it keeps the display awake while you develop (Meta's virtual proximity
  *     sensor, `prox_close`); `--stop` hands it back (`automation_disable`);
  *   - it checks through the headset browser's devtools that the page really
@@ -76,7 +76,8 @@ export function adbCandidates(env = process.env, platform = process.platform, ho
         // Meta Quest Developer Hub ships its own adb
         list.push(path.join(env.ProgramFiles, 'Meta Quest Developer Hub', 'resources', 'bin', exe))
     }
-    if (platform === 'darwin') list.push(path.join(home, 'Library', 'Android', 'sdk', 'platform-tools', exe))
+    if (platform === 'darwin')
+        list.push(path.join(home, 'Library', 'Android', 'sdk', 'platform-tools', exe))
     if (platform === 'linux') list.push(path.join(home, 'Android', 'Sdk', 'platform-tools', exe))
     return [...new Set(list)]
 }
@@ -91,7 +92,9 @@ export function parseDevices(text) {
         .map((line) => {
             const [serial, state, ...rest] = line.split(/\s+/)
             const fields = Object.fromEntries(
-                rest.filter((p) => p.includes(':')).map((p) => [p.slice(0, p.indexOf(':')), p.slice(p.indexOf(':') + 1)])
+                rest
+                    .filter((p) => p.includes(':'))
+                    .map((p) => [p.slice(0, p.indexOf(':')), p.slice(p.indexOf(':') + 1)])
             )
             return {
                 serial,
@@ -113,11 +116,15 @@ export function pickQuest(devices, wanted = '', platform = process.platform) {
     if (ready.length) return { device: ready.find((d) => d.transport === 'usb') || ready[0] }
     const asking = devices.find((d) => d.state === 'unauthorized')
     if (asking) {
-        return { reason: `device ${asking.serial} asks for permission: put the headset on and press "Always allow from this computer"` }
+        return {
+            reason: `device ${asking.serial} asks for permission: put the headset on and press "Always allow from this computer"`
+        }
     }
     const offline = devices.find((d) => d.state === 'offline')
     if (offline) {
-        return { reason: `device ${offline.serial} is offline: unplug and plug it back in, or run "adb kill-server" and try again` }
+        return {
+            reason: `device ${offline.serial} is offline: unplug and plug it back in, or run "adb kill-server" and try again`
+        }
     }
     const driver =
         platform === 'win32'
@@ -132,10 +139,18 @@ export function pickQuest(devices, wanted = '', platform = process.platform) {
 }
 
 export function parseArgs(argv) {
-    const args = { port: 5173, portGiven: false, path: '/algovrithm', stop: false, start: false, connect: '', serial: '' }
+    const args = {
+        port: 5173,
+        portGiven: false,
+        path: '/algovrithm',
+        stop: false,
+        start: false,
+        connect: '',
+        serial: ''
+    }
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i]
-        if (a === '--port') (args.port = Number(argv[++i])), (args.portGiven = true)
+        if (a === '--port') ((args.port = Number(argv[++i])), (args.portGiven = true))
         else if (a === '--path') args.path = argv[++i]
         else if (a === '--serial') args.serial = argv[++i]
         else if (a === '--connect') args.connect = argv[++i] || ''
@@ -144,7 +159,8 @@ export function parseArgs(argv) {
         else if (a === '--help' || a === '-h') args.help = true
         else throw new Error(`unknown option ${a}`)
     }
-    if (!Number.isInteger(args.port) || args.port < 1 || args.port > 65535) throw new Error('--port needs a number 1–65535')
+    if (!Number.isInteger(args.port) || args.port < 1 || args.port > 65535)
+        throw new Error('--port needs a number 1–65535')
     if (!args.path.startsWith('/')) args.path = `/${args.path}`
     if (args.connect) {
         args.connect = parseConnect(args.connect)
@@ -169,7 +185,10 @@ export function headsetUrl(port, pagePath) {
 /** Did the page land? A tab with the address that was not there before (devtools /json/list). */
 export function landedTab(before, after, url) {
     const known = new Set(before.map((t) => t.id))
-    return after.find((t) => t.type === 'page' && String(t.url).startsWith(url) && !known.has(t.id)) || null
+    return (
+        after.find((t) => t.type === 'page' && String(t.url).startsWith(url) && !known.has(t.id)) ||
+        null
+    )
 }
 
 /** By cable, open the wifi door when a restart closed it (adb's tcp port property is empty after boot). */
@@ -189,11 +208,21 @@ export function devTreeFor(registry, rootDir) {
     }
     const root = real(rootDir)
     for (const [tree, entry] of Object.entries(trees)) {
-        if (entry && entry.path && real(entry.path) === root && Number.isInteger(entry.web)) return { tree, port: entry.web }
+        if (entry && entry.path && real(entry.path) === root && Number.isInteger(entry.web))
+            return { tree, port: entry.web }
     }
     const base = path.basename(root)
-    const tree = base === 'di.iiii' ? 'main' : base.startsWith('di.iiii-') ? base.slice('di.iiii-'.length) : ''
-    return tree && trees[tree] && Number.isInteger(trees[tree].web) ? { tree, port: trees[tree].web } : tree ? { tree, port: null } : null
+    const tree =
+        base === 'di.iiii'
+            ? 'main'
+            : base.startsWith('di.iiii-')
+              ? base.slice('di.iiii-'.length)
+              : ''
+    return tree && trees[tree] && Number.isInteger(trees[tree].web)
+        ? { tree, port: trees[tree].web }
+        : tree
+          ? { tree, port: null }
+          : null
 }
 
 function findAdb() {
@@ -210,9 +239,13 @@ function findAdb() {
 
 function onPath(cmd) {
     try {
-        execFileSync(process.platform === 'win32' ? 'where' : 'sh', process.platform === 'win32' ? [cmd] : ['-c', `command -v ${cmd}`], {
-            stdio: 'ignore'
-        })
+        execFileSync(
+            process.platform === 'win32' ? 'where' : 'sh',
+            process.platform === 'win32' ? [cmd] : ['-c', `command -v ${cmd}`],
+            {
+                stdio: 'ignore'
+            }
+        )
         return true
     } catch {
         return false
@@ -237,8 +270,22 @@ async function waitForPort(port, seconds) {
     return false
 }
 
+// undo steps for a failure or Ctrl-C after something was started (dev stack, link, awake display)
+const undo = []
+function runUndo() {
+    while (undo.length) {
+        try {
+            undo.pop()()
+        } catch {
+            // best effort
+        }
+    }
+}
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => (runUndo(), process.exit(130)))
+
 function fail(message) {
     console.error(`dev:quest: ${message}`)
+    runUndo()
     process.exit(1)
 }
 
@@ -246,7 +293,9 @@ function fail(message) {
 function diDevTree() {
     if (process.platform !== 'linux' || !onPath('di-dev')) return null
     try {
-        const registry = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.config', 'di-dev', 'ports.json'), 'utf8'))
+        const registry = JSON.parse(
+            fs.readFileSync(path.join(os.homedir(), '.config', 'di-dev', 'ports.json'), 'utf8')
+        )
         return devTreeFor(registry, ROOT_DIR) || { tree: '', port: null }
     } catch {
         return { tree: '', port: null }
@@ -257,23 +306,34 @@ function diDevTree() {
 async function startDevServer(args) {
     const found = diDevTree()
     if (found) {
-        if (!found.tree) fail(`--start: this folder is not a di-dev tree; run di-dev up <tree> --path ${ROOT_DIR}`)
+        if (!found.tree)
+            fail(
+                `--start: this folder is not a di-dev tree; run di-dev up <tree> --path ${ROOT_DIR}`
+            )
         console.log(`dev:quest: starting the dev server: di-dev up ${found.tree}`)
         execFileSync('di-dev', ['up', found.tree], { stdio: 'inherit' })
         const port = diDevTree()?.port
         if (!port) fail(`--start: di-dev gave tree ${found.tree} no web port`)
-        if (args.portGiven && args.port !== port) console.log(`dev:quest: di-dev serves this tree on port ${port}, not ${args.port}`)
-        if (!(await waitForPort(port, 90))) fail(`--start: nothing answers on port ${port} after 90 s (di-dev logs ${found.tree})`)
+        if (args.portGiven && args.port !== port)
+            console.log(`dev:quest: di-dev serves this tree on port ${port}, not ${args.port}`)
+        if (!(await waitForPort(port, 90)))
+            fail(`--start: nothing answers on port ${port} after 90 s (di-dev logs ${found.tree})`)
         return { port, child: null }
     }
+    if (args.port !== 5173)
+        fail(
+            '--start without di-dev runs the dev stack, which serves port 5173 only: leave out --port'
+        )
     console.log('dev:quest: starting the dev server: node scripts/dev-stack.mjs')
     const child = spawn(process.execPath, [path.join(ROOT_DIR, 'scripts/dev-stack.mjs')], {
         stdio: 'inherit',
         cwd: ROOT_DIR,
         env: { ...process.env, VITE_PORT: String(args.port) }
     })
+    undo.push(() => child.kill('SIGTERM'))
     child.on('exit', (code) => process.exit(code ?? 0))
-    if (!(await waitForPort(args.port, 120))) fail(`--start: the dev server did not answer on port ${args.port} in 120 s`)
+    if (!(await waitForPort(args.port, 120)))
+        fail(`--start: the dev server did not answer on port ${args.port} in 120 s`)
     return { port: args.port, child }
 }
 
@@ -301,12 +361,19 @@ async function listTabs(base) {
 /** Open a new tab through the browser target (Target.createTarget). */
 async function devtoolsNewTab(base, url) {
     const version = await (await fetch(`${base}/json/version`)).json()
-    const wsUrl = String(version.webSocketDebuggerUrl || '').replace(/^ws:\/\/[^/]+/, base.replace(/^http/, 'ws'))
+    const wsUrl = String(version.webSocketDebuggerUrl || '').replace(
+        /^ws:\/\/[^/]+/,
+        base.replace(/^http/, 'ws')
+    )
     if (typeof WebSocket === 'function' && wsUrl) {
         await new Promise((resolve, reject) => {
             const ws = new WebSocket(wsUrl)
-            const timer = setTimeout(() => (ws.close(), reject(new Error('devtools did not answer in 10 s'))), 10000)
-            ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: 'Target.createTarget', params: { url } }))
+            const timer = setTimeout(
+                () => (ws.close(), reject(new Error('devtools did not answer in 10 s'))),
+                10000
+            )
+            ws.onopen = () =>
+                ws.send(JSON.stringify({ id: 1, method: 'Target.createTarget', params: { url } }))
             ws.onmessage = (event) => {
                 const msg = JSON.parse(String(event.data))
                 if (msg.id !== 1) return
@@ -314,7 +381,10 @@ async function devtoolsNewTab(base, url) {
                 ws.close()
                 return msg.error ? reject(new Error(msg.error.message)) : resolve(msg.result)
             }
-            ws.onerror = () => (clearTimeout(timer), reject(new Error('devtools connection failed')))
+            ws.onerror = () => (
+                clearTimeout(timer),
+                reject(new Error('devtools connection failed'))
+            )
         })
         return
     }
@@ -333,7 +403,19 @@ async function openPage(run, serial, url) {
         }
         // DEV_QUEST_OPEN=devtools skips the browser start: the fallback on its own (to check it, or when am start misbehaves)
         if (process.env.DEV_QUEST_OPEN !== 'devtools') {
-            run('-s', serial, 'shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-n', BROWSER_ACTIVITY, '-d', `'${url}'`)
+            run(
+                '-s',
+                serial,
+                'shell',
+                'am',
+                'start',
+                '-a',
+                'android.intent.action.VIEW',
+                '-n',
+                BROWSER_ACTIVITY,
+                '-d',
+                `'${url}'`
+            )
         }
         for (let i = 0; i < (process.env.DEV_QUEST_OPEN === 'devtools' ? 0 : 8); i++) {
             await sleep(750)
@@ -343,14 +425,31 @@ async function openPage(run, serial, url) {
                 // browser still starting
             }
         }
-        const top = run('-s', serial, 'shell', 'dumpsys activity activities | grep -m1 topResumedActivity || true')
+        const top = run(
+            '-s',
+            serial,
+            'shell',
+            'dumpsys activity activities | grep -m1 topResumedActivity || true'
+        )
         const inFront = /ActivityRecord\{\S+ \S+ ([^ }]+)/.exec(top)?.[1] || 'something else'
-        await devtoolsNewTab(base, url)
+        try {
+            await devtoolsNewTab(base, url)
+        } catch (error) {
+            throw new Error(
+                `the page did not open (in front: ${inFront}; devtools: ${error.message}); put the headset on and look for a dialog`,
+                {
+                    cause: error
+                }
+            )
+        }
         for (let i = 0; i < 8; i++) {
             await sleep(500)
-            if (landedTab(before, await listTabs(base), url)) return `opened as a new tab through devtools (in front: ${inFront})`
+            if (landedTab(before, await listTabs(base), url))
+                return `opened as a new tab through devtools (in front: ${inFront})`
         }
-        throw new Error(`the page did not open (in front: ${inFront}); put the headset on and look for a dialog`)
+        throw new Error(
+            `the page did not open (in front: ${inFront}); put the headset on and look for a dialog`
+        )
     })
 }
 
@@ -382,7 +481,25 @@ async function main() {
         } catch (error) {
             out = String(error.stdout || error.message)
         }
-        if (!/connected to/.test(out)) {
+        if (/connected to/.test(out)) {
+            let state = ''
+            for (let i = 0; i < 6 && state !== 'device'; i++) {
+                try {
+                    state = run('-s', args.connect, 'get-state')
+                } catch {
+                    state = ''
+                }
+                if (state !== 'device') await sleep(1000)
+            }
+            if (state !== 'device') {
+                fail(
+                    `${args.connect} is ${state || 'not ready'}` +
+                        (/unauthorized|^$/.test(state)
+                            ? ': put the headset on and press "Always allow from this computer"'
+                            : '')
+                )
+            }
+        } else {
             fail(
                 `adb connect ${args.connect}: ${out || 'no answer'} — is the headset awake, on a network this computer reaches, ` +
                     'and was its wifi door opened by cable since its last restart (npm run dev:quest once by cable)?'
@@ -394,17 +511,21 @@ async function main() {
     if (!picked.device) fail(picked.reason)
     const { serial, transport } = picked.device
 
-    // with di-dev, this folder's tree has its own port for life: use it unless --port says otherwise
-    let port = args.portGiven ? args.port : diDevTree()?.port || args.port
+    // with di-dev, this folder's tree has its own port for life: use it unless --port says otherwise;
+    // a tree di-dev has no port for yet is "not running" (never 5173, which may be another tree)
+    const tree = diDevTree()
+    let port = args.portGiven ? args.port : tree ? tree.port : args.port
 
     if (args.stop) {
         try {
-            run('-s', serial, 'reverse', '--remove', `tcp:${port}`)
+            if (port) run('-s', serial, 'reverse', '--remove', `tcp:${port}`)
         } catch {
             // already gone
         }
         run('-s', serial, 'shell', 'am', 'broadcast', '-a', AWAKE_OFF)
-        console.log(`dev:quest: link on port ${port} removed from ${serial}; the display sleeps again as usual`)
+        console.log(
+            `dev:quest: link on port ${port} removed from ${serial}; the display sleeps again as usual`
+        )
         return
     }
 
@@ -412,28 +533,53 @@ async function main() {
         // restarts adbd on the headset: links made before this would drop, so it comes first
         run('-s', serial, 'tcpip', String(WIFI_PORT))
         await sleep(1500)
-        execFileSync(adb, ['-s', serial, 'wait-for-device'], { stdio: 'ignore', timeout: 20000 })
-        console.log(`dev:quest: opened the headset's wifi door (port ${WIFI_PORT}); it stays open until the headset restarts`)
+        try {
+            execFileSync(adb, ['-s', serial, 'wait-for-device'], {
+                stdio: 'ignore',
+                timeout: 20000
+            })
+        } catch {
+            fail(
+                'the headset did not come back in 20 s after opening its wifi door (adb tcpip): unplug, plug back in, run again'
+            )
+        }
+        console.log(
+            `dev:quest: opened the headset's wifi door (port ${WIFI_PORT}); it stays open until the headset restarts`
+        )
     }
 
-    if (!(await portAnswers(port))) {
+    let startedChild = false
+    if (!port || !(await portAnswers(port))) {
         if (!args.start) {
-            fail(`nothing answers on port ${port} here: add --start, or start the dev server first (npm run dev)`)
+            const how = tree?.tree ? `di-dev up ${tree.tree}` : 'npm run dev'
+            fail(
+                `nothing answers on port ${port || "this tree's port"} here: add --start, or start the dev server first (${how})`
+            )
         }
-        port = (await startDevServer(args)).port
+        const started = await startDevServer(args)
+        port = started.port
+        startedChild = Boolean(started.child)
     }
 
     run('-s', serial, 'reverse', `tcp:${port}`, `tcp:${port}`)
+    undo.push(() => run('-s', serial, 'reverse', '--remove', `tcp:${port}`))
     run('-s', serial, 'shell', 'am', 'broadcast', '-a', AWAKE_ON)
+    undo.push(() => run('-s', serial, 'shell', 'am', 'broadcast', '-a', AWAKE_OFF))
     const url = headsetUrl(port, args.path)
     const how = await openPage(run, serial, url)
+
+    // success: the link and the awake display stay for the work; only a dev stack in front undoes them at Ctrl-C
+    if (!startedChild) undo.length = 0
 
     console.log('')
     console.log(`  Headset ${serial} (${transport}) shows:  ${url}  — ${how}`)
     console.log('  Saves here show in the headset at once. Enter VR works (localhost is secure).')
     console.log('  The display stays awake until --stop.')
-    if (transport === 'usb') console.log('  Unplugging ends the link; run this again after plugging back in.')
-    console.log(`  Remove the link:  npm run dev:quest -- --stop${args.portGiven ? ` --port ${port}` : ''}${transport === 'usb' ? '' : ` --serial ${serial}`}`)
+    if (transport === 'usb')
+        console.log('  Unplugging ends the link; run this again after plugging back in.')
+    console.log(
+        `  Remove the link:  npm run dev:quest -- --stop${args.portGiven ? ` --port ${port}` : ''}${transport === 'usb' ? '' : ` --serial ${serial}`}`
+    )
     console.log('')
 }
 
