@@ -32,6 +32,7 @@ import { isTypingTarget, keyHint, matchesKeyId } from '../input/keymap.js'
 import ContextMenu from './ContextMenu.jsx'
 import { useLongPress } from '../utils/useLongPress.js'
 import { openingView } from '../utils/openingView.js'
+import PlanCardBody, { PLAN_CARD_TYPES } from './PlanCardBody.jsx'
 import {
     arePortsCompatible,
     getNodeCardLines,
@@ -2145,6 +2146,10 @@ export default function RawGraphSurface({
                                         it can never collide with a port row. */}
                                     {showPorts && !inputs.length && !outputs.length && getNodeCardSummary(node) && !getNodeCardLines(node) ? (
                                         <span className="raw-graph-node-summary">{getNodeCardSummary(node)}</span>
+                                    ) : null}
+                                    {/* Sketch 2026-12-17: a Calendar, Tasks or di.bo card draws its own body under its ports. */}
+                                    {PLAN_CARD_TYPES.has(node.typeId) && (tier === 'full' || tier === 'summary') && !isEditing ? (
+                                        <PlanCardBody node={node} top={cardPortRows(node, portScopeNodes) * PORT_ROW_HEIGHT} />
                                     ) : null}
                                     {/* What the card holds — a List's rows under their
                                         groups, a Text's first lines. Below the ports and any

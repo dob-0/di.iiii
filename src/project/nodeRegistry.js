@@ -128,6 +128,9 @@ export const FAMILY_BY_TYPE = {
     'geom.constructor': 'make',
     'view.text': 'make',
     'view.list': 'make',
+    // sketch 2026-12-17 (owner N9880/N9881): a calendar and a task list as cards
+    'view.calendar': 'make',
+    'view.tasks': 'make',
     // Create sits with the things it makes, not with the panels it looks like.
     'view.library': 'make',
     'view.image': 'make',
@@ -217,6 +220,7 @@ export const FAMILY_BY_TYPE = {
     // agents — language models and working sessions as nodes
     'agent': 'agents',
     'agent.keeper': 'agents',
+    'agent.dibo': 'agents',
     'work.agent': 'agents',
     'work.status': 'agents',
     // pictures — image operators on the GPU (src/project/tops), TouchDesigner's TOPs
@@ -1915,6 +1919,44 @@ export const NODE_TYPES = {
         render: 'panel-2d',
     },
 
+    // --- Sketch 2026-12-17 (owner N9880 "calendar is calendar task is tasks so like
+    // the nodes"): Calendar and Tasks as cards on the canvas, di.bo beside them.
+    // Their body is drawn by src/raw/components/PlanCardBody.jsx. Sketch only.
+    'view.calendar': {
+        id: 'view.calendar',
+        label: 'Calendar',
+        category: 'view',
+        runtime: 'any',
+        singleton: false,
+        keywords: ['calendar', 'date', 'day', 'month', 'week', 'event', 'deadline', 'plan'],
+        inputs: [],
+        outputs: [
+            { id: 'events', type: 'string', label: 'Events' },
+            { id: 'next',   type: 'string', label: 'Next' },
+        ],
+        defaultValues: { month: '', today: '', layers: [], events: [] },
+        defaultFrame: { width: 560, height: 520 },
+        render: 'panel-2d',
+    },
+
+    'view.tasks': {
+        id: 'view.tasks',
+        label: 'Tasks',
+        category: 'view',
+        runtime: 'any',
+        singleton: false,
+        keywords: ['tasks', 'todo', 'to do', 'due', 'checklist', 'plan'],
+        inputs: [],
+        outputs: [
+            { id: 'text',  type: 'string', label: 'Rows' },
+            { id: 'count', type: 'number', label: 'Count' },
+            { id: 'late',  type: 'number', label: 'Late' },
+        ],
+        defaultValues: { today: '', groups: ['Late', 'This week', 'Next'], items: [] },
+        defaultFrame: { width: 520, height: 420 },
+        render: 'panel-2d',
+    },
+
     'view.image': {
         id: 'view.image',
         label: 'Image',
@@ -3563,6 +3605,27 @@ export const NODE_TYPES = {
     },
 
     // --- Agent ---------------------------------------------------------------
+
+    // Sketch 2026-12-17: di.bo, the studio's own assistant, as a card that reads
+    // the Calendar and Tasks wired into it and says what it notices.
+    'agent.dibo': {
+        id: 'agent.dibo',
+        label: 'di.bo',
+        category: 'agent',
+        runtime: 'any',
+        singleton: false,
+        keywords: ['dibo', 'di.bo', 'assistant', 'notice', 'plan'],
+        inputs: [
+            { id: 'events', type: 'string', label: 'Events' },
+            { id: 'tasks',  type: 'string', label: 'Tasks' },
+        ],
+        outputs: [
+            { id: 'notice', type: 'string', label: 'Notice' },
+        ],
+        defaultValues: { notices: [], asks: [] },
+        defaultFrame: { width: 440, height: 560 },
+        render: 'panel-2d',
+    },
 
     'agent.keeper': {
         id: 'agent.keeper',

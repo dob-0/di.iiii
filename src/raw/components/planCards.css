@@ -1,0 +1,81 @@
+/* Sketch 2026-12-17 (owner N9880/N9881): the bodies of the Calendar, Tasks and di.bo cards.
+   Today's card look (raw.css): Inter for words, the mono for small labels, no glow, square corners. */
+.plan-card-body {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    padding-top: var(--di-space-2, 8px);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+    pointer-events: none;
+    color: rgba(255, 255, 255, 0.86);
+    font-size: 13px;
+    line-height: 18px;
+}
+.plan-card-body h4 {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0 0 6px;
+    font-family: var(--di-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--di-text-muted, rgba(255, 255, 255, 0.6));
+}
+.plan-count { color: rgba(255, 255, 255, 0.45) }
+.plan-dot { display: inline-block; width: 8px; height: 8px; margin-right: 5px; vertical-align: 1px }
+.plan-card-empty { margin: 0; color: var(--di-text-muted) }
+
+/* Calendar: the month as a grid, layers as colours */
+.plan-cal { display: flex; flex-direction: column; gap: 8px }
+.plan-cal-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap }
+.plan-cal-month { font-size: 15px; font-weight: 600; color: #fff }
+.plan-cal-layers { display: flex; gap: 12px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: rgba(255, 255, 255, 0.7); flex-wrap: wrap }
+.plan-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.08) }
+.plan-cal-wd { padding: 2px 5px; background: #1b1b1f; font-family: var(--di-mono); font-size: 11px; color: rgba(255, 255, 255, 0.5) }
+.plan-cal-cell { display: flex; flex-direction: column; gap: 2px; min-height: 52px; padding: 3px 4px 4px; background: #17171a; min-width: 0 }
+.plan-cal-cell.is-out { background: #131315 }
+.plan-cal-cell.is-out .plan-cal-num { color: rgba(255, 255, 255, 0.25) }
+.plan-cal-cell.is-today { box-shadow: inset 0 0 0 1px #fff }
+.plan-cal-num { font-family: var(--di-mono); font-size: 11px; line-height: 14px; color: rgba(255, 255, 255, 0.6) }
+.plan-cal-cell.is-today .plan-cal-num { color: #fff; font-weight: 600 }
+.plan-cal-ev {
+    display: block;
+    padding: 1px 3px 1px 5px;
+    border-left: 3px solid var(--ev);
+    background: color-mix(in srgb, var(--ev) 16%, transparent);
+    font-size: 11px;
+    line-height: 14px;
+    color: rgba(255, 255, 255, 0.92);
+    overflow-wrap: break-word; /* a word breaks only when it is longer than the day */
+}
+.plan-cal-ev.is-deadline { border-left-style: double; background: transparent; border-bottom: 1px dashed color-mix(in srgb, var(--ev) 60%, transparent) }
+.plan-cal-ev.is-proposed { border-left-style: dotted; background: transparent; color: rgba(255, 255, 255, 0.7) }
+.plan-cal-time { display: block; font-family: var(--di-mono); font-size: 11px; color: rgba(255, 255, 255, 0.65) }
+
+/* Tasks: rows with a box and a due day */
+.plan-tasks { display: flex; flex-direction: column; gap: 12px }
+.plan-tasks ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px }
+.plan-task { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 8px; align-items: start }
+.plan-box { width: 12px; height: 12px; margin-top: 3px; border: 1px solid rgba(255, 255, 255, 0.55) }
+.plan-task-text { overflow-wrap: anywhere }
+.plan-task-due { font-family: var(--di-mono); font-size: 11px; color: rgba(255, 255, 255, 0.6); white-space: nowrap }
+.plan-task-due.is-late { color: #ff6e6e }
+.plan-task.is-done .plan-task-text { text-decoration: line-through; color: rgba(255, 255, 255, 0.4) }
+
+/* di.bo: what it noticed, with its two answers, and the ask box */
+.plan-dibo { display: flex; flex-direction: column; gap: 4px; height: 100% }
+.plan-dibo-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px }
+.plan-dibo-notice { padding: 8px 10px; background: rgba(255, 255, 255, 0.04); border-left: 2px solid #a8ff9e }
+.plan-dibo-notice p { margin: 0 0 6px; overflow-wrap: anywhere }
+.plan-dibo-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap }
+.plan-btn { padding: 2px 8px; border: 1px solid rgba(255, 255, 255, 0.3); font-size: 12px; line-height: 18px; white-space: nowrap }
+.plan-btn.is-yes { border-color: #a8ff9e; color: #a8ff9e }
+.plan-dibo-day { margin-left: auto; font-family: var(--di-mono); font-size: 11px; color: rgba(255, 255, 255, 0.5) }
+.plan-dibo-ask { margin-top: 8px; display: flex; flex-direction: column; gap: 6px }
+.plan-dibo-field { padding: 6px 10px; border: 1px solid rgba(255, 255, 255, 0.25); color: rgba(255, 255, 255, 0.5) }
+.plan-dibo-tries { display: flex; gap: 6px; flex-wrap: wrap }
+.plan-chip { padding: 1px 8px; background: rgba(255, 255, 255, 0.06); font-size: 12px; line-height: 18px; color: rgba(255, 255, 255, 0.75) }
