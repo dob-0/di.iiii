@@ -76,39 +76,89 @@ function Card({ c }) {
     )
 }
 
+const VIEWS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month']]
+const startView = () => {
+    const v = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('view') : null
+    return VIEWS.some(([k]) => k === v) ? v : 'week'
+}
+const addMonths = (t, n) => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1) }
+
+function Inbox({ inbox }) {
+    return (
+        <section className="pl-col pl-col--inbox" aria-label="Inbox">
+            <header className="pl-col-head">
+                <span className="pl-col-day">Inbox</span>
+                <span className="pl-col-sub">no day yet</span>
+            </header>
+            <ul className="pl-cards">{inbox.map((c) => <Card key={c.id} c={c} />)}</ul>
+        </section>
+    )
+}
+
 export default function PlanSurface() {
     const data = sketchData || EMPTY
     const today = parseDay(data.today)
-    const [shift, setShift] = useState(0)
+    const [view, setView] = useState(startView)
+    const [anchor, setAnchor] = useState(today)
     const [shown, setShown] = useState(() => Object.fromEntries(data.layers.map((l) => [l.key, true])))
     const board = useRef(null)
     // a narrow window scrolls the board sideways: open it on today's column, not on the past
     useEffect(() => {
         const b = board.current, t = b?.querySelector('.pl-col.is-today')
         if (b && t && b.scrollWidth > b.clientWidth) b.scrollLeft = t.offsetLeft - b.offsetLeft
-    }, [shift])
+    }, [anchor, view])
 
-    const start = mondayOf(today) + shift * 7 * DAY_MS
-    const days = Array.from({ length: 7 }, (_, i) => isoDay(start + i * DAY_MS))
     const all = cardsOf(data)
     const cards = all.filter((c) => c.layer === null || shown[c.layer])
     const on = (d) => cards.filter((c) => c.day === d).sort((a, b) => a.sort.localeCompare(b.sort))
     const inbox = cards.filter((c) => c.day === null)
-    const count = (key) => all.filter((c) => c.layer === key && c.day && days.includes(c.day)).length
-    const range = `${shortDay(days[0])} – ${shortDay(days[6])}`
-    const weekName = shift === 0 ? 'This week' : shift === 1 ? 'Next week' : shift === -1 ? 'Last week' : 'Week'
+
+    // what the chosen view covers
+    let days, name, range, isNow
+    if (view === 'day') {
+        days = [isoDay(anchor)]
+        const n = Math.round((anchor - today) / DAY_MS)
+        name = n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n === -1 ? 'Yesterday' : WEEKDAYS[(new Date(anchor).getUTCDay() + 6) % 7]
+        range = shortDay(days[0])
+        isNow = n === 0
+    } else if (view === 'month') {
+        const first = addMonths(anchor, 0), next = addMonths(anchor, 1)
+        const gridStart = mondayOf(first), gridEnd = mondayOf(next - DAY_MS) + 7 * DAY_MS
+        days = Array.from({ length: Math.round((gridEnd - gridStart) / DAY_MS) }, (_, i) => isoDay(gridStart + i * DAY_MS))
+        const d = new Date(first)
+        name = `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][d.getUTCMonth()]}`
+        range = String(d.getUTCFullYear())
+        isNow = addMonths(today, 0) === first
+    } else {
+        const start = mondayOf(anchor)
+        days = Array.from({ length: 7 }, (_, i) => isoDay(start + i * DAY_MS))
+        const n = Math.round((start - mondayOf(today)) / (7 * DAY_MS))
+        name = n === 0 ? 'This week' : n === 1 ? 'Next week' : n === -1 ? 'Last week' : 'Week'
+        range = `${shortDay(days[0])} – ${shortDay(days[6])}`
+        isNow = n === 0
+    }
+    const inView = (c) => c.day && days.includes(c.day) && (view !== 'month' || c.day.slice(0, 7) === isoDay(addMonths(anchor, 0)).slice(0, 7))
+    const count = (key) => all.filter((c) => c.layer === key && inView(c)).length
+    const move = (n) => setAnchor((a) => (view === 'day' ? a + n * DAY_MS : view === 'week' ? a + n * 7 * DAY_MS : addMonths(a, n)))
+    const nowLabel = view === 'day' ? 'Today' : view === 'week' ? 'This week' : 'This month'
+    const openDay = (d) => { setAnchor(parseDay(d)); setView('day') }
 
     return (
-        <main className="pl" aria-label="Plan">
+        <main className={`pl pl--${view}`} aria-label="Plan">
             <header className="pl-bar">
                 <div className="pl-bar-words">
-                    <p className="pl-eyebrow">Plan · <span className="pl-sketch">sketch v2 · real data · buttons not wired</span></p>
-                    <h1 className="pl-title">{weekName} <span className="pl-range">{range}</span></h1>
+                    <p className="pl-eyebrow">Plan · <span className="pl-sketch">sketch v3 · real data · buttons not wired</span></p>
+                    <h1 className="pl-title">{name} <span className="pl-range">{range}</span></h1>
                 </div>
                 <div className="pl-nav">
-                    <button type="button" className="pl-btn" onClick={() => setShift((s) => s - 1)}>Earlier</button>
-                    <button type="button" className="pl-btn" aria-pressed={shift === 0} onClick={() => setShift(0)}>This week</button>
-                    <button type="button" className="pl-btn" onClick={() => setShift((s) => s + 1)}>Later</button>
+                    <div className="pl-views" role="group" aria-label="View">
+                        {VIEWS.map(([k, label]) => (
+                            <button key={k} type="button" className="pl-btn" aria-pressed={view === k} onClick={() => setView(k)}>{label}</button>
+                        ))}
+                    </div>
+                    <button type="button" className="pl-btn" onClick={() => move(-1)}>Earlier</button>
+                    <button type="button" className="pl-btn" aria-pressed={isNow} onClick={() => setAnchor(today)}>{nowLabel}</button>
+                    <button type="button" className="pl-btn" onClick={() => move(1)}>Later</button>
                 </div>
             </header>
 
@@ -130,30 +180,78 @@ export default function PlanSurface() {
                 <p className="pl-sources"><span className="pl-eyebrow">From</span> {data.sources.join(' · ')} · {data.read}</p>
             </div>
 
-            <div className="pl-board" ref={board} aria-label={range}>
-                <section className="pl-col pl-col--inbox" aria-label="Inbox">
-                    <header className="pl-col-head">
-                        <span className="pl-col-day">Inbox</span>
-                        <span className="pl-col-sub">no day yet</span>
-                    </header>
-                    <ul className="pl-cards">{inbox.map((c) => <Card key={c.id} c={c} />)}</ul>
-                </section>
-                {days.map((d) => {
-                    const t = parseDay(d)
-                    const list = on(d)
-                    return (
-                        <section key={d} aria-label={shortDay(d)}
-                            className={`pl-col${t === today ? ' is-today' : ''}${t < today ? ' is-past' : ''}`} aria-current={t === today ? 'date' : undefined}>
-                            <header className="pl-col-head">
-                                <span className="pl-col-day">{WEEKDAYS[(new Date(t).getUTCDay() + 6) % 7]} <b>{dayNum(d)}</b></span>
-                                <span className="pl-col-sub">{t === today ? 'today' : list.length ? `${list.length} card${list.length === 1 ? '' : 's'}` : 'free'}</span>
-                                <button type="button" className="pl-add" aria-label={`Add to ${shortDay(d)}`} title="Add">+</button>
-                            </header>
-                            <ul className="pl-cards">{list.map((c) => <Card key={c.id} c={c} />)}</ul>
-                        </section>
-                    )
-                })}
-            </div>
+            {view === 'week' ? (
+                <div className="pl-board" ref={board} aria-label={range}>
+                    <Inbox inbox={inbox} />
+                    {days.map((d) => {
+                        const t = parseDay(d)
+                        const list = on(d)
+                        return (
+                            <section key={d} aria-label={shortDay(d)}
+                                className={`pl-col${t === today ? ' is-today' : ''}${t < today ? ' is-past' : ''}`} aria-current={t === today ? 'date' : undefined}>
+                                <header className="pl-col-head">
+                                    <button type="button" className="pl-col-day pl-col-open" onClick={() => openDay(d)} title={`Open ${shortDay(d)}`}>
+                                        {WEEKDAYS[(new Date(t).getUTCDay() + 6) % 7]} <b>{dayNum(d)}</b>
+                                    </button>
+                                    <span className="pl-col-sub">{t === today ? 'today' : list.length ? `${list.length} card${list.length === 1 ? '' : 's'}` : 'free'}</span>
+                                    <button type="button" className="pl-add" aria-label={`Add to ${shortDay(d)}`} title="Add">+</button>
+                                </header>
+                                <ul className="pl-cards">{list.map((c) => <Card key={c.id} c={c} />)}</ul>
+                            </section>
+                        )
+                    })}
+                </div>
+            ) : null}
+
+            {view === 'day' ? (
+                // one day as a board: a column per layer, di.bo's notes in their own column
+                <div className="pl-board pl-board--day" ref={board} aria-label={range}>
+                    <Inbox inbox={inbox} />
+                    {[...data.layers, { key: 'dibo', name: 'di.bo noticed', who: 'what di.bo wants you to decide' }].map((l) => {
+                        const list = on(days[0]).filter((c) => (l.key === 'dibo' ? c.kind === 'dibo' : c.layer === l.key && c.kind !== 'dibo'))
+                        const off = l.key !== 'dibo' && !shown[l.key]
+                        return (
+                            <section key={l.key} aria-label={l.name} className={`pl-col pl-layer--${l.key}${isNow ? ' is-now' : ''}`}>
+                                <header className="pl-col-head">
+                                    <span className="pl-col-day pl-col-layer">{l.key !== 'dibo' ? <span className="pl-layer-swatch" aria-hidden="true" /> : null}{l.name}</span>
+                                    <span className="pl-col-sub">{off ? 'hidden' : list.length ? `${list.length} card${list.length === 1 ? '' : 's'}` : 'free'}</span>
+                                    {l.key !== 'dibo' ? <button type="button" className="pl-add" aria-label={`Add to ${l.name}`} title="Add">+</button> : null}
+                                </header>
+                                <ul className="pl-cards">{list.map((c) => <Card key={c.id} c={c} />)}</ul>
+                                <p className="pl-col-who">{l.who}</p>
+                            </section>
+                        )
+                    })}
+                </div>
+            ) : null}
+
+            {view === 'month' ? (
+                <div className="pl-month" aria-label={`${name} ${range}`}>
+                    {WEEKDAYS.map((w) => <div key={w} className="pl-month-wd">{w}</div>)}
+                    {days.map((d) => {
+                        const t = parseDay(d)
+                        const list = on(d)
+                        const out = d.slice(0, 7) !== isoDay(addMonths(anchor, 0)).slice(0, 7)
+                        return (
+                            <div key={d} role="button" tabIndex={0} onClick={() => openDay(d)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDay(d) } }}
+                                aria-current={t === today ? 'date' : undefined}
+                                aria-label={`${shortDay(d)}: ${list.length ? list.map((c) => (c.kind === 'dibo' ? 'a di.bo question' : c.title)).join(', ') : 'free'}`}
+                                className={`pl-mday${t === today ? ' is-today' : ''}${t < today ? ' is-past' : ''}${out ? ' is-out' : ''}`}>
+                                <span className="pl-mday-num">{dayNum(d)}</span>
+                                {list.slice(0, list.length > 4 ? 3 : 4).map((c) => (
+                                    <span key={c.id} className={`pl-chip pl-chip--${c.kind} pl-layer--${c.layer}`}>
+                                        <span className="pl-chip-text">
+                                            {c.kind === 'dibo' ? 'di.bo: ' : c.kind === 'deadline' ? 'Last day: ' : c.when && /^\d/.test(c.when) ? `${c.when.slice(0, 5)} ` : ''}
+                                            {c.kind === 'dibo' ? 'a question' : c.title}
+                                        </span>
+                                    </span>
+                                ))}
+                                {list.length > 4 ? <span className="pl-chip pl-chip--more"><span className="pl-chip-text">+ {list.length - 3} more</span></span> : null}
+                            </div>
+                        )
+                    })}
+                </div>
+            ) : null}
         </main>
     )
 }
