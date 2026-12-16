@@ -306,3 +306,55 @@
     .pl-chip--proposed { background: transparent; box-shadow: inset 0 0 0 1px var(--pl-nights); }
     .pl-chip-text { display: none; }
 }
+
+/* ── Desk (sketch v4, N9868): the week as windows on an open canvas ── */
+.pl-desk-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pl-desk-tools {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--di-space-3);
+    padding: 6px var(--pl-pad);
+    border-top: 1px solid var(--pl-line);
+}
+.pl-desk {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    cursor: grab;
+    border-top: 1px solid var(--pl-line);
+    /* the open canvas: a quiet 32px grid, like di's Raw canvas */
+    background-color: var(--di-black);
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+    background-size: 32px 32px;
+    background-attachment: local;
+    scrollbar-color: var(--pl-line-strong) transparent;
+}
+.pl-desk.is-panning { cursor: grabbing; }
+.pl-desk-sheet { position: relative; min-width: 100%; min-height: 100%; }
+.pl-win {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--di-black);
+    border: 1px solid var(--pl-line-strong);
+    cursor: default;
+}
+.pl-win.pl-col--inbox { background: #0b0b0c; }
+.pl-win.is-today { border-color: var(--di-cyan); }
+.pl-win.is-today .pl-col-day, .pl-win.is-today .pl-col-day b, .pl-win.is-today .pl-col-sub { color: var(--di-cyan); }
+.pl-win.is-past .pl-col-day, .pl-win.is-past .pl-col-day b { color: var(--pl-dim); }
+.pl-win.is-moving { opacity: 0.92; }
+.pl-win-bar { cursor: move; touch-action: none; user-select: none; background: rgba(255, 255, 255, 0.04); }
+.pl-win-bar:focus-visible { outline: 1px solid var(--di-cyan); outline-offset: -1px; }
+.pl-win-bar button { cursor: pointer; }
+@media (max-width: 720px) {
+    .pl-desk-wrap { flex: none; }
+    .pl-desk { flex: none; overflow-x: auto; overflow-y: visible; cursor: default; }
+    /* on a phone a desk window still keeps its cards inside it */
+    .pl-win .pl-cards { flex: 1; min-height: 0; overflow-y: auto; }
+}
