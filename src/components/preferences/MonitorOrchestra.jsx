@@ -12,7 +12,9 @@ import '../../styles/orchestra.css'
 //
 // Two sources: the chats' own terminals through the local door (GET /api/monitor/term: tmux sessions on
 // the di-chat socket, only on your own di on this computer), and the chats block of the Monitor (state,
-// steps, last line, open question, page), matched by the chat's title.
+// steps, last line, open question, page), matched by the chat's session id (its title only when no id is known).
+// 12-14 (N9502 "there are some bags"): only a chat NAMED lead is the lead; without one the page says so. Chats of
+// yours that run in a terminal window outside tmux are listed from the report: they cannot be watched or typed to here.
 
 const GROUP_TONE = { ask: 'warning', working: 'success', idle: 'muted', done: 'accent' }
 const GROUP_LABEL = { ask: 'asks you', working: 'working', idle: 'idle', done: 'finished' }
@@ -88,7 +90,7 @@ function TypeBox({ name, title, onSent }) {
                 <span className="orch2-prompt" aria-hidden="true">❯</span>
                 <textarea id="orch2-type-input" className="orch2-input" rows={2} value={text} onChange={(e) => setText(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send() } }}
-                    placeholder={`Write to ${title}. Enter sends one line.`} />
+                    placeholder="Enter sends one line" />
                 <button type="submit" className="orch-pick is-first orch2-send" disabled={busy || !text.trim()}>{busy ? 'Sending' : 'Send'}</button>
             </div>
             {note ? <p className={`monitor-meta orch2-type-note${note.ok ? '' : ' is-down'}`} data-orch2-type-note={note.ok ? 'ok' : 'down'} role="status">{note.text}</p> : null}
@@ -96,7 +98,32 @@ function TypeBox({ name, title, onSent }) {
     )
 }
 
-function BgCard({ chat, row, watching, onWatch, onPage, pageOpen, pageReady, onClosed }) {
+// the report row of a tmux chat: the same session id, else (an older report or no session file) the same title
+export const rowFor = (rows, chat) => (chat?.sessionId && rows.find((r) => r.id === chat.sessionId)) || rows.find((r) => r.title === chat?.title) || null
+// the leader: only a chat named "lead" (di-chat's convention); a chat that merely has a watcher is no lead (12-14)
+export const leadOf = (chats) => chats.find((c) => c.name === LEAD_NAME) || null
+// the chats of this computer the report knows that run in no tmux pane: his own terminal windows
+export const terminalRows = (rows, chats, host) => rows.filter((r) => (!host || !r.host || r.host === host) && !chats.some((c) => (c.sessionId && c.sessionId === r.id) || c.title === r.title))
+
+function TerminalCard({ row }) {
+    const group = row.group || 'idle'
+    const ask = questionOf(row)
+    return (
+        <article className={`monitor-chat orch-card orch2-bg orch2-own tone-${GROUP_TONE[group] || 'muted'}`} data-orch2-own={row.id}>
+            <header className="monitor-chat-head">
+                <i className={`monitor-live-square${group === 'working' ? '' : ' is-off'}`} aria-hidden="true" />
+                <span className="monitor-chat-title">{row.title}</span>
+                <span className="monitor-chat-tag">{GROUP_LABEL[group]}</span>
+            </header>
+            {ask || row.says ? <p className="monitor-chat-says">{plain(ask?.question || row.says)}</p> : null}
+            <footer className="orch-foot">
+                <span className="monitor-meta">{group === 'working' ? 'working now' : idleLabel(row.idleMinutes)} · in its own terminal window: read here, type to it there</span>
+            </footer>
+        </article>
+    )
+}
+
+function BgCard({ chat, row, watching, onWatch, onPage, pageOpen, pageReady, onClosed, hasLead }) {
     const [confirm, setConfirm] = useState(false)
     const [note, setNote] = useState(null)
     const group = row?.group || 'idle'
@@ -124,7 +151,7 @@ function BgCard({ chat, row, watching, onWatch, onPage, pageOpen, pageReady, onC
             ) : null}
             {ask || row?.says ? <p className="monitor-chat-says">{plain(ask?.question || row.says)}</p> : null}
             <footer className="orch-foot">
-                <span className="monitor-meta">{group === 'working' ? 'working now' : idleLabel(row?.idleMinutes)}{ask ? ' · its question goes through the lead' : ''}{note ? ` · ${note}` : ''}</span>
+                <span className="monitor-meta">{group === 'working' ? 'working now' : idleLabel(row?.idleMinutes)}{ask ? (hasLead ? ' · its question goes through the lead' : ' · it asks you: Watch it to answer') : ''}{note ? ` · ${note}` : ''}</span>
                 <span className="orch-actions">
                     {row?.page && pageReady ? <button type="button" className={`preferences-inline-action orch-act${pageOpen ? ' is-on' : ''}`} data-orch-page={chat.name} onClick={onPage}>{pageOpen ? 'Page shown' : 'Its page'}</button> : null}
                     {group !== 'working' && !confirm ? <button type="button" className="preferences-inline-action orch-act" data-orch-close={chat.name} onClick={() => setConfirm(true)}>Close chat</button> : null}
@@ -212,7 +239,7 @@ export default function MonitorOrchestra({ chatsPanel }) {
         const load = async () => {
             const out = await call('/api/monitor/term')
             if (!alive) return
-            setDoor(out.ok ? { phase: 'ok', chats: out.chats || [] } : { phase: 'shut', chats: [], words: doorWords(out) })
+            setDoor(out.ok ? { phase: 'ok', chats: out.chats || [], host: out.host || null } : { phase: 'shut', chats: [], words: doorWords(out) })
         }
         load()
         const timer = setInterval(load, POLL_MS)
@@ -220,11 +247,22 @@ export default function MonitorOrchestra({ chatsPanel }) {
     }, [tick])
 
     const rows = useMemo(() => chatsPanel?.rows || [], [chatsPanel])
-    const rowOf = useCallback((chat) => rows.find((r) => r.title === chat.title) || null, [rows])
-    // the lead is the chat named "lead" (di-chat's convention); without one, the chat a terminal of yours shows, else the first
-    const lead = door.chats.find((c) => c.name === LEAD_NAME) || door.chats.find((c) => c.watchers > 0) || door.chats[0] || null
-    const shown = (watch && door.chats.find((c) => c.name === watch)) || lead
+    const rowOf = useCallback((chat) => rowFor(rows, chat), [rows])
+    const lead = leadOf(door.chats)
+    // without a lead the big screen shows the chat you picked, else the first that asks you, else the first
+    const firstAsking = door.chats.find((c) => rowFor(rows, c)?.group === 'ask') || door.chats[0] || null
+    const shown = (watch && door.chats.find((c) => c.name === watch)) || lead || firstAsking
     const background = door.chats.filter((c) => c !== lead)
+    const own = useMemo(() => terminalRows(rows, door.chats, door.host), [rows, door.chats, door.host])
+    // with no lead the automatic pick is pinned once (review 12-14): a poll where another chat starts asking must not swap the
+    // screen and the typing box under his hands; it moves again only when the pinned chat is gone
+    const autoName = !lead && firstAsking ? firstAsking.name : null
+    const watchGone = Boolean(watch) && door.phase === 'ok' && !door.chats.some((c) => c.name === watch)
+    useEffect(() => {
+        if (door.phase !== 'ok') return
+        if (watchGone) setWatch(null)
+        else if (!watch && autoName) setWatch(autoName)
+    }, [door.phase, watch, watchGone, autoName])
     const leadAsk = lead ? questionOf(rowOf(lead)) : null
     const openAsk = leadAsk && !sent[leadAsk.question] ? leadAsk : null
     const pages = useMemo(() => rows.filter((r) => r.page).map((r) => ({ url: r.page, from: r.title, tree: treeOf(r.page) })), [rows])
@@ -274,27 +312,34 @@ export default function MonitorOrchestra({ chatsPanel }) {
 
     if (door.phase === 'loading') return <p className="monitor-note" data-orch="loading">Looking for the chats…</p>
     if (door.phase === 'shut') return <p className="monitor-note is-down" data-orch="shut">{door.words}</p>
-    if (!lead) {
+    const ownList = own.length ? (
+        <section className="orch2-own-list" data-orch2-own-list="">
+            <h3 className="orch-lead-head"><span className="orch-label">in your terminal</span> {own.length} chat{own.length === 1 ? '' : 's'} outside tmux: listed from the report, not watched or typed to here</h3>
+            <div className="orch2-bg-list">{own.map((r) => <TerminalCard key={r.id} row={r} />)}</div>
+        </section>
+    ) : null
+    if (!shown) {
         return (
             <div className="orch orch2" data-orch="empty">
                 <p className="monitor-note">No chat runs in the background on this computer. A chat started with di-chat shows up here.</p>
+                {ownList}
             </div>
         )
     }
     return (
         <div className="orch orch2" data-orch="">
-            <div className={`monitor-hero tone-${openAsk ? 'warning' : 'success'}`} data-orch-hero="">
-                <span className="monitor-hero-text">{openAsk ? 'The lead asks you 1 thing' : 'The lead waits for your word'}</span>
-                <span className="monitor-meta">{background.length} chat{background.length === 1 ? '' : 's'} in the background, no windows</span>
+            <div className={`monitor-hero tone-${!lead ? 'muted' : openAsk ? 'warning' : 'success'}`} data-orch-hero={lead ? 'lead' : 'no-lead'}>
+                <span className="monitor-hero-text">{!lead ? 'No lead chat runs in the background' : openAsk ? 'The lead asks you 1 thing' : 'The lead waits for your word'}</span>
+                <span className="monitor-meta">{background.length} chat{background.length === 1 ? '' : 's'} in the background, no windows{own.length ? ` · ${own.length} in your terminal, listed below` : ''}{!lead ? ' · a chat named “lead” would be steered from here' : ''}</span>
             </div>
             <div className="orch2-body">
-                <section ref={leadRef} className={`orch2-lead tone-${shown === lead ? 'warning' : 'accent'}`} data-orch2-lead={shown.name}>
+                <section ref={leadRef} className={`orch2-lead tone-${lead && shown === lead ? 'warning' : 'accent'}`} data-orch2-lead={shown.name}>
                     <header className="orch2-lead-head">
                         <i className="monitor-live-square" aria-hidden="true" />
-                        <span className="orch-label">{shown !== lead ? 'watching' : lead.name === LEAD_NAME ? 'lead chat' : 'chat (none is named lead)'}</span>
+                        <span className="orch-label">{shown === lead ? 'lead chat' : 'watching'}</span>
                         <strong className="orch2-lead-title">{shown.title}</strong>
                         <span className="monitor-meta">{shown === lead ? 'live · the same chat as in its terminal' : 'a background chat, live; what you type goes to it'}</span>
-                        {shown !== lead ? <button type="button" className="preferences-inline-action orch-act" data-orch2-back="" onClick={() => setWatch(null)}>Back to the lead</button> : null}
+                        {lead && shown !== lead ? <button type="button" className="preferences-inline-action orch-act" data-orch2-back="" onClick={() => setWatch(null)}>Back to the lead</button> : null}
                     </header>
                     <MonitorChatTerm key={shown.name} name={shown.name} title={shown.title} onEnded={refresh} />
                     {shown === lead ? <LeadAsks ask={leadAsk} sent={sent} busy={busy} onPick={pick} /> : null}
@@ -303,12 +348,12 @@ export default function MonitorOrchestra({ chatsPanel }) {
                     {shown === lead && leadRow ? <p className="monitor-meta orch2-status">{[GROUP_LABEL[leadRow.group], leadRow.steps?.total ? `${leadRow.steps.done}/${leadRow.steps.total} steps` : null, leadRow.context ? `${Math.round(leadRow.context / 1000)} k context` : null].filter(Boolean).join(' · ')}</p> : null}
                 </section>
                 <aside className="orch2-side" data-orch2-side="">
-                    <h3 className="orch-lead-head"><span className="orch-label">background</span> no window, the lead steers them</h3>
+                    <h3 className="orch-lead-head"><span className="orch-label">background</span> {lead ? 'no window, the lead steers them' : 'no window; Watch one to read it and type to it'}</h3>
                     <div className="orch2-bg-list">
                         {background.length ? background.map((c) => {
                             const row = rowOf(c)
                             return (
-                                <BgCard key={c.name} chat={c} row={row} watching={watch === c.name} onWatch={() => setWatch(watch === c.name ? null : c.name)}
+                                <BgCard key={c.name} chat={c} row={row} hasLead={Boolean(lead)} watching={shown?.name === c.name} onWatch={() => setWatch(watch === c.name && lead ? null : c.name)}
                                     pageOpen={Boolean(row?.page && page?.url === row.page)} pageReady={Boolean(row?.page) && stackUp({ tree: treeOf(row.page) })} onPage={() => openPage({ url: row.page, from: c.title, tree: treeOf(row.page) })}
                                     onClosed={() => { if (watch === c.name) setWatch(null); refresh() }} />
                             )
@@ -326,6 +371,7 @@ export default function MonitorOrchestra({ chatsPanel }) {
                             </div>
                         ))}
                     </> : null}
+                    {ownList}
                     <StartChat folders={folders} onStarted={refresh} />
                 </aside>
             </div>

@@ -7,6 +7,7 @@
 // address router's X-Forwarded-Proto: http alone; any client mark still refuses. A refusal on a local di is a named 403 the
 // page shows ("open your di at http://diiii.localhost/"), never a silent dead button.
 const crypto = require('crypto')
+const os = require('os')
 const { requireOwnerPage, hasLocalRuntime, isOwnerAtMachineRequest } = require('../localRuntimeGuard')
 const { createChatTerm } = require('../chatTerm')
 
@@ -45,7 +46,8 @@ function registerChatTermRoutes(router, { gate, isLocalTier, term = createChatTe
     router.get('/api/monitor/term', ...guards, async (req, res) => {
         const out = await term.list()
         if (!out.ok) { res.status(502).json({ error: out.error }); return }
-        res.json({ ok: true, chats: out.chats })
+        // host: this computer's short name, so the page can tell its own chats that run outside tmux (in a terminal) from other machines'
+        res.json({ ok: true, host: os.hostname().split('.')[0], chats: out.chats })
     })
 
     router.get('/api/monitor/term/stacks', ...guards, async (req, res) => {
@@ -81,24 +83,42 @@ function registerChatTermRoutes(router, { gate, isLocalTier, term = createChatTe
         res.json({ ok: true, sized: watch.client.resize(req.body?.cols, req.body?.rows) })
     })
 
+    // The page leaves a chat (another Watch, the tab closes): it says so, so the watch ends even when something
+    // between the page and di keeps the stream open (12-14: the address router did, six watches stayed, the 7th got 429).
+    router.post('/api/monitor/term/:name/unwatch', ...guards, (req, res) => {
+        const watch = watches.get(String(req.body?.id || ''))
+        if (!watch || watch.name !== req.params.name) { res.json({ ok: true, closed: false }); return }
+        watch.finish('the page left this chat')
+        res.json({ ok: true, closed: true })
+    })
+
     // Watch: a Server-Sent Events stream of the pane's bytes (base64), its size, and its end.
+    // At the cap the OLDEST watch makes room (it is told why), so a new Watch never dead-ends on a stale one.
     router.get('/api/monitor/term/:name/watch', ...guards, async (req, res) => {
-        if (watches.size >= WATCHES_MAX) { res.status(429).json({ error: `at most ${WATCHES_MAX} chats watched at once` }); return }
         // the page may leave while the chat is looked up: listen first, so nothing is attached for nobody
         let gone = false
         req.on('close', () => { gone = true })
         const chat = await term.find(req.params.name)
         if (gone || req.destroyed || res.destroyed) return
         if (!chat) { res.status(404).json({ error: 'no such chat' }); return }
+        for (const [oldId, oldest] of [...watches]) {
+            if (watches.size < WATCHES_MAX) break
+            oldest.finish(`a newer watch took its place: at most ${WATCHES_MAX} chats are watched at once`)
+            watches.delete(oldId) // bounded: one pass, an entry is gone even if its finish already ran
+        }
         const id = crypto.randomBytes(12).toString('hex')
         res.status(200).set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' })
         res.flushHeaders?.()
         const send = (msg) => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(msg)}\n\n`) }
         let beat = null
-        const finish = () => {
+        let finished = false
+        const finish = (why) => {
+            if (finished) return
+            finished = true
             clearInterval(beat)
             const watch = watches.get(id)
             watches.delete(id)
+            if (why) send({ t: 'end', why })
             watch?.client.close()
             if (!res.writableEnded) res.end()
         }
@@ -108,13 +128,13 @@ function registerChatTermRoutes(router, { gate, isLocalTier, term = createChatTe
             rows: req.query.rows,
             onOut: (buf) => send({ t: 'out', d: buf.toString('base64') }),
             onSize: (size) => send({ t: 'size', ...size, lead: client?.lead ?? null }),
-            onEnd: (why) => { send({ t: 'end', why }); finish() }
+            onEnd: (why) => finish(why)
         })
-        watches.set(id, { name: chat.name, client, res })
+        watches.set(id, { name: chat.name, client, res, finish })
         send({ t: 'hello', id, chat: chat.name, title: chat.title })
         beat = setInterval(() => { if (!res.writableEnded) res.write(': beat\n\n') }, HEARTBEAT_MS)
         beat.unref?.()
-        req.on('close', finish)
+        req.on('close', () => finish())
     })
 
     const closeAll = () => { for (const [, w] of [...watches]) { w.client.close(); if (!w.res.writableEnded) w.res.end() } watches.clear() }

@@ -13,6 +13,9 @@
 // sets ignore-size and the page draws the pane at the pane's size. A chat nobody looks at takes the
 // page's size. (A4: what he uses is never resized under him.)
 const { spawn, execFile } = require('child_process')
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
 
 const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/
 const PANE_RE = /^%\d+$/
@@ -32,7 +35,46 @@ const START_EXIT = {
     1: 'it died at start'
 }
 
+// a title another tool left in the pane (di-show's window marker, 12-14): never a chat's name
+const MARKER_RE = /^dishow-mark-\d+-\d+$/
+const SESSION_TMUX_RE = /^([A-Za-z0-9][A-Za-z0-9_.-]{0,63}):@\d+\.(%\d+)$/
+
 const isName = (name) => NAME_RE.test(String(name || ''))
+const alive = (pid) => {
+    try { process.kill(pid, 0); return true } catch (error) { return error?.code === 'EPERM' }
+}
+
+// Each Claude chat keeps a small file ~/.claude*/sessions/<pid>.json with its name, its session id and, when it
+// runs in tmux, "tmux": "<session>:@<window>.%<pane>". That names the chat as the chat names itself (the pane title
+// can be anything a tool wrote) and ties the pane to the Monitor's chat report (the report's id is the session id).
+// Only a live process counts: after a reboot pane numbers start again.
+function readSessionFiles(dirs) {
+    const byPane = new Map()
+    for (const dir of dirs) {
+        let names
+        try { names = fs.readdirSync(dir) } catch { continue }
+        for (const file of names) {
+            if (!/^\d+\.json$/.test(file)) continue
+            let s
+            try { s = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')) } catch { continue }
+            const m = SESSION_TMUX_RE.exec(String(s?.tmux || ''))
+            const pid = Number(s?.pid)
+            if (!m || !Number.isInteger(pid) || pid < 2 || !alive(pid)) continue
+            byPane.set(`${m[1]} ${m[2]}`, {
+                // eslint-disable-next-line no-control-regex -- control and direction characters are exactly what a name must not carry
+                name: String(s.name || '').replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 120) || null,
+                sessionId: /^[0-9a-f-]{8,64}$/i.test(String(s.sessionId || '')) ? String(s.sessionId) : null
+            })
+        }
+    }
+    return byPane
+}
+const defaultSessionDirs = () => {
+    const home = os.homedir()
+    let names
+    try { names = fs.readdirSync(home) } catch { return [] }
+    return names.filter((n) => /^\.claude[A-Za-z0-9_-]*$/.test(n)).map((n) => path.join(home, n, 'sessions'))
+}
 // eslint-disable-next-line no-control-regex -- control characters are exactly what a typed line must not carry
 const oneLine = (text) => String(text ?? '').replace(/[\r\n]+/g, ' ').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, LINE_MAX)
 const clamp = (n, lo, hi, fallback) => {
@@ -55,7 +97,8 @@ function createChatTerm({
     spawnImpl = spawn,
     execFileImpl = execFile,
     typePauseMs = (text) => 400 + Math.round(text.length / 2),
-    closeWaitMs = 6000
+    closeWaitMs = 6000,
+    sessionDirs = defaultSessionDirs
 } = {}) {
     const run = (bin, args, { timeout = 5000, env, cwd } = {}) => new Promise((resolve) => {
         execFileImpl(bin, args, { timeout, env: env ? { ...process.env, ...env } : process.env, cwd, maxBuffer: 1024 * 1024 }, (error, stdout, stderr) => {
@@ -65,10 +108,24 @@ function createChatTerm({
     const tm = (args, opts) => run(tmux, ['-L', socket, ...args], opts)
 
     async function list() {
-        const out = await tm(['list-panes', '-a', '-F', PANE_FIELDS.map((f) => `#{${f}}`).join(SEP)])
+        const [out, clients] = await Promise.all([
+            tm(['list-panes', '-a', '-F', PANE_FIELDS.map((f) => `#{${f}}`).join(SEP)]),
+            tm(['list-clients', '-F', `#{client_session}${SEP}#{client_control_mode}`])
+        ])
         if (out.missing) return { ok: false, error: 'tmux is not installed on this computer' }
         // no tmux server on the socket = no chats yet; that is an empty list, not a failure
         if (out.code !== 0) return /no server running|error connecting|No such file/i.test(out.stderr) ? { ok: true, chats: [] } : { ok: false, error: out.stderr.trim().slice(0, 200) || 'tmux did not answer' }
+        // who looks at each chat: a terminal window (his), or a page's watch (a control-mode client like this door's own)
+        const terminals = {}
+        const watches = {}
+        for (const line of clients.code === 0 ? clients.stdout.split('\n') : []) {
+            const [sess, control] = line.split(SEP)
+            if (!sess) continue
+            if (control === '1') watches[sess] = (watches[sess] || 0) + 1
+            else terminals[sess] = (terminals[sess] || 0) + 1
+        }
+        let sessions = new Map()
+        try { sessions = readSessionFiles(typeof sessionDirs === 'function' ? sessionDirs() : sessionDirs) } catch { /* names fall back to the pane */ }
         const seen = new Set()
         const chats = []
         for (const line of out.stdout.split('\n')) {
@@ -78,14 +135,19 @@ function createChatTerm({
             const row = Object.fromEntries(PANE_FIELDS.map((f, i) => [f, v[i] ?? '']))
             if (seen.has(row.session_name) || !isName(row.session_name)) continue // the first pane of a session is the chat
             seen.add(row.session_name)
+            const session = sessions.get(`${row.session_name} ${row.pane_id}`) || null
+            const paneTitle = String(row.pane_title || '').replace(/^[^\p{L}\p{N}]+/u, '').slice(0, 120)
             chats.push({
                 name: row.session_name,
                 pane: row.pane_id,
-                title: String(row.pane_title || '').replace(/^[^\p{L}\p{N}]+/u, '').slice(0, 120) || row.session_name,
+                title: session?.name || (MARKER_RE.test(paneTitle) ? '' : paneTitle) || row.session_name,
+                sessionId: session?.sessionId || null,
                 folder: row.pane_current_path,
                 cols: Number(row.pane_width) || 0,
                 rows: Number(row.pane_height) || 0,
-                watchers: Number(row.session_attached) || 0,
+                // terminal windows only: a page's watch is no window of his (12-14: six stuck watches made a chat look "held")
+                watchers: clients.code === 0 ? terminals[row.session_name] || 0 : Number(row.session_attached) || 0,
+                watches: watches[row.session_name] || 0,
                 activity: Number(row.session_activity) || 0,
                 ended: row.pane_dead === '1'
             })
@@ -242,11 +304,14 @@ function createChatTerm({
         }
 
         ;(async () => {
-            const info = await command(`display-message -p -t '=${name}:' '#{pane_id} #{session_attached}'`)
-            const [id, attached] = String(info || '').trim().split(' ')
+            const info = await command(`display-message -p -t '=${name}:' '#{pane_id}'`)
+            const id = String(info || '').trim()
             if (!PANE_RE.test(id || '')) { end('no such chat'); return }
             pane = id
-            lead = Number(attached) <= 1 // this client is the only one
+            // this client gives the size unless a terminal window shows the chat; other pages' watches do not count
+            const others = await command(`list-clients -t '=${name}' -F '#{client_control_mode}'`)
+            // no answer = do not know: then this page never sizes the chat (A4: a window of his may show it)
+            lead = others !== null && !String(others).split('\n').some((l) => l.trim() === '0')
             if (lead) await command(`refresh-client -C ${clamp(cols, 20, 400, 120)}x${clamp(rows, 5, 150, 40)}`)
             else await command('refresh-client -f ignore-size')
             const geo = await command(`display-message -p -t ${pane} '#{pane_width} #{pane_height} #{cursor_x} #{cursor_y}'`)
@@ -283,4 +348,4 @@ function createChatTerm({
     return { list, find, typeLine, close, start, stacks, stackUp, attach }
 }
 
-module.exports = { createChatTerm, decodeOutput, oneLine, isName }
+module.exports = { createChatTerm, decodeOutput, oneLine, isName, readSessionFiles }

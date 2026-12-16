@@ -54,7 +54,7 @@ export const chatIssues = (chats) => {
     }))
     // the server's count covers chats past its row cap; the rows only the ones it sent
     const total = Math.max(asking.length, chats.counts?.ask || 0)
-    if (total > issues.length) issues.push({ tone: 'warning', key: 'chats-more', count: total - issues.length, text: `${total - issues.length} more chat${total - issues.length === 1 ? '' : 's'} ask you` })
+    if (total > issues.length) issues.push({ tone: 'warning', key: 'chats-more', count: total - issues.length, text: `${total - issues.length} more chat${total - issues.length === 1 ? ' asks' : 's ask'} you` })
     return issues
 }
 

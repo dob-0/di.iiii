@@ -848,12 +848,15 @@ export const WIKI_ARTICLES = [
                 'Close chat (on a chat that is not working) asks once more, then closes it the way it closes itself, with /exit. A busy chat is not stopped.',
                 'Pages the chats want you to see are listed with Show (Reload, Own window, Close). A page whose dev stack is stopped says so and offers Start it, never an empty frame.',
                 'New chat starts one in the background, in a folder a chat already works in, and types its first message.',
-                'If a terminal window of yours also shows a chat, it keeps its size and the Monitor draws the chat at that size.'
+                'If a terminal window of yours also shows a chat, it keeps its size and the Monitor draws the chat at that size.',
+                'Only a chat named lead is the lead. With none, the tab says so and shows the chat that asks you; pick any other with Watch.',
+                'Chats of yours that run in a terminal window outside tmux are listed under In your terminal, from the chat report: you read them here and type to them in their own window.',
+                'At most 6 chats are watched at once; a new Watch ends the oldest one, which says why and offers Open again.'
             ] },
             'This works only in your own di, opened at its own address on the same computer: a di on the internet, another device or a page through a proxy cannot reach the chats, and the tab says so.'
         ],
         tags: ['monitor', 'chats', 'agents', 'lead chat', 'di-chat', 'terminal', 'orchestra', 'background'],
-        updated: '2026-12-12'
+        updated: '2026-12-14'
     },
     {
         id: 'monitor-models',
