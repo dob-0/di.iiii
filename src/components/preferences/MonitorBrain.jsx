@@ -1,6 +1,6 @@
 import { ago } from './monitorFormat.js'
 
-// The brain on the Machines card (owner N9812, N9896, N9899): where memory, rules, tools, his words and the HANDOVER files
+// The brain on the Machines card (owner N9812, N9896, N9899): where memory, rules, tools, his words, the HANDOVER files, the open threads list, the backup and the chats on di-server
 // live and how fresh each is, measured on the main server by di-brain-status (di-atlas tools/brain-status), never a
 // mirror's file times. A portable machine that is off is "off", not an error (rules B16). Reading only: no row opens anything.
 const TONE = { ok: 'success', off: 'muted', late: 'warning', bad: 'danger' }
@@ -12,7 +12,7 @@ export default function MonitorBrain({ brain }) {
     return (
         <div className="monitor-group monitor-brain" data-brain={!brain.ok ? 'down' : brain.checking ? 'checking' : 'ok'}>
             <div className="monitor-group-title">
-                Brain · memory, rules, tools, your words, HANDOVERs{brain.ok && brain.hub ? ` · measured on ${brain.hub}${brain.measuredAt ? ` ${ago(brain.measuredAt, brain.at)}` : ''}` : ''}
+                Brain · where your work lives and how fresh{brain.ok && brain.hub ? ` · measured on ${brain.hub}${brain.measuredAt ? ` ${ago(brain.measuredAt, brain.at)}` : ''}` : ''}
             </div>
             {!brain.ok ? <div className="monitor-note is-down">The brain was not read: {brain.error}</div> : null}
             {brain.checking ? <div className="monitor-note">Checking the brain now: it appears in a moment.</div> : null}
