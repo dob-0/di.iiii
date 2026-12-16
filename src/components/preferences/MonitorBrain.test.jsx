@@ -36,8 +36,8 @@ describe('MonitorBrain', () => {
     })
 
     it('a failed read says why, never an empty green block', () => {
-        const { container } = render(<MonitorBrain brain={{ ok: false, error: 'di-server did not answer (it holds the brain)', rows: [] }} />)
-        expect(screen.getByText(/The brain was not read: di-server did not answer/)).toBeTruthy()
+        const { container } = render(<MonitorBrain brain={{ ok: false, error: 'the main server did not answer (it holds the brain)', rows: [] }} />)
+        expect(screen.getByText(/The brain was not read: the main server did not answer/)).toBeTruthy()
         expect(container.querySelector('[data-brain]').dataset.brain).toBe('down')
     })
 

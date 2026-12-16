@@ -1,6 +1,6 @@
 import { ago } from './monitorFormat.js'
 
-// The brain on the Machines card (owner N9812, N9896, N9899): where memory, rules, tools, his words, the HANDOVER files, the open threads list, the backup and the chats on di-server
+// The brain on the Machines card (owner N9812, N9896, N9899): where memory, rules, tools, his words, the HANDOVER files, the open threads list, the backup and the chats on the main server
 // live and how fresh each is, measured on the main server by di-brain-status (di-atlas tools/brain-status), never a
 // mirror's file times. A portable machine that is off is "off", not an error (rules B16). Reading only: no row opens anything.
 const TONE = { ok: 'success', off: 'muted', late: 'warning', bad: 'danger' }

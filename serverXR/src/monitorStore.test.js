@@ -709,9 +709,9 @@ describe('monitor brain panel (owner N9896, N9899)', () => {
 
   it('the main server did not answer: the panel greys with its words', async () => {
     const home = withBin()
-    const runCommand = async (c) => (c === 'tailscale' ? tailscale : JSON.stringify({ ok: false, error: 'di-server did not answer (it holds the brain)', rows: [] }))
+    const runCommand = async (c) => (c === 'tailscale' ? tailscale : JSON.stringify({ ok: false, error: 'the main server did not answer (it holds the brain)', rows: [] }))
     const brain = (await createMonitorStore({ home, runCommand, fetchImpl: null }).getMonitor()).panels.brain
-    expect(brain).toMatchObject({ ok: false, error: 'di-server did not answer (it holds the brain)' })
+    expect(brain).toMatchObject({ ok: false, error: 'the main server did not answer (it holds the brain)' })
   })
 
   it('text that is not JSON or rows of a changed shape grey the panel, never a quiet empty list', async () => {
