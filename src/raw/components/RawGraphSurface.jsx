@@ -2733,7 +2733,7 @@ export default function RawGraphSurface({
                         // Zoomed far out the name no longer fits below the picture:
                         // it then lies over the picture's foot instead of going away.
                         const outBelow = isOutput ? fillTitleLayout(zoom, outputTitleRoom, card.label, cardW) : null
-                        const outT = outBelow || (isOutput ? fillTitleLayout(zoom, cardH - 28, card.label, cardW) : null)
+                        const outT = outBelow || (isOutput ? fillTitleLayout(zoom, Math.round(cardH * 0.45), card.label, cardW) : null)
                         const outOver = isOutput && !outBelow && Boolean(outT)
                         return (
                             <div
