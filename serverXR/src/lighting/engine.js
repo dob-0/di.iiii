@@ -918,9 +918,14 @@ class Engine {
     if (scene.fx) {
       if (!this.state.fx) this.state.fx = {};
       const liveBpm = this.state.fx.bpm;
+      // Where the beat IS (epoch, set by Tap / Resync / a clock link) is tempo too: every
+      // saved scene carries epoch 0, and taking it back would move beat one off the music
+      // on every recall (2026-12-17, the studio's one-clock link to the screen engine).
+      const liveEpoch = this.state.fx.epoch;
       const liveExclude = Array.isArray(this.state.fx.exclude) ? this.state.fx.exclude.slice() : [];
       Object.assign(this.state.fx, scene.fx);
       if (liveBpm != null) this.state.fx.bpm = liveBpm;
+      if (liveEpoch != null) this.state.fx.epoch = liveEpoch;
       // The exclude list protects fixtures (the beams) from every effect. A scene that
       // carries one sets it; a scene saved without one leaves the live list alone rather
       // than silently clearing it — an fx with no list used to recall as "exclude nothing".

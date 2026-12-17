@@ -2083,6 +2083,22 @@ export const WIKI_ARTICLES = [
         updated: '2026-10-13'
     },
     {
+        id: 'light-desk-and-clip-nodes',
+        category: 'Editing',
+        title: 'Light Desk and Clip: one graph plays the screen and the light',
+        summary: 'Pick a look by number for the lighting desk and the mapping desk at once, move their masters and settings from wires, and never flash faster than three times a second.',
+        body: [
+            'Two nodes put a show\'s two desks on the same wires. Light Desk speaks to the lighting desk at /light on your own machine; Clip speaks to this project\'s mapping desk (Projection). Wire one Slider into both and one hand picks the screen\'s clip and the lights\' scene together.',
+            'Neither node sends anything when the graph opens. A graph opened in the middle of a show reads the desks and leaves them as they are; only a wire or a hand that moves afterwards is sent.',
+            'LIGHT DESK. Scene is a number: the Nth scene of the Container you name in the card (in the order the desk shows it), or of the whole desk when Container is empty. A new number recalls that scene; Go recalls it again. Master and Group 1–4 run from 0 to 1; the groups are the desk\'s group faders named, in order, in Groups (Bulbs, Beams, LED, Strobe unless you change it). Blackout is a state: on while its wire is true, off when it falls. The node writes no single channel, so the desk\'s own rules about its rig stay the desk\'s.',
+            'CLIP. Clip is a number: the Nth clip of the mapping desk, and 0 is black. A new number plays it; Go plays it again. Setting A–D run from 0 to 1 and move the settings you name in Settings — a setting\'s label as the desk shows it, such as Level — on that clip, or on the clip playing when Clip is 0: a number setting across its range, a choice across its choices, a switch at one half.',
+            'Three flashes a second at most. A scene or a clip changes at most once every 340 ms, the latest one winning, so a Slider dragged across ten looks never strobes the stage through them. Master, the groups and the settings go through the same rule as the Flash Guard: a change that would make the fourth flash inside one second is held until the second allows it. Flash Limit in the card can make it stricter, never looser.',
+            'Status says what each node did last: the scene or clip it chose, a name the desk does not have, or that the light desk is not answering — the desk exists only on a di.iiii running on your own machine.'
+        ],
+        tags: ['raw', 'nodes', 'light', 'lighting desk', 'scene', 'container', 'mapping', 'projection', 'clip', 'performance', 'flash'],
+        updated: '2026-12-17'
+    },
+    {
         id: 'osc-dmx-in-nodes',
         category: 'Editing',
         title: 'OSC In, OSC Out and DMX In: talk to the other show machines',

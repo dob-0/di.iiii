@@ -213,6 +213,8 @@ export function buildAllNodesExample({ parentId = null, workspaceTop = 64 } = {}
     add('visitor', 'device.visitor', { label: 'Visitor', col: 4, row: 20 })
     add('tilt', 'device.tilt', { label: 'Tilt', col: 4, row: 21 })
     add('midiOut', 'device.midi.out', { label: 'MIDI Out', col: 4, row: 2 })
+    add('lightDesk', 'device.light.desk', { label: 'Light Desk', col: 4, row: 13 })
+    add('mapClip', 'device.map.clip', { label: 'Clip', col: 4, row: 14 })
     add('meshOut', 'device.mesh.out', { label: 'Mesh Out', col: 4, row: 20 })
     add('meshIn', 'device.mesh.in', { label: 'Mesh In', col: 4, row: 21 })
     add('dmxOut', 'device.dmx.out', { label: 'DMX Out', col: 4, row: 15 })

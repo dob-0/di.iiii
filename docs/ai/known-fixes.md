@@ -3,6 +3,13 @@
 **Check here before investigating any bug.** If a symptom matches a row, use the recorded fix instead of re-investigating.
 When you solve something that took >5 min to find, add a row here and update `CURRENT.md`'s Last commit line.
 
+## Light desk: recalling a scene moved beat one off the music (2026-12-17, Hayfilm studio, one clock for screen + lights)
+
+Symptom: after a Tap (or a clock link) put the desk's beat on the music, every scene recall moved beat one somewhere else: LFO windows, chases and "on the bar" landed off the music until the next tap. Seen on all 171 scenes of the studio show: each saved `fx.epoch: 0`.
+Cause: `serverXR/src/lighting/engine.js` recall does `Object.assign(state.fx, scene.fx)` and put back only the live `bpm`; `epoch` (where the beat is) came from the scene.
+Fix: recall keeps the live `epoch` the same way it keeps the live `bpm` (tempo is the operator's, never the scene's).
+Regression test: `serverXR/src/lighting/tests/test-http.js` "recalling a scene keeps the operator's tempo" (now also asserts the epoch survives the recall).
+
 ## Chats tab offered Yes / No for a question asked in words (2026-12-16, seen on his installed di)
 
 Symptom: right after the install, his Chats tab showed Yes / No under "Which part of a card feels most wrong to you: the colours, the frame, the small kind label, or where things sit inside it?"; a tap would have typed "Yes — to your question: Which part …".

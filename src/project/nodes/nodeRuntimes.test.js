@@ -1083,6 +1083,29 @@ describe('device.osc.out status', () => {
     })
 })
 
+describe('device.light.desk', () => {
+    it('reads the feed\'s scene and status, empty when no feed runs', () => {
+        const doc = { nodes: [node('ld', 'device.light.desk')], edges: [] }
+        expect(evalPort(doc, 'ld', 'scene')).toBe('')
+        expect(evalPort(doc, 'ld', 'status')).toBe('')
+        const context = createNodeGraphContext(doc, { liveOutputs: new Map([['ld:scene', 'WC 03 Runner'], ['ld:status', 'Scene 3 · WC 03 Runner']]) })
+        expect(evaluateNodeOutput(doc.nodes[0], 'scene', context)).toBe('WC 03 Runner')
+        expect(evaluateNodeOutput(doc.nodes[0], 'status', context)).toBe('Scene 3 · WC 03 Runner')
+    })
+})
+
+describe('device.map.clip', () => {
+    it('reads the clip the mapping desk plays from the document, status from the feed', () => {
+        const doc = { nodes: [node('mc', 'device.map.clip')], edges: [] }
+        expect(evalPort(doc, 'mc', 'clip')).toBe('')
+        expect(evalPort(doc, 'mc', 'status')).toBe('')
+        const playing = { ...doc, mappingState: { playing: 'v2', visuals: [{ id: 'v1', name: 'Flat · Bands' }, { id: 'v2', name: 'Flat · Tubes' }] } }
+        expect(evalPort(playing, 'mc', 'clip')).toBe('Flat · Tubes')
+        const context = createNodeGraphContext(doc, { liveOutputs: new Map([['mc:status', 'Clip 2 · Flat · Tubes']]) })
+        expect(evaluateNodeOutput(doc.nodes[0], 'status', context)).toBe('Clip 2 · Flat · Tubes')
+    })
+})
+
 describe('device.dmx.in', () => {
     it('answers Value 0 and Status empty bare, then the panel\'s held or live level', () => {
         const doc = { nodes: [node('di', 'device.dmx.in')], edges: [] }

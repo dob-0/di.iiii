@@ -23,6 +23,8 @@ import { computeOutput as signalBeatGrid } from './signal.beatgrid/runtime.js'
 import { computeOutput as laserFile } from './laser.file/runtime.js'
 import { computeOutput as laserText } from './laser.text/runtime.js'
 import { computeOutput as deviceMidiOut } from './device.midi.out/runtime.js'
+import { computeOutput as deviceLightDesk } from './device.light.desk/runtime.js'
+import { computeOutput as deviceMapClip } from './device.map.clip/runtime.js'
 import { computeOutput as deviceMeshIn } from './device.mesh.in/runtime.js'
 import { computeOutput as deviceMeshOut } from './device.mesh.out/runtime.js'
 import { computeOutput as geomArray } from './geom.array/runtime.js'
@@ -106,6 +108,8 @@ export const NODE_RUNTIMES = new Map([
     ['laser.file', laserFile],
     ['laser.text', laserText],
     ['device.midi.out', deviceMidiOut],
+    ['device.light.desk', deviceLightDesk],
+    ['device.map.clip', deviceMapClip],
     ['device.mesh.in', deviceMeshIn],
     ['device.mesh.out', deviceMeshOut],
 
