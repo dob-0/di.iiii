@@ -31,7 +31,7 @@ describe('CalendarCard', () => {
         const onChange = vi.fn()
         render(<CalendarCard node={nodeWith(events)} onChange={onChange} />)
         fireEvent.click(document.querySelector('[data-cal-day="2026-12-20"]'))
-        fireEvent.click(screen.getByLabelText('Add an event on Sun 20 Dec'))
+        fireEvent.click(document.querySelector('[data-cal-day="2026-12-20"] .cal-add'))
         expect(onChange).toHaveBeenCalledTimes(1)
         const added = lastPatch(onChange).events.at(-1)
         expect(added.day).toBe('2026-12-20')
@@ -160,7 +160,7 @@ describe('CalendarCard', () => {
         fireEvent.doubleClick(document.querySelector('[data-cal-event="moct"]'))
         expect(onChange).not.toHaveBeenCalled()
         fireEvent.click(document.querySelector('[data-cal-day="2026-12-18"]'))
-        fireEvent.doubleClick(screen.getByLabelText('Add an event on Fri 18 Dec'))
+        fireEvent.doubleClick(document.querySelector('[data-cal-day="2026-12-18"] .cal-add'))
         expect(onChange).not.toHaveBeenCalled()
     })
 

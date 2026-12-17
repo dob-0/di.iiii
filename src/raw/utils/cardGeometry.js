@@ -53,7 +53,7 @@ export const cardSizeOf = (node) => {
 // before anyone resizes it, and a floor a resize cannot go under, so the tool
 // always has room to be used (owner N10090: edited on the card itself).
 export const CARD_TOOL_SIZE = {
-    'view.calendar': { w: 640, h: 620, minW: 460, minH: 480 },
+    'view.calendar': { w: 640, h: 620, minW: 560, minH: 480 },
 }
 export const cardWidth = (node) => {
     const size = cardSizeOf(node)

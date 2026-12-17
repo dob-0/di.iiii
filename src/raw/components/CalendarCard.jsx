@@ -54,14 +54,17 @@ function EventForm({ event, layers, onPatch, onDelete, onDone, focusTitle }) {
     })
     return (
         <div className="cal-form" data-cal-form={event.id}>
-            <input
-                ref={titleRef}
-                className="cal-input cal-title"
-                aria-label="Event title"
-                placeholder="What is it?"
-                {...field('title')}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); onDone() } }}
-            />
+            <div className="cal-form-row">
+                <input
+                    ref={titleRef}
+                    className="cal-input cal-title"
+                    aria-label="Event title"
+                    placeholder="What is it?"
+                    {...field('title')}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); onDone() } }}
+                />
+                <input className="cal-input cal-note" aria-label="Note" placeholder="Note" {...field('note')} />
+            </div>
             <div className="cal-form-row">
                 <input
                     className="cal-input"
@@ -78,7 +81,6 @@ function EventForm({ event, layers, onPatch, onDelete, onDone, focusTitle }) {
                         {layers.map((l) => <option key={l.key} value={l.key}>{l.name}</option>)}
                     </select>
                 ) : null}
-                <input className="cal-input cal-note" aria-label="Note" placeholder="Note" {...field('note')} />
                 <button type="button" className="cal-btn is-danger" onClick={onDelete}>Delete</button>
                 <button type="button" className="cal-btn" onClick={onDone}>Done</button>
             </div>
@@ -246,9 +248,20 @@ export default function CalendarCard({ node, onChange = null, inside = false }) 
                             } : {})}
                         >
                             <span className="cal-num">
-                                {Number(day.slice(8))}
-                                {live && day === pickedDay ? (
-                                    <button type="button" className="cal-add" aria-label={`Add an event on ${dayLabel(day)}`} onClick={(e) => { keep(e); add(day) }} onDoubleClick={keep}>+</button>
+                                <span className="cal-n">{Number(day.slice(8))}</span>
+                                {/* The + is always laid out and only SHOWN on the picked day, so
+                                    picking a day never moves its events: a double-click on an event
+                                    landed its second click on the cell once the + pushed it down. */}
+                                {live ? (
+                                    <button
+                                        type="button"
+                                        className={`cal-add${day === pickedDay ? '' : ' is-hidden'}`}
+                                        aria-label={`Add an event on ${dayLabel(day)}`}
+                                        aria-hidden={day === pickedDay ? undefined : true}
+                                        tabIndex={day === pickedDay ? 0 : -1}
+                                        onClick={(e) => { keep(e); add(day) }}
+                                        onDoubleClick={keep}
+                                    >+</button>
                                 ) : null}
                             </span>
                             {shown.map(chip)}

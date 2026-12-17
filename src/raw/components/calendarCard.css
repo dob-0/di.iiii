@@ -59,12 +59,12 @@
 }
 .cal.is-live .cal-cell { cursor: pointer; }
 .cal-cell.is-out { opacity: 0.4; }
-.cal-cell.is-today .cal-num { color: var(--di-black); background: var(--di-cyan); }
+.cal-cell.is-today .cal-n { color: var(--di-black); background: var(--di-cyan); padding: 0 3px; margin-left: -3px; }
 .cal-cell.is-picked { box-shadow: inset 0 0 0 1px var(--di-cyan-border); }
 .cal-cell.is-drop { box-shadow: inset 0 0 0 2px var(--di-cyan); }
 .cal-num { display: flex; align-items: center; justify-content: space-between; align-self: stretch; font-family: var(--di-mono); font-size: 11px; line-height: 16px; padding: 0 3px; color: var(--di-text-muted); }
-.cal-cell.is-today .cal-num { align-self: flex-start; }
 .cal-add { font: inherit; font-size: 13px; line-height: 14px; padding: 0 5px; color: var(--di-cyan); background: transparent; border: 1px solid var(--di-cyan-border); border-radius: 0; cursor: pointer; }
+.cal-add.is-hidden { visibility: hidden; }
 .cal-ev {
     display: flex;
     gap: 4px;
@@ -91,7 +91,11 @@
 .cal-time { font-family: var(--di-mono); font-size: 10px; color: var(--di-text-muted); flex: none; }
 .cal-more { font-family: var(--di-mono); font-size: 10px; line-height: 14px; color: var(--di-text-muted); padding: 0 4px; }
 
-.cal-strip { flex: none; min-height: 64px; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 6px; }
+/* One fixed height for the hint, the day's list and the form: if the strip
+   grew when an event opened, the month shrank under the pointer and the second
+   click of a double-click landed on the day, not the event (walk 12-17). */
+.cal-strip { flex: none; height: 64px; box-sizing: border-box; overflow: hidden; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 6px; }
+.cal.is-inside .cal-strip { height: 72px; }
 .cal-hint { margin: 0; color: var(--di-text-muted); font-size: 12px; }
 .cal-day { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .cal-day .cal-ev { width: auto; max-width: 180px; }
@@ -110,5 +114,7 @@
     color-scheme: dark;
 }
 .cal-input:focus { border-color: var(--di-cyan-border); outline: none; }
-.cal-title { font-size: 14px; }
-.cal-note { flex: 1; min-width: 100px; }
+.cal-title { flex: 1; min-width: 140px; font-size: 14px; }
+.cal-note { flex: 1; min-width: 80px; }
+.cal-input[type="time"] { width: 100px; }
+.cal-input[type="date"] { width: 118px; }
