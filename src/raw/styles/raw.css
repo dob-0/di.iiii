@@ -2948,6 +2948,20 @@
     z-index: 1;
     text-overflow: ellipsis;
 }
+/* A card whose body would show nothing (owner N10089 "when i scroll it goes black"):
+   its name fills the card like a sticky note (fillTitleLayout, RawGraphSurface.jsx),
+   wrapped in whole words to the lines it measured; when no whole name fits, the card
+   shows its family's colour instead of black. */
+.raw-graph-node-card.raw-graph-node-card .raw-graph-node-label.is-fill {
+    white-space: normal;
+    text-overflow: clip;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+}
+.raw-graph-node-header:has(.raw-graph-node-label.is-fill) .raw-graph-node-icon { visibility: hidden }
+.raw-graph-node-card.is-swatch {
+    background: color-mix(in srgb, var(--card-family) 40%, var(--di-black));
+}
 .raw-graph-node-card.is-lod-header .raw-graph-node-label,
 .raw-graph-node-card.is-lod-summary .raw-graph-node-label {
     overflow: hidden;
