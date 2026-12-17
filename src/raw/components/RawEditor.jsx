@@ -820,6 +820,10 @@ export default function RawEditor({
         // window the first time and the empty inside the second. A closed
         // window comes back through the palette (hiddenPanelNodes), not here.
         if (node.typeId === 'universe.world') setIsWorldFullscreen(true)
+        // A Room is entered by standing in it: its 3D, where its lamps are
+        // picked up and aimed by hand (his N10301/N10308). ‹ graph is the way
+        // back to its lamps' cards.
+        if (node.typeId === 'world.room') setIsWorldFullscreen(true)
         // Selection dies at the door. It used to survive every scope walk,
         // keeping a red Delete armed for a node no longer on screen — the
         // scope clamp above hides it, and this stops the stale id from

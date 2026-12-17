@@ -185,6 +185,7 @@ export const FAMILY_BY_TYPE = {
     'world.environment': 'room',
     'light.point': 'room',
     'light.lamp': 'room',
+    'world.room': 'room',
     'world.camera': 'room',
     'world.background': 'room',
     'world.grid': 'room',
@@ -3660,7 +3661,43 @@ export const NODE_TYPES = {
             { id: 'mode',     type: 'string', label: 'Mode' },
             { id: 'universe', type: 'number', label: 'Universe' },
             { id: 'address',  type: 'number', label: 'Address' },
+            // How the lamp HANGS, set by hand (his N10269/N10301: "fix the 3d"
+            // himself): its rest aim, as the Studio's spot aim — pan round the
+            // vertical, tilt from straight down (0) to straight up (180) — over
+            // the node's own rotation, the same one the room turns it by.
+            { id: 'aimPan',   path: ['rotation'], type: 'spotAim', axis: 'pan',  label: 'Hangs: pan',  min: -180, max: 180, step: 1, unit: '°' },
+            { id: 'aimTilt',  path: ['rotation'], type: 'spotAim', axis: 'tilt', label: 'Hangs: tilt', min: 0,    max: 180, step: 1, unit: '°' },
+            // A lamp the fixture library has no file for (a venue's own bar)
+            // still draws at its real size: Body (W × H × D, metres) and its
+            // Cells, light sources spread along the long side, each a beam that
+            // reaches Throw metres. Empty = the type's own body, one spot.
+            { id: 'bodySize', type: 'vec3',   label: 'Body (m)' },
+            { id: 'cells',    type: 'number', label: 'Cells' },
+            { id: 'beamDeg',  type: 'number', label: 'Beam (°)' },
+            { id: 'throw',    type: 'number', label: 'Throw (m)' },
         ],
+        render: 'spatial-3d',
+    },
+
+    // A ROOM: a real venue's shell (walls, beam, curtain, pipes) drawn from
+    // data, and the place its lamps stand in — Space > Show > Room > lamps,
+    // the recursive brick of the di-core blueprint. Every part is a named box
+    // in `room.parts` (room frame metres, x right, y to the stage, z up, floor
+    // z = -1), so a fact fixed in the venue's data is fixed in the room.
+    'world.room': {
+        id: 'world.room',
+        label: 'Room',
+        category: 'world',
+        runtime: 'any',
+        singleton: false,
+        keywords: ['room', 'venue', 'stage', 'hall', 'walls', 'place', 'rig', 'world'],
+        inputs: [
+            { id: 'position', type: 'vec3', label: 'Position', default: [0, 0, 0] },
+            { id: 'rotation', type: 'vec3', label: 'Rotation', default: [0, 0, 0] },
+            { id: 'scale',    type: 'vec3', label: 'Scale',    default: [1, 1, 1] },
+        ],
+        outputs: [],
+        defaultValues: { room: { parts: [] } },
         render: 'spatial-3d',
     },
 
@@ -3899,6 +3936,7 @@ export const CONTAINER_TYPE_IDS = new Set([
     'universe.space',
     'universe.desk.3d',
     'geom.geo',
+    'world.room',
     'universe.node0',
     'studio',
     'node.null',
