@@ -33,6 +33,14 @@ const dayLabel = (iso) => {
 // would start dragging, select itself, open (double-click) or delete itself
 // (the Delete key) instead.
 const keep = (event) => event.stopPropagation()
+// Keys: the same, except undo and redo, which must reach the editor's
+// listener on the window (the calendar's own steps are undone there).
+const keepKey = (event) => {
+    const chord = event.ctrlKey || event.metaKey
+    const k = String(event.key || '').toLowerCase()
+    if (chord && (k === 'z' || k === 'y')) return
+    event.stopPropagation()
+}
 
 function EventForm({ event, layers, onPatch, onDelete, onDone, focusTitle }) {
     const titleRef = useRef(null)
@@ -41,7 +49,8 @@ function EventForm({ event, layers, onPatch, onDelete, onDone, focusTitle }) {
     }, [focusTitle, event.id])
     const field = (key) => ({
         value: event[key] || '',
-        onChange: (e) => onPatch({ [key]: e.target.value }, key === 'title' || key === 'note' ? `${event.id}:${key}` : null),
+        // Typing (and a time typed hour then minute) is one stream per field.
+        onChange: (e) => onPatch({ [key]: e.target.value }, key === 'layer' ? null : `${event.id}:${key}`),
     })
     return (
         <div className="cal-form" data-cal-form={event.id}>
@@ -162,10 +171,18 @@ export default function CalendarCard({ node, onChange = null, inside = false }) 
             onPointerUp={(ev) => endDrag(ev, e)}
             onPointerCancel={() => { dragRef.current = null; setDropDay(null) }}
             onClick={keep}
+            // A double-click on an event is not a double-click on its day: it
+            // must not add a new event there.
+            onDoubleClick={keep}
             onKeyDown={(ev) => {
                 if (!live) return
-                keep(ev)
+                keepKey(ev)
                 if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); setPickedDay(e.day); setOpenId(e.id); setJustAdded(null) }
+                if (ev.key === 'Delete' || ev.key === 'Backspace') {
+                    ev.preventDefault()
+                    write(deleteEvent(Array.isArray(values.events) ? values.events : [], e.id))
+                    if (openId === e.id) setOpenId(null)
+                }
             }}
         >
             {e.start ? <span className="cal-time">{e.start}</span> : null}
@@ -187,8 +204,7 @@ export default function CalendarCard({ node, onChange = null, inside = false }) 
                 onPointerDown: keep,
                 onClick: keep,
                 onDoubleClick: keep,
-                onKeyDown: keep,
-                onContextMenu: keep,
+                onKeyDown: keepKey,
             } : {})}
             data-calendar-card={node.id}
         >
@@ -221,7 +237,7 @@ export default function CalendarCard({ node, onChange = null, inside = false }) 
                                 'aria-label': dayLabel(day),
                                 'aria-pressed': day === pickedDay,
                                 onClick: () => { setPickedDay(day); setOpenId(null) },
-                                onDoubleClick: () => add(day),
+                                onDoubleClick: (e) => { if (!e.target.closest?.('.cal-ev, .cal-add, button')) add(day) },
                                 onKeyDown: (e) => {
                                     if (e.target !== e.currentTarget) return
                                     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPickedDay(day); setOpenId(null) }
@@ -232,7 +248,7 @@ export default function CalendarCard({ node, onChange = null, inside = false }) 
                             <span className="cal-num">
                                 {Number(day.slice(8))}
                                 {live && day === pickedDay ? (
-                                    <button type="button" className="cal-add" aria-label={`Add an event on ${dayLabel(day)}`} onClick={(e) => { keep(e); add(day) }}>+</button>
+                                    <button type="button" className="cal-add" aria-label={`Add an event on ${dayLabel(day)}`} onClick={(e) => { keep(e); add(day) }} onDoubleClick={keep}>+</button>
                                 ) : null}
                             </span>
                             {shown.map(chip)}

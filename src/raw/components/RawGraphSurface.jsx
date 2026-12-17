@@ -1057,6 +1057,9 @@ export default function RawGraphSurface({
             const target = event.target
             const tag = target?.tagName?.toLowerCase?.()
             if (tag === 'input' || tag === 'textarea' || target?.isContentEditable) return
+            // Inside a tool on a card (the Calendar), Delete belongs to the
+            // tool: it removes the focused event, never the whole card.
+            if (target?.closest?.('[data-calendar-card]')) return
             // A marked wire goes first: it is what the person just pointed at.
             if (armedWire) {
                 onDeleteEdge?.(armedWire.id)

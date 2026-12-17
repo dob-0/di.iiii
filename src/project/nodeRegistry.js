@@ -1946,7 +1946,7 @@ export const NODE_TYPES = {
             { id: 'next',   type: 'string', label: 'Next' },
         ],
         defaultValues: { layers: [], events: [] },
-        defaultFrame: { width: 640, height: 640 },
+        defaultFrame: { width: 640, height: 620 },
         render: 'panel-2d',
     },
 

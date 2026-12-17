@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import CalendarCard from './CalendarCard.jsx'
+import RawGraphSurface from './RawGraphSurface.jsx'
+import { createNode } from '../../project/nodeRegistry.js'
 
 // The Calendar is edited on its card (owner N10090: "they are just the looks
 // not the editable nodes"). These guard the four things a calendar has to do —
@@ -59,7 +61,7 @@ describe('CalendarCard', () => {
         // every gesture was its own patch: three edits, three ops; typing in
         // the title names its stream (one undo step), the time and day do not
         expect(onChange).toHaveBeenCalledTimes(3)
-        expect(onChange.mock.calls.map((c) => c[1]?.gesture ?? null)).toEqual(['moct:title', null, null])
+        expect(onChange.mock.calls.map((c) => c[1]?.gesture ?? null)).toEqual(['moct:title', 'moct:start', null])
     })
 
     it('moves an event by dragging it to another day, in one patch', () => {
@@ -114,6 +116,52 @@ describe('CalendarCard', () => {
         expect(outer.pointer).not.toHaveBeenCalled()
         expect(outer.dbl).not.toHaveBeenCalled()
         expect(outer.key).not.toHaveBeenCalled()
+    })
+
+    // Review 12-17, against the REAL window listeners (a React parent was not
+    // enough: the card's Delete handler is a window capture listener, the
+    // editor's undo a window bubble listener).
+    it('Delete on an event removes that event, never the Calendar card itself', () => {
+        const cal = createNode('view.calendar', { id: 'cal-1', label: 'Calendar', values: { events } })
+        const onDeleteNode = vi.fn()
+        const onPatchNodeValues = vi.fn()
+        render(<RawGraphSurface nodes={[cal]} edges={[]} initialZoom={1} selectedNodeId="cal-1" onDeleteNode={onDeleteNode} onPatchNodeValues={onPatchNodeValues} />)
+        const chip = document.querySelector('[data-cal-event="moct"]')
+        chip.focus()
+        fireEvent.keyDown(chip, { key: 'Delete' })
+        expect(screen.queryByRole('dialog')).toBeNull()
+        expect(onDeleteNode).not.toHaveBeenCalled()
+        expect(onPatchNodeValues).toHaveBeenCalledTimes(1)
+        expect(onPatchNodeValues.mock.calls[0][1].events.map((e) => e.id)).toEqual(['hosq'])
+        // a day cell or a button in the calendar: Delete asks nothing either
+        fireEvent.keyDown(document.querySelector('[data-cal-day="2026-12-20"]'), { key: 'Backspace' })
+        expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
+    it('Ctrl+Z inside the calendar reaches the editor; other keys stay inside', () => {
+        const onWindowKey = vi.fn()
+        window.addEventListener('keydown', onWindowKey)
+        try {
+            render(<CalendarCard node={nodeWith(events)} onChange={() => {}} />)
+            const cell = document.querySelector('[data-cal-day="2026-12-20"]')
+            fireEvent.keyDown(cell, { key: 'z', ctrlKey: true })
+            fireEvent.keyDown(cell, { key: 'y', metaKey: true })
+            expect(onWindowKey).toHaveBeenCalledTimes(2)
+            fireEvent.keyDown(cell, { key: 'ArrowLeft' })
+            expect(onWindowKey).toHaveBeenCalledTimes(2)
+        } finally {
+            window.removeEventListener('keydown', onWindowKey)
+        }
+    })
+
+    it('a double-click on an event or on + adds nothing', () => {
+        const onChange = vi.fn()
+        render(<CalendarCard node={nodeWith(events)} onChange={onChange} />)
+        fireEvent.doubleClick(document.querySelector('[data-cal-event="moct"]'))
+        expect(onChange).not.toHaveBeenCalled()
+        fireEvent.click(document.querySelector('[data-cal-day="2026-12-18"]'))
+        fireEvent.doubleClick(screen.getByLabelText('Add an event on Fri 18 Dec'))
+        expect(onChange).not.toHaveBeenCalled()
     })
 
     it('read-only without onChange: drawn, nothing answers', () => {
