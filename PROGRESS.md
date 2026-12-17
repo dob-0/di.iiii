@@ -45,8 +45,8 @@ Read this before starting work. Update it before stopping.
 ## Laser safety rules: one home each
 
 - Distances: `scripts/place/laser-distance.mjs` now also holds `LASER_HAND_REACH_M` (2.4) and `LASER_HAND_RULE_M` (= 3 m + 2.4 m = 5.4 m, owner 2026-10-12). Source of the 3 m: US FDA laser-light-show variance (see the file's comment); the 2.4 m hand is the owner's.
-- 40 W UP-LA40WF never-use DMX values (74-75, 78-79, 166-167, 246-253, owner 2026-10-17, ledger N1037): home is the device's chart `scripts/place/fixtures/charts/up-la40wf.json` (`graphics.neverUseValues`, new `safety.dotValueRanges`), documented in `docs/moxir/devices/up-la40wf.md`.
-- Readers: `scripts/place/laser_rules.py` (python reads the .mjs and the chart; fails loudly) used by laser_margin.py, laser_sheet.py, moxir_v2_7_lines.py, moxir_v2_8_floor.py; `scripts/rigbuild/la40-player.mjs` reads the chart. Copies removed: 5 (laser_margin 5.4, v2_7 5.4, v2_8 5.4, la40-player never list, la40-player dot ranges).
+- 40 W UP-LA40WF never-use DMX values (74-75, 78-79, 166-167, 246-253, owner 2026-10-17, ledger N1037): home is the device's chart `scripts/place/fixtures/charts/up-la40wf.json` (`graphics.neverUseValues`, new `safety.dotValueRanges`), documented in `docs/venue/devices/up-la40wf.md`.
+- Readers: `scripts/place/laser_rules.py` (python reads the .mjs and the chart; fails loudly) used by laser_margin.py, laser_sheet.py, venue_v2_7_lines.py, venue_v2_8_floor.py; `scripts/rigbuild/la40-player.mjs` reads the chart. Copies removed: 5 (laser_margin 5.4, v2_7 5.4, v2_8 5.4, la40-player never list, la40-player dot ranges).
 - Test `scripts/place/laser-rules-one-source.test.js` fails if a script retypes the list, the dot ranges or 5.4.
 - Owed (show behaviour, needs the owner): the desk raw API (`serverXR/src/lighting`) does NOT refuse never-use values; only la40-player refuses them. Not changed here.
 - Not done: other 3 m literals in prose strings of dated generators (narrative, not rules).
@@ -513,12 +513,12 @@ both) so browsers using `useLiveSync` cannot skip the same op — not done here,
   `hall-reach.mjs` `hallFirstSurface` on the record's dims.shell (ONE SOURCE, owner rule 2026-10-13): the floor, the ground outside, a shell slab
   (class roof / wall, the slab's face normal from `rayBox`), or nothing within maxReach (open air). Before: about 0.2 m against anything.
   The hall solids are still met; same return shape. A record without dims.shell is refused for an outside lamp, with hall-reach's reason.
-- Tests: 6 new in `footprints.test.js` on `scripts/place/rigs/moxir-hall-2026-10-12-v13-skin.hall.json` (hall-reach `HALL_FILE`): ground outside 5 m,
+- Tests: 6 new in `footprints.test.js` on `scripts/place/rigs/venue-hall-2026-10-12-v13-skin.hall.json` (hall-reach `HALL_FILE`): ground outside 5 m,
   far end wall outer face 15.9 m, deck from above 16.5 m, open air, a nearer solid at 8 m, the refusal. Each throw `toBe` hall-reach's. All 6 red on dev's
   `footprints.mjs`. footprints 26/26, hall-reach 14/14, hall-shell 4/4 green.
 - Inside origins: unchanged code path; the two ground versions (1590 lamp casts, none outside the hall) still pass their surfaceHit comparison.
 - Not done: a ray from outside that enters the hall through an opening (the far gate: (0, 1, -70) aimed +z reads open air). physics_check.py not run
-  (needs a running di and the show project). The default output dir `~/Downloads/moxir-devices` and the 'MOXIR' header in `toMarkdown` are a
+  (needs a running di and the show project). The default output dir `~/Downloads/venue-devices` and the 'VENUE' header in `toMarkdown` are a
   production name in code defaults: a separate row, not touched.
 
 ## 2026-10-21 — di.iiii names itself to another di.iiii, so its follows, file chase and auto-update get the identified allowance (300 reads a minute, not 30)
@@ -577,7 +577,7 @@ both) so browsers using `useLiveSync` cannot skip the same op — not done here,
 
 ## 2026-10-13 — laser margin over the dance zone (v2.8 matrix): 38 lines, worst 8.11 m, ≥ 3 m everywhere
 
-- Cloud run (scheduled). `scripts/place/laser_margin.py` casts every laser line of `moxir-v2-8-matrix-2026-10-13.json` over
+- Cloud run (scheduled). `scripts/place/laser_margin.py` casts every laser line of `venue-v2-8-matrix-2026-10-13.json` over
   `dims.zones.dance` of the v11 hall record: straight-down rays from the line onto the floor, ground massing and rig solids,
   through `occlusion_lib.Obstacles.cast` (the hall GLB is not in git; under the zone the record holds only the floor and the
   barrier, so boxes give the same surfaces). Each line is also tilted down by its tube's `half_fan_deg`.
@@ -594,7 +594,7 @@ both) so browsers using `useLiveSync` cannot skip the same op — not done here,
 
 - Source: the owner's message of 2026-10-17 05:04Z, dropped by the old di.bo, recovered 2026-10-21: "don't use from 72-81,88,89,146-168, and 181 is the test pattern add in chart to not use this values"; same thread: "this is 0", "and it goes till the 9 so don't photo", "and this is the after 9", "this 166".
 - `scripts/place/fixtures/charts/up-la40wf.json` → `graphics`: three new `neverUse` entries (`owner-72-81`, `owner-88-89`, `owner-146-168`), each with its source; the measured entries (hearts, arrows, numbers) kept and now say they are measured. `neverUseValues` 14 → 43. Overlaps: 74-75, 78-79 inside 72-81; 166-167 inside 146-168; 246-253 alone; the dot range 146-165 is now inside 146-168. `testPattern.value` 24 → 181 (24 kept under `replaces`). New `looks.oneLook` [0, 9]: 0-9 is one look.
-- Datasheet page `docs/moxir/devices/up-la40wf.md` says the same.
+- Datasheet page `docs/venue/devices/up-la40wf.md` says the same.
 - Readers: `scripts/place/laser_rules.py` (python, 43 values) and `scripts/rigbuild/la40-player.mjs` read the chart; no code change. The desk (`src/rigbuild`, `serverXR/src/lighting`) does not read the list. Desk API refusal not changed (owner decision, still open).
 - Test: `scripts/place/laser-rules-one-source.test.js` 7/7 pass; on dev's chart 3 of 7 fail. `src/rigbuild/uplusProfiles.test.js` passes (23/23 for both files).
 - Limit: the 0-9 rule contradicts the manual's "one graphic per two values" and the player's comment that 1, 2, 5, 8 are different lines; the player's defaults (1,5,8,10,48,2,27) are not changed and not re-walked. Nothing checked on a real unit.
@@ -933,12 +933,12 @@ Cloud agent, scheduled. Docs only: seven `.claude/skills/` files, no code, no be
 
 - **What changed:** `.claude/skills/venue/SKILL.md` (the index: the six steps, their scripts, the rules that hold on
   every step) and one skill per step — `venue-paint-plan` (`scripts/place/paint_plan.py`), `venue-read-paint`
-  (`read_paint.py`; older `paint_zones.py`), `venue-layout` (`occlusion_sky.py`, `moxir_v2.py`, `moxir_v2_spread.py` +
-  `moxir_v2_eyes.py`, `moxir_v2_compose.py`, `moxir_v2_symmetry.py`), `venue-render` (`rigbuild/epic-build.mjs` on a
-  scratch stack, `moxir-v2-true-frames.cjs`, `moxir-v2-probe.cjs`, `frame_luma.py`, `rigbuild/look-probe.mjs`,
-  `rig-look.mjs`, `moxir_render.py`), `venue-integrate` (`rig.mjs`, `hall-show.mjs`, `rigbuild/swap-hall.mjs`,
-  `rigbuild/patch-table.mjs`), `venue-review` (`moxir_v2_page.py`, `moxir_v2_spread.py page`, `rigbuild/look-compare.mjs`,
-  `compose.py`, `moxir_site_sheet.py`). Every command is quoted from the named script's own header or
+  (`read_paint.py`; older `paint_zones.py`), `venue-layout` (`occlusion_sky.py`, `venue_v2.py`, `venue_v2_spread.py` +
+  `venue_v2_eyes.py`, `venue_v2_compose.py`, `venue_v2_symmetry.py`), `venue-render` (`rigbuild/epic-build.mjs` on a
+  scratch stack, `venue-v2-true-frames.cjs`, `venue-v2-probe.cjs`, `frame_luma.py`, `rigbuild/look-probe.mjs`,
+  `rig-look.mjs`, `venue_render.py`), `venue-integrate` (`rig.mjs`, `hall-show.mjs`, `rigbuild/swap-hall.mjs`,
+  `rigbuild/patch-table.mjs`), `venue-review` (`venue_v2_page.py`, `venue_v2_spread.py page`, `rigbuild/look-compare.mjs`,
+  `compose.py`, `venue_site_sheet.py`). Every command is quoted from the named script's own header or
   `scripts/place/README.md`; every script path named was checked to exist.
 - **Tests, before (origin/dev) → after (this branch), full `npx vitest run`, same container:**
   10 091 tests, 203 failed / 9 697 passed / 189 skipped / 2 expected fail on BOTH, identical failing list (diffed).
@@ -946,13 +946,13 @@ Cloud agent, scheduled. Docs only: seven `.claude/skills/` files, no code, no be
   `npx vitest run serverXR scripts/di` → 2 318 tests, 4 failed / 2 308 passed / 6 skipped; the 4 are
   `scripts/di/oneAddressPrinted.test.js` (a `diiii.localhost` address expected, `localhost` printed) and fail
   identically on origin/dev — environment, not this branch.
-- **UNVERIFIED:** no step script was run; flags are as their headers say. `moxir_render.py`'s header says
+- **UNVERIFIED:** no step script was run; flags are as their headers say. `venue_render.py`'s header says
   `--exposure 0`, its code defaults to 3.0 (noted in the skill, not changed). The step order puts render before
   integrate as the task asked; in practice render runs on a scratch copy made by `epic-build.mjs` and integrate
   writes the venue's real project — that split is my reading of PROGRESS 2026-10-09, not an owner rule. The scripts
-  are MOXIR-pinned; a second venue would need its own.
+  are VENUE-pinned; a second venue would need its own.
 - **Next:** the owner reads the seven skills and says whether the step split (esp. render vs integrate) is how he works;
-  then a dry run of steps 1–2 on the MOXIR plan to prove the commands as written.
+  then a dry run of steps 1–2 on the VENUE plan to prove the commands as written.
 
 ## 2026-10-20 — update onto dev: one source
 
@@ -961,7 +961,7 @@ dev gained `docs/ai/skills/venue-to-show.md` (14 steps, traps, standing choices)
 ## 2026-10-05 — the version row for a visitor: the server shows the public parts of the list
 
 Branch `cloud/versions-public-names-2026-10-05` (from origin/dev). Cloud agent, no browser: nothing here was looked at on
-dev.diiii.xyz or on a phone; run `npm run verify:surfaces -- --base https://dev.diiii.xyz` on `/moxir` after it lands.
+dev.diiii.xyz or on a phone; run `npm run verify:surfaces -- --base https://dev.diiii.xyz` on `/venue` after it lands.
 
 - **Problem (measured 2026-10-05):** the list project `<production>-versions` is private, so a visitor's read answered 404 and
   the row fell back to `rigVariant.siblings` — concepts on the row, no "for the show", "Old versions (8)".
@@ -1003,15 +1003,15 @@ dev.diiii.xyz or on a phone; run `npm run verify:surfaces -- --base https://dev.
 - New: `docs/ai/public/join.md` (served at `/ai/join.md`), linked from `setup.md` and `llms.txt`.
 - Not done: Windows and macOS were not walked; the browser steps (open the address, sign in with an invite) were not walked. Once a stable release has `di login`, the version notes should be removed.
 
-## 2026-10-16 — the MOXIR truss on the ESP controller; the owner's manual photos are a 24/30-ch LED head
+## 2026-10-16 — the VENUE truss on the ESP controller; the owner's manual photos are a 24/30-ch LED head
 
 - Owner 04:2x at the venue: the ESP light controller (vizzz.di node BA6FCC, AP 192.168.4.1) wired to the truss; his addresses:
   beam 1 · 10 washes from 17 · beam 97 · 5 washes 113–152 · beams from 153 (1 or 11, asked). Patched on the node by its API
-  (`/api/fixtures/add`), read back; written into `docs/moxir/devices/README.md` as the node's universe.
+  (`/api/fixtures/add`), read back; written into `docs/venue/devices/README.md` as the node's universe.
 - Owner 05:0x, photos of the paper manual: a 250 W LED head, 24 or 30 ch (pan ch 1, tilt ch 3, dimmer 6, strobe 7/8, two
   gobo wheels, prism, focus, zoom, frost, an RGB halo ring). "our found one is not right" — the UP-B380F 16-ch chart is NOT
-  the truss beam. New sheet `docs/moxir/devices/led250-head-24-30ch.md` (PHOTO status, model and shutter value owed),
-  chart `scripts/place/fixtures/charts/led250-head.json`, photos under `docs/moxir/devices/photos/`.
+  the truss beam. New sheet `docs/venue/devices/led250-head-24-30ch.md` (PHOTO status, model and shutter value owed),
+  chart `scripts/place/fixtures/charts/led250-head.json`, photos under `docs/venue/devices/photos/`.
 - Not changed here: the rig file and the project (which units sit on the truss is the owner's word, ledger N882).
   Node profiles for the charts: vizzz.di PR #14 (built, tests 73/73, flash pending on the serial port).
 
@@ -1125,14 +1125,14 @@ Meant: every user-facing PR has its wiki text. Happened: 4 of 9 missing. Why: PR
 ## 2026-10-07 — The XR production cycle: a design document, read-only
 
 - New: `docs/architecture/XR_PRODUCTION_CYCLE.md`. The full cycle of an XR / live-show production, stage by stage (capture → place model → picture → items → design → the full map → patch and network plan → rehearse → get-in → one-click connect → show → strike → re-capture), each with input, the one source file, the tool that exists (path) or MISSING, the check, and who.
-- Builds on `EVENT_LAYERS.md` (origin/docs/event-layers-agents-mcp; roles activated in PR #808), `docs/moxir/TOOLS_MAP_2026-10-05.md` (commit 88261e7e) and `RIG_BUILD.md`. Does not repeat them and does not edit them.
+- Builds on `EVENT_LAYERS.md` (origin/docs/event-layers-agents-mcp; roles activated in PR #808), `docs/venue/TOOLS_MAP_2026-10-05.md` (commit 88261e7e) and `RIG_BUILD.md`. Does not repeat them and does not edit them.
 - "One click" made real: an address plan file, a known-MAC identity check (RDM later: no RDM code exists, CONFIRMED by grep), `connect.mjs` with a red/green list (NEW), fallbacks; standards named (ANSI E1.20, E1.31, Art-Net 4, DIN SPEC 15800/15801, ILDA IDN, IEC 60825-1) with the ones not opened said so.
 - The picture parameters: where each lives today (six places, CONFIRMED in RIG_BUILD §23 and the rig file's `night` block) and the one `picture` block they should live in.
 - Scanning via di.bo: what exists (scan page, build route, 15-min inbox pull timer) and the smallest path; the footage is the limit.
-- MOXIR now: the hand-made workarounds named with their fixes, the order of work 10-07 → 10-17, the site-visit capture list for 10-08.
+- VENUE now: the hand-made workarounds named with their fixes, the order of work 10-07 → 10-17, the site-visit capture list for 10-08.
 - Added on the owner's three asks the same night: two picture modes (Operate new, Lite and Full exist and are measured), fast fixture placement (Keep / Discard into the versions file; agent moves through `rig.version.propose`), and generated agents / skills / md with a drift check.
 - Owner summary written to the session scratchpad (`xr-cycle-summary.md`).
-- Not done: nothing built, no server written to, no render run; the parallel branches `feat/moxir-site-survey-2026-10-07` and `feat/mcp-rig-tools-2026-10-07` were not on origin when this was written.
+- Not done: nothing built, no server written to, no render run; the parallel branches `feat/venue-site-survey-2026-10-07` and `feat/mcp-rig-tools-2026-10-07` were not on origin when this was written.
 
 ## Admin header in one slim row (ledger N6201)
 - The admin header was three stacked rows with no facts on Agent sessions; now one row: section, title, space, counts as inline facts, small buttons.
@@ -2010,7 +2010,7 @@ Revert the PR.
 The foundation of the one fixture library: provenance on every type, one generated file per type
 plus `index.json` under `src/rigbuild/types/library/`, the node reader `loadLibrary()` over it, the
 rule for adding a type (`library/README.md`), and the tests. No caller changed: the app and the tests
-still read `src/rigbuild/types/moxir.json` (kept, same types, now carrying `provenance`).
+still read `src/rigbuild/types/venue.json` (kept, same types, now carrying `provenance`).
 Plan for the other parts: `~/work/agent-reports-2026-10-20/pr914-split-plan.md`.
 
 ## Provenance (Professional method, rule 7)
@@ -2022,12 +2022,12 @@ all taken from the manifest's own `basis` fields. Nothing is measured by us toda
 `npx vitest run src/rigbuild scripts/rigbuild scripts/place`, eslint, `check-agent-docs`,
 `check:fallback-patterns`: results in the PR body.
 
-## Fixture library part 3: readers move to the library, types/moxir.json retired
+## Fixture library part 3: readers move to the library, types/venue.json retired
 
 - Split of PR #914, part 3 (part 1 = #1039). `src/rigbuild/types/index.js` now builds TYPE_LIBRARY from `types/library/` (index order + one file per type, `import.meta.glob`); node scripts and tests read it with `loadLibrary()` (`scripts/rigbuild/library.mjs`).
-- Readers moved: types/index.js, footprints/realism/sway/versions.mjs, lights_beta_options.py (default is the library dir), 15 tests (patchPlan, rigProgress, autoPatch, circuitSupply, moxirV2Patch, mvr, rigSteps, sheet, strobeCap, dmxDecode, uplusProfiles, PatchSheetSurface, useRigAutoPatch, moxir-v2-ground, cut, laserMoments). Comments and READMEs name the library, not the old file.
+- Readers moved: types/index.js, footprints/realism/sway/versions.mjs, lights_beta_options.py (default is the library dir), 15 tests (patchPlan, rigProgress, autoPatch, circuitSupply, venueV2Patch, mvr, rigSteps, sheet, strobeCap, dmxDecode, uplusProfiles, PatchSheetSurface, useRigAutoPatch, venue-v2-ground, cut, laserMoments). Comments and READMEs name the library, not the old file.
 - Before deleting: a temporary test loaded every type three ways (old file, `loadLibrary()`, glob `TYPE_LIBRARY`): same ids and order, 13 of 13 types deep-equal both ways, top-level fields equal (28 tests passed). Nothing outside the repo reads the file (only old reports in ~/work/agent-reports-*).
-- Deleted `moxir.json` and `ALIAS_FILE` (types.mjs); `noMoxirJson.test.js` fails the build if a code file names it again.
+- Deleted `venue.json` and `ALIAS_FILE` (types.mjs); `noVenueJson.test.js` fails the build if a code file names it again.
 - Not in this part: loading only the project's types (part 4, `projectTypes.js`).
 
 ## Fixture library part 4: a project loads only the fixture types it uses
@@ -2037,8 +2037,8 @@ all taken from the manifest's own `basis` fields. Nothing is measured by us toda
 - The Studio's walk hand (`StudioWalkBuild.jsx`) offers every type, so it is now its own lazy chunk (`WalkHand.jsx`): the whole library is fetched when a walk starts, not when a project opens. The tool surfaces (build, plot, cards, equipment, patch sheet, visualiser) already were lazy routes and keep the whole library. The tools take the whole library as ONE file, `library/all.json` (generated with the per-type files). Corrected after review: the first version used an eager glob of the per-type files, which `vite build` split into 15 files (73,868 B raw / 31,835 B gzip / 27,895 B brotli against dev's one chunk of 65,420 / 16,722 / 14,099; +90 % gzip, +98 % brotli, for every tool surface and Walk). With `all.json`: one chunk, 64,155 B raw / 16,068 B gzip / 13,698 B brotli, no imports of the per-type chunks; the room's 13 per-type chunks are unchanged (measured 2026-10-20, `vite build`, gzip -9, brotli -q 11).
 - Rules that need a type outside the entities: none today. The laser safety checks key on `LASER_TYPE_IDS` of the lamps' own types, which are in the entities. A rule that needs one adds it in `typeIdsUsedBy`.
 - Guard: `projectTypes.test.js` lists the only files that may import the whole library (`types/index.js`); a new importer fails the test and is a decision.
-- Measured (agent screen, one rig project: `moxir-v2-11`, 140 objects, 5 lamp types + 4 more on its rental list = 9 of 13; 3 cold runs each, median). Dev servers, first load, fixture-data requests (`types/library/*.json`, JS-wrapped JSON): origin/dev 13 types, 441,778 B (room) and 441,778 B (Studio); this branch 9 types, 366,611 B and 366,611 B (-17 %). Production build (minified, `vite build`): origin/dev one chunk 65,420 B raw / 16,722 B gzip / 14,099 B brotli; this branch, the 9 types plus the index: 59,903 B raw (-8 %) / 24,932 B gzip (+49 %) / 21,816 B brotli (+55 %) in 10 requests; a 3-type room (the unit test's): 27,331 B raw (-58 %) / 10,367 B gzip (-38 %) / 8,983 B brotli (-36 %). JSON.parse of the same data in the browser: 0.7 ms (13 types) vs 0.6 ms (9) vs 0.2 ms (3), at the timer's 0.1 ms grain: parse time is not the cost, bytes and requests are. Break-even against one chunk is about 5-6 types: below it a project downloads less, above it more (gzip compresses one chunk better than 13).
-- Seen: room page and Studio of `moxir-v2-11` on this branch and on origin/dev look the same (di-health/merge-proof p4-room/p4dev-room, p4-studio/p4dev-studio). In a scratch copy of the project (no rental list): the Studio opened with 5 types fetched; a lamp of `up-q108s` placed by another person arrived live and its file was fetched without a reload; Walk fetched the other 8 types (the hand); placing a hazer rendered its body (p4-add-type.png).
+- Measured (agent screen, one rig project: `venue-v2-11`, 140 objects, 5 lamp types + 4 more on its rental list = 9 of 13; 3 cold runs each, median). Dev servers, first load, fixture-data requests (`types/library/*.json`, JS-wrapped JSON): origin/dev 13 types, 441,778 B (room) and 441,778 B (Studio); this branch 9 types, 366,611 B and 366,611 B (-17 %). Production build (minified, `vite build`): origin/dev one chunk 65,420 B raw / 16,722 B gzip / 14,099 B brotli; this branch, the 9 types plus the index: 59,903 B raw (-8 %) / 24,932 B gzip (+49 %) / 21,816 B brotli (+55 %) in 10 requests; a 3-type room (the unit test's): 27,331 B raw (-58 %) / 10,367 B gzip (-38 %) / 8,983 B brotli (-36 %). JSON.parse of the same data in the browser: 0.7 ms (13 types) vs 0.6 ms (9) vs 0.2 ms (3), at the timer's 0.1 ms grain: parse time is not the cost, bytes and requests are. Break-even against one chunk is about 5-6 types: below it a project downloads less, above it more (gzip compresses one chunk better than 13).
+- Seen: room page and Studio of `venue-v2-11` on this branch and on origin/dev look the same (di-health/merge-proof p4-room/p4dev-room, p4-studio/p4dev-studio). In a scratch copy of the project (no rental list): the Studio opened with 5 types fetched; a lamp of `up-q108s` placed by another person arrived live and its file was fetched without a reload; Walk fetched the other 8 types (the hand); placing a hazer rendered its body (p4-add-type.png).
 - Not tested: a phone, XR, a real production URL; the pixel-level difference between the room pictures (compared by eye, the sync-status chip differs); the scene deck / Perform pages.
 - Review fix 2: `useRigLookEntities` no longer poses or drives from a library whose types are still loading. While `useProjectLibrary` is PENDING the hook reports driver `pending` and look none (the room is the document as it is); before, a desk-driven room drew its first frames without the lamp types (level 304.78 for 305.98, and `lookLevel.test.jsx` failed in 3 of 5 full runs). After: `src/rigbuild` 1901 tests, 5 of 5 full runs green; the new test `the desk drives only once the project's lamp types are in` failed first. `looks.test.js` waits for the types the same way.
 - Unrelated, seen once in a loaded full run: `serverXR/src/syncKeyMoveRace.test.js` L1 (a timing race; this branch does not touch serverXR; 3 of 3 alone: green).
@@ -2088,14 +2088,14 @@ all taken from the manifest's own `basis` fields. Nothing is measured by us toda
 - Tests: useWalkGraph.test.jsx (timer ticks, rAF cancelled on leave, second surface stays quiet).
 - Not tested: a phone (owed); the walk with a graph that draws spatial nodes (hasGraph path still shows RawViewport, not the walk).
 
-## 2026-10-20 — the MOXIR hall record gets its walls and roof (dims.shell); the laser margin now stops lines on them
+## 2026-10-20 — the VENUE hall record gets its walls and roof (dims.shell); the laser margin now stops lines on them
 
-- **What:** `scripts/place/hall_shell.py` (new, no production default) writes `dims.shell` into a hall record: 65 slabs for MOXIR (long walls 8 block + 6 glass ribbon bands, end walls 6 around the two gates, deck 9 strips around the lantern openings, lanterns 16 kerbs + 16 glazing + 4 roofs). Written into `moxir-hall-2026-10-11-v11-show-park-far41.hall.json` (the record laser_margin and physics_check use) and `moxir-hall-2026-10-12-v13-skin.hall.json` (the record of the GLB the room draws); both give the same 65 slabs.
+- **What:** `scripts/place/hall_shell.py` (new, no production default) writes `dims.shell` into a hall record: 65 slabs for VENUE (long walls 8 block + 6 glass ribbon bands, end walls 6 around the two gates, deck 9 strips around the lantern openings, lanterns 16 kerbs + 16 glazing + 4 roofs). Written into `venue-hall-2026-10-11-v11-show-park-far41.hall.json` (the record laser_margin and physics_check use) and `venue-hall-2026-10-12-v13-skin.hall.json` (the record of the GLB the room draws); both give the same 65 slabs.
 - **Method (no second geometry rule):** the slabs are the boxes `hall.py build()` draws for the envelope (every `Builder.shell_box`, plus the lantern loop's `deck`/`skylight` boxes and the long walls' `glass` bands), recorded while build() runs on the record's own dims (bpy stubbed: build() is pure geometry). The tool refuses if build() today returns a different `geometry` block than the record stored when its GLB was exported; both records: identical. Hall frame = Blender (x, z up, -y). Each slab: plane (axis, inner face, inner normal), extent, method, source `scripts/place/hall.py` @ cebf40c2, date, `validated: false`.
-- **Measured against the model:** all 520 slab corners are vertices of the GLB the room draws (asset sha256 e0cb5dde…dec5 = `/mnt/data/footage/place-moxir-hall-v13-skin-2026-10-12/hall-show.glb`, project moxir-scenes-v2-0 v526 and moxir-v2-11 v928) and of the v11 hall.glb / hall-show.glb: max corner-to-vertex 0.0000 m. Inner faces: walls x -36.4 / 60.4, end walls z ±53.8, deck underside 13.35, lantern roof underside 16.4.
-- **Against measured numbers (docs/moxir/AERIAL_2026-10-07.md, two aerial captures):** outer width 97.4 vs 97.3 ± 0.4 (+0.1 m, holds); end walls outer ±54.1 vs mean ±54.1 ± 0.3 (0.0) but per end entry 53.3 ± 0.5 / far 54.9 ± 0.6 from the roof joint, so the model's entry wall is 0.8 m too far out and the far wall 0.8 m too far in (beyond tolerance, stated, not changed); lantern width 12.0 (12.6 roof) vs 12.3 ± 0.4 (holds); lantern height 3.35 vs 3.4 ± 0.4 (holds). Heights (truss bottom 10.8, deck 13.35) have NO measurement in the repo: estimates from the Soviet height series; site-sheet hold point H5 (laser meter up at z -48) is the owed measure.
+- **Measured against the model:** all 520 slab corners are vertices of the GLB the room draws (asset sha256 e0cb5dde…dec5 = `/mnt/data/footage/place-venue-hall-v13-skin-2026-10-12/hall-show.glb`, project venue-scenes-v2-0 v526 and venue-v2-11 v928) and of the v11 hall.glb / hall-show.glb: max corner-to-vertex 0.0000 m. Inner faces: walls x -36.4 / 60.4, end walls z ±53.8, deck underside 13.35, lantern roof underside 16.4.
+- **Against measured numbers (docs/venue/AERIAL_2026-10-07.md, two aerial captures):** outer width 97.4 vs 97.3 ± 0.4 (+0.1 m, holds); end walls outer ±54.1 vs mean ±54.1 ± 0.3 (0.0) but per end entry 53.3 ± 0.5 / far 54.9 ± 0.6 from the roof joint, so the model's entry wall is 0.8 m too far out and the far wall 0.8 m too far in (beyond tolerance, stated, not changed); lantern width 12.0 (12.6 roof) vs 12.3 ± 0.4 (holds); lantern height 3.35 vs 3.4 ± 0.4 (holds). Heights (truss bottom 10.8, deck 13.35) have NO measurement in the repo: estimates from the Soviet height series; site-sheet hold point H5 (laser meter up at z -48) is the owed measure.
 - **Laser margin, v2.8 matrix rig, with the shell:** shell_modelled true; 38 lines, 38 cross the zone, 38 >= 3 m nominal and tilted, 38 pass the 5.4 m hand rule; worst 8.11 m (line 41, rig-laser40-1, +5.11 over the barrier), worst tilted 7.258 m (1f, +4.258). Unchanged from the floor-only run; 21 lines end on the entry end wall above the door (z 53.8, y 9.65) at exactly their stored length (0.00 m through); 0 blocked before the zone.
-- **Hall reference first:** `hall-compare.mjs --project moxir-scenes-v2-0` EQUAL (44 DMX lamps, v526). The v2.8 rig is NOT the final placement: LaserCubes moved z -42.45 → -53.4, 40 W y 7.0 → 6.4. New `laser_margin.py --lamps <reference>` measures the reference's lasers along each lamp's rest axis (physics_check.axis_of) to the first surface (refused without dims.shell): 38 lines, 37 cross the zone, 37/37 >= 3 m, worst 8.258 m (rig-laser-1a, +5.258); the 36 cube beams end on the entry wall, the two 40 W lines on the roof deck (y 13.35, z ≈ -4.7, ~60 m out) AFTER the zone; none blocked before it. Rows now carry `first_surface` and `blocked_before_zone`.
+- **Hall reference first:** `hall-compare.mjs --project venue-scenes-v2-0` EQUAL (44 DMX lamps, v526). The v2.8 rig is NOT the final placement: LaserCubes moved z -42.45 → -53.4, 40 W y 7.0 → 6.4. New `laser_margin.py --lamps <reference>` measures the reference's lasers along each lamp's rest axis (physics_check.axis_of) to the first surface (refused without dims.shell): 38 lines, 37 cross the zone, 37/37 >= 3 m, worst 8.258 m (rig-laser-1a, +5.258); the 36 cube beams end on the entry wall, the two 40 W lines on the roof deck (y 13.35, z ≈ -4.7, ~60 m out) AFTER the zone; none blocked before it. Rows now carry `first_surface` and `blocked_before_zone`.
 - **Findings, not tuned away:** (1) the v2.8 rig (10-13) draws 10 floor PARs (`rig-par-planes-*`) outside the walls (x -38.2, z 55.8: 1.5–1.7 m beyond the outer face); the 10-17 reference has none outside. (2) `physics_check.py` keeps its own hand-copied planes, not the model: back wall -53.6 (model -53.8), deck 13.3 (13.35), lantern 16.5 over |x| <= 6 the full length (model: 16.4 underside, spans 0 AND 1, only z ±6..±46.9; the 12 m gap between segments is deck at 13.35). Owed: physics_check reads dims.shell (one source).
 - **Limits:** validated false (a parametric model, not a survey); not slabs: space frame lattice under the deck, columns, cranes, mullions; glazing ends a line but transmits (an outside-exposure check must treat it as an opening); rest axis only (no scan pattern, no half-fan for the reference lamps); the v2.8 rig's barrier/PA solids are used for the reference run.
 - **Tests:** `scripts/place/hall-shell.test.js` (--check on both records = drift guard; every reference lamp and every laser source inside the shell), `laser-margin.test.js` +3 (real hall: none blocked, shell hits at the stored end; --lamps on the reference; refusal without a shell). 14/14 pass. `python3 -I -m unittest discover -s scripts/place -p '*_test.py'` OK.
@@ -2454,10 +2454,10 @@ source, read its response with the switch in the state the show will have; and c
 
 # Session — lasers drawn as lasers (diagnosis + pure functions, HAND-OVER), 2026-10-15
 
-Owner 05:4x, scene "Green breath", moxir-v2-11: *"the lasers don't even look like lasers :D"* — the 36 LaserCube lines
+Owner 05:4x, scene "Green breath", venue-v2-11: *"the lasers don't even look like lasers :D"* — the 36 LaserCube lines
 (rig-laser-1a … 6f, six cubes on the back crane girder at y 8.82 m, z −42.3 m, 1.37 m apart, six lines each over 0.090 rad
 = 18 mrad apart, all aimed +z along the hall) read as a soft green fog under the roof, not as thin bright lines.
-Brief: `~/work/agent-reports-2026-10-15/moxir-50/briefs/lasers-as-lasers.md`. Branch `feat/laser-lines-look-2026-10-15`.
+Brief: `~/work/agent-reports-2026-10-15/venue-50/briefs/lasers-as-lasers.md`. Branch `feat/laser-lines-look-2026-10-15`.
 
 ## Status: diagnosis and the pure functions landed; the shader change is OWED (not seen on the GPU)
 
@@ -2523,7 +2523,7 @@ cube's three.js spotLight has angle 0.002 rad (lights a cm-size spot) — to be 
    along-the-comb; plus no-bloom, no-spotLight (beam.only) and lamp-only (lasers removed) variants of green-breath, all with
    `scripts/measure/light-env-shots.cjs` on lane 2, then `laser-lines-measure.py`. Lamp-only before/after diff < 0.5 %.
 5. Then: RIG_BUILD laser paragraph's "owed" line closed, a known-fixes row with the guard, the wiki if it describes the look,
-   and the before/after page `~/Downloads/moxir/v2-11/lasers-look.html`.
+   and the before/after page `~/Downloads/venue/v2-11/lasers-look.html`.
 
 ## Review (learn once)
 
@@ -2537,7 +2537,7 @@ ends (cost one blind 20-min wait).
 
 # Job 2 — the shader (branch `feat/laser-lines-shader-2026-10-15`, from the show branch at 8ce24ad9), 2026-10-15 05:0x
 
-Brief: `~/work/agent-reports-2026-10-15/moxir-50/briefs/lasers-look-2.md`. Look decided by the lead from the owner's words
+Brief: `~/work/agent-reports-2026-10-15/venue-50/briefs/lasers-look-2.md`. Look decided by the lead from the owner's words
 (N730): reading 1 — a white core with the colour in the halo; lasers do not feed the bloom.
 
 ## Why the Studio looked right and the room did not (evidence, by code — no browser: 93–98 °C all job)
@@ -2582,15 +2582,15 @@ slab, and it is now out of the lasers' path. Below ~5 m from the cube the lines 
 ```bash
 sensors | grep Package; curl -s 127.0.0.1:9224/json; ps -eo args | grep -c '^claude -p'   # < 85 °C, lane 2 free, ≤ 3
 di-dev down lasers-look 2>/dev/null; rm -rf ~/.cache/di-dev/lasers-look/data && mkdir -p ~/.cache/di-dev/lasers-look
-time cp -a ~/.cache/di-dev/moxir-one/data ~/.cache/di-dev/lasers-look/data                # say the copy time
-di-dev up lasers-look --api scratch && di-dev name moxir-test2 lasers-look 2>/dev/null     # or the tree address
-V=$(mktemp -d); D=~/.cache/di-dev/lasers-look/data/spaces/moxir/projects/moxir-v2-11/document.json
+time cp -a ~/.cache/di-dev/venue-one/data ~/.cache/di-dev/lasers-look/data                # say the copy time
+di-dev up lasers-look --api scratch && di-dev name venue-test2 lasers-look 2>/dev/null     # or the tree address
+V=$(mktemp -d); D=~/.cache/di-dev/lasers-look/data/spaces/venue/projects/venue-v2-11/document.json
 jq '(.document // .) |= (.renderSettings.bloom.enabled=false)' $D > $V/nobloom.json
 jq '(.document // .) |= (.entities |= map(if .components.beam.laser then .components.beam.only=true else . end))' $D > $V/nolight.json   # check the beam.only key in SpotLightObject first
 jq '(.document // .) |= (.entities |= map(select(.components.beam.laser | not)))' $D > $V/lamponly.json
 sed "s#VARIANTS#$V#" scripts/measure/plans/laser-look-shots.json > $V/plan.json
 export DI_TEST_LANES=3 DI_TEST_LANE=2
-timeout 2400 di-test-browser run scripts/measure/light-env-shots.cjs --base http://lasers-look.diiii.localhost --space moxir --plan $V/plan.json --out $V/shots   # never through tail
+timeout 2400 di-test-browser run scripts/measure/light-env-shots.cjs --base http://lasers-look.diiii.localhost --space venue --plan $V/plan.json --out $V/shots   # never through tail
 python3 -I scripts/measure/laser-lines-measure.py --doc $D --shots $V/shots/shots.json --dir $V/shots --out $V/m.json
 # lamp-only: run the same lamponly shot on the show branch (before) and here (after): diff < 0.5 % of pixels
 di-test-browser down; di-dev down lasers-look --wipe
@@ -2608,7 +2608,7 @@ what each page MOUNTS before comparing flags.
 
 # Job 3 — the owner's decision, tested; the GPU look (branch `feat/laser-white-core-2026-10-15`, from the show branch at 34db1267), 2026-10-15 16:0x
 
-Brief: `~/work/agent-reports-2026-10-15/moxir-50/briefs/lasers-continue.md`. Owner 15:5x: *"white core with colour halo — go fix the
+Brief: `~/work/agent-reports-2026-10-15/venue-50/briefs/lasers-continue.md`. Owner 15:5x: *"white core with colour halo — go fix the
 lasers and let me see what we have."* Found: the brief's "draft PR #956" was already MERGED, and the shader it asked for had landed
 as PR #958 (core + halo, out of the bloom, end spot), with the zig-zag fix #968 and the room-through-Studio pipeline #972 on top.
 The old worktree `~/work/di.iiii-lasers-look` was gone; re-made on a new branch (the merged one is closed). Both pages now draw
@@ -2640,13 +2640,13 @@ glow by `laserOverBloom.js`); nothing to unify. `LaserView` (the laser server's 
 
 ## The GPU look — one shot, the rest held by heat (16:0x–17:4x)
 
-- Scratch stack `lasers-look` on a snapshot of moxir-one (`sqlite3 .backup` of di.db + the files, 399 MB), lane 2.
+- Scratch stack `lasers-look` on a snapshot of venue-one (`sqlite3 .backup` of di.db + the files, 399 MB), lane 2.
 - Taken: ONE shot, Studio, The storm (frame 124 of 256; Green breath = 198, Second drop = 212, from the cues' holds over the
   1116 s loop). The camera read back [0, 2.4, 6.5], not the plan's [0, 1.7, 19.8]: the Studio's camera-controls own the camera.
   Fixed in the tool (setLookAt through `window.__diRoom.controls`), not yet seen working.
-- Held: CPU package 88–100 °C for ~90 min (lane 3's moxir-v2-11-mix room page at 119 % CPU for 40+ min, the di-show tabs,
+- Held: CPU package 88–100 °C for ~90 min (lane 3's venue-v2-11-mix room page at 119 % CPU for 40+ min, the di-show tabs,
   4 `claude -p`); the 85 °C gate passed once (one shot) in that time. Not mine to close (lane 3, his tabs).
-- Sheet: `~/Downloads/moxir/v2-11/lasers-look.html` — your 043205 as before, the one Studio shot as after, the arithmetic.
+- Sheet: `~/Downloads/venue/v2-11/lasers-look.html` — your 043205 as before, the one Studio shot as after, the arithmetic.
 - Limit: node_modules is the shared link (three 0.185.1 installed, 0.186.1 locked); `toneMapAces` cites r185, the one installed.
 
 ## OWED — the room page floor shots, the lamp diff, the measures (one command)
@@ -2694,13 +2694,13 @@ caught in round 3). Lesson kept: heat first — and when another lane holds the 
   before (the other 2 check that the signal-loss and still-beam stops still fire in `'never'`). Not tested: the real
   cube, the Mac's page, the page on the agent screen.
 
-# feat/laser-play-2026-10-16 — MOXIR venue night (owner, 2026-10-16 22:3x–23:3x)
+# feat/laser-play-2026-10-16 — VENUE venue night (owner, 2026-10-16 22:3x–23:3x)
 
 ## What changed
 
 - **Beam colours:** UP-B380F ch 9 wheel slots named at the venue (owner's eye 1-4, his photos via di.bo 5, 7-13) →
-  `B380F_WHEEL_SEEN` in `src/rigbuild/fixtureTypes.js` (cap.wheel), `types/moxir.json` regenerated. Unsure slots 6, 8 carry no
-  colour. Log `docs/moxir/devices/up-b380f-wheel-walk-2026-10-16.txt`, photos `docs/moxir/devices/photos/b380f-wheel-slot*`.
+  `B380F_WHEEL_SEEN` in `src/rigbuild/fixtureTypes.js` (cap.wheel), `types/venue.json` regenerated. Unsure slots 6, 8 carry no
+  colour. Log `docs/venue/devices/up-b380f-wheel-walk-2026-10-16.txt`, photos `docs/venue/devices/photos/b380f-wheel-slot*`.
   Before: all 53 looks sent ch 9 = 0 (white) while the room drew the scene colour. After: 48 looks light the beams with a slot.
 - **`scripts/rigbuild/wheel-walk.mjs`:** hold/step a profile's colour wheel through the desk's manual channels; `--release`.
 - **`scripts/rigbuild/laser-play.mjs`:** a project's LaserCube lines → the cubes (POST /laser/api/frame), the room page's frame pick.
@@ -2733,7 +2733,7 @@ clamped to the server's 67 ms frame cap; the clock waits for Phase 2).
 
 # Session — lasers drawn as lasers, job 3: the owner's decision tested, the GPU look (2026-10-15)
 
-Branch `feat/laser-white-core-2026-10-15` from the show branch `feat/moxir-v2-10-forty-2026-10-15` (34db1267).
+Branch `feat/laser-white-core-2026-10-15` from the show branch `feat/venue-v2-10-forty-2026-10-15` (34db1267).
 ## Where the record is
 
 The full record — what landed, the 5/10/20 m numbers, the GPU shots and their limits, and the review — continues in one place:
@@ -2981,7 +2981,7 @@ Revert the PR. A show saved by this build keeps `submasters`; an older desk igno
 ## 2026-10-22 — Light v3 step 1.0: PROVEN.md and the change-based checker
 
 - Owner asked for one combined, checked Light ("v3"); plan `agent-reports-2026-10-22/light-one/PLAN.md` §3. This branch adds `serverXR/src/lighting/PROVEN.md` (one row per feature: gate, look, proven date and commit, files watched, evidence) and `tools/proven.js`, which re-runs a gate only when that feature's files changed since its proven commit.
-- Recorded as already proven: desk core and laser, at the MOXIR night of 2026-10-17, with evidence links. Both read "changed" today, which is true: code moved since.
+- Recorded as already proven: desk core and laser, at the VENUE night of 2026-10-17, with evidence links. Both read "changed" today, which is true: code moved since.
 - Vocabulary: the Light row said "patch, scenes, cues"; the desk's saved states are looks, and scene means the 3D place.
 - Owed: wiring the checker into CI; each later step adds its own row only after its gate and its look.
 
@@ -3066,7 +3066,7 @@ projector; they arrive here as their own commit, so they can be read or dropped 
 - Built on the rig build's own functions (versions.mjs, rig-lib pickGeometry/stageFrame/buildRig,
   ground-movers groundPolicyViolations/isLaser, archive-versions planArchive). No geometry re-derived.
   No tool writes; `sdk/rig.test.js` proves only GET reaches the connection and no fs write runs.
-- Merged `origin/feat/moxir-truss-flip-2026-10-07` (for archive-versions.mjs and the flipped Known · full).
+- Merged `origin/feat/venue-truss-flip-2026-10-07` (for archive-versions.mjs and the flipped Known · full).
 - Measured (bytes; no token counter here): di_rig_versions 7,152 B vs the 203,109 B versions file (28×);
   di_rig_truss known-full 2,124 B vs the 101,496 B rig file; di_rig_check 12 versions in 2.6 s;
   tools/list 3,685 → 6,722 B.
@@ -3347,22 +3347,22 @@ Owner ask (N4644/N4645, 2026-11-17): see the open pull requests inside the admin
 - Works / not working: from the part's own probe already read by the Connected panel (`monitorHub.js` `partsBlock`): live/ok = working, off = not working, idle = answered but not started, no probe or not read = unknown. Never a guess.
 - Last seen working (the "proven" mark): `createProvenStore` in `monitorHub.js` remembers the commit a part ran when its probe showed it working, in `<dataDir>/monitor-proven.json` (rewritten at most once an hour per commit; memory only when no file). After a bad update the card still names the last version seen working: the rollback target is one look. A part with no probe is never marked.
 - Gap fixed (ledger N5845.16, main-desk "commit unknown"): the packer writes `release.json` at the install root, but the server read `serverXR/release.json`; `resolveReleaseFilePath` now falls back to `<root>/../release.json`. Before: the installed main-desk server's `/serverXR/api/health` returned `release` all null (curl this turn). Test: `serverXR/src/releaseInfo.test.js`.
-- Parts list: added app (editor shell), server (routes, catalogue), map (Mapping desk), rig, no live probe each. di.bo and MOXIR are not in this repository (own repo / a space), so they are not listed; to be added when their source dirs or a probe route are named.
+- Parts list: added app (editor shell), server (routes, catalogue), map (Mapping desk), rig, no live probe each. di.bo and VENUE are not in this repository (own repo / a space), so they are not listed; to be added when their source dirs or a probe route are named.
 - Limits: history is as of the PACK of that install, not live git; a part whose probe is null shows "unknown" for works. Shallow clone at pack time gives empty history (shown as "No past versions recorded").
 - Tests and pictures: see the PR body.
 
-## 2026-10-05 — desk-plan.mjs: MOXIR Known · full onto the moxir desk, planned offline, exact or fail (audit B1/B2)
+## 2026-10-05 — desk-plan.mjs: VENUE Known · full onto the venue desk, planned offline, exact or fail (audit B1/B2)
 
 - New `scripts/rigbuild/desk-plan.mjs` (RIG_BUILD §19.6): plans ONE chosen version onto its space's desk on a
   COPY of the show, with the desk's own code offline; every other version's rig fixtures off (all universes),
   the chosen project at exactly the document's addresses or exit 1, looks on, the document's cue list loaded
   with loop OFF and not started, OUTPUT never touched. `--gate` runs patch-sheet.mjs against the planned show;
   `--apply` (desk stopped) backs up to `~/di-backups/` and swaps the file; `--undo` restores.
-- Dry run on a copy of main-desk's moxir desk (sha256 1adeeb05…): 241 off (U1 62, U2 49, U3 36, U4 54, U5 40),
+- Dry run on a copy of main-desk's venue desk (sha256 1adeeb05…): 241 off (U1 62, U2 49, U3 36, U4 54, U5 40),
   68 on (U1 57 / 512 ch, U2 11 / 176 ch); 25 looks; 10 cues, 114 s, loop off; gate PASS; negative control exit 1.
-  Output in `~/Downloads/moxir-desk-plan-2026-10-05/`. The live desk was NOT changed: applying is the owner's.
+  Output in `~/Downloads/venue-desk-plan-2026-10-05/`. The live desk was NOT changed: applying is the owner's.
 - Fixed: `planPatch` counted off-DMX lamps as "in no block" (Known · full has 16), so no sheet could pass.
-- `moxir-2026-10-17-known-full.patch.json` = the patch AS DOCUMENTED (0 ops), not the data-run plan (audit W1, owed).
+- `venue-2026-10-17-known-full.patch.json` = the patch AS DOCUMENTED (0 ops), not the data-run plan (audit W1, owed).
 - Open: at rest the planned desk is NOT dark (desk fixtures rest at dimmer 255: 227 non-zero ch on U1, 44 on U2) —
   OUTPUT on before the first GO lights every lamp; the owner's call. The crew sheet says "maker's" for the
   TESTED (Sevan) channel lists (audit B5). Not seen in a browser.
@@ -3374,10 +3374,10 @@ Owner ask (N4644/N4645, 2026-11-17): see the open pull requests inside the admin
 
 ## 2026-10-14 — refreshed onto dev
 
-- Merged `origin/dev` (84fc193c). Conflicts: `known-fixes.md` (both kept) and `RIG_BUILD.md` (both §19.5 headings: dev's "MOXIR v2" keeps §19.5, this PR's section is now §19.6, and its references in `desk-plan.mjs`, `desk-plan.test.js`, `scripts/rigbuild/README.md` and this note were renumbered).
-- Dropped the part that failed tests: this PR's `planPatch` change in `src/rigbuild/patchPlan.js` (+ its test "lamps off DMX"). It skipped every `fixture.dmx === false` lamp; dev's MOXIR v2 `planPatch` already leaves them alone unless a block names them, and the blanket skip broke 7 of dev's tests (`moxirV2Patch.test.js`, `patchPlan.test.js`). `desk-plan.mjs` and its test are untouched by the drop.
+- Merged `origin/dev` (84fc193c). Conflicts: `known-fixes.md` (both kept) and `RIG_BUILD.md` (both §19.5 headings: dev's "VENUE v2" keeps §19.5, this PR's section is now §19.6, and its references in `desk-plan.mjs`, `desk-plan.test.js`, `scripts/rigbuild/README.md` and this note were renumbered).
+- Dropped the part that failed tests: this PR's `planPatch` change in `src/rigbuild/patchPlan.js` (+ its test "lamps off DMX"). It skipped every `fixture.dmx === false` lamp; dev's VENUE v2 `planPatch` already leaves them alone unless a block names them, and the blanket skip broke 7 of dev's tests (`venueV2Patch.test.js`, `patchPlan.test.js`). `desk-plan.mjs` and its test are untouched by the drop.
 - Tests (`src/rigbuild`, `scripts/rigbuild`): before 1243/1243 (89 files). After the merge with the change kept: 1602 passed / 7 failed. After dropping it (and its test): 1608/1608 (121 files; the larger count is dev's added tests).
-- UNVERIFIED: the dry-run numbers in the PR body (57 on U1 etc.) were measured on Known · full v2 of 10-05; dev has since redesigned the MOXIR patch (two universes, `moxir-v2-patch-2026-10-09.json`), so they were not re-measured and `moxir-2026-10-17-known-full.patch.json` ("the patch as documented") was not re-checked against the current document. `desk-plan.test.js` passes, which does not prove that.
+- UNVERIFIED: the dry-run numbers in the PR body (57 on U1 etc.) were measured on Known · full v2 of 10-05; dev has since redesigned the VENUE patch (two universes, `venue-v2-patch-2026-10-09.json`), so they were not re-measured and `venue-2026-10-17-known-full.patch.json` ("the patch as documented") was not re-checked against the current document. `desk-plan.test.js` passes, which does not prove that.
 
 ## 2026-10-28 — the name broker: a Cloudflare Worker that gives each install its network name
 
@@ -3812,7 +3812,7 @@ No browser look (desktop or phone). Touch long-press = right-click (keys doc rul
 - **What.** `scripts/place/add-sources.mjs`: reads the project `<space>-sources`, skips files whose name is already
   on it, uploads the rest, hangs them in new rows above the top row. `import.mjs` now exports `uploadAsset`,
   `sendOps`, `must`, and `uploadAsset` takes `onRefused` so a refusal carries name, size, status, reason.
-- **Why.** In space `moxir` the project `moxir-sources` holds a wall of 37 hall photos hung by `import.mjs` on
+- **Why.** In space `venue` the project `venue-sources` holds a wall of 37 hall photos hung by `import.mjs` on
   09-23. 14 files exist that are not on it (12 X-T5 JPGs, plus a 111 MB mp4 and a 17 MB jpg the first import
   skipped). `import.mjs` hangs a whole folder once and cannot add to a wall that exists.
 - **Why a separate file.** `import.mjs` needs a `place.json` work folder and a hall to run; this needs only a
@@ -3824,31 +3824,31 @@ No browser look (desktop or phone). Touch long-press = right-click (keys doc rul
 - **How proven.** vitest, `scripts/place/add-sources.test.js`, 7 tests against a stand-in server; with
   `import.test.js` `Tests 24 passed`. Each guard fails when its fix is reverted (layout 1 failed, skip guard 3,
   refusal report 1, exit code 1, bare-name match 1) and the file has `no tests` (fails to load) on origin/dev.
-  NOT run against any real server: the dry run on moxir and the real run are the next step, and the wall has to be
+  NOT run against any real server: the dry run on venue and the real run are the next step, and the wall has to be
   looked at in the browser afterwards.
 - **Limits.** Name match only (a renamed copy of a hung picture would be hung again). Reads the document once and
   does not re-check between upload and write (a concurrent writer to the wall could produce a clashing id). No
   delete or rename of pictures.
-- **`--originals` (owner's addition, same day).** dev's `moxir-sources` holds reduced copies (e.g. `000-file_83.JPG`
+- **`--originals` (owner's addition, same day).** dev's `venue-sources` holds reduced copies (e.g. `000-file_83.JPG`
   1,204,458 B on dev vs 2,885,346 B original). With the flag, a hung name whose local file is larger is uploaded and
   the SAME entity is pointed at it (`updateComponent` media `{assetId}` only), the old asset dropped after a
   read-back. Proof: 5 more tests (12 in the file); reverted guards fail (swap-when-not-larger 1, no read-back check 1,
   flag ignored 4, patch widened beyond assetId 1). The 111 MB mp4 is over `MAX_UPLOAD_MB=100`
   (`serverXR/src/config.js:137`) and is reported as refused, not transcoded.
 
-## 2026-10-04 (evening) — add-files.mjs: all MOXIR files into one private project
+## 2026-10-04 (evening) — add-files.mjs: all VENUE files into one private project
 
-Owner: "there is not all info about moxir on dev — I want all." New `scripts/place/add-files.mjs` + `manifests/moxir-documents.json`.
+Owner: "there is not all info about venue on dev — I want all." New `scripts/place/add-files.mjs` + `manifests/venue-documents.json`.
 Decision: a non-image file lives in a project as an **asset** (`document.assets` = the Files panel; PDF to pages only on "+ Add";
 AssetsPanel hint "stored and usable by URL") — no entity type invented. Private first: created with `visibility:'private'` in one
 request, writes blocked until read back private. Hard facts used: public space file list is public, private project URLs 404 for
 visitors; Cloudflare 413 above 100 MB; images re-encoded by assetScrub. `uploadAsset` in import.mjs gained `name`/`mimeType` options.
-Tests: `add-files.test.js` (15). Run record and refusals: `REPORT-moxir-documents.md`.
+Tests: `add-files.test.js` (15). Run record and refusals: `REPORT-venue-documents.md`.
 Owed: the originals of the hall photographs on dev are reduced copies (`add-sources --originals`); maker page for the 24 PDFs is only
 known where media.json has the sha256.
 Run findings (dev, 2026-10-04): (1) the server takes only image/ video/ audio/ model/ + json, pdf, zip, gzip, text/plain, octet-stream for a listed
 extension: csv/md/html declared text/plain, MVR/GDTF (ZIP containers) application/zip; (2) uploads are limited to 60 per 10 min per session (HTTP 429
-"retry in Ns"): the tool waits and retries; a re-run skips what is there by name. 133 assets in moxir-documents (132 + PROVENANCE.md), private, visitor 404.
+"retry in Ns"): the tool waits and retries; a re-run skips what is there by name. 133 assets in venue-documents (132 + PROVENANCE.md), private, visitor 404.
 
 ## 2026-10-14 — refreshed onto dev
 
@@ -4047,7 +4047,7 @@ Checked headless at 1280x800@2 and 1920x1080: 33 boxes, 0 under the Aim panel, 0
 
 ## 2026-10-20 — show-checkpoint: a show's state snapshot and one-command restore, as a di.iiii command
 
-- Migrated the one-off `checkpoint.mjs` (MOXIR, 2026-10-17, ledger N1013.1) into `scripts/rigbuild/show-checkpoint.mjs`. No production name in code or defaults: project, space, side files are flags.
+- Migrated the one-off `checkpoint.mjs` (VENUE, 2026-10-17, ledger N1013.1) into `scripts/rigbuild/show-checkpoint.mjs`. No production name in code or defaults: project, space, side files are flags.
 - Snapshot: project document, desk looks/cues/rig/state/layers, `--include` side files, versions.txt, manifest.json, RESTORE.md, and a private copy project (`--no-copy` skips). Desk failures are recorded in the manifest; a failed document fetch exits non-zero.
 - `--restore <dir> --yes` PUTs the saved document back to the manifest's project; without `--yes` it prints the plan.
 - Tested: vitest with a fake client (`show-checkpoint.test.js`), plus one read-only `--dry-run` against the local serverXR. Not tested: a real snapshot, copy and restore (would write).
@@ -5268,7 +5268,7 @@ Docker installs keep the old reading; macOS/Windows fall back to the old answer 
 ## A follow cuts each send by size, so a heavy batch reaches the other side (N1291)
 
 - 2026-10-26 (owner: "i want to sync local and dev"): a read-only compare of every shared space (dev with each follow's key,
-  the own di) gave 320 of 322 projects identical. moxir-scenes-v7-0: the own di at version 1584, dev at 1224; the 360 ops
+  the own di) gave 320 of 322 projects identical. venue-scenes-v7-0: the own di at version 1584, dev at 1224; the 360 ops
   between are laser-cube `updateComponent` writes of show night (2026-10-17), ~265 KB each, 95 MB. `di follows` said
   "the other di.iiii refused this side's changes … request timeout" for nine days: 200 ops (53 MB) in one request, over
   express.json's 10 mb limit and the 8 s timeout.
@@ -5304,9 +5304,9 @@ Docker installs keep the old reading; macOS/Windows fall back to the old answer 
 - **1. The floor is the hall's footprint.** `first_surface_through` (python) and `hallFirstSurface` (node) take the floor only where the ray meets y = 0 inside the shell's x, z extent (x -36.7..60.7, z -54.1..54.1 in the v13 record). A ray that meets nothing ends in `open sky (through <opening>)`: the ray leaves the box that holds the shell at one face; the slab group touching that face nearest the exit point names the wall (id without its trailing number: `end-wall-entry opening`, `end-wall-far opening`), the top face is `the roof`; a ray that started outside the hall is plain `none (open sky)` (as before). `laser_frames.rule_label` reads both words as `open sky`. Tests failed first: 6 of 9 new python cases (`FloorIsTheHallFloor`), the node gate case. A gated fixture room (a 2 x 3 m gate in the north wall) carries them.
 - **2. 0 m is a result.** `reachOf` returns 0 for a lamp inside a slab or on the floor aiming down (it returned `throw_m`, e.g. 30, or the type's 40). `v1Entities` writes `beam: { visible: false, haze }` with NO length for it: 0 cannot be stored (`projectSchema.js` drops a length that is not > 0, and the room then draws its 60 m default), and any other length is a beam through the slab or floor. The build reports `0 m: <id> inside_slab|on_floor (<surface>)`, never moves the lamp (the words are physics_check's rows). Decision to confirm by the owner: a hidden beam, not a short stub. Failed first: reachOf 30 != 0, beam visible with length 30 (with the gate case of 1 and the parity case of 3, all 5 new node cases failed on dev).
 - **3. The parity test says what it covers.** Old: `600` rays = 240 distinct from 40 of the 280 origins (measured: `(k*7) % 280` and `(k*11) % 48` repeat), distance only. Now 600 distinct rays from all 280 origins (asserted), distance AND surface name (slab id / floor / open-sky words) equal. It found a real difference at once: ray 214 runs into the corner of the east wall and the entry wall at one distance, node took the first slab found (east wall), python the lexicographic `min((t, name))` (entry wall). Both now take the name that sorts first. On dev the new parity test fails for lack of the surface API (it compared no slab); the 240/40 numbers are counted (`measure` script in the proof), not argued.
-- **Measured, read only (nothing written, no `--fix`, no stored rig or frame regenerated).** `physics_check.py` before (dev) -> after on the live documents moxir-scenes-v2-0 v526 (79 beams) and moxir-v2-11 v928 (97): leaks 4 -> 4 and 6 -> 6, the leak rows identical line for line, 0 lamps with a changed first surface (every lamp's ray ends on a wall, deck or the floor inside the hall). The 44 DMX lamps of the hall reference 10-17: 0 changed. epic-build `reachOf` on the epic rig (96 lamps) and the v2.11 energy rig (60): 0 changed, 0 lamps at 0 m (lasers are not cast by it). `laser_frames.py` (v2.11 energy rig, 50 scenes of 10-17, hall v13, level cap 1, 99 888 rays): 384 rays move: 372 `floor` and 12 `column line (bay edge)` -> `open sky`, all through `end-wall-entry opening`, old end 240.2-297.3 m (median 262.4) outside the hall, now drawn to the 120 m open-sky point; verdict fail -> fail for all 384, ok -> fail 0, fail -> ok 0, fail count per scene unchanged (100 scenes), `room_frames` output identical. Why they move: a ray that left by the entry gate and falls met the unbounded plane y = 0 far out; the hall has no floor there.
+- **Measured, read only (nothing written, no `--fix`, no stored rig or frame regenerated).** `physics_check.py` before (dev) -> after on the live documents venue-scenes-v2-0 v526 (79 beams) and venue-v2-11 v928 (97): leaks 4 -> 4 and 6 -> 6, the leak rows identical line for line, 0 lamps with a changed first surface (every lamp's ray ends on a wall, deck or the floor inside the hall). The 44 DMX lamps of the hall reference 10-17: 0 changed. epic-build `reachOf` on the epic rig (96 lamps) and the v2.11 energy rig (60): 0 changed, 0 lamps at 0 m (lasers are not cast by it). `laser_frames.py` (v2.11 energy rig, 50 scenes of 10-17, hall v13, level cap 1, 99 888 rays): 384 rays move: 372 `floor` and 12 `column line (bay edge)` -> `open sky`, all through `end-wall-entry opening`, old end 240.2-297.3 m (median 262.4) outside the hall, now drawn to the 120 m open-sky point; verdict fail -> fail for all 384, ok -> fail 0, fail -> ok 0, fail count per scene unchanged (100 scenes), `room_frames` output identical. Why they move: a ray that left by the entry gate and falls met the unbounded plane y = 0 far out; the hall has no floor there.
 - **Tests:** python place suite 51 OK (was 42); `vitest run scripts/place scripts/rigbuild` 104 files, 1740 passed, 2 expected fail (as before); eslint clean on touched files; `check-agent-docs`, `check:fallback-patterns` clean.
-- **Not tested:** no look from outside or from the floor (no scene render); epic-build was not run against any project (the 0 m report was run in the test only); no other hall than MOXIR's v13.
+- **Not tested:** no look from outside or from the floor (no scene render); epic-build was not run against any project (the 0 m report was run in the test only); no other hall than VENUE's v13.
 - **Left behind / owed:** none new. Limit: the footprint is the shell's x, z box, not the outline; the opening name is the nearest wall slab group, not a surveyed gate.
 - **Cost / method:** worktree `../di.iiii-lows`; slab method and the opening naming as in the #1046 note.
 - **Review of #1050 (two MEDIUM findings), same branch.** Both were real (reproduced by the tests below, each failing before the fix). (1) The bounded floor let a beam out of a gate and down fall below grade as open sky: now `ground outside (through <opening>)` stops it at y = 0 outside the footprint, python + node + `laser_frames.rule_label` (-> `floor`, as on dev). (2) `physics_check` skipped `visible: false` beams, so epic-build's hidden 0 m beam made `inside_slab` / `on_floor` vanish after one build log line: a lamp with no drawn beam is still cast, and a first hit of 0 m is a row (`hidden: true`). Known-fixes entry: "A beam out of a gate and down was drawn underground ...".
@@ -5661,16 +5661,16 @@ Measured on the installed di: Referer http://diiii.localhost/admin through the r
   floor). A hall record with no `dims.shell` is refused: stderr names `hall_shell.py --write`, exit 2, nothing checked. Output format,
   `--tol`, `--fix` (`fix_ops`) and exit codes are unchanged; `main(argv)` takes an argument list so tests call it. Why: owner rule
   "Physics first" 2, a stored number that only fits an old state is a bug; the file had `WEST_X, EAST_X, WALL_Z, BACK_Z`, the deck and ridge copied by hand.
-- **Truth used:** the owner's final reference rig = project moxir-scenes-v2-0 v526 (`hall-compare.mjs --ref scripts/place/rigs/moxir-hall-reference-2026-10-17.json`:
-  EQUAL, 44 DMX lamps, 3D and desk) and the v2.11 project moxir-v2-11 v928. Hall record v13 skin (the GLB the room draws); the v11 record
+- **Truth used:** the owner's final reference rig = project venue-scenes-v2-0 v526 (`hall-compare.mjs --ref scripts/place/rigs/venue-hall-reference-2026-10-17.json`:
+  EQUAL, 44 DMX lamps, 3D and desk) and the v2.11 project venue-v2-11 v928. Hall record v13 skin (the GLB the room draws); the v11 record
   carries the identical shell (checked: equal lists).
 - **Measured before -> after** (same documents, same hall record, `--tol 0.5`; drawn beams = spot lights with a beam or light length;
   full per-lamp table in `~/di-health/merge-proof/phys-shell.txt`):
 
   | project | beams | leaks before | leaks after | lamps with first-hit change (> 5 mm or verdict) |
   |---|---|---|---|---|
-  | moxir-scenes-v2-0 v526 (reference rig) | 79 | 0 | **4** | 33 |
-  | moxir-v2-11 v928 | 97 | 0 | **4** | 50 |
+  | venue-scenes-v2-0 v526 (reference rig) | 79 | 0 | **4** | 33 |
+  | venue-v2-11 v928 | 97 | 0 | **4** | 50 |
 
   Why the first-hit distances changed (each row of the table carries its reason): deck underside 13.35 in the model vs 13.3 copied: +0.05 m / dy
   on 24 (reference) / 37 (v2.11) lamps, 61 rows all matching that prediction to 1.5 mm (largest +0.435 m, laser 41, oblique); the second
@@ -5708,13 +5708,13 @@ Measured on the installed di: Referer http://diiii.localhost/admin through the r
 ## 2026-10-20 (update, branch pr1046-update) — dev merged in; two LOW findings fixed; the two other copies of the hand planes moved onto the shell
 
 - **Merge:** `origin/dev` merged into the branch (never rebased). The only conflict was the end of `docs/ai/known-fixes.md` (this PR's physics entry vs dev's show-checkpoint entry): both kept. Dev's laser rules (#1041: `laser-distance.mjs`, `laser_rules.py`, the 40 W chart) and the other place / rigbuild work merged without a textual conflict; no declaration is duplicated.
-- **LOW (a), a lamp outside the hall:** `physics_check.py` now reports a lamp whose origin lies outside the hall (the box that holds every slab, floor to the highest top) as a leak row with `outside_hall: true`: counted in `leaks`, exit 1, never fixed (`fix_ops` skips it; `first_hit` and `over_m` are null when its ray meets nothing). Why this and not a second count: the CLI contract has ONE count and one exit code, and the first line's keys stay as they were; a lamp outside is a physics fault of the same kind (the check's premise, a lamp in the room, is false), the row says why. Live, read only: moxir-scenes-v2-0 v526 stays 79 beams, 4 leaks; moxir-v2-11 v928 goes 97 beams, 4 -> **6** (the two floor PARs `rig-par-planes-02` / `-29`, x -39.57, now named). Limit: a box, not the hall's outline; a lamp meant to stand outside needs the owner's word.
+- **LOW (a), a lamp outside the hall:** `physics_check.py` now reports a lamp whose origin lies outside the hall (the box that holds every slab, floor to the highest top) as a leak row with `outside_hall: true`: counted in `leaks`, exit 1, never fixed (`fix_ops` skips it; `first_hit` and `over_m` are null when its ray meets nothing). Why this and not a second count: the CLI contract has ONE count and one exit code, and the first line's keys stay as they were; a lamp outside is a physics fault of the same kind (the check's premise, a lamp in the room, is false), the row says why. Live, read only: venue-scenes-v2-0 v526 stays 79 beams, 4 leaks; venue-v2-11 v928 goes 97 beams, 4 -> **6** (the two floor PARs `rig-par-planes-02` / `-29`, x -39.57, now named). Limit: a box, not the hall's outline; a lamp meant to stand outside needs the owner's word.
 - **LOW (b), a lamp at floor level aiming down:** the floor is the first surface at 0 m (`first_surface` -> (0, 'floor')), reported as a leak row with `on_floor: true`, never fixed, never open sky (before: `p[1] > 0` was false at y = 0, so it read 'none (open sky)' and passed).
-- **hall-reach.mjs** (epic-build's `beam.length`) now reads `dims.shell` through the same rules (slab method, flush face = no hit, floor at 0 m, refusal without a shell, `epic-build` dies with the message); `HALL_WALLS`, the deck, ridge and lantern width are gone. It is a node port of the same maths; `hall-reach.test.js` holds it equal to `physics_check.py` on 600 deterministic rays of the real v13 shell (distance to 1e-9, same slab). **Measured before -> after** (lamp rest axes, 5 mm): epic rig `moxir-epic-2026-10-08` (epic-build's default) 106 fixtures, 72 first hits moved, 28 were longer than the model allows (7 by more than 1 m, largest 5.45 m: rig-par-press-sides-02 28.06 -> 22.62); v2.11 energy rig 67 fixtures, 52 moved, 17 were longer (rig-laser40-1 86 -> 59.21 m, the 4 deck-gap lamps 15.81 -> 12.66 and 10.82 -> 7.67); none turned to open sky. This is a finding: a stored `beam.length` written by an earlier epic-build run is NOT rewritten by this PR; the next `epic-build` writes the new numbers.
+- **hall-reach.mjs** (epic-build's `beam.length`) now reads `dims.shell` through the same rules (slab method, flush face = no hit, floor at 0 m, refusal without a shell, `epic-build` dies with the message); `HALL_WALLS`, the deck, ridge and lantern width are gone. It is a node port of the same maths; `hall-reach.test.js` holds it equal to `physics_check.py` on 600 deterministic rays of the real v13 shell (distance to 1e-9, same slab). **Measured before -> after** (lamp rest axes, 5 mm): epic rig `venue-epic-2026-10-08` (epic-build's default) 106 fixtures, 72 first hits moved, 28 were longer than the model allows (7 by more than 1 m, largest 5.45 m: rig-par-press-sides-02 28.06 -> 22.62); v2.11 energy rig 67 fixtures, 52 moved, 17 were longer (rig-laser40-1 86 -> 59.21 m, the 4 deck-gap lamps 15.81 -> 12.66 and 10.82 -> 7.67); none turned to open sky. This is a finding: a stored `beam.length` written by an earlier epic-build run is NOT rewritten by this PR; the next `epic-build` writes the new numbers.
 - **laser_frames.py** now takes every ray's first surface from `physics_check.first_surface` over `dims.shell` (the legacy `hand_planes_first_surface` and its four plane constants are deleted); a hall record without a shell is refused (exit 2). Labels the rules speak are derived from the slab names (`rule_label`): `roof deck`, `entry wall` / `back wall`, `east wall` / `west wall`, `lantern glazing (roof | side | kerb)`, `wall glazing (...)`, `open sky`, `floor`; a slab it does not know FAILS ('unclassified shell surface'). New hall rules in `HALL_RULES` (waivable by the officer's switch like the others): `wall glazing`, `open sky`. **Decision for the owner / the laser officer:** the lantern kerb (solid in the model, `validated: false`) is NOT cleared as a stop; rays ending on it fail like the old lantern-glazing rule did (failing closed keeps the check as strict as before; 15 000 rays of the measured set end on it).
-- **Measured before -> after, laser_frames** (`--level-cap 1`, the v2.11 energy rig `moxir-v2-11-energy-2026-10-15.json` + `moxir-scenes-50-v2-0-2026-10-17.json` + hall v13; every ray of every lit scene, cube lines and the DMX lines): 99 888 rays; end distance or label or verdict changed on 65 736; verdict ok -> fail 947 (524 'entry wall' -> lantern glazing side, 176 -> kerb, 113 + 82 deck -> side / kerb, 36 + 16 back wall), fail -> ok 5 632 (rays the old planes ended on 'lantern glazing (ridge)' that the model's CLOSED deck gap stops: now `roof deck`); same-label rays moved by a median 0.000 m (max 3.66 m); fail rays 56 514 -> 51 829 over 100 scene-kinds; 18 scene-kinds changed their fail count (e.g. `green-storm` cube 3 112 -> 0; `the-word` cube 0 -> 17; the DMX lines of `green-sparkle`, `green-ash`, `deep-tent`, `afterglow` 0 -> 13 each). **The frames the room plays do not move:** `room_frames` output is byte-identical old vs new for the 36 cube lines and the 2 DMX lines (the surfaces only feed the checks and the plan's rays). Both runs are `ok: false` (as before: that rig and these scenes carry many hall-rule fails on the old planes too). Run time 1.7 s -> 4.7 s for the 99 888 casts.
-- **Tests (failed first):** `physics_check_test.py` +10 cases (38 in the place suite: extent, outside, row + exit 1, never fixed, strict JSON, floor at 0 m, floor-aimed row); `hall-reach.test.js` 8 (new file; the moxir-v2 hall test now builds a small shell); `laser-frames-py.test.js` +6 (6 of 6 failed on the old `laser_frames.py`, 12 old ones passed). Ran: python place suite 38 OK; vitest `scripts/place scripts/rigbuild` 104 files 1736 passed (2 expected fail, as before); eslint clean on touched files (6 old warnings elsewhere); `check-agent-docs`, `check:fallback-patterns` clean.
-- **Not tested:** no look from outside or from the floor (no scene render); `--fix` not run on any project; no stored rig output regenerated or committed (no `.laser-frames.json` written); no hall but MOXIR's v13.
+- **Measured before -> after, laser_frames** (`--level-cap 1`, the v2.11 energy rig `venue-v2-11-energy-2026-10-15.json` + `venue-scenes-50-v2-0-2026-10-17.json` + hall v13; every ray of every lit scene, cube lines and the DMX lines): 99 888 rays; end distance or label or verdict changed on 65 736; verdict ok -> fail 947 (524 'entry wall' -> lantern glazing side, 176 -> kerb, 113 + 82 deck -> side / kerb, 36 + 16 back wall), fail -> ok 5 632 (rays the old planes ended on 'lantern glazing (ridge)' that the model's CLOSED deck gap stops: now `roof deck`); same-label rays moved by a median 0.000 m (max 3.66 m); fail rays 56 514 -> 51 829 over 100 scene-kinds; 18 scene-kinds changed their fail count (e.g. `green-storm` cube 3 112 -> 0; `the-word` cube 0 -> 17; the DMX lines of `green-sparkle`, `green-ash`, `deep-tent`, `afterglow` 0 -> 13 each). **The frames the room plays do not move:** `room_frames` output is byte-identical old vs new for the 36 cube lines and the 2 DMX lines (the surfaces only feed the checks and the plan's rays). Both runs are `ok: false` (as before: that rig and these scenes carry many hall-rule fails on the old planes too). Run time 1.7 s -> 4.7 s for the 99 888 casts.
+- **Tests (failed first):** `physics_check_test.py` +10 cases (38 in the place suite: extent, outside, row + exit 1, never fixed, strict JSON, floor at 0 m, floor-aimed row); `hall-reach.test.js` 8 (new file; the venue-v2 hall test now builds a small shell); `laser-frames-py.test.js` +6 (6 of 6 failed on the old `laser_frames.py`, 12 old ones passed). Ran: python place suite 38 OK; vitest `scripts/place scripts/rigbuild` 104 files 1736 passed (2 expected fail, as before); eslint clean on touched files (6 old warnings elsewhere); `check-agent-docs`, `check:fallback-patterns` clean.
+- **Not tested:** no look from outside or from the floor (no scene render); `--fix` not run on any project; no stored rig output regenerated or committed (no `.laser-frames.json` written); no hall but VENUE's v13.
 
 ## 2026-10-29 — Play: editor keys cannot touch the saved project while playing (review fixes for #1220)
 
@@ -5774,18 +5774,18 @@ Merged today's dev into the skills batch and changed the one line in `.claude/sk
 - 29 tests against a fake broker and a fake ACME client; no real broker, Let's Encrypt or Cloudflare call was made.
 - Owed: the real order (staging first), the real broker (PR 1), `di name --help` text.
 
-## 2026-10-05 — desk-plan.mjs: MOXIR Known · full onto the moxir desk, planned offline, exact or fail (audit B1/B2)
+## 2026-10-05 — desk-plan.mjs: VENUE Known · full onto the venue desk, planned offline, exact or fail (audit B1/B2)
 
 - New `scripts/rigbuild/desk-plan.mjs` (RIG_BUILD §19.6): plans ONE chosen version onto its space's desk on a
   COPY of the show, with the desk's own code offline; every other version's rig fixtures off (all universes),
   the chosen project at exactly the document's addresses or exit 1, looks on, the document's cue list loaded
   with loop OFF and not started, OUTPUT never touched. `--gate` runs patch-sheet.mjs against the planned show;
   `--apply` (desk stopped) backs up to `~/di-backups/` and swaps the file; `--undo` restores.
-- Dry run on a copy of main-desk's moxir desk (sha256 1adeeb05…): 241 off (U1 62, U2 49, U3 36, U4 54, U5 40),
+- Dry run on a copy of main-desk's venue desk (sha256 1adeeb05…): 241 off (U1 62, U2 49, U3 36, U4 54, U5 40),
   68 on (U1 57 / 512 ch, U2 11 / 176 ch); 25 looks; 10 cues, 114 s, loop off; gate PASS; negative control exit 1.
-  Output in `~/Downloads/moxir-desk-plan-2026-10-05/`. The live desk was NOT changed: applying is the owner's.
+  Output in `~/Downloads/venue-desk-plan-2026-10-05/`. The live desk was NOT changed: applying is the owner's.
 - Fixed: `planPatch` counted off-DMX lamps as "in no block" (Known · full has 16), so no sheet could pass.
-- `moxir-2026-10-17-known-full.patch.json` = the patch AS DOCUMENTED (0 ops), not the data-run plan (audit W1, owed).
+- `venue-2026-10-17-known-full.patch.json` = the patch AS DOCUMENTED (0 ops), not the data-run plan (audit W1, owed).
 - Open: at rest the planned desk is NOT dark (desk fixtures rest at dimmer 255: 227 non-zero ch on U1, 44 on U2) —
   OUTPUT on before the first GO lights every lamp; the owner's call. The crew sheet says "maker's" for the
   TESTED (Sevan) channel lists (audit B5). Not seen in a browser.
@@ -5797,12 +5797,12 @@ Merged today's dev into the skills batch and changed the one line in `.claude/sk
 
 ## 2026-10-14 — refreshed onto dev
 
-- Merged `origin/dev` (84fc193c). Conflicts: `known-fixes.md` (both kept) and `RIG_BUILD.md` (both §19.5 headings: dev's "MOXIR v2" keeps §19.5, this PR's section is now §19.6, and its references in `desk-plan.mjs`, `desk-plan.test.js`, `scripts/rigbuild/README.md` and this note were renumbered).
-- Dropped the part that failed tests: this PR's `planPatch` change in `src/rigbuild/patchPlan.js` (+ its test "lamps off DMX"). It skipped every `fixture.dmx === false` lamp; dev's MOXIR v2 `planPatch` already leaves them alone unless a block names them, and the blanket skip broke 7 of dev's tests (`moxirV2Patch.test.js`, `patchPlan.test.js`). `desk-plan.mjs` and its test are untouched by the drop.
+- Merged `origin/dev` (84fc193c). Conflicts: `known-fixes.md` (both kept) and `RIG_BUILD.md` (both §19.5 headings: dev's "VENUE v2" keeps §19.5, this PR's section is now §19.6, and its references in `desk-plan.mjs`, `desk-plan.test.js`, `scripts/rigbuild/README.md` and this note were renumbered).
+- Dropped the part that failed tests: this PR's `planPatch` change in `src/rigbuild/patchPlan.js` (+ its test "lamps off DMX"). It skipped every `fixture.dmx === false` lamp; dev's VENUE v2 `planPatch` already leaves them alone unless a block names them, and the blanket skip broke 7 of dev's tests (`venueV2Patch.test.js`, `patchPlan.test.js`). `desk-plan.mjs` and its test are untouched by the drop.
 - Tests (`src/rigbuild`, `scripts/rigbuild`): before 1243/1243 (89 files). After the merge with the change kept: 1602 passed / 7 failed. After dropping it (and its test): 1608/1608 (121 files; the larger count is dev's added tests).
-- UNVERIFIED: the dry-run numbers in the PR body (57 on U1 etc.) were measured on Known · full v2 of 10-05; dev has since redesigned the MOXIR patch (two universes, `moxir-v2-patch-2026-10-09.json`), so they were not re-measured and `moxir-2026-10-17-known-full.patch.json` ("the patch as documented") was not re-checked against the current document. `desk-plan.test.js` passes, which does not prove that.
+- UNVERIFIED: the dry-run numbers in the PR body (57 on U1 etc.) were measured on Known · full v2 of 10-05; dev has since redesigned the VENUE patch (two universes, `venue-v2-patch-2026-10-09.json`), so they were not re-measured and `venue-2026-10-17-known-full.patch.json` ("the patch as documented") was not re-checked against the current document. `desk-plan.test.js` passes, which does not prove that.
 
-- 2026-10-28: merged origin/dev; test reads library/all.json (types/moxir.json retired); header examples are plain arguments.
+- 2026-10-28: merged origin/dev; test reads library/all.json (types/venue.json retired); header examples are plain arguments.
 
 ## 2026-10-28 — event agents folded into the venue skills (owner N1356: fold, do not add beside)
 
@@ -5815,7 +5815,7 @@ Merged today's dev into the skills batch and changed the one line in `.claude/sk
 
 ## 2026-10-28 — PR #812 refreshed: XR production cycle doc repointed to what is on dev
 
-- Merged origin/dev (clean). Dead links to the event layers file and the MOXIR tool map now point to the venue skill family (`docs/ai/skills/venue-to-show.md`) and `docs/moxir/MOXIR.md`.
+- Merged origin/dev (clean). Dead links to the event layers file and the VENUE tool map now point to the venue skill family (`docs/ai/skills/venue-to-show.md`) and `docs/venue/VENUE.md`.
 - Tool rows marked "not on dev yet" where the script lives only in an open PR (`desk-plan.mjs` #766, `rebuild-compare.mjs` #767); every other named path checked to exist.
 - Vocabulary: "room" for a scene changed to "scene". Docs only; no code touched.
 
@@ -5884,7 +5884,7 @@ Revert the PR's commits; the moved files have copies in the owner's backups.
 - The owner's whole-machine check of main-desk (N1307) found the journal reaching back six days: studio-server wrote ~1,750 request lines a minute, 98 % of them OK answers to the follow engine's own polling, and the 4 GB cap rotated older boots away.
 - morgan now skips answers below 400 (`serverXR/src/accessLog.js`, the method morgan's README gives); `DI_ACCESS_LOG=all` brings every line back. Tests run the real morgan.
 - Still owed (separate rows): the follow engine's idle load on main-desk (~17 % of one core, from polling its own server) and its repeated "could not be carried" warnings for files neither machine has.
-- After two reviews: a request the client gave up on keeps its line (no answer sent, though statusCode reads 200); morgan moved ahead of express.json so 400/413 body errors get a line; `DI_ACCESS_LOG=1` works like the other DI_* switches. The follow engine's 404 probes for asset metas neither machine has (~32k lines a day on main-desk, two moxir projects) stay as their own owed row.
+- After two reviews: a request the client gave up on keeps its line (no answer sent, though statusCode reads 200); morgan moved ahead of express.json so 400/413 body errors get a line; `DI_ACCESS_LOG=1` works like the other DI_* switches. The follow engine's 404 probes for asset metas neither machine has (~32k lines a day on main-desk, two venue projects) stay as their own owed row.
 
 ## Raw: a new node's card window no longer opens over its own node
 
