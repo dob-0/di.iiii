@@ -1,13 +1,7 @@
 import { generateId } from '../shared/projectSchema.js'
 import { TOP_TYPE_IDS, buildTopNodeTypes } from './tops/topOperators.js'
 import { VJ_DECK_TYPE, buildVjDeckNodeTypes } from './tops/vjDeck.js'
-import {
-    CUE_BLOCK_OPTIONS,
-    LIGHT_MIRROR_TYPE_IDS,
-    UNIVERSE_OPTIONS,
-    getLightMirrorCardLines,
-} from './nodes/light.mirror/lightMirrorModel.js'
-import { getLightMirrorSnapshot } from './nodes/light.mirror/lightMirrorStore.js'
+import { PROFILE_OPTIONS } from './nodes/light.mirror/lightMirrorModel.js'
 
 // Palette provenance (SYSTEM rule 8: a quotation is named as one). Seven of the
 // port, category and family colours below quote the Dracula theme's palette —
@@ -100,6 +94,7 @@ export const FAMILY_BY_TYPE = {
     'device.mesh.in': 'bring-in',
     'device.osc.in': 'bring-in',
     'device.dmx.in': 'bring-in',
+    'light.desk': 'bring-in',
     'source.ar': 'bring-in',
     'source.insta360': 'bring-in',
     'source.stereo': 'bring-in',
@@ -167,6 +162,7 @@ export const FAMILY_BY_TYPE = {
     'signal.flash': 'numbers',
     'signal.timer': 'numbers',
     'signal.cue': 'numbers',
+    'light.decode': 'numbers',
     'signal.trigger': 'numbers',
     'signal.speed': 'numbers',
     'logic.toggle': 'numbers',
@@ -206,10 +202,6 @@ export const FAMILY_BY_TYPE = {
     'view.director': 'watch',
     'stream.monitor': 'watch',
     'view.desk': 'watch',
-    'light.desk': 'watch',
-    'light.apc40': 'watch',
-    'light.cues': 'watch',
-    'light.groups': 'watch',
     // send out — leave the browser: MIDI/OSC out, streams, recordings
     // Publish sits with the things that leave the browser: what this panel
     // changes is what a stranger receives, not what the graph makes.
@@ -254,9 +246,6 @@ export const getNodeCardSummary = (node) => {
         if (!rows) return 'empty'
         return `${rows} row${rows === 1 ? '' : 's'} · ${groups} group${groups === 1 ? '' : 's'}`
     }
-    if (LIGHT_MIRROR_TYPE_IDS.has(node.typeId)) {
-        return getLightMirrorCardLines(node, getLightMirrorSnapshot())
-    }
     return null
 }
 
@@ -268,14 +257,7 @@ export const getNodeCardSummary = (node) => {
 //
 // One line per entry, each clipped to the card width, so the height is a
 // pure function of the node and never of the font.
-export const CARD_CONTENT_MAX_LINES = {
-    'view.list': 12,
-    'view.text': 6,
-    'light.desk': 6,
-    'light.apc40': 6,
-    'light.cues': 6,
-    'light.groups': 6,
-}
+export const CARD_CONTENT_MAX_LINES = { 'view.list': 12, 'view.text': 6 }
 
 // The one field a card shows and lets you edit in place (Enter or a
 // double-click on its text). The side column keeps everything else. Both write
@@ -320,9 +302,6 @@ export const getNodeCardLines = (node, { unlimited = false } = {}) => {
         const all = text.split('\n').map((line) => line.trim()).filter(Boolean)
         if (!all.length) return null
         return { lines: all.slice(0, max).map((line) => ({ kind: 'line', text: line })), more: Math.max(0, all.length - max) }
-    }
-    if (LIGHT_MIRROR_TYPE_IDS.has(node.typeId)) {
-        return getLightMirrorCardLines(node, getLightMirrorSnapshot())
     }
     return null
 }
@@ -1203,150 +1182,89 @@ export const NODE_TYPES = {
         render: 'panel-2d',
     },
 
-    // Read-only visual Light-Desk mirror nodes (owner N10194): observe the live
-    // show desk through tiny whitelisted GETs only — never GO, never load, never
-    // /light/api/state or /light/api/looks.
+    // Real read-only Light Desk DMX bus (owner N10194): reads live /light/api/dmx
+    // and /light/api/clock (never /api/state or /api/looks, never writes) and feeds
+    // real DMX frames into downstream Fixture Decode -> Lamp nodes.
     'light.desk': {
         id: 'light.desk',
         label: 'Light Desk',
-        category: 'view',
+        category: 'device',
         runtime: 'web',
         singleton: false,
-        keywords: ['light', 'lighting', 'desk', 'show', 'mirror', 'live', 'bpm', 'master', 'blackout', 'artnet', 'dmx'],
+        keywords: ['light', 'lighting', 'desk', 'dmx', 'show', 'visual', 'bpm', 'master', 'blackout', 'live'],
         inputs: [],
         outputs: [
-            { id: 'desk',     type: 'string',  label: 'Desk'     },
-            { id: 'show',     type: 'string',  label: 'Show'     },
-            { id: 'lookId',   type: 'string',  label: 'Look ID'  },
-            { id: 'lookName', type: 'string',  label: 'Look'     },
+            { id: 'dmx',      type: 'any',     label: 'DMX'      },
             { id: 'master',   type: 'number',  label: 'Master'   },
             { id: 'bpm',      type: 'number',  label: 'BPM'      },
             { id: 'blackout', type: 'boolean', label: 'Blackout' },
-            { id: 'artnetOk', type: 'boolean', label: 'Art-Net'  },
-            { id: 'packets',  type: 'number',  label: 'Packets'  },
+            { id: 'look',     type: 'string',  label: 'Look'     },
+            { id: 'cue',      type: 'number',  label: 'Cue'      },
         ],
         defaultValues: {
             source: 'local',
-            pollMs: 1000,
-            showTelemetry: true,
+            mode: 'visual',
         },
         configInputs: [
             {
                 id: 'source',
                 type: 'string',
-                label: 'Source',
+                label: 'Desk',
                 options: [
-                    { value: 'local', label: 'Local live desk (read-only)' },
+                    { value: 'local', label: 'This machine (live desk)' },
                 ],
             },
-            { id: 'pollMs', type: 'number', label: 'Poll (ms)', min: 500, max: 10000, step: 250 },
-            { id: 'showTelemetry', type: 'boolean', label: 'Show Art-Net & FX' },
+            {
+                id: 'mode',
+                type: 'string',
+                label: 'Mode',
+                options: [
+                    { value: 'visual', label: 'Visual only (no DMX out)' },
+                ],
+            },
         ],
-        defaultFrame: { width: 420, height: 390 },
-        render: 'panel-2d',
+        render: 'hidden',
     },
 
-    'light.apc40': {
-        id: 'light.apc40',
-        label: 'APC40 Pads',
-        category: 'view',
-        runtime: 'web',
+    // Real DMX fixture decoder: extracts live dimmer, colour, pan, tilt, strobe
+    // and zoom for one patched fixture from its wired `dmx` bus. Unplugging `dmx`
+    // drops the fixture to dark immediately (no hidden store bypass).
+    'light.decode': {
+        id: 'light.decode',
+        label: 'Fixture Decode',
+        category: 'signal',
+        runtime: 'any',
         singleton: false,
-        keywords: ['apc40', 'midi', 'pads', 'bank', 'matrix', 'grid', 'light', 'looks', 'mirror'],
+        keywords: ['dmx', 'fixture', 'decode', 'lamp', 'moving head', 'bar', 'dimmer', 'color', 'pan', 'tilt', 'strobe'],
         inputs: [
-            { id: 'desk', type: 'string', label: 'Desk' },
+            { id: 'dmx',  type: 'any',    label: 'DMX'         },
+            { id: 'trim', type: 'number', label: 'Dimmer', default: 1 },
         ],
         outputs: [
-            { id: 'slot',     type: 'number', label: 'Slot'    },
-            { id: 'row',      type: 'number', label: 'Row'     },
-            { id: 'col',      type: 'number', label: 'Col'     },
-            { id: 'lookId',   type: 'string', label: 'Look ID' },
-            { id: 'lookName', type: 'string', label: 'Look'    },
-            { id: 'mapped',   type: 'number', label: 'Maps'    },
+            { id: 'dimmer', type: 'number', label: 'Dimmer' },
+            { id: 'color',  type: 'color',  label: 'Colour' },
+            { id: 'pan',    type: 'number', label: 'Pan'    },
+            { id: 'tilt',   type: 'number', label: 'Tilt'   },
+            { id: 'strobe', type: 'number', label: 'Strobe' },
+            { id: 'zoom',   type: 'number', label: 'Zoom'   },
         ],
         defaultValues: {
-            page: 1,
-            showNames: true,
-            highlightOnAir: true,
-            inspectedSlot: 0,
-        },
-        configInputs: [
-            { id: 'page', type: 'number', label: 'Page', min: 1, max: 4, step: 1 },
-            { id: 'showNames', type: 'boolean', label: 'Show pad names' },
-            { id: 'highlightOnAir', type: 'boolean', label: 'Highlight on-air' },
-            { id: 'inspectedSlot', type: 'number', label: 'Inspect slot (0 = live)', min: 0, max: 40, step: 1 },
-        ],
-        defaultFrame: { width: 520, height: 420 },
-        render: 'panel-2d',
-    },
-
-    'light.cues': {
-        id: 'light.cues',
-        label: 'Cue Stack',
-        category: 'view',
-        runtime: 'web',
-        singleton: false,
-        keywords: ['cue', 'cues', 'stack', 'show', 'looks', 'set', 'order', 'fade', 'hold', 'light'],
-        inputs: [
-            { id: 'desk', type: 'string', label: 'Desk' },
-        ],
-        outputs: [
-            { id: 'index',   type: 'number',  label: 'Index'   },
-            { id: 'count',   type: 'number',  label: 'Count'   },
-            { id: 'name',    type: 'string',  label: 'Cue'     },
-            { id: 'lookId',  type: 'string',  label: 'Look ID' },
-            { id: 'fade',    type: 'number',  label: 'Fade'    },
-            { id: 'running', type: 'boolean', label: 'Running' },
-        ],
-        defaultValues: {
-            block: 'all',
-            showTiming: true,
+            profile: 'MovingBar43',
+            universe: 4,
+            address: 1,
+            trim: 1,
         },
         configInputs: [
             {
-                id: 'block',
+                id: 'profile',
                 type: 'string',
-                label: 'Set block',
-                options: CUE_BLOCK_OPTIONS,
+                label: 'Profile',
+                options: PROFILE_OPTIONS,
             },
-            { id: 'showTiming', type: 'boolean', label: 'Show hold & fade' },
+            { id: 'universe', type: 'number', label: 'Universe', min: 1, max: 16, step: 1 },
+            { id: 'address',  type: 'number', label: 'Address',  min: 1, max: 512, step: 1 },
         ],
-        defaultFrame: { width: 400, height: 420 },
-        render: 'panel-2d',
-    },
-
-    'light.groups': {
-        id: 'light.groups',
-        label: 'Rig Groups',
-        category: 'view',
-        runtime: 'web',
-        singleton: false,
-        keywords: ['rig', 'fixtures', 'groups', 'universes', 'artnet', 'dmx', 'left', 'right', 'back', 'light'],
-        inputs: [
-            { id: 'desk', type: 'string', label: 'Desk' },
-        ],
-        outputs: [
-            { id: 'fixtures',  type: 'number',  label: 'Fixtures'  },
-            { id: 'universes', type: 'string',  label: 'Universes' },
-            { id: 'artnetOk',  type: 'boolean', label: 'Art-Net'   },
-            { id: 'packets',   type: 'number',  label: 'Packets'   },
-            { id: 'status',    type: 'string',  label: 'Status'    },
-        ],
-        defaultValues: {
-            universe: 'all',
-            showMidi: true,
-        },
-        configInputs: [
-            {
-                id: 'universe',
-                type: 'string',
-                label: 'Universe',
-                options: UNIVERSE_OPTIONS,
-            },
-            { id: 'showMidi', type: 'boolean', label: 'Show MIDI maps' },
-        ],
-        defaultFrame: { width: 390, height: 340 },
-        render: 'panel-2d',
+        render: 'hidden',
     },
 
     'stream.monitor': {

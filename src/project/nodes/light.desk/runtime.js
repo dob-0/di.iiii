@@ -1,11 +1,11 @@
 import { computeDeskOutputs } from '../light.mirror/lightMirrorModel.js'
-import { getLightMirrorSnapshot } from '../light.mirror/lightMirrorStore.js'
+import { getLightMirrorFrame } from '../light.mirror/lightMirrorStore.js'
 
-const PORTS = new Set(['desk', 'show', 'lookId', 'lookName', 'master', 'bpm', 'blackout', 'artnetOk', 'packets'])
+const PORTS = new Set(['dmx', 'master', 'bpm', 'blackout', 'look', 'cue'])
 
 export const computeOutput = (node, portId, { context } = {}) => {
     if (!PORTS.has(portId)) return undefined
     const live = context?.liveOutputs?.get?.(`${node.id}:${portId}`)
     if (live !== undefined) return live
-    return computeDeskOutputs(getLightMirrorSnapshot())[portId]
+    return computeDeskOutputs(getLightMirrorFrame())[portId]
 }

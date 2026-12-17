@@ -1,111 +1,101 @@
 import { describe, expect, it, afterEach } from 'vitest'
 import { createNode, getNodeType } from '../../nodeRegistry.js'
 import { createNodeGraphContext, evaluateNodeOutput } from '../../graph/nodeGraphRuntime.js'
-import { setLightMirrorSnapshotForTest } from './lightMirrorStore.js'
-import { getLightMirrorCardLines, LIGHT_MIRROR_TYPE_IDS } from './lightMirrorModel.js'
+import { setLightMirrorFrameForTest } from './lightMirrorStore.js'
 
-const SAMPLE_SNAP = {
-    ok: true,
-    readOnly: true,
-    fetchedAt: 1000,
-    show: { space: 'bcco-death-bell-18-dec', label: 'BCCO × Death Bell · 18 Dec', live: true, saved: true },
-    clock: { up: true, bpm: 140, beatsPerBar: 4, master: 255, blackout: false },
-    summary: {
-        master: 255,
-        blackout: false,
-        fading: false,
-        fx: { mode: 'none', bpm: 140, depth: 0, enabled: false },
-        fixtures: 33,
-        looks: 37,
-        universes: [2, 3, 4, 5],
-        cuesProgress: { running: false, index: 20, n: 37 },
-        output: { driver: 'artnet', enabled: true, connected: true, packetsSent: 500000, status: 'ok', routes: [] },
-    },
-    onAir: {
-        lookId: 'bcco-01-kick-piston',
-        lookName: 'BCCO 1 · Kick Piston',
-        fromLookId: 'reika-v5-11',
-        fromLookName: '78 Last light',
-        layerName: 'Cues',
-        level: 1,
-        fadeMs: 0,
-        padSlot: 21,
-        padRow: 3,
-        padCol: 5,
-        cueIndex: 21,
-        cueName: '21 BCCO 1 · Kick Piston',
-    },
-    cues: [
-        { index: 1, id: 'c1', name: '01 C1 Sleep', lookId: 'reika-v9b-c1-sleep', hold: 60, fade: 2, block: 'doors' },
-        { index: 21, id: 'c21', name: '21 BCCO 1 · Kick Piston', lookId: 'bcco-01-kick-piston', hold: 60, fade: 2, block: 'fenimore' },
-    ],
-    pads: Array.from({ length: 40 }, (_, slot) => ({
-        slot,
-        row: Math.floor(slot / 8),
-        col: slot % 8,
-        id: slot === 20 ? 'bcco-01-kick-piston' : (slot === 0 ? 'reika-v9b-c1-sleep' : ''),
-        name: slot === 20 ? 'BCCO 1 · Kick Piston' : (slot === 0 ? 'C1 Sleep' : ''),
-        brightness: slot === 20 ? 0.9 : 0.5,
-        empty: slot !== 20 && slot !== 0,
-        active: slot === 20,
-    })),
-    groups: {
-        fixtures: 33,
-        universes: [2, 3, 4, 5],
-        buses: [{ id: 'left', label: 'Left', dim: 'CC 7 · ch7', on: 'NOTE 50 · ch7', hit: 'NOTE 63 · ch1' }],
-        midiMapCount: 164,
-    },
+const makeMovingBarUniverse = ({ pan = 128, tilt = 64, shutter = 0, dimmer = 255, r = 255, g = 0, b = 0, w = 0 } = {}) => {
+    const arr = new Array(512).fill(0)
+    arr[0] = pan
+    arr[2] = tilt
+    arr[7] = shutter
+    arr[8] = dimmer
+    for (let i = 0; i < 7; i += 1) {
+        arr[15 + i * 4] = r
+        arr[15 + i * 4 + 1] = g
+        arr[15 + i * 4 + 2] = b
+        arr[15 + i * 4 + 3] = w
+    }
+    return arr
+}
+
+const makeBar57Universe = ({ tilt = 192, zoom = 128, dimmer = 255, strobe = 0, r = 0, g = 255, b = 200, w = 0 } = {}) => {
+    const arr = new Array(512).fill(0)
+    arr[0] = tilt
+    arr[3] = zoom
+    arr[5] = dimmer
+    arr[7] = strobe
+    for (let i = 0; i < 12; i += 1) {
+        arr[8 + i * 4] = r
+        arr[8 + i * 4 + 1] = g
+        arr[8 + i * 4 + 2] = b
+        arr[8 + i * 4 + 3] = w
+    }
+    return arr
 }
 
 afterEach(() => {
-    setLightMirrorSnapshotForTest(null)
+    setLightMirrorFrameForTest(null)
 })
 
-describe('Visual Light-Desk Mirror nodes (N10194)', () => {
-    it('every port on all 4 nodes returns a defined typed value even when offline', () => {
-        for (const typeId of LIGHT_MIRROR_TYPE_IDS) {
+describe('Real modular Light Desk + Fixture Decode nodes (N10194)', () => {
+    it('every port on light.desk and light.decode returns a defined typed value when offline', () => {
+        for (const typeId of ['light.desk', 'light.decode']) {
             const type = getNodeType(typeId)
             expect(type).toBeTruthy()
-            expect(type.configInputs?.length).toBeGreaterThan(0)
             const node = createNode(typeId)
             const ctx = createNodeGraphContext({ nodes: [node], edges: [] })
             for (const port of type.outputs) {
                 expect(evaluateNodeOutput(node, port.id, ctx), `${typeId}.${port.id}`).not.toBeUndefined()
             }
-            const lines = getLightMirrorCardLines(node, null)
-            expect(lines?.lines?.length, `${typeId} far-zoom lines`).toBeGreaterThan(0)
         }
     })
 
-    it('evaluates live snapshot data across light.desk, light.apc40, light.cues, and light.groups', () => {
-        setLightMirrorSnapshotForTest(SAMPLE_SNAP)
-        const desk = createNode('light.desk', { id: 'd1' })
-        const apc = createNode('light.apc40', { id: 'a1' })
-        const cues = createNode('light.cues', { id: 'c1', values: { block: 'fenimore' } })
-        const groups = createNode('light.groups', { id: 'g1', values: { universe: 'all' } })
-        const ctx = createNodeGraphContext({ nodes: [desk, apc, cues, groups], edges: [] })
+    it('decodes real MovingBar43 and BAR1240PIX57 channels through wires, and goes dark when unwired', () => {
+        setLightMirrorFrameForTest({
+            ok: true,
+            readOnly: true,
+            rev: 5,
+            show: 'bcco-death-bell-18-dec',
+            bpm: 140,
+            master: 255,
+            blackout: false,
+            lookId: 'm6-ring-winder',
+            cueIndex: 40,
+            universes: {
+                2: makeBar57Universe({ tilt: 192, zoom: 128, dimmer: 255, r: 0, g: 255, b: 180 }),
+                4: makeMovingBarUniverse({ pan: 64, tilt: 128, dimmer: 255, r: 255, g: 0, b: 0 }),
+            },
+        })
 
-        expect(evaluateNodeOutput(desk, 'show', ctx)).toBe('BCCO × Death Bell · 18 Dec')
-        expect(evaluateNodeOutput(desk, 'lookName', ctx)).toBe('BCCO 1 · Kick Piston')
-        expect(evaluateNodeOutput(desk, 'bpm', ctx)).toBe(140)
-        expect(evaluateNodeOutput(desk, 'master', ctx)).toBe(1)
-        expect(evaluateNodeOutput(desk, 'artnetOk', ctx)).toBe(true)
+        const desk = createNode('light.desk', { id: 'desk' })
+        const decBar = createNode('light.decode', { id: 'dec-bar', values: { profile: 'BAR1240PIX57', universe: 2, address: 1 } })
+        const decMov = createNode('light.decode', { id: 'dec-mov', values: { profile: 'MovingBar43', universe: 4, address: 1 } })
+        const slider = createNode('value.number', { id: 'trim', values: { value: 0.5 } })
 
-        expect(evaluateNodeOutput(apc, 'slot', ctx)).toBe(21)
-        expect(evaluateNodeOutput(apc, 'row', ctx)).toBe(3)
-        expect(evaluateNodeOutput(apc, 'col', ctx)).toBe(5)
-        expect(evaluateNodeOutput(apc, 'mapped', ctx)).toBe(164)
+        // Wired: real DMX bytes flow through the wire into both decoders
+        const wiredCtx = createNodeGraphContext({
+            nodes: [desk, decBar, decMov, slider],
+            edges: [
+                { id: 'e1', fromNodeId: 'desk', fromPort: 'dmx', toNodeId: 'dec-bar', toPort: 'dmx' },
+                { id: 'e2', fromNodeId: 'desk', fromPort: 'dmx', toNodeId: 'dec-mov', toPort: 'dmx' },
+                { id: 'e3', fromNodeId: 'trim', fromPort: 'out', toNodeId: 'dec-mov', toPort: 'trim' },
+            ],
+        })
 
-        // Inspecting pad 1 locally switches apc40 outputs without affecting the desk
-        const apcInspect = createNode('light.apc40', { id: 'a2', values: { inspectedSlot: 1 } })
-        const ctx2 = createNodeGraphContext({ nodes: [apcInspect], edges: [] })
-        expect(evaluateNodeOutput(apcInspect, 'slot', ctx2)).toBe(1)
-        expect(evaluateNodeOutput(apcInspect, 'lookName', ctx2)).toBe('C1 Sleep')
+        expect(evaluateNodeOutput(desk, 'bpm', wiredCtx)).toBe(140)
+        expect(evaluateNodeOutput(desk, 'look', wiredCtx)).toBe('m6-ring-winder')
+        expect(evaluateNodeOutput(decBar, 'dimmer', wiredCtx)).toBe(1)
+        expect(evaluateNodeOutput(decBar, 'color', wiredCtx)).toBe('#00ffb4')
+        expect(evaluateNodeOutput(decMov, 'dimmer', wiredCtx)).toBe(0.5)
+        expect(evaluateNodeOutput(decMov, 'color', wiredCtx)).toBe('#ff0000')
+        expect(evaluateNodeOutput(decMov, 'pan', wiredCtx)).toBeCloseTo(64 / 255, 2)
 
-        expect(evaluateNodeOutput(cues, 'count', ctx)).toBe(1)
-        expect(evaluateNodeOutput(cues, 'name', ctx)).toBe('21 BCCO 1 · Kick Piston')
-
-        expect(evaluateNodeOutput(groups, 'fixtures', ctx)).toBe(33)
-        expect(evaluateNodeOutput(groups, 'universes', ctx)).toBe('U2 · U3 · U4 · U5')
+        // Unplugged wire: decoder MUST immediately go dark (zero hidden store bypass!)
+        const unwiredCtx = createNodeGraphContext({
+            nodes: [desk, decMov],
+            edges: [],
+        })
+        expect(evaluateNodeOutput(decMov, 'dimmer', unwiredCtx)).toBe(0)
+        expect(evaluateNodeOutput(decMov, 'color', unwiredCtx)).toBe('#000000')
     })
 })

@@ -38,8 +38,6 @@ import { VISITOR_DEFAULTS } from '../../project/nodes/device.visitor/runtime.js'
 import MidiOutFeed from './MidiOutFeed.jsx'
 import BeatFeed from './BeatFeed.jsx'
 import LightMirrorFeed from './LightMirrorFeed.jsx'
-import LightMirrorCard from './LightMirrorCards.jsx'
-import { LIGHT_MIRROR_TYPE_IDS } from '../../project/nodes/light.mirror/lightMirrorModel.js'
 import { MeshInFeed, MeshOutFeed } from './MeshFeeds.jsx'
 import ButtonPanelWindow from './ButtonPanelWindow.jsx'
 import PadPanelWindow from './PadPanelWindow.jsx'
@@ -230,7 +228,7 @@ function BrowserPanelWindow({ node }) {
 // only if it is the one there.
 const REGION_LABELS = { settings: 'Settings', help: 'Help', chat: 'Chat', outliner: 'Outliner', reading: 'Reading' }
 
-const WINDOWLESS = new Set(['view.list', 'view.text', 'light.desk', 'light.apc40', 'light.cues', 'light.groups'])
+const WINDOWLESS = new Set(['view.list', 'view.text'])
 
 const regionUpdate = (id, value) => (current) => {
     const next = typeof value === 'function' ? value(current === id) : value
@@ -1946,11 +1944,6 @@ export default function RawEditor({
 
     // The card's own size (values.cardSize, graph units) — one op per resize,
     // and null gives the automatic size back.
-    const handlePatchNodeValues = useCallback((nodeId, patch) => applyLocalOps({
-        type: 'updateNode',
-        payload: { nodeId, patch: { values: patch } }
-    }), [applyLocalOps])
-
     const handleResizeNode = useCallback((nodeId, size) => applyLocalOps({
         type: 'updateNode',
         payload: { nodeId, patch: { values: { cardSize: size } } }
@@ -2458,15 +2451,6 @@ export default function RawEditor({
                         type: 'updateNode',
                         payload: { nodeId: node.id, patch: { values: { ...node.values, ...patch } } }
                     })}
-                />
-            )
-        }
-        if (LIGHT_MIRROR_TYPE_IDS.has(node.typeId)) {
-            return (
-                <LightMirrorCard
-                    node={{ ...node, values: resolvedValues || node.values }}
-                    inside
-                    onChange={(patch) => handlePatchNodeValues(node.id, patch)}
                 />
             )
         }
@@ -3015,7 +2999,7 @@ export default function RawEditor({
                         />
                     ))}
                 {nodes
-                    .filter((node) => LIGHT_MIRROR_TYPE_IDS.has(node.typeId))
+                    .filter((node) => node.typeId === 'light.desk')
                     .map((node) => (
                         <LightMirrorFeed
                             key={node.id}
@@ -3559,7 +3543,6 @@ export default function RawEditor({
                     onDeleteNode={handleDeleteNode}
                     onMoveNode={handleMoveNode}
                     onResizeNode={handleResizeNode}
-                    onPatchNodeValues={handlePatchNodeValues}
                     onOpenInStudio={!isLocalWorkspace && projectId ? handleOpenGeoInStudio : null}
                     onDoubleClick={(placement) => openPalette(placement)}
                     isNodeActive={(node) =>

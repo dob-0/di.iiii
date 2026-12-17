@@ -1,6 +1,5 @@
 import { CONTAINER_TYPE_IDS, getNodeType } from '../../project/nodeRegistry.js'
 import { isTopType } from '../../project/tops/topOperators.js'
-import { LIGHT_MIRROR_TYPE_IDS } from '../../project/nodes/light.mirror/lightMirrorModel.js'
 
 // What going inside a node opens (audit 2026-10-05 §3.6): its substance, at
 // once, decided by kind. Never an empty canvas with a sentence explaining why
@@ -19,7 +18,6 @@ export const insideViewKind = (typeId) => {
     if (isTopType(typeId)) return 'picture'
     if (typeId === 'view.list') return 'list'
     if (typeId === 'view.text') return 'text'
-    if (LIGHT_MIRROR_TYPE_IDS.has(typeId)) return 'light-mirror'
     const render = getNodeType(typeId)?.render
     if (render === 'panel-2d') return 'tool'
     if (render === 'spatial-3d') return 'spatial'

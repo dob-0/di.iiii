@@ -27,7 +27,6 @@ const bodyShows = (card) => {
     if (card.querySelector('.raw-graph-node-summary')?.textContent.trim()) shows.push('summary')
     if (card.querySelector('canvas')) shows.push('picture')
     if (card.querySelector('.raw-graph-node-edit')) shows.push('editor')
-    if (card.querySelector('[data-light-mirror-card]')?.textContent.trim()) shows.push('tool')
     return shows
 }
 

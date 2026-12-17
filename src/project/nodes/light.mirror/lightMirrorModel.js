@@ -1,181 +1,147 @@
-// Pure model & output evaluation for the 4 read-only Visual Light-Desk nodes (N10194).
-// Zero writes, zero side effects, zero undefined outputs (every port always carries a typed value).
+// Pure DMX mirror & fixture decoding for real modular lighting nodes (N10194).
+// Zero UI widget state, zero wire bypasses: light.decode reads ONLY its wired `dmx` input.
 
-export const LIGHT_MIRROR_TYPE_IDS = new Set([
-    'light.desk',
-    'light.apc40',
-    'light.cues',
-    'light.groups',
-])
-
-export const CUE_BLOCK_OPTIONS = [
-    { value: 'all',        label: 'All blocks' },
-    { value: 'doors',      label: 'Doors' },
-    { value: 'form',       label: 'FÖRM' },
-    { value: 'total',      label: 'TØTAL' },
-    { value: 'fenimore',   label: 'FENIM0RE' },
-    { value: 'kamavosian', label: 'KAMAVOSIAN' },
-    { value: 'closing',    label: 'Closing / Safe' },
+export const PROFILE_OPTIONS = [
+    { value: 'MovingBar43',  label: 'MovingBar 43ch' },
+    { value: 'BAR1240PIX57', label: 'BAR 12×40 Pix 57ch' },
+    { value: 'drgbsc',       label: 'Dimmer RGB 6ch' },
 ]
 
-export const UNIVERSE_OPTIONS = [
-    { value: 'all', label: 'All universes' },
-    { value: '2',   label: 'U2' },
-    { value: '3',   label: 'U3' },
-    { value: '4',   label: 'U4' },
-    { value: '5',   label: 'U5' },
-]
-
-export const clampPollMs = (raw) => {
-    const n = Number(raw)
-    if (!Number.isFinite(n)) return 1000
-    return Math.max(500, Math.min(10000, Math.round(n)))
+const clamp01 = (v) => {
+    const n = Number(v)
+    if (!Number.isFinite(n)) return 0
+    return Math.max(0, Math.min(1, n))
 }
 
-export const filterCues = (cues = [], block = 'all') => {
-    const list = Array.isArray(cues) ? cues : []
-    if (!block || block === 'all') return list
-    return list.filter((c) => c?.block === block)
+const toHexByte = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')
+
+const rgbToHex = (r, g, b) => `#${toHexByte(r)}${toHexByte(g)}${toHexByte(b)}`
+
+const byteAt = (arr, index) => {
+    if (!Array.isArray(arr) || index < 0 || index >= arr.length) return 0
+    const v = Number(arr[index])
+    return Number.isFinite(v) ? Math.max(0, Math.min(255, v)) : 0
 }
 
-export const filterUniverses = (universes = [], universe = 'all') => {
-    const list = Array.isArray(universes) ? universes : []
-    if (!universe || universe === 'all') return list
-    const num = Number(universe)
-    return list.filter((u) => Number(u) === num)
-}
-
-export const computeDeskOutputs = (snapshot) => {
-    const ok = Boolean(snapshot?.ok)
-    const show = ok ? String(snapshot.show?.label || snapshot.show?.space || 'Light Desk') : 'Offline'
-    const lookId = ok ? String(snapshot.onAir?.lookId || '') : ''
-    const lookName = ok ? String(snapshot.onAir?.lookName || 'None') : 'Offline'
-    const rawMaster = ok && Number.isFinite(snapshot.summary?.master) ? snapshot.summary.master : 0
-    const master = Math.round((Math.max(0, Math.min(255, rawMaster)) / 255) * 1000) / 1000
-    const bpm = ok && Number.isFinite(snapshot.clock?.bpm) ? Number(snapshot.clock.bpm) : 120
-    const blackout = ok ? Boolean(snapshot.clock?.blackout ?? snapshot.summary?.blackout) : false
-    const artnetOk = ok ? Boolean(snapshot.summary?.output?.connected) : false
-    const packets = ok && Number.isFinite(snapshot.summary?.output?.packetsSent) ? Number(snapshot.summary.output.packetsSent) : 0
-    const desk = ok
-        ? `${snapshot.show?.space || 'desk'} · ${lookName} · ${bpm} BPM · M${rawMaster}${blackout ? ' · BLACKOUT' : ''}`
-        : 'Light desk offline (read-only)'
-    return { desk, show, lookId, lookName, master, bpm, blackout, artnetOk, packets }
-}
-
-export const computeApc40Outputs = (snapshot, values = {}) => {
-    const ok = Boolean(snapshot?.ok)
-    const pads = Array.isArray(snapshot?.pads) ? snapshot.pads : []
-    const inspectedSlot = Number(values?.inspectedSlot)
-    const inspectedPad = Number.isFinite(inspectedSlot) && inspectedSlot >= 1 && inspectedSlot <= 40
-        ? pads[inspectedSlot - 1]
-        : null
-    const useInspected = Boolean(inspectedPad && !inspectedPad.empty)
-    const slot = useInspected
-        ? inspectedPad.slot + 1
-        : (ok ? Number(snapshot.onAir?.padSlot) || 0 : 0)
-    const row = useInspected
-        ? inspectedPad.row + 1
-        : (ok ? Number(snapshot.onAir?.padRow) || 0 : 0)
-    const col = useInspected
-        ? inspectedPad.col + 1
-        : (ok ? Number(snapshot.onAir?.padCol) || 0 : 0)
-    const lookId = useInspected
-        ? String(inspectedPad.id || '')
-        : (ok ? String(snapshot.onAir?.lookId || '') : '')
-    const lookName = useInspected
-        ? String(inspectedPad.name || '')
-        : (ok ? String(snapshot.onAir?.lookName || 'None') : 'Offline')
-    const mapped = ok ? Number(snapshot.groups?.midiMapCount) || 0 : 0
-    return { slot, row, col, lookId, lookName, mapped }
-}
-
-export const computeCuesOutputs = (snapshot, values = {}) => {
-    const ok = Boolean(snapshot?.ok)
-    const filtered = filterCues(snapshot?.cues, values?.block || 'all')
-    const activeLookId = ok ? String(snapshot.onAir?.lookId || '') : ''
-    const active = filtered.find((c) => c.lookId && c.lookId === activeLookId)
-        || (ok && snapshot.onAir?.cueIndex ? (snapshot.cues || []).find((c) => c.index === snapshot.onAir.cueIndex) : null)
-        || filtered[0]
-        || null
+const decodePixelsRgbw = (arr, startOffset, pixelCount) => {
+    let sumR = 0
+    let sumG = 0
+    let sumB = 0
+    let maxPeak = 0
+    let lit = 0
+    for (let i = 0; i < pixelCount; i += 1) {
+        const base = startOffset + i * 4
+        const r = byteAt(arr, base)
+        const g = byteAt(arr, base + 1)
+        const b = byteAt(arr, base + 2)
+        const w = byteAt(arr, base + 3)
+        // Blend warm-neutral white LED into RGB channels
+        const cr = Math.min(255, r + w)
+        const cg = Math.min(255, g + w * 0.96)
+        const cb = Math.min(255, b + w * 0.9)
+        const peak = Math.max(cr, cg, cb)
+        if (peak > 0) {
+            sumR += cr
+            sumG += cg
+            sumB += cb
+            lit += 1
+            if (peak > maxPeak) maxPeak = peak
+        }
+    }
+    if (!lit || maxPeak <= 0) {
+        return { hex: '#000000', pixelLevel: 0 }
+    }
+    const avgR = sumR / lit
+    const avgG = sumG / lit
+    const avgB = sumB / lit
+    const avgPeak = Math.max(avgR, avgG, avgB, 1)
+    // Normalize hue to full saturation for light.lamp's `color`, carry overall intensity in pixelLevel
+    const scale = 255 / avgPeak
+    const fillRatio = lit / pixelCount
+    const pixelLevel = clamp01((maxPeak / 255) * (0.35 + 0.65 * fillRatio))
     return {
-        index: active ? Number(active.index) || 0 : 0,
-        count: filtered.length,
-        name: active ? String(active.name || '') : '',
-        lookId: active ? String(active.lookId || '') : '',
-        fade: active ? Number(active.fade) || 0 : 0,
-        running: ok ? Boolean(snapshot.summary?.cuesProgress?.running) : false,
+        hex: rgbToHex(avgR * scale, avgG * scale, avgB * scale),
+        pixelLevel,
     }
 }
 
-export const computeGroupsOutputs = (snapshot, values = {}) => {
-    const ok = Boolean(snapshot?.ok)
-    const fixtures = ok ? Number(snapshot.groups?.fixtures) || 0 : 0
-    const universesList = filterUniverses(snapshot?.groups?.universes, values?.universe || 'all')
-    const universes = universesList.length ? universesList.map((u) => `U${u}`).join(' · ') : 'None'
-    const artnetOk = ok ? Boolean(snapshot.summary?.output?.connected) : false
-    const packets = ok ? Number(snapshot.summary?.output?.packetsSent) || 0 : 0
-    const status = ok
-        ? `${artnetOk ? 'Art-Net OK' : 'Art-Net OFF'} · ${fixtures} fix · ${universes}`
-        : 'Rig offline (read-only)'
-    return { fixtures, universes, artnetOk, packets, status }
+export const computeDeskOutputs = (frame) => {
+    const ok = Boolean(frame?.ok)
+    const rawMaster = ok && Number.isFinite(frame.master) ? frame.master : 0
+    const master = Math.round((Math.max(0, Math.min(255, rawMaster)) / 255) * 1000) / 1000
+    const blackout = ok ? Boolean(frame.blackout) : false
+    const bpm = ok && Number.isFinite(frame.bpm) ? Number(frame.bpm) : 120
+    const look = ok ? String(frame.lookId || '') : ''
+    const cue = ok && Number.isFinite(frame.cueIndex) ? Number(frame.cueIndex) : 0
+    const dmx = ok
+        ? {
+            universes: frame.universes || {},
+            master: rawMaster,
+            blackout,
+            rev: frame.rev || 0,
+        }
+        : null
+    return { dmx, master, bpm, blackout, look, cue }
 }
 
-// Far-zoom readable lines (owner N10089: never an empty dark box when zoomed out).
-export const getLightMirrorCardLines = (node, snapshot = null) => {
-    if (!node) return null
-    const ok = Boolean(snapshot?.ok)
-    if (node.typeId === 'light.desk') {
-        if (!ok) {
-            return {
-                lines: [
-                    { kind: 'group', text: 'Read-only mirror' },
-                    { kind: 'row', text: 'Waiting for local light desk' },
-                ],
-                more: 0,
-            }
-        }
+const DARK_FIXTURE = Object.freeze({
+    dimmer: 0,
+    color: '#000000',
+    pan: 0.5,
+    tilt: 0.5,
+    strobe: 0,
+    zoom: 0.5,
+})
+
+// Pure DMX fixture decoder. Strictly requires a wired `dmxFrame` — when unwired
+// (null/undefined), every fixture immediately drops to DARK_FIXTURE.
+export const decodeFixtureFromDmx = (dmxFrame, { profile = 'MovingBar43', universe = 4, address = 1, trim = 1 } = {}) => {
+    if (!dmxFrame || typeof dmxFrame !== 'object' || !dmxFrame.universes) {
+        return { ...DARK_FIXTURE }
+    }
+    const uni = dmxFrame.universes[String(Math.round(Number(universe) || 1))]
+    if (!Array.isArray(uni) || !uni.length) {
+        return { ...DARK_FIXTURE }
+    }
+    const off = Math.max(0, Math.round(Number(address) || 1) - 1)
+    const trimFactor = clamp01(trim === undefined || trim === null ? 1 : trim)
+    const blackout = Boolean(dmxFrame.blackout)
+
+    if (profile === 'BAR1240PIX57') {
+        const tilt = clamp01((byteAt(uni, off) + byteAt(uni, off + 1) / 256) / 255)
+        const zoom = clamp01(byteAt(uni, off + 3) / 255)
+        const rawDim = clamp01((byteAt(uni, off + 5) + byteAt(uni, off + 6) / 256) / 255)
+        const strobe = clamp01(byteAt(uni, off + 7) / 255)
+        const { hex, pixelLevel } = decodePixelsRgbw(uni, off + 8, 12)
+        const dimmer = blackout ? 0 : Math.round(rawDim * pixelLevel * trimFactor * 1000) / 1000
+        return { dimmer, color: dimmer > 0 ? hex : '#000000', pan: 0.5, tilt, strobe, zoom }
+    }
+
+    if (profile === 'drgbsc') {
+        const rawDim = clamp01(byteAt(uni, off) / 255)
+        const r = byteAt(uni, off + 1)
+        const g = byteAt(uni, off + 2)
+        const b = byteAt(uni, off + 3)
+        const strobe = clamp01(byteAt(uni, off + 4) / 255)
+        const peak = Math.max(r, g, b)
+        const dimmer = blackout || peak === 0 ? 0 : Math.round(rawDim * (peak / 255) * trimFactor * 1000) / 1000
+        const scale = peak > 0 ? 255 / peak : 0
         return {
-            lines: [
-                { kind: 'group', text: snapshot.show?.label || 'Light Desk' },
-                { kind: 'row', text: `On Air: ${snapshot.onAir?.lookName || 'None'}` },
-                { kind: 'row', text: `Master ${snapshot.summary?.master ?? 0}/255 · ${snapshot.clock?.bpm ?? 120} BPM` },
-                { kind: 'row', text: `${snapshot.summary?.output?.connected ? 'Art-Net OK' : 'Art-Net OFF'} · READ-ONLY` },
-            ],
-            more: 0,
+            dimmer,
+            color: dimmer > 0 ? rgbToHex(r * scale, g * scale, b * scale) : '#000000',
+            pan: 0.5,
+            tilt: 0.5,
+            strobe,
+            zoom: 0.5,
         }
     }
-    if (node.typeId === 'light.apc40') {
-        const padCount = (snapshot?.pads || []).filter((p) => !p.empty).length
-        return {
-            lines: [
-                { kind: 'group', text: `APC40 Page ${node.values?.page || 1}` },
-                { kind: 'row', text: ok ? `${padCount}/40 pads · ${snapshot.groups?.midiMapCount || 0} maps` : '5×8 pad mirror (read-only)' },
-                { kind: 'row', text: ok && snapshot.onAir?.padSlot ? `Active: R${snapshot.onAir.padRow}·C${snapshot.onAir.padCol} ${snapshot.onAir.lookName}` : 'No active pad' },
-            ],
-            more: 0,
-        }
-    }
-    if (node.typeId === 'light.cues') {
-        const list = filterCues(snapshot?.cues, node.values?.block || 'all')
-        const rows = list.slice(0, 4).map((c) => ({ kind: 'row', text: c.name }))
-        return {
-            lines: [
-                { kind: 'group', text: `Cues (${list.length})` },
-                ...(rows.length ? rows : [{ kind: 'row', text: 'Waiting for cue list' }]),
-            ],
-            more: Math.max(0, list.length - rows.length),
-        }
-    }
-    if (node.typeId === 'light.groups') {
-        const u = filterUniverses(snapshot?.groups?.universes, node.values?.universe || 'all')
-        return {
-            lines: [
-                { kind: 'group', text: ok ? `${snapshot.groups?.fixtures || 0} fixtures` : 'Rig Groups' },
-                { kind: 'row', text: u.length ? `Universes: ${u.map((x) => `U${x}`).join(' · ')}` : 'U2 · U3 · U4 · U5' },
-                { kind: 'row', text: ok ? `${snapshot.summary?.output?.connected ? 'Art-Net OK' : 'Art-Net OFF'} · Left / Right / Back` : 'Read-only rig mirror' },
-            ],
-            more: 0,
-        }
-    }
-    return null
+
+    // Default: MovingBar43 (43ch, 7 RGBW pixels starting at ch+15)
+    const pan = clamp01((byteAt(uni, off) + byteAt(uni, off + 1) / 256) / 255)
+    const tilt = clamp01((byteAt(uni, off + 2) + byteAt(uni, off + 3) / 256) / 255)
+    const strobe = clamp01(byteAt(uni, off + 7) / 255)
+    const rawDim = clamp01(byteAt(uni, off + 8) / 255)
+    const { hex, pixelLevel } = decodePixelsRgbw(uni, off + 15, 7)
+    const dimmer = blackout ? 0 : Math.round(rawDim * pixelLevel * trimFactor * 1000) / 1000
+    return { dimmer, color: dimmer > 0 ? hex : '#000000', pan, tilt, strobe, zoom: 0.35 }
 }

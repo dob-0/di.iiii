@@ -97,7 +97,7 @@ export default function NodeInsideView({ kind, node, top = null, body = null, re
     }
     // list · text · tool · picture: the editor's own body, filling the canvas,
     // with the ports on the rails for list and text.
-    const rails = kind === 'list' || kind === 'text' || kind === 'light-mirror'
+    const rails = kind === 'list' || kind === 'text'
     const nodesById = new Map(nodes.map((other) => [other.id, other]))
     return (
         <div className={`raw-inside-view is-${kind}`} data-testid="raw-inside-view" data-kind={kind} style={top != null ? { paddingTop: top } : undefined}>

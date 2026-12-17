@@ -1,31 +1,18 @@
 import { useEffect, useMemo } from 'react'
-import {
-    computeApc40Outputs,
-    computeCuesOutputs,
-    computeDeskOutputs,
-    computeGroupsOutputs,
-} from '../../project/nodes/light.mirror/lightMirrorModel.js'
-import { useLightMirrorSnapshot } from '../../project/nodes/light.mirror/lightMirrorStore.js'
+import { computeDeskOutputs } from '../../project/nodes/light.mirror/lightMirrorModel.js'
+import { useLightMirrorFrame } from '../../project/nodes/light.mirror/lightMirrorStore.js'
 
-// Headless feed for the 4 read-only Visual Light-Desk nodes (N10194).
-// Mirrors the BeatFeed pattern: polls the safe whitelisted /api/light-mirror/snapshot
-// proxy and publishes every live output port into liveOutputs so downstream wires
-// and the Inspector show real live values. Strictly read-only (zero writes).
+// Headless live DMX feed for `light.desk` (BeatFeed pattern).
+// Polls /api/light-mirror/dmx (read-only) and pushes the live DMX bus + clock
+// outputs onto liveOutputs so wired downstream nodes (light.decode -> light.lamp)
+// drive di's real 3D Scene in real time.
 
 export default function LightMirrorFeed({ node, onLiveOutput }) {
-    const pollMs = node.typeId === 'light.desk' ? (node.values?.pollMs ?? 1000) : 1000
-    const snapshot = useLightMirrorSnapshot(pollMs, true)
-
-    const outputs = useMemo(() => {
-        if (node.typeId === 'light.desk') return computeDeskOutputs(snapshot)
-        if (node.typeId === 'light.apc40') return computeApc40Outputs(snapshot, node.values)
-        if (node.typeId === 'light.cues') return computeCuesOutputs(snapshot, node.values)
-        if (node.typeId === 'light.groups') return computeGroupsOutputs(snapshot, node.values)
-        return null
-    }, [node.typeId, node.values, snapshot])
+    const frame = useLightMirrorFrame(true)
+    const outputs = useMemo(() => computeDeskOutputs(frame), [frame])
 
     useEffect(() => {
-        if (!outputs || !onLiveOutput) return
+        if (!onLiveOutput) return
         for (const [portId, value] of Object.entries(outputs)) {
             onLiveOutput(node.id, portId, value)
         }

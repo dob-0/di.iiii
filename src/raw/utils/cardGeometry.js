@@ -43,12 +43,6 @@ export const cardPortRows = (node, scopeNodes = null) => {
 // card sizes itself, as it always did. The minimum keeps the title and every
 // port row readable: a card is never made smaller than its header and ports.
 export const MIN_CARD_WIDTH = 140
-export const CARD_TOOL_SIZE = {
-    'light.desk':   { w: 420, h: 520, minW: 340, minH: 480 },
-    'light.apc40':  { w: 520, h: 460, minW: 420, minH: 390 },
-    'light.cues':   { w: 400, h: 460, minW: 320, minH: 380 },
-    'light.groups': { w: 390, h: 390, minW: 320, minH: 330 },
-}
 export const cardSizeOf = (node) => {
     const size = node?.values?.cardSize
     const w = Number(size?.w)
@@ -58,8 +52,6 @@ export const cardSizeOf = (node) => {
 export const cardWidth = (node) => {
     if (node?.brickKind && node.width) return node.width
     const size = cardSizeOf(node)
-    const tool = CARD_TOOL_SIZE[node?.typeId]
-    if (tool) return size ? Math.max(tool.minW, size.w) : tool.w
     return size ? Math.max(MIN_CARD_WIDTH, size.w) : CARD_WIDTH
 }
 // Header, ports, picture and foot: what a card can never be shorter than.
@@ -73,8 +65,6 @@ export const cardHeight = (node, scopeNodes = null) => {
     // A thing's card (objectCards.js) or level brick (brickCards.js) carries its own height.
     if ((node?.entityId || node?.brickKind) && node.height) return node.height
     const size = cardSizeOf(node)
-    const tool = CARD_TOOL_SIZE[node?.typeId]
-    if (tool) return Math.max(cardMinHeight(node, scopeNodes), size ? Math.max(tool.minH, size.h) : tool.h)
     if (size) return Math.max(cardMinHeight(node, scopeNodes), size.h)
     return cardMinHeight(node, scopeNodes) + cardContentHeight(node)
 }

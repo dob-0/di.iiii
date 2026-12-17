@@ -33,8 +33,6 @@ import { isTypingTarget, keyHint, matchesKeyId } from '../input/keymap.js'
 import ContextMenu from './ContextMenu.jsx'
 import { useLongPress } from '../utils/useLongPress.js'
 import { openingView } from '../utils/openingView.js'
-import LightMirrorCard from './LightMirrorCards.jsx'
-import { LIGHT_MIRROR_TYPE_IDS } from '../../project/nodes/light.mirror/lightMirrorModel.js'
 import {
     arePortsCompatible,
     getNodeCardLines,
@@ -357,7 +355,6 @@ export default function RawGraphSurface({
     // Edits a card's one main field in place (a Text's content). Optional: the
     // read-only wrappers pass none and the card behaves exactly as before.
     onEditMainValue = null,
-    onPatchNodeValues = null,
     // Kantan Mapper-style active marker: for scope-repeatable types where
     // exactly one "active" result is wanted (world.light/background/grid),
     // isNodeActive(node) says whether this card is the active one and
@@ -2321,18 +2318,7 @@ export default function RawGraphSurface({
                                             }}
                                         />
                                     ) : null}
-                                    {tier === 'full' && LIGHT_MIRROR_TYPE_IDS.has(node.typeId) ? (
-                                        <div
-                                            className="lm-card-body"
-                                            style={{ top: cardPortRows(node, portScopeNodes) * PORT_ROW_HEIGHT + 4 }}
-                                        >
-                                            <LightMirrorCard
-                                                node={node}
-                                                onChange={onPatchNodeValues ? (patch) => onPatchNodeValues(node.id, patch) : null}
-                                            />
-                                        </div>
-                                    ) : null}
-                                    {tier === 'full' && !isEditing && !LIGHT_MIRROR_TYPE_IDS.has(node.typeId) && getNodeCardLines(node) ? (
+                                    {tier === 'full' && !isEditing && getNodeCardLines(node) ? (
                                         <CardContentLines
                                             content={cardContentLayout(node)}
                                             top={cardPortRows(node, portScopeNodes) * PORT_ROW_HEIGHT
