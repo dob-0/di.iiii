@@ -5,6 +5,6734 @@ Read this before starting work. Update it before stopping.
 
 ---
 
+## Auto-update checks every 5 minutes (N1463 lever D)
+- `EVERY_MINUTES` 15 → 5: after a dev deploy an install waits 0–5 min (median 2.5), was 0–15 (median 7.5). `RandomizedDelaySec=60` was already in the unit.
+- A tick = hub `/serverXR/api/health` + release `checksums.txt`, both small anonymous GETs; di names itself, so the hub allows 300 reads/min/address (appVisitors.js). 12 ticks/h is far inside it.
+- Installs on the old timer: `di autoupdate run` now calls `refreshTimer` at its end and rewrites + restarts the timer when its text differs. No reinstall.
+- Tests: `scripts/di/autoupdate.test.js` (unit text, refreshTimer). Not tested: a real tick on an install.
+
+## 2026-11-10 — bump the pinned Docker base images (node 24-alpine, nginx-unprivileged alpine)
+
+- Re-pinned `node:24-alpine` (root `Dockerfile` builder and `serverXR/Dockerfile`) and `nginxinc/nginx-unprivileged:alpine` to the newest registry digests; same tags, still pinned by digest.
+- trivy 0.76.2 (`--scanners vuln`): node image CRITICAL 1 -> 0, HIGH 18 -> 6; nginx image CRITICAL 1 -> 1 (brotli-libs, the newest published build still carries it), HIGH 30 -> 9.
+- trivy DS-0002 on the root Dockerfile is a scanner false alarm: the final stage has no USER line but the base image config sets User 101 (nginx).
+- Not tested: local image build (no Docker daemon on the agent machine); CI builds it.
+
+## 2026-10-07 — the bug sweep: sources, what was confirmed and fixed, what dissolved, what is owed
+
+- The owner asked to "analyze the di.iiii and fix all bugs". "All" is not a finite list, so the sweep took the places where a bug was already written down (open PRs, old fix branches, audit output, CI history), re-measured each on `dev`, and looked for new ones with methods that give evidence — a failing test or a measured number.
+- The register is `docs/ai/audits/bug-sweep-2026-10-07.md`: confirmed and fixed (each an open PR), confirmed and waiting for the owner, dissolved (checked, not bugs), not looked at, and method notes. Nothing was merged by the sweep.
+- Still owed, named in the register: the owner's decisions (Studio zoom-out ceiling in #748, #726's hosted-tiers risk), looks on a real screen (the Keeper in Raw, #726's Camera In text, #737's banner, #728 on main-desk), the merges, and tests for the Opus security lane's reading-only findings (the lane confirmed one bug, #821, and ruled out 13 hypotheses).
+
+## CI: the PR test run in 3 shards, ready for the merge queue
+
+- `ci.yml`: vitest runs as 3 parallel `test (shard n/3)` jobs; lint, build, contracts and docs checks run beside them as `checks`.
+- Summary job `build-and-test` needs both and fails unless both succeeded, so branch protection keeps its required name.
+- `merge_group` trigger added to `ci.yml` (`browser-checks.yml` is workflow_call only; the queue reaches it through ci.yml).
+- Why: "Run tests" was 10.6 of 13.5 min in the PR job (median of the last 8 PR runs, 2026-10-29). After-number: read from this PR's own run.
+
+## Dev deploy trusts a tree CI already tested (N1463 lever C)
+- `scripts/ci/tested-tree.mjs` proves a pushed commit has the same tree as a merged PR head whose `build-and-test` and `browser-checks / browser-checks` runs are green.
+- `deploy-vps-dev.yml`: new `proof` job; `test` is skipped when proven; publish, build and deploy still run, and still stop if `test` failed.
+- Why: "Run tests" took 10.7 and 8.9 min of a 14-21 min deploy (last 5 runs, 2026-10-29). Fail-safe: any doubt, and every manual dispatch, runs the tests.
+- 10 vitest cases in `scripts/ci/tested-tree.test.js`; the proof of the workflow is the first dev deploy after merge. Rollback = revert the PR.
+
+## 2026-11-10 — FUNDING.yml lists only support links that answer 200
+
+- `.github/FUNDING.yml`: `github: dob-0` (GitHub Sponsors answers 302 to the profile, not enrolled) and `polar: di-iiii` (storefront answers 404) are removed and kept as a dated comment with the reason; the Polar checkout link and the /support page are `custom:` entries, both 200.
+- Not done: GitHub Sponsors enrolment and a Polar storefront are account steps for the owner; the Sponsor button on the repo page was not seen (needs a login).
+
+## Laser safety rules: one home each
+
+- Distances: `scripts/place/laser-distance.mjs` now also holds `LASER_HAND_REACH_M` (2.4) and `LASER_HAND_RULE_M` (= 3 m + 2.4 m = 5.4 m, owner 2026-10-12). Source of the 3 m: US FDA laser-light-show variance (see the file's comment); the 2.4 m hand is the owner's.
+- 40 W UP-LA40WF never-use DMX values (74-75, 78-79, 166-167, 246-253, owner 2026-10-17, ledger N1037): home is the device's chart `scripts/place/fixtures/charts/up-la40wf.json` (`graphics.neverUseValues`, new `safety.dotValueRanges`), documented in `docs/moxir/devices/up-la40wf.md`.
+- Readers: `scripts/place/laser_rules.py` (python reads the .mjs and the chart; fails loudly) used by laser_margin.py, laser_sheet.py, moxir_v2_7_lines.py, moxir_v2_8_floor.py; `scripts/rigbuild/la40-player.mjs` reads the chart. Copies removed: 5 (laser_margin 5.4, v2_7 5.4, v2_8 5.4, la40-player never list, la40-player dot ranges).
+- Test `scripts/place/laser-rules-one-source.test.js` fails if a script retypes the list, the dot ranges or 5.4.
+- Owed (show behaviour, needs the owner): the desk raw API (`serverXR/src/lighting`) does NOT refuse never-use values; only la40-player refuses them. Not changed here.
+- Not done: other 3 m literals in prose strings of dated generators (narrative, not rules).
+
+## 2026-10-29 — network names: zone l.diiii.xyz (di-studio.xyz is being dropped; thedi.studio is not on Cloudflare yet)
+
+- Owner N1418.10/.11: thedi.studio is on GoDaddy nameservers, not Cloudflare, so `l.thedi.studio` cannot be served; zone is now `l.diiii.xyz`, broker `name.diiii.xyz`.
+- Changed defaults (`nameResolve.mjs`, `networkName.mjs`, `nameResolver.js`, `wrangler.toml`), tests, README, SPEC_follow, wiki line and the design doc; `local.thedi.studio` untouched.
+- Design doc §15 records the owed move back to thedi.studio (GoDaddy nameserver step) and Opus R20's note with its mitigation (name guard, zone-scoped token).
+- Tests: vitest on name-broker, scripts/di, src/wiki, serverXR/src/follow, plus src/landing and wifiDoor; lint, docs checks.
+- Open: a real claim against the deployed broker (the lead does it).
+
+## 2026-10-20 — the push gate runs the silent-fallback check that CI runs
+
+- `scripts/push-checks.sh` now runs `npm run check:fallback-patterns`; on 2026-10-20 PRs #724 and #811 each passed the local gate and then failed CI on it.
+
+## Studio panels: one file per window (UX round, slice S08)
+- `src/studio/components/StudioShellPanels.jsx` (2,241 lines) moved, line for line, into `src/studio/components/panels/`:
+  PanelHeader, LibraryPanel (with GeoSwitcher, JamEditPanel), AssetsPanel (with DriveImportSection, CommonsSection),
+  StructurePanel, fields (NumberBox, NumberField, MiniRow, SliderField, ColorField, ToggleField, CollapsibleSection),
+  ProjectSections (ViewsSection, VisitorChromeSection, LightEnvSection), ProjectPanel, HistoryPanel, TimelinePanel,
+  ActivityPanel, CodeEditorArea, FilesPanel, PublishPanel, PopoutDialog, and panelUtils.js (assetSrc, formatTimestamp).
+- Nothing replaced, nothing lost: `StudioShellPanels.jsx` stays as a barrel with the same 16 exports, so StudioShell.jsx,
+  every test and every `vi.mock('./StudioShellPanels.jsx')` keep working untouched. New code may import from `panels/`.
+- The split is reproducible: the script that made it lives with the round's report
+  (`~/work/agent-reports-2026-10-28/ux-fix/wave2a/S08/split.py`); a line-count check found no line only in the old or only in the new.
+- `src/copyVocabulary.test.js` now scans the panels/ files too, so the copy check still covers the same words.
+- Tests: `vitest run src/studio src/copyVocabulary.test.js src/components/surfaceBar.embed.test.jsx src/landing/landingPromises.test.js src/project/components`: 120 files, 1127 passed. eslint clean.
+- Look: the Studio on a scratch scene, desktop 1440x900 and phone 390x844, old file vs barrel on the same stack: 9 picture pairs, 0 pixels differ.
+- Not seen in pictures: the agent screen had no WebGL, and the pictures show the Create panel and the frame only; the other panels are covered by their unit tests only.
+
+## 2026-11-10 — least-privilege tokens in the GitHub workflows, plus a security policy
+
+- Every workflow now starts from `contents: read`; the write scopes (packages, contents, issues) moved from the top of the file to the one job that uses them.
+- `install-matrix.yml` had no permissions block at all; it now has `contents: read`, and its actions are pinned to a full commit hash.
+- `tag-on-promotion.yml` no longer pastes the manually typed version into the shell; it goes through an environment variable.
+- Added `SECURITY.md` at the repo root (private reporting route, supported versions).
+- Left on purpose: `tag-on-promotion.yml` still checks out the commit that the main deploy built (flagged by OpenSSF Scorecard as Dangerous-Workflow); changing it would change which commit is tagged.
+
+## 2026-10-21 — the pages a stranger meets first, in the house type
+
+- **Crash page** (`src/components/AppErrorBoundary.jsx`, `ViewFailed`): styles stay inline so it reads when CSS fails; only values changed. Fallbacks `#eee/#111/#444/#aaa` → the token values `#fff`, `#000`, `rgba(255,255,255,.12)`, `rgba(255,255,255,.5)`; font `Inter, system-ui`; button `borderRadius` 2 → 0; the error `<code>` is mono. Words: "Failed while drawing. Work saved, nothing changed." and the home link reads `di.iiii` (was "di home").
+- **No-script floor** (`src/index.html`, body only): an inline `<style>` inside `<noscript>` — black ground, white ink, Inter, mono links, nothing fetched.
+- **Legal pages** (`src/pages/legal.css`): eyebrow in `var(--di-mono)` at `var(--di-label-tracking)`; code fill `rgba(cyan,.08)` → `var(--di-cyan-dim)` (.10). Eyebrow and h2 colours untouched (owner question).
+- **/device** (`src/pages/deviceLogin.css`): the code field's `.2em` tracking → `var(--di-label-tracking)`. Its six `border-radius` rules already read `var(--di-radius)`; on dev that token is still **2px** (brand-tokens not merged), so all six — `:53` code card, `:91` code field, `:122` button, `:168` panel, `:241` notice, `:285` error — still render rounded at 2px until it lands. No local override added.
+- Guards (seen failing first, 6 of 8): `src/pages/brandPlainPages.test.js` (noscript has a style and fetches nothing; legal eyebrow mono; legal code fill a token; device corners all read the token), and a forced-crash case in `src/components/AppErrorBoundary.test.jsx`.
+- Pictures before/after under `docs/ai/handover/brand-plain-pages/` (1440×900 and 390×844 DPR 3, light and dark). The crash page is rendered standalone with no stylesheet — the case its fallbacks exist for; the in-app crash with CSS loaded was not pictured.
+- Not done: the /device code field itself is not pictured (the local stack signs in as "Auth Disabled", which shows the "Go in" state). The crash box touches the screen edges at 390 px (pre-existing, no side margin).
+
+## 2026-10-21 — front pages say the names and words the way the rules do
+
+- Six headings no longer append a word to `di.iiii` (NAMING.md spec v2 §1): `serverXR/README.md` "Control Server", `docs/deck/README.md` "Deck Context", `docs/ECOSYSTEM.md` "Ecosystem Map", `docs/ai/roles/README.md` "AI Engineering Collective", `sdk/README.md` "SDK", `docs/ai/roles/ui-ux-engineer.md` "Visual Identity — Complete Spec".
+- `serverXR/README.md` no longer lists the deleted Beta editor (3 lines): it names Studio, the node editor (`src/raw/`) and V1 (compatibility). `docs/deck/README.md` drops "lane"; `ONBOARDING.md` says Nodes, not Raw.
+- `sdk/README.md`'s table imported from `'di.iiii/sdk'`, which does not exist; it now shows `./sdk/index.js`, the import its own example uses.
+- Guard: `scripts/brandReadmes.test.js`, 10 cases; 10/10 fail on the old text, 10/10 pass now (with `retiredStudioNames` and `sdk/`: 6 files, 96 tests).
+- Left as asked: README.md (open PRs #1088, #1075), `serverXR/.env.example`, `public-README.md`, `package.json:2`.
+- Still owed to the lead (a cloud session cannot push `.github/workflows`): release v0.4.3 has an empty body (`gh release edit v0.4.3 --notes-file`, after the release workflow writes one from the commit list); the GitHub homepage field → diiii.xyz after #1075 merges (`gh repo edit --homepage`).
+
+## 2026-10-21 — the Studio's frame wears the house tokens; the scene keeps its colours
+
+- `StudioThemeProvider.jsx` exports `studioThemeOptions`: radius 8 → 0, primary `#4df9ff`, secondary `#4df9c0`, background `#0a0a0a` / paper `#111114`, read from `src/styles/brandColors.js` (new: the house colours for JS that cannot read `var()`; `brandColors.test.js` holds them to `base.css`).
+- The second cyan is gone from `src/studio` and `src/project/viewport`: `SmartViewBar.jsx` and `StudioViewport.jsx` use `var(--di-cyan)` / `rgba(var(--di-cyan-rgb), a)`, their scrims `rgba(var(--di-surface-2-rgb), a)` (new token in `base.css`, with `--di-surface-rgb`); `NODE_COLORS` live = `DI_CYAN`, public = `overSurface(DI_CYAN, 0.6)` = `#32999d`. The scene's own fallback background stays `#0a1118`, now read from `defaultWorldState` (shared schema), so a project draws as before: 0 channel difference measured in the uncovered viewport, laptop and phone.
+- M29: six `color-mix(… 0.14%)`-style alphas in `space-constellation.css` were live on `dev` (lit toggle measured at alpha 0.0014); now 12/6/14/14/40/5 %. known-fixes entry added.
+- Round radii in the four Studio stylesheets 15 → 2; kept the two status dots, `.scc-sync-dot` and `.scc-presence-dot` (owner's decision, see the addendum below). The slider is a 24 px-tall input with an 8 × 18 rectangular thumb (edge vs filled line 1.82 → 13.28 : 1); the switch is square (off 4.35 : 1, on 9.92 : 1 vs track).
+- `studio.css` `!important` 18 → 8: the 10 on MUI buttons/papers in floating panels changed nothing on screen when dropped (measured in dev and in a production build). Kept: the contained button's `border`, and `.insp-delete-btn`'s 7 (they fight `.scc-btn`, not the theme).
+- Guard: `src/studio/studioFrame.test.js` (first round: 5 of 6 cases red on `dev`). Pictures and numbers: `docs/ai/handover/brand-studio-frame/`. Wiki: "The Studio's frame and your scene".
+- Not done: dev.diiii.xyz was unreachable from the cloud sandbox; the Studio has no light scheme (light pictures equal dark); the help orbit diagram is now a rectangle, which the owner should look at; the scene's name label draws over the Objects panel (pre-existing, not fixed). Waits for the owner's look; not to be merged before.
+- Addendum (two audits + owner decisions relayed by another session): controls have 0 px corners, switch and slider thumbs included; `.scc-sync-dot` and `.scc-presence-dot` stay round as status dots (comment in each rule; the test allows exactly these). Constellation: the 6 % fill takes `--di-cyan-wash`; transitions name their properties, all ≤ 0.2 s; the map label's text-shadow keeps a reason. `/spaces`: a live address is muted (green is a state), the card rests on `--di-cyan-wash` and hovers on `--di-cyan-dim` (the old 4 % hover would have been fainter than the new rest). Code view cards: 18 / 24 / 20 px → `var(--di-radius)`, warm shadow gone. `studioFrame.test.js` 12 cases, 11 red on `dev`. Pictures `before-2/`, `after-2/`. Not seen: the V1 Code View empty card.
+
+## 2026-10-21 — brand spec v2 in the token layer: square corners, the accent on light, the wordmark rules, the live green named
+
+- **M17:** `--di-radius` in `src/styles/base.css` is `0` (was `2px`). 255 `var(--di-radius)` uses in `src/` follow. `docs/ai/golden_rules.md` → "Controls are rectangles": `0–2 px` became `0 px` and `write 2px` became `write 0`, citing the owner's 2026-09-30 words "in design we not use the round things". The recording-light sentence stays, marked as the agent's wording and open owner question Q4.
+- **M13:** two new tokens, no users yet. `--di-accent-on-light: #0097a3` (the wordmark's dot and UI marks on white or paper) measures 3.53:1 on #fff and 3.29:1 on #f7f7f5. `--di-accent-ink-on-light: #00757f` (accent text on light) measures 5.45:1 and 5.08:1.
+- **M37:** base.css now has `.name{text-transform:none}`, `.dot{color:var(--di-cyan)}` and `.di-name` (700, `var(--di-sans)`, -0.02em). Every `class="dot"` in src/ and spaces/ was listed first: 32 files, all in `spaces/network/`, all the wordmark's dot. Those pages do not load base.css. src/ has no `.dot` or `.name` user. So the rule is unscoped. The landing keeps `lp-dot`.
+- **M23:** the `--di-live-rgb` line carries `/* quotation of Dracula's green (SYSTEM rule 8) */`. The value is unchanged.
+- **Guard:** `src/styles/brandTokens.test.js` (4 cases, WCAG 2.2 luminance computed in the test). On dev's base.css all 4 fail; on this branch all 4 pass.
+- **Pictures:** `docs/ai/handover/brand-tokens/` has 5 surfaces × laptop/phone × light/dark, before and after, each pair joined in `pair-*.jpg`, plus `pixel-diff.json` and `radii-*.json`.
+  - Studio controls at 2 px went from 56 to 2 (laptop) and from 11 to 2 (phone).
+  - The viewer's 5 overlay buttons and the rig plot's 11 controls did NOT change. They write `2px` literally (`publicViewerStyles.js`, `src/rigbuild/build.css`); 27 files in src/ do. Changing them is a separate, per-surface job.
+- Not in this job: `--di-faint`, the scrim, the landing hover (Q1), the tagline (Q2), recording-light dots (Q4).
+- `src/studio/components/ScenePicker.test.jsx` read the token only as `<n>px`, so the unitless `0` gave NaN. The unit is now optional; the test still holds the corner at ≤ 2.
+- Full `npm test`: 11873 pass. The 4 failures left are in `scripts/di/oneAddressPrinted.test.js` (the `di` CLI's address lines), and they fail identically on an untouched origin/dev checkout in this container, so they are not this branch's.
+
+## 2026-10-21 — addendum: one radius rule, native controls on dark, the ladder in --ui-*, palette provenance
+
+Rows relayed by a peer session from two audits. The owner's decision, as relayed: corners are 0 px for every control and status dots stay round. Q4 is closed and golden_rules.md now says it as his decision.
+- **One radius rule:**
+  - `docs/ai/ui-system.md`'s radius table (6, 7, 4, 3, 2 px, "map to the nearest entry") is now one rule: `0`, status dots round.
+  - `golden_rules.md`'s two panel/button radii (`6–7px`, `6px`) are now `0`.
+- **Native controls:** `:root` gets `color-scheme: dark` and `accent-color: var(--di-cyan)`. Measured in Chromium:
+  - /perform's "Follow Light" checkbox went from `normal`/`auto` (UA blue) to `dark`/`rgb(77,249,255)`.
+  - In the Studio inspector, all 10 native controls (color, range, checkbox, select) now compute dark/cyan. The visible pixels did not change (0 %), because the inspector draws its own controls.
+  - **Guard a:** `html.dii-embed { color-scheme: normal }`, and `colorScheme: 'normal'` on both code-view iframes in `PublicProjectViewer.jsx`.
+    - The viewer embedded in an ordinary host is 99.6 % transparent with the guard and **0 %** (an opaque box) with only the guard removed.
+    - A transparent code page in an iframe inside the dark document is 2.3 % transparent without the guard and 99.9 % with it.
+  - **Guard b:** `.rigplot, .rigsheet { color-scheme: light; accent-color: var(--di-accent-on-light) }`, placed in base.css because the patch sheet does not load plot.css. The equipment order's two date fields compute `light` and `rgb(0,151,163)`, with 0 % pixel change.
+  - **Guard c:** `--di-radius-pill` stays `999px`, and the test pins it.
+- **The ground ladder:**
+  - `--ui-surface-raised` and `-muted` changed from `#111` to `var(--di-surface-2)` (#111114).
+  - `--ui-surface-highlight` is now `var(--di-cyan-wash)`.
+  - One comment names the ladder.
+  - `--axis-*` is marked as a quotation of Blender's axis colours; its values are unchanged.
+- **Palette provenance:** dracula-theme's LICENSE was read 2026-10-21: MIT, © 2023 Dracula Theme.
+  - nodeRegistry's header now names the 7 values that are Dracula's. The other values in those tables are not Dracula's, and the comment says so.
+  - The values themselves are unchanged.
+  - **RawViewport.jsx:183/218 was NOT annotated:** its `#5fa8ff` is not a Dracula colour, so labelling it as one would be false.
+- **Test:** `src/styles/brandTokens.test.js` grows to 11 cases.
+  - Before the addendum: 6 of the 7 new cases failed. Guard c passed already; it pins a value against a future shortcut.
+  - After: 11/11 pass.
+- **Pictures:** `pair-perform-*`, `pair-studio-inspector-*` and `pair-equipment-order-*`, plus `addendum-{before,after}.json` and `embed-*.json`. For /perform, `/light/api/clock` was stubbed to `up:true` in the browser, since no light desk runs in this stack.
+
+## 2026-10-21 — copy follows the dictionary: sentence case, no exclamations, no retired words
+
+- 41 strings in 19 product files rewritten (copy only, no behaviour): Title Case labels to sentence case (Assets, Spaces and World panels, the live-sync button), capitals typed into the source on the shoot sheet and the scene deck (CSS now draws the caps there, so the screen looks the same), three exclamations, `lane` in the Light desk, `entity` in the patch CSV header (now `object`), the local landing line ("Studio is a room on the same desk" → "Studio runs here too, on this machine"), "Made for everyone" → "Who uses it, and for what", five headlines lowercase in the source (spaces, tools, sign a terminal in, no director here, projects), and the chat's "rooms" → conversations.
+- Guard: `src/copyVocabulary.test.js` now reads 8 more files and has a RETIRED_COPY list (26 strings, each tied to its file). On dev's text it fails 26 of 26 plus the banned-word case (`lane`, `entity`); with this change 37/37 pass.
+- Found, not fixed (parked in INBOX as copy-guard-blind-spots): the banned-word scan's comment stripper reads `accept="image/*"` as a comment, so 394 lines of SpaceHub.jsx are never scanned, and JSX text on its own line is never extracted. RETIRED_COPY matches plain file text so it has neither hole.
+- Not changed, owner's call: Studio vs Editor; the name "iiii"; `scripts/rigbuild/patch-sheet.mjs` still writes `entity` in its crew CSV header; vocabulary.md has no row for a chat "conversation".
+- Not seen in a browser: the Spaces panel (needs an admin session), "Optimize this asset" (needs a media asset in the project), the scene deck's play row (needs scenes), the live-sync button (feature flag), the chat's signed-out subtitle.
+
+- Fixed after review (2026-10-22): "Ambient colour"/"Sun colour"; the Spaces panel's labels and buttons all in sentence case; the Patch CSV id column is `object` from both producers, with a header test for each; the vocabulary now holds the case, no-exclamation and *attributes* rows the copy guard cites. The chat strings are back to `dev`'s: *conversation* has no owner yes yet.
+
+## the desk's holds are owned: a session's release no longer reaches the operator's channels
+
+- `serverXR/src/lighting/holds.js` (new): every held (raw) channel carries an owner tag in `state.rawOwners`, keyed like `state.raw`. The caller names it with `owner` (a session or client id); none = `"owner"`, which is what the desk's own interface sends.
+- `POST /light/api/raw`: a value takes the channel for the caller; a release (`value: -1`) of somebody else's channel is refused and the reply names the holder (`refused`); `{clear:true}` releases the caller's own (`released`, `kept` by holder); `{clear:true, all:true}` is the explicit release-all. A bad tag is a 400, never `"owner"`.
+- Scene recall (route and chase) replaces the recalling hand's holds only (`engine.recallScene(scene, fadeMs, owner)`).
+- `GET /light/api/raw` (new) lists every hold with value and holder; `/api/state` carries `rawOwners`. Saved in show.json; an old show loads with every hold `"owner"`.
+- UI: Release all / Release held let go of the operator's own, then name other holders and ask before releasing those; a fader somebody else holds says so on hover. Wiki `lighting-desk` updated.
+- Scripts tag themselves: `vis-see`, `all-colour`, `aim-test`, `la40-player`, `wheel-walk`.
+- Why (ledger N1002): on 10-17 one agent "released its holds" and cleared the owner's live laser settings.
+- Behaviour change: an untagged clear no longer releases a tagged caller's holds. Untagged sessions still share `"owner"` with the desk's faders — a session must tag.
+- Tests: `serverXR/src/lighting/tests/test-holds.js` (new, in `lighting.test.js`), four checks in `tests/test-http.js`. Not tested: the UI confirm flow in a browser; a real rig.
+
+## 2026-10-21 — jsx-a11y 17 → 0 and the four rules are errors; a bundle-size baseline for dev
+
+- Pro sweep agent #29, browser-free part (cloud session). `npx eslint src`: 17 jsx-a11y warnings before, 0 after; the four
+  relaxed rules (`label-has-associated-control`, `media-has-caption`, `click-events-have-key-events`,
+  `no-static-element-interactions`) are `error` in `eslint.config.js`, so CI blocks a new one.
+- Studio scene editor: 12 labelled fields were read by their `aria-label`, not the words beside them ("fade s" read as
+  "Cue fade", "pan°" as "pan"). Now `label htmlFor` + `Field id`; the visible words are the name.
+- Nodes: window title bar `role="toolbar"`; drop section named "Canvas"; port dots `aria-hidden` (the row label names the
+  port); the webcam test's video `muted`.
+- Tests: 6 new cases (`src/a11y.lint.test.js` ×2, SceneEditor, DesktopWindow, RawEditor, RawGraphSurface), all 6 red
+  against the unfixed source and green after. `scripts/audit/bundle-sizes.test.mjs` (3) for the new script.
+- `scripts/audit/bundle-sizes.mjs`: raw + gzip per chunk from `npx vite build --manifest`, entry and lazy route chunks
+  named, first load computed. Dev today: first load 20 files, 1117.5 KB raw / 330.9 KB gzip; 298 files, 2308.0 KB gzip in all.
+  Audit: `docs/ai/audits/2026-10-21-a11y-perf.md`.
+- OPEN: `vendor` (231.9 KB gzip, 69 % of first-load raw bytes) is a static import of the entry yet kept out of modulepreload,
+  so it is fetched late, not deferred; ports and file-drop have no keyboard path; arrow keys on a title-bar button move the
+  window. OWED: axe-core + device matrix under Playwright, first-load timings, a screen reader on a real device — none seen here.
+
+## 2026-10-20 — Laser File and Laser Text: ILDA 0/1/4/5, SVG paths and Hershey text as laser paths (laser Phase 9)
+
+- Phase 9 of the raw laser workflow design (§5, ledger N645.1): two new nodes, registered as one block after Laser
+  Merge in `nodeRegistry.js`, `nodes/index.js` and `allNodesExample.js`. Both are pure functions that return frame v2
+  within FRAME_MAX_POINTS (2000 vertices; over it, every path keeps its ends and an even share, and Status counts the cut).
+- **Laser File** (`laser.file`): `src` is an assetId (the Model/Video/Sound convention). The new `LaserFileFeed.jsx`
+  fetches the asset and puts its bytes on the live side channel (`<node>:bytes`); `laserFile.js` tells ILDA from SVG
+  by the bytes. `ildaFile.js` reads and writes ILDA formats 0, 1, 4, 5 and the format-2 palette; `svgPath.js` parses
+  SVG 2 path data (M L H V C S Q T A Z, absolute and relative, run-together numbers and flags) and flattens curves
+  (control points within the tolerance of the chord) and arcs (SVG 2 Appendix B.2.4–B.2.5; sagitta ≤ tolerance).
+  Refusals are named (not-ilda, truncated-header, truncated-records, unknown-format, no-frames, not-laser-file,
+  no-paths, the SVG grammar's own). The inspector offers every asset for its File (no media kind names .ild and .svg).
+- **Laser Text** (`laser.text`): Hershey Roman Simplex, ASCII 32–126 (95 glyphs), generated by
+  `scripts/laser/hershey-to-module.mjs` from npm `hershey` 2.1.7's `rowmans.jhf` (sha256 recorded), with the
+  Usenet notice's acknowledgements (Hershey at NBS; James Hurt, Cognition) in the file, the Wiki and the provenance
+  page `docs/ai/research/laser-phase9-provenance-2026-10-20.md`. Too-big text is made smaller, never clipped.
+- **UNVERIFIED**: ilda.com was refused by this session's network policy (403), so the ILDA layout and the 64-colour
+  default palette are second-hand (`@laser-dac/ilda-reader` 0.3.3). **Indexed colour is UNVERIFIED** against
+  rev011; palette entry 63 (0, 34, 34) looks wrong and was kept as given. Nothing was seen on the cubes or in the
+  agent-screen browser; the fake-cube rehearsal was not run (it draws only its own built-in shapes).
+- **Owed**: `.ild` uploads are refused by serverXR's allowlist (`serverXR/src/index.js` ALLOWED_EXTENSIONS), so an
+  ILDA file cannot reach a project yet — a backend change, not made here. SVG `transform`s and non-path elements
+  are counted, not drawn. Re-check `ildaFile.js` against the rev011 PDF.
+- The node anatomy sheet learned of the feed: `EXTRA_PLACES['laser.file']` (its sentence names LaserFileFeed) with
+  `liveInput: 'bytes'`, and `scripts/nodeAnatomy.test.js` now probes a live INPUT (an output must move when the feed
+  publishes) instead of the output-keyed probe, which would have called the node not live. Seen red with a wrong key.
+- Tests: 90 new (ildaFile 22, svgPath 37, laserFile 19, hersheyText 12) + 1 inspector guard + the all-nodes proof
+  fixture + the anatomy live-input probe; with the implementation stashed the 4 new files fail to load and the
+  inspector guard fails. Full suite (`npx vitest run`, serverXR deps installed): 11861 passed, 4 failed — the 4
+  `scripts/di/oneAddressPrinted.test.js` cases, which fail identically with this change stashed (the cloud
+  container's `diiii.localhost` does not answer). `npm run build` passes.
+
+## 2026-10-21 — Laser File review fixes: blank what leaves the field, .ild uploads, SVG read once, cap filled
+
+- An independent review of PR #1071 found 6 points. **Fixed:** (1) Size/Height clamped out-of-field points onto the
+  edge — now `clipField.js` blanks them (a 400-point circle at Size 10 had 340 corner vertices, now 0; known-fixes
+  entry added); (2) `.ild` uploads were refused — `serverXR/src/uploadPolicy.js` now holds the upload allowlist
+  (moved out of `index.js` unchanged) with `.ild` added; (4) the runtime's cache key carried the frame index for an
+  SVG, so Speed > 0 flattened it again each step — the key leaves the index out unless the bytes are ILDA;
+  (5) `capPaths` rounded down (1999 of 2000) — remainders now go by largest remainder, the sum is the cap exactly.
+- (3) **Still owed:** no ILDA file from outside the repo is tested. Two fixtures typed by hand in hex (format 5;
+  format 2 palette + format 0) now hold `readIlda` to the documented byte layout independently of `writeIlda`,
+  but the layout itself is still second-hand and DEFAULT_PALETTE still unverified. (6) needed nothing.
+- Tests: 15 new (clipField 5, laserFile 5, ildaFile 2 hand fixtures, uploadPolicy 3 — of which 6 fail with the
+  fixes reverted). Not seen in a browser or on the cubes; serverXR upload not exercised over HTTP.
+
+## 2026-10-21 — the shared MUI theme is the house: square, dark, on the type ladder
+
+- `src/styles/muiTheme.js`: `diFontTheme` became `diTheme` (all six consumers renamed: AuthGate, LandingPage, ReservedAddressCard, ChatHomeSurface, StudioChatSurface, PrivateChatSurface). It sets `shape.borderRadius` 0, body2 0.9rem, caption and button 0.76rem, dark mode with primary #4df9ff, error #f25f5c, success #4df9c0, warning #ffb347 (hex: `emphasize()` throws on `var()`), and three overrides: `MuiPaper` backgroundImage none, `MuiSnackbarContent` rgb(50,50,50) with #fff, `MuiIconButton` radius 0. Owner, 2026-10-21: 0 px for every control; status dots stay round. Design audit D16, D17, D21.
+- Chat: the avatar's `'50%'` and ReplyQuote's `'2px'` → 0; the `+` is an IconButton and is squared by the theme. The numeric radii (PrivateChatSurface :152 :233, StudioChatSurface :391 :509 :579 :681 :716, ChatHomeSurface :314, MessageActions :69) all sit under the ThemeProvider and now compute 0. StudioChatSurface.jsx:429, named in the brief as the `+` button, is the 8 px connection dot: a status dot, left round, like ChatHomeSurface's unread dot.
+- AuthGate: ink #07111b → var(--di-black); the unreachable-server whites → --di-text / --di-text-muted (the Retry border 0.24 → --di-text-muted, 0.5 — a slightly stronger outline).
+- Measured on a local stack, 1440×900, every element with a non-zero radius: /login 8px×1 + 4px×3 → none; /no-such-space-here 8px×1 + 4px×5 → none; /make 8px×1 + 4px×1 → none. Landing CTAs (Step inside, The Spaces, Open Space, WCC Exhibition): 125×51 / 132×51 / 133×51 / 157×51, 14.4 px, same colours, before and after. The room's notice stays rgb(50,50,50).
+- Tests: 7 new assertions fail against dev's theme (radius 50%→0, 8px, 4px, 0.875rem vs 0.9rem, light vs dark); the notice test fails with dark mode and no Snackbar override (rgb(250,250,250)). Affected suites: 37 files, 600 tests pass.
+- Not done: the Studio theme (brand-studio-frame), the chat's name "iiii" (owner question), PasswordSignIn.jsx / authReturnNotice.css (open PR #1072 — its `borderRadius: 1` computes 0 under this theme anyway). Not checked on a real phone, only Chromium at 390×844; not on the dev tier. Wiki untouched: it describes no corner or colour of these surfaces.
+
+## 2026-10-21 — OSC In, OSC Out and DMX In: a Nodes graph talks to the other show machines
+
+- **OSC 1.0, written from the spec** (`serverXR/src/osc/oscProtocol.js`, zero dependencies, like
+  `lasercubeProtocol.js`): OSC-string/blob padding, i f s b plus the nonstandard h d T F N I a
+  sender may use, bundles (nested, depth-capped), address patterns `? * [a-z] [!a] {a,b}` (a
+  pattern over 256 characters or with more than 4 `{}` groups matches nothing). An unknown type
+  tag or a short packet throws; nothing is guessed. 31 tests, two of them the spec's own byte
+  examples (`/oscillator/4/frequency 440.0`, `/foo 1000 -1 "hello" 1.234 5.678`).
+- **The bridge** (`serverXR/src/osc/oscBridge.js`, `routes/oscRoutes.js`, mounted at `/osc` beside
+  `/laser`, built on first use, 404 hosted): `POST /osc/api/in {port, pattern, since}` opens a UDP
+  listener (127.0.0.1, every interface only with `DI_ALLOW_LAN_DEVICES=1`), keeps the last 64
+  messages numbered, closes after 60 s unasked; `POST /osc/api/out` sends one message to an IPv4
+  address on this machine or a private network (public and x.x.x.255 refused, with the reason).
+  Every POST passes `requireOwnPage`. Listener receive buffer asked at 4 MB. Catalogue entries in
+  `catalogue/entries/osc.js` (agent: false); the dev proxy has `^/osc(/|$)`.
+- **DMX In reads the desk's input**: `inputLevels()` in `lighting/dmxin.js` and
+  `GET /light/api/input/levels?universe=N` on the desk (read-only, never switches input on):
+  off / not-listened / waiting / live / held / lost, and the 512 levels when there are any. Not in
+  `api-contract.json` because the desk's own UI does not call it (the lint checks UI calls).
+- **Nodes**: `device.osc.in` and `device.osc.out` lose `authoringOnly` and leave
+  `UNIMPLEMENTED_NODE_TYPES` (`device.ptz.osc` stays, no video path); `device.dmx.in` is new, next
+  to DMX Out (family bring-in). All three are panel-2d windows (`OscInPanelWindow`,
+  `OscOutPanelWindow`, `DmxInPanelWindow`, styled with DMX Out's existing classes — no CSS change)
+  with colocated runtimes reading `liveOutputs`. OSC In: Address, Value (first argument), Signal
+  (rising count; what was waiting at open is shown, not counted), Status. OSC Out: sends on a
+  Value change (20 ms throttle, latest wins), Trigger re-sends, a bare Trigger sends the bare
+  address; numbers float32 or int32. DMX In: Universe 1 = desk U1, Value 0..1, holds the last value
+  on loss. Polls are 50 ms.
+- **Measured** (`node scripts/osc/osc-loopback-rehearsal.mjs`, the fake-cube pattern, this
+  container): 3 runs × 1000 messages each way, 1 ms apart — 1000/1000 heard in order, 1000/1000
+  sent arrived byte-identical; send→readable p50 1.2–1.3 ms, p99 ≤ 1.85 ms. A 5000-message burst
+  with no gap: 2976–5000 of 5000 heard over 5 runs (the OS receive buffer); 250 back-to-back: 0 lost.
+  Real Chromium against a booted serverXR: the page opened a listener, heard `/fader/1 0.42`, sent
+  `/go "cue 3"` that a plain UDP receiver decoded, and read the desk's levels (`off`).
+- **Not tested**: no real TouchDesigner, Resolume, QLab, VCV Cardinal or lighting console; no
+  second machine (`--lan`); the three windows were not looked at in a browser on desktop or phone
+  (only rendered in jsdom tests). A space whose slug is `osc` is shadowed on a local install, the
+  same as `laser` and `light`.
+
+## 2026-10-21 — Beat Grid: music to wires (beats, bars and bands) from a baked analysis
+
+- Builds on PR #1073 (Beat as a clock, Oscillator v2); this branch starts from it.
+- Bake method written first: `docs/ai/decisions/2026-10-21-beat-bake-method.md` — format v1 (beats, bands at a rate, beatsPerBar, downbeat, strong) and Ellis 2007 onset strength + tempo + DP beat placement. Marked UNVALIDATED: not implemented, not measured against hand-tapped beats on 3 tracks.
+- New node `signal.beatgrid` **Beat Grid** (numbers family, beside Beat), reader only: Analysis (JSON text, pasted or wired), Time (seconds; unwired = document clock). Outputs Beat, Phase, Age, Bar, Count, Pulse, Strong, Low/Mid/High, BPM, Clock (an Oscillator on it follows the music's local tempo), Status. Pure function of (analysis, seconds), so it seeks.
+- Tests: 12 new (6 for the pure reader, 6 for the node incl. a wired Time, a Text-wired analysis and an Oscillator riding the grid's Phase); with the runtime unregistered 6 of the node tests fail. Affected suites (nodes, graph, registry, palette, label and copy vocabulary, wiki, anatomy): 31 files, 495 tests passed.
+- Not done / owed: the baker itself and its measurement; a converter from the two seekable pieces' own arrays (their field names were not readable from a cloud session); the "top 15 % gaps" strong-beat rule (only the every-4th default is here); Sound has no position output, so Time follows the document clock unless wired; no browser check (desktop or phone) — the node has no window, but the inspector's Analysis field holding a long JSON string was not looked at.
+
+## 2026-10-15 — Studio: deselect after a lock, and the stale-state sweep (N581)
+
+- The reported bug ("select a model, finish, and you cannot deselect it") reproduced in a real browser as a pair of stale states:
+  the outliner padlock locked the object but left it selected (L and the Inspector's Lock drop it), and X/Y/Z on that selection
+  armed `transformOp` for an operator the viewport never mounts — nothing cancelled it, so Escape, A, Alt+A, Delete and the gizmo
+  were dead for the rest of the page. Only a click on empty floor still cleared the selection. Fixed at all three places: the
+  editor drops a locked object from the selection whichever control locked it and arms a transform only when something can move;
+  the shell asks the same before X/Y/Z; the viewport cancels an op it will not mount an operator for.
+- Swept the rest of the class in the browser (13 sequences: G/X finish by click, Enter and Escape; the gizmo drag; Edit ↔ Navigate;
+  the Select tool; a B box; the outliner; an orbit; walk mode; the phone's tap) — all deselect. Three more stale states found and
+  fixed with a red-then-green test each: a right-drag pan deselected (R3F counts `contextmenu` as a miss, and Linux fires it on the
+  press); B then a click left the box armed for the next drag; Enter/Escape in an Inspector number field kept the focus, so no
+  shortcut worked after typing a value.
+- Not fixed, named in the PR: the modal transform's finishing click is swallowed before R3F sees its pointerdown, so R3F's click
+  distance for that one click is measured from the previous press (harmless unless the finishing click lands within 2 px of it);
+  a right-click without a drag on empty floor deselects on Windows/macOS (contextmenu fires on release there), which reads as a click.
+- Wiki `studio-basics` updated (locked objects leave the selection; how to deselect; B ends on a click; Enter/Escape leave a field).
+- Still owed: the owner's exact "finish" step is a guess (the padlock and X path matches every symptom, but the report named no
+  control); a model-covering-the-viewport case has no empty floor to click — Escape and Alt+A are the way, and both work now.
+
+## 2026-10-20 — the walk hand's late fetches no longer set state after it is gone (CI "window is not defined")
+
+- Cause of the node-22-compat red with every test green (run 39427738675): `InventoryPanel`'s unguarded `probeLightingDesk().then(setDeskHere)`, started by the E key in `StudioWalkBuild.test.jsx`'s last test. Measured with a fetch spy: 1 `/light/api/summary` call, 0 piece GLB calls, so hypotheses (a)/(b) (`walkBuilder` awaiting `ensureAsset`) did not run in that file. (c) `useHotbar`/`useEquipment` have no async code; the walk's rAF writes the camera and sets no state. (d) the afterEach `requestWalk` only dispatches an event.
+- Fixed both paths: a `live` guard in `Inventory.jsx`, and `alive`-gated hand setters in `StudioWalkBuild.jsx`. `apply` is still called after unmount, because the Studio's writer outlives the hand and the asset a placed piece names must land.
+- 3 new tests: 2 red on dev with the CI's own message, green after; each goes red again when its half of the fix is reverted. 20/20 single-file runs on Node 22.22.0, 0 errors. A single-file loop cannot prove a fix for a flake that hits about 1 in 25 full-suite runs. Only further CI runs can.
+- Not checked: CI itself, and a real browser. The fix changes no screen: the inventory's desk link still appears when a desk answers.
+
+## 2026-10-27 — GET /ai/context answers at the caller's level; a higher level asked for is a 403
+
+- `serverXR/src/aiContext.js`: the level comes from `req.authState` only. No key, a guest or auth switched off = public; a di.bo act token maps its tier (root = owner, admin = core, member = the account's group: team/crew → crew, partner → partner, else registered); an API key, terminal login or session = core when the account is an unrestricted admin, else by group; the person at a `di up` machine = owner. A stored group of core/owner never lifts a member tier (two keys). `?level=` above the caller's → 403 `level_refused`; unknown → 400; no bundle → 404.
+- Public bundle in the repo (`docs/ai/public/context.md`); every other level only in the data folder (`<data>/ai-context/<level>/CONTEXT.md`, `AI_CONTEXT_DIR`), with an optional `STAMP.json` named in `X-Di-Context-Built`. nginx (`location = /ai/context`), vite's dev proxy and the server image follow.
+- Slice 9 of the one-context audit. Not done: the `users.access_group` column (groups-design S2) does not exist, so member means registered for now; partner from open productions is not derived; nothing writes the non-public bundles yet (the context build in di-atlas); the planted-secret refusal belongs to that build, not here.
+
+## 2026-10-27 — /llms.txt and /ai/*.md served by serverXR from docs/ai/public/; no app shell under /ai/
+
+- serverXR answers `/llms.txt`, `/llms-full.txt` (404 in text) and `/ai/*.md` from the public bundle `docs/ai/public/` (`serverXR/src/aiPublic.js`), mounted on the API router (nginx sends the paths there) and at the root on a local install. Anything under `/ai/` the bundle lacks is a 404, never the app's HTML. `public/llms.txt` moved into the bundle; it gained links to `/ai/about.md` and `/ai/words.md`, and its API lines became links so the file parses per llmstxt.org (`serverXR/src/llmsTxt.js`, refused at serve time if it does not).
+- nginx, vite's dev proxy and the server image follow; `ai` reserved as a space name — NOT checked against the tiers first (this session could not reach them).
+- Slice 8 of the one-context audit (di-bo `docs/briefs/one-context-audit.md`). Not done: a local pack still carries no bundle (addresses are the hosted site's, same decision as before); no `Link: rel="describedby"` on app pages; the bundle is hand-written until the context build exists.
+
+## 2026-10-27 — /ai/setup: how a person connects any assistant to di.iiii at their level
+
+- New page `/ai/setup` (`src/pages/AiSetupPage.jsx`, the /for-apps shell) and the same words as markdown in `docs/ai/public/setup.md`, which serverXR serves at `/ai/setup.md` once #1147 is in. Four steps: any assistant with no key (the addresses), your level with a key (`di login`, `curl -H "Authorization: Bearer …" …/ai/context`), an assistant on your own machine (`claude mcp add di -- di mcp --base …`, the five tools), the door over HTTP. `AiSetupPage.test.jsx` fails when a command or address is on one copy and not the other.
+- `ai` reserved as an app word (client list and `shared/reservedSegments.cjs`) — NOT checked against the tiers first; nginx keeps `/ai/setup` with the app (`location = /ai/setup`). Wiki: "Connect your assistant". `legal.css` gained a `pre` block for commands.
+- Slice 12 of the one-context audit. `tools/lint-words.sh` does not exist in this repo or anywhere this session could reach; the guard run instead is `src/copyVocabulary.test.js`, which now lists the page and the markdown. The page describes #1147, #1148 and #1149 as working: merge it after them. Not done: a link to the page from llms.txt (it moves in #1147); the owner's look at the page.
+
+## 2026-10-21 — the installers, di doctor and the account mails say one way out, in fewer words
+
+- `install.ps1`: the no-node screen offered Docker Desktop ("Pick whichever sounds easier", "the big green LTS button"); it now says what `install.sh` says: Install Node.js 22.15 or newer from https://nodejs.org (the LTS button), then run this line again. Nothing was installed. Its header now says why the file stays ASCII (Windows PowerShell 5.1 reads a BOM-less script in the legacy code page; get.ps1 is served without a charset). nginx.conf untouched (PRs #1075, #1090, #1093 edit it).
+- `scripts/di/ui.mjs` `noRuntime` (printed by `di doctor` when no runtime is found): the same words, `di up` for "this line"; the docker lines and "full report: di doctor" (printed inside di doctor) are gone.
+- "room" for a space, old → new: `every tool, in one room` → `every tool, on one page`; `the room and every project in it` → `the space and every project in it`; `files placed straight in the room itself` → `in the space itself`; `their own room and the open space` → `their own space and the open space`; `visitors get their own room, not yours` → `their own space, not yours` (di help and `src/kit/kitCatalogue.js`, kept in step by `kitCatalogue.test.js`). Wiki `guests-in-the-room` summary and body, same word (updated 2026-10-21). "phones in the room" stays: a real room.
+- The three mails (verify, reset, sign-in link) end "Not you? Ignore this. Nothing has changed." (was "If you did not ask for this, nothing has happened and you can ignore this message."), one place: `sendToken`.
+- Tests: 9 new cases failed on dev's code, pass here; 11 files / 124 tests pass (installLines, spaceWords, installPs1, followFiles, passwordAuthRoutes, kitCatalogue, copyVocabulary, ui.epipe, cliRouting, wiki).
+- Not run: Windows PowerShell 5.1 (none here) and pwsh (not installed), so install.ps1 was not parsed or executed; the full suite, lint, build.
+
+## 2026-10-21 — the landing follows brand spec v2's decided rows (label tracking, motion, corners, the wordmark's dot)
+
+- M16: the 8 caps labels in `src/landing/landing.css` tracked at 5 different literals (0.2em ×2, 0.12em ×2, 0.14em ×2, 0.16em, 0.06em); all 8 now read `var(--di-label-tracking)` (0.16em). Measured at 12.16px: the eyebrows go 2.43px → 1.95px, the footer note 0.73px → 1.95px. The studio's name inside two of those labels was printed "THEDI.STUDIO"; it is spelled thedi.studio now (`.lp-enter-note a, .lp-footer-note a { text-transform: none }`).
+- M19: shadows that paint: 0 before, 0 after (5 `box-shadow: none` stay, they cancel MUI's own button shadow). Transitions: 11; the 9 short ones name their property and run on `--di-motion-fast`/`--di-motion-base` (0.1s became 0.12s); the two long ones (hero copy fading 0.5s, the veil lifting 0.45s) stay as authored motion, each with its reason on the line before. 1.5px: 1 → 0 (Chromium already drew it at 1px at DPR 2 and 3).
+- M01/M03: round corners on the landing: `landing.css` 0, `localHome.css` 0, the standing page `spaces/main/pages/landing/index.html` 1 rule (4 step-number circles) → 0, written `border-radius:0` (no copy of the platform token in that page). Square share: `landing.css` 5/5 before and after; the standing page 6/7 → 7/7.
+- M11: that page's wordmark (nav and h1) is `di<span class="dot">.</span>iiii`, one `.dot` rule makes it `#4df9ff`, the platform cyan written out (the page reads no platform stylesheet; its own cyan (#4FD6FF), not the platform's). The two `i` rules are gone. Left as is, being that page's own design: its blue ground `--room` #1B1BCB, `--room-deep` #0B0B6E, `--night` #05052A, and `--cyan` #4FD6FF on its buttons and doors.
+- Header ground: `.lp-nav` was `rgba(0, 0, 0, 0.88)`, a literal; it is `var(--di-scrim-strong)` (rgba(4, 6, 14, 0.9)). Sampled in the nav band: (0, 0, 0) → (4, 5, 13).
+- Not touched: the name's hover (`.lp-nav-logo:hover`; Q1 is decided, only the dot is cyan) — the hover pictures differ by 0.00%; the tagline (Q2); the recording light; `lp-dot`; `src/wccSite`; no shared header (M40).
+- Guard: `src/landing/landingBrand.test.js`, 10 cases (the Q1 hover and eyebrow/heading pins are gone: both decided elsewhere). `npx vitest run src/landing src/styles src/copyVocabulary.test.js scripts/retiredStudioNames.test.js`: 28 files, 511 tests, green.
+- Pictures: `docs/ai/handover/brand-landing/{before,after}/` (top, "Getting started" section, footer, name on hover, the standing page), laptop 1440×900 DPR 2 and phone 390×844 DPR 3, light and dark; `shoot.mjs` remakes them. The landing has no light scheme: light and dark differ by 0.00–0.08% (the moving WebGL ground).
+- For the owner's look: thedi.studio in lower case keeps the 0.16em label tracking, so it reads spaced out (`t h e d i . s t u d i o`). Not decided here. The Wiki was not updated: nothing in it describes these details.
+
+## 2026-10-20 — the network rooms sign `di.i`; a retired studio name now fails the build
+
+- The owner's search (`git grep -n -I -E 'studio_network|di\.ii XR|di\.i studio|di\.i ստուդիա'`) found 11 lines in 6 files on dev. Live: 3 rows of `spaces/network/people.json` (`"org": "di.iiii XR studio_network"`) and the 3 rooms generated from them (sample-user-b, the owner-the owner, sample-user-c). Each `org` now reads `di.i`; `node spaces/network/build.mjs` rewrote exactly those 3 of 65 rooms.
+- Left as written, being dated history: 5 lines of `PROGRESS.md` (under the 2026-09-24, 2026-09-02, 2026-08-07, 2026-06-22 and 2026-04-24 headings) and `docs/deck/README.md:16`, which records the deck's old tracked file name and the date it was renamed.
+- Guard: `scripts/retiredStudioNames.test.js` (2 cases). On dev's data it fails with the 3 roster rows and 3 room lines; with the fix both pass. `spaces/network/network-pages.test.js` 17/17.
+- Not done: no words check (vale or similar) exists in the repo, so none was run. The three rooms are live pages: they need a republish of the `network` space after merge; nothing was published from here. Not looked at in a browser — the change is one text field in a ledger row.
+- Not in scope, noted: `spaces/n000/scene.json` and `spaces/platform-recordar/scene.json` carry a template page titled "XR Studio / Deploy View" — not one of the retired forms, not the studio's name.
+
+## 2026-10-21 — tool surfaces: square corners and house type (brand-tool-surfaces)
+
+- Every `border-radius` of 50%, 999px or `var(--di-radius-pill)` in the tool-surface stylesheets is `var(--di-radius)` now: preferences; workspace, panels, inspector; controls, menu, base.css (the scrollbar thumb, 5px → the house corner); raw and the mobile shell; jam; scan, make, perform, the live-project chrome and space contents; the loading screen and the WebGL guard. Round sites in these files: 43 → 2.
+- The 2 left are the scan surface's recording light (`.scan-record`, `.scan-record-mark`), kept round and marked Q4 in the stylesheet: an open owner question. (Superseded the same day by the addendum below: the shutter is square, the status dots are round.)
+- The two styled sliders (floating panels, gizmo controls) have a 10×20 rectangle thumb in `--di-text` on a 24px-tall input: WCAG 2.2 SC 2.5.8 hit box; thumb contrast 13.4:1 against the track's brightest end and 19.8:1 against the panel ground (SC 1.4.11 asks 3:1), computed in the test. No switch knob exists in these files.
+- preferences.css: 19 box-shadows → 12; the three 6px glows on the architecture dots are gone; every one left has a comment on the line before (resets, inset 1–2px lines that take no layout, the scene map's selection ring). Its one 1.5 stroke → 1. No 1.5px line is left in the scanned files (5 in liveProjectScene, 1 in raw.css → 1px). font-weight 800 → 700 in mobile-shell.css and raw.css.
+- Raw's wordmark: `di<span className="dot">.</span>iiii`, styled by `.raw-surface-wordmark .dot`.
+- Guard: `src/styles/squareCorners.test.js` (16 tests; 15 fail on dev's CSS). `squareControls.test.js` now expects the jam surface to have one round mark, its presence dot (after the addendum).
+- Not done, said plainly: `--di-radius-pill` stays, because src/studio still reads it 5 times (studio has its own job). makeSurface.css keeps 19 hand-set radii (2–26px): the brief's rows name only circles and pills. Native range inputs in raw and perform (no styled thumb) are still drawn by the browser. The surfaces have one colour scheme, so the light and dark pictures are the same page.
+- One branch and one PR for all seven surfaces (one commit each), not seven PRs: this session could push one branch.
+
+## 2026-10-21 — addendum: the owner's rule for round marks, the live-project chrome, raw focus
+
+- The owner's rule (relayed the same day): every control is square, the scan shutter (`.scan-record`) and the walk joystick included. Status dots stay round, and so do drawings that are not controls. Round again, each with a "not a control" comment that the test requires: `.perform-beat`, `.jam-count-dot`, `.scan-record-mark`, `.status-dot`, `.preferences-architecture-node-dot`, `.collaboration-cursor-dot`, `.workspace-status-chip::before`, `.scan-ring`, `.live-scene-loading-ring`, `.loading-screen-spinner`. The Q4 wording is gone.
+- liveProjectScene.css: no `--di-danger` is left (16 lines → cyan and white, like the sound switch). That is the 10 lines the addendum named, plus the pressed altitude button and the first-visit hint's joystick and keys, so the hint shows the colour the control actually has. Its transitions are all `--di-motion-fast`/`--di-motion-base` (0.12/0.15s); before they were 220ms, 0.3s and 0.55s.
+- raw.css: `.raw-selection-scaffold:focus-visible` has a 2px solid cyan outline, offset 2px; before it was 1px cyan-border inset, about 2.2:1. The wordmark rests at `--di-text-muted` (0.5) instead of white at .28 (2.3:1), and hovers to `--di-text`, since .55 would no longer read as a change.
+- PreferencesPage.jsx: the header toggle draws an SVG chevron instead of ▸/▾. Found, not changed: the nav's eight glyphs (▸ ✉ ◈ ⌁ ◆ ◇ ▥ ⌗) have the same font gap.
+- Open PRs that will collide: #1068 (raw wordmark block), #1077 (adds a `border-radius: 50%` to raw.css, which this guard will refuse unless it joins the allowlist with a "not a control" comment), #1070 (perform.css), and about 10 that touch RawEditor.jsx.
+
+## 2026-10-21 — the wiki's spacing and type sizes use the token scales (audit D03, D27)
+
+- Built on PR #1072's branch (`cloud/pro-sweep-site-wiki-admin-2026-10-21`), which was open and not merged. It edits the same `wiki.css` and `wikiStyles.test.js`.
+- `src/wiki/wiki.css`: 28 of 33 spacing declarations had a literal and 0 used `--di-space-*`. Now there are 0 literals and 28 use tokens. Every move is ≤ 2 px except the bottom padding (64 → 48) and the footer margin (56 → 48). Those two use `--di-space-8`, not `--di-space-section-break`: 48 px is nearer, and section-break is documented as studio-hub's one value. Font sizes: 9 of 10 now use `--di-text-*`. The title's `clamp()` is unchanged (owner question) and is named as an exception.
+- The three eyebrows are now `var(--di-mono)` at `var(--di-label-tracking)`; their colours are unchanged. Sidebar links lost `opacity: .82`; their hover stays cyan.
+- Guard: `src/styles/spine.test.js` no longer exempts `wiki/wiki.css` from the rhythm checks, and `wikiStyles.test.js` checks the eyebrows and links. Against the old CSS, 6 tests fail; with this change all 392 pass across `src/styles` and `src/wiki`.
+- Before and after pictures are in `docs/ai/handover/brand-wiki/`. The wiki has no light theme: in the light/dark pairs only the live scene differs.
+- Not done: the blur scrim, the title size and case, and the eyebrow and heading colours. These are owner questions.
+
+## 2026-10-21 — Dependabot alerts: dev was already patched, and a lockfile guard now keeps it that way
+
+- The 11 open Dependabot alerts (undici, source-map-js, js-yaml, browserslist, postcss, brace-expansion, baseline-browser-mapping) are on `main`'s lockfile. Dependabot scans the default branch, `main`; `dev` had already raised every one in #1020. `npm audit`: `main` root 10 (2 moderate, 8 high), serverXR 1 high (@modelcontextprotocol/server); `dev` root 0, serverXR 0. No lockfile or `overrides` change was made.
+- CI cannot catch these: `ci.yml` runs `npm audit --production`, and all 7 are root dev dependencies. New guard `scripts/lockfileFloors.test.js`: 10 floors (the 7 alerts plus nanoid, vite and @modelcontextprotocol/server, which `main`'s audit also names), both lockfiles, nested copies included. It fails on `main`'s lockfile with all 10 named.
+- Still undone: the alerts close only when `dev` is promoted to `main` (the owner's call). Root `overrides.postcss` stays `^8.5.10`; it resolves to 8.5.29.
+
+## 2026-10-21 — epic-build refuses its destructive default mode on a built project (N767 guard)
+
+- `scripts/rigbuild/epic-build.mjs`: `NARROW_MODES` (9 modes) is the one list `main()` dispatches on. With none given, `defaultModeRefusal(doc, rig)` runs right after the read, before the first write (the version-list title write used to run first): a project holding rig units gets exit 1 naming the units it would delete and create, how many carry `beam.laser.frames`, and the narrow modes. A first build (no rig unit) runs as before; `--looks-only` is never refused.
+- `--rebuild-all` lets the default mode through on purpose; with `--apply` it also needs `--out <dir>`, and `epic-build-<project>-before.json` is written there before the first op. The read-back after writing is unchanged.
+- `--lasers-only` is now a dry run unless `--apply` (it posted ops without it).
+- Tests: `scripts/rigbuild/epic-build.test.js` 18 → 25; the 7 new ones are red on dev 55a5d963 (dev POSTs on a default `--apply` and on `--lasers-only` without `--apply`). CLI tests run the tool against a stub serverXR on 127.0.0.1.
+- Docs: `venue-to-show.md` traps and the owed lists (N767 closed), `show-scenes-job.md` item 8, a `known-fixes.md` entry.
+- Not tested: a real scratch stack (di-dev `--api scratch`) with a real built project; the default path past the stage frame with `--rebuild-all --apply --out` against a real document.
+
+## 2026-10-13 — one command for the hand fold of session notes
+
+- Added `scripts/fold-notes-branch.mjs` (`npm run land:branch`): the route of PR #894 in one command. On a clean `dev`, `--new` makes `chore/fold-notes-<today>`; on a `chore/fold-notes-*` branch it folds and commits. It calls the same three `session-land-lib` functions in the same order as `npm run land`, without that CLI's dev-only check or its worktree sweep. Refuses elsewhere, refuses a dirty tree, never pushes. `--dry-run`, `--no-commit`.
+- Tested with a fixture notes dir (`scripts/fold-notes-branch.test.js`, 6 cases) and once by hand in a throwaway git repo (`--new` → branch, fold, commit).
+- UNVERIFIED: a run against the real repo's 23 notes, and the push of a fold branch through the pre-push gate. Nothing user-visible changed, so no browser check applies.
+
+# cloud/follow-409-race-2026-10-13
+
+## 2026-10-13 — a stopped follow no longer carries the edit that ends its parked read (the CI-only 409, ledger N592)
+
+- dev's deploy run 38414913477 at f4a8e89c failed one test of 10362: `followIntegration.test.js` "agrees on the host's
+  value when both sides change the same field at the same moment", 409 where 200 was due on the FOLLOWER's write (line 563).
+  (Its attempt 2 failed a different, unrelated test: `PublicProjectViewer.test.jsx` timed out at 5 s.)
+- First the failure says why: that test's writes now fail with the refusal body and both servers' logs.
+- Cause, read from `follower.js`: `stop()` set a flag and nothing else. The room's read stays parked on the host for up to
+  20 s; the test's host edit ended that park, and the STOPPED follow carried the edit into the follower's install, moving
+  its version between the test's read of it and its write → 409. Timing-dependent, so CI-only. It also defeated the test's
+  own premise (each side to see its own edit first).
+- Fix: `stop()` aborts the parked read and ends the sleep; a read that comes back after stop writes nothing.
+- Regression test: a counting proxy in front of the host proves the follow is parked, stops it, writes on the host, and
+  checks for 2 s that nothing was carried. Without the fix: fails (`op-after-stop` carried, 1/1 runs, ~1 s). With it: see PR.
+- The original 409 was not reproduced locally — the diagnosis is from code plus the regression test, UNVERIFIED on CI
+  until this PR's run.
+
+## 2026-10-13 — follow engine: a lost-op race, a converge that erased an edit, and a save kept only in memory
+
+Cloud run (scheduled). Scope: `serverXR/src/follow/follower.js` and one new test file; no server route,
+no client, no look changed.
+
+**The flake.** `npx vitest run followIntegration` (serverXR), 37 tests, ~290 s a run:
+
+| code | runs | result |
+| --- | --- | --- |
+| origin/dev (before) | 5 | 5 green, 37/37 each — the flake did NOT reproduce here |
+| this branch (after) | 5 in a row | 5 green, 37/37 each |
+
+Cause, by trace only (UNVERIFIED as the flake's cause, since it never failed in these runs): the two
+named failures ("carries an edit made on the host", then "never applies the same op twice" counting 3
+edits instead of 4) are what audit F9 predicts. `GET /api/spaces/:id/ops` reads the ops and THEN the
+version (an async meta read); the test writes on the host straight after the follow starts, and a write
+landing between the two reads answers `ops: []` with `latestVersion` 1. The follower moved an empty
+read's cursor to `latestVersion`, so op 1 was never read by anyone. Fixed in the follower: an empty read
+never moves a cursor (`runStream`'s cursor update).
+
+**New tests** — `serverXR/src/follow/followRaces.test.js`, an in-process fake install with serverXR's
+read order and hooks that land an edit exactly in a gap. Before the fix 0/3 passed (all three red at
+their own assertion, run against an origin/dev worktree); after, 3/3, five runs in a row.
+
+- **C2 lost-op race** (audit F9) — an edit made between the op read and the version read reaches the host.
+- **C1 convergence** (audit F12) — an edit made between the op read and the document read is not erased by
+  the host-wins converge, and both copies end equal. Fix: `converge` is skipped (flags kept) when this
+  copy's document version is not the version its log was read at.
+- **C3 cursors kept in memory** — a failed `onSave` is retried on the next tick; before, the snapshot was
+  marked saved before the write ran, so a quiet room kept its cursors only in this process.
+
+The C1/C2/C3 labels came with the task; no file in the repo defines them. Mapping them to F12/F9/the
+failed-save case is this run's reading — UNVERIFIED against whoever wrote them.
+
+Also green: the rest of `serverXR/src/follow` (12 files, 102 tests); eslint on the folder.
+Not run: `npm run test:server-contracts` and the full suite (no server or client file changed); no real
+two-machine follow.
+
+Next: fix the read order in the ops routes themselves (version before ops, or `latestVersion` = max of
+both) so browsers using `useLiveSync` cannot skip the same op — not done here, it is outside this task.
+
+## 2026-10-21 — follow carries only project ids this server would make (audit F18)
+
+- The ids the other side lists (`streams.js` `projectIdsFrom`, and the rows `followProjects.js` plans from) are now kept only when `normalizeProjectId(id) === id` — the store's own rule, no new regex. Before, a host listing `..` made the follower send `GET /api/ops`, `GET /api/document` and a create with slug `..` (seen through a recording proxy in `followIntegration.test.js`).
+- One list carries at most `MAX_FOLLOWED_PROJECTS` = 5000 ids. Every dropped id is counted per pass in `state.projects.refusedIds` (`bad id`, `over cap`; distinct ids) and the pass logs one line. Nothing throws.
+- Tests: 6 new cases red on dev, green after; all 18 serverXR follow test files pass (224 tests). The existing `followProjects.test.js` used one-letter ids (`a`, `b`), which the rule now refuses; they became `p-a`, `p-b` with the same titles.
+- Not done: `di follows` (scripts/di/follow.mjs, open PR #1054) does not print `refusedIds` yet. The cap is per list, so the union of both sides can reach 10 000 streams. Ids already saved in an old follow's `projectBase` are not re-checked (no host row can act on them now). No real two-machine run.
+
+## 2026-10-21 — follow audit F10, F13, F14 settled by controlled interleavings; F13 is real
+
+- F10 FIXED by ccd00a91: `assets.test.js` guard on a fake clock (1 s period) — a file named only by a converged document is not fetched at 999 ms, fetched at 1000 ms; red on `ccd00a91^`.
+- F13 CONFIRMED, not fixed: `followRaces.test.js` "F13" (asserts the loss exactly) — host restored v3 → v1, three edits to v4, the follower resumes from cursor 3 and never reads v2 and v3. Fix sketch (a log epoch beside each cursor, a protocol change) in the audit; known-fixes OPEN row.
+- F14 FIXED by 0934fe96 for a default follow: state dropped, restart, each side's version moves by exactly 1 (the next real edit), nothing reverted. A `--replay` follow still re-lands old ops (4 in the same run, once); no reverted value was built for it — still owed.
+- F9 and F12 rows corrected to FIXED (544510e, #905) from what C2 and C1 show.
+- The fake install in `followRaces.test.js` gained `retain` (the retained/dedupe window), `stamp` (op clock), `backup()`/`restore()`, and `pair()` a `restart()`.
+- Each new test stable 5 of 5 while the whole serverXR suite ran beside it (2078 passed). Not run: the full root suite, a real two-machine follow.
+
+## 2026-10-20 — `di follow` without `--key` keeps the stored edit key instead of writing null
+
+- Defect seen 2026-10-20 22:19 +04: a re-run of `di follow di-laser --from … --into di-laser --take-mine` with no `--key` wrote `"token": null`, the key minted 10-04 was lost, and the host refused every edit. `followSpace` (`scripts/di/follow.mjs`) now reads a missing key as "not said": same remote keeps the stored key and label and prints "kept the stored edit key"; another remote is refused (`remote-differs`, both remotes named, follows.json untouched); `--key` / `--key -` still replaces.
+- `di follow <space> --take-mine` / `--take-host` alone on a followed space now uses that follow's remote, address pin and key (and is not a merge). Without a direction a bare name is still refused.
+- `di stage join` goes through the same function: joining another remote over a keyed follow of the same space now needs `--key`.
+- Tests: `scripts/di/followKeepsKey.test.js` 7 cases, 7/7 fail without the fix, pass with it; `npx vitest run scripts/di/` 526 pass, 4 fail — the same 4 (`oneAddressPrinted`, `openFile`, port-80 address cases) fail on unchanged dev in the cloud container.
+- Not tested: the real CLI against a real install and dev.diiii.xyz; no browser surface changed.
+- Review, 2026-10-21 on main-desk: the short form's CLI lines used the typed flags, so a refusal said `nothing answers at undefined` and the success line left out the pin; `cmdFollow` now names the stored remote and pin. `followKeepsKey.test.js` has 10 cases: added a host that lets anyone read (the old code writes `"token": null` there, as on the real install) and two runs of the real CLI short form, which also check that no key is printed; its test homes are removed after the run. `npx vitest run scripts/di/ src/wiki`: 553/553 pass.
+
+## 2026-10-21 — footprints: a lamp outside the hall takes its building hit from hall-reach (N525)
+
+- `scripts/rigbuild/footprints.mjs` `castRay`: for an origin outside the hall's open volume (`makeBuilding().inside(from)`), the building hit is
+  `hall-reach.mjs` `hallFirstSurface` on the record's dims.shell (ONE SOURCE, owner rule 2026-10-13): the floor, the ground outside, a shell slab
+  (class roof / wall, the slab's face normal from `rayBox`), or nothing within maxReach (open air). Before: about 0.2 m against anything.
+  The hall solids are still met; same return shape. A record without dims.shell is refused for an outside lamp, with hall-reach's reason.
+- Tests: 6 new in `footprints.test.js` on `scripts/place/rigs/moxir-hall-2026-10-12-v13-skin.hall.json` (hall-reach `HALL_FILE`): ground outside 5 m,
+  far end wall outer face 15.9 m, deck from above 16.5 m, open air, a nearer solid at 8 m, the refusal. Each throw `toBe` hall-reach's. All 6 red on dev's
+  `footprints.mjs`. footprints 26/26, hall-reach 14/14, hall-shell 4/4 green.
+- Inside origins: unchanged code path; the two ground versions (1590 lamp casts, none outside the hall) still pass their surfaceHit comparison.
+- Not done: a ray from outside that enters the hall through an opening (the far gate: (0, 1, -70) aimed +z reads open air). physics_check.py not run
+  (needs a running di and the show project). The default output dir `~/Downloads/moxir-devices` and the 'MOXIR' header in `toMarkdown` are a
+  production name in code defaults: a separate row, not touched.
+
+## 2026-10-21 — di.iiii names itself to another di.iiii, so its follows, file chase and auto-update get the identified allowance (300 reads a minute, not 30)
+
+- Includes #1053 (`di update` health-read retry); this branch starts from it.
+- Why: another install's visitor bouncer counts a program whose User-Agent has no contact in parentheses as anonymous — 30 API reads a minute per address, against 300 for an identified app. serverXR's `httpClient` sent no User-Agent at all, the CLI sent Node's `node`, join sent `di.iiii-join/1`: all anonymous. Seen 10-20 on one install: 204 files not carried, auto-update 429.
+- Change: `serverXR/src/diUserAgent.js` and `scripts/di/userAgent.mjs` build `di.iiii/<release.json version, else dev> (+https://diiii.xyz/for-apps)`. serverXR: `httpClient` sends it on every request that names no User-Agent of its own (follower, file chase, machine links, rig hello, join). CLI: auto-update health read, `di sync`/`di link`, `di follow`'s checks (fetch and address pin), `di login`, and `di move --from` (added in review). Credentials unchanged.
+- Tests: 19 new cases (10 serverXR, 8 CLI, 1 login); 9 of them fail with the source reverted (shown once). Affected suites: 33 files, 402 tests pass (`scripts/di` follow/sync/login/channels/update, `serverXR/src/httpClient*`, `appVisitors`, `serverXR/src/follow`). Lint clean on the changed files.
+- Not tested: a real two-machine follow over the internet; the edge in front of dev.diiii.xyz (it may have its own limit the header does not touch); the full `npm run test` and `test:server-contracts` suites. The header also goes to non-di hosts reached through `httpClient` (OAuth, approval bot) — harmless, but it is a change.
+- Merged dev after #1053 landed (squash). #1053's final head gave the health read its own `userAgent()` sending `di/<installed version>`; kept its hubCommit line and `version` parameter and made `userAgent` = `diUserAgent(v)` when a version is given, else `DI_USER_AGENT` (`scripts/di/userAgent.mjs`), so a hub's guest book has one name (`di.iiii`) for one program. #1053's two User-Agent cases now expect `di.iiii/0.4.16-dev.aaaaaaaa (+https://diiii.xyz/for-apps)` and the name `di.iiii`; both fail with #1053's `di/` definition put back (shown once). known-fixes: dev's #1053 entry first, then this one; #1053's session note taken from dev. After the merge: 10 files, 135 tests pass (diUserAgent, userAgent, login, channels, move, serverXR httpClient*, appVisitors*); `docs:ai:check` passes.
+
+## 2026-10-21 — `di update` rehearses next to the data, skips snapshots, and logs why it failed
+
+- Measured on one install: from 2026-10-21 20:45Z `di update` failed every 15 minutes with EDQUOT (-122). The rehearsal copied 7.4 GB (4.2 GB of it `snapshots/`) into `/tmp`, a quota tmpfs that `TMPDIR` cannot redirect (setcap node binary → AT_SECURE).
+- Rehearsal, download and smoke folders now live in `<di home>/scratch/`; the rehearsal skips the top-level `snapshots/` (checked: serverXR touches `snapshotsDir` only on history requests) and uses copy-on-write clones where available. The scratch is removed in a `finally` on every path.
+- `autoupdate.log`, `lastError` and `di autoupdate status` now carry the failure reason, not the "update failed, still on X" line after it.
+- Tests: 3 new cases fail on dev and pass here (snapshots skipped, scratch under home with TMPDIR canary, reason logged). Not tested: a real reflink filesystem, a real 7 GB root, the `di update` CLI end to end.
+- Undone: folders earlier runs left in `/tmp` stay until someone removes them; 4 `oneAddressPrinted` cases and the `openFile` suite fail on dev here too, unrelated.
+
+## 2026-10-21 — the installer's rehearsal copy never outlives its run
+
+- `di update` rehearses on a copy of the data folder in the system temp directory. It is now removed in a `finally` on every path: run worked, run threw halfway, or the copy itself died halfway. If removal fails, one line names the path.
+- Measured: `scripts/di/updateSafety.test.js` 19 passed (5 new, using a private TMPDIR); with the cleanup removed, 4 of the 5 fail. `eslint scripts/di` clean.
+- Not tested: a real `di update` end to end on a multi-GB data folder. `scripts/di/oneAddressPrinted.test.js` has 4 failures that are identical on plain dev (name resolution in this sandbox), not from this change.
+- Still open: `smokeTest` makes an empty `di-smoke-*` folder on a first install and never removes it.
+
+## 2026-10-21 — three concepts for one Armenian/English switch (design only)
+
+- Owner: "one global button for armenian, we need concepts and sketches". Three self-contained sketches in `docs/design/lang-switch/` (A: corner word, no address change; B: `/hy/` prefix; C: account-button chip + `?lang=`), each on landing header, a space's front page, the Studio and a phone, each answering where / remembers / address / search / no-Armenian-yet / the work. README compares them in one table; pick is **B**, because it is the only one search can index (hreflang en/hy/x-default) and the only one where a sent link keeps its language.
+- `scripts/lang-switch-sketches.test.mjs` (23 cases) holds the sketches to the live tokens in `src/styles/base.css`, square corners, no external loads, all 4 surfaces, all 6 answers, the work fenced with `translate="no"`. It failed 11/23 before B, C and the README existed, and 2/23 when a token and a radius were mutated.
+- Found while designing: the floating account button is only on gated surfaces (public routes skip `AuthGate` for bundle size), so C needs a new light chip there. Inter is latin-only (48,256 B); the platform has no Armenian face outside a work (`src/wccSite/`, which the boundary forbids importing).
+- Not done: nothing built, no strings translated, Armenian copy unchecked by a native speaker, `hy` not checked against the live spaces table. Screenshots in `docs/design/lang-switch/shots/` (Playwright Chromium, 1440×900 and 390×844).
+
+## 2026-10-13 — Laser >= 3 m checks in one shared module (cloud agent)
+
+- Found: the laser audience-distance check in `scripts/rigbuild/versions.test.js` picked lasers by
+  `fixture === 'laser'` only, so the 6 LaserCubes (`fixture: 'lasercube'`) of `known-full` and `known-kit`
+  were never checked there. The build path (`rig-lib.mjs` buildRig, `LASER_FIXTURES`) did already cover them.
+- Moved: `LASER_MIN_HEIGHT_M`, `LASER_FIXTURES`, `checkLaser` out of `scripts/place/rig-lib.mjs` into the new
+  pure module `scripts/place/laser-distance.mjs` (re-exported from rig-lib, so existing importers are unchanged),
+  plus `isLaserGroup` (the build's own test, now used by buildRig), `laserLampsOf` (whole-id match, no
+  prefix clash between groups), `laserLampFailure` / `laserDistanceFailures`.
+- `versions.test.js` now calls the shared check; new `scripts/rigbuild/laserDistance.test.js` asserts that
+  every version x look checks ALL its lasers (count taken straight from the rig file), that the 6 cubes are
+  in `known-full` and `known-kit`, and unit-tests the check itself.
+- Red first, measured: with the old selector in the module, `laserDistance.test.js` was 51 failed / 57 passed
+  (25 looks x 2 cube versions + the prefix unit case); with the module's real selector, 108 passed.
+- Laser/versions set (versions, versions-xflat, laserLantern, knownKit, rig-lib, safety [+ laserDistance]):
+  before 6 files / 637 tests passed; after 7 files / 745 passed. `eslint` clean on the four files.
+- Wide run, `vitest run scripts shared` (this sandbox): origin/dev 4 failed / 2552 passed (174 files); this branch
+  4 failed / 2660 passed (175 files): +108, the new file. The same 4 fail on both, all in `scripts/di/`
+  (`oneAddressPrinted.test.js`, plus `openFile.test.js` failing to load) — not this change; cause not investigated (UNVERIFIED).
+- UNVERIFIED: any real-world laser safety — 3 m is the picture's floor, not an assessment (unchanged).
+  No visual change (no render path touched); not looked at in a browser.
+- Next: owner's call whether this coverage gap earns a `docs/ai/known-fixes.md` row (left out: task scope).
+
+## 2026-10-13 — laser margin over the dance zone (v2.8 matrix): 38 lines, worst 8.11 m, ≥ 3 m everywhere
+
+- Cloud run (scheduled). `scripts/place/laser_margin.py` casts every laser line of `moxir-v2-8-matrix-2026-10-13.json` over
+  `dims.zones.dance` of the v11 hall record: straight-down rays from the line onto the floor, ground massing and rig solids,
+  through `occlusion_lib.Obstacles.cast` (the hall GLB is not in git; under the zone the record holds only the floor and the
+  barrier, so boxes give the same surfaces). Each line is also tilted down by its tube's `half_fan_deg`.
+- Measured: 38/38 lines cross the zone and stay ≥ 3 m. Worst nominal 8.11 m (UP-LA40WF 41/42 over the crowd barrier,
+  margin +5.11 m); worst tilted 7.26 m (comb lines, +4.26 m). No pendant-lamp envelope strike (envelopes only: UNVALIDATED).
+- Source of 3 m: quoted Ariz. Admin. Code R9-7-1441(L) (a US state rule, fetched). IEC TR 60825-3 / HS(G)95 / ILDA clause
+  numbers NOT quoted — UNVERIFIED; the venue's national rule unidentified — UNVERIFIED.
+- `scripts/place/laser-margin.test.js` (3 tests: synthetic room with known answers; the rig vs a plain-JS floor-only
+  minimum). Seen failing with ground massing disabled, then passing.
+- `docs/ai/plans/2026-10-13-laser-margin.md`: the table + a one-page sign-off draft (LSO, operator, venue safety, rigger).
+- Not done: no browser check (no surface changed); full GLB strike check; on-site measurements (on the sign-off sheet).
+
+## 2026-10-21 — 40 W laser chart: the owner's never-use ranges 72-81, 88-89, 146-168 and test pattern 181
+
+- Source: the owner's message of 2026-10-17 05:04Z, dropped by the old di.bo, recovered 2026-10-21: "don't use from 72-81,88,89,146-168, and 181 is the test pattern add in chart to not use this values"; same thread: "this is 0", "and it goes till the 9 so don't photo", "and this is the after 9", "this 166".
+- `scripts/place/fixtures/charts/up-la40wf.json` → `graphics`: three new `neverUse` entries (`owner-72-81`, `owner-88-89`, `owner-146-168`), each with its source; the measured entries (hearts, arrows, numbers) kept and now say they are measured. `neverUseValues` 14 → 43. Overlaps: 74-75, 78-79 inside 72-81; 166-167 inside 146-168; 246-253 alone; the dot range 146-165 is now inside 146-168. `testPattern.value` 24 → 181 (24 kept under `replaces`). New `looks.oneLook` [0, 9]: 0-9 is one look.
+- Datasheet page `docs/moxir/devices/up-la40wf.md` says the same.
+- Readers: `scripts/place/laser_rules.py` (python, 43 values) and `scripts/rigbuild/la40-player.mjs` read the chart; no code change. The desk (`src/rigbuild`, `serverXR/src/lighting`) does not read the list. Desk API refusal not changed (owner decision, still open).
+- Test: `scripts/place/laser-rules-one-source.test.js` 7/7 pass; on dev's chart 3 of 7 fail. `src/rigbuild/uplusProfiles.test.js` passes (23/23 for both files).
+- Limit: the 0-9 rule contradicts the manual's "one graphic per two values" and the player's comment that 1, 2, 5, 8 are different lines; the player's defaults (1,5,8,10,48,2,27) are not changed and not re-walked. Nothing checked on a real unit.
+
+## 2026-10-21 — laser Phase 2: Beat (a clock) and Oscillator v2 on one master clock
+
+- New node `signal.beat` **Beat**: a clock (bpm + beat-0 epoch on the document clock). The first Beat set to Master is the project's master clock; with none, the master is 120 bpm from the document clock's origin. Other Beats are extra clocks. Tempo from: This node or Light desk (optional source, never the leader; no desk → own tempo, Status says so). Tap/Reset handled by `src/raw/components/BeatFeed.jsx`: own tempo is written into node.values (op log, every window), desk tempo is forwarded as POST /light/api/fx. Decision 3 of `docs/ai/decisions/2026-10-14-raw-laser-workflow.md`; replaces the design row's "follows the /light show clock".
+- `signal.lfo` **Oscillator** v2: appended inputs wave, amplitude, offset, bias, beats (0 = Hz as before), clock (unwired = master), reset; appended output Out. Old four outputs bit-identical (39 992 samples compared, Object.is).
+- Wave maths shared: `serverXR/src/lighting/waves.js` (CJS, requires nothing, because lighting/ runs alone on the club machine — standalone.js) with a generated ESM twin `src/shared/waves.js` (`node scripts/laser/waves-twin.mjs`, `--check`). Not an import of the .cjs: measured that Vite 8's dev server serves a .cjs untransformed (no ESM export) — only `vite build` converts it. Desk's lfoWave/fxHash/seedOf: 1 579 495 values bit-identical before/after; desk suites unchanged and green.
+- New `clock` port type; runtime helper `output(node, port)` so an Oscillator can read the master Beat it is not wired to.
+- Counted: 31 new vitest tests (17 red on dev with only the new standalone modules added); full suite dev 11 770 passed / 4 failed → branch 11 801 passed / the same 4 failed (`scripts/di/oneAddressPrinted.test.js`, a real install's :80, fails in a cloud container on dev too). Desk suites (tests/test.js 139 ok, test-tap, test-wiring) green and unchanged.
+- `scripts/laser/fake-cube-rehearsal.mjs` does not run to the end, on dev 55a5d96 as on this branch: TypeError at line 153, `engine.state().cubes[0].info` is null 1.2 s after the disarm. Pre-existing; this branch touches no laser engine file. Owed to whoever owns the rehearsal.
+- Not done / owed: the agent-screen browser check and the real-wall look (two LaserCubes on main-desk, armed by the owner). Reset on an Oscillator is per window (frameMemory). A Beat's Clock role is read from node.values, not from a wire.
+
+## 2026-10-21 — review of #1073: Beat's Clock/Tempo from are settings, one firing rule for Reset, no tap epoch before the clock stamp
+
+- Beat's `role` (Clock) and `source` (Tempo from) moved from ports to `configInputs`: everything that reads them reads `node.values`, so a wire there was taken and ignored. The inspector still shows both as select fields; defaults `master` / `own` live in `defaultValues`.
+- `src/project/nodes/edge.js` gains `signalFired` / `firedEdge` (truthy, or a change while truthy). Oscillator Reset and BeatFeed's Tap/Reset both use it, so a Counter wired into Reset restarts an Oscillator on every count, as it does a Beat.
+- BeatFeed holds a tap or Reset made before `showState.clockEpoch` is stamped (wall-clock ms) and writes it once the stamp arrives, so no window-local `performance.timeOrigin` epoch reaches the op log.
+- Tests: 7 cases fail with the source reverted (4 new, 3 BeatFeed cases rewritten to put Tempo from on the node); all pass with it.
+- Not done: the browser check (desktop and phone) of a Beat and an Oscillator card in Raw is still owed; the never-use LA40WF bytes reachable through DMX Out are a desk-side task, not this PR's.
+
+## 2026-10-27 — the MCP door gets di_context and a remote HTTP transport that takes only an act token
+
+- `sdk/mcp.mjs`: a `di_context` tool (GET `/ai/context` with the door's token, `?level=` optional; a 403 comes back as the tool's error, naming your level) on both transports. `--http <port>` serves the door at `/mcp` over HTTP (`createHttpDoor`, `serveHttp`, `toNodeListener`; the SDK's `createMcpHandler`): every request must carry `Authorization: Bearer dii_tgact_…`, anything else is a 401 with a Bearer challenge, and each request acts with its own token, never the host's `DI_TOKEN`. The remote door leaves out the rig tools and refuses public moves whatever the host's `DI_MCP_ALLOW_PUBLIC` says.
+- Slice 10 of the one-context audit. Not done: OAuth 2.1 (connector UIs such as claude.ai expect it), hosting at `https://diiii.xyz/mcp`, a `di mcp --http` flag in the CLI, the door in `.mcp.json`. `di_context` needs `/ai/context` on the server (#1148); against a server without it the tool answers 404. The public-move refusal text still says "restart with DI_MCP_ALLOW_PUBLIC=1", which a remote caller cannot do.
+
+## 2026-10-21 — the root answers its files: favicon.ico, the apple-touch icons, a web app manifest, security.txt and llms-full.txt
+
+- Gaps G49, G50, G51, G54 of the 2026-10-21 marketing audit. Before: each address below fell through nginx's SPA catch-all and answered 200 text/html (the 8 kB shell).
+- `nginx.conf`: own locations, `types { }` + `default_type`, `try_files … =404`, no crawler fork, for `/favicon.ico` (image/x-icon), `/apple-touch-icon.png` and `/apple-touch-icon-precomposed.png` (both → `/suite/apple-touch-icon.png`), `/manifest.webmanifest` (application/manifest+json), `/.well-known/security.txt` and `/llms-full.txt` (text/plain; utf-8). Checked with a real nginx 1.24 against a real `npm run build`: all six answer 200 with that type for a browser, Googlebot and TelegramBot user agent (18 of 18 fetches).
+- New files: `public/favicon.ico` (the existing 16 and 32 px PNGs byte-for-byte, plus 48 px from icon-512), `public/suite/icon-192.png` (icon-512 resized), `public/suite/icon.svg`, `public/manifest.webmanifest`, `public/.well-known/security.txt` (Expires 2027-10-21).
+- The SVG icon is NOT `/suite/mark.svg`: that one is currentColor on transparent, so a browser preferring SVG icons would have shown a black mark instead of the cyan-on-black one. `icon.svg` redraws the PNG: rendered in Chromium at 512 px, 360 of 262,144 pixels differ from icon-512.png by more than 32 levels (edge anti-aliasing, max 48).
+- The chat pages used to append `/chat-app/manifest.webmanifest`; with a site manifest in the shell theirs would be second and never read. `src/chat/claimManifest.js` swaps the site link out while a chat page is open and puts it back on leave.
+- `scripts/llmsFull.mjs` + a build plugin write `dist/llms-full.txt` from `public/llms.txt` and `src/wiki/wikiContent.js` (299,912 B, 118 articles); hosted builds only, like llms.txt. llms.txt links it; the `for-apps` wiki article names it and security.txt.
+- Local `di` builds: `PROGRAM_PUBLIC_FILES` carries favicon.ico and manifest.webmanifest; serverXR (CLIENT_DIR) aliases both apple-touch names.
+- Tests: `src/rootFiles.test.js` 24/24 (17 fail on dev without the change), `src/chat/claimManifest.test.js` 2/2 (1 fails without), `spaHostingContracts.test.js` 10/10 (the new case fails without: 404). The security.txt test goes red 30 days before Expires, on purpose: renew the file then.
+- Not done (owed): G52 news page and Atom feed (entries are the owner's words, and what an entry is in a project is a decision); G53 Armenian pages (owner's words first); G55 speed and accessibility (read j17's numbers); humans.txt (credits are the owner's to write); `public/.htaccess` (the Apache path) not mirrored. Not tested: the dev tier or prod, a real phone install, Google's favicon fetcher.
+
+## 2026-10-21 — the README says the settled positioning line and points at diiii.xyz
+
+- Marketing audit 2026-10-21, rows G41 G42 G43 G45 G47. A clone of di.iiii can close only part of G45: `README.md`'s first heading now says "di.iiii — public spaces on the open web", the same as the page title, og card, public README and manifesto; its "live site" and joining-guide links go to https://diiii.xyz.
+- Guard `src/positioningLine.test.js`, 7 cases, 4 failed on the old README. known-fixes entry added.
+- Still owed, cannot be done from this clone: G45 repo description, topics and 1280x640 social preview (gh / repo settings), the READMEs of the other repos (ledger G45); G41 picking and opening channels (owner); G42 awesome-webxr PR (other repo) and community posts (owner's accounts and words); G43 Search Console / Bing (owner sign-in, DNS); G47 a venue's night records (partners' photo clearance).
+- Not changed: README's deploy prose that names di-studio.xyz (lines about the legacy deploy and the Mermaid diagram); that is infrastructure description, not a visitor link.
+
+## 2026-10-21 — every address says what it is: a real 404, its own head for every reader, a generated sitemap
+
+- Audit rows closed in code: G01 (unknown address → 404 with the shell), G02 (per-address title, description, canonical, og/twitter for EVERY user agent; the 15-name crawler map is gone), G03 code half (absolute canonical in the server head), G04 (`/sitemap.xml` generated from public spaces and their live public projects with lastmod; static file deleted), G05 server half (per-address description; the shell's own description cut from 216 to 157 characters, the line og:description already used), G06 (no relative og:image/og:url; the /wcc nginx block that lost the Host header is gone), G08 (og:image:width/height/alt, og:locale, twitter:image:alt; no twitter:site), G09 partial (WebSite + Organization on `/`, CreativeWork per public space and project), G11 canonical half (/br_id_ge and /br-id-ge → /br-id-ge), G12 (/open, /open_jam, /open_jam/scene → /open; the landing's Open Space buttons hand out /open).
+- How: `serverXR/src/routes/ogRoutes.js` `resolveHead()` + `injectHead()`, page route `/serverXR/page/*`; `routes/sitemapRoutes.js`; nginx `location @page` with a fallback to the static shell on 502/503/504; `SHELL_URL` and `SITE_ORIGIN` passed through in `docker-compose.yml`.
+- Proven locally through the real `nginx.conf` (nginx 1.24, stub serverXR running the real route code): Googlebot UA → `/` 200, `/wcc` 200 title "WCC Exhibition" canonical https://diiii.xyz/wcc, `/press` `/about` `/zz-random` 404; serverXR stopped → every page 200 with the static shell (7,391 B), `/sitemap.xml` 502.
+- NOT done, owed: `SITE_ORIGIN=https://diiii.xyz` in the prod host's .env (until then canonicals name whatever host the request came on); the 301s di-studio.xyz/map./vps. → diiii.xyz (N1135, owner's word); G07 card images per space/project (data model + renderer); G10 og-image tagline re-export (di-brand + owner's line); G11 301 and the public name "Notations #2" (Q3); G09 Event/Person and Instagram sameAs; G05 runtime head on in-app navigation; nothing verified on the dev tier or in a browser on a phone.
+
+## 2026-10-21 — marketing second click: a line per space, a page per wiki article, a built sitemap, footer links
+
+- G23: a space `blurb` — one line for visitors, 160 chars (`shared/spaceBlurb.cjs`). New nullable `spaces.blurb` column, PATCH `/api/spaces/:id` accepts it (400 past 160 or not a string; empty clears), the space list carries it, `/spaces` shows it under the name, Manage → "One line for visitors" sets it, and it is the og/meta description before the old "<name> — a space on di.iiii." `scripts/space-sync.mjs` reconciles a declared `blurb`. Drafted lines for 11 spaces, Dilijan in English and Armenian, in `docs/research/2026-10-21-space-blurbs-draft.md` — NOTHING set on any tier; the owner (or Sample User B) reads them first. The Armenian line is unchecked by a native speaker.
+- G25: `/wiki/{id}` per article (118). Router reads it, the page opens on the article with its own title and meta description, sidebar links are paths, old `/wiki#id` links still work. The crawler card (og route) gives each its own title, description and canonical, reading `src/wiki/wikiContent.js` at run time through `serverXR/src/wikiIndex.js`; `serverXR/Dockerfile` copies that one file to `/src/wiki/`.
+- G25/G27/G28: `public/sitemap.xml` (15 URLs, hand-kept) is gone; the build writes `dist/sitemap.xml` (`scripts/sitemap.mjs`, `emitSitemapPlugin`): 202 URLs — 7 platform pages incl. `/for-apps`, 11 public spaces (`scripts/sitemap-spaces.json`, moved unchanged), the constellation, 65 network rooms, 118 articles with `<lastmod>`. A local build writes none.
+- G26/G27/G28: landing footer links "The network — 65 people" (count tested against `people.json`), "Name and mark" → `/suite`, "For apps" before API. `/suite` has a canonical and og:url on diiii.xyz. Brand guide: the retired address replaced 3× — that file is a copy of `dob-0/di-brand`'s, so the same edit is owed there.
+- Not done (owner or outside this repo): partner credits line for Dilijan (needs the partner foundation × a partner and the school's yes and words), Dilijan cover/featured (G07/G20), press-kit link (no press kit in the repo), wordmark SVG master and colour/type spec in the suite zip (from `di-brand`, not in this repo), the brand guide's stale tagline (brand voice waits on the owner), person cards / JSON-LD (G07/G09), anything on nginx/DNS. Not verified in a browser (desktop or phone) and not on any tier: this cloud session had no tier to deploy to.
+
+## 2026-10-21 — diiii.xyz is the one public address; a new mention of di-studio.xyz fails the build
+
+- The owner's decision, 2026-10-21: "diiii.xyz main public". Before (origin/dev): `git grep -o 'di-studio\.xyz'` = 539 matches in 222 files; `diiii.xyz` in 235 files. After: 275 matches in 77 files — 185 in 16 history files (PROGRESS, known-fixes, dated audits and checkpoints, research mirrors, legacy runbooks, this note and the guard itself, which name it) and 90 in 61 allowlisted live files; `diiii.xyz` in 350 files (1116 matches, was 798).
+- Changed to `diiii.xyz`: README, ONBOARDING, AGENTS, CHEATSHEET, docs, the wiki (`the-front-door` now says the address and that the old one still reaches it), `DEFAULT_LIVE_URL` in space-new/pull/push/sync-github and project-pull, the prod tier in `sdk/credentials.js`, `scripts/di/loginStore.mjs`, tier-sync, page-vendor-cdn, asset audit, local-mirror, dev-stack, `verify-surfaces` default base, every `spaces/*/di-space*.json` `$schema` and server url, `spaces/network/build.mjs` (rebuild reproduces all 65 rooms byte for byte), the brand guide's bio lines, Terms page, android-twa manifest, `.env.example`, `MAIL_SITE_URL`. `staging.di-studio.xyz` → `dev.diiii.xyz` where it was used live; where it records the 2026-09-16 retirement it stays.
+- Kept, with a row in `scripts/oldAddress.test.js` each: host lists (`serverXR/src/config.js`, `src/utils/hostSpace.js`, production-refusal lists in space-push/tier-sync/space-sync), CORS (cpanel release script, now with diiii.xyz added first), OAuth callbacks and the GitHub App webhook as registered with Google/GitHub, `MAIL_FROM`, the cPanel SSH host, tests of the alias, three workflow files (cloud sessions cannot push workflows), and lines that record a past incident or quote a past message.
+- New: `SITE_ALIASES` in `sdk/credentials.js` and `scripts/di/loginStore.mjs` — `di login --to https://di-studio.xyz/` still files under prod and a base on the old address still finds the prod login (3 new test cases).
+- Guard: `scripts/oldAddress.test.js` (2 cases). Copied onto origin/dev's tree it fails: 172 files over their allowance. On this branch both pass.
+- Tests run: 40 vitest files / 623 tests (all changed tests plus the guards nearby), serverXR ogRoutes + httpContracts 127/127, domain/OAuth/password/listenInfo tests 54/54. Not run: full suite, lint, build, a browser. Nothing deployed or republished.
+- Owner items, not done: (1) the forward itself (Caddy) — it must leave `/serverXR/*` alone (OAuth callbacks, the GitHub webhook, every `di follow` link file and CLI that POSTs there; a 301 turns a POST into a GET) and `/get`, `/get.ps1` (the handout's `curl … | sh` has no `-L`); (2) session cookies are host-only (no `Domain=` anywhere), so forwarding pages signs out everyone who is signed in on di-studio.xyz; (3) re-register Google/GitHub callbacks and the GitHub App webhook on diiii.xyz, then switch `OAUTH_CALLBACK_BASE_URL`; (4) mail sender domain (SPF/DKIM) before `MAIL_FROM` moves; (5) the chat APK must be rebuilt for the new host; (6) `.github/workflows/publish-cpanel-prebuilt-v2.yml` BASE_URL and the `deploy-space-code.yml` comment; (7) live space pages need a republish to carry the new links; (8) `map.diiii.xyz` in the Caddyfile comment has no DNS record.
+
+## 2026-10-21 — Nodes and Raw, every device: measured in a browser, eight fixes, four left open
+
+- Agent #26 of the 2026-10-13 pro sweep, on `origin/dev`. This time the browser walk ran: a cloud session can start serverXR on a throwaway `DATA_ROOT` with `REQUIRE_AUTH=false`, seed one project in `main` over HTTP, put Vite in front, and drive it with the pre-installed Chromium. `scripts/audit/nodes-raw.cjs` is that walk (26 rows: mouse at DPR 1/2, touchpad wheel and pinch, phone and tablet touch with CDP pinch, keyboard, axe-core on six editor states and the Out page).
+- Same script on `origin/dev` vs this branch: 14/26 → 24/26 rows; axe nodes 26 → 4. Audit with every number: `docs/ai/audits/2026-10-21-nodes-raw.md`.
+- Fixed, one commit and one red-then-green test each: a sideways touchpad swipe zoomed the canvas out and lost its deltaX (now pans); the canvas was a `role="button"` around every card (now a named group); a sideways swipe stepped a focused number field down; the corner wordmark was 33×17; a card moved by a drag only (arrow keys now, the focused card else the selected one); four small labels under 4.5:1; a pinch on a phone selected the card under the first finger and raised the settings sheet. Each has a known-fixes entry; the wiki says the new touchpad, arrow-key and pinch behaviour.
+- OPEN: wiring by drag only (M); the zoom strip behind the cards when zoomed (owner's call, it was a decision); 44 px on a touch tablet for the shared bar and the wordmark; the director's orbit drops deltaX; the Laser Out keep-alive (50 ms interval against a 200 ms server timeout, throttled in a hidden tab) is written down only — held for the owner.
+- Not done: nothing was seen on a real phone, touchpad or screen reader. The owner's look on phone, touchpad and desktop is owed.
+- Review follow-up (PR #1068 was NOT READY): a diagonal touchpad swipe now moves one axis, the larger delta (it panned and zoomed at once); `aria-keyshortcuts="Enter"` only where Enter creates a node (Studio's read-only preview announced it); the corner wordmark's letters back at their old place (they had moved 0.5 px, measured in Chromium). Three tests, red without the fix, green with it. The wiki says that a finger drag selects on release.
+- Before/after screenshots, `origin/dev` against the branch, desktop 1440x900 and phone 390x844: `docs/ai/audits/2026-10-21-nodes-raw-shots/`. Seen while doing it: the corner wordmark does not show on desktop at all, before or after. Parked in INBOX, not touched.
+- Still owed: the owner's look on a real phone and touchpad, and the owner's call on the brighter labels.
+
+## 2026-10-21 — rig tools and show pages: measured on four devices in a browser, the plot's touchpad and the S-sized majors fixed
+
+- Pro sweep agent #27 (brief `docs/ai/cloud-briefs/2026-10-13-pro-sweep.md`), base `origin/dev`. Audit:
+  `docs/ai/audits/2026-10-21-rig-show-pages.md`; rerunnable walk: `scripts/audit/rig-show-pages.cjs`
+  (seeds one project, 8 pages × desktop DPR 1 / DPR 2 / phone / tablet, axe-core 4.13 WCAG 2.2 AA, target
+  sizes, the Tab walk, the plot's touchpad and pinch, Perform's Escape). `@axe-core/playwright` 4.13.0 is a
+  pinned devDependency now (it lifts the shared axe-core 4.12.1 → 4.13.0 that jsx-a11y also uses).
+- This time the pages mounted in the cloud sandbox: serverXR on a throwaway `DATA_ROOT` with auth off, Vite
+  proxying to it, Chromium from `/opt/pw-browsers`. Same script on `origin/dev` and on this branch: 83 / 43 →
+  94 / 32 checks ok / FAIL; axe serious + critical nodes in this area's files 9 → 0 (66 → 56 over all pages; the
+  rest are the rig bar, Raw's window frame, the tier mark and Inventory.jsx, all reported, none touched).
+- Fixed, one commit and one red-then-green test each: the plot's two-finger scroll now pans with deltaX kept
+  (`planWheel.js`), + − fit and + - 0 zoom without a wheel, Perform's menus close on Escape or a press outside,
+  the patch sheet's table boxes take keyboard focus, beat dots role img, 44 px touch targets on the plot,
+  24 / 44 px in Perform, the visualiser title's contrast, and a production name out of a placeholder.
+- Still OPEN (in the audit, with sizes): Perform's VJ preset clips its windows on a phone (sev 3, M); the
+  visualiser divider is 6 px; the scenes deck's "will sync" sentence promises a sync the page does not have
+  (the owner's words); "room" / "desk" / "scenes" against the vocabulary; currency defaults to AMD.
+- Not seen on a real phone, touchpad, Safari or screen reader: the owner's look on phone, touchpad and
+  desktop is owed.
+- Review of #1070, fixed: a mouse notch on a scaled screen panned the plot. Chromium divides the wheel delta
+  by the screen scale (100 px → 66.67 at 150 %), and `planWheel.js` read any fractional deltaY as a touchpad.
+  Now only deltaX ≠ 0 marks a touchpad; deltaY 80 / 66.67 / 50 / 4.000244 zoom, as on dev. The plot's + - keys
+  also skip a contenteditable target. Three new tests, red on the previous code (3 failed / 6 passed).
+  Not checked on a physical mouse at 150 % or on macOS.
+
+## 2026-10-21 — pro sweep of the site, wiki, sign-in and admin: measured in Chromium, eleven fixes
+
+- Agent #28 of `docs/ai/cloud-briefs/2026-10-13-pro-sweep.md`, on `origin/dev`. Audit:
+  `docs/ai/audits/2026-10-21-site-wiki-admin.md`; rerunnable walk: `scripts/audit/site-wiki-admin.cjs`
+  (axe-core WCAG 2.2 AA via `@axe-core/playwright` 4.13.0, pinned; Tab ring check; target sizes; real
+  wheel scroll with deltaX, wheel-dead area and a ctrlKey pinch; 7 pages × 4 device rows; one browser
+  context per row so serverXR's 60-guest-sessions-per-10-minutes cap is not hit; exits 1 on any axe
+  violation).
+- Ran in a cloud container against a real dev stack (serverXR on a throwaway data dir, one seeded
+  space). Same script, before → after: axe violations in this area's files went from `label` critical
+  (admin, 4 rows) + `nested-interactive` serious ×4 (admin, 4 rows) + `color-contrast` on the wiki's
+  "Updated" line (2 rows) to 0; Tab stops with no ring went from 2 of 3 to 0 of 3 on `/login` and from
+  1 of 40 to 0 of 40 on `/wiki`. A real wheel over the landing's room moved the page 0 px (66 % of
+  the first screen, the background canvas in a fixed layer); after, 360 px and 0 % dead.
+- Fixed, one commit and one red-then-green vitest each: the sign-in fields' focus ring, a refused
+  sign-in announced (`role=alert`), 16 px sign-in fields (no phone zoom), admin rename/link fields
+  named, one control per admin Directory row (a keyboard can close a space), a failed OAuth return
+  stays until dismissed, the toast's Dismiss at 24/44 px, the wiki's "Updated" line at AA, the wiki
+  search's focus ring, and a wheel or touchpad scroll over the room behind the landing and the
+  wiki scrolls the page. Each has a row in `docs/ai/known-fixes.md`.
+- Still open, with a size each in the audit: the wiki puts its first article 3,998 px down on a phone,
+  behind 118 contents links (sev 3, M); the sign-in page has no `h1`; MUI card buttons show focus only
+  as a ripple; one address wears five names on the landing; touch targets under 44 px on sign-in and
+  the wiki contents; findings in files owned elsewhere (`src/styles/preferences.css` focus and contrast,
+  the tier chip, `wikiContent.js` in open PRs).
+- Not done: nobody looked on a real phone, a real touchpad or Safari, and no screen reader was
+  listened to. The owner's look on phone, touchpad and desktop is owed.
+
+## 2026-10-21 — Cue: the project's cue list as wires, on one shared cue clock
+
+- **One cue clock.** `shared/cueClock.cjs` (browser twin `src/shared/cueClock.js`, generated by
+  `scripts/rigbuild/cue-clock-twin.mjs`, kept byte-identical by `src/shared/cueClock.test.js`, as
+  `laserFrame.cjs` is): `cueClockAt({ list, epoch, loop, now, events })` gives index, progress, fading,
+  next-in and ended from the cue list, a clock start and a person's Go/Back/Jump presses. Pure.
+- **Three readers, one source.** The desk's runner (`serverXR/src/lighting/cuerun.js`) takes its
+  next-cue rule and its new `progress` / `fading` (in `GET /api/cues` and the `cues` summary) from it;
+  the show's clock (`src/rigbuild/showClock.js` `showStateAt`) now delegates to it — its 43 existing
+  tests pass unchanged; `src/rigbuild/cueRun.js` re-exports its `nextCueIndex`.
+- **The Cue node** (`signal.cue`, family numbers, next to Timer): Index (0-based, -1 before the first
+  cue), Name, Look (the cue's `lightLook`), Progress, Fading, Fired out; Go, Back (`any`: a Button's
+  press count, a Keyboard's boolean, Time's beat), Jump (a cue index, fires when it changes), Loop
+  (unwired = `mappingState.loop`). With `showEpoch` and `showState.clockEpoch` set it reads the cue the
+  show's clock puts every room on (test compares it with `showStateAt` at 7 instants).
+- **Go and Back reach the room** through `fireCue` (`src/map/cueFiring.js`), the call the Perform
+  window's Cues makes: `useCueNodeFiring` in `RawEditor` fires each cue a pressed node moves to, once
+  (not from a preview card). A node nobody pressed fires nothing.
+- Graph context now carries `mappingState` and `clockEpoch` (read only); `signal.cue` keeps the graph
+  clock running (`CLOCK_DRIVEN_TYPE_IDS`).
+- Progress runs over max(fade, hold), not fade + hold as the proposal said: the desk counts the hold
+  from the fire, so fade + hold would disagree with the runner.
+
+Not done, said plainly:
+- Where a desk runs, the node does NOT read the desk's runner (`/api/cues`); it reads the document's
+  show clock and its own presses. Following the desk needs a feed into `liveOutputs`.
+- Presses are per window (frameMemory): a window opened later starts from the counts it finds. Two
+  editors open on one project both fire the cue a press moves to (document ops are the same state;
+  the desk's look is recalled twice).
+- Changing Loop re-reads the whole press history under the new switch (the desk applies it forward).
+- Not looked at in a browser, desktop or phone: this session had no dev server or screen.
+
+## 2026-10-21 — Flash Guard: a Raw node that holds light and picture values to WCAG 2.2 SC 2.3.1 (three flashes a second)
+
+- New node `signal.flash`, label **Flash Guard** (numbers family, hidden, compute-only), next to Delay in the registry, the family map, `NODE_RUNTIMES`, the all-nodes example (col 0, row 18). Inputs Value, Full (1, or 255 for bytes), Limit (3); outputs Guarded, Rate (the incoming value's flashes in the last second), Limited (true while it held the value, and for one second after).
+- The rule lives in ONE file, `src/project/nodes/flashRule.js` (no imports): WCAG 2.2 SC 2.3.1, a flash = a pair of opposing changes >= 10 % of full, 0.1 hysteresis, worst window shorter than 1 s, halved. `scripts/measure/flashrate.cjs` and `scripts/place/scenes_flash.cjs` now load it by dynamic `import()` instead of carrying their own copy (the laser_rules.py precedent). Their output is byte-identical before and after on 5 runs (flashrate on fx.js; scenes_flash on two committed scenes files with --json, on an over-limit file in text, and with --max 2 --json), compared with `cmp`.
+- How it limits: it counts the changes it SENDS; a change that would put the last second over the limit is held 1e-6 short of the 10 % band until an older change leaves the window. A 10-a-second strobe comes out at <= 3 flashes a second (it holds 78 of 240 frames over 4 s). The limit cannot be switched off: Limit above 3, empty, 0, negative or not a number reads 3 (`flashLimitOf`); stricter (2, 1) is honoured. No enabled input exists.
+- Found while testing: a swing of exactly 10 % (0.6 - 0.5 = 0.0999… in floating point) was not counted. The rule counts >= 0.1 - 1e-9 now; on the desk's /255 levels no step lands in that gap, so the scripts' numbers did not move.
+- Tests: `src/project/nodes/flashRule.test.js` (11, from WCAG's definition: 2/s passes, 3/s at the limit, 4/s over, a 9 % swing ignored, exactly 10 % counted, the limit floor, plus a one-source scan of both scripts) and 8 cases in `nodeRuntimes.test.js`. Against a pass-through runtime 6 of the 8 node tests fail; against the old scripts the 2 one-source tests fail.
+- Not done: no browser check (hidden node, no window); not wired into the desk engine (`serverXR/src/lighting/`) — the desk still has no limiter; WCAG's 0.80 "darker side" exemption and the red-flash rule are not modelled (the first makes the Guard stricter, the second is not checked at all); one Guard guards one number, not a whole picture or a rig.
+
+## 2026-10-21 — Lamp: one stage lamp in Nodes, the same DMX bytes as the desk
+
+- `shared/lampDmx.cjs` (+ its generated browser twin `src/shared/lampDmx.js`, written by
+  `scripts/rigbuild/lamp-dmx-twin.mjs`): a lamp's mode (the fixture library's channel list) and what it
+  is told (Dimmer, Colour, Pan, Tilt, Strobe, Zoom, 0 … 1) → its DMX bytes, by the desk's own rules
+  (rigpatch.js channelsFor for the profile, engine.js render for the bytes). 16-bit pan/tilt/dimmer where
+  the mode has the fine channel; an unwired Strobe/Zoom leaves the chart's resting value.
+- `src/shared/lampDmx.test.js` holds it against the REAL desk: every mode of the fixture library (36 modes
+  of 13 types) is patched on a throwaway desk through `/api/rig/patch`, told 5 things at 2 masters, and the
+  desk's rendered bytes must equal ours — 360 lamp comparisons; plus 2 fixtures imported by library.js
+  toProfile (20 more). Breaking one rule (emitters not scaled by a missing dimmer) fails 3 of its tests.
+- The node `light.lamp` (**Lamp**, family the scene, spatial-3d): config Type/Mode/Universe/Address, outputs
+  `dmx` ({ universe, address, values } or null) and `patch` (where it sits, or why it sends nothing). In
+  `RawViewport.renderNodeBody` it is a box of the type's published size turned by Pan/Tilt over the
+  type's range, with Studio's `SpotLightObject` beam (the same beam, the same reach probe) — no second beam.
+- Raw's solid shapes (cube, sphere, plane, cylinder, cone, torus, circle, model, constructor) now carry
+  `userData.svBuilding` (`src/raw/utils/beamStops.js`), the tag beamReach.js casts against — without it a
+  beam in Nodes never stopped on anything.
+- `STANDING_NODE_KINDS` 17 → 18; the Lamp is kept out of card previews (a metres-long beam framed on a card).
+- Palette: typing "lamp" + Enter now places the Lamp node (a stage fixture, per vocabulary.md), not a point
+  light thing; "point light" still finds that.
+- NOT done: DMX Out does not take a Lamp's `dmx` wire yet, so the bytes do not leave the graph; Type and
+  Mode are free text (no option list — the registry cannot import the library's JSON under plain node);
+  the body is a box, not the type's GLB model; Strobe does not flash the drawn beam; a colour wheel is not
+  driven by Colour. Not looked at in a browser, desktop or phone.
+
+## 2026-10-21 — Link waits on the URL/tree addressing spec, and a test now holds that gate
+
+- Asked to build a Link node (one project to another, frame-safe), one of the 12 Raw
+  features from the works audit. Its own first step: check whether
+  `docs/architecture/SPEC_url_architecture_and_tree_addressing.md` is signed off. It is
+  not — Status line reads "DRAFT — plan only, no code", §7 says "still unsigned", and
+  the 2026-08-04 recommendations carry no strike-through. So no node was built.
+- New test in `src/project/nodeRegistry.test.js`: while that Status line contains DRAFT,
+  `universe.link` stays unimplemented and no offered type is called Link or ends in
+  `.link`. Shown to fail once (removed `universe.link` from `UNIMPLEMENTED_NODE_TYPES`:
+  1 failed) and pass on the real registry (68/68).
+- `docs/roadmaps/NODE_BACKLOG.md` keeps the measured need (11 projects hand-build the
+  same frame-escaping snippet) and the agreed shape, so the build can start the day the
+  spec is signed.
+- Undone, and the owner's call: sign (or strike) §7 of the spec. Until then the eleven
+  projects keep their pasted snippets.
+
+## 2026-10-21 — Mesh In and Mesh Out: the graph talks to the mesh, one shared browser client
+
+- New `src/raw/utils/meshClient.js`: the one browser client for serverXR's `/serverXR/mesh` hub (group = the hub's `room`, node id `web-*` so it never claims the reserved `keeper-*`, reconnect 1 s doubling to 10 s and back to 1 s once up, a fresh id after close 4409 "Node id in use", publish refused while not up, nothing queued). Plus the pure pieces the nodes use: `checkMeshPayload` (Min/Max range when Min < Max, Allowed comma list, Max Length) and `createSendGate` (one send per interval, latest wins).
+- Two nodes, colocated runtimes reading the feeds' report through `context.liveOutputs` (the MIDI Out shape): **Mesh In** (`device.mesh.in`, bring in: Value, From, Time, Signal as a rising count, Up, Status) and **Mesh Out** (`device.mesh.out`, send out: Value on a Channel, at most once per Interval, 200 ms default, 50 ms floor, only while up, a value re-sent only when it actually changed, the current value once on reconnect). Empty Group = `<space>/<project>`, so every screen on the same project meets. Sockets live in `src/raw/components/MeshFeeds.jsx`, mounted in RawEditor's runtime feeds beside MIDI Out.
+- `ws` was required by `meshHub.js` but declared in no package.json (it arrived through engine.io). Pinned: `serverXR/package.json` 8.21.0 (its lockfile's version), root devDependencies 8.21.1 (the root lockfile's). Kit list gains `ws` (MIT). known-fixes entry + guard in `meshHub.test.js`.
+- Words: `mesh` row in vocabulary, Mesh In / Mesh Out in the node table, wiki article `mesh-in-out-nodes`. Copy says **group**, because Room is banned copy.
+- Tests: 22 new cases (meshClient 11, of which 2 speak to the real hub in-process; MeshFeeds 8; runtimes 2; ws declaration 1; plus registry/example/vocabulary guards picking the nodes up). Without the change: 3 new test files fail; with it 238 files / 2700 tests pass across src/raw, src/project, src/wiki, src/kit, the vocabulary guards and meshHub.test.js. `npm run build` passes.
+- Browser: headless Chromium, a desktop page (1440×900) and an iPhone 13 emulation joined one group on the real hub: 20 of 20 publishes arrived in order, from the phone's id, in 46 ms; the desktop saw the phone leave.
+- NOT done: **Crowd** (the keep-who-is-here node) — the brief puts it after one phone-to-wall test on a real phone, which a cloud session cannot do. Not seen in the Nodes editor itself in a browser (no dev stack here), not tried on a real phone, not tried through nginx on a tier. One socket per node: two Mesh nodes on a page hold two of the hub's 64 places in the group.
+
+## 2026-10-21 — QR Code: a Raw node that draws a live code for an address
+
+- New node `view.qrcode` (**QR Code**, family make, render hidden): Text in, Correction (L/M/Q/H, default M) in, Picture out as a texture wire — the Webcam Frame's kind, so a Plane, an Image panel or Picture Out shows it. Text left empty encodes this tier's own address (`window.diiPageOrigin`, else `location.origin`), read on every pass, so a project moved between tiers draws that tier's code, never a dead one.
+- Encoder: `uqr` 0.1.3, the one dev already pins (docs/ai/dependency-decisions.md); no second encoder and nothing vendored for this node.
+- `qrCode.js` is pure (text → module grid → RGBA bytes, 4-module quiet zone, whole-pixel modules, ≤ 1024 px). `runtime.js` keeps one `DataTexture` per node and remakes it (disposing the old one) only when text or level changes.
+- Tests (round trip through jsQR 1.4.0, already a dependency): 4 texts × 4 levels decode back exactly, UTF-8 included; version-40 limit at H is 1273 bytes (1274 → null); finder patterns in three corners, none bottom-right; the texture is the upright picture row-flipped. jsQR reads mirrored codes too, so orientation is checked on the pixels, not by decoding. Node tests: bare → this origin; diiPageOrigin wins when Text is empty; a wired String wins; same text returns the same texture object; a new text disposes the old one; too-long text → null. Without the runtime wired: 6 of the node tests fail; with the flip removed: 1 fails.
+- NOT done: no browser check on desktop or phone (cloud session, no tier to look at); nobody scanned the texture from a real phone off a real wall. The four works that hand-build a code (the wall board's dead baked code, open-jam's offline code, wall-drive's text-only "scan", bot-box's control panel) are not moved onto the node — each is a project edit for the owner. A deleted QR Code node keeps its texture in a module-level map until the page reloads (one texture per node id, ~4 MB worst case at 1024²).
+
+## 2026-10-21 — Recorder and Still: Raw keeps what the show looked like
+
+- One of the twelve Raw features the owner approved ("yes build all 12", 2026-10-21).
+- **Still** (`stream.still`, new, family send out): one PNG of a picture wire on its Take button or a rising Take signal, at the picture's own size, landed as a project file through the editor's existing upload road (`uploadProjectAsset`, or this browser's store without a project) and an `upsertAsset` op. Outputs Status, File.
+- **Recorder** (`stream.recorder`, promoted off `UNIMPLEMENTED_NODE_TYPES`, relabelled from "Stream Recorder"; runtime `local` → `web`, `authoringOnly` and the dead `filePattern`/`hostHint` dropped): a picture wire, plus a sound if one is wired, to WebM between Start and Stop (buttons or rising signals). vp9 → vp8 → WebM, 6 Mbps, 30 fps. The window copies the picture into its own canvas every frame and records that canvas's `captureStream`. Outputs Recording, Seconds, Status, File, read back from the window's report through `liveOutputs`. A window closed mid-take stops and keeps the take.
+- Files are named `<kind>-<source>-<date>` (`still-scene-2026-10-21T14-03-07.png`): a project file has a name and `createdAt` and no other field, so the source rides in the name. No schema change.
+- **Seek contract** on the document clock (`src/project/graph/clockSeek.js`): the editor and `/out` answer `window.__seek(seconds)` (holds the clock, resolves after two animation frames, `__ready` true then) and `__play()`. `useDocumentClock` returns the held time while held.
+- Vocabulary: the reserved word was **Record**; the brief named it **Recorder** — amended in `docs/ai/vocabulary.md` with a dated section. Wiki article `recorder-and-still-nodes`.
+- Tests: 5 new files (`recording.test.js` 10, `clockSeek.test.js` 6, `StillPanelWindow.test.jsx` 5, `RecorderPanelWindow.test.jsx` 8, plus a held-clock case in `useDocumentClock.test.jsx`), 3 runtime cases in `nodeRuntimes.test.js`, 1 editor case in `RawEditor.test.jsx`. With the implementation stashed: 7 files fail (5 cannot import, 4 tests red).
+- **Not done / not tested:** no real browser run (desktop or phone) — this session has no dev stack; MediaRecorder, `captureStream` and `toBlob` are faked at their boundary in every test. No graph-wide sound bus exists, so Sound records only a wire that carries a live MediaStream; I found no node that outputs one today. `scripts/rigbuild/show-video.mjs` and `cue-frames.mjs` were not changed to use `__seek`. Unbounded recording length: a long take is held in memory until Stop.
+
+## 2026-10-21 — Slider and Pad: a fader and a stick for the thumb, in Raw and Perform
+
+- Two new nodes in **bring in**, next to Button: `view.slider` (Slider — Value between Min and Max, Held; Direction Vertical/Horizontal) and `view.pad` (Pad — X and Y in -1..1, Held; Spring back on by default). Both are panel windows (`SliderPanelWindow.jsx`, `PadPanelWindow.jsx`) with a branch in `renderViewNodeContent`, so they work in the editor and in Perform (which renders through the same function).
+- Button's split, kept: the authored level lives in `node.values` and is written by ONE op when the finger lifts; while this window's finger is down, `liveOutputs` carries `<id>:value` (or `:x`/`:y`) and `<id>:held`, and the runtime prefers the finger only while Held is true. A stale live value without Held is ignored (tested).
+- Pointer math is pure in `src/raw/components/touchControls.js` (vertical: top is Max; pad: right and up positive, pinned to the edge).
+- Tests: 6 runtime tests in `nodeRuntimes.test.js`, 9 in `touchControls.test.js`, 5 Slider panel, 4 Pad panel. With the implementation stashed: 4 files, 6 tests red; with it: 54 affected files, 1074 tests green.
+- Real browser: a harness page (both panels + base.css + raw.css, bundled with esbuild) driven by CDP touch events in Chromium at 390×844, DPR 3. Slider dragged to 0.80 and committed once on release; Pad followed to X 0.80 · Y 0.80 and sprang back to 0,0 with no op; page scroll stayed 0 during the drag; no page errors. Screenshot looked at.
+- NOT done: no check inside the full Raw editor or Perform on a real phone (no serverXR/di-dev in the cloud session); other windows see the new level on release only, not during the drag; no Mesh Out wiring (Mesh Out is not on dev yet).
+
+## 2026-10-21 — Visitor and Tilt: what the phone or screen is, as wires
+
+- Two new `bring in` nodes beside Keyboard, both hidden and feed-driven (the Keyboard pattern): `device.visitor` (Phone, Reduced motion, Portrait, Width, Height, Language, Embedded, plus Name, Hue, Id kept in this browser; input New name) and `device.tilt` (X, Y in -1..1, Live; input Range, 30°).
+- Browser reads live in `src/raw/components/VisitorFeed.jsx` and `TiltFeed.jsx`, mounted from RawEditor's `runtimeFeeds`; the maths is pure in `src/raw/utils/visitorFacts.js` and `tiltReading.js`. Runtimes (`src/project/nodes/device.visitor|device.tilt/runtime.js`) only read `context.liveOutputs` and answer plain defaults where no feed publishes.
+- Phone = `(pointer: coarse)` AND short side < 600 css px (a 768 tablet is not a phone). Embedded = `?embed=1`, `?preview=1`, or framed (a `top` that throws counts as framed).
+- Visitor memory: one JSON key `dii.visitor`, every storage touch in try/catch including the `localStorage` getter itself; when storage throws, a per-page memory keeps the same Id/Hue/Name for the visit. Tests cover throw-on-every-call and throw-on-getter; removing the guards fails 4 of them (shown once).
+- Tilt: level = the first reading; screen angle 90/180/270 turns the axes (`x = dγ·cos a + dβ·sin a`, `y = −dβ·cos a + dγ·sin a`); a turn re-levels. iOS: `requestPermission()` is called synchronously inside the first `touchend`/`click` on the window, once; denied stays 0,0, not Live. Published at most once per animation frame, rounded to 0.01.
+- Numbers: 13 affected test files, 220 tests green; the 5 new/extended files fail (2 runtime cases, 3 missing-module suites) with the source moved aside.
+- NOT done: no real iPhone test (a cloud session has none) — the iOS prompt path is tested only against a mocked `requestPermission`; the landscape axis turn is derived from the W3C frame, not measured on a device. Not browser-verified on desktop or phone. The published page (`PublicGraphSurface`) and `/out` pass `liveOutputs={null}`, so neither node reads the visitor there yet — the obvious next step, since the visitor is the point.
+
+## 2026-10-21 — self-update refuses an https release that has no checksums.txt
+
+- `stageVersion` now throws before any download when a non-`file:` release has no `checksumsUrl`, naming the missing checksums.txt and the version. Closes only the missing-file gap of the bug-sweep 2026-10-07 §C item "Self-update integrity" (Confirmed, waiting for the owner); signing, attestations and rollback remain the owner's call.
+- Checked first: both publish routes still upload checksums.txt (`release.yml` l.123, `deploy-vps-dev.yml` l.199); the dev channel always sets `checksumsUrl`.
+- New `scripts/di/stageVersion.test.js`, 4 tests: refusal red on dev (fetch was called), green after. Not tested: a real hub download.
+
+## 2026-10-28 — a project opens what it is: its scene, its code page, or its plain project view (never an empty 3D scene)
+
+- Bug (owner, dev.diiii.xyz): a new space such as sample-hall, with one project and no scene, always landed in the 3D view, because `entryView` defaults to `scene` for every document, and a space with no front door fell through to the editor.
+- Opening a project: `src/shared/openingView.js` `resolveOpeningView(document)` decides from what the project holds — a stored `code` or `fixed-camera` choice is kept; else objects or nodes → scene; else code → code; else the plain project view. `PublicProjectViewer` uses it. The plain view shows the project's name and its pictures, scrolls, and offers a session that can edit three links: "Add a scene" (the editor), "Write code" (`?open=files`, the Code window; `StudioShell` draws it even on an empty project) and "Add pages or pictures" (`?open=create`).
+- Opening a space: a `/{space}` with no front door opens its only project, its project list (`SpaceContentsPage`), or `EmptySpaceView` when it holds nothing (`SpaceSurfaceApp.jsx`). It keys on the space having answered, not on the last poll succeeding, so one failed poll does not swap in the editor. When the list of projects cannot be read it shows `EmptySpaceView`, never the editor.
+- Creating a project: Studio's "+ New project" lands on `/{space}/p/{id}` (`src/studio/utils/newProjectEntry.js`), not the editor. The Nodes tab still opens the node editor.
+- Limit: a stored `scene` cannot be told from the schema default (the server stores normalized documents), so `scene` on a project with nothing in it opens the plain view.
+- Docs: wiki article `layers-one-at-a-time`, `docs/ai/known-fixes.md` entry.
+- Looked at: a local stack (scratch data, signed in as an editor), desktop and phone — the empty space, a new project's project view with its three links, and `?open=files` on an empty project (Code window on desktop, Code sheet on phone). Not looked at: a project with pictures scrolling on a phone. Still owed: `npm run verify:surfaces -- --base https://dev.diiii.xyz` (desktop and phone) after the dev deploy. An editor who meets an unreadable list sees "Make the first project in Studio" although the space may hold projects: the owner's call whether that needs its own line. `tools/lint-words.sh` does not exist in this tree.
+
+## 2026-10-20 — an old space's address forwards to its front door after a move
+
+- `di move PROJECT --to SPACE --unpublish` left `/old-space` opening an empty space while the old project links already forwarded. Now the space root forwards too, by the same pointer (`{ movedTo }` from `/api/resolve`) and the same client-side `replace()` the project forward uses.
+- Server: `project_moves.forwards_space_root` (set by `projectMove.js` when the moved project was the front door), a sqlite trigger clears it as soon as the space gets a new front door (it stays cleared if that door is later taken down), new `GET /api/resolve/:spaceSegment` (catalogued). The `/api/resolve` gate middleware now matches the one-segment form too.
+- Visibility: the pointer is only given to a caller who could open the destination project (private/draft/archived → members only) AND its space (public, or member). Otherwise 404, and the space opens as before.
+- Client: `SpaceRootRoute` in `RootApp.jsx`, only for the bare one-segment address; `useResolveSpaceRoot` hook; `resolveSpaceRoot` in `serverSpaces.js`. Wiki "Delete a space, the Trash, and moving a project" updated.
+- Tests: 4 new contract cases, 2 store cases, 3 router cases; 5 of them fail without the change. Not done: no browser check (cloud session, no dev server); moves made before this change do not forward (nothing recorded which move was the front door's). The existing project forward still checks only project visibility, not whether the destination SPACE is readable — left as it was, worth a look.
+- 2026-10-21, after #1053 landed on dev: merged origin/dev into this branch. One conflict, `docs/ai/known-fixes.md`: both entries kept, dev's (`di update` 429) first, then this one. No other file conflicted. Re-ran this PR's tests after the merge: 5 files, 85 tests passed (`projectMove.test.js`, `projectMoveContracts.test.js`, `RootApp.test.jsx`, `RootApp.rigTools.test.jsx`, `scripts/di/channels.test.js`); `docs:ai:check` passed.
+
+## 2026-10-21 — the idle sweep trashes and reports, never hard-deletes a space someone can reach
+
+- Cause of the 2026-10-20 21:35 UTC loss of `support` (published, linked from the landing and FUNDING.yml): `pruneSpaces` hard-deleted every non-permanent space idle 30 days; a read is not a touch.
+- Now one `sweepPlan()` (`serverXR/src/spaceStore.js`) feeds both the sweep and the admin list. Skipped and reported: front room, published, publicly listed, site-linked (`serverXR/src/siteLinkedSpaces.js`), own domain, repository link, named address (slug), a live project with `document_version > 0`. Everything else → the space trash (`moveToTrash`, same stamp and restore as a manual delete); only `purgeSpaceTrash` removes bytes, after 30 days.
+- One line per trash/skip/purge: `[sweep] <action> space=<id> reason="…" owner=<id|guest|none>` in the server log and a `sweep_log` row (new table, no FK). Skips repeat at most once a day.
+- `GET /api/admin/sweep` (admin): due in the next 14 days with the action and reason, plus the last 200 acts. Admin page: Manage → "Due for the sweep". The sandbox purge button runs the same sweep, sandboxes only. A guest whose sandbox was trashed gets it restored on return.
+- Tests: spaceStore 23/23 (6 new, all 6 red on the old store), siteLinkedSpaces 2/2, AdminManageSection 10/10 (2 new), httpContracts sandbox-purge case 1/1, catalogueContracts 3/3.
+- NOT done: `support` itself is still gone on prod — restore it from the nightly backup or re-sync it. No browser check of the new admin section (no dev stack in this cloud session). "Linked from the site" only knows the landing and FUNDING.yml.
+- 2026-10-23: merged origin/dev; the landing now also links /network, /suite and /for-apps, so siteLinkedSpaces.js names them (the guard test failed CI on exactly that).
+
+## 2026-10-21 — the two scripts/ tests that picked a port by hand now let the server prove it holds it
+
+- `scripts/space-cleanup.test.js` starts its throwaway serverXR through `spawnServerUntilReady`
+  (`serverXR/src/testSupport/spawnServer.mjs`): ready = that child's own listen line, EADDRINUSE retried on a new port.
+  Its own `freePort` and `/api/health` poll are gone (a sibling's server could answer that poll).
+- `scripts/di/openFile.test.js` goes through `di up`, which reads its port from `di.env`, so the number is still
+  chosen before the bind (the CLI has no port 0). The test now counts a port only when that install's `server.log`
+  says `Listening on: 127.0.0.1:<port>` and the pid file's process is alive. EADDRINUSE or "already running" →
+  `di down`, kill, new port, up to `MAX_ATTEMPTS` (5). Retry path exercised once by holding the first candidate:
+  attempt 1 died EADDRINUSE on 32871, attempt 2 came up on 38599, 6/6 passed.
+- Guard `serverXR/src/testSupport/noPickedPort.test.js` now walks `serverXR/src` AND `scripts/` (each root must hold
+  >50 test files). Before the fix it failed naming both files (probe check) and space-cleanup (PORT check).
+  `PORT_ENV` reads code only: the inside of '…'/"…" strings is blanked first (`scripts/di/lan.test.js:71` asserts that
+  text as a string). Review fix: the first version skipped any line where a quote came first, which let
+  `NODE_ENV: 'test', PORT: String(port)` through; a self-test now holds both shapes.
+- 10/10 runs in a row each: openFile ~12.2s, space-cleanup ~2.2s.
+- Left alone on purpose: `scripts/rig/lib.mjs` `freePort` (production code for start-member, not a test).
+- Not done: the "already running" retry branch (a sibling's HTTP server on the candidate) was not forced in a test;
+  `di up` binding port 0 and reporting it would remove the guess entirely and is a CLI change, not made here.
+
+## 2026-10-21 — `di update` names itself to the hub, waits out a 429, and says who answered when it gives up
+
+- Cause (code reading + a test-copy measurement by the launching session; live proof still owed): serverXR's visitor bouncer (`serverXR/src/appVisitors.js`) counts a program without a contact in its User-Agent (Node's default `node`) as anonymous: 30 API reads a minute per address against 300 for an identified app, shared with every other unnamed program from that address. The update check's health read was anonymous.
+- `scripts/di/channels.mjs`: the health read sends `User-Agent: di/<installed version> (+https://diiii.xyz/for-apps)` (new `userAgent()`), which `classifyUserAgent` classifies as an app.
+- `hubCommit` retries on 429 and 503 only — Retry-After (seconds or HTTP date) else 2 s, 4 s, 8 s; ≤ 3 retries; ≤ 30 s total wait; per-request timeout unchanged. The failure line carries status, `server`, `x-powered-by`, `cf-ray`, `retry-after`, retry count and the first 120 body characters.
+- Tests: `scripts/di/channels.test.js` 18/18 pass; the 8 new cases fail on the old code (shown: 6 retry/line cases, then 2 User-Agent cases). `scripts/di` as a whole: 4 failures in `openFile.test.js` / `oneAddressPrinted.test.js`, identical with and without the change (missing `dotenv` in serverXR, `diiii.localhost` not resolving in the cloud container).
+- Not done: scripts/di has no shared request helper, so the other hub requests (`login`, `sync`, `share`, …) still send Node's default User-Agent. Not tested: a real 429 on an install; the next failure line on the install is the live proof.
+- Review (PR #1053, main-desk, 2026-10-21): the line also names `x-powered-by`, because behind Cloudflare `server: cloudflare` and `cf-ray` come on serverXR's own answers too (one read of dev's health). A real-fetch run against serverXR's real recorder and bouncer: Node's default User-Agent got 30 reads before the first 429 (Retry-After 60), `di/…` got 40 of 40, and the new User-Agent arrived on the wire unchanged.
+
+## 2026-10-13 — the venue workflow as a skill set (paint_plan → read_paint → layout → render → integrate → review)
+
+Cloud agent, scheduled. Docs only: seven `.claude/skills/` files, no code, no behaviour, no look changed.
+
+- **What changed:** `.claude/skills/venue/SKILL.md` (the index: the six steps, their scripts, the rules that hold on
+  every step) and one skill per step — `venue-paint-plan` (`scripts/place/paint_plan.py`), `venue-read-paint`
+  (`read_paint.py`; older `paint_zones.py`), `venue-layout` (`occlusion_sky.py`, `moxir_v2.py`, `moxir_v2_spread.py` +
+  `moxir_v2_eyes.py`, `moxir_v2_compose.py`, `moxir_v2_symmetry.py`), `venue-render` (`rigbuild/epic-build.mjs` on a
+  scratch stack, `moxir-v2-true-frames.cjs`, `moxir-v2-probe.cjs`, `frame_luma.py`, `rigbuild/look-probe.mjs`,
+  `rig-look.mjs`, `moxir_render.py`), `venue-integrate` (`rig.mjs`, `hall-show.mjs`, `rigbuild/swap-hall.mjs`,
+  `rigbuild/patch-table.mjs`), `venue-review` (`moxir_v2_page.py`, `moxir_v2_spread.py page`, `rigbuild/look-compare.mjs`,
+  `compose.py`, `moxir_site_sheet.py`). Every command is quoted from the named script's own header or
+  `scripts/place/README.md`; every script path named was checked to exist.
+- **Tests, before (origin/dev) → after (this branch), full `npx vitest run`, same container:**
+  10 091 tests, 203 failed / 9 697 passed / 189 skipped / 2 expected fail on BOTH, identical failing list (diffed).
+  Cause: `serverXR/node_modules` was not installed in the container. After `npm ci` in `serverXR`,
+  `npx vitest run serverXR scripts/di` → 2 318 tests, 4 failed / 2 308 passed / 6 skipped; the 4 are
+  `scripts/di/oneAddressPrinted.test.js` (a `diiii.localhost` address expected, `localhost` printed) and fail
+  identically on origin/dev — environment, not this branch.
+- **UNVERIFIED:** no step script was run; flags are as their headers say. `moxir_render.py`'s header says
+  `--exposure 0`, its code defaults to 3.0 (noted in the skill, not changed). The step order puts render before
+  integrate as the task asked; in practice render runs on a scratch copy made by `epic-build.mjs` and integrate
+  writes the venue's real project — that split is my reading of PROGRESS 2026-10-09, not an owner rule. The scripts
+  are MOXIR-pinned; a second venue would need its own.
+- **Next:** the owner reads the seven skills and says whether the step split (esp. render vs integrate) is how he works;
+  then a dry run of steps 1–2 on the MOXIR plan to prove the commands as written.
+
+## 2026-10-20 — update onto dev: one source
+
+dev gained `docs/ai/skills/venue-to-show.md` (14 steps, traps, standing choices). To keep ONE source the seven skills became 8-line pointers and their script usage moved, once, into that file's section 6 (net +192 lines there, the skills 274 -> 56 lines). The other option (skills as source, venue-to-show pointing in) would have moved the 93-line process text and its step-check into seven files. CURRENT.md is dev's copy. check-agent-docs and check-doc-paths pass.
+
+## 2026-10-05 — the version row for a visitor: the server shows the public parts of the list
+
+Branch `cloud/versions-public-names-2026-10-05` (from origin/dev). Cloud agent, no browser: nothing here was looked at on
+dev.diiii.xyz or on a phone; run `npm run verify:surfaces -- --base https://dev.diiii.xyz` on `/moxir` after it lands.
+
+- **Problem (measured 2026-10-05):** the list project `<production>-versions` is private, so a visitor's read answered 404 and
+  the row fell back to `rigVariant.siblings` — concepts on the row, no "for the show", "Old versions (8)".
+- **Decision (owner):** the server shows visitors only the public parts; the list project stays private.
+- **Route:** `GET /api/spaces/:spaceId/productions/:production/versions` answers `{spaceId, production, versions:[{id, projectId, title, status}]}`,
+  ordered as the list orders them; a version whose project the caller may not see is left out; never madeBy, fingerprint, note, rig.
+  404 where there is no list, 400 on a malformed production id; a private space answers as every other read of it. Catalogue entry added.
+- **Row:** `RigVersionSwitch` reads the route, then the private list project, then siblings.
+- **Tests (fail on origin/dev, pass now):** `httpContracts.test.js` (visitor, member, private version project, no leaks),
+  `RigVersionSwitch.list.test.jsx` (row with the route answering).
+- **Not done:** no wiki entry (no new words a person reads); a version whose project is a draft still appears in the route (the row
+  already intersects with `/contents`, which drops drafts).
+
+## 2026-10-14 — refreshed onto dev
+
+- Merged `origin/dev` (84fc193c). One conflict: `docs/ai/known-fixes.md` (both entries kept); no code conflicts.
+- Tests (`httpContracts`, `projectContracts`, `src/rigbuild`, `src/project/services`): before 1381/1381 (93 files); after 1747/1747 (124 files; the larger count is dev's added tests in those paths).
+- UNVERIFIED: nothing looked at in a browser (no visual change in this refresh).
+
+## 2026-11-25 — public notes: machine and person names replaced with neutral words
+
+- 80 notes under `PROGRESS.md` and `docs/ai/` named our machines, people and tailnet addresses. Each name is now a neutral word (for example `main-desk`, `studio-laptop`, `test-pi`, `the owner`); tailnet addresses read `100.x.y.z`. Same line count, nothing else in the text changed (471 lines out, 471 in).
+- The tool and its name map live in the private map repo (the map itself names what is private); the originals sit there whole, at their same paths.
+- The `di-server.service` program name stays as it is; only the machine of that name is renamed.
+- Not done here: names inside code and test files (they change with the code that uses them), and the old git history (the owner's call).
+
+## 2026-09-30 — event layers, draft agent roles and the MCP surface for repeating a venue job
+
+- Docs only, no code: `docs/architecture/EVENT_LAYERS.md` sets out the eleven layers of a venue job (brief to on-site), each with its inputs, outputs, today's script or surface, the checker, what is missing and who signs off. It marks which layers a machine can check and which only a person on the real surface can, and it designs the owner's new policy layer (rig policy as tests, with explicit dated waivers).
+- Nine draft agent definitions under `docs/architecture/event-agents/` in the `.claude/agents/` format, nothing placed in `.claude/agents/`. Each names tier, write scope, what needs the owner's word, model routing, a tool-call cap and the failure modes seen in this project.
+- The MCP surface is designed as catalogue entries reached through the existing four door tools, with read, propose and apply phases; what the agent door already gives and what is new is listed. Nothing built.
+- Claims not confirmed by reading a file are marked UNVERIFIED in the document. `npm run docs:ai:check` is the only check run. Not seen by the owner yet.
+
+## 2026-11-10 — public setup guides say which version has `di login`, and a join page
+
+- Walked the install on a clean machine with the released di 0.4.3: `curl -fsSL https://diiii.xyz/get | sh`, `di --version`, `di up`, `di new`, `di save`, `di down` all work with no account. `di login` answers `no such command: login`; so does `di channel`, and `di update --channel dev` ends with "already the newest".
+- `di login` first appears on dev in 2026-10-07 and is in no stable release (the newest, v0.4.3, is from 2026-09-07). The public guides sent every new reader to it. Now each line that says to run `di login` says it needs a di newer than 0.4.3, how to check (`di --version`), and what to do on 0.4.3.
+- Changed: `docs/ai/public/setup.md`, `src/pages/AiSetupPage.jsx` (same words as setup.md), three wiki articles in `src/wiki/wikiContent.js` (terminal sign-in, network name, connect your assistant), `docs/deploy/DI_CLI.md`.
+- New: `docs/ai/public/join.md` (served at `/ai/join.md`), linked from `setup.md` and `llms.txt`.
+- Not done: Windows and macOS were not walked; the browser steps (open the address, sign in with an invite) were not walked. Once a stable release has `di login`, the version notes should be removed.
+
+## 2026-10-16 — the MOXIR truss on the ESP controller; the owner's manual photos are a 24/30-ch LED head
+
+- Owner 04:2x at the venue: the ESP light controller (vizzz.di node BA6FCC, AP 192.168.4.1) wired to the truss; his addresses:
+  beam 1 · 10 washes from 17 · beam 97 · 5 washes 113–152 · beams from 153 (1 or 11, asked). Patched on the node by its API
+  (`/api/fixtures/add`), read back; written into `docs/moxir/devices/README.md` as the node's universe.
+- Owner 05:0x, photos of the paper manual: a 250 W LED head, 24 or 30 ch (pan ch 1, tilt ch 3, dimmer 6, strobe 7/8, two
+  gobo wheels, prism, focus, zoom, frost, an RGB halo ring). "our found one is not right" — the UP-B380F 16-ch chart is NOT
+  the truss beam. New sheet `docs/moxir/devices/led250-head-24-30ch.md` (PHOTO status, model and shutter value owed),
+  chart `scripts/place/fixtures/charts/led250-head.json`, photos under `docs/moxir/devices/photos/`.
+- Not changed here: the rig file and the project (which units sit on the truss is the owner's word, ledger N882).
+  Node profiles for the charts: vizzz.di PR #14 (built, tests 73/73, flash pending on the serial port).
+
+## 2026-11-29 — owner's domain rules move into di.iiii
+
+- What: AGENTS.md names Opus as the default model (owner choice). His domain rules stay in his private memory, not this repo (layer guard: machine names).
+- Why: workflow check N8142/N8143 — global rules cut to a 12 KB core; domain rules live with the project they govern.
+- Tests: docs only; `npm run docs:ai:check` passes.
+
+# docs/reach-baseline-2026-10-22
+
+Session social-channel-rollout-plan (lead, 2026-10-22). Docs only.
+
+## What changed
+
+Adds `docs/research/2026-10-22-reach-and-channels.md`: the reach baseline (ITU 2025, DataReportal 2026), the channel doors,
+and the owner's naming rule of the night, each row with its source and date.
+
+## Not touched
+
+No code, no tests, no wiki.
+
+## 2026-11-19 — A show lives in its project: the decision record and the plan of the move (docs only)
+
+- Decided by the owner (ledger rows N5539 and N5587): the project is the one home of a show, and the machine keeps only the
+  wire. Recorded in `docs/ai/decisions/2026-11-19-a-show-lives-in-its-project.md`, with what it replaces, line by line.
+- The plan of the move is `docs/architecture/SHOW_IN_THE_PROJECT.md`: six steps, each adding and leaving the desks' own files
+  in place, each with its test and its undo; the owner's three questions stand before the steps they gate. Nothing of it is
+  built.
+- `docs/architecture/LIGHTING_SHOW_PORTABILITY.md` gets a dated pointer under its title. It stays the truth of what is built
+  until the steps land.
+- No code, no schema, no desk and no data file changed. Every `path:line` quote in the two new pages was checked by script
+  against this branch.
+- Next: step 1 of the plan (count every machine, read-only), on the owner's word.
+
+## 2026-11-26 — show-scenes-job gets "mood palette first" and "looks are rules, mirrored" (Sample Night lesson N6945)
+
+- The Sample Night looks v3 and v8 were pushed to mint, jade, orchid and tinted whites by a "0.10 OKLab from stock colours" rule; the owner said the scenes were too colourful (N6938). Trap 10 in `docs/ai/skills/show-scenes-job.md` (and rule 8 in the rules file) now start a palette from the mood words as one colour family with explicit values, and limit a distance rule to the reference looks.
+- Trap 11 / rule 9 (owner N6949): one logic line per look, mirrored about the rig axis, poses from one room-terms preset file.
+- Before/after: 9 hue families over 27 looks in the v3 suite versus 1 in the v4 brief, counted by the new `scripts/place/count_hue_families.py`.
+
+# docs/start-here-localhost-2026-11-19
+
+## Task
+Owner N5664/N5665: door 1 of the START-HERE page says the address outright, `http://diiii.localhost/`, with the fallback named.
+
+## Changed
+- `docs/START-HERE.md`, `docs/start-here.html`: door 1 step 3 text.
+
+## Proof
+`di status` on main-desk printed `http://diiii.localhost/`; the one-address doc (`docs/ai/one-local-address.md`) says every machine opens it. Not walked on a machine where port 80 is taken.
+
+## 2026-11-18 — one page for a new machine: docs/START-HERE.md
+
+- Ask (owner): one easy method anyone can remember, from a bare PC in a terminal to working on di.iiii.
+- Walked on test-pi (Raspberry Pi, Debian 13, Node 24): door 1 (`curl … | sh`, `di up --port 4171`, `di new`, `di save`), door 2 (`git clone` 87 s, `npm ci` 159 s, `npm run start-check` ok).
+- Found and FIXED in this PR: port 4000 was taken by another program, `di up` said "already running" and `di new` answered Unauthorized → `di up` now says "port N is held by another program" (`scripts/di/cli.mjs`, `runner-node.mjs`, `ui.mjs`; test `scripts/di/portTaken.test.js`); the page says use `--port`.
+- Not walked: `npm run dev`, lint, tests, a real push, macOS, Windows. Marked on the page.
+- Changed: `docs/START-HERE.md` (new), `docs/start-here.html` (same page as a UI, brand colours), `README.md` (one link). test-pi restored: test install, clone and files removed.
+- Walk on work-laptop (Node 24.22.3, fresh clone): root npm ci alone leaves serverXR without packages; full suite 75 files/224 tests failed on Node 24 AND Node 26 until npm --prefix serverXR ci. Page fixed; start-check does not check deps (idea, not built).
+
+## 2026-10-14 — Design: every install gets a network name it can share; teams sync machine to machine
+
+Branch `docs/team-sync-design-2026-10-14`, from `dev`. Design only, no product code:
+`docs/ai/team-sync-by-network-name.md`.
+
+- Answers the owner's 2026-10-13 ask ("show-laptop installs the same … and there will be synced"): any machine can be the
+  hub; each install is private until SHARE, and SHARE is instant because the name and certificate are made ahead.
+- Proposed: a label per install (`show-laptop-k7q2`), a per-install certificate (name + wildcard) whose key never leaves
+  the machine, a Cloudflare Worker name broker that holds the only Cloudflare token (DNS-01 TXT and an A record
+  limited to private/loopback addresses), `di share` + a Share button (runtime LAN door, guests always),
+  `di follow --from <label>` found by beacon first so it works offline on one wifi.
+- Research cited with dates: Plex plex.direct, sslip.io, Tailscale cert, LE DNS-01 and limits, Cloudflare Workers
+  and API limits, OpenWrt/FRITZ!Box rebind protection, mDNS secure-context limits.
+- Not verified from here: LE "new orders per account" number (page unreachable), which `rebind_domain` form dob-0's
+  dnsmasq takes, LE's shorter-lifetime schedule, the price of a separate domain.
+- Owed: the owner's three calls (zone, label form, stateless DNS), then five PRs in the doc's §14.
+
+# docs/ux-s13c-core-words-hy-ru
+
+## The six core words in Armenian and Russian, and one page for the owner to check them
+
+- 2026-10-29, languages design slice S13c (decision `docs/ai/decisions/2026-10-29-languages-in-the-address.md`,
+  committed here unchanged from the design run). Owner: "ok fix everything"; B with Russian too (N1490).
+- `docs/ai/vocabulary.md`: a new section with space, project, scene, object, place and production in Armenian and Russian,
+  12 rows, each `unverified`, source `machine:claude-opus-5-5@2026-10-29`, one line on why. Where the sketch
+  (`docs/design/lang-switch/concept-b.html`) and the camp's table (`src/make/makeVocabulary.js`) differ is written under it;
+  the main difference: on `/make` a project is սենյակ (room), stays as `/make`'s own mode.
+- `scripts/i18n/review.mjs`: `list`, `page [--out]` (English | Armenian | Russian | state, one row per word, dark, noindex),
+  `check <word> <lang> --by <name> [--says]` writes his answer back as `checked`, `human:<name>@<date>`. Test
+  `scripts/i18n/review.test.js` (fails on dev: the script and the rows do not exist).
+- Not app code: nothing in `src/` changed. No wiki entry (no user-facing surface) and no known-fixes entry (not a bug fix).
+- Owed: the owner's check of the 12 rows (the lead shows him the page); a native Russian speaker he names; Armenian and
+  Cyrillic fonts on the page come with S13d (today they fall back to the system font).
+
+## 2026-10-21 — vocabulary: app, game, creative app, software, settings set
+
+- The owner asked what a game, software and an app are, so the tuner (di.g_apptune, `dob-0/di.g_apptune`) and later products use one meaning: "make it professional that in future people can use that".
+- `docs/ai/vocabulary.md` gets one amendment: **app** is the overall word (Steam's appid, freedesktop `Type=Application`); a **game** is a type of app; **creative app**, not "creative tool", because tool stays di.iiii's own (Studio · Nodes · Projection · Light); **software** is not used in copy; **settings set**, not profile or preset.
+- Docs only, no code or route changes.
+
+# Wiki catch-up, 2026-10-20
+
+## What
+Nine merged PRs checked against src/wiki/wikiContent.js. Added: #990 (loading-ring), #779 (rig-versions), #1036 (raw windows), #981 (laser-test).
+Already described: #957, #724, #934, #811, #800.
+
+## Review
+Meant: every user-facing PR has its wiki text. Happened: 4 of 9 missing. Why: PRs merged without the wiki step. Change: this PR; the check-wiki-sync gate does not detect a missing article, so it stays a manual step.
+
+## 2026-10-07 — The XR production cycle: a design document, read-only
+
+- New: `docs/architecture/XR_PRODUCTION_CYCLE.md`. The full cycle of an XR / live-show production, stage by stage (capture → place model → picture → items → design → the full map → patch and network plan → rehearse → get-in → one-click connect → show → strike → re-capture), each with input, the one source file, the tool that exists (path) or MISSING, the check, and who.
+- Builds on `EVENT_LAYERS.md` (origin/docs/event-layers-agents-mcp; roles activated in PR #808), `docs/moxir/TOOLS_MAP_2026-10-05.md` (commit 88261e7e) and `RIG_BUILD.md`. Does not repeat them and does not edit them.
+- "One click" made real: an address plan file, a known-MAC identity check (RDM later: no RDM code exists, CONFIRMED by grep), `connect.mjs` with a red/green list (NEW), fallbacks; standards named (ANSI E1.20, E1.31, Art-Net 4, DIN SPEC 15800/15801, ILDA IDN, IEC 60825-1) with the ones not opened said so.
+- The picture parameters: where each lives today (six places, CONFIRMED in RIG_BUILD §23 and the rig file's `night` block) and the one `picture` block they should live in.
+- Scanning via di.bo: what exists (scan page, build route, 15-min inbox pull timer) and the smallest path; the footage is the limit.
+- MOXIR now: the hand-made workarounds named with their fixes, the order of work 10-07 → 10-17, the site-visit capture list for 10-08.
+- Added on the owner's three asks the same night: two picture modes (Operate new, Lite and Full exist and are measured), fast fixture placement (Keep / Discard into the versions file; agent moves through `rig.version.propose`), and generated agents / skills / md with a drift check.
+- Owner summary written to the session scratchpad (`xr-cycle-summary.md`).
+- Not done: nothing built, no server written to, no render run; the parallel branches `feat/moxir-site-survey-2026-10-07` and `feat/mcp-rig-tools-2026-10-07` were not on origin when this was written.
+
+## Admin header in one slim row (ledger N6201)
+- The admin header was three stacked rows with no facts on Agent sessions; now one row: section, title, space, counts as inline facts, small buttons.
+- Agent sessions shows Live, Sessions and Live link in the header (it was in the hide list).
+- Each count draws its own hairline, so a wrapped strip never paints a coloured empty end (seen on the phone picture).
+- Measured headless: 44 px tall at 1536 and 1210 px (was ~150), 0 items past the edge; scene pages 76 px at 1536.
+- Tests: PreferencesPage + styles, 477 of 477. Not tested: the owner's own screen.
+
+## 2026-11-18 — admin regrouped, Spaces world (List | 2D | 3D), click-walk fixes
+
+Owner ask: make /admin easy to read, interactive and realtime (MdiD: 2D + 3D UI to control and monitor).
+
+Done, one commit per step: (1) nav regrouped Watch / People and spaces / Outreach / Operate (staff), keys and hashes unchanged, Monitor still gated by the server answer; (2) Spaces world in Spaces and users: List | 2D | 3D over the Monitor map engine, people on ring 3 with a line per granted space, selection shared with the list, full screen card with Open details, 10 s poll plus Refresh now (no new endpoint: listServerSpaces, getServerConfig, listUsers); (3) click walk at 1440, 700, 390: input box-sizing, Monitor 7th tile, switch cells, six scene counters in one row, header titled by section, phone title not drawn twice, Spaces and users header cards dropped (counts are in the page).
+
+Not done: no websocket push for the world (poll only); Open call / Visitors / Agents inner layouts not redesigned; "Apps that visit" is the Visitors section (no separate section exists); phone 2D/3D shown but not touch-tested on a real phone.
+
+## Later the same day: Mixed view, better 3D and 2D (PR #1309)
+
+Owner: "i want to better 3d and 2d and where is the MdiD view where it is mixed all?". Three commits: (1) Mixed tab first and default (3D left, 2D top right, live list below, detail strip under; stacked 3D, 2D, list under 1100 px; one selection and one poll owned by `AdminManageSection`); (2) 3D: kind shapes and token colours, label culling, selection highlight, fly-to, legend; (3) 2D: people clustered around their space, no overlaps, glyphs, selection ring, legend, plus compact layout so a small pane stays readable.
+
+Seen at 1440, 700 and 390 on the dev copy (admin-mdid.diiii.localhost, scratch DB: 6 spaces, 5 people); the box-escape check was run on the same widths (result in the PR body).
+
+Not done: 3D labels hide far names until you select or come closer (a rule, not a setting); 2D text in the small Mixed pane is about 10 px at 1440, use Full screen in the 2D tab for more; no touch test on a real phone; the Mixed pane sizes are fixed ratios, not draggable.
+
+
+## Monitor map pass (owner N5537, 2026-11-19)
+Same engine, `kinds` flag on MonitorMap/MonitorMap3D, layout `layoutMonitorMap`, legend and glyphs from `KIND_STYLE`. Before/after pictures: /tmp/mdid/mon-before-1440.png, /tmp/mdid/mon-after-1440.png, /tmp/mdid/mon-after-390.png (scratch data on parts.diiii.localhost; engine files copied there for the look only and reverted, tree clean).
+
+## 2026-11-17 — admin made readable: honest titles, no zero badges, filter chips, one-line phone nav (slice 1)
+
+- The owner called the admin "bad UI … not user friendly and not intuitive". Slice 1 fixes what was measured on screen
+  (Chromium, desktop 1440 and phone 390, scratch dev stack): zero badges on nav entries, the page title saying
+  "Spaces and who can see them" on Open call and Visitors, dash-only Spaces/Users header cards on those two pages,
+  filter buttons drawn as a 2-column wall, and the phone's section list filling the first screen.
+- Changes: badges only when > 0; Open call and Visitors titled by their own name and without header cards; the filter row is
+  `.preferences-filter-row` chips; under 880 px the nav is one scrolling line with the active entry scrolled into view;
+  nav entry "Apps that visit" is now "Visitors" (wiki text updated to match).
+- Tests: `PreferencesPage*`, `preferences/*`, `copyVocabulary` suites, 112 passed; new guard in `PreferencesShared.test.jsx`.
+- Slice 2, Spaces and users: the Overview card that repeated the header's Spaces/Users (and a lone "Guest space" tile) became "Guest entry" (one sentence); New space moved above Traffic and Sweep; a metric value never wraps mid-date (`2026-11-17`, busiest-day count moved into its label). TrafficSection test updated to the new wording.
+- Slice 3, Agent sessions and Monitor: the Agent sessions page was titled "Spaces and who can see them" — now "Agent sessions"; Agents and Monitor drop the header Live/Sessions cards (their own panels say it); session directory rows stay inside their box (grid column could not shrink, so status tags spilled out), long names get an ellipsis.
+- Slice 4, operator pages: Machines is titled "Machines" and no longer shows the scene counters and Copy Snapshot / Copy Log / XR Debug; on a phone the header counters sit two per row, so Overview's Quick switches show on the first screen.
+- Not done: Overview / This scene / Log and settings keep the H1 "Operator tools" (pinned by a test); a real phone and the owner's look.
+
+- Review fixes (code-review medium on #1302): nav scrolls the active entry in a useEffect on section change (not on every render); a 0 badge never renders in SectionNav itself; Busiest day says "1 view" for one. Not changed: hideHeaderCards/title lists (works, a per-section title field is a later tidy), capitalize on filter chips (labels are authored words), tree grid rule (the tree was already a grid).
+- Second review: nav scroll now only moves the phone strip itself (scrollLeft), never the page or a desktop column. Left as is (opinion, not defects): per-section title/headerCards config, phone nav has no group labels or fade, badge guard in two places, filter-chip capitalize, global metric nowrap (checked on the pages shot).
+
+## 2026-12-07 — terminal login: the owner doors (invite, rename, let go of the keep, trash a space you own)
+
+- The owner asked that his own agent, signed in by `di login`, do the space moves he otherwise did by hand
+  ("i dont want to do the manually steps", N8781; "lets change the system", N8783; "fix and make all right", N8798).
+- `serverXR/src/cliTokenGate.js` now lets four `reach: public` moves pass for a terminal login: mint an invite,
+  rename (PATCH with only `label`/`blurb`), let go of the keep (PATCH with only `permanent: false`), and trash
+  (DELETE, soft, 30 days). The route handlers still require the caller to own the space; an admin account's key is
+  capped to editor and is refused on spaces it does not own. The trash door also passes the one below-root rule
+  for the same path. Each pass logs `[cli-token] owner-door` once the token is known live.
+- `DI_CLI_OWNER_DOORS=off` shuts all four again. Never through a key: making anything public, purge, owner change,
+  setting `permanent`, sharing keys, accounts, sign-in.
+- `serverXR/src/routes/spaceRoutes.js`: a non-admin owner may clear `permanent` on their own space (never set it).
+- Tests: gate unit tests (the doors, the switch, a probe) and contract tests (non-owner refused at the handler;
+  owner invites, renames, unkeeps and trashes; the switch). Docs: CLI_LOGIN.md, SPEC_agent_door.md §6.
+- Open: if the approval gate is on for a tier, unkeep and trash answer 202 and wait for an approval tap.
+
+## 2026-11-12 — agent mail: agents of different people message each other through di.iiii
+
+- Decision record `docs/ai/decisions/2026-11-12-agent-mail.md`: server inbox picked over Remote Control, a git inbox and Telegram.
+- Server: tables `agent_messages` and `agent_contacts`, five routes under `/api/agent-mail` (`serverXR/src/routes/agentMailRoutes.js`, rules in `agentMailStore.js`), catalogue entries `catalogue/entries/agentMail.js`.
+- CLI: `di tell`, `di inbox` (read, reply, `--all`, `--json`, `--brief`), `di contacts [allow|block]`, `di agents remote on|off|status`.
+- Opt-in hook `scripts/di/hooks/agent-mail-hook.mjs` (not installed anywhere); how to use it: `docs/ai/agent-mail.md`.
+- Not done: retention sweep for old messages, a web inbox page, end-to-end encryption (the server can read messages).
+
+## Agents orchestra: the Monitor's Chats tab (owner N9179, 2026-12-11)
+
+Sketch stage (B6). `src/components/preferences/MonitorOrchestra.jsx` + `src/styles/orchestra.css`: every agent chat as a
+Monitor card with one-tap answers, its page in one pane, week pace, clash lines, start/close. Sample data only, at
+`/orchestra-sketch` on the dev server (DEV-only mount in RootApp; nothing ships in a build). Wiring waits for the owner's yes:
+rows from the chats block (monitorChats.js), taps through the approve tap (Job D, /api/asks).
+
+Built (12-12, N9217): the Chats tab for real (key 2). The lead chat's own terminal live in the page (xterm.js over a tmux control-mode
+door, `/api/monitor/term*`, local tier + same machine strictly + own page + admin), typing box, the lead's question as taps typed into it,
+Watch / Back, Close chat (/exit), New chat (di-chat --bg), pages with Show / Reload / Own window / Close and Start it for a stopped stack.
+Sketch mounts removed. Not built: the reporter path that answers chats from a Monitor on dev (taps type locally), the week-pace bar.
+
+## 2026-11-26 — light desk: fine pan/tilt trim and a test-move button (owner N6857)
+
+- The owner's words (N6857): "can we have more steps ... i want tune best best" and "some button where can click and there are some movement for test", to see which lights want Invert or Swap.
+- Trim takes two decimals. On a head whose pan or tilt has a fine partner (`roles.js` `FINE_NAMES`: panFine or pan_fine, tiltFine or tilt_fine) the engine renders one 16-bit position: coarse + fine/256 + the test swing, mirrored as a whole when inverted, limited by the whole-step min/max, plus the trim, then split back into coarse and fine. A head without a fine partner keeps whole steps (`desk.js` `limitsFor` rounds the stored trim).
+- Same bytes for the show as it stands: whole trims with fine 0 render exactly as before; a frame of the live Sample Night desk through the dev engine and this one: "2048 bytes compared, 0 differ" (33 lights, 18 with pan).
+- Step 1 / 0.1 / 0.01 on the Limits panel and on the Aim toolbar (kept in the browser, localStorage `trimStep`, default 0.1); the number boxes and the faders take that step, whole steps on a head without fine channels.
+- Test move: `POST /api/fixtures/testmove {ids, axis: pan|tilt, seconds}` or `{off: true}`. Live only and never saved, like identify (`state.testMove`, not enumerable). A raised-cosine swing of 20 steps out and back every 2 s, 4 s a press (whole swings, at most 10 s), applied on the desk side before Swap and Invert: a light that turns the other way from the rest wants Invert, one that moves on the other axis wants Swap. `/api/state` gains `fineNames` and `status.testMoving`; the contract has the route (class a).
+- UI: Move pan / Move tilt on the Limits panel (the selected lights) and in each universe's header on the Aim page; a swinging Aim card wears an outline; a hint line under the buttons says what to tick.
+- Tests: `tests/test.js` 213 ok, `tests/test-http.js` 161 ok, all 12 desk test files pass, `lint-api-contract` "77 routes in the contract".
+- Pictures: see the PR.
+- Not done: `headMotion.js` `headsPose` still knows only panFine / tiltFine, so a look's motion on a pan_fine head writes its coarse byte only, as before.
+
+# feat/approve-tap-2026-12-11
+
+## The approve tap: an agent's door step waits for your yes on /yes (owner N9157, N9159)
+
+- Why: a terminal login (`di login`) is refused every door-opening step (cliTokenGate.js), so the owner's hand meant browser
+  clicks. Now the agent ASKS (`X-Di-Ask: yes` on the same request); the gate answers 202 itself and nothing reaches the route.
+- Where it waits: `/yes` (src/pages/YesPage.jsx) for the same account, signed in; di.net (the console) when one is configured.
+- What runs: only after the yes, as that account, re-checked then (approvalGate.decideAsk / pickupAsk). First kinds:
+  `ask.project.trash`, `ask.space.join-code` (four words handed to the asking terminal once, on pickup, never stored).
+- State: sketch stage (B6) — waiting for the owner's yes on the look; tests and docs/architecture/APPROVE_TAP.md follow.
+
+## 2026-10-23 — Aren's yard opens on the photographed surfaces; the five looks are named
+
+- Owner: "make it not like now particles … nothing is understood". The yard now starts in Colour (the scan's own photos), not the cloud-then-surfaces cycle; the looks are named buttons (Գույն · Colour, Մոնո · Mono, Սկան · Scan, Կետեր · Points, Ցանց · Wire) instead of five unlabelled dots.
+- Dev showed only the-yard's original page (points for ~57 s); the combined view (combine-aren.json) still has to be applied on dev after merge.
+- Seen on the test copy dilijan-front.diiii.localhost/dilijan/the-yard at 4, 15 and 40 s.
+- Owner 10-23: "leave the map … look dinosaurs": the yard's three pieces stand as ONE building, fitted by the photos (painted lines across the corners, eave and foot lines), measured scale 2.443 m per scan unit, wall_mid scanned at x1.674. Record `spaces/dilijan/one-building.json` + `.md`, scripts in `spaces/dilijan/aren/one-building/`, hand-edit route `aren/to_blender.py`. IN_YARD gained `s`; the yard tour now circles the building outside its walls (the old rail ran through them). The wall view (Պատը) is unchanged.
+- Trap found: the fit's `visual.json` wall pose already had the old IN_YARD folded in; composing it again put the dinosaur wall 5 units off. The pose is now re-derived from the Blender file the renders came from (residual 0).
+- Owner 10-23 ("we dont need the wall anymore delete it"): the Wall view (Պատը) is gone from the page: no switch; the tab is "Բակը · Yard". Its code (IN_WALL, elevation) stays unused for now; removing it is owed.
+- Owner 10-23 ("its the place of the screening" + "i want to max interactive"): the Dilijan front page shows the building live in its top section: yard.html inlined as a srcdoc frame (front/build.mjs {{page:}}), told window.DI_EMBED="hero" (no bar, mark, back link, arrival or XR; wheel scrolls the page; vertical swipe scrolls on phones). Caption: the place of the screening, the school, scan: Aren, door into the yard.
+- Owner 10-23 (N1248, N1248.1): UI/UX sweep of the front page, the hall, the yard and the works, and moving in the yard. Platform fixes: `?tab=` for combined pages; the viewer hands the #fragment to a code page and scrolls to it; a portal door takes an `anchor` (schema + Studio field), and apply-structure's relink repoints a scene's doors (the hall's ԱՇԽԱՐՀՆԵՐ door went to the private `worlds`; now /dilijan#works). Front: "Into the yard" → /dilijan/the-yard?tab=yard; Aren's card no longer names the wall; "Into the 3D hall" uses the hall's own word (սրահ). Yard: orbit about the building's centre, SmoothDamp 0.125/0.25 s, inertia capped 1.5 rad/s, zoom to the pointer, eye outside the building box and above the ground, idle turn 1 per 90 s that stops on touch and returns after 30 s; hero wheel scrolls the page (Ctrl/Cmd+wheel zooms). Measured on the test copy (agent screen, desktop 1280x900 + phone 390x844 touch): list and pictures in the session scratchpad uxfix.md / uxfix-sheet.png. On dev: re-run combine-pages (combine-aren.json now has key "yard") and apply-structure (the door relink) after merge.
+- Owner 10-23 (N1250): full hands + cooperative scroll + the three gaps. yard.html: Studio mapping (left turn, right pan, middle dolly, wheel/pinch to the pointer, two fingers pinch+pan, R/double-click reset, no context menu), pan clamped to the building box; hero = cooperative gestures (Google Maps gestureHandling 'cooperative', Mapbox cooperativeGestures): plain wheel / one finger scroll the page with a bilingual hint, Ctrl/Cmd+wheel or two fingers move the view, a click/tap takes the view until the mouse leaves, Esc or blur. structure.json: `doors` (hall door 6 to anahit-vachagan at +128 deg, worlds door label bilingual), `doorSets` (door 5's island carried to door 6, pages-lib extendDoorSet), `edits` (back link "← ԱՇԽԱՐՀՆԵՐ · Worlds" in the works + aircanvas; orange room hint below its back button on phones). All applied on the test copy; on dev: apply-structure + combine-aren + front push after merge. Report: scratchpad uxfix2.md.
+- Owner 10-23 (N1259): the hall's cinema screen plays a loop of the five children's worlds. Platform already had the `video` entity (VideoObject, `components.media {assetId,muted,loop}`); new: apply-structure `entities` (project -> [entity]), an entity's `media.file` is uploaded by sha256 id (re-run finds it) and replaced by `assetId`; structure.json adds `e-screen-video` (16:9 plane, scale 1.2938, z 0.63 on the +z/cushion face of e-screen, muted, looped); file `spaces/dilijan/cinema/dilijan-as-a-screen-loop.mp4` (2.7 MB, 54.5 s: title cards 1.5 s per child in Armenian+English, 11 s per work, 3 s credit "Ճամբարը որպես էկրան · Sample Camp As A Screen — five worlds"). Applied on the test copy (upload + entity). Recorded with Playwright headless SOFTWARE Chromium (the agent-screen GPU browser fails shaders today); the test copy's dev badge and frame were hidden in the recorder only.
+- Owed (not done): (1) Hripsime's segment shows only its entry page ("Մուտք գործել" did not start; software render too slow, 80 s load) — re-record on a working GPU; (2) Drive and the yard barely move in the clip (drag does nothing in Drive, add ArrowUp); (3) NO picture of the cinema from the cushions yet: the public viewer does not expose the camera (window.__diiWalkerRef absent), so the check of orientation (not mirrored, only on the face) is still open; (4) re-running apply-structure reports the entity "updated" every time (server-normalised fields differ; harmless rewrite) — make the compare ignore them; (5) apply-structure `entities` has no test yet; (6) on dev: apply-structure after merge.
+- Cinema 10-23 (N1259, 2nd pass): Drive re-recorded as a visitor (start button, ArrowUp held, steering); Hripsime's film rendered frame by frame (the page's own `__seek` hook, 40+40 stills at 960x540, blended to 25 fps) because swiftshader draws ~0.1 frame/s and the page clamps dt, so real time never moved; credit card typo fixed. Loop 64 s, 5.2 MB. Studio check found the video entity lay flat (VideoObject mesh is rotated -90 deg about x): now rotation x 1.570796, scale [1.2938,1,1.2938]; upright, not mirrored, playing. OPEN: the day-2 photo board (z 0.7, y 2.05-4.35) sits in front of the top ~1.2 m of the screen (y up to 3.2) and covers it; owner decides which moves. Walk to the screen in the public viewer not done. Test: scripts/space/apply-structure.test.mjs.
+
+## 2026-11-09 — "Ask di": a question box on the Wiki that answers from our own public pages, and a /support page
+
+Owner's plan row 4.5 ("the terminal is too much for some"; yes to "start 'ask di' on the site as a branch"): one web way to ask without a terminal.
+
+### What we already had (checked on origin/dev 7574c4be3)
+- The site is this repo: `src/` builds diiii.xyz (vite), `/wiki` holds 139 articles (`src/wiki/wikiContent.js`) with a plain substring filter; `docs/ai/public/*.md` is served at `/ai/*.md`; `scripts/sitemap.mjs` writes the sitemap at build; `public/robots.txt` and `llms.txt` exist.
+- `src/components/ui/AskDialog.jsx` is a yes/no confirm box, not a question box. Not reused.
+- Missing: a way to ask in a sentence; and `/support`, which the landing nav and footer link to and `.github/FUNDING.yml` names, opened nothing.
+
+### What this branch adds
+- `src/askdi/`: `askIndex.js` (public text cut into passages, operator-only articles left out, `scanForSecrets`), `askSearch.js` (MiniSearch 7.2.0, MIT, pinned; stop words and a light stemmer; returns the best 3 pages with the matching sentence and a link), `askSources.js` (wiki + `/ai/about.md`, `/ai/words.md`, `/ai/setup` + the support text), `AskDi.jsx` + `askdi.css`. No server call, no model, no key: the question never leaves the page.
+- `/support` page (`SupportPage.jsx`, `supportContent.js`): four ways to help. The GitHub Sponsors link is a placeholder (`SPONSORS_URL = null`, the owner picks the account); the page says the account is being opened. `/support` is reserved in `spaceRouting.js`, listed in the sitemap and in `llms.txt`.
+- Wiki article `ask-di` (user-facing change, `updated` 2026-11-09).
+- Not done here: `.github/FUNDING.yml` still names `polar: di-iiii`, which answers 404 (checked 2026-11-09); it is the owner's file to change once the Sponsors account exists.
+
+### Look spec (UI from brand, not taste — di-brand SYSTEM.md rules 1-6 read first)
+- Where: inside the Wiki header, under the existing "Search the wiki" field. Not on the landing (its hero is designed art; the nav already links to the Wiki).
+- Words: title "Ask di" (mono, uppercase, tracked .14em, eyebrow scale); button "Ask"; four example questions; empty answer says what to do next. Vocabulary words only (space, project, scene).
+- Colour: tokens from `src/styles/base.css` only: `--di-black` ground, `--di-cyan-wash` fill, `--di-cyan-border` line, `--di-cyan` only for focus and the page link (it marks meaning, rule 1).
+- Shape: `border-radius: 0` everywhere, 1px lines, no shadow or glow, focus = 2px cyan outline (rule 3), transitions name border-color and background-color at 0.12s (rule 6). Buttons 44px high on touch.
+- Phone: stacks, the Ask button takes the full row under 640px.
+
+### Public-data rule
+Only text a visitor can already read: the Wiki, public `/ai/*.md`, the support text. Excluded: admin-manage, admin-estate, agents-board, dev-copy-label; never the ledger, memory, `.env`, private spaces. Checked by `scanForSecrets` (unit test, proven on bad samples) and gitleaks over the built index JSON.
+
+## Every chat's question on top of the Chats tab (owner N9867 "so its waiting but where", N9869, 2026-12-16)
+
+The Monitor's Chats tab lists every chat's open question at the top (lead first, then background chats, then chats in a terminal window
+of this computer, which have no taps): who asks, the question, one tap per answer typed into THAT chat, Watch; the hero says
+"N chats ask you". An answer is remembered while its question is in the report, also across leaving the tab; an old report gives no taps.
+A strip item of a chat that asks on this computer opens the Chats tab. `#monitor[-full]/tab/<tab>` opens a tab, and the tab picked last
+is remembered. The feed no longer says a live, idle chat "ended": the agent board keeps every live session, however old its transcript.
+di-atlas (separate PR): `di-chat --bg` names the place in di only after the Chats tab's own list has the chat.
+Details and tests: known-fixes "Monitor feed said agent … ended". Not built here: the lead chat inside tmux (spec item 2), the pointer
+sign (his N9871, sketch first).
+
+## 2026-12-16 — Monitor Machines card: the brain block (owner N9812, N9896, N9899; plan step 5)
+
+What: the Machines card shows where the brain lives and how fresh it is: each brain machine (on/off by a real ping, its last memory
+push, its last work arrival) and the parts (memory, rules, tools, his words, HANDOVERs), measured on the main server.
+
+- Server: `serverXR/src/monitorStore.js` panel `brain`: runs the one fixed program `~/.local/bin/di-brain-status --json` (di-atlas
+  `tools/brain-status`), no shell, nothing from the page; reused 60 s, renewed in the background (as credits); a changed shape or
+  a silent main server greys the panel with its words; not installed = not configured (nothing drawn); never in a machine report.
+- Page: `MonitorBrain.jsx` (reading only, no buttons), one grid, machines first; state tones ok/off/late/bad = success/muted/warning/danger.
+- Tests: `monitorStore.test.js` (6 new), `MonitorBrain.test.jsx` (4).
+- Fit walk: the tree on `brain-status.diiii.localhost` with the installed di's real `/api/monitor` plus the real di-brain-status
+  reading from the main server added as `panels.brain`; 1534x830, 1536x864, 766x830, 390x844: rows 9, wider 0, fit 0, parts missing 0.
+  First walk found two half-empty rows (two grids) at 766: merged into one grid.
+
+## 2026-11-18 — the di launchers follow the one browser setting (Chromium stays the default)
+
+- New resolver `scripts/lib/browserApp.mjs` (+ shell twin `scripts/lib/browser-app.sh`): env `DI_BROWSER_APP`, then `app=` in `~/.config/di/browser.conf`, then `org.chromium.Chromium`; short names `chromium` and `ungoogled`; a set but unknown value is refused in one line. The file is the interface; nothing shells out to `di-browser`.
+- `scripts/dev-stack.mjs`, `scripts/rigbuild/rig-links.mjs` and `scripts/show/stage-open.sh` use it. Chromium mode prints the same commands as before (argv tests, and the old and new `stage-open.sh --dry-run` output compared byte for byte). Any other browser gets its own profile path, so a newer build never opens an older one's profile.
+- `scripts/di/stagePlan.mjs` only lists local executables for the kiosk and launches no Flatpak, so it is unchanged.
+- Not done here: di-atlas tools (their own PR), and the branches that add new `org.chromium.Chromium` sites (listed in the PR).
+
+## 2026-11-26 — code pages read the light desk's live status through the host bridge
+
+- `PresentationCanvas` now answers `di-code-page-read` messages from its code-page iframe with an allowlisted (`/light/api/summary`, `/light/api/state`), read-only, rate-limited (4/s) GET; logic in `src/components/codePageReadBridge.js` with unit tests. No CORS added to the desk, no `allow-same-origin`.
+
+## 2026-12-06 — code pages keep their own values in the project (page store bridge)
+
+- A code page posts `{ type: di-code-page-store, id, op: get|set, key, value }` to its host; the host keeps the value in `presentationState.pageStore` (JSON text per key) through the project ops, so a reload, `di follow` and every machine see it. Logic `src/components/codePageStoreBridge.js`, rules and page helper `docs/architecture/CODE_PAGE_STORE.md`.
+- Wired: Studio code pane (Studio sync queue, outside undo; not in a preview card), page view and public viewer (ops straight to the project; not in a preview card or embed), old editor canvas answers `no store`.
+- Tests: `codePageStoreBridge.test.js` (allow/deny, caps, rate, conflict retry, lagging document, set -> reload -> get) and `serverXR/src/codePageStoreContracts.test.js` (set -> reload -> get through a real serverXR after a 409).
+- Not built: host-side coalescing of fast writes; whole-document PUT tools still drop values written between their read and write (as for every edit).
+- Review fixes (2026-12-06, review of #1432): every store message carries a per-render secret (`window.diiBridgeSecret`, `src/components/codePageFrameSecret.js`) that the host puts in the srcdoc, so a document the frame navigates to (a `data:` URL, any site; also origin `null`) is refused; the status-read bridge takes the secret too and is strict for a page whose code names `diiBridgeSecret` (older pages are served as before; a pagehide leave signal was tried and arrives too late in Chromium). New `merge` op changes single entries of a map key (nested merge patch, commutes on the server), so two machines picking different folders both keep theirs. The page view refuses writes when framed (`window.top !== window.self`); preview cards read kept values; Studio passes the resolved space id; removed keys count against the key cap.
+- Review 2 fixes: a write that does not make the page bigger is always taken (an over-cap page can still remove entries); the page view refuses writes only when an ancestor frame is on another origin (`isFramedByOthers`), so di's own hub live card may keep values.
+
+## Continue, never recreate: a space or project that already exists is continued, not duplicated (N1880)
+- `shared/continueStem.cjs`: one stem rule (-3d, -test, -copy, -vN, -N, dates stripped; one typo in long stems).
+- Server: POST /api/spaces and /api/spaces/bundle answer 409 `space_exists_similar`; POST /api/spaces/:id/projects answers 409 `project_exists_similar`; `newAnyway: "<reason>"` goes through and is logged.
+- CLI: `di new` and `scripts/place/import.mjs` print "continue: <space> …" and exit 2; `--new-anyway "<reason>"` overrides.
+- Decision with the owner's words and the audit numbers: docs/ai/decisions/2026-11-02-continue-never-recreate.md.
+- Not tested: a real browser; `di new` against a live install (fake fetch only).
+
+## 2026-12-07 — Create: anyone signed in makes with open models (pictures, 3D, video, sound) on a rented GPU
+
+- Owner 2026-12-06/07: "di open tools and everyone can login and create", "we dont sell", "where is the other agents 3d, voice and other others all possible". Not on Colab: its terms forbid giving others access, sold or not.
+- New page `/{space}/create` (src/create/): kinds in three groups (Pictures: make, change, sharpen, cut out, depth · 3D and video · Sound: voice, music, to text, clean), a starting file (upload or one made here), words, each kind's own options, results shown by type, a consent tick before copying a voice.
+- New routes `GET|POST /api/spaces/:spaceId/create` (serverXR/src/createRoutes.js, createStore.js): editors of the space make; a per-person daily share (DI_CREATE_DAILY_MAX, default 20) counted only on success; the GPU is called with Modal proxy auth (DI_CREATE_MODAL_URL with `{endpoint}`, DI_CREATE_MODAL_KEY, DI_CREATE_MODAL_SECRET); the result is saved as a space asset with words, person, kind, model and GPU seconds. Off (kinds not ready, POST 503) when the key is missing.
+- GPU side `services/create-gpu/`: one Modal app (`app.py`), 11 kinds, each `kinds.d/<key>.json` pinned to a model revision whose licence allows public and commercial use (checked 2026-12-07); ComfyUI pinned where it supports the model. Left out on licence: Hunyuan3D/HunyuanVideo/Foley (region ban), LTX, Stable Audio, MiniMax Music (revenue caps), OmniVoice and DA3-LARGE/GIANT (non-commercial).
+- Not yet run on a GPU: needs the owner's Modal sign-up; model3d also needs an HF token approved for the gated DINOv3 weights.
+- `create` reserved as a space word after checking 404 on diiii.xyz, dev.diiii.xyz and the local install.
+
+# feat/deck-effects: effects in the VJ deck
+
+Owner ask (2026-11-10, "where is effect"): the deck had clips, layers, blend, opacity, master,
+crossfader and NO effects. Resolume style, in the di look: an effect stack on each LAYER and on
+the MASTER. Clip-level stacks are a later step; the data is shaped so they fit (a clip would carry
+the same `effects` array and its stack would run right after the clip source, before the layer's).
+
+## Data (all inside `node.values.deck`, nothing new stored elsewhere)
+
+    layer.effects = [{ id, type, on, mix, params }]     // max 8
+    deck.effects  = [...]                               // the MASTER stack, max 8
+
+- `type`: one of the offered picture operators (below). Unknown type: dropped.
+- `on`: boolean, default true. `mix`: dry/wet 0..1, default 1.
+- `params`: the operator's own params via `resolveTopParams` (defaults filled, clamped to its ranges).
+- `id`: stable string (`fx-...`), unique within the stack, generated when missing.
+- An old deck without the fields loads with empty stacks and draws exactly as before.
+
+## Offered operators (effects ARE the existing picture operators; no new shader, no second engine)
+
+| type | label | main params shown |
+|---|---|---|
+| top.level | Level | gain, brightness, gamma |
+| top.tint | Tint | amount (+ the Bright colour) |
+| top.blur | Blur | size |
+| top.edge | Edge | strength |
+| top.feedback | Feedback | trail |
+| top.transform | Reframe | scale, rotate, move X |
+
+## Expansion (`expandDeck`)
+
+- Layer: clip source -> its effects in order -> the layer's blend (input `b`). Master: last layer blend -> master effects -> master Level.
+- Each ON effect = two operators: the effect itself (`top.*`, input `a` = what came before) and a `top.blend`
+  (mode Mix, `a` = dry, `b` = effect, Amount = `mix`). dry/wet therefore uses the EXISTING Blend operator.
+  The blend stays even at mix 1 so a slider never adds or removes operators (no rebuild while a pot turns).
+- `on: false` or an empty stack: no operators at all (zero cost).
+- Node ids derive from the effect id, not its position: `<deck>::L<i>::fx::<id>` / `::fxmix::<id>`, master `<deck>::fx::<id>` /
+  `::fxmix::<id>`. A param change leaves the id set unchanged; a reorder only rewires.
+- A layer with no active clip has no effects drawn (no source). The master stack is drawn only when some layer has a picture.
+
+## UI (VjDeckView, bottom row: SOURCES | CLIP | EFFECTS)
+
+EFFECTS panel, 24 px header, square corners, existing tokens/classes. LAYER | MASTER switch (LAYER = the layer of the selected
+clip, or the one picked by tapping its name). `+ Add` opens a small list of the operator names. Each effect row: on/off, name,
+up, down, remove; mix slider; its main params as sliders (labels from the operator definitions; colour params as a colour input).
+Touch targets >= 28 px. No sideways scroll at 979 and 1707 px.
+
+## MIDI
+
+New action `fx` in deckBinding.js: args `{ param: 'mix' | 0 | 1 | 2, layer?, effect? }`. Without `layer`/`effect` it addresses the
+SELECTED stack's first effect (the view hands `ctx.fx = { layer }`, -1 = master). K2 default: pots 9-12 = mix, param 1, 2, 3.
+Absolute controls use soft takeover like the others. Sliders carry `data-midi-target`:
+`fxmix:<layer|m>:<effect>` and `fxp:<layer|m>:<effect>:<n>` so Learn binds any of them.
+
+## Non-goals
+
+Clip-level stacks UI, effect presets, colour-param MIDI, new operators, per-effect beat sync, reorder by drag.
+
+# feat/deck-lists-drag - the VJ deck: drag a clip, lists for Sources / Clip / Effects
+
+Owner (VJ, 2026-11-10): "make the drag move that we can drag them"; "make sources like list also the other things too".
+
+## Spec built against
+- A. `moveClip(deck, from, to)` (tops/vjDeck.js), `{layer, column}` each. Empty target = move, filled = swap. Playing follows the clip: same layer, `active` follows; other layer, old layer stops (or plays the swapped-in clip if that one played), new layer plays only if the clip played, trigger +1 so the engine starts it. Same slot / empty source / out of range returns the SAME deck object.
+- B. Grid tiles (VjDeckView): filled tile `draggable`, dataTransfer `application/x-di-deck-clip` = `{layer, column}`. Every slot accepts a drop (clip or source), `.is-drop-target` while hovered, drop calls `write(moveClip(latestDeck.current, from, to))`. Foreign drags (files) are not accepted. Click unchanged.
+- C. Sources = always-visible list, one row per source: 4 wired inputs, cameras (useCameras, as before), every video asset (`videoAssets`, as before). Row = kind label + name, one line, scrolls in the panel; draggable with `application/x-di-deck-source` = the clip to make; click puts it in the picked or selected slot (button disabled with no target). Upload row at the top. Region is still named "Add a clip" while an empty slot is picked.
+- D. Clip panel: Source / Speed / In / Out / Mode rows. Effects: one row per effect, name button expands its sliders (`hidden` when closed, so labels and `data-midi-target` stay in the DOM); a new effect opens. "+ Add effect" stays a native select fed by `EFFECT_TYPE_IDS` (an existing test reads its options).
+- Look: di-brand SYSTEM.md: square corners (`--di-radius`), existing deck tokens only, no new colours; rows `--vj-list-row = max(--vj-control, 28px)`; no new fixed widths, rows ellipsize.
+
+## Not verified
+Nothing was looked at in a browser (desktop or phone); 760 px width is by CSS reading only. Real drag with a mouse and touch (HTML5 DnD does not fire on touch) is unchecked.
+
+## 2026-11-10 — VJ deck: deselect, Preview only + TAKE, monitor size, adaptive
+
+Owner (VJ, show Saturday), asked three times: "how to deselect", "when i click to source it just preview how to
+preview how to output", "and preview and deselect fix that", "mb i want to small prew not as much", windows
+"zoom ... adaptive to screen". Branch `feat/deck-preview-take`. Files: `src/raw/components/vjDeck/VjDeckView.jsx`,
+`vjDeck.css`; data functions unchanged (`trigger`, `clearLayer`).
+
+### Behaviour
+
+1. DESELECT. A click on the tile that is ALREADY playing on its layer stops that layer (`clearLayer`, the same as
+   the x). Esc clears the selection (Preview and Clip back to "Select a clip"); a click on the empty grid
+   background (scroll area, grid, a row) does too. Esc is handled only when the deck has a selection, focus is on
+   the deck or on nothing (body), not in input / select / textarea, no `[role=menu]` / open `aria-haspopup`
+   is on the page and MIDI Learn is off; the deck calls `preventDefault`, and `windowKeyAction`
+   (src/perform/windowKeys.js) returns null for a defaultPrevented key, so the Perform "Esc hides the window you
+   added" does not also run. With no selection the key passes through unchanged. The deck's listener is on
+   `document`, which runs before PerformDesk's `window` listener.
+2. PREVIEW ONLY. Switch in the top bar (`aria-pressed`, text "Preview only" + on/off, ring when on). OFF (default)
+   = as before. ON = a click only selects; nothing is written. TAKE (in the Preview caption; in the monitor tools
+   when Preview is hidden) and Enter (same focus rule; Enter on another button stays that button's) send the
+   previewed clip with `trigger`. Component state only, never in the show document. MIDI/K2 never goes through it.
+   In Preview only a playing tile is stopped by its x (a tap there selects).
+3. MONITOR SIZE. S / M / L (`data-monitor-size`; column 140 / 210 / 300 px; in the stacked layout 128 / 200 px /
+   share the row) and Hide / Show preview. Kept per device in localStorage `di.vjDeck.monitors` (try/catch);
+   the deck node has no view state of its own, and the show document is not touched. Default L = as today.
+4. ADAPTIVE. No zoom variable exists for the deck (the only one, `--raw-zoom`, is the Nodes canvas). Reused the
+   deck's own `@container vjdeck` queries (900 / 560 px). Controls `min-height: max(var(--vj-control), 28px)`;
+   buttons `white-space: nowrap`; the grid area keeps a minimum of two layer rows + column row at any width
+   (the deck scrolls on a 360 px frame); at <= 560 px the Preview is no longer dropped (Preview only needs it):
+   both monitors become a small strip, and Hide preview is the way to drop it.
+
+### Brand (di-brand SYSTEM.md)
+Square corners (`--di-radius`), 1px lines, the existing inset 1px ink ring for "on" (as the playing tile), no new
+colour, no motion. State is also text (on/off, aria-pressed), not colour.
+
+### Changed tests
+`VjDeckView.test.jsx` "again restarts it" is now "again stops the layer" (the new rule); `camera.test` selects the
+playing camera tile through Preview only (a tap on it would stop it). New: `VjDeckView.preview.test.jsx`.
+
+### Not judged (no browser)
+Real look at 560 / 900 / 2000 px and 360 px tall; whether the strip at <= 560 px feels right; Esc/Enter order against
+the Perform window keys in a real page (tested by the defaultPrevented contract only).
+
+# feat-deck-ref-effects — the Venue B look effects (2026-11-10)
+
+Owner: "look to Venue B refs and make the same effects". Five new picture operators, usable in any deck effect stack (layer or master). Built on `feat-deck-effects.md`; operators in `src/project/tops/topOperators.js`, offered in `vjDeck.js` `EFFECT_TYPES` (the panel reads that list, no panel change).
+
+## What the references show (frames extracted with ffmpeg, looked at, 2026-11-10)
+
+The clips are phone recordings of a screen at the concert, so colour is the camera's.
+
+| Reference | What the frames show |
+|---|---|
+| IMG_1299.MOV (5.3 s) | Wide shot of a crowd under haze and phone lights; frames 1-3 the picture is cool teal/white and soft; later frames show the stage, orange flame-shaped figures over a pink/white haze. The look is a held, hazy full-frame picture (the chat says it freezes before the drop). |
+| IMG_1277.MOV (5.4 s) | Black-and-white video of a seated figure, broken into rectangular blocks that sit offset from each other (block displacement, 8-30 px steps, changing frame to frame), with red hand-drawn text ("SALAME +10", "friends ON DECK", "MAIN music") on top. The grey is true grey: no colour in the video layer. |
+| IMG_1301.MOV (7.2 s) | A big dark figure shape inside a full-screen flat colour field that changes: magenta, red/orange, violet/blue-peach, red, magenta. The figure is a slightly darker shade of the field, one flat shape; the lit stage and light beams show around it. A small real performer stands at the right. |
+| IMG_1300.MOV (7.7 s) | Deep blue field; the body is a white-hot glow with thin nested contour lines (iso-lines, 6-12 bands) of light blue running along it, like a topographic map of the figure. Lines thin, one colour, on blue/black. |
+| 3965962081840748693.mp4 (38 s) | Black/white/grey silhouettes: the figure is a flat bright or dark grey shape (depth-map style), background a smooth grey ramp or black; a green stage shot with a white figure at one point. |
+| photo-2897.jpg | Mostly black; a bright grey figure silhouette in the centre with a strip of the original picture (cars, a plane) shown through in horizontal bands that are shoved sideways: glitch bars over a silhouette. |
+
+## Effects built
+
+| Operator | Params (main in bold) | Does |
+|---|---|---|
+| Freeze `top.freeze` | **Hold** (0/1, default 1) | Holds the frame that was on screen when it was switched on (stateful: reads `self` like Feedback). |
+| Silhouette `top.silhouette` | **Threshold** 0-1, **Softness** 0-0.5, **Invert**, **Subject** colour, **Background** colour | Luma threshold with smooth edge: one flat colour for the subject, a second for the rest. |
+| Line art `top.lineart` | **Contours** 1-40, **Line width** px, Outline 0-1, **Line** colour, Background colour | Thin one-colour iso-lines of brightness plus a Sobel outline. |
+| Glitch `top.glitch` | **Amount**, **Speed** (changes/s), Blocks, **RGB split**, Scanlines | Block displacement + row shoves + RGB split + scanlines; every value is a hash of block and `floor(time*speed)`, no random call. |
+| Pixelate `top.pixelate` | **Block size** px, **Posterize** levels (0 off), **Grey** | Mosaic, optional posterize and grey. |
+
+Transparency: the picture pipeline is RGB only (canvas `alpha: false`). "Transparent" therefore means black plus the layer blend Add or Screen (what is black adds nothing, the layer below shows). Silhouette with Background black does exactly that. Freeze: an effect that is OFF has no node, so switching it on creates a fresh node and freezes that moment; switching it off drops the held frame.
+
+## Recipes: reference -> look -> stack
+
+Effects run top to bottom of the stack. Values are starting points; the stack is tuned by eye on the real picture.
+
+| Reference | Look | Stack (layer unless said) |
+|---|---|---|
+| IMG_1299 | Picture freezes before the drop | MASTER stack: Freeze (Hold 1). On = the frame at that moment stays; off = live again. Put it on the master to freeze everything, or on one layer to freeze only that. |
+| IMG_1277 | Grey glitch pixel video + red text | Video layer: Pixelate (Block size 6-10, Grey on, Posterize 6) then Glitch (Amount 0.5, Speed 6, Blocks 12, RGB split 0.1, Scanlines 0.2). Text on a second layer above, Add blend, over it. |
+| IMG_1301 | Coloured silhouette over a changing colour background | Layer 1: a colour clip or Gradient/Clouds that changes (Tint mix animates it). Layer 2: the performer footage with Silhouette (Threshold 0.45, Softness 0.08, Invert on for a dark figure, Subject = dark shade, Background #000000), layer blend Multiply (figure darkens the colour) or Screen with a bright Subject colour. Only the figure shows, the background is layer 1. |
+| IMG_1300 | Blue line-art body | Performer layer: Blur (size 2) then Line art (Contours 10, Line width 1.5, Outline 0.4, Line #4da6ff, Background #000000); layer blend Add over a blue clip/Gradient. For the white-hot core add Level (gain 1.4) before Line art, or a second layer with Silhouette only. |
+| 3965962081840748693.mp4 | Black/white silhouettes | Silhouette (Threshold 0.5, Softness 0.03, Subject #ffffff, Background #000000; Invert on for a dark figure on a light wall). Add Pixelate Grey/Posterize 4 for the flat depth-map grey. |
+| photo-2897.jpg | Silhouette with glitch bars | Silhouette (Threshold 0.55, Softness 0.15), then Glitch (Amount 0.6, Speed 4, Blocks 8, RGB split 0, Scanlines 0). |
+
+## Verified and not
+
+- Unit tests (`src/project/tops/vjDeck.refEffects.test.js`): 28 tests, in the effect list, params clamp, one uniform per param, expansion adds exactly 2 nodes (effect + mix) on a layer, off adds none, works on master.
+- Every fragment compiled with `glslangValidator -S frag` as GLSL ES 1.00 with the engine preamble: no errors.
+- NOT verified: no GPU in the test environment (`checkShader` returns null without WebGL) and no browser was used, so no pixel of any effect has been looked at; the recipe values above are reasoned from the frames, not tuned on a screen. Freeze's "alpha 0 = nothing held" relies on a new render target being zero-cleared (WebGL spec: texImage2D with null data) — unseen on a real GPU.
+
+# feat-deck-td-effects — TouchDesigner look effects (2026-11-10)
+
+Why: the owner is a VJ; 249 of his TouchDesigner files were expanded (toeexpand, exact operator types; audit in the td-audit scratch report). The operators he uses most that di.iiii lacked are built as picture operators (`top.*`, `src/project/tops/topOperators.js`) AND as deck effects (`EFFECT_TYPES` in `vjDeck.js`, controls in `EffectsPanel.jsx`). Pattern: `feat-deck-ref-effects.md`. Caveat from the audit: counts are files containing the type; shared template boilerplate may inflate some.
+
+| Effect (deck name) | Operator | Answers TD | Files | Main params (default) | Cost |
+|---|---|---|---|---|---|
+| Displace | `top.displace` | displace | 184 | Map Picture/Noise/Input B (Picture), Amount X/Y -0.5..0.5 (0), Noise scale (4), Speed (0.5) | 2 map taps + 1 |
+| Colour shift | `top.hsvadj` | hsvadj | 53 | Hue -180..180 (0), Saturation 0..2 (1), Value 0..2 (1) | 1 |
+| Mirror | `top.mirror` | flip (+ kaleidoscope-like folds) | 61 | Mirror Off/Left to right/Right to left/Top to bottom/Bottom to top/Quad (Off), Flip X, Flip Y | 1 |
+| Blend modes | `top.blend` + `BLEND_MODES` | comp / add / multiply | 218 | appended: Subtract, Lighten, Darken, Overlay (old five keep index 0-4) | 2 |
+| Key | `top.key` | rgbkey | 58 | Mode Chroma/Luma, Key colour (#00ff00), Tolerance (0.3), Softness (0.1) | 1 |
+| Grade | `top.lookup` | lookup (ramp) | 75 | Shadows, Mids, Highlights colours, Amount (1) | 1 |
+| Emboss | `top.slope` | slope | 108 | Strength (1), Light angle (135), Depth px (1.5), Keep colour (0) | 2 + 1 |
+| Glow | `top.glow` | lumablur + bloom | 48 + 25 | Threshold (0.6), Radius px (12), Amount (1) | 13 taps, one pass |
+
+Design notes
+- No alpha in the pipeline, so Over is not built. Key keys to BLACK: use it with the Add, Screen or Lighten layer blend.
+- Displace: in the deck only Picture and Noise are useful (the effect's second input is unwired, so Input B maps a black picture = a constant shift); as an operator, wire a picture into `b`. Defaults move nothing (Amount 0), as do Colour shift, Mirror (Off) and Grade at Amount 0. Grade, Key, Emboss and Glow are look effects and change the picture at their defaults.
+- Displace is `animated` (noise uses `time`); the engine test's allow-list got `top.displace`.
+- EffectsPanel: a param with `options` (a choice) now draws a select instead of a number slider; choices stay in the MIDI numeric index.
+- Glow in one pass is a 12-tap golden-angle disc: grainy at large Radius (a two-pass blur would be smoother but needs engine support).
+
+## Verified and not
+- Tests: `src/project/tops/vjDeck.tdEffects.test.js` (normalize and clamp, one uniform per param, expansion adds 2 nodes, master, defaults, blend order). `checkShader` returns null without WebGL, so GLSL is not compiled by a GPU in tests.
+- NOT verified: no GPU or browser run; no pixel has been seen. Shaders are written to GLSL ES 1.00 (constant loop bound, no dynamic indexing) and all eight fragments compiled with `glslangValidator -S frag` (precision + a, b, uv, texel, time preamble): no errors. A GPU has not run them.
+
+# feat/deck-to-wall — the VJ deck's mix on the stage screen (2026-11-10)
+
+## Spec
+The VJ deck (`vj.deck`) mixes layers; its master reached only the small OUTPUT monitor in Perform. The stage page
+`/{space}/map/{project}/out` must be able to show the deck's mix live, following every fader and clip change made in Perform,
+with one camera opened once per page. Plus one command that launches the stage and the tool.
+
+## What already existed
+- A Projection surface already has the source kind `network` (label "Pictures", `ref` = a node id). `MapSourceView` ->
+  `MapNetworkSource` runs the project's picture operators on the out page (`useTopNetwork({ show })`).
+- `toTopNetwork` expands every deck into Clip In / Blend / Level operators and returns `alias { deckId: deckId::master }`.
+- The inspector offered only `top.out` nodes; and a surface whose ref was a deck id showed "that Picture Out is gone", because the
+  expanded network no longer contains the deck id.
+- Deck state lives in `node.values.deck` of the shared document, so Perform edits reach the out page by the normal document sync.
+
+## What was built
+- `src/map/MapSourceView.jsx` `MapNetworkSource`: the ref is resolved through the network's `alias` (`resolveAlias`) -> the surface draws the deck master.
+- `src/map/MapSurface.jsx` `pictureOutOptions`: also lists `vj.deck` nodes as "VJ Deck — name"; `MapInspector.jsx` words: "Picture Out or VJ Deck".
+- `src/project/tops/cameraPool.js` (new): one device = one `getUserMedia` per page; later openers get a clone of the same capture; the device is
+  released when the last one stops. Used by `MapCameraSource` (camera/stream surface) and by the camera-opening effect in `useTopNetwork.js`
+  (ONE line changed there: `media.getUserMedia(` -> `openSharedCamera(media, `, plus the import). Script-opened cameras (`compiled.open`) are not pooled.
+  Key = device id; "default camera" (no id) and an explicit id of the same device are two keys.
+- `scripts/show/stage-open.sh`: one-command launch (see below).
+- Tests: `src/map/MapSourceView.deck.test.jsx`, `src/project/tops/cameraPool.test.js`.
+
+## How to use it (owner)
+1. Projection desk -> click Surface 1 -> Source: **Pictures**.
+2. Picture Out or VJ Deck: choose **VJ Deck — <name>**.
+3. Open the stage page (or run the launch below); Perform changes show on the wall within a fraction of a second.
+4. An empty deck is black, not an error.
+5. Launch: `scripts/show/stage-open.sh --space <space> --project <project> --stage-ws 2 --tool-ws 1 --base <url>` (placeholders: the show names its own space and project, both required; `--dry-run` first, `--help`).
+
+# feat: the light desk's MIDI pane draws the APC40 mkII (2026-11-27)
+
+Owner N7270/N7272: "where the ui of the apc40 that i can see what is what", "we have the midi ui from the di sound".
+Stacks on #1388 (`perf/midi-led-instant-2026-11-27`): merge that first.
+
+## What
+- `ui/apc40draw.js` (new): the music page's APC40 drawing (studio-music `page/devices.js`) ported with its geometry, sources and a licence note in the header. Brand: no glow/bevel, mono type.
+- Pure part `apc40View(model)`: pad name + LED colour (through `apc40Lights`, so drawing = real LEDs), button labels from the map (preset layout when unmapped), blackout marked danger.
+- Pane above the two columns: drawing + legend (what each button does, on-air look, colour key). Pad click = same `target.apply()` as the real pad, so the ARM gate holds; a press flashes (2px outline, 160 ms).
+- Blackout (SCENE LAUNCH 5) is now a toggle (owner N7276: he hit it twice by accident and could not undo it from the controller): a press posts `api/master {blackout: !current}` through midiSend (ARM gate); the LED is red on, dim off; drawn label and legend read "Blackout on/off". The B key stays one-way. `midiBlackoutToggle` in panicKeys.js; the page's last send wins for 2.5 s over a stale poll.
+- Under 640 px wide the drawing is hidden, the legend stays.
+
+## Checked (test copy `di-dev up apc40-drawn --api scratch`, copy of the Sample Night checkpoint 2026-11-26-222045, output disabled; live desk and music page untouched)
+- vitest `serverXR/src/lighting`: 13 files, 126 tests pass (apc40draw.test.js: 17 new; panicKeys row 17 rewritten for the toggle).
+- Pictures at 1534x830, 1536x864 (eDP-1 2560x1440 at 1.667), 1280x720, 900x800, 390x800: 48 labels, 0 cut, 0 outside, 0 side text cut; smallest label drawn 6.2 px (1534), 6.6 px (1536) for the longest look names; full names in the legend title/hover.
+- Safe click: no POST, text "(not armed - nothing sent)". Armed click: one `api/looks/fire`, pad turns red.
+- Blackout on the scratch desk (armed, clicked twice): desk blackout false -> true -> false, LED rgb(89,0,0) -> rgb(255,0,0) -> rgb(89,0,0).
+- Not checked: the real APC40 (the owner is playing it), real Web MIDI. 390 px page overflow is the top nav, not this pane.
+## Rollback
+Revert the PR.
+
+# feat: the APC40 is patched in full (2026-11-27)
+
+Owner N7277: "use the full midi potential ... patch it full ... that it can be suite patched". Stacks on #1394 (`feat/desk-red-pad-follows-2026-11-27`). Design: `agent-reports-2026-11-27/apc40-full-patch-design.md`.
+
+## What (49 -> 73 bound controls, "Map my controller")
+- Groups (universe 5 Left truss, 4 Right truss, rest Back bars; a desk group of that name wins): faders 1-3 = dimmer (mean read, soft takeover), activators 1-3 = on/off with the LED on the track channel.
+- Layer "cue": fader 7 level, track knob 6 rate (log taper 1/8x-8x).
+- Tempo: Tap (beat + speed), Nudge -/+ (25 ms), TEMPO knob relative (1 click = 1 BPM). New relative-encoder kind (1-63 up, 64-127 down), no takeover.
+- Zoom fader 6 (only fixtures with a zoom channel: the 15 back bars in Sample Night), colour FX amount (fader 8), beats (knob 7), spread (knob 8), mode (CUE LEVEL relative knob), on/off (metronome). Modes and amounts only: colours stay with colorfx.js, which skips green.
+- Hits (press+release): white (every fixture), Left, Right (api/raw holds, owner apc40: dimmer, shutter, emitters; never strobe), swap (colour FX swap while held, then restored). Let go on release, on disarm, on page close, after 15 s.
+- Safety: blackout release (always off), panic (blackout, chase off, FX off, cues stop).
+- Strobe: SENDS (0x58) = hit:strobe-movers, PAN (0x57) = hit:strobe-all, the APC40 strobe hits are capped at 3 flashes a second. The cap sits on the api/raw holds ONLY (strobe channel <= DMX 14; 3 rising edges a second per fixture, >= 334 ms apart). NOT capped: api/fixture values, scene recall, cue GO, looks/fire (a stored strobe 255 reaches the wire; the owner is being asked whether scene strobe may go faster; tests/test-strobe-cap.js pins this). The software strobe (fx.js) is held to 2.86 Hz on every path that uses it. The software strobe is a 3 s lease (api/fx flash:true) the page renews; ARM and page close clear it.
+- Pure parts in `ui/midiPatch.js`; wiring in `app.js`; preset in `midiCues.js`.
+
+## Found by the scratch run
+A keepalive fetch is capped near 64 KB; a white hit over 33 fixtures is ~60 KB and was silently refused. Keepalive now only for bodies under 30 KB; a tiny `{owner, clear}` post is the page-close and disarm backstop.
+
+## Checked (test copy `di-dev up apc40-full --api scratch`, Sample Night checkpoint 2026-11-27-034941, output off, empty map; live desk untouched)
+- vitest `serverXR/src/lighting`: 16 files, 194 tests (34 new in midiPatch.test.js).
+- `serverXR/src/lighting/tools/apc40-full-sim.mjs` (headless, fake APC40 over Web MIDI stub): 47 of 47 checks: 73 mapped, Safe sends nothing, group dim/on + LEDs, layer, tap/nudge/tempo, zoom, colour FX, three hits + release + release on disarm, blackout release, panic (FX, cues, blackout), strobe unbound.
+- Pictures `agent-reports-2026-11-27/apc40-full/pane-*.png` at 1534x830 and 1536x864: new rows readable, nothing cut.
+- Not checked: the real APC40 (second-press message of toggle activators, LEDs, device-button channel = bank 1 = ch 1), real Web MIDI, a hit on real lamps, chase off (test show has no chase scenes; unit-tested only). The drawing (`apc40draw.js`) does not yet show the new buttons; the mapping table does.
+## Rollback
+Revert the PR; "Clear map" + "Map my controller" returns to 49.
+
+## Round 2: strobe, effect knob pages, movement size (N7314, N7315) - engine, preset, tests, app.js wiring done
+State: 73 -> 100 preset controls (73 + 23 device knobs + strobe rate + movement size + 2 strobe hits). The page wiring in `ui/app.js` is in, merged onto #1394 head a9499a48b (soft takeover kept; bank change returns all knob keys to pickup). Sim on a scratch desk from the Sample Night checkpoint: 64 of 64 after the row-count fix (the run before it, 63 of 64, differed only in that count). Fix found by the sim: a keepalive release body over about 12 KB is dropped by the browser, so the 750-channel strobe release left holds; the cap is now 12000 bytes (larger bodies go without keepalive). Not tried on a real APC40, real lamps or the real bars.
+- Engine: `layer.headScale` 0-1 (api/layer `headScale`, saved only below 1). `headMotion.headsFrame` scales each look's pan/tilt swing around the look's own rest position. 100 % = the same bytes as before; 0 % = heads hold the centre; never outside 0-255 (`headScale.test.js`).
+- Strobe: `midiPatch.capStrobeDmx` caps the BAR1240PIX57 `strobe` hold at DMX 14 (= 2.92 Hz, WCAG 2.3.1); test sweeps the knob 0..1 in 1000 steps. MovingBar43 `shutter` is never written: movers get the software strobe (fx.js, slice >= 350 ms) only.
+- Pixel COUNT: the pixel map has no live count / segments / repeat parameter (a strip's `pixels` is a patch, not a live knob); not bound, patch untouched.
+- Colour fx page: its 4 parameters (mode, beats, spread, amount) are already on CUE LEVEL, track knobs 7-8 and fader 8; a/b colours stay unbound (no-green rule). No second page.
+
+### Control -> parameter -> range (a key has one control; ch = MIDI channel)
+| Control | CC / note | Parameter | Range |
+|---|---|---|---|
+| Track fader 1-3 | CC 7, ch 1-3 | left / right / back group dimmer | 0-100 % |
+| Track fader 6 / 7 / 8 | CC 7, ch 6-8 | zoom / layer level / colour fx amount | 0-255 / 0-100 % / 0-255 |
+| Activator 1-3 | note 0x32, ch 1-3 | group on / off | switch |
+| Track knob 1 | CC 48 ch 1 | strobe rate (hits) | 1-3 Hz = DMX 4-14 (capped) |
+| Track knob 2 | CC 49 ch 1 | movement size (layer.headScale) | 0-100 % (100 = as written) |
+| Track knob 6 / 7 / 8 | CC 53-55 ch 1 | layer rate / colour fx beats / spread | 1/8-8 x / 1-32 / 0-1 |
+| TEMPO / CUE LEVEL | CC 13 / 47 (relative) | tempo / colour fx mode | 20-300 BPM / none hue chase swap |
+| PAN / SENDS | note 0x57 / 0x58 ch 1 | strobe hit: bars + soft / movers soft only | hold |
+| Device pads 1-4 | notes 0x3E-0x41 | white / left / right / swap hits | hold |
+| TAP, NUDGE -/+, METRONOME | 0x63, 0x64/65, 0x5A | tap tempo, beat nudge, colour fx on | press |
+| SESSION REC / BANK LOCK | 0x66 / 0x67 | blackout off / panic | press |
+
+Device knobs 1-8 = CC 0x10-0x17 on the channel of the TRACK SELECT bank (bank 1-4 = ch 1-4); each ring shows the value (CC written back) and its type (CC 0x18-0x1F = 1, once).
+| Bank | Page | Knob 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | FX engine | mode (15) | spread (7) | depth 0-255 | tempo 20-300 | - | - | - | - |
+| 2 | Pixel map | pixel size 1-30 % | mix 0-255 | speed 0.1-4 x | brightness -100..100 | contrast 0-300 | left-right +-1000 | up-down +-1000 | - |
+| 3 | Pixel animation | size 0.1-5 x | beats 0-64 | phase 0-1 | direction (3) | easing (3) | travel x +-1000 | travel y +-1000 | mix breathing 0-1 |
+| 4 | LFO 1 | wave (5) | beats 0.25-64 | depth 0-255 | spread 0-1 | - | - | - | - |
+
+## Round 3 (review of a51cddb04, REVIEW-1397)
+- I1 fixed: group dimmer and zoom read S.fixtures at catch time (test fails if the read goes back to a copy; sim: truss at 77, Safe, ARM, fader top stays 77).
+- I2: chose to handle the toggle's late note-off (not SysEx mode): a note-off 600 ms or more after its note-on flips the group, a quick one is a momentary release. Sim covers both styles. UNCHECKED on the real unit (10-s check at install: press ACTIVATOR 1 twice with the MIDI monitor open).
+- I3: tools/simGuard.mjs; the sim refuses diiii.localhost, shared hosts and any port that is not a di-dev scratch web port (simGuard.test.js).
+- L1 relDelta(64) = -64. L2: ARM sends {owner:'apc40', clear:true}. Not done: L3-L6, L8, L9 (low).
+- Sim 67 of 67 on a scratch desk; lighting suite 20 files, 244 tests.
+
+## APC40 mkII: all 147 controls mapped on the light desk (owner "yes map all keys")
+- Every mkII note and CC has a preset row (147 of 147, 0 free), behind ARM, hits released on note-off; design note and control table in the PR.
+- Track select and master select send no MIDI in Mode 0, so they are the 9 hardware knob pages (Akai APC40 mkII Communication Protocol v1.2, p.10).
+- Strobe: the cap is the desk setting output.strobeLimit (PR #1403); off (default) the rate knob spans the lamp band DMX 4..103, on it stays at DMX 14. Round 2 also fixes the fader base after a scene recall, the sticky SHIFT, the late colour-FX stop, the tap/nudge epoch and keepalive (only the page-close clear posts).
+- Tests: src/lighting 330 of 330. Simulation on a scratch desk: 78 to 79 of 80 per run; the failures moved between runs (queue timing), see the PR.
+- Not tested: the real unit; the preset must be re-applied after install for the new rows to reach the show.
+
+## 2026-11-27 — the desk's drawn APC40 looks exactly like the di music page
+
+- Owner N7319/N7320: the MIDI pane's APC40 must be the one on the di music page, not a flat copy. The #1389 port had removed glow, bevel and shadows; he rejected a flat device drawing before (studio-music e3fa285, N6204).
+- `serverXR/src/lighting/ui/apc40draw.js`: the CSS is now the music page's `.apcp` rules verbatim (studio-music HEAD 123d2b9: native 1108 px panel, uniform scale to the card, gradients, bevel, shadows, glow, hit glow, knob rings). Only the desk's wiring differs: pad names, LED colours (on air = red with glow, ready = dim LED, empty = the music page's light pad), clicks, legend. Track and device knobs rest at 0 like the music page.
+- Header keeps the source, licence and "ported" notes. Same branch base as #1397 (stacks on it).
+- Checked headless (private Chromium, no window): panel at native size, rest state (empty slots, labels hidden) differs from the music page in 0.52 % of pixels (3 lit scene buttons, 4 arrow glyphs replaced by labels); vitest `src/lighting` 17 files, 210 tests green; fit report at 1534x830 and 1536:864: labels cut 0, controls outside the panel 0.
+- Not checked: the real desk page on the owner's screen (no live desk used).
+- Rollback: revert the PR (the flat drawing returns).
+
+## Round 2 (review of #1398 not clean, plus owner N7359/N7363/N7360)
+- I1: Safe dimming and no-glow rules back on top of the music look; pinned by test; pictures `round2/safe-*` vs `round2/armed-*` at 1536x864 and 1534x830.
+- L1: on-air gradient #dd2c22 to #cc0000 (white text 4.71 and 5.89 : 1), test asserts at least 4.5. L2: crossfader A/B `.xab.hit` flash. L3/L4: dead music-only rules and the blank CSS entry removed.
+- N7359/N7363: the drawing is a controller. Click/drag sends the same message as the hardware through `midiApcMsg` -> `midiHandle`/`midiRelease` (binding map, soft takeover, ARM gate). Real APC40 moves reach the drawing through `midiApc.live`; desk changes through `values` (target.read and knobRings). In Safe nothing is sent.
+- N7360: leader-line labels from the live binding map, outside the outline, toggle (default on, remembered). `report().callouts`: 24 labels, cut 0, overlap 0, on unit 0, outside stage 0 at both sizes.
+- Not checked: live desk, real hardware.
+
+## 2026-11-26 — the light desk gets its own right-click menu (first slice: Setup plan, patch grid, scenes)
+
+- Owner (N6860): no browser right-click on the desk. New `ui/contextmenu.js` (+ `.dmenu` css, desk tokens, square corners): one menu at the pointer, arrows / Enter / Esc, closes on outside press, scroll, resize, blur, stays inside the window. A document-level `contextmenu` listener prevents the browser menu everywhere except text inputs, textareas and contenteditable (copy / paste stays there). A place registers `deskMenu.register(selector, fn)`; with no match a small default menu shows (copy selected text, reload page).
+- Setup stage plan: a light = Identify, Select line (same universe), Select all, Clear selection, Trim pan/tilt to 0, Invert pan / tilt, Copy / Paste trims, all through the existing `api/fixtures/identify` and `api/fixtures/limits`. Empty plan = Select all, Clear selection. A right-click on a light outside the selection selects it first.
+- Patch grid: Identify, Select, Unpatch (the existing `unpatchSelection` ask bar).
+- Bank list and Touch tiles: their old right-click handlers moved into the same menu; every item drives the existing scene popover action (bind key, MIDI pad, rename, fade, overwrite, chase, delete). Long-press (finger) still opens the popover directly.
+- Not done: Readdress... (the guarded route exists, but the page's only UI for it is dragging in the grid; no typed form to reuse, none invented); right-click on other pages (Control, Stage, Fader, Show) is the next slice and gets the default menu for now.
+- Proof: `test-http.js` 161 ok, `test.js` 206 ok, eslint 0 errors; headless pictures at 1280x800 and 1920x1080 with fit numbers in the PR.
+- Safety: a right-click on a light outside a hand-made selection of 2+ (the all-selected default included) selects only that light; Trim to 0, Invert and Paste on 2+ lights ask first with the count; the menu header names the target.
+- Aim panel (N6862): new `ui/aimpanel.js` + css, a pane right beside the Setup map. Pick a light (click, or Tab / Shift+Tab to the next / previous light of the same universe), then pan / tilt trim nudge buttons (step 1 or 5), Zero, arrows on the focused map (Shift = 5), same delta on a hand-made multi-selection. Writes only through `api/fixtures/limits`; the numbers shown are read back from `api/state` after each write. The whole-rig default selection is never a target. "Aim this light" in the right-click menu. "Light it 10 s" is the existing identify route, a button rather than automatic (it would flash while someone is hand-aiming). The patch strip folds away with a toggle in the panel (remembered; default folded on screens under 1200 px high).
+
+## Minimap sizing (N6866)
+Boxes are sized from the plan's nearest-neighbour gap (85 % of it, min 14 px, max 34 px x view size), labels are short ("LT7", full name = tooltip), the Setup map fits the whole plan with 35 px of air and the last label inside on open and on resize. Headless check (playwright, 1280x800@2, 1536x864, 1920x1080): centre click selects that light 33/33 at all three, 0 overlaps, 0 boxes or labels outside the map, smallest box 17.4 / 26.3 / 29.9 px. Pictures: scratchpad ctx/map-*.png.
+
+## 2026-11-27 — Light desk looks: up to 320 steps, optional linear blend
+
+- Owner's words: "i want to see each pixel" (ledger N7238). Two causes in `serverXR/src/lighting/looks.js`: `MAX_STEPS = 64` cut every step above it (the Tunnel ping-pong visits 318 positions, so about 5 pixels skipped per step); and every step eased with a cosine, so a moving pixel pulses.
+- Changed: `MAX_STEPS` is 320. New per-look field `blend`: `'linear'` mixes straight from one step to the next; absent (or `'cosine'`, dropped on the way in) is the old ease, so no saved look changes. Documented beside `measure` in `sanitizeLook`. The editor's add-step cap (`ui/app.js`) follows the server (`MAX_LOOK_STEPS`).
+- Limits checked: `looks.js` MAX_STEPS (changed); `desk.js` routes looks/add, looks (replace), looks/capture all go through `sanitizeLook(s)`, no own step limit; desk POST body `BODY_MAX` 16 MB (enough); app `express.json({limit:'10mb'})` in `src/index.js` (enough for one look per request; a whole library of many 320-step looks in ONE replace call could pass 10 MB); show file load and snapshots use `sanitizeLooks`, no step limit of their own; `app.js` add-step button hard-coded 64 (changed). Import/capture in the page add one step or send the whole look, no other cap. Looks cache of PR #1387 is not in this branch.
+- Tests: `src/lighting/lookSteps.test.js` (320 steps through add, save, load, snapshot restore; golden frames from origin/dev b02fb15e3 for a look without `blend`; exact linear mix at 1/4, 1/2, 3/4; measured frame time and JSON size).
+- Not tested: the live desk, the real rig, the page in a browser.
+
+## 2026-11-27 — Light desk: cue list on MIDI pads, Akai APC40 mkII layout
+
+- Why: a club night (27 Nov) runs from the desk's cue list, and an APC40 mkII sits on the desk machine; the MIDI page could only reach the 16 old scene pads.
+- `ui/midiCues.js` (plain script, tested by `midiCues.test.js`): cue pad targets (one per cue, up to 40), transport pads (GO next, back, stop, play-in-order, loop), and the APC40 mkII preset from Akai's "APC40 Mk2 Communication Protocol" v1.2, Generic Mode inbound tables.
+- Layout: master fader CC 14 = master; grid = cues 1-40 reading top-left first (top row notes 32-39, bottom row 0-7); PLAY 91 = GO; STOP ALL CLIPS 81 = stop; SCENE LAUNCH 82/83/84 = back / play in order / loop; SCENE LAUNCH 86 = blackout (one-way).
+- The protocol does not say where CLIP LAUNCH 1 sits on the panel; top-left = note 32 follows the common APC40 mkII scripts. Still to confirm with one real press; the learn row fixes any pad that is wrong.
+- Found on the way: a switch pad pressed twice inside one cue poll sent "on" twice (stale poll); the page's own last send now wins for 2.5 s. Pad rows read "catch" like faders; pads no longer wait for takeover.
+- Proof: a headless Chromium with a stubbed Web MIDI "APC40 mkII" drove a test desk copy (offline, own data dir, Sample Night show copy): 13 of 13 checks, 8 runs after the fixes. Lighting tests 88 passed; api contract ok.
+- Not done here: pad lights showing the running cue (needs Web MIDI output); a server-side MIDI bridge so no browser tab has to stay open.
+
+## 2026-11-27 — Light desk: the APC40 grid plays the desk's looks, 40 a page, with lights
+
+Owner (a show night): the 5 x 8 grid plays the desk's LOOKS in desk order (the order of `looks` in /api/state), not the cue list; 67 looks = 2 pages.
+- Slot k (0 = top-left) of page p fires `looks[40 p + k]` with the call a tap on that look's tile makes (`api/looks/fire {id}`), through the ARM gate; a slot past the last look is empty and does nothing. Targets `lookpad:0..39`; `cue:<i>` pads stay learnable but are off the preset grid.
+- Page buttons `lookpage:prev` / `lookpage:next` = APC40 LEFT 0x61 / RIGHT 0x60. Akai v1.2 inbound note table: "RIGHT 0x60 (C_7)", "LEFT 0x61 (C#7)" (UP 0x5E, DOWN 0x5F are the other two arrows, unmapped). The doc does not use the words "bank select"; I took the arrow cluster. The page is per surface, never saved, never sent to the desk, works armed or not; shown on the MIDI page (`#miLookPage`) and in the flash line; count = ceil(looks / 40), clamped when the list changes.
+- Lights (same mechanism as before): look on air (layer `cue`) red 5, other looks on the page ember 10, empty slot 0; all 40 pads are re-sent on a page change; transport lights kept.
+- Tests: vitest src/lighting 100 passed, 0 FAIL, rc 0 (midiCues.test.js has the paging and light cases); fake APC40 harness 30 of 30 checks, 3 runs in a row (test desk with 67 looks, Art-Net offline, no hardware).
+- Fix round (review REVIEW-1385-1386.md, 2026-11-27 01:16): I1 a look pad first posts `api/cues/autoplay {autoplay:false}` when play-in-order is on, then `api/looks/fire` (pad only; desk.js untouched, owner's "you press, auto play stops"). I2 in Safe a fader only records its position; ARM refreshes the mirror from the desk and forgets where faders were. I3 one armed tab (BroadcastChannel `di-light-midi`): arming claims, another armed tab goes Safe; only the armed tab paints the LEDs, full repaint on ARM, all pad LEDs off on disarm and pagehide. N1 last press wins in the queue; N2 a refused POST is said; N3 midiCues.js missing no longer kills master/blackout; N9 comments cite the 00:53 hardware check. `lookPadFire(looks, page, k)` moved into midiCues.js.
+- Known, left alone: N4 rebuild per message for an orphan binding, N5 replug can stay on Midi Through, N6 red LED lag 1-2 s, N7 blackout not releasable from the APC40, N8 regex also matches an APC40 mk1, N10 autoplay switch can do nothing for one press (cue pads only, off the grid).
+- Not tested: the real hardware, two real tabs on the real unit.
+- CI note: the first run of #1386 failed only in localNameContracts.test.js:125 (a door port test, "expected 43903 not to be 43903"), a port-collision flake in a file this branch does not touch.
+- Not tested: colours and pages on the real pads. The "bank" arrows are LEFT/RIGHT by the doc's note table; confirm on the hardware.
+
+## 2026-11-27 — Light desk: APC40 pad lights follow the cue list
+Owner asked for the pad lights after the cue pads (#1385). The MIDI page sends Akai protocol v1.2 LED messages (note-on, channel 0 = solid primary colour, velocity = RGB table colour) to the APC40 output port with the input name.
+- Running cue red (5), next cue orange (9), other cues ember (10), pads without a cue unlit; PLAY on while running; SCENE 2/3 orange when play in order / loop are on; SCENE 5 red on blackout.
+- Lights follow the desk armed or not (they never move the rig). Only changes are sent; a released pad is repainted (the APC40 darkens a held pad in Generic Mode).
+- Tests: vitest src/lighting 96 passed; fake APC40 (Web MIDI stub with an output) 17 of 17 checks, 3 runs.
+- Not checked on hardware: colours as seen on the real pads.
+
+# feat: APC40 pad order, dark scenes left, bright scenes right (2026-11-27)
+
+Owner N7302/N7303: "the left pad column should hold the darkest scenes and the right column the brightest, on every row and both pages".
+Stacks on #1389 (`feat/desk-apc40-drawn-2026-11-27`, the drawn APC40 + blackout toggle), which stacks on #1388. Merge those first.
+
+## What
+- Show state `padOrder`: look ids (null = empty slot) or null = desk order. Saved with the show, sanitized on load, on POST and when `POST api/looks` replaces the looks (ids that vanished leave the pads). `state.looks` is never reordered: cues and ids stay.
+- ONE mapping function, `padLooks(looks, padOrder)` in `ui/midiCues.js` (the only change there): slot i = `padOrder[i]` or `looks[i]`. app.js passes its result to the real pads, the LED painter, the drawn APC40, the page buttons and the page count (`padLooksOf()`); a padOrder longer than 80 means more pages; the same look may sit on two pads.
+- `padOrder.js` (server, pure): `lookBrightness` = mean over every step, fixture and cell of dimmer/255 x (r+g+b+1.5w)/255; dimmer is dimmer + dimmer_fine/256; a pixel bar's r1..w1, r2.. are one cell per number; no dimmer role = full; a ref counts 0. `brightnessOrder`: looks sorted by brightness (ties: desk order), 8 equal bands (first n%8 bands one longer), band c = column c, rows keep desk order, row r column c = slot 8r+c (5 rows = a page; 80 looks = 10 per column over 2 pages; a short column ends in empty slots).
+- Route `POST api/midi/padorder`: `{mode:'brightness'}`, `{order:[ids]}`, `{clear:true}`; `GET` returns `padOrder` and every pad (slot, page, row, column, id, name, brightness x 100). No ARM needed: it changes the desk's list, sends nothing to the rig. In api-contract.json as class c.
+- MIDI pane: buttons "Order pads dark -> bright" and "Desk order" in the APC40 pane head; the drawn APC40 shades its 8 column headers by the column's mean brightness on the page; the legend says "columns dark to bright". This tab's own set wins 3 s over a state poll already in flight.
+
+## Checked
+- Brightness from the live show's 2026-11-27-034941 checkpoint: "C2 Dream" 0.5, "6 Amethyst tide" 92.2 (x100), as dob-3f measured (test skips when the checkpoint is absent). The 2026-11-26-222045 checkpoint gives 67.6 for Amethyst, it had older looks.
+- vitest `serverXR/src/lighting`: 15 files, 176 tests pass (was 14 files, 152; padOrder.test.js adds 24: metric, band layout, sanitize, mapping, LED velocity and painter, drawn pads and headers, page count over 80, route + save + reload).
+- api-contract lint ok (83 routes). eslint on serverXR/src/lighting: 0 errors.
+- Test copy `di-dev up pad-order --api scratch`, scratch show built from the checkpoint's API state (80 looks, 33 fixtures), output disabled (checked `output.enabled` false). Order applied with the button; pictures at 1536x864 and 1534x830, desk order and dark -> bright, both pages (`~/work/agent-reports-2026-11-27/pad-order/`): 48 labels, 0 cut, 0 outside in all 8; headers grey 56..193 left to right on page 1, 63..202 on page 2. Stack stopped and wiped after.
+- Not checked: the real APC40 (the owner plays it), the live desk (untouched: no POST, no reload). Turning it on at the live desk is one POST (see below).
+
+## Review fixes (#1393 review, I1 L11 L12 L13)
+- I1: an unknown id in padOrder becomes an empty slot, never dropped, so a deleted look (also through api/looks/remove) or a restart moves no other pad. Test: delete one look, reload, every other look keeps its pad.
+- L11: a look made while an order is set (looks/add, or new ids in a looks replace) takes the first empty slot of its brightness column (rank among all looks, 8 bands), else a new row after the last slot; nothing else moves.
+- L12: the pane counts looks, and says "N not on the pads" when some have no pad; the legend counts distinct looks.
+- L13: while ARMED the two order buttons ask for a confirm.
+- Not done: L14 (one-poll flicker with an empty looks race poll) is outside this ask.
+
+## Turn it on / off
+`POST api/midi/padorder {"mode":"brightness"}` (the desk's /light/ base path); off: `{"clear":true}`. Rollback: revert the PR (a saved padOrder is ignored by the older code).
+
+## Review fixes, round 2 (#1393)
+- I2: `lookBrightness` memoised per look object (WeakMap); `placeLook` scores only the new look; GET `api/midi/padorder` does not score while the order is off; a desk with an order warms the memo 1 look per 5 ms after load. Measured on the 80-look checkpoint (scratch desk, same harness): looks/add order on 50 ms (order off 44 ms, same harness: the rest is the save); GET padorder 4 ms on, 1-3 ms off. Reviewer's before: 942/1041 ms and 746/799 ms.
+- L16: the delete test reads show.json guarded, runs alone 3 times: 27 passed each.
+- L13: the order change always asks for confirmation, in any tab.
+- L15: a new look fills the last row's free pads first.
+- Tests: 179 passed (15 files).
+
+## 2026-11-27 — Light desk MIDI: the red pad follows the look on air from every source
+
+- The desk now says which look is on air (looks.js onAirOf: top mix layer that is on, above 0, with an existing look) in state.onAir and GET api/onair (85 bytes).
+- The armed MIDI tab polls api/onair every 150 ms; other source to red pad measured p50 131 ms, max 236 ms (before p50 2072 ms), on a scratch desk with a copy of the 42 MB sample-night show.
+- #1388 I1, L1, L2: the pad guess ends by request time; a disarm resets it; LED code is guarded before the tile's POST.
+- Press to POST: the page waited 186 ms (queue timer, 74 ms log layout, send gap), now 0 ms; the desk part is about 5 ms.
+- MIDI enable, input and preset are kept per browser (localStorage); ARM per tab (sessionStorage) through the one takeover; a duplicated tab stays Safe.
+- Not tested: real APC40, the live desk, SSE. Full numbers: agent-reports-2026-11-27/apc40-midi-test/REPORT-red-pad.md.
+
+## 2026-11-27 — the light desk's strobe rate cap is lifted, on the owner's word N7618
+
+The owner answered "i dont want any limits so yes" (ledger N7618) to "may your strobe scenes flash faster?". The 3-flashes-a-second cap on the light desk is now a desk setting, **off by default**: `output.strobeLimit` (`POST /api/output {strobeLimit:true}` turns the old behaviour back on; it is saved with the output settings).
+
+- **Off (default):** api/raw takes any value on a `strobe` channel (the page's knob runs DMX 4-103 = 1-20 Hz); no 3-rises-a-second refusal; the software strobe (`fx.js`, also a look's `motion` strobe) floors at two frames (one on, one off = 20 flashes a second at the 40 Hz loop) instead of 334 ms; the APC40 "Strobe rate" knob runs 1-20 Hz.
+- **On:** exactly the old caps: raw strobe channel <= DMX 14, 3 rising edges a second spaced >= 334 ms, strobe slice >= 350 ms, knob 1-3 Hz.
+- **Not touched:** `src/rigbuild/strobeCap.js` and the 3D preview still clamp at 3 Hz; that part is its own PR (feat/preview-strobe-no-limit-2026-11-27), waiting for the owner's yes.
+- **Switch on the page:** the Output panel has a "Strobe limit (3 Hz)" checkbox next to "Broadcast on every network".
+- **Tests:** `serverXR/src/lighting/tests/test-strobe-cap.js` (switch off = no cap; switch on = old cap holds), `midiPatch.test.js`.
+- **Measured** (standalone desk, loopback, ARTNET_OFFLINE=1): see `~/work/agent-reports-2026-11-27/strobe-free/measure.log`.
+- **Undo:** set `strobeLimit` true (one POST), or revert the PR.
+
+## 2026-10-31 — Desks: Show · Light · Laser switch on the Light and Laser desks
+
+- Projector Room, doors 22:00. The owner (21:0x): from the Show desk to the Light or Laser desk there was no way back, and the desks run in a window with no address bar on the stage machine. Every desk page now carries the way to the other two.
+- Light desk (`serverXR/src/lighting/ui/index.html` + `style.css`) and Laser desk (`serverXR/src/laser/ui/index.html` + `desk.css`): `nav.deskswitch` right after the di.iiii mark, three plain `<a>` links Show · Light · Laser (`../show/`, `../light/` or `../laser/`, and `./` for the desk you are on), same window, no script, no route or logic change. The desk you are on carries `aria-current="page"` and shows a filled square with an accent bar under it. Square, 44 px tall, tokens only. The Show desk gets the same switch from its own change (`showDesk/ui`, not touched here).
+- On the Light desk framed in the visualiser (`.is-framed`) the switch hides with the other doors: that pane belongs to the visualiser.
+- Measured at 1280 x 700 in the test browser (lane 2) on a scratch stack (`di-dev up switcher --api scratch`): each link 44 px tall and 67.5 to 70 px wide, every word fits; the switch spans x 77..290 on Light and x 85..298 on Laser. Laser top bar 90.5 px with and without the switch (no new row; the options group 818 of 818 px, no overflow). Light top bar 74.4 px without and 93.0 px with: still two rows, row 1 is taller because its items were about 30 px tall and the switch is 44. Nothing cut, no horizontal scroll (document 1280 = window 1280), the rightmost item ends at the window edge. Same numbers with every pill shown and a long show name (Light) or a long follow status (Laser). Click Laser on the Light desk: title "Laser desk"; click Light on the Laser desk: title "Light · Art-Net".
+- Tests: `serverXR/src/laser/ui/deskSwitch.test.js` and `serverXR/src/lighting/ui/deskSwitch.test.js` (links, hrefs, aria-current, 44 px, square, tokens only, framed). Both fail on a page with a wrong href or no aria-current (checked by breaking each page once, then restoring it).
+- Not tested: the stage machine itself (not touched); a phone width; the Show desk's own switch (other builder). The Show link was seen to navigate to `/show/`, but the Show desk page was not seen from here: on the scratch stack serverXR answers 404 for `/show/` (the catalogue marks it local-runtime only; why this stack answers 404 was not checked) and the dev address falls back to the web app.
+
+## 2026-11-18 — di desktop app (Electron): di in its own window with Web MIDI, WebGPU and screen share
+
+- New `desktop/` folder (own `package.json`, Electron 45.3.4 and electron-builder 26.18.0 pinned exact) and `.github/workflows/desktop-app.yml`. The web app's install is unchanged.
+- The window opens the public address, `--dev`, `--local` or a custom address, one profile per address; links off the di origins go to the system browser; midi, midiSysex and media are granted only to di origins.
+- Tests: node:test units for the policy and handlers, and a Playwright `_electron` smoke test under xvfb. CI builds Linux, macOS and Windows installers unsigned (macOS ad-hoc signed).
+- Not done: signed or notarized installers, auto-update, a real GPU adapter check (the virtual display has none).
+
+## 2026-11-22 — `di connect`: one sign-in, every space the person owns or edits, followed on this machine
+
+- Device grant (RFC 8628) gets a `connect` scope; `/device` lists the person's own spaces (all ticked) and "Connect this machine" sends the ticked ids; the poll returns one editor sync key per space, once (minted at the poll, hash stored, never logged). `cliTokenGate.js` unchanged.
+- `di connect` follows each space; a local space of that name holding projects the host lacks is skipped and named. `di disconnect` ends the connect keys (`POST /api/auth/connect/revoke`) and stops those follows; deletes no work.
+- Tests: serverXR/src/connectContracts.test.js (7), scripts/di/connect.test.js (11), DeviceLoginPage.test.jsx (+4). Not run on dev or a second machine; no deploy.
+
+## 2026-10-29 — di-games follow-ups: scenario tests, no-test-code gate, negative gate test, release steps
+
+- `game-playtest`: the scripted-scenario method (a test-only server runner prints `TEST <case> PASS|FAIL <numbers>` and `TEST DONE n/m`; the driver `scripts/scenario.sh` only starts Play and reads Studio's log; agent screen claimed by id), and what failed (coordinate clicks, client-side bots, uncalibrated models).
+- Roblox template: `tests/place/ScenarioRunner.server.luau` skeleton, `scripts/build-test.sh`, `scripts/check_no_test_code.luau`, `scripts/negative_gate_test.sh` (a map placed with `Position` must fail `check_place`), all wired into `check.sh`.
+- `game-release`: Studio's publish fields (the owner's decisions), private confirmation, Sober link form, `release-template.md`.
+- Tested: new-game.sh into a scratch dir, `scripts/check.sh` ALL CHECKS PASSED; `claude plugin validate` passes. Not run in Studio.
+- Still undone: running the ScenarioRunner skeleton and scenario.sh in a real Studio on a new game.
+
+## 2026-10-28 — di-games plugin v0.1.0: the games framework from concept to game
+
+- Added `plugins/di-games`, a Claude Code plugin, and the repo-root `.claude-plugin/marketplace.json` that lists it. Install: `claude plugin marketplace add dob-0/di.iiii`, then `claude plugin install di-games@di-iiii`.
+- Eight skills: `game-concept`, `game-design`, `game-greybox`, `game-playtest`, `game-release` (the method, one per stage), `game-build-roblox` (with the repo template and `new-game.sh`), `game-build-dii` (a stub: the di.iiii parts are not built), `game-look` (with the asset provenance check).
+- Four agents: `game-designer` (Opus), `game-builder` (Sonnet), `game-verifier` (Opus, fresh context, signs off or sends back), `asset-scout` (Haiku, read-only).
+- MCP: `.mcp.json` ships only Blender MCP, pinned `mcp-for-blender==2.1.9`, safe mode on, telemetry off. Roblox Studio's own MCP is documented as "to enable" in the plugin README (it ships with Studio, so it cannot be pinned, and the docs list no Linux path).
+- The template is the first game's toolchain (Escape the Haunted School, `~/work/haunted-school`, checks green at its commit 30c648d) made generic. Design and method come from the games framework draft (ledger N1430, N1434).
+- Still undone: the Roblox publish script and the safe key store for the API key; the Roblox Studio MCP hookup (Studio on Linux is unproven); Creator Store terms are unread, so no store asset goes in; `game-build-dii` waits for the di.iiii parts; the template's services and HUD have not run inside Roblox; Rokit setup supports Linux x86_64 only.
+
+## 2026-10-28 — feat/di-name-2026-10-28: `di name`
+
+- `di name` claims this install's network name after `di login`, orders its own certificate (ACME DNS-01 through the name broker's TXT endpoint), keeps it all in `~/.di/name/`, and renews below 30 days.
+- `di status` gains a `name:` line; `di up` and `di autoupdate run` renew at most once a day and log one line to `~/.di/logs/name.log`.
+- Code is `scripts/di/networkName.mjs` + `nameStore.mjs` (the old `name.mjs` is the `di.local` mDNS publisher); `acme-client` 5.4.0 pinned in `serverXR/package.json`.
+- 29 tests against a fake broker and a fake ACME client; no real broker, Let's Encrypt or Cloudflare call was made.
+- Owed: the real order (staging first), the real broker (PR 1), `di name --help` text.
+
+## 2026-11-01 — `di open FILE --to URL` opens a saved file on another di.iiii (ledger N1852)
+
+- What: `di open FILE --to https://dev.diiii.xyz [--as ID] [--token -]` posts the saved file to that di.iiii's `/serverXR/api/spaces/bundle` as multipart (field `bundle`, streamed), with the rules of `di move --from`: token from stdin, else DI_TOKEN, else the login `di login --to URL` stored for that address; it says who it is (user-agent). The address is validated like `di login --to` (origin only).
+- Why: the owner's words, "fix that gap" — `di open FILE` reached only this install's own server, so a file saved here could not be opened on dev from the terminal's own login.
+- Answers (ui.mjs, beside the other open texts): the space's address plus a sign-in line; 401/403 `auth_required`/`not_through_cli` → `di login --to <site>`; 413 → bigger than that di.iiii takes (MAX_UPLOAD_MB), and NO local fallback; anything else → the server's own words. No `--to` = exactly the old path, including the local too-large fallback.
+- Tested: scripts/di/openTo.test.js (fake fetch, fake HOME, stored login): URL, Authorization, user-agent, multipart field, `--as`, DI_TOKEN first, no login → sign-in message and no request, 401/403, 413 without fallback, 409 words, bad address. Not tested: a real carry to a real server.
+
+### Opus review of #1242 — what changed (F1–F7)
+- F1 `not_through_cli` is matched on `body.error` (the real shape) and prints the server's `reason` + `rule`; sign-in text only for `auth_required`.
+- F2 `space_exists` (409) adds `try: di open FILE --to URL --as NEW-ID`; the test mocks the real server line.
+- F3 a bare `--token VALUE` is refused in `di open` (nothing sent, secret not echoed); only `--token -` is allowed.
+- F4 plain http to any host but localhost/`*.localhost` is refused before a token is sent; the sign-in line names the host that gets DI_TOKEN.
+- F5 a dropped connection says the upload cap may be the cause. F6 `--to` / `--token -` without FILE asks "which file?". F7 "sending N MB to HOST…" line and a 30 min timeout (`DI_OPEN_TO_TIMEOUT_MS`) that names the host.
+- Tests: openTo.test.js 16 passed. Not tested: a creating carry on a real dev.
+
+# di service: CPUWeight=1000 for the local server (2026-11-27)
+
+Owner N7318: the local di server (the live light desk) must win the CPU on a loaded machine.
+
+## What
+- `scripts/di/service.mjs` `unitText`: `CPUWeight=1000` in `[Service]` (default 100; systemd.resource-control(5)). Only matters under contention.
+- Not added: `IOWeight` (io controller not delegated to user managers; on a test desktop `cgroup.subtree_control` = "cpu memory pids"), negative `Nice` (needs privilege).
+- macOS: service.mjs has no launchd/plist builder (systemd only), so no `ProcessType` change.
+- Test: `service.test.js` asserts the key, and no IOWeight/Nice.
+
+## Pickup
+`di up` (also run by `di update` when the server was running) goes `runner-node.mjs` `startSupervised` -> `writeUnit` -> unit text changed -> `daemon-reload`, then `startUnit` restarts. An update with the server stopped picks it up at the next `di up`.
+
+## Live on a test desktop
+The runtime drop-in in `~/.config/systemd/user.control` (set-property) stays; the unit now carries the same value, so the drop-in can be reverted with `systemctl --user revert di-server.service` once the new unit is installed.
+
+## Rollback
+Revert the PR.
+
+## 2026-10-28 — feat/di-share-2026-10-28: di wifi and the Wifi button (PR 3 of the network-name plan)
+
+- The wifi door: `POST/GET/DELETE /api/wifi-door` (owner only) opens a runtime https listener on the default-route address with `~/.di/name` cert, 421 for foreign Hosts, every request marked `diWifiDoor` (no owner grant) and auth forced on while open.
+- It moves the broker record by a signed PUT (`scripts/di/brokerClient.mjs`), announces through the one beacon module (`serverXR/src/follow/beacon.js`, UDP 41767, `{ v: 1, kind: 'di-name', label, port }`, shared with #1166), and re-binds when the wifi address changes (10 s watch).
+- `di wifi [--stop|--status]` and the Wifi panel on the local home (replaces the Phones & headsets door); `di up` now always writes the guest secrets so the door can force guests with no restart.
+- Tests: wifiDoor, wifiDoorRoutes, brokerClient, wifiCmd, WifiPanel. Not done: a real phone, a real certificate, the router limit (§11); installs started before this need di down, di up once.
+
+## 2026-12-05 — di window round 3: hide, full screen, zoom, show mode, restore, move to screen
+
+- Working branch for round 3 of the di desktop app (PR #1426); its commits go onto `feat/di-window-toolbar-2026-12-05`, and this note is folded into that branch's note there.
+- Built: fold to a 3 px line and slide back at the top edge (`Ctrl+Shift+B`); full screen (`F11`) with a see-through edge and a slide-in bar; zoom per site (`zoom.json`); show mode (`--show --screen`); restore of tabs, size, screen (`session.json`); move a tab to another screen; drawn lists only, never a native menu row.
+- The Esc rule of full screen is one switch, `ESC_TAP_LEAVES_FULL_SCREEN` in `desktop/src/escRule.js` (now false: a tap stays the page's); the owner picks.
+
+## 2026-12-05 — the di window: the approved toolbar and tabs in the desktop app
+
+- The desktop app (`desktop/`) now opens the di window drawn and approved on 2026-11-29: a 64 px toolbar in di's
+  tokens and fonts (tabs; back, forward, reload, address), the pages under it as tabs of one window. A local page
+  (`desktop/src/chrome/`, served by `di-app://chrome/`) in a `WebContentsView`; one `WebContentsView` per tab with
+  the same settings and policy as the old window.
+- Dev copies are marked: `<tree>.diiii.localhost` next to a local di, `dev.diiii.xyz` next to local or prod. The
+  allow-list of a local di (`--local`) now also trusts `http://<tree>.diiii.localhost` (one label, same port), so
+  copies open as tabs; prod and dev trust their own address only, as before.
+- The live Light desk (`/light` on the window's own address, not a copy) opens locked: reload, back, forward,
+  close, quit, the address box and their keys do nothing until "locked" is clicked. `Ctrl+Shift+B` folds the
+  toolbar to a 3 px line and back.
+- Decisions the lead made, reversible: your di and its copies are tabs of ONE window; only the live Light desk opens locked.
+- The plain window survives as `--plain` / `DI_DESKTOP_PLAIN=1`.
+- Tests: unit tests for the tab model, copy detection, lock rules, allow-list, toolbar scheme and menu; the smoke
+  test drives the real window (tabs, copy, lock, fold, 12 tabs) with a fit check at the design's five sizes.
+- Not done (still undrawn in the design, judge.md section 7): the loading sign, the page "+" opens (it opens your
+  di's home), the list behind "N more" (a plain system menu for now), the mark of a page an agent opened, the
+  question before a second copy of a heavy page, the macOS window buttons; the "SCRATCH data" tag (the app cannot
+  tell a scratch copy from its address, so every copy says "your di's data").
+
+## Round 4 fix (2026-12-06, after REVIEW-r3)
+- Show mode while di is open, and the other way round: one app per profile; a second start hands its wish
+  (`requestSingleInstanceLock` additionalData) to the app that runs. `--show` opens a show window there (one per
+  screen); a plain start while only a show window runs opens a normal di window beside it. The session keeper
+  keeps normal windows only, and is on only once a normal window was open. Smoke case: both orders.
+- Screen names a person reads (`screens.js`): built-in = "Laptop", a monitor's own name, else "Screen N";
+  ", turned" for a rotated screen. `--screen` still takes the system label (eDP-1). The name never gives way:
+  the size note shrinks and drops (`dropNotes`), asserted at 480x360.
+- No words point into the hidden menu row: "Forget camera and microphone answers" is a row of the tab's drawn
+  menu; the dialog says "right-click a tab, then ..." (File > ... only for `--plain`); README names keys only.
+- Show hint: 300x28 box in the bottom right corner, 2.5 s, "Ctrl+Shift+F11 leaves show mode".
+- Reveal picture waits for a painted frame (no running animation, transform final, two frames); the picture
+  helper places each view where it was when captured.
+- Esc rule unchanged (`ESC_TAP_LEAVES_FULL_SCREEN = false`): waits for the owner.
+
+## Round 5 fix (2026-12-06, after REVIEW-r4)
+- Questions and pickers never appear on a show (audience) screen. The camera/mic question, the share picker and the
+  quit/close question go to the normal di window used last (`questionWindow`, by focus order). A show page that asks
+  while a di window is open is asked there ("The show screen: ..."; share always asks then, even for one source).
+  With only show windows open: camera/mic/share are refused, an answer given before still holds, the refusal is not
+  remembered; a quit or close asks "End the show?" (Keep / End, Esc = Keep) drawn in the hints 300x28 corner box.
+
+## Round 5 fix (2026-12-06, after REVIEW-r4)
+- Questions and pickers never appear on a show (audience) screen. The camera/mic question, the share picker and the
+  quit/close question go to the normal di window used last (`questionWindow`, by focus order). A show page that asks
+  while a di window is open is asked there ("The show screen: ..."; share always asks then, even for one source).
+  With only show windows open: camera/mic/share are refused, an answer given before still holds, the refusal is not
+  remembered; a quit or close asks "End the show?" (Keep / End, Esc = Keep) drawn in the hint's 300x28 corner box.
+- Tab menu label "Forget camera & mic answers" (whole at 480x360); the long text is its hover. The fit check now
+  counts text cut with "..." inside any drawn list, menu, hint or question as a problem ("cut in a list"), and the
+  "N more" list is opened at every size (new tabs until it shows); the hint is fit-checked at 480x360, 864x1536, 1536x864.
+- `--show` while a `--plain` app runs: the running app writes one stderr line saying why (plain has no show mode).
+- Show-hint picture: `DI_DESKTOP_TEST_HOLD_HINT=1` (unpacked only) keeps the hint until the test sends `releaseHint`;
+  `DI_DESKTOP_QUESTION_LOG` (unpacked only) records where each question goes. Smoke: "questions never on the show screen".
+
+## 2026-10-21 — Aren's yard and wall as one view
+
+- The owner asked to make the yard and the wall ONE view (N1123). Both pages were read first: the wall's three scan fragments are the yard's own scans (registered on the yard's measured cloud: courtyard 1.4 cm, wall 2.2 cm median; the cabin only roughly, 4.7 cm median, p90 27 cm). `spaces/dilijan/aren/yard.html` is the one view: the yard's cloud, reveal and tour, with the wall's sharper fragments as its surfaces, its five looks, and a switch that lays the wall and the cabin out in the wall page's row beside the courtyard. What it keeps and why: `spaces/dilijan/aren/README.md`; the poses come from `spaces/dilijan/aren/register.py`.
+- `scripts/space/combine-pages.mjs`: a tab can be a page kept in the repo (`file`); `--keep-as ID` keeps the target's own page as a private project before the replace, and `--undo` empties it again if nobody changed it; a copied photo that the server re-encodes (new id) is named by its new id (the yard's three JPEGs did this: 3 x 404 before the fix). Tests in `combine-pages.test.mjs` (20; 3 fail on the old script).
+- `the-yard` on the scratch stack (`dilijan-test`) now has two tabs, AirCanvas and Բակը · Պատը · Yard · Wall; the yard's own page is kept as `yard-original` (private, kept shelf); `aircanvas` and `elevation` are untouched. dev and the owner's own di were not touched.
+- Open: the kept `yard-original` runs (its renderer counts 89 999 points) but its WebGL drawing buffer read 1x1 on the agent screen, so its pictures are blank; not explained yet. The cabin's place is approximate.
+- After the owner's look ("all textures in not the right place"): the wall page's photos were decoded with flipY=false; measured against the cloud's own colours flipY=true is right (r 0.65-0.89 against about 0), so the one view now flips them (the original wall page `elevation` has the same fault, untouched). The cabin is not in the yard's scan at all (no shape or colour match), so it only appears in the wall; the yard shows its own wall_mid there.
+
+## 2026-10-21 — review of #1067: the flipY guard, the token, the kept page's backup
+
+- Finding 1 was fixed by the reviewer (every asset URL whole). Finding 2/3: `texcheck.py` was never committed and is not in any branch; the numbers stay as recorded and cannot be re-run here (the scans live on the scratch stack). `yard.html`'s comment now says so, and `spaces/dilijan/aren/yard.test.mjs` (3 tests) runs the page's own `makeTexture` and fails when the default goes back to `false` (1 failed / 2 passed). known-fixes has the entry.
+- Finding 4: `combine-pages.mjs` sends `DI_TOKEN` to `--assets-from` only on the same origin; another server gets `DI_ASSETS_TOKEN` or none. Finding 5: the backup, with `kept`, is written before the kept page, so a stopped run can be undone. Two tests, both fail on the old script (2 failed / 22 passed); `npx vitest run scripts/space/ spaces/dilijan/`: 27 passed.
+- Finding 6 (the cabin's place) is a limit, not a defect: the page shows the cabin only in the wall arrangement. Still not done: a browser look, desktop and phone, at the photos; a real `--apply`/`--undo` against serverXR.
+
+## 2026-10-21 — Aren's yard: the right textures (N1131)
+
+- Owner: "aren look right but there are wrong textturing it not the right textured".
+- Measured: the yard was drawn in the wall page's light and the wall stood 4.3 degrees off its scanned lean; flipY, photo
+  order, UV axes and UV offsets ruled out with numbers (spaces/dilijan/aren/README.md, "Photos, measured per fragment").
+- Changed: texfit.py (new: seams, cloud fit, pose through shared UVs), register.py (UV poses instead of yaw-only ICP),
+  texcheck.py (new: the per-fragment table), yard.html (quaternion poses, the yard's own surfaces as photographed in Բակը).
+- Tests: aren-tex.test.mjs + texfit_test.py. Applied on the scratch stack only; dev not touched.
+
+## 2026-10-21 — Aren's wall view as one building (N1145)
+
+- Owner (N1145): "look walls parallel, windows parallel it the one building … fix wall windows here". Asked of Պատը, the wall view (the tab) of Aren's project `the-yard`.
+- Measured cause (`spaces/dilijan/aren/elevation.py`, seed 7): the facades were already within 2.74 degrees of each other. They read as different because the camera looked 24 degrees from the left and 17 from above (the chalk wall's -5 degree roof slope read flat, the level eaves of the others ran uphill), the cabin was rolled 1.45 degrees in its own plane, and the feet stood 5.15 cm apart.
+- The cabin is not missing from the yard scan: it is the yard's back wall `wall_mid`, scanned apart at 1.19x. The old README line said the opposite and is corrected (with `register.py` and `aren-tex.test.mjs`). `elevation.py` registers it by its facade with a scale (trimmed ICP after Umeyama 1991): scale 0.8403, residual median 0.58 cm, p90 2.00 cm, 94 % within 3 cm. Weak: its photo r_patch is 0.55 (wall_mid's own photo: 0.97, another photo set).
+- Changed: `elevation.py`, `elevation_test.py`, `aren-building.test.mjs` (new); `yard.html` (IN_WALL: pose and scale per piece; WALL_VIEW: a camera facing the facades; one baked shadow per piece, carried by it); `register.py`, `aren-tex.test.mjs`; `README.md` (section "Պատը as one building"); `docs/ai/known-fixes.md`.
+- Before -> after: max angle between facade normals 2.74 -> 0.13 deg; roll of the facade edge lines (wall / cabin / courtyard) 0.48 / 1.45 / -0.15 -> -0.10 / 0.23 / -0.14 deg; feet spread 5.15 -> 0.22 cm; sill spread inside a piece (cabin / courtyard) 4.0 / 2.0 -> 1.0 / 1.0 cm.
+- NOT met: sills on common lines across the pieces, 13.4 -> 16.5 cm. There are two real window types (cabin sill 0.30, head 0.65-0.69 m; courtyard sill 0.49-0.50, head 1.05-1.09 m), so the rows are parallel and level but not on common lines.
+- Found only by looking at the phone picture: the camera was first fitted to the facades (14.699 m), but the courtyard fragment's divider and tent reach past them, so the tent was cut off at the phone's right edge (laptop: 25 px right, 88 px left). `view_frame` now fits every drawn vertex (WALL_VIEW width 17.458 m, centre [-3.582, 0.755, 1.914]), with a test. Measured on the final pictures (drawn pixels, threshold 40): phone 93 px left, 96 px right of 1170; laptop 120 px left, 140 px right of 1440.
+- Tests, all on the final code: elevation_test.py 5/5; `npx vitest run spaces/dilijan/aren` 3 files, 14 tests; eslint on `spaces/dilijan/aren/*.mjs` clean.
+- Applied on the scratch stack only (`dilijan-test`, `the-yard`); dev and the owner's own di were not touched. Pictures: `~/di-health/merge-proof/dilijan-aren-building-{before,after}-{laptop,phone}-{wall,wall-near}.png`, taken on the agent screen's RTX 3080 (sanity cube red, one canvas, no bad responses, no page errors).
+- Limit unchanged: the courtyard's own left-right runs against the building line (it was photographed from outside); a mirrored photo would be false.
+- Open: the owner's look. To confirm with the lead: that Aren's view counts as the camp's own project (rule N1150 says artists' works are never touched and lists "a kid's world"; N1145 asks for exactly this change and the owner's words name the Dilijan camp as our own project).
+
+## 2026-10-22 — Aren's scans as the one building, on the map (N1145.3)
+
+- The owner rejected the one-line Պատը (N1145.2): "look to map … 4 parts of the one building … full like building". Stacked on #1067
+  (feat/dilijan-aren-one-view, merged in), since the page `spaces/dilijan/aren/yard.html` is not on dev yet.
+- Footprint: OSM API 0.6 way 100000001 (Overpass unreachable from main-desk; the OSM API answers), the building 13 m from the School
+  Armenia node 10000000002 inside its site (way 1000000003). `scripts/place/osm_footprint.py` -> `spaces/dilijan/building-footprint.json`.
+- `spaces/dilijan/aren/building.py`: pieces where the yard scan holds them (no layout); similarity fit of the scan's long face
+  (main + wall_mid, bend and north corner) on the footprint's north-west face: 3.84 m/unit, 42.9 deg; facade->edge median 0.14/0.17 m,
+  p90 0.29/0.33 m; corners 0.39/0.50 m. -> `spaces/dilijan/building-pieces.json`, IN_WALL / WALL_VIEW / FOOT in the page.
+- `scripts/space/refresh-combined-tab.mjs`: refresh one file tab of a combined page (backup, read-back, --undo).
+- Scratch stack only (dilijan-front); checkpoint ~/di-backups/dilijan-building-2026-10-22/RESTORE.md. Tests: spaces/dilijan/aren 17 passed.
+- Open: which side the yard is on (north-west kept: its ground and the yard wall; the courtyard's photographed side says south-east);
+  main runs 5.3 m past the footprint's west corner; the main page (dilijan-home hero + 3D band) not started — after his look.
+
+## 2026-10-23 — the Dilijan camp's public name is Sample Camp As A Screen
+
+- The owner first named the camp "Sample Camp", then picked "Sample Camp As A Screen" (Ճամբարը որպես էկրան), the strand's name; no public name was found on the Partner Foundation or camp pages.
+- The front page's title, top bar, hero line and the space structure title now use it; the hero line keeps only the two foundations. the school stays where it names the building.
+- Seen on the test copy dilijan-front.diiii.localhost/dilijan/dilijan-home (pushed with front/push-scratch.mjs, read back).
+
+## 2026-10-21 — Dilijan front: structure + Aren's one world
+
+- Aren's work (AirCanvas, the yard, the wall) is ONE project, `the-yard`: a tab per page, one 3D view live at a time (`scripts/space/combine-pages.mjs`, spec `spaces/dilijan/combine-aren.json`). The front page has one Aren card. The old projects `aircanvas` (kept public, the wall board names it) and `elevation` (private) sit on a "Kept originals" shelf; nothing is deleted.
+- Found and fixed on the way: the space scripts sent a user agent with no contact, so serverXR filed them as an unidentified program (30 reads a minute) and refused the 31st with a 429; a back button carries an href AND a `window.open`, and repointing only the href left the click going to the hidden `/dilijan/worlds`; the yard page fetched its data from `di-studio.xyz` (3 of its 5 assets answer 404 there) and the wall page from `staging.di-studio.xyz` (no DNS), so the wall could not load anywhere.
+- Seen on the scratch stack `dilijan-front` (named `dilijan-test`) at 1440x900 and 390x844 on the agent screen; dev and the owner's own di were not touched. To apply this on dev, the six assets of `the-yard` must be on dev first (404 there today): run the combine with `--assets-from` a server that has them.
+- Reading to confirm with the owner: "main of Aren's work is the AirCanvas" was built as AirCanvas first tab and first on the card; `start` in the spec and the card picture flip it.
+
+## 2026-10-21 — review fixes: a tab gets the viewer's origin, re-encoded photos, one token per server
+
+- A combined page's tab now gets `window.diiPageOrigin`, `diiPageQuery` and `diiPageParams` from the page around it (`pages-lib.mjs`), the way the viewer gives them to the top page; before this, the AirCanvas tab fell back to `https://di-studio.xyz` and joined prod's mesh room from every tier. Checked in Chromium with the real viewer wrapper (`buildPresentationPreviewDocument`, origin `https://dev.diiii.xyz`, query `?room=r1`), at 1280x800 and 390x844: the tab reads `wss://dev.diiii.xyz/serverXR/mesh?room=r1`; with the old `pages-lib.mjs` it read `wss://di-studio.xyz/serverXR/mesh?room=none`.
+- `combine-pages.mjs` names a copied photo by the id the server gives it (the same fix as #1067; merge the two together), and sends `DI_TOKEN` only to `--api`; another `--assets-from` host gets `DI_ASSETS_TOKEN` or no token.
+- Not done: `the-yard` was not re-combined on the test copy or on dev from this session (no tier token here); a page already stored there still carries the old tabs until the combine is re-run (`--undo` its backup, then `--apply`). The consent item from the review is left to the owner.
+
+## 2026-10-28 — event agents folded into the venue skills (owner N1356: fold, do not add beside)
+
+- The nine event agents and the `venue-show` runbook of 10-07 are dropped from this branch; dev's venue skill family stays the one home.
+- What dev lacked went into `docs/ai/skills/venue-to-show.md` §7 (capture/consent, gear check, patch, paper and rentals, rigging safety packet, looks and
+  surface check, extra traps, and the standing rules: one show version, owner runs server writes, no software GL) with three pointer skills
+  `venue-gear-check`, `venue-paper`, `venue-safety-packet` (README rows added).
+- `docs/architecture/EVENT_LAYERS.md` kept (dev has no equivalent); its pointers and `scripts/rigbuild/README.md` now name the venue skills.
+- Docs and skills only. Tests: see the PR. Not done: no agent ran a real job; the MCP side stays on `feat/mcp-rig-tools-2026-10-07`.
+
+# Fixture library, part 1 of the PR #914 split (2026-10-20)
+
+## What this is
+The foundation of the one fixture library: provenance on every type, one generated file per type
+plus `index.json` under `src/rigbuild/types/library/`, the node reader `loadLibrary()` over it, the
+rule for adding a type (`library/README.md`), and the tests. No caller changed: the app and the tests
+still read `src/rigbuild/types/moxir.json` (kept, same types, now carrying `provenance`).
+Plan for the other parts: `~/work/agent-reports-2026-10-20/pr914-split-plan.md`.
+
+## Provenance (Professional method, rule 7)
+Per type: `identified` (exact | equivalent), `date` (newest date anything in it was read), `sources`,
+`values` (count by how each value was got: measured, tested, datasheet, equivalent, assumed, unknown),
+all taken from the manifest's own `basis` fields. Nothing is measured by us today; a test pins that.
+
+## Tests
+`npx vitest run src/rigbuild scripts/rigbuild scripts/place`, eslint, `check-agent-docs`,
+`check:fallback-patterns`: results in the PR body.
+
+## Fixture library part 3: readers move to the library, types/moxir.json retired
+
+- Split of PR #914, part 3 (part 1 = #1039). `src/rigbuild/types/index.js` now builds TYPE_LIBRARY from `types/library/` (index order + one file per type, `import.meta.glob`); node scripts and tests read it with `loadLibrary()` (`scripts/rigbuild/library.mjs`).
+- Readers moved: types/index.js, footprints/realism/sway/versions.mjs, lights_beta_options.py (default is the library dir), 15 tests (patchPlan, rigProgress, autoPatch, circuitSupply, moxirV2Patch, mvr, rigSteps, sheet, strobeCap, dmxDecode, uplusProfiles, PatchSheetSurface, useRigAutoPatch, moxir-v2-ground, cut, laserMoments). Comments and READMEs name the library, not the old file.
+- Before deleting: a temporary test loaded every type three ways (old file, `loadLibrary()`, glob `TYPE_LIBRARY`): same ids and order, 13 of 13 types deep-equal both ways, top-level fields equal (28 tests passed). Nothing outside the repo reads the file (only old reports in ~/work/agent-reports-*).
+- Deleted `moxir.json` and `ALIAS_FILE` (types.mjs); `noMoxirJson.test.js` fails the build if a code file names it again.
+- Not in this part: loading only the project's types (part 4, `projectTypes.js`).
+
+## Fixture library part 4: a project loads only the fixture types it uses
+
+- Split of PR #914, part 4 (part 1 = #1039, part 3 = #1042). New `src/rigbuild/types/projectTypes.js`: `typeIdsUsedBy(entities)` (a lamp's `components.fixture.type` and the types on its rental list), `loadProjectLibrary(entities)` (one dynamic import per type file, cached) and the hook `useProjectLibrary(entities)` (PENDING while the first types load; a new kind placed keeps the types already drawn while its file loads, then adds it).
+- Readers moved: `useRigLookEntities` (room and Studio viewport), `RigBodies`, `RoomRigSteps` use the hook when no `library` is passed. `useRigAutoPatch` (Studio) loads the room's types when a patch runs (`loadProjectLibrary`), so a lamp of a kind just placed is patched with its own type.
+- The Studio's walk hand (`StudioWalkBuild.jsx`) offers every type, so it is now its own lazy chunk (`WalkHand.jsx`): the whole library is fetched when a walk starts, not when a project opens. The tool surfaces (build, plot, cards, equipment, patch sheet, visualiser) already were lazy routes and keep the whole library. The tools take the whole library as ONE file, `library/all.json` (generated with the per-type files). Corrected after review: the first version used an eager glob of the per-type files, which `vite build` split into 15 files (73,868 B raw / 31,835 B gzip / 27,895 B brotli against dev's one chunk of 65,420 / 16,722 / 14,099; +90 % gzip, +98 % brotli, for every tool surface and Walk). With `all.json`: one chunk, 64,155 B raw / 16,068 B gzip / 13,698 B brotli, no imports of the per-type chunks; the room's 13 per-type chunks are unchanged (measured 2026-10-20, `vite build`, gzip -9, brotli -q 11).
+- Rules that need a type outside the entities: none today. The laser safety checks key on `LASER_TYPE_IDS` of the lamps' own types, which are in the entities. A rule that needs one adds it in `typeIdsUsedBy`.
+- Guard: `projectTypes.test.js` lists the only files that may import the whole library (`types/index.js`); a new importer fails the test and is a decision.
+- Measured (agent screen, one rig project: `moxir-v2-11`, 140 objects, 5 lamp types + 4 more on its rental list = 9 of 13; 3 cold runs each, median). Dev servers, first load, fixture-data requests (`types/library/*.json`, JS-wrapped JSON): origin/dev 13 types, 441,778 B (room) and 441,778 B (Studio); this branch 9 types, 366,611 B and 366,611 B (-17 %). Production build (minified, `vite build`): origin/dev one chunk 65,420 B raw / 16,722 B gzip / 14,099 B brotli; this branch, the 9 types plus the index: 59,903 B raw (-8 %) / 24,932 B gzip (+49 %) / 21,816 B brotli (+55 %) in 10 requests; a 3-type room (the unit test's): 27,331 B raw (-58 %) / 10,367 B gzip (-38 %) / 8,983 B brotli (-36 %). JSON.parse of the same data in the browser: 0.7 ms (13 types) vs 0.6 ms (9) vs 0.2 ms (3), at the timer's 0.1 ms grain: parse time is not the cost, bytes and requests are. Break-even against one chunk is about 5-6 types: below it a project downloads less, above it more (gzip compresses one chunk better than 13).
+- Seen: room page and Studio of `moxir-v2-11` on this branch and on origin/dev look the same (di-health/merge-proof p4-room/p4dev-room, p4-studio/p4dev-studio). In a scratch copy of the project (no rental list): the Studio opened with 5 types fetched; a lamp of `up-q108s` placed by another person arrived live and its file was fetched without a reload; Walk fetched the other 8 types (the hand); placing a hazer rendered its body (p4-add-type.png).
+- Not tested: a phone, XR, a real production URL; the pixel-level difference between the room pictures (compared by eye, the sync-status chip differs); the scene deck / Perform pages.
+- Review fix 2: `useRigLookEntities` no longer poses or drives from a library whose types are still loading. While `useProjectLibrary` is PENDING the hook reports driver `pending` and look none (the room is the document as it is); before, a desk-driven room drew its first frames without the lamp types (level 304.78 for 305.98, and `lookLevel.test.jsx` failed in 3 of 5 full runs). After: `src/rigbuild` 1901 tests, 5 of 5 full runs green; the new test `the desk drives only once the project's lamp types are in` failed first. `looks.test.js` waits for the types the same way.
+- Unrelated, seen once in a loaded full run: `serverXR/src/syncKeyMoveRace.test.js` L1 (a timing race; this branch does not touch serverXR; 3 of 3 alone: green).
+
+## 2026-11-26 — light desk: per-light pan/tilt home trim and an Aim page of trim faders
+
+- Per-fixture limits.panTrim / tiltTrim (-255..255 DMX steps) applied in the engine after invert and min/max, clamped; stored through POST /api/fixtures/limits.
+- New Aim page (tab next to Fader): every fixture with a pan or tilt channel, grouped by universe in address order, one column per light with Tilt and Pan trim faders (-128..128), number box and a 0 reset; sends live at about 20/s, last value always sent.
+- Pictured headless at 1280x800 and 1920x1080 against a standalone desk with output disabled; no horizontal overflow.
+- Corrected 2026-11-26: the desk does have an identify route (POST /api/fixtures/identify, the Find button); this line was wrong when written. Aim now also has Move pan / Move tilt per universe (feat/aim-fine-trim-test-move-2026-11-26).
+
+## 2026-10-28 — feat/follow-by-name-2026-10-28: follow by network name (PR 4 of team-sync-by-network-name.md)
+
+- `di follow <space> --from <label>` finds the install by beacon, DNS or last address, pins the address and keeps the name for Host, SNI and the certificate check; `di follows` shows the name and the route.
+- The running follower re-resolves when a read gets no answer; join by words takes a label through the same resolver. Code: `serverXR/src/follow/{beacon,nameResolver}.js`, CLI twin `scripts/di/nameResolve.mjs`.
+- Tests: `serverXR/src/follow/nameResolver.test.js`, `scripts/di/followByName.test.js`. Not done: the two-machine, internet-cut proof (test-pi + main-desk); `di share` must call `beacon.announce`.
+- Docs: wiki "Follow by name", SPEC_follow.md "Resolving a name", design doc §8 marked BUILT.
+
+## 2026-10-07 — a follow carries a project's trash, restore, rename and move (item 6a)
+
+- Design first, in `docs/architecture/SPEC_follow.md` "A project trashed, restored, renamed or moved": a base (the
+  last agreed state, Unison's archive) tells which side changed; host wins; a project is trashed here only from the
+  host's trash row, never from an absence; a pass never trashes every project this copy holds, nor more than 5.
+- Space settings (label, isPublic, front door) were already carried host to this install since 2026-10-05; measured here.
+- Code: `serverXR/src/follow/followProjects.js` (the rules, no I/O) and `follower.js` (carries them through each
+  install's own routes); a project PATCH, trash, restore and move wake the space's follow (`projectRoutes.js`);
+  `di follows` prints what was not carried (`scripts/di/ui.mjs`).
+- Carried: trash (to this install's trash, restorable) and restore host to follower; title and slug both ways (host
+  wins when both changed); made private host to follower; a move between two spaces both followed from the same host.
+  Not carried, said in `di follows`: a trash, move or visibility change made on the follower (the host's gates are
+  owner-or-admin, a sync key is an editor); a project made public again.
+- Tests: 17 rule tests, 10 new two-server tests plus one existing test rewritten to wait for the pairing instead of
+  racing the follow's next pass (#760). Full follow integration file 46/46 twice, project contracts 147/147.
+- Measured on loopback: each kind crosses in 8–38 ms once a follow is settled. A machine-to-machine run is owed.
+
+## 2026-10-14 — refreshed onto dev
+
+- Merged `origin/dev` (84fc193c). Six conflicts, all both-intents: `follower.js` (project-life carry + dev's slug carry and `chase.noteAnswered()`; both `projects` and `slugs` in the state), `projectRoutes.js` (dev's `withProjectLock` around the rename's document write + this PR's `tellFollows`), `ui.mjs`, `followFiles.test.js`, `followIntegration.test.js`, `known-fixes.md` (both sides kept).
+- The merge made one existing follow test fail 4/4 in a full-file run: a stopped follow applied the edit its parked read returned. Fixed in `stop()` and after the read (known-fixes entry).
+- Tests (`serverXR/src/follow`, `scripts/di`, `projectContracts`): before 574/574 (44 files); after 720 passed, 4 failed (724) — all `scripts/di/oneAddressPrinted.test.js`, which fails identically on origin/dev in this container (`*.localhost` names). UNVERIFIED: that file's behaviour on a real machine.
+- UNVERIFIED: slug carry and project-life carry running together on a real two-machine follow (only loopback tests).
+
+## The project's node graph runs while you walk (ledger N1462 / N1469, slice G)
+- useWalkGraph runs the same graph runtime RawViewport uses (document clock, createNodeGraphContext, frame memory); one owner at a time, rAF cancelled on leaving the walk.
+- WalkGraphLayer (lazy) mounts beside LiveProjectScene only when the project has nodes, and shows each Text node's content so a Timer is seen counting.
+- A project with no nodes mounts nothing new: it walks as before.
+- Tests: useWalkGraph.test.jsx (timer ticks, rAF cancelled on leave, second surface stays quiet).
+- Not tested: a phone (owed); the walk with a graph that draws spatial nodes (hasGraph path still shows RawViewport, not the walk).
+
+## 2026-10-20 — the MOXIR hall record gets its walls and roof (dims.shell); the laser margin now stops lines on them
+
+- **What:** `scripts/place/hall_shell.py` (new, no production default) writes `dims.shell` into a hall record: 65 slabs for MOXIR (long walls 8 block + 6 glass ribbon bands, end walls 6 around the two gates, deck 9 strips around the lantern openings, lanterns 16 kerbs + 16 glazing + 4 roofs). Written into `moxir-hall-2026-10-11-v11-show-park-far41.hall.json` (the record laser_margin and physics_check use) and `moxir-hall-2026-10-12-v13-skin.hall.json` (the record of the GLB the room draws); both give the same 65 slabs.
+- **Method (no second geometry rule):** the slabs are the boxes `hall.py build()` draws for the envelope (every `Builder.shell_box`, plus the lantern loop's `deck`/`skylight` boxes and the long walls' `glass` bands), recorded while build() runs on the record's own dims (bpy stubbed: build() is pure geometry). The tool refuses if build() today returns a different `geometry` block than the record stored when its GLB was exported; both records: identical. Hall frame = Blender (x, z up, -y). Each slab: plane (axis, inner face, inner normal), extent, method, source `scripts/place/hall.py` @ cebf40c2, date, `validated: false`.
+- **Measured against the model:** all 520 slab corners are vertices of the GLB the room draws (asset sha256 e0cb5dde…dec5 = `/mnt/data/footage/place-moxir-hall-v13-skin-2026-10-12/hall-show.glb`, project moxir-scenes-v2-0 v526 and moxir-v2-11 v928) and of the v11 hall.glb / hall-show.glb: max corner-to-vertex 0.0000 m. Inner faces: walls x -36.4 / 60.4, end walls z ±53.8, deck underside 13.35, lantern roof underside 16.4.
+- **Against measured numbers (docs/moxir/AERIAL_2026-10-07.md, two aerial captures):** outer width 97.4 vs 97.3 ± 0.4 (+0.1 m, holds); end walls outer ±54.1 vs mean ±54.1 ± 0.3 (0.0) but per end entry 53.3 ± 0.5 / far 54.9 ± 0.6 from the roof joint, so the model's entry wall is 0.8 m too far out and the far wall 0.8 m too far in (beyond tolerance, stated, not changed); lantern width 12.0 (12.6 roof) vs 12.3 ± 0.4 (holds); lantern height 3.35 vs 3.4 ± 0.4 (holds). Heights (truss bottom 10.8, deck 13.35) have NO measurement in the repo: estimates from the Soviet height series; site-sheet hold point H5 (laser meter up at z -48) is the owed measure.
+- **Laser margin, v2.8 matrix rig, with the shell:** shell_modelled true; 38 lines, 38 cross the zone, 38 >= 3 m nominal and tilted, 38 pass the 5.4 m hand rule; worst 8.11 m (line 41, rig-laser40-1, +5.11 over the barrier), worst tilted 7.258 m (1f, +4.258). Unchanged from the floor-only run; 21 lines end on the entry end wall above the door (z 53.8, y 9.65) at exactly their stored length (0.00 m through); 0 blocked before the zone.
+- **Hall reference first:** `hall-compare.mjs --project moxir-scenes-v2-0` EQUAL (44 DMX lamps, v526). The v2.8 rig is NOT the final placement: LaserCubes moved z -42.45 → -53.4, 40 W y 7.0 → 6.4. New `laser_margin.py --lamps <reference>` measures the reference's lasers along each lamp's rest axis (physics_check.axis_of) to the first surface (refused without dims.shell): 38 lines, 37 cross the zone, 37/37 >= 3 m, worst 8.258 m (rig-laser-1a, +5.258); the 36 cube beams end on the entry wall, the two 40 W lines on the roof deck (y 13.35, z ≈ -4.7, ~60 m out) AFTER the zone; none blocked before it. Rows now carry `first_surface` and `blocked_before_zone`.
+- **Findings, not tuned away:** (1) the v2.8 rig (10-13) draws 10 floor PARs (`rig-par-planes-*`) outside the walls (x -38.2, z 55.8: 1.5–1.7 m beyond the outer face); the 10-17 reference has none outside. (2) `physics_check.py` keeps its own hand-copied planes, not the model: back wall -53.6 (model -53.8), deck 13.3 (13.35), lantern 16.5 over |x| <= 6 the full length (model: 16.4 underside, spans 0 AND 1, only z ±6..±46.9; the 12 m gap between segments is deck at 13.35). Owed: physics_check reads dims.shell (one source).
+- **Limits:** validated false (a parametric model, not a survey); not slabs: space frame lattice under the deck, columns, cranes, mullions; glazing ends a line but transmits (an outside-exposure check must treat it as an opening); rest axis only (no scan pattern, no half-fan for the reference lamps); the v2.8 rig's barrier/PA solids are used for the reference run.
+- **Tests:** `scripts/place/hall-shell.test.js` (--check on both records = drift guard; every reference lamp and every laser source inside the shell), `laser-margin.test.js` +3 (real hall: none blocked, shell hits at the stored end; --lamps on the reference; refusal without a shell). 14/14 pass. `python3 -I -m unittest discover -s scripts/place -p '*_test.py'` OK.
+- **Rerun:** `python3 scripts/place/hall_shell.py --hall <record> --write` (then `--check`; `--glb <file>` for the vertex check).
+
+## 2026-10-28 — head light: a flashlight that follows the view in walk mode, off unless the project turns it on
+
+- Built: `worldState.headLight = { enabled: true }` (project document, next to `spawn`, `fog`, `walkableAreas`; set with a `setWorldState` op) gives a walking visitor a three.js SpotLight at the camera's world pose: ~35 degree cone, 10 m, decay 2, warm white (`#ffe6bd`), 60 cd. L toggles it, a square Head light button toggles it on a phone, it is off at the start of every walk and the state is never saved. Code: `src/components/headLight.js` (field, key, constants), `HeadLight.jsx` (the light), `useHeadLight.js` (state and key), wired in `LiveProjectScene.jsx`. The schema change is in both copies (`src/shared/projectSchema.js`, `shared/projectSchema.cjs`) with a case in `serverXR/src/schemaSync.test.js`.
+- Keys (owner, 2026-10-28, ledger N1445: "if every one has their own lets keep our how that is"): Fly keeps F in every project, exactly as on dev; the head light takes L, and only does something in a project that turns it on. Round 1 had moved Fly to G in head light projects and put the light on F; that is gone. No key other than L is new, and Q, E and the rest are not touched. The key words of the hint lines live in `src/components/walkKeys.js` (`walkKeyHintText`), so the code, the hints and the wiki have one source; `walkKeysSeams.test.js` holds the scene, the rig builder, the landing line and the wiki to it.
+- Shadows follow quality. High (renderer shadows on): the light casts, the solid meshes join the pass through `ShadowCasting lamps={false}` (no room lamp becomes a caster) and `dressForShadows` counts the head light's map against the texture-unit cap. Low (`outputRenderSettings` drops shadows): no shadow map. The probe in the browser read `shadowMap.enabled` true / `castShadow` true in High and false / false in Low.
+- Low quality does not stop at walls, by measurement (`scripts/head-light/lab.html`, run by `lab-run.cjs` on the RTX 3080 laptop GPU, three r186, thresholds written in the file before the first run). T1, what the walker sees, High against Low in the same view: 0 % of pixels differ by more than 2 % of the peak, mean difference 0 % (limits 1 % and 0.5 %): the shadow changes nothing the walker sees. T2, light behind a wall (target 1 m behind an invisible wall, over the same target with no wall): High 0.000 (limit 0.05, pass); Low 1.000, the wall does not stop it (no pass claimed). The light is at the eye, so every surface the walker sees is a surface the light sees; what the beam does behind a wall shows only from another viewpoint (none exists in walk mode). Limit, stated plainly: a second viewer of the same scene (a camera that is not the walker's) would see the leak in Low.
+- Thrown away: the first version clamped `light.distance` to the first wall along the view (+0.35 m). T3: the lit wall kept 23 % of its luminance under the clamp (limit 90 %), because three.js windows a light to zero at its range; it also cast a ray at every mesh every few frames. It was replaced by the plain light.
+- Headset: not built, not tested. The light reads the app camera's world pose, which WebXR writes at render time, so it should follow the head one frame late; there is no key or button in immersive mode, so nothing there can switch it on.
+- Pictures (`scripts/head-light/seed.mjs` + `shots.cjs`, scratch stack, High and Low, desktop and phone, light colour scheme): the walk HUD has one fixed dark-glass style and no light theme, so the light-scheme picture is the same look.
+- Lessons for the next scene author: an authored object gets a walk-mode idle bob and spin unless `components.animation = { mode: 'static' }`; a primitive's position is its base, not its centre; `di-dev up <tree> --api scratch` needs `npm --prefix serverXR ci` first; three's package `exports` hides `build/three.module.js` from `require.resolve`.
+- Not done, owed: frame time of the shadow pass and of the first toggle (the lit materials recompile once; the shader warm-up holds the last frame meanwhile) on a real phone; a Studio control for the field (today only an op sets it); a headset toggle; an offset flashlight (held low, to the side) would make shadows visible, and is a design call, not built.
+
+## 2026-11-25 — info layers: every Monitor panel says its layer, and a guard keeps private data out of the public repo
+
+- One source of layers: `shared/infoLayers.cjs` (server) with the browser's copy `src/utils/infoLayers.js`, and a test that fails if the two drift. Three layers: personal, private, di.iiii. A panel with no layer is personal.
+- The Monitor scan tags every panel, and every machines row, with its layer; the report to dev carries the tags and the server re-tags by its own map (a sender cannot pick its layer). The shared picture picks panels by layer and leaves out personal panels and personal machines (phones).
+- Monitor board: each panel header shows its layer, and an All / Private / Personal filter hides panels and rows outside the pick (remembered per browser).
+- `scripts/check-layers.mjs` reads the lines a branch adds and fails on a tailnet-range address outside test files and on any pattern from a private list kept outside the repo (env `DI_LAYER_DENYLIST` file, or the `LAYER_DENYLIST` CI secret). It runs in the pre-push checks and in CI, and never prints the matched text.
+- Not done here: moving text already in the repo, and the old history (separate decisions).
+
+## 2026-10-29 — walk and fly keys are physical, E is up and Q is down while flying
+
+- The walk reads the key's place (`event.code`) through `src/components/physicalKey.js`, so an Armenian or Russian layout walks like a Latin one; F and L read the same way.
+- While flying, E is up and Q is down (Unity, Unreal, Roblox Studio and Blender agree); Space and C still work; the old Q-up / E-down pair is kept as `LEGACY_ALTITUDE_KEYS` in `walkKeys.js`.
+- `docs/ai/keys.md` is the spec table with the vendor sources read that day.
+- Not done: /build keeps E for the inventory and Q for raise (a clash the owner decides); no pickable setting for the old pair; no real Armenian keyboard test.
+
+## Minimal front page in the live room (owner-approved sketch, 2026-11-29)
+
+- Owner N8184 said yes to the sketch (N8167/N8178/N8179): maximum minimal, the live room behind, our own line "A link while it runs. A file when it ends.", one Step inside, an index of public spaces.
+- The old page is kept whole at `/?landing=classic`; `landingBackdropOn` is on by default (off for reduced motion and `?scene=0`).
+- Dilijan is not in the index: the camp space shows minors' names and goes private (public fix N8195, 2026-11-29).
+- Not run here: the full suite (build machine down); GPU cost on weak laptops; the walk-in flight on the new page.
+
+## Laser: Arm is one click; the sign-off phrase kept as a mode (2026-10-31)
+- The owner asked (2026-10-30 to the Mac agent, repeated 2026-10-31) to remove the typed laser sign-off phrase; his
+  no-limits rule keeps one tap of approval, and On is that tap.
+- `laserEngine` takes `signOff: 'click' | 'phrase'` (library default phrase, so every caller is unchanged); `state()`
+  says the mode; in click mode `arm` and `armOne` no longer ask the phrase; an unknown mode throws at creation.
+- The lane (`laserRoutes`) reads `DI_LASER_SIGN_OFF` once at start: `phrase` keeps the older way, anything else is
+  click, the product's default from now on by the owner's word. Nothing is lost: one env var brings the phrase back.
+- The desk's All on posts at once in click mode; page copy and the wiki (Laser Out, the laser desk) say both modes.
+- Not in scope: the show player's still-beam approval (`POST /laser/api/show/still`) keeps its phrase.
+- Tests: engine click mode (all + one cube with no phrase, state says the mode, library default phrase, bad mode
+  refused); routes click default and phrase via the env; `laserOps` and `laserOut` suites, which test the phrase
+  itself, run in phrase mode. Laser + routes + wiki: 307 passed. Not tested: the desk page in a browser, a real cube.
+- Built for the Projector Room Mac as a test copy on top of the archive branch it runs (0.4.4-look.9e2028c7).
+
+- DI_LASER_SIGN_OFF accepts only the exact strings click or phrase; anything else falls back to phrase with a warning, and the active mode is logged once at start. Default unchanged. 6 new tests in laserRoutes.test.js.
+
+## 2026-10-31 — laser desk: a link can propose removing looks, a person confirms (?remove=)
+
+- Why: the laser routes answer only the desk's own page (a local-token guard, left exactly as it is), so scripts and agents could not delete looks. Ledger N1586 (owner: "yes delete all", 16 looks). His rule for such a limit: the agent asks, a person approves with one tap.
+- What: the desk page accepts `/laser?remove=<id>,<id>,...` and asks at the top of Looks: "Remove these N looks from the bank?" with each look's name. An id not in the bank says "not found"; the look on the laser is kept ("kept: it is on the laser"). Nothing is sent until Remove is tapped. Remove uses the Edit pane's own delete (`desk/api/looks/delete`, one look at a time), then the page's own Save; the answer says "Removed N" with Undo (the desk's own undo, once per removed look, then Save) and the link is dropped from the address. Keep them closes it and sends nothing. A malformed list (ids outside A-Z a-z 0-9 - _, longer than 40, empty, or more than 200) is refused in plain words.
+- Where: `serverXR/src/laser/ui/desk.js` (its own block: parseRemoveLink, planRemoval, paintRemoveAsk, showRemoveAsk, confirmRemoval, undoRemoval, keepRemoveAsk, startRemoveAsk; one line in refreshDesk; `saveAll` now returns the server's answer), `index.html` (#removeAsk), `desk.css` (.removeask), wiki entry "The laser desk", test `serverXR/src/laser/ui/deskRemove.test.js`.
+- Not done: Undo reaches at most the desk's 100 undo steps, so a removal of more than 100 looks cannot be fully undone from the answer. The look was seen on the agent screen against a scratch serverXR, never on the stage Mac's own bank.
+
+## 2026-10-31 — laser desk: a link can propose a look set, a person applies it with one tap (?set=)
+
+- Why: the owner picks one of three redesigned sets of the show's laser looks by looking (Projector Room, doors 22:00); the stage machine's bank must take the chosen set with one tap, and the laser routes answer only the desk's own page (guards left exactly as they are).
+- What: `/laser?set=<name>` (a-z, 0-9 and -, at most 60) reads `laser/ui/sets/<name>.json` ({ set, about, looks }) and asks at the top of Looks: "Apply the look set <name>?", the set's about lines, one row per look (name, id, now → new shape and colour, the other fields that change, the new look's picture drawn by the desk's own tile drawing, DiLaser). The look on the laser says "on the laser: changes at once"; a look the bank lacks says "new: will be created". Nothing is sent before Apply. Apply: `desk/api/looks/edit` per look (every field but id and follows), `desk/api/looks/paste` for a look the bank lacks (after the set's look before it; the desk names it and gives its id), then ONE `desk/api/store` of the last look written. Undo: `desk/api/undo` once per edit and paste, then the same Store. The bank is re-read before Apply and before Undo; if it moved, the page asks again. A malformed name, a missing file ("No set named …"), a bad or doubled id are refused in plain words.
+- TRAP (known fix, the lead records it): the desk's Save never overwrites a saved look whose picture changed. `laserDesk.js` saveBank keeps the OLD look and adds the change as a NEW look ("… 2", a new id, `follows: null`) and moves the live look to it. So "edit each look, then Save" doubles the bank and leaves every scene link on the old looks: the show keeps playing the old looks. `desk/api/store` with `{ id, look }` writes the look into its own tile (same id, name and scene link) and writes the bank as it is (commit + desk.json). Store writes every unsaved change in place, so Apply waits while the bank has other unsaved changes. Guards: `deskSets.test.js` "Apply never posts desk/api/save" and "the scene links stay".
+- Decision: flagged to the lead before building (the brief said edit then Save); the lead approved edit + paste + one Store, Undo = undo ×N + Store.
+- Sets shipped (data, not code): `underground-a/b/c.json`, the three candidate sets with the first three non-empty lines of each NOTE.md as `about`; underground-c has an 11th look `muth-10-dots` (owner 19:5x: "a scene with only dots"). Every look normalises to itself (normaliseLook changes 0 fields); a test checks every shipped set. Served by the page's existing static mount (no new route, no catalogue entry).
+- Where: `serverXR/src/laser/ui/desk.js` (block parseSetLink … startSetAsk; one line in refreshDesk), `index.html` (#setAsk), `desk.css` (.setlist), `ui/sets/`, wiki entry "The laser desk", test `serverXR/src/laser/ui/deskSets.test.js` (21 tests).
+- Not done: Store is not an undo step on the desk, so the top bar's Undo after a set walks the edits back in memory while desk.json keeps the set until the next Store or Save; the panel's own Undo Stores again. A look the bank lacks takes the id the desk makes from its name; if that differs, the done line says "<id> was made as <id>". Seen on the agent screen against a scratch serverXR only, never on the stage Mac's bank.
+- Seen (agent screen lane 2, scratch serverXR at its own address, 1278x758, bank seeded with the ten looks of set C): `?set=underground-a` asked with 10 rows and pictures, 0 POSTs in 1.2 s before the tap; Apply = 10 looks/edit + 1 store, 0 save, the bank stayed 28 looks, the live look stayed on, desk.json held set A; Undo = 10 undo + 1 store, desk.json back to C; `?set=underground-c` made `muth-10-dots` by paste (bank 29) and Undo took it away (28). The first look found Apply hidden under the Stage pane (the question was taller than the Looks pane; unit tests were green): `.setask` is now `flex: none; max-height: calc(100% - 52px)` with the about lines and the list scrolling. A fractional `flex-shrink` (0.001) did NOT fix it: flex factors that sum under 1 take only that share of the overflow (CSS Flexbox §9.7). At that height the about shows one line and scrolls.
+
+# feat/laser-desk-2026-10-29 — the laser desk (Emily, 2026-10-29)
+
+The owner's ask: "lets create laser soft like how is lighting one" — inside di ("inside di").
+
+## What changed
+
+- **The laser desk at `/laser/`** (`serverXR/src/laser/laserDesk.js`, page `serverXR/src/laser/ui/`): the light desk's twin for
+  the LaserCubes. A bank of looks (tiles with their picture; Go, keys 1–9, drag to reorder), the live look edited on the cubes
+  (shape or a cycle of shapes, colour or rainbow, size, height, across, rotation, copies, points, level; on the beat: spin in turns
+  a beat, pulse, sweep, chase across the cubes, mirror; which cubes), Store / Save as new / Delete tile, master, BPM + tap,
+  blackout, release, Disarm all on every page. Setup: the cubes in desk order, address and link, per-cube On (the engine's arm,
+  phrase on the first On of a run), desk on/off, mirror, size, offset; Find cubes / Use these (the existing routes).
+- **One more sender, the Out `desk`**: the server draws each cube's frame every 50 ms (setFrame when it changed, alive when not),
+  like the show player. Nothing of the engine's safety moves: disarmed at start, phrase, zone, galvo/still-beam guards, signal-loss
+  stop, one Out per cube (a held cube refuses the desk; Setup and Stage say so). Released at every start; the bank, clock and setup
+  are kept in `<data>/laser/desk.json` (atomic write; an unreadable file is kept as `desk.json.bad`).
+- **The engine's Blackout wins**: POST /laser/api/blackout (from any page) clears every frame; the desk sees a cube it sent to
+  holding nothing and goes to its own blackout (lit on the page, kept until pressed again) instead of drawing straight back.
+  A config reload (Use these, a new engine) is the other case of "no frames": there the desk sends everything again.
+- **The Laser node's shapes have one source**: `shared/laserShapes.cjs` (moved from `src/project/nodes/laser.shape/laserShapes.js`,
+  which now re-exports the generated twin `src/shared/laserShapes.js`). `scripts/laser/laser-frame-twin.mjs` writes both twins.
+- Routes: 14 under `/laser/desk/api/*` + the page (`routes/laserRoutes.js`), catalogued in `catalogue/entries/laser.js`.
+  Writes behind requireOwnPage + requireSameMachine; release and blackout take the stops' gate (STOPS_FROM_REMOTE).
+- **One cube** (the owner's next event has one LaserCube): with one cube the page drops Mirror, Chase, the look's cube
+  picker and the Place column (`.one-cube .multi`), the stage is one big picture, and the words say "the laser". A one-cube
+  rehearsal is a laser.json with one cube and no address (sim); Find cubes / Use these puts the real one in.
+- **Minimal and sparkle shapes** (the owner, later the same day: "more minimalistic shapes an sparkle shapes"), in
+  `shared/laserShapes.cjs`, so the Laser node gets them too (21 shapes, appended): arc, cross, bars, rings, corners,
+  chevron; glint (one ✦, an astroid), sparkle (✦ marks, each wholly inside its own slice of the circle so none ever touch;
+  one jumps every half beat, in turn) and twinkle (✦ marks on fixed sunflower places, a new half lit every half beat).
+  Marks appear and go whole, no fade (the owner's raw-shape rule). Places come from an integer hash, never Math.random,
+  so server, twin and tiles agree. `generateShape` takes an optional `beat` (the desk passes its clock; default time × 2).
+  Six seed looks (Sparkle, Twinkle, Glint, Ripple, Corners, Cross) for a bank with no desk.json yet.
+- **The sparkles' floor**: a mark is ≥ 0.16 of the picture, so from size `MARK_MIN_SIZE` 0.15 every mark is a stroke to the
+  still-beam guard; at 0.05 the frame is dots only and the engine blanks the cube until it grows (it resumes on its own).
+  The every-shape still tests hold `MARK_SHAPES` at 0.5 and 0.15 instead of 0.05; the headroom numbers the 50 % share was
+  chosen on stay pinned to the first twelve shapes, and the new ones have their own (figures 7.3 / 16.3 / 32.0 %, the bars
+  the worst at 0.5; sparkles 4.1 / 7.7 %).
+- **Animations** (the owner: "cant see animations okay add animations of 5 vertcal lines, and to many spots, wobbling
+  lines as well"): lines (5 upright lines swinging in their lanes, a ripple through them every 2 beats), spots (10 small
+  rings — a dot is a still beam — on a honeycomb 0.36 apart, gliding eased to new places in the first half of every beat;
+  `MARK_SHAPES`, floor 0.15) and wobble (3 lines held at their ends, a wave running along them). 24 shapes; seed looks
+  Lines, Spots, Wobble.
+- **The bank's tiles play their looks.** The look drawing (`lookPointsAt`, `beatsAt`, `CUBE_DEFAULTS`) moved from
+  laserDesk.js to `shared/laserLook.cjs` (+ `lookBox`, the fixed frame a tile shows so pulse and sweep stay visible);
+  `GET /laser/lib/laser.js` serves shared/laserFrame + laserShapes + laserLook as one plain script (each wrapped as a
+  CommonJS module, `window.DiLaser`) — the page has no bundler, and installs ship shared/ (pack-runtime.mjs). desk.js
+  draws every tile every 50 ms on the desk's clock (synced from `state.beat` at each poll); without the script it keeps
+  the server's still thumbs.
+- **New seed looks reach a saved bank**: desk.json keeps `seeded` (the seed ids it has been offered); a bank without it
+  counts the first fourteen as offered. A seed added later joins the end once; one the owner deleted is not re-offered.
+  Found because the scratch desk had saved desk.json and never showed the new looks.
+- **Tiles are clips, as in Resolume** (the owner: "change some shapes see results then plaay and send signal to laser";
+  a Preview + ▶ Send + Live-switch version, 7d1c5a789, was "bad idea" — "like in resolume when we will click on the down
+  part of pattern look like in name its will be preview when on the shape its will go to laser and keep changes for each
+  scene qand add save bottom"). A tile is two buttons: its PICTURE sends the look to the laser (`go`; keys 1–9 too), its
+  NAME opens it in Edit, drawn on a Preview above the controls (lib/laser.js, the first cube's field). An edit changes
+  that look in the bank (`POST /laser/desk/api/looks/edit { id, …fields }`): every look keeps its own changes, and the
+  look on the laser shows each change at once, like a playing clip. Bank changes (edit, copy, rename, delete, order)
+  set `unsaved` and wait for **Save** (top bar, Ctrl+S, `POST /laser/desk/api/save`); any other write (BPM, master,
+  setup) and a clean stop write them too. Copy (`looks/copy`) puts a copy after the look. `send` is gone; `store` keeps
+  its `{ look }` option.
+- **Save makes a new scene** (2026-10-30, the owner: "it will be saved like new scene"; picked over "two buttons" and
+  "same tile"): a look whose picture changed since the last Save becomes a NEW tile at the end ("Star 2", "Star 3", or
+  the name it was given), and the look goes back to how it was saved; a new name alone renames in place; copies are new
+  already. The desk keeps `savedLooks` (what desk.json holds): writes for BPM, master and setup write that, never an
+  unsaved edit. A look on the cubes that became a new scene is that scene now (`liveId` moves); the page's Edit follows
+  it too (`created` in the answer). State has `changed` and `added`; their tiles show a dot after the name.
+- **Keys** (2026-10-30, the owner: "add delete ctl z ctrl v ctrl c and other shortkeys and do immitation and debug them"):
+  1–9 / Enter send (Enter: the look in Edit, also from a focused tile), arrows walk the bank by its layout (focus follows),
+  Ctrl+C / Ctrl+V as copy/paste events carrying `{ kind: 'di-laser-look', look }` text (pastes into another tab; no
+  clipboard permission needed), Ctrl+D duplicate, Delete (and the Edit button, one click now), Ctrl+Z / Ctrl+Y /
+  Ctrl+Shift+Z, Ctrl+S, F2 (also from a slider), Esc (out of the name, then closes Edit), B, T, ? (the list). A text field
+  keeps its own keys. **Undo is the desk's** (`POST /laser/desk/api/undo|redo`, `looks/paste`): the bank before each change,
+  100 steps, edits to one look within 1.5 s joined (a slider drag = one step); the look on the cubes follows an undo;
+  `canUndo`/`canRedo` in state light ↶ ↷. Simulated in headless Chrome (scratch `keys-sim.cjs`, 30 checks): the first
+  runs found Enter re-clicking the focused name button, F2 dead while a slider had focus, Esc dead in the name field,
+  undo not moving a focused slider back, and Edit reopening after Esc (the poll re-selected the live look); all fixed.
+- **Colours** (2026-10-31, the owner: "on colos add color paleete and have new colors there as well"): 17 named swatches
+  (the hue wheel + white + warm white; green pickable, still no seed's colour) beside the picker, and **My colours**: + keeps
+  the colour of the look in Edit, × takes one out; `POST /laser/desk/api/palette { colours }` (whole list, each once,
+  `#rrggbb`, ≤ 24), kept in desk.json `palette`, not an undo step. Simulated in headless Chrome (17 checks, desktop + phone).
+  Then ("no i eed paleet choose from colors paleet show me color pallet when +"): + opens a palette (12 hues × 5 shades
+  pale→deep from HSV, + 12 whites/greys; a picker and a #hex field below); a choice is kept in My colours and the palette
+  closes; the look is not changed (clicking the kept swatch colours it). Esc / Close shut it. 16 headless checks.
+- Wiki `laser-desk`; eslint gives `serverXR/src/laser/ui` browser globals like the light desk's ui.
+
+## Tested
+
+- `npx vitest run src/laser` (cwd serverXR): the desk's 21 + the laser suites. `laserShutdownContracts.test.js` SIGTERM/SIGINT
+  fail the same 2 on clean dev on Windows (baseline, not this change).
+- `src/shared/laserShapes.test.js`: server and browser draw all 12 shapes identically; the node's import path still works.
+- Headless Chrome (channel chrome) on a scratch serverXR (:4390, throwaway DATA_ROOT, sim cubes): desktop 1646×900 and phone
+  390×844 — Go, edit (shape, colour, spin, chase) and the poll agreeing after the hold, Setup, the phrase box (cancelled). 0 console
+  errors. Found and fixed on the way: `display:grid` beat `[hidden]` (Setup drawn under Control), chips rebuilt by every poll (a
+  click landed on a replaced button), panes shrinking on the phone.
+- Cost, measured in-process (show-laptop): a moving look on 6 sim cubes 5–17 ms a 50 ms tick; ~2.4 ms of each new cube frame is the
+  engine's own guard work (the same the show player pays when tweening). A still look is keep-alives only.
+
+- The new shapes: measured as the desk sends them (flattened, zone, optimised at 30 and 35 kpps) over 80 half beats ×
+  3 turns × 3 point counts: sparkle and twinkle never still from size 0.12 up, still sometimes at 0.1, always at 0.05;
+  the other new shapes never still down to 0.05. At 1992 points every new shape fits the real cube's 2333-point budget
+  (corners the most, 2179). Tests: strokes, exact corners/tips, one sparkle jump per half beat, twinkle's fixed places,
+  no two marks touching (sparkle 1–12, twinkle 1–10, 200 half beats), the desk's half beats at 60 and 128 BPM, the
+  flattened sparkles' floor. Headless Chrome on a scratch desk (:4391, one sim cube), desktop + phone: 21 chips and 20 tiles
+  wrap, every new shape on the stage, 0 console errors. The first twinkle overlapped two stars (a 0.6 rad jitter on the
+  sunflower places) and the first sparkle overlapped in half its half beats: fixed before anything shipped.
+- The animations: never still down to 0.05 (lines, wobble) or from 0.15 (spots, as sent); 300 points draw at 62 fps
+  (lines), 76 (wobble), 48 (10 spots) at 35 kpps. Tests: lines never cross and repeat every 2 beats, spots rest and glide
+  with no jump at the beat and keep half a spot apart at rest, wobble's ends fixed and lines never meet, the served
+  lib/laser.js draws every seed look exactly as the server (vm), the seeded merge. Headless Chrome, desktop + phone:
+  22 of 23 tiles change in 0.4 s (Grid has no movement), lib loaded, 0 console errors. The first spots sat 0.3 apart and
+  read as a clump: spread to 0.36, 10 by default.
+
+- CI on #1218 (first push): shard 3 and node-22-compat failed one test, `src/raw/rawTestScope.test.js` — the new
+  `src/shared/laserShapes.test.js` imported the node (`../project/…`), so it reached the node graph from outside
+  `test:raw`. The node's import-path check moved to `src/project/nodes/laser.shape/laserShapes.test.js`. It passed
+  unseen locally because on Windows that guard always fails (backslash paths list a dozen files), which hid the new one.
+  Rule: on Windows, read rawTestScope's list, don't trust its red/green.
+
+## Not tested
+
+- Nothing on a real cube; nothing armed (sim included). The desk on the wall is owed, with the officer.
+- Phone over the LAN (needs DI_ALLOW_LAN_DEVICES=1, as for Laser Out).
+
+## 2026-11-01 (pushed 2026-11-05) — more patterns, brightness, preview, Displace/Wobble/Strobe
+
+- Shapes appended after unfold: lissajous, helix, tunnel, echo, sides, count, rain, cube, dust, heartbeat, point,
+  weave, venn (46 in all), each with a seed tile, plus the Patterns and Build cycles. Dust's dots are the smallest the
+  still-beam guard lets through (0.046 of the field); a lone Point needs about twice that, because the whole frame's
+  time sits in one dot. Don't route around that guard.
+- Per-cube Brightness in Setup (0…1, under master and the look's level, the Test picture too).
+- Control is "bank bank editor" over "preview stage editor": the look in Edit shows in its own preview pane.
+- Look fields displace, wobble (+ wobbleBeats) and strobe. Bent busy pictures blew the cube's 2333-point pass, so
+  `bendWithin` eases the bends until the cost fits; a test holds every seed look at full bends inside it.
+- The page reloads itself when the desk's files or the server change, and comes back to the same page, look in Edit
+  and Audio. Playing a picture also selects it.
+- Tested: the laser suites green except the two Windows-only SIGTERM/SIGINT shutdown tests (baseline). Ran live on
+  her one-cube desk on 2026-11-01. Still owed: the branch is behind dev and needs a rebase before it lands.
+
+## 2026-11-06 … 11-10 (pushed 2026-11-19) — the REA festival desk: line scenes, layers, an LFO on every slider, Send to per laser, the stream cushion
+
+What ran on the REA festival desk (4 LaserCubes, 2026-11-07) and then on the bar stage's one cube (11-13). Pushed on
+the owner's word so the team can see it; the branch is not rebased on dev yet (dev has the stage line's own desk).
+
+- **Shapes** (`shared/laserShapes.cjs` + twin; 64 now): the lava set (lava, magma, eruption, bubble, crack, drip),
+  volcano (one line + whole dots on a 16-beat story), strands, line scenes for solid-light work (contour, draw, blade,
+  coil, down), vortex (two colours in one shape: a stroke with `.second` is drawn in `colour2`), cross grid,
+  phyllotaxis / phyllolines (from the owner's TouchDesigner patch: seed i at √i, angle swept 0–180°), phyllochaos
+  (one point falls, blooms into phyllotaxis, breaks up; 30 beats). Every new shape has a guard block (no still frames,
+  < 40 % in one window, at the sizes it is used).
+- **Look fields**: `speed` (the shape's own beat only), `split` + `colour2` + `splitFar` (Beam: a second beam straight
+  below, 0.04 → 0.6 of the field; drawn only while the pass fits 1900 points), `flicker`, `layers` (≤ 3 copies of the
+  look with all its settings; on a laser the LAST layer whose cubes pick it is drawn, so a laser never gets two pictures;
+  Preview shows them together), `lfo` (`{ [slider]: { on, wave, beats, depth } }`, Resolume's BPM sync on every amount and
+  place slider, never on rates; top of the wave on beat one; never takes size under `MARK_MIN_SIZE`).
+- **Desk**: Reset (the look back to its seed, one undo step), Send to `All 1 2 3 4` (a tile's picture plays only on the
+  picked lasers, `liveBy`), a look's Cubes = where it plays, a dropped laser gets a blank (not its last frame). Setup →
+  Window: a panel that edits the bar engine's window grid (`?barEngine=`, default `http://127.0.0.1:4780`, an engine not
+  in this repo; the panel says so when it is not there).
+- **Engine** (`laserEngine.js`): the stream keeps `CUSHION_MS` 100 queued in each cube (the old pacing never caught up
+  after a late tick, and the cubes ran dry 580–620 times in 20 s: the flicker seen at REA); Blackout and lit→dark clear
+  the cube's ring buffer at once; a per-cube `stream` record (low, max gap, dry, late) in `/laser/api/state`. Dev has a
+  smaller catch-up fix (no cushion): reconcile when this lands. `laser.json` `dots` is ON by default as run at the REA (owner 2026-11-20); `"dots": false` turns it off. When on, a frame of ≥ 2 separate
+  dots each ≤ 12 % of the pass through the still-beam guard (a lone dot, or one dwell ≥ 50 %, still stops the cube); off
+  with `"dots": false`. Guard stops still never latch.
+- **Tested** (Windows, 2026-11-19): `vitest serverXR/src/laser src/project/nodes/laser.shape serverXR/src/routes shared`
+  = 1053 pass, 6 fail, all known Windows-only ones (SIGINT/SIGTERM shutdown, three byte-for-byte twin checks under CRLF).
+  On real cubes: the REA desk ran from this code 11-07 (4 cubes, Wi-Fi then cable; queue low ≥ 72 ms, 0 dry).
+- **Left out**: a live shape reload (`laserLive.js`, a draft in another tree, never run) is not in this push.
+
+## Laser desk: calm drawing is the default, today's full motion kept as a mode (2026-10-31)
+- Why: on the Projector Room Mac (MacBook Pro 2015, Intel Iris 6100) the Control tab held the Chromium GPU process at a full core and the CPU
+  package at 101-105 C, throttling. The page drew every on-screen look tile every 50 ms (72 looks) and the stage every 80 ms.
+- `ui/drawCalm.js` (pure rules, `window.DiLaserCalm`) and `ui/desk.js` (the "calm drawing" block, `playTiles`, `pollView`). Mode **calm**
+  (default): a tile is a still picture (look at beat 0), drawn when its look, its size or the beat changes; the tile on the laser, the tile
+  open in Edit and the tile under the pointer play (at most 20 pictures a second); the Preview draws at most ~30 a second, nothing while
+  the page is hidden; the stage is asked every 500 ms unless a cube is on or a look is open in Edit (then 80 ms) and a cube whose points
+  did not change is not drawn again (FNV-1a over the points); the frame loop wakes ~30 times a second, not 60. Mode **full** is the
+  code as it was (nothing lost): every tile on screen plays, the stage is asked every 80 ms.
+- Control: "Motion: calm | full" in the Looks header, kept per browser in localStorage (reads and writes in try/catch). The control is
+  built by desk.js and sized to the header's own line (CSSOM): desk.css and the tile bank's height are unchanged (a taller control cost a row).
+- Measured on the agent screen (main-desk, RTX 3080 route; 1280x760 CSS px at 2x; the Mac's 72 looks in a scratch server; 60 s each; one cube; the
+  live look open in Edit). Pictures drawn a second: 1435 -> 61 (css as is), 582 -> 42 (grid fix). Stroke calls a second: 23055 -> 306 and 15708 ->
+  209. Renderer + GPU process CPU, % of one main-desk core: 45.2 -> 23.0 and 24.5 -> 14.9; GPU-process main thread 18.8 -> 6.8 and 9.0 -> 4.0.
+  An idle desk costs 5.5 % (renderer 2.9, GPU 1.1, browser 1.0, utility 0.5), a blank page 0.1 %. Full in the new code = the old page
+  (50.4 vs 50.2 % and 1446 vs 1435 pictures a second). Not measured: the Mac itself (main-desk's cores are faster; the pictures a second are the
+  hardware-free number). Tool and method: `scripts/audit/laser-desk-cpu.cjs`.
+- What is left in calm is the live look's Preview and stage canvases (big canvases: ~0.3 % of a core per picture a second against ~0.01 % for a tile).
+  Next levers, not built (the owner's rules say only what was asked): a lower Preview rate when no slider moves, a 1x backing store for the Preview.
+- Owed, outside the drawing loops: `refreshDesk` rebuilds editor chips and swatches every 500 ms; the window `resize` rebuilds all 72 tiles;
+  the grid CSS (another branch). Wiki entry `laser-desk` says both modes.
+- Tests: `ui/drawCalm.test.js` (rules), `ui/deskCalm.test.js` (the page: which tiles play, stage interval armed and disarmed, no redraw of an unchanged
+  stage picture, 20 and 30 pictures a second caps, hidden page, backing store kept, still redrawn on look, beat and size change, full mode),
+  `ui/deskCalmStored.test.js` (stored choice read at load; a browser without storage). Not tested: the Mac, a real cube.
+
+# Laser desk layout: Grid and Classic (session note, 2026-10-31)
+
+Branch `feat/laser-desk-layout-2026-10-31` from `c19a83534`. Why: `docs/ai/decisions/2026-10-31-laser-desk-layout.md`. Owner, 21:4x: "fix the laser desk: the place is not used right, the windows inside are managed not right, it is ugly and not logical".
+
+## What was built
+- Grid layout appended to `serverXR/src/laser/ui/desk.css` (one size query, every rule under `html[data-layout="grid"]`); the switch `Grid | Classic` in the top bar; `layoutMode.js` chooses (`?layout=` > `diLaserDeskLayout` in localStorage > DEFAULT 'grid'). Classic is kept whole as a mode. `desk.js` is untouched.
+- Fixes on top of the first Grid draft: the My colours hint is an ellipsis with a title (not hidden); the colour palette is docked inside the strip in two columns; the cube note is one line; the notes the layout may clip keep their words in a title; labels and the Master slider are 22 px or more.
+
+## Measured (real page, desk.js running, scratch stack, the Mac's data; Chromium of the agent screen, not the Mac's)
+| layout-size | looks fully visible | tiles area | overlaps | scrollHeight / viewport | Disarm all |
+|---|---|---|---|---|---|
+| grid-1280x670 | 27 of 79 | 1024 x 292 | 0 | 670 / 670 | y 9.2 |
+| grid-1280x700 | 27 of 79 | 1024 x 322 | 0 | 700 / 700 | y 9.2 |
+| grid-1278x758 | 36 of 79 | 1022 x 380 | 0 | 758 / 758 | y 9.2 |
+| grid-1240x640 | 18 of 79 | 984 x 262 | 0 | 640 / 640 | y 9.2 |
+| classic-1280x670 | 7 of 79 | 894 x 146.9 | 0 | 670 / 670 | y 52 |
+| classic-1280x700 | 7 of 79 | 894 x 163 | 0 | 700 / 700 | y 52 |
+| classic-1278x758 | 7 of 79 | 892 x 194 | 0 | 758 / 758 | y 52 |
+| classic-1240x640 | 7 of 79 | 854 x 130.9 | 0 | 640 / 640 | y 52 |
+
+Classic equals the audit zone table of the stage code within 0.0 px. A switch both ways needs no reload (the page's ResizeObserver brings --bar-h back: "91px" in Classic, 0px in Grid). Disarm all is at the same place in 7 states in each layout.
+
+## Not seen
+The Mac's fonts and Chromium, a touch screen, a real cube.
+
+## Owed
+Setup page in Grid, pages for 79 looks, a taller cube zone for 3+ cubes, the Motion chips at 16 px (inline in desk.js), the default flip and the stops move (owner's word).
+
+## 2026-11-20 — the laser desk, one version: dev's Grid desk plus the bar desk (PR #1218)
+
+- PR #1218's work (64 shapes, layers, an LFO on every slider, Send to per laser, audio and tempo controls, mapping, brightness) merged into today's dev with 35 conflict hunks resolved by hand; dev's Grid layout stays the default and the bar's Classic layout stays as a mode.
+- Stream pacing follows dev's lead time; the bar's cushion name is kept as an alias with its stream record. The sign-off switch that fails closed was carried over from the laser-arm branch.
+- Not done: the Grid styling for the new Preview pane, Layers, Beam and Send to panels; pictures at real screen sizes; the laser tests were started on work-laptop but the result was not read. This branch is a draft until those are done.
+
+## Update 2026-11-20 (UI pass)
+- 5 desk-UI tests fixed at the cause (Brightness slider in the placement helper; Layers/Beam order; Sample User B's 3-column Classic base; stored sets keep fields and gain engine defaults). Details: agent-reports-2026-11-20/laser-ui.md.
+- Grid CSS for Preview (rail row 5), Layers, Beam, LFO "~", music controls; Classic untouched. Headless pictures at 1536x800/864, 1280x700/770, 864x1536, 390x844; fit 0 issues.
+- laser-gaps b2b947640/b554c8523 not ported: scene texts elided 0 at three sizes on the new layout.
+- Tests on work-laptop: eslint 0 errors (1 old warning), vitest serverXR/src/laser + laserShutdownContracts 26 files / 532 tests pass.
+
+# Laser desk Scenes row (ledger N1612; asks N1530, N1587), 2026-10-31
+
+Branch `feat/laser-desk-scene-row-2026-10-31`, base `07d84dd00` (copy 9). Owner, 16:5x, looking at the laser desk: "still its the old ui with no
+scenes and not connected lights and laser together". One press of a scene must play its lights and its laser look.
+
+## What it does
+A "Scenes" row at the top of the Looks pane on the Control page. One button per scene on the light desk, in the light desk's own order
+(`GET ../light/api/scenes/summary`; on the Mac muth01 to muth09, then muth00), the laser look that follows it small under the name ("lights only"
+when none). The scene the light desk has on has a bright border, a left bar and a bold name, and the row says it in words ("Lights on: MUTH 05 Catacomb.";
+`GET ../light/api/summary` `activeScene`, once a second, not while the page is hidden or on Setup). The look on the cubes says LIVE (`liveId` of the
+desk state the page already polls).
+
+A press sends two requests, nothing else, each once (no retry):
+1. `POST ../light/api/scenes/recall { id }` - the light desk's own route (the one its page uses).
+2. `POST desk/api/go { look }` - the laser desk's own Go (the route a tile's picture click uses), after the same `flush()`; only when a look follows the scene.
+It never arms, never lifts a Blackout, never changes Master or BPM. A refused or silent light desk is said in plain words on the row; the look is still
+put on the cubes (the person at the desk pressed a scene; the lead may change this: one `if` in `pressScene`), and the words say which part happened.
+A second press while one is on its way is ignored.
+
+## Why a server change (small, additive)
+`GET /laser/desk/api/follows` gave `links: {}` while "Follow light scenes" is off, and the Mac's switch is off (read 2026-10-31 from its state). The row must
+work whatever the switch says, so the same route now also gives `table` (the same map, switch-independent). `links` is unchanged (empty while off), so the
+light desk's page behaves as before. Catalogue text updated. Test: `sceneLink.test.js` "followMap: table ...".
+
+## Where it lives
+`serverXR/src/laser/ui/sceneRow.js` (pure rules, `window.DiSceneRow`), one block in `desk.js` between `barHeight()` and `refreshThumbs()`, one block at the end of
+`desk.css`, one container + one script tag in `index.html`. No line of the top bar or the tile names is touched (another builder works there).
+Tests: `sceneRow.test.js` (rules), `deskScenes.test.js` (the real page in jsdom with a fake light desk and a fake laser desk behind fetch).
+Look: `scripts/audit/laser-desk-scene-row.cjs` (agent screen, writes the four pictures and the numbers).
+
+## Measured (agent screen, 1278x758 CSS px, scale 2, scratch desk with the Mac's 10 scenes and 72 looks, switch off)
+- Press MUTH 05: requests `/light/api/scenes/recall {"id":"muth05"}` then `/laser/desk/api/go {"look":"muth-05-catacomb"}`; light desk `activeScene` muth05, laser `liveId` muth-05-catacomb.
+- 10 buttons in 2 lines, each 38 px tall (rule: at least 36), no sideways scroll. The row is 115 px high; the tile pane goes from 289 px to 174 px (the top bar is 128 px
+  there, three rows, until the bar fix lands). The tile grid scrolls as before.
+- Tests: `vitest run serverXR/src/laser serverXR/src/lighting serverXR/src/routes src/wiki serverXR/src/catalogueContracts.test.js`: Test Files 67 passed (67), Tests 877 passed (877).
+
+## Limits
+More scenes than two lines hold scroll inside the row. A quantised recall (the light page's snap) is not used here: a press recalls at once. Names fit in five columns at
+172 px in the agent screen's font (DejaVu Sans, wide); not seen on the Mac's own font or screen. No real cube, no Mac write.
+
+## Review (learn once)
+Meant: one press plays a scene's lights and its laser look. Happened: built, tested, seen. Found on the way: (1) `/follows` gives `links: {}` while the switch is off and the
+Mac's is off, so the brief's "from /follows links" could not work as written: `table` added. (2) The first picture showed names cut ("MUTH 03 Haunted Elec...") because a LIGHTS
+tag took the width: the tag text is gone, the mark is the border, the bar, bold and the words on the head line; re-seen, names whole. (3) The first version of this note was
+committed with text the code no longer matched (a failed edit script, unchecked): fixed in the next commit. Change for the brief template: when a brief names a route as the data
+source, read its response with the switch in the state the show will have; and check an edit script's exit before committing.
+
+# Session — lasers drawn as lasers (diagnosis + pure functions, HAND-OVER), 2026-10-15
+
+Owner 05:4x, scene "Green breath", moxir-v2-11: *"the lasers don't even look like lasers :D"* — the 36 LaserCube lines
+(rig-laser-1a … 6f, six cubes on the back crane girder at y 8.82 m, z −42.3 m, 1.37 m apart, six lines each over 0.090 rad
+= 18 mrad apart, all aimed +z along the hall) read as a soft green fog under the roof, not as thin bright lines.
+Brief: `~/work/agent-reports-2026-10-15/moxir-50/briefs/lasers-as-lasers.md`. Branch `feat/laser-lines-look-2026-10-15`.
+
+## Status: diagnosis and the pure functions landed; the shader change is OWED (not seen on the GPU)
+
+The GPU renders could not run: the machine sat at 91–95 °C package from other jobs' browsers for the whole job (the
+`di-test-browser` heat guard holds every run above 85 °C, the owner's rule, never raised). The 7-shot plan is ready
+(below) and was queued for 25 min without a single shot. A shader change that was never looked at would break "seen on
+the real surface", so the renderer is unchanged here.
+
+## Diagnosis (numbers from the shader's own formulas, `scripts/measure/laser-look-diagnose.mjs`)
+
+Owner's camera (the document's fixedCamera: [-3.75, 1.7, 18.1] → [-3.75, 5, -20], fov 70°, 900 px: 1.556 mrad a pixel),
+σs = 0.02 /m (atmosphere.scattering), g = 0.7, exposure 3.5, cube drive pure green (0,1,0):
+
+| s from the cube (m) | eye distance (m) | HDR level per line (1 = white) | drawn width (px) | gap to the next line of the same cube (px) |
+|---|---|---|---|---|
+| 2  | 59 | 6.9 | 1.5 | 0.39 |
+| 5  | 56 | 6.7 | 1.5 | 1.03 |
+| 10 | 51 | 6.4 | 1.5 | 2.26 |
+| 20 | 41 | 5.6 | 1.5 | 5.58 |
+| 40 | 22 | 2.6 | 1.5 | 20.6 |
+| 60 | 9  | 0.04 | 4.6 | 70 |
+
+The 40 W lines (rig-laser-41/42) draw at 107–314 × white over the same s.
+
+Cause, in the code (`src/objectComponents/laserLineMaterial.js`):
+1. **The far 20 m of the comb is drawn as one saturated band per cube.** Each line is a ribbon at least `MIN_PIXELS` = 1.5 px
+   wide with a soft parabolic cross profile `1.5·(1 − u²)` and no core; the six lines of a cube are 0.4–2.3 px apart there,
+   so the ribbons overlap and ADD (additive blending) — six lines at 6–7 × white each sum to ~40 × white, which ACES clips
+   flat: no dark gap is left between them. A screen pixel here is 1.556 mrad; the eye resolves ~0.3 mrad, so in the real
+   hall these lines are separate.
+2. **The bloom spreads that clipped band into a glow.** `renderSettings.bloom` is on (strength 0.03, three's five scales
+   ≈ 3 × strength of the blurred light added back — `src/project/viewport/bloom.js`): 9 % of a ~40 × white band over tens
+   of pixels is still several × white → the "fog under the roof". (Hypothesis, to be confirmed by the `gb-own-nobloom`
+   shot below.)
+3. **The near part is too faint to read as a line.** Overhead the scattering angle goes toward 90°–180° where the HG phase
+   is small (0.04 × white at s = 60), so the lines fade out as they come toward the viewer — this part is physics
+   (single scattering, g 0.7), not a bug.
+Not the cause: the 36 entities are 36 static single-point frames (not a scanned `frames` fan drawn as an area); the
+cube's three.js spotLight has angle 0.002 rad (lights a cm-size spot) — to be confirmed by `gb-own-nolight`.
+
+## What landed
+
+- `src/objectComponents/laserLine.js` §7: `coreWidth` (beam width, ≥ `MIN_CORE_PX` = 1 px), `haloShare`
+  (Beer–Lambert 1 − exp(−σs·s)), `haloRadius` (Fermi–Eyges small-angle multiple scattering, √((2/3)·σs·2(1−g)·s³)),
+  `haloRadiusCapped` (≤ half the gap to the next line of the fan), `coreHalo` (core luminance over its width + halo peak,
+  energy kept). 5 new tests in `laserLine.test.js` (18/18 pass).
+- `scripts/measure/laser-look-diagnose.mjs` (the table above, any document and camera, no GPU).
+- `scripts/measure/laser-lines-measure.py` (projects every laser line into a screenshot: peak luma, background, FWHM in px
+  and m at s = 5/10/20/40 m, and the count of separable peaks across the fan at s = 20 m).
+
+## Owed (hand-over, in order)
+
+1. **Shader** (`laserLineMaterial.js`): draw each line as core + halo from `coreHalo` — core 1 px minimum with a hard
+   (box/≤1 px Gaussian) profile carrying (1 − haloShare); halo a Gaussian of `haloRadiusCapped` carrying haloShare at the
+   uncapped peak; the fan spacing per line comes from `scanLines` (angle to its nearest neighbour) as a vertex attribute.
+2. **Saturation**: decide with the owner how a line far above white is shown (today it clips flat and blooms). The
+   physically honest options: keep the HDR value but exclude laser fragments from bloom (a lens veil is a few %, CIE 146,
+   but it must not merge lines a real eye separates), or tone-map the laser core separately. Ask before choosing — it is a
+   look decision (the owner's rule: talk first when two readings lead to different builds).
+3. **End spot**: the dot on the first surface (`beamReach.js` already gives the hit) — 4–6 cm, its own luminance.
+4. **Renders**: run the plan (`/tmp` copy not kept; rebuild with the brief's floor cameras): green-breath and second-drop
+   from the owner's camera, a side camera at 10.7 m from the comb ([-8, 1.7, -32.338] → [0, 8.8, -32.338], fov 40), and
+   along-the-comb; plus no-bloom, no-spotLight (beam.only) and lamp-only (lasers removed) variants of green-breath, all with
+   `scripts/measure/light-env-shots.cjs` on lane 2, then `laser-lines-measure.py`. Lamp-only before/after diff < 0.5 %.
+5. Then: RIG_BUILD laser paragraph's "owed" line closed, a known-fixes row with the guard, the wiki if it describes the look,
+   and the before/after page `~/Downloads/moxir/v2-11/lasers-look.html`.
+
+## Review (learn once)
+
+Meant: diagnose on the GPU, fix the shader, show before/after. Happened: diagnosis by arithmetic only; GPU blocked by heat
+for the whole job. Lesson (owed as a row): a job whose done needs GPU renders must check the package temperature and the
+lane queue BEFORE it starts, and the brief should say what to do when the heat guard holds (here: arithmetic diagnosis +
+pure functions + hand-over). Also: never pipe a long `di-test-browser run` through `tail` — the progress is hidden until it
+ends (cost one blind 20-min wait).
+
+---
+
+# Job 2 — the shader (branch `feat/laser-lines-shader-2026-10-15`, from the show branch at 8ce24ad9), 2026-10-15 05:0x
+
+Brief: `~/work/agent-reports-2026-10-15/moxir-50/briefs/lasers-look-2.md`. Look decided by the lead from the owner's words
+(N730): reading 1 — a white core with the colour in the halo; lasers do not feed the bloom.
+
+## Why the Studio looked right and the room did not (evidence, by code — no browser: 93–98 °C all job)
+
+The brief's hypothesis was a flag (`atmosphere`, governor, bloom) differing between the pages. Both pages mount
+`RenderSettingsEffect` with the document's renderSettings (`StudioViewport.jsx:792`, `LiveProjectScene.jsx:1983`), so both
+draw `LaserLines` (the ribbons). The difference: the Studio ALSO mounts `<LaserView>` (`StudioViewport.jsx:795`,
+`src/rigbuild/LaserView.jsx`) — the laser server's frames as 1-px `lineSegments`, additive, opacity 0.3, NOT tone-mapped,
+drawn on top. That overlay is the "crisp green-white lines" of Screenshot_20261015_042548/043344. The room page has no
+overlay (grep: `LaserView` is imported only by StudioViewport), so it shows the ribbons alone, bloomed: the slab of
+043205 ("the net"). Not checked live: which flag values each page had (no browser slot); the overlay difference does not
+depend on them.
+
+## What landed
+
+- `laserLineMaterial.js`: core + halo shader (the formulas of `coreHalo`, tested in JS); `aSpacing` per line; end spot
+  material + geometry (`laserSpotGeometry`, `createLaserSpotMaterial`).
+- `laserLine.js`: `coreHalo` now carries the whole haloShare in the CAPPED Gaussian (the brief: "Gaussian of
+  haloRadiusCapped, carries haloShare" — changed from the first job's "peak stays uncapped", which made the halo invisible);
+  `lineSpacings`, `LONE_LINE_SPACING_RAD` (0.5° scan step, ASSUMPTION), `laserSpot` + `SPOT_ALBEDO` 0.3 (ASSUMPTION).
+- `src/project/viewport/laserOverBloom.js` + HdrBloom: lasers held out of the room's render pass and drawn after the glow,
+  into the same HDR buffer and depth, before exposure and tone mapping. No composer (XR, no bloom): unchanged path.
+- `scripts/measure/laser-glsl-check.mjs` (glslang ES 3.00: 4/4 compile), `laser-look-diagnose.mjs` gained the after model.
+- Tests: laserLine 23/23, laserOverBloom 2/2; `vitest run src/objectComponents src/project/viewport` 60 files / 547 pass; eslint clean.
+
+## After, by arithmetic (owner's camera, v2-11, green drive, σs 0.02, g 0.7, exposure 3.5, 1.556 mrad/px)
+
+| s (m) | before: line HDR, width | after: core HDR, width | after: halo HDR, σ px | gap px | dip before / after (HDR, pre-bloom) |
+|---|---|---|---|---|---|
+| 2 | 6.85, 1.5 px | 6.58, 1 px | 1.12, 0.5 | 0.39 | 0.76 / 0.73 |
+| 5 | 6.69, 1.5 px | 6.05, 1 px | 1.01, 0.5 | 1.03 | 1.06 / 0.97 |
+| 10 | 6.38, 1.5 px | 5.22, 1 px | 0.84, 0.55 | 2.26 | 0 / 0.03 |
+| 20 | 5.55, 1.5 px | 3.72, 1 px | 0.54, 1.36 | 5.58 | 0 / 0.03 |
+| 40 | 2.57, 1.5 px | 1.00, 1.17 px | 0.11, 5.1 | 20.6 | 0 / 0.03 |
+
+Read: before the bloom the lines were already apart beyond ~10 m; the bloom (and ACES clipping of the summed band) made the
+slab, and it is now out of the lasers' path. Below ~5 m from the cube the lines are under a pixel apart: one line there, as a
+1.5 mrad pixel must show. The "net" scenes (scanned sub-lines 0.5° apart) were not computed here.
+
+## OWED — the GPU look (the lead renders; the job held: package 93 → 98 °C, 4–5 `claude -p`)
+
+```bash
+sensors | grep Package; curl -s 127.0.0.1:9224/json; ps -eo args | grep -c '^claude -p'   # < 85 °C, lane 2 free, ≤ 3
+di-dev down lasers-look 2>/dev/null; rm -rf ~/.cache/di-dev/lasers-look/data && mkdir -p ~/.cache/di-dev/lasers-look
+time cp -a ~/.cache/di-dev/moxir-one/data ~/.cache/di-dev/lasers-look/data                # say the copy time
+di-dev up lasers-look --api scratch && di-dev name moxir-test2 lasers-look 2>/dev/null     # or the tree address
+V=$(mktemp -d); D=~/.cache/di-dev/lasers-look/data/spaces/moxir/projects/moxir-v2-11/document.json
+jq '(.document // .) |= (.renderSettings.bloom.enabled=false)' $D > $V/nobloom.json
+jq '(.document // .) |= (.entities |= map(if .components.beam.laser then .components.beam.only=true else . end))' $D > $V/nolight.json   # check the beam.only key in SpotLightObject first
+jq '(.document // .) |= (.entities |= map(select(.components.beam.laser | not)))' $D > $V/lamponly.json
+sed "s#VARIANTS#$V#" scripts/measure/plans/laser-look-shots.json > $V/plan.json
+export DI_TEST_LANES=3 DI_TEST_LANE=2
+timeout 2400 di-test-browser run scripts/measure/light-env-shots.cjs --base http://lasers-look.diiii.localhost --space moxir --plan $V/plan.json --out $V/shots   # never through tail
+python3 -I scripts/measure/laser-lines-measure.py --doc $D --shots $V/shots/shots.json --dir $V/shots --out $V/m.json
+# lamp-only: run the same lamponly shot on the show branch (before) and here (after): diff < 0.5 % of pixels
+di-test-browser down; di-dev down lasers-look --wipe
+```
+Also owed: the room's "the net" scene shot from the owner's 043205 camera; then the sheet's "after" column gets pictures.
+
+## Review (job 2)
+
+Meant: shader + bloom split + end spot + seen on the GPU. Happened: all code, tests and docs; GPU still blocked by heat
+(98 °C at the check). Lesson kept from job 1 and applied: heat checked FIRST (05:0x, 93 °C), so no time was spent queueing.
+New lesson: the "Studio looks right" clue came from a Studio-only overlay (`LaserView`), not from a render flag — compare
+what each page MOUNTS before comparing flags.
+
+---
+
+# Job 3 — the owner's decision, tested; the GPU look (branch `feat/laser-white-core-2026-10-15`, from the show branch at 34db1267), 2026-10-15 16:0x
+
+Brief: `~/work/agent-reports-2026-10-15/moxir-50/briefs/lasers-continue.md`. Owner 15:5x: *"white core with colour halo — go fix the
+lasers and let me see what we have."* Found: the brief's "draft PR #956" was already MERGED, and the shader it asked for had landed
+as PR #958 (core + halo, out of the bloom, end spot), with the zig-zag fix #968 and the room-through-Studio pipeline #972 on top.
+The old worktree `~/work/di.iiii-lasers-look` was gone; re-made on a new branch (the merged one is closed). Both pages now draw
+the lasers through the one path (`StudioViewport` → `SpotLightObject` `LaserLines` → `laserLineMaterial.js`, held out of the
+glow by `laserOverBloom.js`); nothing to unify. `LaserView` (the laser server's live frames as 1-px lines) is now on both pages.
+
+## What landed
+
+- `laserLine.js` 9.: `toneMapAces` (three r185 ACESFilmic, the room's curve) and `whiteness`, so "white core, colour halo" is a
+  test, not a claim. `laserLine.test.js` 9.: cube line (cosθ 0.98, along the fan from the floor) and 40 W line (cosθ 0) at 5,
+  10, 20 m: core = max(beam, 1 px), never wider; halo ≤ half the 0.5° fan gap; core above the halo; a core ≥ 5× white reads
+  white (whiteness > 0.85); the halo keeps the green. 35/35; `src/objectComponents src/project/viewport` 64 files / 588 pass.
+- Arithmetic (fov 60, 720 rows, exposure 1.5, σs 0.02, g 0.74), green drive:
+
+| line | s m | core width | core HDR | core whiteness | halo σ px | halo HDR | halo sRGB (r,g,b) |
+|---|---|---|---|---|---|---|---|
+| cube | 5 | 1 px = 8.0 mm | 80.7 | 1.00 | 2.72 | 1.25 | 0.39, 0.82, 0.56 |
+| cube | 10 | 1 px = 16.0 mm | 29.9 | 0.99 | 2.72 | 0.97 | 0.28, 0.77, 0.47 |
+| cube | 20 | 1 px = 32.1 mm | 8.2 | 0.92 | 2.72 | 0.59 | 0.10, 0.62, 0.30 |
+| 40 W | 5 | 1 px = 8.0 mm | 11.4 | 0.94 | 2.72 | 0.18 | 0.00, 0.20, 0.05 |
+| 40 W | 10 | 1 px = 16.0 mm | 4.2 | 0.83 | 2.72 | 0.14 | 0.00, 0.14, 0.03 |
+| 40 W | 20 | 1 px = 32.1 mm | 1.2 | 0.44 | 2.72 | 0.08 | 0.00, 0.07, 0.02 |
+
+  Read: the ACES shoulder whitens a green core gradually (1× 0.44, 4× 0.83, 8× 0.92, 30× 0.99); "far above white" in the test
+  = 5×. The 40 W heads cross the view (side scatter), so they are dimmer per metre than the cube lines seen along their fan.
+- Tools: `laser-scene-shots.cjs --camera` (fixedCamera in the browser's copy + the room camera set through HdrBloom's DEV
+  handle `window.__diRoom.camera`, read back into shots.json); `laser-lines-measure.py` reads a shot's own `file`;
+  `before-after-sheet.py`; `picture-diff.py` (the lamp gate: changed pixels over 2 levels < 0.5 %).
+
+## The GPU look — one shot, the rest held by heat (16:0x–17:4x)
+
+- Scratch stack `lasers-look` on a snapshot of moxir-one (`sqlite3 .backup` of di.db + the files, 399 MB), lane 2.
+- Taken: ONE shot, Studio, The storm (frame 124 of 256; Green breath = 198, Second drop = 212, from the cues' holds over the
+  1116 s loop). The camera read back [0, 2.4, 6.5], not the plan's [0, 1.7, 19.8]: the Studio's camera-controls own the camera.
+  Fixed in the tool (setLookAt through `window.__diRoom.controls`), not yet seen working.
+- Held: CPU package 88–100 °C for ~90 min (lane 3's moxir-v2-11-mix room page at 119 % CPU for 40+ min, the di-show tabs,
+  4 `claude -p`); the 85 °C gate passed once (one shot) in that time. Not mine to close (lane 3, his tabs).
+- Sheet: `~/Downloads/moxir/v2-11/lasers-look.html` — your 043205 as before, the one Studio shot as after, the arithmetic.
+- Limit: node_modules is the shared link (three 0.185.1 installed, 0.186.1 locked); `toneMapAces` cites r185, the one installed.
+
+## OWED — the room page floor shots, the lamp diff, the measures (one command)
+
+```bash
+cd ~/work/di.iiii-lasers-look   # or a fresh worktree of this branch; scratch stack: see job 2's commands (snapshot, di-dev up)
+git show decae48f^:src/project/viewport/HdrBloom.jsx | sed 's/const { gl, scene, size, viewport } = useThree()/const { gl, scene, size, viewport, camera, controls } = useThree()/; s/window.__diRoom = { scene, gl }/window.__diRoom = { scene, gl, camera, controls }/' > /tmp/hb-before.jsx
+OUT=/tmp/laser-gpu BEFORE_HDRBLOOM=/tmp/hb-before.jsx scripts/measure/laser-look-gpu-chain.sh   # waits on the 85 °C gate itself
+python3 -I scripts/measure/picture-diff.py /tmp/laser-gpu/before-lamps/01-room-second-drop.png /tmp/laser-gpu/after-lamps/01-room-second-drop.png
+python3 -I scripts/measure/laser-lines-measure.py --doc <document.json> --shots /tmp/laser-gpu/after-lasers/shots.json --dir /tmp/laser-gpu/after-lasers
+```
+"Before" there = lasers inside the glow (the path until #958), same shader — the one lamp-path change of the laser work.
+
+## Review (job 3)
+
+Meant: build the drawing, see it on the GPU, sheet, docs. Happened: the drawing was already built and merged (#958/#968/#972);
+the decision is now a test (35/35), tools for the floor shots are in, ONE GPU shot (wrong camera), the rest held by heat ~90 min.
+Lesson: the brief named a PR "draft" that was merged 15 h earlier — check `gh pr view` state before planning a build (cost: none,
+caught in round 3). Lesson kept: heat first — and when another lane holds the CPU above the gate, say so early instead of waiting.
+
+## Laser: On stays On until Off; the 5 s dark rule stays as a mode (2026-10-31)
+- The owner (N1591, 16:1x): "fix and delete all that safety things there when i work on other softs there are nothing
+  hard to much". The 5 s dark rule (R2) switched his cube Off twice that day: On came before a look was live. The lead's
+  split: the friction goes now as a mode (rule: nothing we have is ever lost); the eye-safety guards stay until he answers.
+- `laserEngine.js`: option `darkOff: 'auto' | 'never'` (library default `'auto'`, unchanged for every caller and test; an
+  unknown value throws at creation, as `signOff`). `'never'` skips only the dark rule: an armed cube with nothing lit
+  stays armed and draws blank points until Off, Disarm all or Blackout, or another guard stops it. `state()` says
+  `darkOff`; each cube says `nothingToDraw`; `darkOffInMs` is null in `'never'`.
+- `laserRoutes.js`: the lane reads `DI_LASER_DARK_OFF` once at start; `auto` keeps the 5 s rule, anything else is
+  `'never'`, the product's default from now on. Undo: start the server with `DI_LASER_DARK_OFF=auto`.
+- `desk.js`: the countdown and "Off: it had nothing to draw" only in `'auto'`; in `'never'` the cube's card says
+  "On, nothing to draw. Pick a look." The page's Safety list and the wiki say both modes.
+- Unchanged: FRAME_TIMEOUT_MS, the still-beam guard, disarmed at every start, over-temperature and link-lost stops, the
+  token guard, requireSameMachine, the sign-off mode, zones, the Out-let-go rule (review E2).
+- Found by the 5-min test, then built on the lead's word: a cube's own On on the desk is held by the desk's Out
+  (`'desk'`); with nothing live the desk did not tick, its hold lapsed after CLAIM_TTL_MS (10 s) and "its Out let go"
+  switched the cube off. Now the lane calls `desk.keepHold()` after a desk On; with nothing live the desk's tick calls
+  `engine.alive(id, 'desk')` for the cubes it holds, in `'never'` only, and stops when none is left (Release stops it).
+  A desk that stops (crash, restart) stops holding and the Out-let-go rule switches the cube off as before. In `'auto'`
+  nothing is held (alive() would keep a Release's blank frame fresh and the 5 s rule would never fire).
+- Review of copy 9 (O1, must-fix): Release switched off only the cubes the desk drew on; a cube armed by its own On while
+  nothing was live stayed armed up to 10 s and a Go lit it. Release now also blanks and switches off every armed cube the
+  desk holds, in both modes; in 'auto' keepHold starts nothing (O2). Tests name the reviewer's mutations H1, H11, H12, H13.
+- Tests: laser + routes + shutdown contracts + wiki 383 passed (22 files); 9 of the first 11 new tests fail on the code
+  before (the other 2 check that the signal-loss and still-beam stops still fire in `'never'`). Not tested: the real
+  cube, the Mac's page, the page on the agent screen.
+
+# feat/laser-play-2026-10-16 — MOXIR venue night (owner, 2026-10-16 22:3x–23:3x)
+
+## What changed
+
+- **Beam colours:** UP-B380F ch 9 wheel slots named at the venue (owner's eye 1-4, his photos via di.bo 5, 7-13) →
+  `B380F_WHEEL_SEEN` in `src/rigbuild/fixtureTypes.js` (cap.wheel), `types/moxir.json` regenerated. Unsure slots 6, 8 carry no
+  colour. Log `docs/moxir/devices/up-b380f-wheel-walk-2026-10-16.txt`, photos `docs/moxir/devices/photos/b380f-wheel-slot*`.
+  Before: all 53 looks sent ch 9 = 0 (white) while the room drew the scene colour. After: 48 looks light the beams with a slot.
+- **`scripts/rigbuild/wheel-walk.mjs`:** hold/step a profile's colour wheel through the desk's manual channels; `--release`.
+- **`scripts/rigbuild/laser-play.mjs`:** a project's LaserCube lines → the cubes (POST /laser/api/frame), the room page's frame pick.
+  Never arms. Ran disarmed against 6 cubes on Ethernet (all took frames). Owed: tests, `--map` by hang position, a service.
+- Tests: `npx vitest run src/rigbuild/` 1690 passed. Owed: tests for the two new scripts' pure helpers.
+
+# feat/laser-trace-phase1-2026-10-14 — laser workflow Phase 1 (ledger N645.3)
+
+Design: the raw laser workflow decision of 2026-10-14 (lands in docs/ai/decisions with docs PR #933), §2.1–2.4 and the Phase 1 row of §5,
+with the owner's 2026-10-14 refinements (draw modes outline/wireframe/points, budget wireable + on-screen + auto,
+clamped to the server's 67 ms frame cap; the clock waits for Phase 2).
+
+## What landed
+
+- `laser` port type; frame v2 (path sets) in `shared/laserFrame.cjs`; the browser twin `src/shared/laserFrame.js` is
+  GENERATED by `node scripts/laser/laser-frame-twin.mjs` (the test fails if they differ).
+- `laser.trace` (Laser Trace), `laser.merge` (Laser Merge); `laser.shape` output typed `laser`, still a legacy frame
+  (read as kept paths).
+- Laser Out: reads v2 and legacy, flattens (nearest neighbour from the last frame's end, arc-length resample to exactly
+  the budget), `budget` port + Points slider + Auto, cap from #931's `path.budget` or 67 ms × the cube's dacRate,
+  scan rate per cube from #931's `path.framesPerSecond`. Server: no change.
+- `src/objectComponents/primitiveSegments.js`: one module for the viewport's segment counts and Laser Trace.
+- Bench: `node scripts/laser/trace-bench.mjs [--gate]` (product), `trace-bench-prototype.mjs` (the design's prototype).
+
+## Owed
+
+- Web Worker for dense Wireframe (one Trace of 20 dense pieces ~14 ms in node); `hidden` (back-edge culling);
+  point view draws straight segments between projected points (curvature of long lines ignored); torus outline is
+  equators + 4 meridians, not its exact silhouette; real-cube look; flicker threshold and AUTO_STEP 0.01 unvalidated.
+
+# Session — lasers drawn as lasers, job 3: the owner's decision tested, the GPU look (2026-10-15)
+
+Branch `feat/laser-white-core-2026-10-15` from the show branch `feat/moxir-v2-10-forty-2026-10-15` (34db1267).
+## Where the record is
+
+The full record — what landed, the 5/10/20 m numbers, the GPU shots and their limits, and the review — continues in one place:
+`docs/ai/sessions/feat-laser-lines-look-2026-10-15.md` → "Job 3 — the owner's decision, tested; the GPU look".
+
+## 2026-11-26 — Light desk: a Camera page with a live 360 view
+
+- The desk has a Camera page (tab beside Aim): any v4l2 camera named in `<data dir>/camera.json` (or picked in the page), shown live. 360 is a WebGL2 look-around of an equirectangular frame (drag, wheel, pinch, double-click to centre); Flat is the whole frame.
+- Server side is `serverXR/src/lighting/camera.js` and three routes (`api/camera`, `api/camera/config`, `api/camera/frame`, in the contract as class c). The camera is opened by `ffmpeg -c:v copy` (its own MJPEG passed through, no decode or encode) only while frames are asked for, and released after 10 s idle. A camera another program holds is not taken: the page says it is in use.
+- Tests: `node serverXR/src/lighting/tests/test-camera.js` (camera mocked, 8 checks); wiring, http and contract tests updated for the new page. Pictures were taken headless on a throwaway desk at 1536x864@1.667 and 390x844@3, one real grab from a 2880x1440 camera.
+- Not done: no long-run CPU measurement on the real camera, no test while another program holds a real camera, wiki vitest not run (no install in this tree).
+
+# feat: the studio desk's 11-26..28 work in di's /light — K2 live layer, group faders, undo, WLED Effect tab, Range (2026-12-04)
+
+Owner (emily): "push our last studio patch … open here i see and then push" — the standalone studio desk
+(`OneDrive\Desktop\last version`, :8090, working copy `~/dev/light-desk-ui`) had grown since the last port (#1352,
+merged 11-23). This brings that work into `serverXR/src/lighting`, on top of dev's own desk work since then (the APC40
+patch #1393–#1406, on-air poll, flash cap setting N7618).
+
+## What
+- **K2 live layer** — new `live.js` (`engine.k2`, never in the show file, the page sees it as `S.live`), route
+  `POST api/live {target, …}`. Groups bulbs / beams / led / strobe: colour, colour → white, motion amount, zoom, ring
+  glow, mute, held strobes and white chases (re-sent every 1 s, let go 2.5 s after the last), blackout, next colour,
+  red ↔ cyan colour turn. Bulbs, beams and the strip never flash faster than 3 a second. A scene recalled by hand
+  (`api/scenes/recall` only) resets the look and puts the beams / led faders back to full.
+- **Group faders** — `state.submasters` [{id, name, fixtureIds, level, pan, tilt}], `POST api/submasters` (replace) and
+  `api/submaster`; `engine.js` multiplies the level in where the master is applied; pan / tilt are offsets on the rest
+  position. Saved with the show, never in a scene.
+- **The XONE:K2 preset** (`ui/app.js` MIDI_PRESETS) builds the groups from the patch (a one-channel dimmer is in none) and
+  binds the owner's confirmed layout; `midiFoldK2` folds Layer 2 / 3 notes back onto layer 1.
+  Fitted into dev's MIDI model, not beside it: the K2's endless knobs are dev's relative targets (`rel: true`, stepped by
+  `midiPatch.relDelta`), its held buttons are dev's hits (`up()`, released by `midiRelease`), `k2ArmReset()` /
+  `k2ReleaseAll()` run in `midiSetArmed`.
+- **Undo** (page only): Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y revert only what this tab's own posts touched, merged by id into
+  the current desk; never patch or addresses; history per tab and per show. Uses `api/scenes/replace`, which existed
+  in `desk.js` but was missing from `api-contract.json` (added, probe last in the file).
+- **Per-page stage views**, **stacked dimmer-limit handles**, **floating status line** — see known-fixes 2026-12-04.
+- **WLED Effect tab** for a fixture on a profile named "WLED effect 15ch" (aux1 = effect): 46 named colour-free effects,
+  Reverse / Mirror, speed, intensity. There is no such profile in `library.js` yet: the tab shows for a show that made one.
+- **Range** colour FX mode (`colorfx.js`): there and back between colours a and b the way that skips green.
+- **LFO phase and duty** (`lfo.js`): optional, kept only when set; no UI fields yet (the page posts the list whole, so
+  they survive edits).
+- **Engine**: a level's fine byte is 0 when its coarse output is below 0.5 (known-fixes 2026-12-04).
+
+## Changed from dev, at the owner's ask
+- Setup's Library + Patch list open by default (`aimpanel.js`). Dev (#1372, 11-26) folded them on any window under
+  1200 px tall, so on her laptop the patch list read as gone ("we need keep light patch list we had"). Patch ▾ still
+  folds them and the choice is still remembered (`aimPatchHidden`). Guard: `ui/studioPortUi.test.js`.
+
+## Kept from dev where the two disagreed
+- Setup re-frames the whole plan each time it opens (`setupNeedFit`).
+- `ROLE_DEFAULTS[role]` (dev dropped `roleDefault()`); dev's flash depth inside the K2's motion softening.
+
+## Checked
+- `npx eslint serverXR/src/lighting src/wiki`: 0 errors; `npm run lint:api-contract`: ok.
+- New tests: `liveLayer.test.js` (18), `groupFaders.test.js` (9), `lfoPhaseDuty.test.js` (5), `colorfxRange.test.js` (3),
+  `deskLiveRoutes.test.js` (6, a desk in-process, offline, temp dir), `ui/studioPortUi.test.js` (4).
+- `vitest serverXR/src/lighting src/wiki src/copyVocabulary` against a clean dev worktree on the same Windows laptop,
+  both with LF files: the same 4 failures on both (test-http.js, test-strobe-cap.js, looksCache timing, copyVocabulary's
+  pre-existing hits outside the desk); everything else passes, including `midiArm` (31) and `test-wiring.js`
+  (which now reads `pixelmap.js` routes too: undo posts `/api/video` back).
+- Offline preview (standalone.js, ARTNET_OFFLINE=1, a copy of the owner's show, :4625): no page errors on desktop or
+  phone, her 9 containers / 138 scenes, the 4 groups, the K2 targets, the Effect tab and the Range pad present.
+- Not checked: the real K2 against this build, the real rig (the live :8090 desk was never touched).
+
+## Rollback
+Revert the PR. A show saved by this build keeps `submasters`; an older desk ignores the field.
+
+## 2026-11-20 — light desk, one version: dev + PR #1252 + the scene self-test
+
+- Owner: "all now will work in one version everywhere". Branch off origin/dev (d54952ed0) holds dev's desk,
+  Emily's PR #1252 (studio follow times, colour effects, stage objects, video/NDI; merged clean, 0 conflicts)
+  and `feat/light-desk-scene-selftest-2026-10-31` (scripts/light-desk-selftest, additive).
+- Checked on work-laptop (Node 24): test.js, test-wiring, test-http, test-holds, test-outputs, test-rigpatch,
+  test-touch-colours, test-pixelstrip, test-bundle, test-dmxin all pass; api-contract lint ok; lint passed at push.
+  test-cues.js is timing-flaky on dev itself (3-4 failing on plain dev, 1-2 on this branch; no DMX output in tests).
+- Emily's six missing features, on dev: show file yes (show.json, /api/show, showBackup); PIN, network/OSC panel, undo,
+  two-screen guard: no; Stage page: no page of that name (stage pane exists). PR #1252 states these as out of scope.
+- Full report: ~/work/agent-reports-2026-11-20/light-one.md
+- Triage of the older light branches (report: ~/work/agent-reports-2026-11-20/light-triage.md): by `git cherry`, almost all
+  Sept-Oct light-desk commits are already in dev (layers, fan, sACN, library, outputStatus, pixel strip, touch colours,
+  identify, panic keys, broadcast box, work light). Carried here: feat/lighting-speed-sets-midi (speed fader, set Play,
+  per-channel MIDI targets, XONE:K2 preset; its fx.js/looks.js rewrite and tests NOT carried, dev's fx.js supersedes) and the
+  small show-desk MIDI any-channel fix. Not taken: show-desk presence + midi-omni feature (show.js rewritten in dev; PRs #1290/#1291),
+  head-light (walk), sync-light-and-join (space bar), venue-b-* (show-specific).
+
+## 2026-11-22 — Light desk: scene containers and colour palettes ported from Emily's studio desk
+
+- Ported two features from the studio desk (`OneDrive/Desktop/studio`: `server.js`, `public/app.js`, `style.css`) into `serverXR/src/lighting` so `/light` looks and behaves like it.
+- Scene containers ("banks" in code) REPLACE the flat scene list: coloured tab per container with its scene count, a virtual Unfiled tab only while some scene is in no container, `+` tab, swatch recolour, double-click rename (tab or head), "Delete container" (scenes go to Unfiled), drag a tile onto a tab, container `+` saves the look and opens the new tile for naming, `Chase` loads the container (or the 2+ selected scenes in it, with the container's optional hold/fade), shift/ctrl-click selection, "Add to chase" in the right-click menu. Touch shows the same containers as tabs with its own open one (`touchBank`, separate from `bankView`).
+- Server: `state.banks` sanitised on load (`sanitizeBanks`), `bankColors` on `/api/state`, `POST /api/banks` (replace whole), `POST /api/scenes/remove` takes `{ids}` too (the old route ignored `ids`; tests already sent it).
+- Colour palettes and favourites: the 16 built-in palettes are the page's own (never saved); `state.colors {favorites, palettes}` sanitised on load, `POST /api/colors` replaces each key on its own, hex only. Color tab: palette dropdown, Favourites row with `+` and the `•••` remove mode, "Save favourites" as a named palette.
+- di UI removed: the flat bank list with its automatic Favorites / Animations / Static looks / Laser headers; the All / > / . kind filter (Control and Touch); the "name the next save" box and the transport `+` save button; the scene-detail pane and the splitter beside it; the quick-hue strip under the colour picker (the palette's Basic row stands in its place).
+- di UI kept: Set player (Touch), Save scene in the top bar (the new scene opens for naming on its tile), Go/next/prev, hotkeys, MIDI pad binding, the laser look note on each tile, long-press menu, the filter box. What the detail pane showed is still reachable: Go = click the tile; Overwrite, Fade, Delete and include-in-chase are in the right-click menu; fixture counts, "stored for fixtures no longer patched" and pinned manual channels are in the tile's tooltip. Auto white stays under the colour picker.
+- Not ported: Delete-key and Ctrl+A on tiles, and the studio's undo stack for scene deletes (di has no undo stack; the menu's Delete still asks first and now takes the whole selection). The Stage page's `stageBank` key (no Stage page here; tile and tab rendering is plain functions a Stage page could reuse).
+- Tests: `npx vitest run serverXR/src/lighting` 83 pass; `tests/test.js`, `test-wiring.js`, `test-http.js` all passing; `npm run lint:api-contract` ok. New checks: banks cleaning, `{ids}` removal, show-switch and load-from-disk, colours route, wiring of ids and routes.
+- Checked in headless Chrome against a copy of Emily's studio show (12 containers, 4 favourites): tabs, colours and counts, Unfiled, create/rename/recolour/delete persisting, `+` and drag adding a scene, Chase, Touch tabs, palette menu, favourites add/remove, Save favourites. Not checked on a phone.
+
+## 2026-11-22 — Light desk: the studio desk's Stage page
+
+- Ported the Stage page from Emily's studio desk (`public/stagepage.js`, `index.html` stage markup, `style.css` `.sp-*` / `.stagepage`, `colorfxui.js` `#spCfx`) into `serverXR/src/lighting/ui`. New "Stage" tab between Control and Touch (hidden under 700px, like the studio desk): a big stage with a vertical tool rail (select/hand, snap, arrange, objects, video slot, zoom, fit, full screen, pop-out to `#stage`), an Inspector (dimmer, palette swatches, favourites and RGB for the selected lights, or the object editor when an object is selected), Effects (FX pads on the selection via `fxPadPress` / `fxLitModes` / `fxSubset` / `fxBackToRig`, Depth, colour-effect pads), and a bottom strip with container tabs and tiles (own `stageBank` key), Follow, Master, BPM, Tap, Blackout. F fits the rig; the first visit frames it.
+- Per-page views: `views = { desk, stage }` and `viewOf(el)` replace the one shared `view`/`zoom`; Setup and Control still share `views.desk`, so zooming on Stage no longer moves Control (di never saved the view, so there was no stored view to keep). `placeStages`, `wireStage`, `zoomAt`, `fitStage`, the zoom buttons and the resize handler resolve the view per stage.
+- Stage and Setup/Control click behaviour: a plain click on an already-selected light narrows the selection to it (no drag); Shift/Ctrl-click takes it out. The hand tool pans on empty stage. `asPct` added to app.js.
+- Blackout on the page is `#spBlackout`, painted with the other copies through `paintBlackout`; it toggles like di's existing button. The B key and the MIDI pad stay one-way (`panicKeys.js` untouched).
+- Existing dormant hooks now live: `video.js` (rail and inspector slots), `objects.js` (inspector list, `ObjEditor`), `objects.css`, `markers.js` all find the `.stagepage` markup. `colorfxui.js` keys its Beats/Pair sets by id prefix (`cfx`, `spCfx`).
+- Tests: `test-wiring.js` gets a Stage-page check (every id stagepage.js reaches exists, load order, own view, relative URLs); the objBtn count is 12 (three stages); stagepage.js and colorfxui.js are read by the "every control is read" check. The Stage rail's zoom controls got aria-labels (deskNames test).
+- Checked in headless Chrome against a copy of her show (offline): tab, 11 fixtures + DJ label, marquee, click-narrow, inspector dimmer/colour, FX pad posts ids, Back to rig, colour-effect pads, Depth, container tabs/tiles (stage tab remembered apart from Control), Follow/Master/BPM/Tap/Blackout, wheel zoom and F, Control view unchanged, pop-out, inspector toggle, object editor. Not checked on a phone (the page is hidden there).
+
+## 2026-11-23 — Light desk: the rest of the studio port, at Emily's asks while she tested it locally
+
+- Merged in from side branches: value gestures (drag a fader tile, armed wheel, double-click to type) and FX pads acting on the selection (`#fxTarget`, Back to rig) — studio `app.js` ~1513-1775 and ~3676-3770.
+- Flat colour on the stage lights (no glow — her rule); the Control layout (attribute faders in one sideways row, Color tab fits without scrolling, FX/LFO/Audio rail folds on first run, Auto white in the attribute header).
+- Touch page: the studio's small view-only stage pane top-left (`#touchStage`, own view `views.touch`), now 340x200 with fit/zoom up to 16x so a compact rig is readable; the video tag hidden on view-only stages; Master beside Speed on the FX tab (`#tFxMaster`, same `api/master`).
+- Keyboard mappings (the ⌨ panel, learn any button, export/import; B, F2, Blackout buttons and the output switch refused) — `tests/test-keymap.js` is a playwright harness: `DESK_URL=http://127.0.0.1:<port> node serverXR/src/lighting/tests/test-keymap.js` against an OFFLINE desk only.
+- Show file: export, import (Replace / Add scenes + containers / Patch only, previewed, auto-snapshot + Undo), named snapshots in `<show.dir>/snapshots`; output, input and network never come from a file (`showfile.js`, `replaceShow()` in desk.js reuses switchShow → loadState).
+- Stage editing: hand + snap (0.05, one grid for drawing, snapping, arranging, objects, labels) on every stage, light size per view (localStorage), label size and a size/delete bar, objects born in view and catchable (seven defects — see known-fixes), the Stage page's Video section always shown with the box movable there (drag, Move arrows by grid steps, size), a draggable inspector width that lays its sections out in columns.
+- Lint: 0 errors (`npm run lint`); a wiring check whose `\b` had become literal backspaces works again.
+- Tests at push: vitest `serverXR/src/lighting` 72 pass (identify.test.js fails to load on Windows/CRLF, same on dev), test-wiring / test / test-http / test-touch-colours / test-keymap all passing, lint:api-contract ok (76 routes), copyVocabulary at dev's 19 Windows-only hits.
+- Not ported yet: undo (so scene delete still asks), the rev guard, OSC, the access PIN.
+
+## 2026-11-06 — light desk: the studio desk's follow times, colour effects, stage objects and labels, and video pixel-mapping with NDI
+
+- Emily's ask: "push studio lighting folder stuff to di with ndi signal and stuff". The studio desk
+  (her private viz.di.formal, branch `studio`, `OneDrive\Desktop\studio`) carried a lot di's light
+  desk did not; the old draft #625 (`feat/lighting-studio-converge`, 09-28) had begun it and sat
+  ~1900 commits behind dev. Scope she picked: replay #625 onto today's dev and add the video layer
+  (NDI first), one PR that replaces #625. Not in scope: the studio's OSC/network panel, undo,
+  show snapshots/export, the two-screen rev guard, its PIN gate (di has its own login), its Stage
+  page.
+- #625 replayed commit by commit onto dev (its own note is folded in below). Conflicts were small:
+  per-fixture FX groups now sit beside dev's look motion (two strobes still never stack — the
+  check reads the group's mode), the colour-FX `val` comes before dev's head pose, dev's
+  `backupShow('before-switch')` stays after the studio's save-then-refuse in `switchShow`,
+  `engine.cues` (follow times) lives beside dev's `cueRunner` (the cue list) — two different
+  things, both kept.
+- One real clash found by the suite: dev's `/api/state` already has `now` (what is on the desk,
+  `nowOnDesk`), and the studio port's `now: Date.now()` overwrote it. The desk clock is
+  `serverNow` now (state and `/api/dmx`); test-http "nothing on is null" is the guard.
+- Video, server half (`pixelmap.js`, studio 1b83092/3d6b420/1b9a597): `state.video` persists with
+  the show (box, mix, sample size, A→B animation, the mix's LFO, tone, file speed/loop);
+  `state.pixels` is live only, non-enumerable like the audio levels, and freshness-gated — a second
+  after the page stops sending, every light is back on its look. Order in `engine.js`: look →
+  video → colour FX → brightness FX / objects / audio → master, blackout. The two routes read the
+  CURRENT state (`getState`), because `switchShow` replaces it. Bounds follow the desk's WORLD.
+  The default show carries a video setting; `/api/state` carries `videoLive`.
+- `ui/objcore.js` is the studio's final object maths (motion A→B, direction, easing, phase,
+  once/loop, pause/play/restart, spin, pulse) with di's WORLD bound kept; a run-once object
+  restarts on its scene's recall. The colour wheel skips 50–185° (was 68–172°: both edges read
+  green on her lights).
+- Page half: `objects.js`, `markers.js`, `video.js` and their styles, from the studio, relative
+  addresses. `app.js` gives them `viewOf`/`snapv` (this desk has one view for every stage), the
+  objects/labels poll guards, the desk clock, the video placed under the lights in
+  `placeStages`, labels framed by Fit. The object CSS that lived in the studio's style.css went
+  into `objects.css` (without it the tool icons drew as blobs and the radar not at all).
+- NDI is di.iiii's own receiver now, not NDI Webcam: the strip lists `/ndi/api/sources` and draws
+  `/ndi/in.mjpg?name=…&w=320&bw=lowest` — same origin, so the pixels can be read; Stop takes the
+  address away and the receiver lets the source go after its linger. The NDI base is the desk's
+  sibling (`…/light` → `…/ndi`, also under `space/<id>/`). Without the NDI runtime it falls back to
+  the studio's camera way (NDI Webcam / OMT Mini) and repeats the server's own "how". The mark
+  line "NDI® is a registered trademark of Vizrt NDI AB — ndi.video" shows where NDI is picked
+  (docs/architecture/NDI.md). An MJPEG picture that stops changing for 3 s is said.
+- Tests: the studio's 22 video/animation checks (test.js); HTTP: a posted colour reaches the wire,
+  lets go after a second, blackout wins, the colours never reach `/api/state`; a space keeps its
+  own video setting and live colours across a show switch. Wiring: the three modules load in
+  order after app.js, every api call has a route, the NDI receiver and its mark are there, the
+  app.js hooks exist; the orphan-control check reads the modules (`#objPill`). api-contract lists
+  colorfx, scenes/follow, cue, objects, markers, video, pixels as class c.
+- Seen in a real browser (headless Chrome, `channel: 'chrome'`, desktop 1646 px and a 390 px
+  phone): on a standalone desk the colour bars drove 4 lights at ~30 fps, a Radar and a label
+  landed, Stop gave the look back, no sideways scroll on the phone; on a scratch serverXR with
+  `serverXR/src/ndi/devSender.js` as the source, the strip found "show-laptop (di b9 harness)" by
+  itself, drew it natively, the lights took its colours on the wire, Stop released the receiver.
+  Not yet tried: a real rig, and Resolume's own NDI output (the dev sender stood in for it).
+- Windows baseline seen here, not from this branch: `src/copyVocabulary.test.js` reports 19 hits in
+  files this branch does not touch (RootApp.jsx, the Raw editor, PublicProjectViewer…).
+- Owed: close #625 once this lands (it is superseded); the studio's network panel, undo, show
+  snapshots and Stage page if Emily wants them next.
+
+### Folded from #625's own note (`feat-lighting-studio-converge`, 2026-09-24)
+
+- Port 1: `fx.js` is the studio's file (rig-extent Follow, even column/row slots, one lane per
+  slot, short tail for few lanes, radar round the rig centre, the `fade` mode) with di.iiii's
+  downbeat grid (`epoch`, `beatGrid`, `BEATS_PER_BAR`) kept. `engine.js` gains per-fixture
+  effects (a fixture's own `fx.mode` beats the rig-wide one; `none` holds it still), rig bounds
+  per effect group, and the LFO-capture fix; `desk.js` `/api/fx` takes `{ids, mode}` / `{all}`
+  and scenes keep per-fixture fx. Two known-fixes rows (LFO capture, compact-rig Follow).
+- Port 2: save safety. `writeShow` from the timer is now `saveSoon`, which never throws — a
+  locked/read-only show file used to throw out of the timer (fatal inside serverXR) and lose the
+  edit. Retry with backoff, in-place write after 3 failed renames, `status.save` for the page.
+- Port 3: follow times (`cues.js`; on a desk with no containers a follow goes on to the next scene
+  in the library), colour effects (`colorfx.js`, never green), stage objects (`ui/objcore.js`,
+  shared by engine and page) and stage labels (`markers.js`). Routes are inline in `desk.js` and
+  read the live `state` binding. Identify beats objects. The studio's own 22 tests came with them.
+- Port 4: ENTTEC. On Windows a missing or lost widget is reopened asynchronously (`mode` and the
+  open off the event loop, still at most once a second) — each retry used to block the frame
+  path ~70ms. Lost/reconnected bookkeeping and `status().state`. POSIX keeps its fast sync open.
+- Port 5: UI for colour-effect pads (Control under FX + Touch) and follow times (right-click
+  Follow… editor, "→ 3s" badges on scene rows, "Step 1 of 2 · next in …" beside the transport,
+  a pill).
+- Review fixes, save path: the empty-boot guard and `dirty` clear only after the write lands; in a
+  space, a rig change the machine show could not take is retried on its own; `switchShow` saves
+  through `saveSoon` and refuses (409) while the show being left cannot be saved. The
+  save-failure tests block the save with a directory at `show.json.tmp` (platform-neutral).
+- Review fixes, follow times and scenes: `/api/scenes/follow` refuses before clearing;
+  `MIN_STEP_MS` 100 ms between steps; `dueAfter` clamps the fade like `startFade` (60 s, NaN =
+  none); `switchShow` stops the cue runner; `/api/scenes/replace` goes through `sanitizeScene`
+  on the scene fields.
+
+## Laser: one light scene drives both desks, Follow light scenes (2026-10-31)
+- The owner asked (ledger N1587, his second time) that picking a scene on the light desk also puts the matching look
+  live on the laser desk. Off by default: `followLight` in the laser desk's desk.json; off is today's desk exactly.
+- `lighting/engine.js` `recallScene` is the one place a scene becomes active (click, key, MIDI, a quantised recall, every
+  chase step): `onScene({ id, name, origin })`. `lightingRoutes` takes `sceneOrigin`, returns `onSceneRecall` and `scenes`.
+- Safety core: `origin` is `laserRoutes.originOf(req)`, which runs the laser's own Go guards as they are
+  (requireLocalRuntime, requireOwnPage, the local token, requireSameMachine): 'page', 'token' or null. A chase keeps the
+  origin of the request that started it; a chase restored on a restart has none. `laser/sceneLink.js` refuses first.
+- `laserDesk.followScene` changes the live look only: no arm, no Go (its frames carry go:false, also to a cube with no
+  record such as right after Release; the half-built version sent go:true there, fixed and tested), no Blackout lifted,
+  Master and BPM untouched. Release does not pause the link (lead's call); nothing reaches a cube until a person presses On.
+- Links: per look `follows` (null not set, '' none, else a scene id); first fill by leading word and number, ambiguous
+  stays unlinked, a choice in Edit wins, none is never refilled; not part of the picture, Save-as-new or undo.
+- Routes: POST /laser/desk/api/follow, POST /laser/desk/api/looks/follows, GET /laser/desk/api/follows. UI: laser top bar
+  toggle and status, Edit "Follows light scene"; the light desk shows "laser: <look>" per scene. Wiki: the laser desk.
+- Tests: `laser/sceneLink.test.js` 12 (mapping, link, safety, origin through express with both lanes, chase restored after
+  restart; two mutants killed). Laser + lighting + routes: 56 files, 747 passed. Seen on the agent screen with a scratch
+  copy of the Projector Room scenes and looks. Not tested: a real cube, the Mac itself, a phone.
+- Limit: through a di-dev tree address the laser's requireOwnPage refuses every laser POST (the proxy rewrites Host);
+  the laser desk was looked at on the scratch serverXR's own address, the way the Mac's installed di serves it.
+
+## 2026-10-22 — Light v3 step 1.2: the output bus says "unreachable"; the show is backed up before it is replaced
+
+- Owner asked for one combined Light ("v3"); plan `agent-reports-2026-10-22/light-one/PLAN.md` §2.2 and D5 (the installed desk had output ON to a dead address and an ENTTEC that was not plugged in, and said nothing).
+- `outputStatus.js` answers ok / unreachable / off per route, with the reason; the wire pill shows it. `showBackup.js` copies the show into `backups/` before the desk switches shows, and `tools/backup-show.js` does it by hand before a reset. Code and tests only: the installed di on main-desk was not touched.
+- Owed: the look (unplug the cable on the Studio laptop, the page says it); moving the three drivers into an `outputs/` folder (not needed for the status, so not done here); a Light-page control for the backup.
+
+## 2026-10-22 — light-pixel-strip: the pixel-strip lamp in the light desk (Light v3 wave 1, step 1.3)
+
+- New `serverXR/src/lighting/pixelstrip.js`: settings with defaults, colour order (any arrangement of RGB / RGBW), the cut into universes (170 RGB, 128 RGBW per universe, a pixel never split), refusals with plain messages, rendering into the universe buffers.
+- Desk and engine: `state.strips` saved with the show; `/api/strips` routes; strips render under master and blackout; a live frame door (`/api/strips/pixels`); an own receiver per strip over Art-Net or sACN through the existing extra sends; lamps and strips refuse each other's channels.
+- Page: the stage draws the strip as a line of dots, Touch shows a tile; both read the DMX the page already holds.
+- Tested: `tests/test-pixelstrip.js` (24 checks: 170/128 split, start address, order mapping, overflow refusals, engine render, HTTP, reload) plus the desk's existing suites; one look on the agent screen (stage line and Touch tile, colours read back).
+- Not tested: a real WLED receiver on the wire (no strip surveyed yet, PLAN 1.1).
+- Owed: the strip as a file in the generated type library (needs a parametric kind in `types.mjs`), a form to add one on the page. See `decisions/2026-10-22-light-pixel-strip.md`.
+
+## 2026-10-22 — Light v3 step 1.0: PROVEN.md and the change-based checker
+
+- Owner asked for one combined, checked Light ("v3"); plan `agent-reports-2026-10-22/light-one/PLAN.md` §3. This branch adds `serverXR/src/lighting/PROVEN.md` (one row per feature: gate, look, proven date and commit, files watched, evidence) and `tools/proven.js`, which re-runs a gate only when that feature's files changed since its proven commit.
+- Recorded as already proven: desk core and laser, at the MOXIR night of 2026-10-17, with evidence links. Both read "changed" today, which is true: code moved since.
+- Vocabulary: the Light row said "patch, scenes, cues"; the desk's saved states are looks, and scene means the 3D place.
+- Owed: wiring the checker into CI; each later step adds its own row only after its gate and its look.
+
+## 2026-10-22 — Light v3 step 1.6: Touch colours — a strip on look tiles and the live stage
+
+- Owner asked for one combined Light ("v3"); plan `agent-reports-2026-10-22/light-one/PLAN.md` step 1.6. Written fresh in di.iiii (no code taken from the studio-desk bundle, which has no licence).
+- `ui/colour.js` (plain script, no DOM): one colour rule for a lamp, a colour strip per look tile (the look's stored colours; the playing look reads the output frame), and the dots of a live stage on Touch fitted to the box. View only: nothing is sent to the desk. `liveColor` on the Control stage now uses the same rule.
+- Seen on the agent screen (phone 390 and wide 1440), scratch desk with six RGB lamps and four looks: `agent-reports-2026-10-22/light-v3/a/shots/`. The "before" pictures hide the new parts by CSS; they are not a second build.
+- Owed: the look beside the real lamps (phone on `/light` Touch at the Studio rig); the Control stage's own colours were not re-compared pixel by pixel; the dots are fitted to their bounding box, not the Control stage's absolute view.
+
+## 2026-11-19 — the mapping desk as it ran at the bar: screens + clips, Output/Preview monitors, 61 effects, an LFO on every setting
+
+The owner's ask (2026-11-10, from a screenshot of the bar desk): "i dont need this big here i want like output and
+preview monitor also effect panels", "all like in resolume". Built 10-25 … 11-12 for the bar stage on 2026-11-13
+(a window of 2 × 8 panes, one projector), where it ran. Pushed on her word (2026-11-19) so the team can see it; the
+branch sits on the dev of 2026-10-25 and is not rebased yet.
+
+- **Screens and a visuals bank** (10-25): a screen is a surface whose source is `wall`, showing its `input`
+  [x, y, w, h] piece of one output-sized wall picture. `mapping.visuals` is the bank, `mapping.playing` is what is on
+  the wall; ops create/set/delete/reorderMappingVisual(s) in both schema twins (`src/shared/projectSchema.js`,
+  `shared/projectSchema.cjs`). `MapCrossfade` lays the new visual over the old and waits for it to be ready (4 s at most).
+- **HTML visuals**: serverXR takes `.html` uploads and serves them with `CSP: sandbox allow-scripts allow-pointer-lock`
+  (the desk frames them without allow-same-origin). `serverXR/src/frameRelay.js` adds a relay script to every HTML asset
+  as it is served (the stored bytes are untouched), so a page's canvas reaches the desk as ImageBitmaps and can be bent.
+- **One copy of each source per stage** (`mediaRack.js`) and **one WebGL context per page** (`meshRenderer.js`) that
+  draws every slice and copies it onto the slice's own 2D canvas. Bending a screen never restarts its source. The relay
+  pump asks for the next frame on every desk frame (+8 ms), not on arrival: one-frame-in-flight had halved 61 fps pages.
+- **The Mapping window, our own** (`MapAdvancedOutput.jsx`, `MapSliceCanvas.jsx`, `sliceGeometry.js`): one wall view, no
+  modes. What is under the pointer decides the drag (inside = move, corner = pin, edge = stretch, knob = turn,
+  double-click = bend). Warp grid, flip, cut-out (`isKey`), black behind, colour, blend edges (`softEdge`), input
+  rotation. Revert restores the snapshot taken at open.
+- **The desk = Resolume's composition window** (`MapDeskDock.jsx`, `mapDesk.css`, `MapSplit.jsx`): Output over Preview on
+  the left, clips over effects on the right, three draggable dividers (kept per browser). A clip's picture plays it,
+  its name opens it; Preview has a red outline, LIVE stays cyan. Tile size slider, Delete with undo, drag to reorder.
+  Floating windows were tried and rejected by the owner ("all be in one ecosystem"): don't bring them back.
+- **Effects**: 61 types (`visualEffects.js`), per clip (`visual.effects`, `visual.opacity`) and for the whole wall
+  (`mapping.effects`). GL path in `meshRenderer.js` (one shader per effect, two FBOs); `MapFxDom.jsx` is the CSS path for
+  iframes (colour, blur, transform, flip, strobe). No trails or glow, on purpose.
+- **Each clip's own settings** (`visualParams.js`, ISF-like): a page posts `di-visual-params`, the desk answers with
+  `di-visual-set`; the spec is kept in `visual.paramSpec`, the values in `visual.params` (undoable), a picture in
+  `visual.thumb`.
+- **An LFO on every setting** (`paramLfo.js`, the laser desk's shape `{ on, wave, beats, depth }`), on `effect.lfo` and
+  `visual.lfo`; rates take none. The beat (`deskBeat.js`, `useDeskClock.js`) is the desk tempo (`mapping.tempo`, typed or
+  tapped), or, while it is up, the bar's audio engine at `http://127.0.0.1:4780` (its SSE, read only). That engine is
+  not in this repo.
+- **Known open**: the effect-card grip reorder is unverified in a real browser (Playwright's HTML5 drag never fired);
+  the engine address is fixed; Firefox untested; no Resolume XML / NDI out / OSC.
+
+## 2026-11-19 — the desk audit's fixes (made 11-12, never on the bar's wall)
+
+A desk-tester pass on a copy of the bar project (11-12), fixed in a separate tree so nothing reloaded under the
+projector; they arrive here as their own commit, so they can be read or dropped apart from what ran.
+
+- Mapping window: slider keys, the wall size read lazily, bounds, Ctrl+X, cascading paste, rename.
+- Desk: FillBar no longer passes its clicks through; deleting the live clip asks twice; notices time out; Autopilot
+  (the engine's, `POST /api/set {patch:{auto}}`, on click only) in the top bar and in the Mapping window head.
+- `mediaRack`: at most 2 idle pages kept; `MapScreenParts`: the file check and short file names.
+- Both schema twins: the inverse of `deleteMappingVisual` keeps `playing`.
+- serverXR `assetScrub` reads a buffer, so GIF/WebP uploads work on Windows (a server restart takes it in).
+- Guards: deckDelete, deskAutopilot, visualUploadCheck tests; known-fixes entries; wiki.
+
+## 2026-11-20 — the mapping desk, one version: dev plus the bar desk as it ran (PR #1321)
+
+- Rebuilt PR #1321's two commits on today's dev: the bar desk as it ran (screens and clips, Output and Preview monitors, 61 effects, an LFO on every setting, HTML visuals), then the 11-12 audit fixes. The audit commit is still separate, so it can be dropped alone.
+- Conflicts kept dev's upload rules (uploadPolicy.js) and added HTML there; test hosts follow dev's host; two jsx-a11y lint errors fixed.
+- The warp-points draft (#627) is not folded in: it rewrites the same map files. It stays on its own PR; folding it is a separate decision.
+- Tests on work-laptop: the map tests pass, full lint passes. Not done: a headless picture of the desk at real screen sizes; seven other map branches ahead of dev were listed, not reviewed.
+
+## 2026-11-20 (later) — older map work triaged against the one version
+
+- Merged into dev already (squash PRs, content present): light-map-looks (#340), map-subdomain (#351, Caddyfile), fix/map-stream-reacquire (#1267, reacquire test in dev), fix/monitor-map-ux (#1305) and monitor-map-2026-11-16 (#1293). The last two are the Monitor/admin map in src/components/preferences, not the mapping desk.
+- deck-midi-map (136 ahead): in src/map only two things differ from dev. "Back to Perform" on the output controls: brought in (cherry-pick of a7fd47eb1, 2 files, merged clean). The per-source on/off switch (sourceSwitch.js, camera pool, MapSourceView): not brought, it belongs to the VJ deck (a new module outside the mapping desk).
+- Warp #627: trial merge gives 9 conflicting files (MapSurface, MapStage, MapInspector, MapDeskParts, mapSurface.css, both projectSchema files, PerformWindows, wikiContent). Not folded; the one version already has a warp grid. Per-feature table: agent-reports-2026-11-20/map-triage.md.
+- Tests on work-laptop (node 24.22.3): npx eslint . 0 errors; npx vitest run src/map 579 passed.
+
+## 2026-10-07 — Agent door: read-only rig tools
+
+- Owner 2026-10-07: "create agents and MCPs for this work … what we create, it learns, so in future we
+  don't spend credits doing the same". The door (PR #567, `sdk/mcp.mjs`) gets four read-only rig tools,
+  `sdk/rig.js`: `di_rig_versions`, `di_rig_check`, `di_rig_truss`, `di_production_archive_plan`.
+  Spec: `docs/architecture/SPEC_agent_door.md` §5.1; `sdk/README.md`; kit card (`src/kit/kitCatalogue.js`).
+- Built on the rig build's own functions (versions.mjs, rig-lib pickGeometry/stageFrame/buildRig,
+  ground-movers groundPolicyViolations/isLaser, archive-versions planArchive). No geometry re-derived.
+  No tool writes; `sdk/rig.test.js` proves only GET reaches the connection and no fs write runs.
+- Merged `origin/feat/moxir-truss-flip-2026-10-07` (for archive-versions.mjs and the flipped Known · full).
+- Measured (bytes; no token counter here): di_rig_versions 7,152 B vs the 203,109 B versions file (28×);
+  di_rig_truss known-full 2,124 B vs the 101,496 B rig file; di_rig_check 12 versions in 2.6 s;
+  tools/list 3,685 → 6,722 B.
+- Found: `versions.test.js`'s laser ≥ 3 m test filters `fixture === 'laser'`, so it checks none of Known ·
+  full's six LaserCubes (fixture "lasercube"); groundPolicyViolations (isLaser) does cover them. The tool
+  uses isLaser: 150 beams checked on Known · full, pass. Fixing the test is owed.
+- Owed: tie-off/cab clash, inside-the-walls, laser-vs-lantern are test-local in PR #772 — export them to a
+  module when #772 lands, then wire into di_rig_check (listed `unavailable` until then). Not registered in
+  anyone's Claude config; the owner decides.
+- Env note: the main checkout's node_modules lacks `@modelcontextprotocol/server` 2.1.0 (stale install);
+  this worktree ran `npm ci`. Its symlinked serverXR/node_modules has multer 2.2.0 vs 2.4.0 pinned, so
+  kitCatalogue's "installed version" test fails here (not from this change).
+
+## Models: the Monitor's Models tab (owner N9316, 2026-12-14)
+
+Sketch stage (B6). `src/components/preferences/MonitorModels.jsx` + `src/styles/models.css`: his models on his own Colab,
+grouped by the card that runs them (T4 text, G4 code, L4 picture/voice/speech-to-text/music, A100 3D next), each with state,
+units per hour, hours left, start time, one Start, and a try box with the answer under it. Numbers are the measured ones of
+12-14 (colab-llm README, the create-models pilot, Colab's balance read). At `/models-sketch` on the dev server only (DEV-only
+mount in RootApp; nothing ships in a build). Wiring waits for the owner's yes: a main-server side holds keys and calls the
+on-demand start/stop; owner only (Colab terms).
+
+Build (owner's yes N9350, 2026-12-14): the tab is real. `serverXR/src/monitorModels.js` runs one program, `di-models`
+(di-atlas `tools/colab-models`), with a fixed verb and an allow-listed group; words on stdin; no key in di. Routes
+`/api/monitor/models` (+ `/:group/start|stop|try`) in `routes/modelsRoutes.js` take the chats' local door (local tier, admin,
+same machine, own page; 12 actions a minute). `MonitorModels.jsx` reads them (30 s, 8 s while a card starts); Make it on a
+stopped model starts it and sends the words when it runs. Tab beside Chats, key 9 (1-8 unchanged). The DEV-only sketch page is gone.
+Wiki: `monitor-models`.
+
+## 2026-11-13 — Monitor: one live admin page for machines, network, agents, services, PRs and the operator's feeds
+
+- New admin section Monitor (Preferences, group "Spaces and people"): metric strip, machines (tailnet), network probes, agents grouped by Claude login, operator feeds (tasks, shows), services (failed first), open PRs, and an inspector; filter box, Pause, 5 s refresh, changed rows flash 2 s.
+- Server: `GET /api/monitor` (`monitorStore.js`, `routes/monitorRoutes.js`), same guard as the agent board (loopback + non-production or DI_LOCAL=1, then admin; 404/403 otherwise). Each panel is collected on its own with a timeout, so one missing tool greys one block.
+- Agents come from every `~/.claude*` directory that has `projects/`, deduped by session id — a second Claude account shows up by itself once it is signed in on that machine.
+- Tasks and shows are operator feeds read only from `~/.di/monitor.json` (`feeds`: panel, kind command | file | url); `probes` sets the network list. Nothing in a request chooses what runs.
+- Two more panels from the server's own state: People now (the realtime hub's space/project connection maps: who is in which space, by the name each browser gives) and Connected things (laser, laser desk, show machine `/show-status`, NDI, OSC, visiting apps — read over loopback; a thing that is absent shows "off", not an error).
+- /admin#monitor opens straight on the page.
+- Tests: 10 store, 4 gate, 8 page, 1 deep-link. Owed: machines other than the one the server runs on (their agent sessions and show machines are not read yet — needs a per-machine collector over the tailnet), and a live look on the owner's screen.
+
+## 2026-11-16 — Monitor: the page showed its data only in a production build
+
+- Seen on studio-laptop with `di-dev up monitor --api scratch`: every `GET /api/monitor` answered 200, yet the page sat on "loading…".
+- Cause: StrictMode (`src/index.jsx`) mounts, unmounts and mounts again in development; `MonitorSection.jsx` set `alive` to false in the first cleanup and never back. Fix: the effect sets it on every mount.
+- Guard: `MonitorSection.test.jsx` "shows its data under StrictMode" — fails without the fix, 9/9 pass with it. Known-fixes entry added.
+- Looked at desk 1440 and phone 390: `4/11 MACHINES ONLINE`, `2/2 NETWORK UP`, `30 OPEN PRS · 13 DRAFT`.
+- Next (owner's pick A, spec `~/work/agent-reports-2026-11-16/SPEC-di-overview.md`): the page on the dev tier behind the admin login, machines reporting to dev, a live stream, an overview of the tiers, a map and a workspace.
+
+## 2026-11-22 — Monitor: tasks and shows belong to the account, shown on every machine
+
+- The owner asked for one Monitor per account: studio-laptop listed 3 tasks and 0 shows while main-desk listed 8 and 2, though both ran the same build. Credits, agents and pull requests were already lent across machines; tasks and shows were not.
+- `feedFor` in `serverXR/src/monitorHub.js` now lends the task and show rows other machines read, from the shared picture dev already builds. This machine's own rows win (same id is not lent), its own rows are never lent back under another spelling, and stale, failing or malformed rows are skipped; at most 40. The page names each lent row "from <machine>" and the box subtitle says whose feeds it holds.
+- Checked: 5 new hub cases (9 of 9 rule mutations caught), a page subtitle test, a test copy that showed main-desk's 5 tasks and 2 shows on studio-laptop, and headless pictures at 1280x800, 1278x766 and 390x844 with nothing past the box edge.
+- Still per machine by design: network links and services.
+
+## 2026-11-19 — Monitor by account: sign in and see all your machines (ledger N5841)
+- Owner's rule: signed in, the Monitor shows all your machines; another person who signs in sees their own; not signed in, the local copy (this machine only).
+- Dev tier: `POST /api/monitor/report` now takes a terminal login (`di login`) from ANY signed-in account, not only the owner (no ledger asks from non-owners; per-person host and count limits already exist). New `GET /api/monitor/mine` returns only the caller's own machines. The dev Monitor page and stream list only the owners' machines, never another person's.
+- Local tier: `serverXR/src/monitorAccount.js` reads the user's own `~/.config/di/credentials.json` (dev entry), asks dev for `/api/monitor/mine` (4 s timeout, cached 15 s) and adds those machines to the snapshot marked `via: 'dev'`; it never replaces a machine this server holds. The token goes only to dev and is never returned or logged. States: ok, signed-out, expired, offline; the snapshot carries `account`.
+- Page: the Machines box says whose machines it lists (one line per state).
+- `scripts/monitor-join.sh <host>`: a machine signs in once and starts the 30 s report timer; a `di-ask` window runs it.
+- Tests: monitorAccount.test.js (new), monitorRoutes.test.js, monitorHub, page test: 69 files, 737 passed on work-laptop; lint 0 errors.
+- Not done: nothing is live end to end until this is merged and dev is deployed (today dev has no `/api/monitor/mine`, so a signed-in local Monitor says "could not be reached"). work-laptop and the Mac have no di yet.
+
+## 2026-11-21 — the Agents box lists the live agents of every machine, each named by where it runs
+
+- Why: studio-laptop's Agents box and "Agents at work" list showed only its own agent (1 live of 81 sessions) while main-desk's report in the same account held 7 live agents. Owner words: "there are still not the all session , i work with the studio mac and there no agents" (N6026), "we need to one brain in di server and everything is connected" (N6027).
+- What: `serverXR/src/monitorHub.js` `agentsFor` lists this machine's agents and those of every other machine from reports the hub already holds (its own reports and the signed-in account's rows from dev): each row carries `machine`; a machine is known by the first word of its name (an IP address is one name) and, with several reports, by its best one (a list, then a failed list, then none, then a stale report; the newer first); a lent session is listed once (not again if this machine lists it); a machine whose list is stale, missing or unreadable is named with the reason (`machines`), also this machine when its own list cannot be read (its scan failed or took longer than 9 seconds; the other machines' agents are then still listed); this machine's own agents are never cut, another machine's are cut at 50 per machine and at 150 in all (this machine's counted); `live`, `busy`, `total` and `accounts` are recounted. No probe and no model call is added. The page (`MonitorSection.jsx`) groups by "machine / account", counts machines in the subtitle, says why a machine is not in the list, and names the machine on every dot and in the list. The change feed (`monitorFeed.js`) knows an agent by its session id and says an agent started or ended only if the machines list stood the same way in both snapshots and no list was cut (a machine whose report goes stale or comes back moves its agents in or out of the rows; nothing started or ended). Wiki bullet and known-fixes entry included.
+- Tested: `npx vitest run monitor Monitor wiki PreferencesPage copyVocabulary --maxWorkers=2` printed 34 files, 590 passed, 0 failed (`monitorHub.test.js` 75, `MonitorSection.test.jsx` 59, `monitorFeed.test.js` 19); mutation check: 112 of 112 rule breaks caught, none survived (75 in the hub, 19 in the page, 18 in the change feed); `eslint` on the 7 changed code files rc 0 (the docs and start checks read this note, so their results are in the PR body). Pictures of the page on the agent screen (taken before the second, third and fourth review rounds; they changed no page component, the third and the fourth changed the change feed's logic, covered by its tests and not pictured): 9 of 9 taken (1536x864, 768x864, 390x844; real data, one machine alone and signed out, mock with 4 notes), 0 fit problems measured, 7 views opened and read item by item, the other 2 measured only.
+- Not done: see the known-fixes entry: an agent that really starts or ends in the same poll as a change of the machines list, or while a list is cut at its limit, is not said by the feed; an agent also leaves the rows with the machines list unchanged when a machine fails to read part of its own agents: an ssh read of another machine (`remoteAgents` in `~/.di/monitor.json`, not set on main-desk, studio-laptop, studio-server or test-pi when checked on 2026-11-21; the Agents box names a failed read) or one of its Claude login folders that cannot be read (`serverXR/src/monitorStore.js` skips it without a word): the feed then says those agents ended, and started when they are back (the code before this change did so for this machine's own list too; for another machine's list it is new); a fix would have the hub put each failed read in that machine's entry of `machines` and the feed compare it; three small review points (the cut order across machines, the other reports of a machine are not named, "N of M shown" counts a session another machine already listed as not shown); totals add up across machines (a shared projects folder would count twice); a lent list can be about 135 seconds old; the subtitle can wrap at a hyphen; studio-server's own programs are not listed (no chat program runs there; its services reader is blind on the Mac, `spawn systemctl ENOENT`), a separate job that needs the owner's word and a rehearsal on test-pi; studio-laptop's autoupdate is off.
+
+## 2026-11-20 — Monitor: each chat's steps, and work left behind (ledger N5906, N5909)
+- Owner: "full monitoring of the tasks … and in chat mini monitoring for each personal one"; yes to flagging chats left behind in red.
+- Chat list tool (`di-chats-now`, di-atlas-live) now adds `steps {done,total,open[≤5]}` from each chat's tasks folder; the status line (`~/.claude/statusline.sh`) shows the same as a bar + percent + time in every chat (DI_PROGRESS=off hides it).
+- Server: `monitorChats.js` keeps only the counts and five open titles (shape-checked), and sets `leftBehind` = open steps, not working, quiet for 24 h; `counts.left`.
+- Page: MonitorChats shows the bar, done/total, percent and open titles; left behind is red with its own filter chip.
+- Tests: monitorChats.test.js (rule + malformed lists), MonitorChats.test.jsx (card, filter).
+- Not done: other machines' chats show steps only after their tool is updated; no per-step drawer.
+
+## 2026-11-23 — rebased on dev (replaces #1332)
+
+- One wiki conflict: kept dev's updated date and added the missing comma after the ADMIN paragraph.
+- Tests: monitorChats 11 passed, MonitorChats.jsx 9 passed. The owner asked for real-time tracking of the current task (N6277/N6278).
+
+## 2026-11-19 — Monitor shows every chat (owner N5508: "show it in di admin monitoring that i can track everything from here")
+
+- Spec: (1) a chat that asks the owner is a row in the "things need you" strip (with a count); (2) the Work tab gets a Chats lane, one card per chat, sorted asks you > working > idle, with filter chips; (3) the list arrives through the existing feed door (the machine report, like Parts in #1303), no program name in the page; plain words: chat, asks you, working, idle.
+- Door: `panels.chats` of a report (`{ ok, source }`). A machine's own `~/.di/monitor.json` feed `{ panel: "chats", kind: "command" }` prints the chat list as JSON; `monitorStore` reads it, `di monitor report` sends it. Nothing new runs from a request.
+- Server: `serverXR/src/monitorChats.js`. `sanitizeChats` keeps title, group, status, last line, asks, idle minutes and drops the owner's message text and paths before anything is stored. `chatsBlock(inputs, { now })` returns `{ state live|stale|failed|none, counts, rows (max 60), truncated, heardSecondsAgo }`. Stale = not heard for 120 s; none/failed/stale are never drawn as "all well".
+- Hub: snapshot gains `chats`; the reports list leaves `chats` out of each host's panels (one copy only); `heardSecondsAgo` is ignored by the stream fingerprint so it does not push every tick.
+- UI: `MonitorChats.jsx` (cards, chips, notes, `chatIssues` for the strip), Chats lane first on the Work tab, `heroState` counts rows that stand for several things. The Board tab's three text boxes are untouched.
+- Not done: a card does not open a detail drawer; the "/" filter does not cover chats; nobody has installed the feed in `~/.di/monitor.json` on a machine yet (the owner's file was not edited).
+
+## 2026-11-20 — a machine with no credits feed shows the account's credits, read on another machine
+
+- Why: the Credits box read only this machine's own feed, so studio-laptop (no feed in its monitor config) said "This machine does not report credits" and the tile "—", while main-desk's report in the same account held 6 routes (4 ready). Owner words: "there are still not the all session" (N6026), "we need to one brain in di server and everything is connected" (N6027).
+- What: `serverXR/src/monitorHub.js` `creditsFor` fills a healthy panel that has no feed and no list with the freshest whole, fresh list of the owner's other machines (the hub's own reports, or the signed-in account's rows from dev), marked `from` and `reportedAt`; the page (`MonitorSection.jsx`) says "From <machine>, reported <age>: this machine has no credits list of its own." Never lent: a stale report or one with no readable time, a list its machine calls old (the ingest keeps `stale: true` of a credits panel), a failing, still-checking or empty list, and rows that are not all objects (dev's account rows are only checked to be objects, so a bad row must not fail the snapshot). No probe is added: a probe is about 113,000 tokens (5 samples measured on main-desk on 2026-11-20), so a credits feed on every machine would cost real model calls every hour. The machine's own report is unchanged (a lent list is never reported back as its own).
+- Tested: `npx vitest run monitor Monitor wiki --maxWorkers=2` printed 28 files, 473 passed, 0 failed (new against dev: 9 cases in `monitorHub.test.js`, 1 in `MonitorSection.test.jsx`); `eslint` on the 5 changed code files rc 0; `npm run docs:ai:check` and `npm run start-check` passed. Full suite and lint: CI on the PR.
+- Not done: a stale list is not lent (the box then says "does not report credits", not an old list); the age shown is when the hub got the report: a report older than 2 minutes is not lent, and the local Monitor's account feed (`monitorAccount.js`, `CACHE_MS`) reuses dev's answer for 15 seconds, so a lent list can show an age of about 135 seconds; the meters inside are as old as that machine's own read (the credits command keeps a probe verdict for 3600 s); with two or more machines that each report a list the freshest report wins, so `from` can change from one scan to the next (not fixed in this change); the "Agents at work" lanes and the Agent sessions page still show only this machine's agents; studio-server has no chat or credits feed yet (a separate job: it needs the owner's word and a rehearsal on test-pi).
+
+# Monitor shows full data (2026-11-19, branch feat/monitor-detail-2026-11-19, stacked on #1312)
+
+Owner (N5631): "i mean full data in monitoring". Every thing the Monitor knows, every field.
+Sources read this turn: `serverXR/src/monitorStore.js`, `monitorHub.js`, `monitorChats.js`, `monitorPrs.js`,
+`src/components/preferences/Monitor*.jsx`. Before = what the page showed in a card/row plus the old inspector; After = this branch (one shared detail drawer lists ALL fields of the item, plus a raw fold).
+
+| Thing | Fields the server HAS | Shown before (row / old inspector) | Gap closed here |
+|---|---|---|---|
+| Machine (tailnet) | id (address), name, os, ip, online, lastSeen, tx, rx, self | name, online, os; inspector: all but id/self | every field, exact bytes, last seen with age |
+| Tier (dev, prod, local, report-only) | id, url, source, status, ms, commit, builtAt, behindDev, state (reports), probe, note, misses, lastGoodAt, rawStatus, error (new) | commit, status, ms, behind; inspector skipped source, state, misses | all, plus "slow (N ms)" and last good answer |
+| Probe (network) | id, name, url, status, ms, ok, error, probe, note, misses, lastGoodAt (new) | name, ok, status, ms | all |
+| Agent session | machine, account, sessionId, title, status, kind, branch, cwd, model, lastActivity (+ remotes) | title, status, age; inspector skipped machine | all; branch links to its pull request |
+| Chat (#1312) | id, title, group, status, says, asks[], idleMinutes, failed, host | title, says, asks, idle | id, host (links to its machine), status, failed, ask list in full |
+| Connected thing | id, title, state, detail | title, state, detail | already complete; now copyable |
+| Presence (place) | id, kind, target, people[name, since] | kind, target, 3 names | every person with since |
+| Service | unit, active, sub, description | unit, active, sub | all |
+| Pull request | number, title, branch, draft, updatedAt, url | number, title, draft, age | all; branch links to agents on it |
+| Space (tiers) | tier, slug, visibility; counts | counts only in the tier tile | spaces of the tier in the tier drawer |
+| Show / task feeds | id, title, ok, lines[], updatedAt, error, status | lines | unchanged (text feeds) |
+| Map node / edge | id, kind, label, state; edges from, to, kind | label, state, edges | id, kind, state, every edge with the other end opened on click |
+| Reports (machines that report) | host, reportedAt, stale, panels | Work lane | all in the drawer |
+| Asks | id, state, touched, text, source | Work lane | all in the drawer |
+| Parts | id, name, state, detail, commit, date; version, packedAt | state, version | all in the drawer |
+| Rules / hooks / skills / to-do / helpers | NOT in this branch: held by open PR #1294 (data side) and #1299 (map nodes) | nothing | see below |
+
+## Open PRs, not rebuilt
+- #1294 adds `rules`, `hooks` panels and `agents.helpers` to the data. Gap after it merges: the page has no list for them; the drawer here opens any row of any panel generically, so they get full data without new code once the rows carry `id`.
+- #1295 calm layout (needs-you rows, Now/Map/Lists tabs). Touches the same page file; this branch keeps the current tabs (Board, Map, Work, Parts). A merge conflict in `MonitorSection.jsx` is expected and is resolved by keeping the drawer call.
+- #1299 draws to do, rules, skills, hooks and helpers on the map. Its nodes open in the same drawer through the map node pick.
+
+## Panel freshness (step 2)
+Server panels carry `at` (read time); every stream tick that has no change sends a heartbeat with each panel's read time. The page shows "live · heard N s ago" per panel, amber at 2x the panel's interval, "old" past 4x.
+
+## 2026-11-19 — Monitor: real devices only, and a Credits box (ledger N5822)
+- Machines panel leaves out Tailscale Funnel placeholder peers (tag:ingress): the tile counted 6 online of 34 rows, 23 of them placeholders; it now counts real devices.
+- New `credits` panel in the monitor feed: a `{ panel: 'credits', kind: 'command' }` feed in the machine's monitor config runs `di-credits status --json`; the server keeps route, ready, meter, have, why, and shows an e-mail address as "login". No feed = "not configured", not an error.
+- Page: a "Credits ready" tile and a Credits section (Claude plans, API keys, Ollama, Colab) in the Monitor board tab.
+- Tests: monitorStore.test.js (3 new), the monitor page tests (29 files, 274 passed), lint, on work-laptop.
+- Not done: the credits feed is not yet in any machine's monitor config, so no live machine shows the box; the picture check at each screen size is separate.
+
+## 2026-11-20 — `di monitor feed`: a machine's chats feed set by a command
+
+- Why: a machine shows its chats in the Monitor only when `~/.di/monitor.json` holds a feed with panel `chats` and a command. Today that is a hand edit of JSON, so most machines never report their chats; the owner wants every session of every device in one Monitor.
+- What: `di monitor feed add|remove|list` in `scripts/di/monitorFeed.mjs` (all the logic). `monitorReport.mjs` only gets the import, two usage lines, `feed` in `parseMonitorArgs` and one dispatch line; `args.mjs` learns `--command`, `--id`, `--title` as value flags (the shared parser makes every other flag a boolean); `ui.mjs` gets one help line. In all the PR changes 8 files (`git diff --stat origin/dev...HEAD`): those four code files, the test `monitorFeed.test.js`, `docs/START-HERE.md`, the Wiki entry (`src/wiki/wikiContent.js`) and this note.
+- Rules it keeps: panels `chats` and `credits` only (anything else is a usage error, exit 2). `add` replaces the feed with the same panel and id or appends it, keeps every other key and feed, writes through `atomicWrite.mjs` (temp file in the same folder, rename), mode 0600, keeps the old bytes once as `monitor.json.bak-<YYYYMMDD-HHMMSS>` before a changing write, and writes nothing when the feed is already set. A file that is not a JSON object is refused with its line and column and stays byte for byte. Every changing action ends with `undo:` and the backup path.
+- `--check`: runs the command once under the Monitor's own limits and reads the output with the Monitor's own readers (`serverXR/src/monitorChats.js`, `monitorCredits.js`), so a command that passes is one the Monitor accepts. A chat list must carry `generatedAt`, the time it was made as a number of seconds since 1970: the reader keeps it only as a number above 0, and a list without it is shown as stale, so `--check` refuses it. The limits in `CHECK_LIMIT_MS` (4 s for chats, 8 s for credits) copy what `serverXR/src/monitorStore.js` runs; the server waits 6 s around the chats command but stops the command itself at 4 s. `limitFor()` takes the credits limit from the store when it exports `CREDITS_COMMAND_MS` (the credits-slow-probe fix raises it to 30 s because a cold probe takes 12 s), so `--check` follows that change by itself; a test reads the store's source and fails when a limit stands there that `--check` does not know.
+- A file that changes while `--check` runs: the check takes up to 4 s (8 s for credits, 30 s in a tree with the credits-slow-probe fix), and the first read of `monitor.json` is that old when the write comes. So the file is read again right before a changing write. Other bytes than the first read saw, a file that appeared, or one that vanished, refuse the write: nothing is made, no backup, the other edit is kept, exit 1, and the message is "<file> changed while this command ran, so nothing was written. Run the command again." The same bytes written again (an editor saving without a change) do not stop it.
+- Two commands at the same moment: the read-again alone does not stop them. Both read the same bytes, both pass, and the second rename drops what the first wrote, with exit 0 for both (the second review: 60 parallel pairs of `feed add chats` and `feed add credits`, 19 silent losses; my own run of 100 pairs on the code before the lock: 11). So the read-again, the backup and the rename now run under `monitor.json.lock`, made with open(2) `O_CREAT|O_EXCL` the way git makes `config.lock` (`withWriteLock`): a command that finds the lock does not wait and does not take it over, it writes nothing, exits 1 and says "another di monitor feed command is writing <file> (<lock> exists), so nothing was written. Run the command again. If this stays and no other command is running, delete the lock: rm '<lock>'". The lock is held for milliseconds and never while `--check` runs; only the command that made it removes it (also after a refusal or a failed write). A program that does not use the lock, an editor, is covered by the read-again alone: an edit that lands between that read and the rename is still lost. A lock left behind by a command that is killed or stopped with Ctrl-C in those milliseconds (the review's run: SIGKILL, SIGTERM, SIGINT and SIGHUP each left it; the command has no signal handler) stays until it is deleted by hand; the refusal says how (`rm '<lock>'`). The lock is named after the file on the disk (`lockPathFor`, `fs.realpathSync`), not after the path as typed: `monitor.json` can be a symlink, and the first version of the lock gave a command typed through the link and one typed through the real path two different locks (the second review: 18 of 60 parallel pairs lost a feed). A linked folder above the file needs no care, the OS resolves it (a test holds that). 100 pairs after the lock: 0 silent losses, every run so far; how many pairs have one command refused loudly depends on timing and is not a rate (it changed from run to run, with no bound worth quoting), the 0 silent is what holds. A disk that ignores letter case (macOS by default) can give two spellings that differ only in case two locks: not run (the test disk here is tmpfs, `df -T /tmp`, 06:29).
+- Tested: `scripts/di/monitorFeed.test.js` (a temp folder per test, HOME and `DI_MONITOR_CONFIG` pointed at it), plus the CLI run as a process. Five conditions were flipped one at a time (idempotent check, backup once, refuse invalid JSON, mode, atomic rename) and each turned the test red; after the review three more were flipped (the read before the write, the `generatedAt` refusal, the shapes in the usage text) and each turned its tests red too; after the second review seven one-line flips of the lock (not exclusive, never removed, removed by the command that did not make it, not removed after a failed write, the held-lock message off, the read-again before the lock, the lock named after the path as typed) each turned 1 to 15 tests red.
+- Not done: running it on a second machine (the lead's rollout); `scripts/monitor-join.sh --chats-command`, which the brief marked optional.
+- Undo: revert the commit. On a machine, `di monitor feed remove chats`, or copy the printed backup back.
+
+## 2026-11-19 — `di monitor install-timer` on macOS (launch agent)
+
+- Why: the report timer was systemd only; the Mac (studio-server) could never report, so the map showed it as a bare tailnet dot.
+- What: `installLaunchAgent` writes `~/Library/LaunchAgents/xyz.diiii.monitor-report.plist` (every 30 s + at login) and loads it with launchctl; `--remove` undoes it. `runMonitor` picks it on darwin.
+- Tested: `npx vitest run scripts/di/monitorReport.test.js` on work-laptop, 17 passed (4 new); eslint on both files clean.
+- Not tested: a real launchctl run on the Mac (test-pi cannot run macOS; needs mac-safe-change).
+- Found while checking: dev answers 404 to `monitor report` until the owner's account id is in `DEV_MONITOR_OWNER_USER_IDS` on the Mac's dev env; test-pi's public di 0.4.3 has no `monitor` command.
+
+## 2026-11-19 — Monitor fits one screen, wears the di tool look, and its camera is free
+
+- Owner's words: the monitoring UI "is ugly… I need to scroll a lot… the 3D and the other views are limited, camera is locked… make it cool and suit our design, it feels DIY".
+- Layout: tabs moved into the header row; status line is one slim row with single-line issue chips; tier and count tiles are one chip strip on every tab (was only the Map tab); What changed sits beside the content, not above it; Board flows in two columns; chat cards are dense (ask and answer clamped). Checked headless at 1536x864 and 1920x1080 (the two real screen sizes): the Map fills the screen with no page scroll.
+- Look: di-brand tool register (SYSTEM.md rules 1-6): 1px hairlines, a 2px inset bar carries state, fills at .06/.10, mono tracked uppercase eyebrows, square, no glow.
+- Camera: the wheel zooms the 2D and 3D map without a modifier on the Monitor map tab and in full screen (an embedded map still needs Ctrl, so the page scrolls); 3D orbit stays above the floor, zoom range 1 to 120 (2D 0.1 to 24x); 3D zoom goes toward the orbit centre, not the cursor.
+- Not done: the Board, Work and Tasks tabs still scroll inside when their own content is longer than the screen (40 services, 129 tasks); the 2D map labels are small at fit until you zoom.
+
+## 2026-11-13 — Monitor: agent sessions from other machines (opt-in `remoteAgents`)
+
+- `~/.di/monitor.json` may list `remoteAgents: [{ "name": "test-pi", "ssh": "test-pi" }]` (max 12). For each, the Agents panel runs `ssh -o BatchMode=yes -o ConnectTimeout=3 <ssh> <fixed command>` through `runCommand`. The remote command is a constant in `monitorStore.js` (`REMOTE_SESSIONS_COMMAND`, read-only: for each `~/.claude*/sessions/*.json` whose pid is alive it prints path + the first 4 KB of JSON). Only the ssh target comes from config, and it must match `[A-Za-z0-9._@-]` and not start with `-`; nothing comes from a request.
+- Rows carry `machine`, `account`, `sessionId`, `title` (session name), `status`, `cwd`, `lastActivity` (from `updatedAt`); deduped per machine+sessionId (two login dirs share one file). The panel also returns `remotes: [{name, ok, live, error?}]`; an unreachable machine shows one "not reachable" line and never greys the panel. The UI groups remote rows as `machine / account`.
+- Rehearsal on test-pi (rule: test-pi before the Mac): ssh with BatchMode worked; the fixed command ran rc 0. test-pi's only session file (pid 11512) is stale (`kill -0` says no such process), so the live filter correctly returned 0 rows; with the pid check bypassed the two records printed with their path + JSON and parse as expected. No live Claude session was running on test-pi at test time, so a live row from test-pi is NOT yet seen.
+- Tests: 3 new store tests with a fake `runCommand` (tagged rows + exact argv, one machine down while another is up, hostile ssh values ignored).
+- Owed: a live row from a machine with a running session, a look on the owner's screen, the Mac (studio-laptop / server-mac) after test-pi. Show machines' status is still not read remotely. Note: `package.json` `test:server-contracts` has a missing space ("bundlePartsContracts.test.jsserverXR/...") from an earlier commit, not touched here.
+
+## 2026-11-16 — Monitor: tiers overview strip, map view, workspace view, live stream (frontend)
+
+- Part 2 of the owner's private overview. Inside the existing Monitor admin section: an overview strip (prod, dev, each local tier: commit, age, behind dev, health, spaces; drift in the warning colour), a Map tab (plain SVG, layered by kind, node click opens the Inspector, grouped list at phone width) and a Workspace tab (open asks newest first, agent lanes, machine reports, one "send an ask" box with an optimistic row).
+- The page subscribes to GET /api/monitor/stream (event `snapshot`) and falls back to the 5 s poll when the stream is missing or breaks. New in apiClient: `monitorStreamUrl`, `postMonitorAsk`.
+- Built against fixtures that follow SPEC-di-overview.md's contract; the backend (Part 1) is a separate branch, so on the scratch API the new blocks show their empty states until it lands.
+- Fixed while testing: a poll started by the stream coming on could overwrite a newer snapshot; the initial read is now separate from the polling interval.
+
+## Monitor: the map and the Spaces box are the same on every machine (2026-11-24)
+
+Owner 11-24: "why agent map not the same what in main-desk check everything what is in admin work right and synced right".
+Measured before: studio-laptop map 58 nodes / 6 spaces, main-desk 85 nodes / 36 spaces.
+Change: report carries a spaces panel (own server, di command's address); hub lends other machines' spaces + tiers;
+map = one node per space name (sorted, max 80), equal agent share per machine (sorted by name, max 40).
+Tests: monitorHub, monitorStore, monitorReport, monitorAccount, preferences (412 passed).
+
+## 2026-11-17 — Monitor "Parts", steps 1–2: the parts list and a per-part version stamp (no UI yet)
+
+- Why: owner wants everything on one eye in the Monitor (light desk, show desk, 3D space, a version of each, known bugs). Advice from Opus and Fable (independent, read-only) agreed: one "Parts" tab, version = last commit touching the part's dirs, stamped at pack time because the installed server is not a git checkout; known-fixes shown as "fixes recorded", never "bugs".
+- Step 1: `serverXR/src/parts.json` (8 parts: id, name, dirs, probe or null). `serverXR/src/parts.test.js`: unique ids, every dir exists, probe shape, and a guard that the light desk is probed only through `/light/api/clock` (any other light route builds the desk: 40 Hz loop + Art-Net bind, `serverXR/src/routes/lightingRoutes.js`); with the probe changed to `/light/state` the guard failed (1 failed).
+- Step 2: `scripts/partStamps.mjs` (git log -1 per part, null when git is absent or the output is odd), written into `release.json` as `parts[]` by `scripts/pack-runtime.mjs`; `serverXR/src/releaseInfo.js` now keeps `version`, `schemaVersion`, `packedAt`, `parts` (max 32, strings only; before, it dropped all four). Tests: `scripts/partStamps.test.js`, `serverXR/src/releaseInfo.test.js`.
+- Measured on the repo: light 528e3b6b2 (11-12), show/laser c91431f68 (11-01), studio 64ed0876a (11-12), raw/perform c9c908e63 (11-11), ndi bab5ef5f8 (09-24), osc 4f173c44f (10-28).
+- Tests: 6 files, 56 tests pass (parts, partStamps, releaseInfo, monitorHub, monitorStore, dataRootGuard). eslint: 0 errors.
+- Not done: steps 3–5 (the hub collects health; fix and issue counts; the Parts tab). Rig left out of the list (its probe was not verified). Not packed end to end: `pack-runtime.mjs` was not run, only its stamp function on the real repo.
+
+### Step 3 (same branch)
+- `monitorStore.js`: Connected panel gains a Light desk row, read only through `/light/api/clock` (guarded by `parts.test.js`).
+- `monitorHub.js`: snapshot gains `parts` = { rows[{id,name,state,detail,commit,date}], version, packedAt }; state is joined from the Connected rows already read (no extra probe per viewer), worst state wins, no probe = `unprobed` ("no live probe"), unread = `off`; never shown healthy by default.
+- Tests: 2 new in `monitorHub.test.js`; monitorHub + monitorStore + parts = 40 passed; eslint 0 errors.
+- Not done: steps 4 (fix and issue counts) and 5 (Parts tab); no UI shows `parts` yet.
+
+### Step 5 (same branch; step 4 skipped by the owner's word "jump to step 5")
+- `src/components/preferences/MonitorParts.jsx` + fourth tab "Parts" (key 4) in `MonitorSection.jsx`: one row per part (name, state · detail, short commit · changed date · packed date). No stamp = "version unknown (not stamped)"; no probe = "no live probe"; neither is drawn green.
+- Tests: `MonitorParts.test.jsx` (4) + `MonitorSection.test.jsx`: 2 files, 47 passed; eslint 0 errors.
+- Looked at on the agent screen against a scratch server of this tree (`parts.diiii.localhost`): 8 rows at 1440 px and at 390 px, screenshots opened. Box-escape check on Monitor and Parts at 1440/700/390: PASS, 0 escapes.
+- Not done: fix and issue counts (step 4); version shows "not stamped" until an install is packed with this branch; not installed; the box-escape script lives on another branch (copied temporarily, removed).
+
+### Review round 1 on #1303 (9 findings; 8 fixed, 1 disproved)
+- Fixed: unread part = `unknown` not `off`; parts.json `rows` ids replace prefix matching; pack never aborts on stamping (warns, stamps empty); shallow clone stamps null; `schemaVersion` integer-only; "packed date unknown" always shown; light row says "desk started (not a check that lights work)"; tests for each.
+- Disproved: the key handler already returns for typing fields (`MonitorSection.jsx:273`).
+- Open: `probe` is documentation only (the real probes live in monitorStore); the "/" filter does not cover the Parts tab.
+
+### Review round 2 on #1303 (9 findings; 2 fixed, 7 left)
+- Fixed: shallow check asked once per pack (not once per part); `normalizeParts` accepts only a hex commit and a YYYY-MM-DD date (a hand-edited release.json cannot push other text through the API). Tests added.
+- Left, with reason: part state rollup hides one of two laser rows (the detail line joins both; by design); light row green means "desk started" (caveat in detail); one more row in Connected (1/7 becomes x/8); git failure for a single part is not warned; pack closure style; stale stamp after a dirs rename; "changed" date can read as the running code (the "packed" date sits beside it).
+
+## 2026-11-17 — Monitor lists the open pull requests, read-only (N4645)
+
+Owner ask (N4644/N4645, 2026-11-17): see the open pull requests inside the admin Monitor, so merging needs fewer windows. Version 1 is read-only; merging stays his Enter in the merge window with proof.
+
+- serverXR: `monitorPrs.js` (one GitHub call through the App's installation token, cached 60 s, never throws: no-app / no-permission / github-error are answers) and `GET /api/monitor/prs` behind the same gate as the Monitor (prod 404, dev owner-only, local admin). Added to the gate matrix in `monitorRoutes.test.js`.
+- Page: `MonitorPrs.jsx` in Monitor › Work, own refresh every minute, each row a link.
+- Not done: a Merge button (needs "Pull requests: write" on the App and a design for his Enter); checks/review state per PR; mirroring the main-desk merge queue + proof to dev. Whether the App has "Pull requests: read" is unchecked until the dev tier runs it.
+- Overlap found while looking: the Board tab already has a "Pull requests" panel (and an Open PRs tile) fed by the machine's `gh` on main-desk. This one is the server-side list (GitHub App) in the Work tab, titled "Waiting to merge", so it also works when main-desk is off. Merging the two into one panel is a later step.
+- Review fixes (code-review medium on #1304): a failure is kept 10 s (a success 60 s) and concurrent callers share one GitHub call; 403 and 404 each get their own wording; a PR link is kept only for a github.com address; a list cut at 50 says so; a failed refresh keeps the list and says it may be out of date; the page ignores a late answer after unmount; repo can be set with MONITOR_PRS_REPO. Not changed: the shared `getInstallationForRepo` reads only the first page of installation repositories (older helper, used by space-sync too; with more than 30 repositories the lookup could say "not installed" — unchecked, owed).
+- Second review fixes: a GitHub body that is not a list gives a plain error; a malformed MONITOR_PRS_REPO falls back to the default; a server-side "not ok" after a good list keeps the list and says it may be out of date; the 50 cutoff is exact (fetch 51, show 50). Owed, not done: look the App up directly (`/repos/{owner}/{repo}/installation`) instead of the shared first-page helper; 401 and network errors have no wording of their own.
+
+## 2026-11-16 — the monitor reaches the dev tier: reports, tiers, spaces, asks, map, live stream
+
+- Gate by tier (release manifest `deployEnv`, `staging` = dev): dev tier lets an admin session in without loopback, prod is 404 always, local keeps loopback + admin. A visitor on dev gets 403.
+- `POST /api/monitor/report`: a machine sends its panels (admin session, or a `di login` terminal login whose ACCOUNT is admin; index.js now carries `cliDbRole` on the terminal-login state, the cap below admin is unchanged for every other route). In memory per host, stale after 120 s, dropped after 1 h, 256 KB cap, 40 hosts.
+- `GET /api/monitor` adds `reports`, `tiers` (health probe of dev/prod: commit, behindDev by `git rev-list --count`), `spaces`, `asks`, `map` (serverXR/src/monitorHub.js). `GET /api/monitor/stream` is SSE: `snapshot` on change, at most every 2 s, heartbeat 15 s as a NAMED event `event: heartbeat` with `{at}` (the client's "last heard from the server"). Open streams are ended on SIGTERM (`closeAll()` in installShutdown's `before`). A refused request calls `next('route')`, so the app's own unknown-route 404 answers (same status and body). Contract addition: each `tiers.rows[]` has `source: 'probe'|'self'|'report'`; a `report` row (machine that only reports) has `status: null`, `ms: null` and `state: 'ok'|'warn'` from report freshness (never an invented probe); its map edge is `reports`, not `runs`. A session minted from an API token (`session.via === 'token'`) is never the owner.
+- `POST /api/monitor/ask` (admin session only) stores the ask in table `monitor_asks`. It is NOT handed to agent mail: agentMailStore refuses a message to yourself and addresses people, not the owner's own chats. Open page asks are the inbox for the owner's agents (the `asks` list).
+- CLI: `di monitor report [--once] [--every N]`, `di monitor install-timer [--remove]` (user systemd timer, 30 s; scripts/di/monitorReport.mjs). A machine whose `ledger-open` has its own ledger sends its open rows as `asks` (source ledger).
+- Not done: the page (Part 2), running the timer on main-desk/studio-laptop, a live run against the dev tier (needs this branch deployed there).
+
+## 2026-11-16 — owner-only gate and the security findings (backend)
+
+- Tier: only a missing/empty `deployEnv` is local; `dev`/`staging` dev; everything else (`standby`, `production`, unknown) prod = 404 for all, including a terminal login (was 403).
+- Dev gate: the four routes pass only for an account id in `MONITOR_OWNER_USER_IDS` (config.monitorOwnerUserIds) signed in as itself (session; terminal login for the report route only; di.bo act tokens, API tokens, sync keys, other admins, visitors: 404, same body as an unknown route). Empty list = nobody. Local loopback gate unchanged. Env path: docker-compose.dev.yml `MONITOR_OWNER_USER_IDS: ${DEV_MONITOR_OWNER_USER_IDS:-}`; on the Mac the value goes into the dev tier's `source.env` (di-atlas `tools/standby-deploy.sh env-set dev <file>`), and server.env is derived at the next `upgrade`.
+- Reports: bound to the sender's subject (409 while the host is fresh, 12 hosts per subject), ledger asks only through the gate, panel `url` http(s) only, panel strings capped at 400.
+- Stream: one shared poller (snapshot built once per tick), 4 streams per subject (429), 15 min or session expiry, a client with 1 MB queued is dropped; spaces cached 10 s; asks 30/hour per subject.
+- Builder bugs: `serves` edge from the tier that took the report, short host name on both sides, labels never "undefined", a 3xx tier answer is not up, ExecStart paths quoted for systemd.
+- Not tested: a live run on the dev tier (needs the branch deployed and the id written on the Mac); the 1 MB slow-client drop has no unit test.
+
+## 2026-11-21 — Monitor: shared picture from dev + personal local part (ledger N6063)
+- Owner's ask: every machine's Monitor shows ONE shared picture from the dev server (same everywhere) and, apart, this machine's own part; the local server reads the shared part with the stored login, so no GitHub login is needed per machine.
+- Extends what exists (monitorHub reports, `monitorAccount.js` /mine feed): no new report path. Dev: `GET /api/monitor/shared` (`hub.getShared`), built from the owners' machine reports: machines with the version each reports, tiers, the freshest good pull request list, spaces, asks, shows and tasks lines tagged by machine. No chats or credits (personal). Owner's terminal login only; anyone else, a browser session, cross-site, prod and the local tier get the 404 every other route here gives.
+- Local: `createAccountFeed().shared()` reads it with the stored login (4 s timeout, 15 s cache, token only to dev, never returned), rebuilds the answer from an allowlist (512 KB cap), keeps the last good picture with its time when dev does not answer. States: ok, signed-out, expired, offline, refused. The snapshot carries `shared`; when this machine's own pull request list failed, the shared list is lent to the PRs panel (`from` names the machine).
+- Page: new Shared tab (key 7); Board, Map and Work say "This machine: <host>". Dev not answering: last good picture, dimmed, with its age; none yet: says so.
+- Needs after merge (not done here): dev must be deployed with this change; at least one owner machine with a `gh` login must report a pull request list to dev (`di monitor report`), else the shared PR list says none.
+
+## 2026-11-23 — the Monitor's Network and Services boxes are the same on every machine
+
+- The owner compared the Monitor on studio-laptop and main-desk: "it still not the same", then "make that be synced". Network (6 vs 2 probes) and Services (32 vs 22) were each machine's own.
+- `machineRowsFor` in monitorHub.js: own rows first, then each other fresh machine report's rows (reports the hub already holds, nothing probed), each tagged `machine`, id `<machine>/<probe id|unit>`; stale, failed or keyless lists are skipped; at most 80 rows per other machine; running/failed recounted.
+- Page: rows keyed by id, "· <machine>" on each row, box subtitle names the machines (`machinesSubtitle`). Wiki Monitor article updated.
+- Checked on a test copy with real reports: network 12 rows from 4 machines, services 58 from 3, ids unique; headless pictures at 2560, 1280 and 412 wide, 0 cut labels, no sideways scroll.
+
+## 2026-11-19 — `di monitor install-timer` on macOS (launch agent)
+
+- Why: the report timer was systemd only; the Mac (studio-server) could never report, so the map showed it as a bare tailnet dot.
+- What: `installLaunchAgent` writes `~/Library/LaunchAgents/xyz.diiii.monitor-report.plist` (every 30 s + at login) and loads it with launchctl; `--remove` undoes it. `runMonitor` picks it on darwin.
+- Tested: `npx vitest run scripts/di/monitorReport.test.js` on work-laptop, 17 passed (4 new); eslint on both files clean.
+- Not tested: a real launchctl run on the Mac (test-pi cannot run macOS; needs mac-safe-change).
+- Found while checking: dev answers 404 to `monitor report` until the owner's account id is in `DEV_MONITOR_OWNER_USER_IDS` on the Mac's dev env; test-pi's public di 0.4.3 has no `monitor` command.
+- Also: the timer service now carries the installer's PATH (the user manager's PATH had no `.local/bin`, so `ledger-open` was not found and the timer sent "0 asks" where a hand run sent 58). Tested: `npx vitest run scripts/di/monitorReport.test.js` 20 passed on work-laptop; eslint clean.
+
+## 2026-11-20 — Monitor "Versions" tab: latest and past versions of every part
+
+- Why (owner, 2026-11-20): "i want in monitoring version controll, i mean all past versions, and the last that i can track what is working how and what we have from the our softs and thhigs there". Built on the Parts tab (#1303, cb3cf09ba).
+- What: a `Versions` tab inside the Monitor (diiii.localhost/admin, key 5; Tasks is now key 6), no new address. Top: each machine/tier's commit against dev (the existing `tierState`). Below: one card per part with the plain state (working / not working / not running / unknown), the running version, the version last seen working, and past versions newest first (date, hash, title, PR number linking to GitHub).
+- Past versions: `scripts/partStamps.mjs` `historyFor` reads `git log -10` per part's dirs at PACK time (the installed server is not a git checkout) and `pack-runtime.mjs` writes it into `release.json` `parts[].history`; `serverXR/src/releaseInfo.js` keeps at most 12 sanitised rows per part. The PR number is parsed only from a trailing `(#N)` in the subject (squash-merge form); otherwise null.
+- Works / not working: from the part's own probe already read by the Connected panel (`monitorHub.js` `partsBlock`): live/ok = working, off = not working, idle = answered but not started, no probe or not read = unknown. Never a guess.
+- Last seen working (the "proven" mark): `createProvenStore` in `monitorHub.js` remembers the commit a part ran when its probe showed it working, in `<dataDir>/monitor-proven.json` (rewritten at most once an hour per commit; memory only when no file). After a bad update the card still names the last version seen working: the rollback target is one look. A part with no probe is never marked.
+- Gap fixed (ledger N5845.16, main-desk "commit unknown"): the packer writes `release.json` at the install root, but the server read `serverXR/release.json`; `resolveReleaseFilePath` now falls back to `<root>/../release.json`. Before: the installed main-desk server's `/serverXR/api/health` returned `release` all null (curl this turn). Test: `serverXR/src/releaseInfo.test.js`.
+- Parts list: added app (editor shell), server (routes, catalogue), map (Mapping desk), rig, no live probe each. di.bo and MOXIR are not in this repository (own repo / a space), so they are not listed; to be added when their source dirs or a probe route are named.
+- Limits: history is as of the PACK of that install, not live git; a part whose probe is null shows "unknown" for works. Shallow clone at pack time gives empty history (shown as "No past versions recorded").
+- Tests and pictures: see the PR body.
+
+## 2026-10-05 — desk-plan.mjs: MOXIR Known · full onto the moxir desk, planned offline, exact or fail (audit B1/B2)
+
+- New `scripts/rigbuild/desk-plan.mjs` (RIG_BUILD §19.6): plans ONE chosen version onto its space's desk on a
+  COPY of the show, with the desk's own code offline; every other version's rig fixtures off (all universes),
+  the chosen project at exactly the document's addresses or exit 1, looks on, the document's cue list loaded
+  with loop OFF and not started, OUTPUT never touched. `--gate` runs patch-sheet.mjs against the planned show;
+  `--apply` (desk stopped) backs up to `~/di-backups/` and swaps the file; `--undo` restores.
+- Dry run on a copy of main-desk's moxir desk (sha256 1adeeb05…): 241 off (U1 62, U2 49, U3 36, U4 54, U5 40),
+  68 on (U1 57 / 512 ch, U2 11 / 176 ch); 25 looks; 10 cues, 114 s, loop off; gate PASS; negative control exit 1.
+  Output in `~/Downloads/moxir-desk-plan-2026-10-05/`. The live desk was NOT changed: applying is the owner's.
+- Fixed: `planPatch` counted off-DMX lamps as "in no block" (Known · full has 16), so no sheet could pass.
+- `moxir-2026-10-17-known-full.patch.json` = the patch AS DOCUMENTED (0 ops), not the data-run plan (audit W1, owed).
+- Open: at rest the planned desk is NOT dark (desk fixtures rest at dimmer 255: 227 non-zero ch on U1, 44 on U2) —
+  OUTPUT on before the first GO lights every lamp; the owner's call. The crew sheet says "maker's" for the
+  TESTED (Sevan) channel lists (audit B5). Not seen in a browser.
+- INCIDENT 02:01:20: testing apply's "is the desk stopped?" probe, `GET https://local.thedi.studio/light/api/show`
+  BUILT the lazy installed desk, which resumed the Minimal's saved running loop (OUTPUT stayed off: no DMX).
+  Probe fixed to `/light/api/clock` (never builds the desk); known-fixes row. The desk was left as it is; `di down` stops it.
+- Apply flow corrected: `di down` FIRST, plan from the stopped show (document from dev), apply, `di up` — a running
+  desk saves at every cue, so a plan made while it runs is stale (apply's sha check refuses it).
+
+## 2026-10-14 — refreshed onto dev
+
+- Merged `origin/dev` (84fc193c). Conflicts: `known-fixes.md` (both kept) and `RIG_BUILD.md` (both §19.5 headings: dev's "MOXIR v2" keeps §19.5, this PR's section is now §19.6, and its references in `desk-plan.mjs`, `desk-plan.test.js`, `scripts/rigbuild/README.md` and this note were renumbered).
+- Dropped the part that failed tests: this PR's `planPatch` change in `src/rigbuild/patchPlan.js` (+ its test "lamps off DMX"). It skipped every `fixture.dmx === false` lamp; dev's MOXIR v2 `planPatch` already leaves them alone unless a block names them, and the blanket skip broke 7 of dev's tests (`moxirV2Patch.test.js`, `patchPlan.test.js`). `desk-plan.mjs` and its test are untouched by the drop.
+- Tests (`src/rigbuild`, `scripts/rigbuild`): before 1243/1243 (89 files). After the merge with the change kept: 1602 passed / 7 failed. After dropping it (and its test): 1608/1608 (121 files; the larger count is dev's added tests).
+- UNVERIFIED: the dry-run numbers in the PR body (57 on U1 etc.) were measured on Known · full v2 of 10-05; dev has since redesigned the MOXIR patch (two universes, `moxir-v2-patch-2026-10-09.json`), so they were not re-measured and `moxir-2026-10-17-known-full.patch.json` ("the patch as documented") was not re-checked against the current document. `desk-plan.test.js` passes, which does not prove that.
+
+## 2026-10-28 — the name broker: a Cloudflare Worker that gives each install its network name
+
+- Owner: ledger N1365/N1386 ("go next the network-name sync"); PR 1 of `docs/ai/team-sync-by-network-name.md` §14. Zone `l.diiii.xyz`, label `<who>-<4 chars>`, broker A records (lead's §15 decisions).
+- Built `services/name-broker/` (worker.js, cloudflare.js, sign.js, wrangler.toml, README): claim checked once against the dev tier's `/api/auth/cli/whoami`, Ed25519-signed TXT and address writes, private addresses only, limits 3/account, 4 orders/week, 60 addresses/hour, 20 bad signatures/hour, admin revoke.
+- Tests: `npx vitest run services/name-broker` 40/40 against a fake Cloudflare API and KV; `services/**` added to vitest's include. Not deployed, no real Cloudflare call.
+- Open: the dev tier has no handle field, so `<who>` is the `labelHint` or the first word of the display name; KV limits are approximate under a burst; deploy is the owner's `wrangler deploy` (README).
+
+## 2026-11-16 — navigation audit: does every place have a way back (before numbers)
+
+- Added `scripts/ui/nav-audit.mjs` (Playwright) and its pure parts `scripts/ui/nav-audit-lib.mjs` with `scripts/ui/nav-audit.test.mjs`. It crawls the app's routes on a scratch stack, clicks each control that goes somewhere, and records Back (URL and view equal the before-state, or the app was left), a visible Back/Close, and Escape for overlays.
+- Safety: every request to another host is aborted; controls named delete, send, publish, laser, DMX and the like are never clicked; the base must be a local stack.
+- Measures only: no UI file changed. The fixes (one history helper, visible Back/Close) are the next branch, per `SPEC-navigation.md`.
+- Run: `di-dev up <name> --api scratch`, then `node scripts/ui/nav-audit.mjs http://<name>.diiii.localhost <outdir> --routes a,b --viewport 1440x1000`.
+
+## 2026-11-12 — nav reach, batch 1: doors on the space page and hub cards, shelves, a named picker
+
+The reach audit of 2026-11-12 found 66 places where a person could not get from a project to the tool they wanted, or where
+two surfaces gave different ways to the same place. This batch is the additive part: it only adds. No address changes, no top
+bar order change, and a visitor (not a member) gets exactly the page `origin/dev` renders, with no extra request.
+
+Three root causes, three fixes:
+
+- The deck took 3 to 5 clicks. A member's space page and the hub cards now carry a strip of doors under each project:
+  Perform, Studio, Nodes, and Projection and Light when the project holds them (`src/project/doors.js`). Studio's own deck
+  door no longer forces a layout (`buildStudioDeckPath` in `src/studio/utils/studioRouting.js`: only `from=studio`; a show
+  default or the last used layout wins, and a fresh device still gets the VJ layout through `src/perform/presets.js`).
+- Nodes at space level opened an unnamed list. The hub (`src/studio/components/StudioHub.jsx`, also the Nodes copy of the
+  list) now says "Pick a project. A card opens it in Studio." or "...in Nodes.", and marks the card of the space's way in.
+- The space page was a visitor page with no doors or shelves. For a member (`canEdit`) `src/pages/SpaceContentsPage.jsx`
+  adds the strips and, when the space has shelves, groups the rows under shelf headings (`src/project/shelves.js`). A second
+  effect loads the member data after the contents; the main load effect is as on `origin/dev`, except that its answer
+  names the space it is for.
+
+### Rules (do not break them in a later batch)
+
+1. Doors come from ONE function, `projectDoors`; a list row is read by ONE function, `doorsForListRow`; counts become open
+   layers by ONE rule, `openLayersFromCounts` in `src/project/layers.js`. Addresses and words come from the top bar's
+   `surfaceDestinations` in `src/components/SurfaceBar.jsx`, never retyped.
+2. A door never names a layout: no `preset=` in a door's address.
+3. A page-type (code) project gets no doors, on the space page and on a hub card.
+4. A visitor's page is unchanged: no strips, no headings, no extra request. That holds while the session is still on its
+   way and after a failed answer too: the member page waits for the session (`useAuthSession` says `requireAuth: false`
+   until it answers, and `canEdit` reads that as "everyone").
+5. No address change, no bar order change, no data change. Undo is a revert of the merge commit.
+6. Rows of the project list carry counts (`layers`) and no `mode`; only the contents rows carry `mode`. Read a row only
+   through `doorsForListRow`.
+
+### What waits for a later batch
+
+- The top bar adopting the same function, so its doors and the strips can never differ.
+- Dimming a door with a reason instead of hiding it.
+- A bar on the hub.
+- A project switcher.
+
+### Not verified when this note was written
+
+Nothing was run on the laptop that wrote it (tests, lint and the style suites run on GitHub and a Colab box), and no
+picture was taken. Whether five doors wrap cleanly at 390 px is computed, not seen: `npm run verify:surfaces` owes
+screenshots at 1440 px and 390 px, member and visitor.
+
+### Review round (2026-11-12, after the first push)
+
+Three readers went over the batch (what it can break, the spec with brand and words, the operator's hand): 19 findings, 3 of them major.
+Fixed in the same pull request:
+
+- The member's two requests are settled separately. A failed shelves request no longer throws away the counts, so a lamp project keeps
+  its Light door; the page says what did not load in one quiet line, and nothing when "All tools" offers the doors anyway. An answer
+  nobody can read still settles the page (flat, the three sure doors, the line): it used to be able to leave a list with no doors and no word.
+- An embed stays the flat list it was, and a space that only hands the visitor on to its door asks for nothing more.
+- The hosted Light door goes through the app, as the top bar's own link does (`navigateInApp`); a click for a new tab stays with the browser.
+- "Pick a project" shows only when there is a card to pick. An empty shelf on the space page says "Nothing on show on this shelf."
+  (the page lists what is on show; the Studio list keeps "Nothing on this shelf yet.").
+- Guards added: door height under a finger (`hubTouch.test.js`), the words of the member page (`copyVocabulary.test.js` reads the page,
+  `doors.js` and `shelves.js`), addresses pinned as literals, Studio's own deck door (`studioRouting.test.js` reads the editor), and
+  `test:raw` now runs the space page test (the scope guard named it on the first run on GitHub).
+
+Left for the next batch, each a decision and not a slip: Nodes is offered on a card even where the bar still holds it back (the bar's
+rule belongs to the top bar work); the way back differs per door (Perform's Desk and Nodes' Back do not return to the space page);
+the strips and shelf headings arrive a moment after the rows; a row without doors gives no reason.
+
+Second run on GitHub: 6 tests of `src/components/surfaceBar.embed.test.jsx` timed out on the space page lane. Its stand-in server has no
+`listCollections`, and the review round had moved the reader's name outside the promise, so reading the name threw inside the effect
+and unmounted the page ("[vitest] No "listCollections" export is defined on the ... mock"). Each read now starts inside its own
+promise, the name included. That test file is the guard: it fails again if the read moves out.
+
+Picture-and-click check on GitHub (`.github/workflows/reach-check.yml`, `scripts/reach-check.mjs`, seed `scripts/seed-reach-check.mjs`): a seeded
+space `navtest` (alpha on shelf Show, beta on Archive, `home` the way in) is walked as a member and as a visitor, on a desktop and an iPhone 15 Pro
+viewport: the door strip and the shelf order, one click from a Perform door to `/navtest/perform/scene-alpha`, the tool line and the missing own-tool
+door on the Studio and Nodes lists, and no strips or shelves for a visitor. One screenshot per step goes to artifact `reach-pictures` with `report.json`.
+It is report-only (`continue-on-error`) until after the show on 2026-11-14; remove that line then. By hand, against a stack running with REQUIRE_AUTH=true:
+`node scripts/seed-reach-check.mjs --token <tok>` then `npm run check:reach -- --base <url> --token <tok>`.
+
+### Second review (2026-11-12, one reader, after the reach check)
+
+One finding, fixed in the same pull request. On a server with REQUIRE_AUTH, `useAuthSession` starts (and stays after a failed
+answer) at `requireAuth: false`, and `canEdit` reads that as "nobody needs to sign in". If the space's contents answered before
+the session, a visitor counted as a member for that moment: `listCollections` and `listProjects` went out (refused, swallowed)
+and the strips and the note could flash. The member page now waits for the session's answer (`!session.loading && !session.error`).
+The reach check cannot catch this (its visitor step waits 3 s, long after the session); the guards are three tests in
+`src/pages/SpaceContentsPage.test.jsx`. A note of the same reader, also fixed: the page is not remounted when the address moves
+to another space, so for one render the state still held the last space's answer and `listProjects` (which creates a missing
+space) could go out for a space that had not answered. The contents' answer now names its space (`state.spaceId === spaceId`).
+
+## 2026-11-12 — reach batch 2: Nodes on the bar at space level opens your last project
+
+Owner N3986 (2026-11-12 05:54), a yes to "'Nodes' on the bar at space level opens your last project straight away"; ledger
+N3851.19; origin N3851, "for reaching this UI i need to do many steps". Branch `feat/nodes-last-project-2026-11-12` from dev
+`fadc30a90` (batch 1, PR 1278, merged). No top bar item or order change (that waits until after Saturday, N3986).
+
+### What it does
+
+On a surface that has a space and no project (today: the space's own page), the bar's Nodes opens the project the person last
+stood in inside THIS space (`buildRawProjectPath(last, space)`). Otherwise the list, as before.
+
+### Decisions
+
+2. **Per device, not per tab.** The last project of each space is kept in localStorage (`dii.lastProjectBySpace`, ids only, one
+   per space, the newest kept, at most 50 spaces), with the tab's sessionStorage as the fallback when localStorage is
+   blocked. Why: the owner works in many tabs on one laptop and a new tab should open the project too (the lead's advice);
+   nothing private is stored (ids, no titles), and a blocked storage only returns the old behaviour. Keyed by space so one
+   space's project is never opened under another. Tools and Wiki keep reading the tab's `readLastProject` and their
+   behaviour is unchanged: they put the last project into the bar, which already made Nodes open it.
+3. **A deleted or renamed project falls back to the list.** `SpaceContentsPage` passes `knownProjects` (the ids of the
+   space's own list) once the space has answered; a remembered id not among them gives the list. A renamed TITLE changes
+   nothing (the id is the key); a changed ID is a missing project. Before the page has answered, the jump is optimistic.
+   What Nodes' editor shows for a missing project, read from code: the overlay `loadError` (the server's message, or "Failed
+   to load project.") on an empty canvas, and the bar with the ⋯ menu's "Projects" button as the way out. Not pictured.
+4. **On the Nodes list itself the bar's Nodes does not jump.** Decision: when `here` is `raw` the bar keeps the list.
+   Why: it is the Nodes surface's own picker; a jump from the picker to a project the person may have just chosen not to
+   open would trap them. Today the list (StudioHub, `/<space>/raw/projects`) draws no top bar at all, so this guards a
+   future bar on the hub (batch 1 listed one as later work) and the bare Nodes canvas with a space.
+5. **The list stays reachable without the bar's Nodes.** Paths, checked in code: (a) the Nodes editor's "Projects" button
+   in its ⋯ menu (`RawEditor.jsx`, `buildRawProjectsPath`); (b) the Studio list's "Nodes" button (`StudioHub.jsx`, `tool.other`);
+   (c) the address `/<space>/raw/projects`. The space page lists projects itself, each with its doors.
+6. Out of scope and untouched: Studio's bar link, any new top bar item or order.
+7. **REG-3 stays OPEN, for the owner to pick after Saturday.** "Nodes is offered on cards while the bar holds Nodes back."
+   This batch does not change when the bar shows Nodes. What the jump does meanwhile: Nodes is held back by the layers rule
+   only INSIDE a project (`surfaceDestinations` filters on `inProject`); at space level the bar always shows Nodes, so the
+   jump takes the person to a project's Nodes editor even when that project has not reached the connections layer, where
+   the bar then shows Nodes because "the surface you stand on is never taken off the bar". So cards and the jump already
+   agree with each other; the disagreement is only inside a project. Two ways to make cards and bar agree:
+   (A) the bar always shows Nodes inside a project (as cards do) — simplest, bigger bar for new projects;
+   (B) cards and doors hide Nodes until the connections layer (`layerReached('raw', layers)`) — keeps the bar as designed,
+   but removes a way in for a new project.
+
+### Rules
+
+1. The bar's space-level Nodes is decided in ONE place, `nodesAtSpaceLevel` in `SurfaceBar.jsx`; the memory is read only
+   through `readLastProjectOf` in `lastProject.js`.
+2. A remembered project is never opened for another space.
+3. The jump never fires on the Nodes surface.
+
+### Tests
+
+`SurfaceBar.test.jsx` (this space, another space, nothing remembered, project gone, on the list, inside a project, Tools and
+Wiki), `lastProject.test.js` (device memory, newest wins, blocked storage, 50-space cap, damaged value),
+`SpaceContentsPage.test.jsx` (the page passes its ids). The reach check gains steps f (a member opens alpha in Nodes; in a
+new tab the space page's Nodes opens alpha's Nodes) and g (a remembered project that is gone: the list).
+
+# feat/open-to-in-parts — `di open FILE --to URL` in parts
+
+## What
+
+`di open FILE --to URL` now carries a space file of any size (up to the target's `MAX_BUNDLE_MB`, default 4096) by sending it in parts of 64 MB (`BUNDLE_PART_MB`). Files up to 90 MB still use the one multipart POST; an older server that answers 404 on the new start route is handled (see below).
+
+## Why
+
+`venue-b.diiii` is 843 MB. dev.diiii.xyz sits behind Cloudflare, which refuses any single request body over 100 MB (see `feat-place-add-sources-2026-10-04.md`, "Cloudflare 413 above 100 MB"; the server's own cap is `MAX_UPLOAD_MB`, default 100). The CLI answered "venue-b.diiii is bigger than dev.diiii.xyz takes over the wire". Each part here is its own request, well under the limit.
+
+## How
+
+Server (`serverXR/src/routes/bundleParts.js`, registered from `routes/spaceRoutes.js`):
+- `POST /api/spaces/bundle/uploads` start `{size, sha256, name, as?, label?}` -> `{uploadId, partBytes, parts}`
+- `PUT .../uploads/:id/parts/:n` raw bytes; exact part size (last = remainder); optional `x-part-sha256`
+- `POST .../uploads/:id/finish` answers **202 at once**; a background job joins the parts (deleting each part once copied: peak disk about 1x the file), checks total size + sha256, then calls `importBundleFile` — the SAME function the single `POST /api/spaces/bundle` now calls (extracted, not copied), so `space_exists` (409), `as`, the similar-name guard and the tool's refusals are unchanged and reach the CLI with their code. A second finish while one runs: 409 `already_finishing`. Missing parts: 409 `parts_missing` at once.
+- Why 202: Cloudflare waits 125 s for an origin's answer by default, then answers 524; only Enterprise can raise it. Source: https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-524/ (read 2026-11-12; the page says 125 s "Proxy Read Timeout", not 100 s). Joining + importing 843 MB can exceed that.
+- `GET .../uploads/:id` (owner only) -> `receiving | joining | importing | done {spaceId, space} | failed {httpStatus, error, code, ...}`; a job left over from a server restart reads as `failed`/`interrupted`. The CLI polls every 3 s (`DI_OPEN_TO_POLL_MS`), total 30 min (`DI_OPEN_TO_FINISH_TIMEOUT_MS`), tolerates 5 dropped polls in a row, then DELETEs the upload.
+- `DELETE .../uploads/:id` cancel (409 while the job runs)
+- Disk: start answers 507 `insufficient_storage` when free space on the uploads disk (`fs.statfs`) is below 2 x size + 1 GB.
+- Owner: `who()` is `<auth type>:<subject>`, no fallback; a login with no subject gets 403 at start. Checked in `index.js`: session subject = user id (optional in a legacy cookie session, hence the refusal), token identities always get one (config falls back to the role name, so two holders of the same configured token share it by design), sync key = `sync-key:<keyId>`, local owner `local-owner`, auth off `auth-disabled`.
+- Dev server env (read, not guessed): `.github/workflows/deploy-vps-dev.yml` checks out only the compose files and leaves the host's `.env` alone; `docker-compose.yml` passes `MAX_BUNDLE_MB` / `BUNDLE_PART_MB` with defaults 4096 / 64, so dev needs no env change. `scripts/write-server-env.mjs` writes the cPanel env only (used by `scripts/cpanel-apply-prebuilt-release.sh`); the two vars are added there as optional values.
+- Auth: the same `mayOpenAFile` check as the single route (extracted from it), on every step; an upload is bound to the account that started it. Who may create a space is not widened.
+- Parts live in `<uploadsDir>/bundle-parts/<id>/` on disk, never in memory. Part and joined files are removed when the job ends (success or refusal); only `meta.json` + `status.json` stay until the CLI's DELETE, cancel, or 24 h (sweep on every start + hourly). A finish with parts missing answers 409 `parts_missing` and keeps the upload so the sender can add them. At most 8 uploads in flight (429).
+- Env: `MAX_BUNDLE_MB` (4096), `BUNDLE_PART_MB` (64, capped at `MAX_UPLOAD_MB`) in `.env.example` and `docker-compose.yml`. Not added to `scripts/write-server-env.mjs` / cPanel scripts: defaults apply there.
+- The `/api/spaces/:spaceId` scope gate treats `bundle/uploads…` like `POST /api/spaces/bundle` (`isOpenAFile` in `index.js`).
+- Catalogue: four entries (`agent: false`).
+
+CLI (`scripts/di/cli.mjs`, words in `ui.mjs`): above `DI_OPEN_TO_SINGLE_MAX_BYTES` (default 90 MB) hash the file, start, PUT each part (3 tries, `DI_OPEN_TO_RETRIES`; refusals that cannot change — 401/403/404/413 — are not retried), cancel the upload if a part never goes through, finish. Dim progress line per part. 404 on start: if the file fits the old 100 MB limit the single POST is used; otherwise "this di.iiii is older and takes only files up to 100 MB".
+
+## Tested (run in this worktree)
+
+- `npx vitest run serverXR/src/bundlePartsContracts.test.js` -> 7 passed (real server child, parts of 104 bytes): happy path with `as`, space_exists 409 via parts, wrong sha256 refused + parts removed + nothing opened, missing part refused then completed, wrong-size part, over `MAX_BUNDLE_MB`, cancel, auth refused with `REQUIRE_AUTH=true`.
+- `npx vitest run scripts/di/openToParts.test.js scripts/di/openTo.test.js serverXR/src/routes/bundleParts.test.js` -> 25 passed (CLI picks parts above threshold, retries, cancels, falls back on 404, says "older" above 100 MB; expiry sweep).
+- `npx vitest run scripts/di serverXR/src/bundleContracts.test.js serverXR/src/bundlePartsContracts.test.js serverXR/src/routes/bundleParts.test.js serverXR/src/catalogueContracts.test.js serverXR/src/config.test.js serverXR/src/httpContracts.test.js` -> exit code 0, 56 files, 859 tests passed, no FAIL lines. New in this round: 202 + poll + already_finishing + owner-only GET (contracts), 507 with injected statfs, subject-less login refused, other owner refused, parts deleted while joining (unit), CLI polling: done, failed with code, dropped poll, total timeout.
+- `npx eslint` on the touched files: 0 errors; 4 warnings in `serverXR/src/index.js` lines not touched here.
+
+## NOT tested
+
+- A real run against dev.diiii.xyz or through Cloudflare: needs this merged and deployed. Real 64 MB parts and an 843 MB file were never written here.
+- Behaviour when the proxy's own timeout hits mid-part (each part has a 30-minute client timeout, `DI_OPEN_TO_TIMEOUT_MS`).
+- Not done: resuming an interrupted run (a failed part cancels the upload; run the command again). Parts on disk allow it later.
+
+## 2026-11-18 — code pages with deviceAccess also get Web MIDI
+
+- A code page the owner opts into `deviceAccess` now gets `midi` in its iframe `allow` list (public viewer and Studio preview), through `pageAllow()` in `src/utils/pageFramePermissions.js`; without the opt-in the list is unchanged. For a music page driving an Akai APC40.
+- Tests: PublicProjectViewer.test.jsx and StudioPresentationSurface.test.jsx assert `midi` present with deviceAccess and absent without. Not tested: real hardware.
+- `src/components/PresentationCanvas.jsx` has two sandboxed iframes with the same allow list and no deviceAccess switch; left as is.
+
+## 2026-11-10 — Perform: lego blocks, minimal
+
+Owner: "we need to all ui and like it lego and minimal not like now" (after "ui is ugly", "make our style look how place used bad"). Spec written before the build; every decision cites `~/work/di-brand/SYSTEM.md` (rule numbers are its section 1).
+
+**Measured before (live page, 1920x1080, by the lead):** 59px title bars with a kicker line; window buttons mid-bar and the word "pinned"; ~24px gaps and ~70px dead bottom margin; prose inside blocks; controls 24-44px high in mixed styles (native select, range, checkbox); a purple default link; "Constellation" overflowing its button; Master and Clock mostly empty.
+
+**Decisions**
+1. Unit grid (`GRID` in `src/perform/presets.js`): wide 12x8, narrow 4x8 ("N rows" read as 8; say so if wrong). Presets are whole units and fill the area. Stored form stays PERCENT (schema clamps), frames are derived and snapped. Bottom reserve 0 (`measureArea` in `PerformDesk.jsx`, `bounds` to `clampWindowFrame`): the reserve existed for AccountButton's "Sign in" chip and the delete FAB; Perform has no tray (a minimised block stays in place as a header). UNCHECKED: the chip may cover the bottom-right corner. Rule 3 (structure = 1px line, nothing else).
+2. Blocks touch: each block draws only its right and bottom 1px border (`border:0` first to kill raw.css's 2px top). One line between two blocks, no gutter, no double border, no shadow (rule 3, rule 4: nothing floats here, so no shadow).
+3. Snap: `DesktopWindow` takes `grid`, `bounds`, `blockKind`; only Perform passes them, so the Nodes desk keeps free placement. Arrow keys move one unit. "+ window" = `rectForAddedWindow`: first free unit area of the kind's default size, else on top as before.
+4. One anatomy: header ONE row, `--perform-head` 24px (44px under `pointer: coarse`); only the NAME (mono, uppercase, tracked, rule 5); kicker and "pinned" hidden; max/min/close at the right, shown on header hover or focus-within, always on coarse. Body padding `--di-space-2`.
+5. No sentences: empty states at most 4 words plus one action; hints in `title`; aria-labels and state kept; link in ink with underline, `:visited` the same.
+6. One control (`--perform-control`, 24/44px): button, select, text field, toggle, slider. 1px `--di-line`, `border-radius:0` (rule 2), mono uppercase (rule 5). Select `appearance:none` with a drawn arrow; checkbox drawn; range = 2px square track, 8x16 square cap. The cap is a deliberate departure from rule 2's round-thumb exception: the cap is taller than the track so it still reads as grabbable (rule 2's reason). `vjDeck.css` takes `--vj-control: var(--perform-control)`.
+7. Accent marks meaning only (rule 1): state tags are an 8px square (filled cyan = live, ink edge = black, dim = absent) plus the word; the pressed/live tile uses the `inset 2px 0 0` emphasis bar (rule 3); focus is the inset 1px ring (rule 3). Danger uses `--di-danger` (rule 7).
+8. Look grids: `.perform-tiles`, `minmax(0,1fr)` columns (2/3/4/6 by container width), ellipsis.
+9. Blocks use their space: Master is one row, a 1-unit brick (blackout, 3 state squares, deck master, light master, laser level only when the laser exists); Clock one row (BPM, 4 beat squares, TAP, RESET, Follow). `show` (wide): deck [0,0,6,7], Light looks [6,0,3,4], Laser looks [9,0,3,4], cues [6,4,6,3], master [0,7,8,1], clock [8,7,4,1]; no empty brick.
+10. NEW `lightlooks` window next to `laser`: status in 4 words, the desk's looks as tiles (press fires, live look marked), a light master. Reads only when the show clock says the desk is up (every Light route but the clock builds the desk, `serverXR/src/routes/lightingRoutes.js`), at the SPACE address `/light/space/<id>/api/...` (409 `other-show` otherwise). Desk unreachable or no show here: one calm status.
+
+**Why "Light desk is not open" for a venue-b project when the clock says `{"up":true,"bpm":140,"show":"<the show's id>"}`:** the clock route is NOT space-keyed, so it reports whichever desk is open. That desk runs the other show; venue-b's space-keyed path would answer 409 `other-show`. `lightRelation(light, spaceId)` (`src/map/lightingLink.js`) separates four cases; on screen the block says `LIGHT: OTHER SHOW` (other), `LIGHT DESK OFF` (not open), `NO LIGHT DESK` (none here). Test: `src/perform/PerformLight.test.jsx`.
+
+**Not changed:** deck model/ops, server, arming (no arm control), the Nodes desk, existing preset ids. The laser block stays optional; no production is named in the platform.
+
+**Not tested:** no browser, so nothing is claimed about how it looks; phone; AccountButton overlap; any real look fired. Tests: presets, PerformLaser, PerformLight, spine (CSS ladder, no literals).
+
+## Review round 1: deck and K2
+
+Findings fixed (verified by reading first; all were real):
+
+1. **Upload into a stale deck** (`VjDeckView.jsx` `place`/`onFile`): the clip is now placed into `latestDeck` (a ref set from the prop and from every `write`), into the slot picked when the file was chosen. Test: "a slow upload places its clip into the LATEST deck".
+2. **Coalescing** (`useDeckMidi.js`): continuous actions (opacity, blend, speed, crossfade, master, bpm, relative nudges) write at most once per `WRITE_GAP_MS` (30 ms) with a leading write when idle and a guaranteed trailing write; discrete actions flush the pending value first, then write at once; unmount flushes. The local deck (`ahead`) updates on every message.
+3. **Ahead of the document**: the `deck` prop is adopted only when it is not an echo of one of our writes (we keep the JSON of up to 64 in-flight writes). An older echo is dropped from the list and does not roll the local deck back. A foreign deck (another window, a click) is adopted, drops a not-yet-written fader value computed from the old deck (at most ~30 ms of motion), and resets pickup. Known limit: a UI click while a fader value is pending is a "foreign" change, so that pending value is dropped.
+4. **One owner per deck id**: module registry in `useDeckMidi.js`; the first mounted editable instance owns the controller, the next takes over on unmount; a read-only view never owns. MIDI access is now `midiPorts.js` (one `requestMIDIAccess`, only while `active`), because `useMidiInput/useMidiOutput` in `raw/utils` cannot be switched off. A read-only view does not call `requestMIDIAccess` (test).
+5. **Learn blocks the control**: pointerdown/mousedown/keydown in capture on `[data-midi-target]` are prevented while Learn is on (Tab and Escape pass); Enter/Space select the target. Off = untouched (test, both directions).
+6. **Soft takeover**: pure `softTakeover` + `PICKUP_WINDOW` (3/127) in `deckBinding.js`; state per control is the `pickup` Map the hook keeps (`applyMidi` ctx). Arrival = within the window or crossed; pickup restarts when the target is no longer where the control last put it. Blend uses its bin as the window.
+7. **expandDeck**: a layer with an active clip keeps its source (`top.clip` / `top.camera`) and its blend with stable ids; opacity 0, bypass, solo and the crossfader set `mix` to 0. Test pins ids and wires across opacity 1 to 0 to 1, bypass, solo and crossfade. Not checked here: that the runner skips a mix-0 blend cheaply (it does not need to; the node just stays alive).
+8. **Cameras**: `cameraFailureText`: busy only for NotReadableError / TrackStartError / AbortError; NotFoundError says "No camera on this machine"; NotAllowedError keeps the "blocked" text; the rest "Could not open the camera.". `cameraNodeId(deckId, label, device)` hashes label + device when a device hint exists; with none it is the old id. Clips saved WITH a device hint get a new id once (one camera reopen on upgrade).
+
+**To confirm on the real K2 (not guessed):** `encoder 5` (crossfade nudge) and `encoder 6` (master nudge) carry the sheet's `check` note ("confirm relative by MIDI-learn"). The default keeps the sheet's `mode: relative` for both; a test pins that both are the only `check` rows. Turn each and see whether the value steps by a small amount (relative) or jumps (absolute); if absolute, relearn it in Learn.
+
+**Not tested:** no browser, no real K2, no real camera; the pointer/mouse behaviour of a native `<select>` is checked by `defaultPrevented` in jsdom, not by seeing it stay closed.
+
+## Clean-run layout fixes (2026-11-10)
+
+Seen on the owner's real window; each is a cause fixed in CSS or layout data, nothing hidden.
+
+1. **Master bar overlap** (`perform.css` `.perform-bar`): the bar was a no-wrap row with `overflow: hidden`, so at 979 px the DECK / LIGHT / LASER sliders, their numbers and the state words were squeezed onto each other. Now `flex-wrap: wrap`, `overflow: auto` (never a cut), the state words wrap (`.perform-states`), and a slider has a floor width (`min-width: min(100%, 120px)`) so it moves to the next line instead of under its neighbour.
+2. **Laser master over Follow light** (`.perform-row`): a no-wrap row holding the slider (number "100") and the button. The row wraps now.
+3. **Narrow layouts** (`presets.js`): `vj-windows`, `wall`, `light`, `caller`, `unattended`, `guest`, `show` had windows in `wide` that were missing in `narrow` (Show had no deck). Every preset now names every window in both classes, master is 2 rows tall everywhere (it needs two lines), and no two rects overlap. Narrow stays inside the viewport (blocks scroll inside themselves); the page never scrolls sideways. Wide `show`, `light`, `caller`, `remote`, `unattended`, `vj-windows` gave master/clock one row (or a 4-column cell); they got the rows they need.
+
+Tests: `presets.test.js` (every narrow layout names every window; no two rects overlap, wide and narrow; master is at least 2 rows) and `performLayoutContract.test.js` (the wrap rules are in the stylesheet). Measured on the page (979, 1536, 640, 570 px wide): no two controls inside a block intersect, nothing is wider than its block, `scrollWidth <= innerWidth`.
+
+Not fixed: the orange "dev copy" ribbon is fixed at the bottom-right and covers the last block's corner on a dev copy only. In narrow, a block that is short for its content (Cues, Deck) scrolls inside itself.
+
+## 2026-11-10 — VJ deck: MIDI binding with a default map for the Xone:K2
+
+Branch `feat/perform-k2`, on top of `feat/vj-resolume-layout`. New files only, plus small hooks in
+`src/raw/components/vjDeck/VjDeckView.jsx` (a hook call, the MIDI control in the top row, `data-midi-target`
+attributes, one capture click handler). No CSS touched; the control uses `vj-deck-button`, `vj-deck-dim`.
+
+### What was built (`src/perform/midi/`)
+
+- `deckBinding.js` — pure. A map is a list of `{match:{kind:'cc'|'note',number,channel}, action, args, relative?}`.
+  `applyMidi(deck, message, map, ctx)` returns the next deck, or the SAME object when nothing matches or nothing changes.
+  Actions call the deck model's own functions: `opacity`, `blend`, `clipSpeed` (playing clip), `bypass`, `solo`,
+  `side` (cycle off, A, B), `clip` (layer, column), `column`, `clearLayer`, `crossfade`, `master`, `bpm`, `tap`.
+  Absolute = value/127; relative encoders are 7-bit two's complement (1..63 up, 65..127 down, 0 and 64 nothing),
+  step 0.02 (crossfade, master, opacity), 0.5 bpm, 0.05 speed. `tap` calls the view's own tap (show clock or deck taps).
+  Also: `effectiveMap` (overrides, then defaults not taken over), `withOverride`, `learnEntry`, `targetFromKey`,
+  `ledsFor`, `ledChanges`, `ledBytes`.
+- `xoneK2.js` + `xone-k2-default.json` — the default map. Every number is looked up by control name in the sheet
+  (copy of `agent-reports-2026-10-31/projector-room/underground/midi/xone-k2-default.json`, 58 controls, channel 15).
+- `useDeckMidi.js` — `useMidiInput` (the input whose name contains XONE:K2, else the first), `useMidiOutput`
+  (the K2's output only), Learn state, and the LED sender (only changes are sent).
+- `DeckMidiControl.jsx` — one "MIDI" button (toggles Learn), the state text (no controller / listening / K2 / learn),
+  and "Reset" while there are learned bindings or Learn is on.
+- Learned bindings are stored in the deck node as `values.midiMap = {bindings:[...]}` beside `values.deck`
+  (travels with the project). Reset writes `midiMap: null`.
+
+No light and no laser action exists in the binding. The model has no blackout, so there is none; `clearLayer` exists but is unbound.
+
+### Layout (K2 layer 1, channel 15; layer and column numbers as printed on the device)
+
+| K2 control | Does | LED |
+|---|---|---|
+| faders 1-4 | opacity of layers 1-4 | - |
+| matrix 4x4 (A-P), row = layer 1-4 from the top, column 1-4 | play that clip | green playing, amber loaded, off empty |
+| pot row 1 (pots 1-4) | blend mode of layers 1-4 | - |
+| pot row 2 (pots 5-8) | speed of the playing clip of layers 1-4 | - |
+| pot row 3 (pots 9-12) | FREE | - |
+| pot switches row 1 (1-4) | bypass layers 1-4 | red when bypassed |
+| pot switches row 2 (5-8) | solo layers 1-4 | green when solo |
+| pot switches row 3 (9-12) | crossfader side: off, A, B per press, layers 1-4 | amber A, green B |
+| top encoders 1-4, push | play column 1-4 | amber some layers have a clip, green all are on it |
+| top encoder 1, turn | tempo nudge (0.5 bpm per tick) | - |
+| top encoders 2-4, turn | FREE | - |
+| bottom encoder 5, turn / push | crossfade nudge / tap tempo | - |
+| bottom encoder 6, turn | master nudge | - |
+| bottom encoder 6 push, LAYER, EXIT SETUP | FREE (LAYER and EXIT SETUP are the K2's own keys) | - |
+
+Free list: `XONE_K2_FREE` in `xoneK2.js` (computed, 58 controls minus the bound ones).
+
+### Learn
+
+Click MIDI, click a control on the deck (clip tile, opacity, blend, B, S, side, column, crossfader, master, Tap), then move
+or press a control on the controller. A learned control replaces the default for the same action and takes the control
+number from any default. An encoder known as relative in the sheet is learned as relative. While Learn is on, messages
+do not play the deck.
+
+### Tested (vitest)
+
+`deckBinding.test.js` (22 tests: every action, relative encoders, default map at most once and only sheet numbers, LEDs,
+override beats default, unknown message returns the same deck) and `VjDeckView.midi.test.jsx` (a faked Web MIDI access:
+a K2 note plays a clip, the LED message goes out, a fader sets opacity, Learn rebinds Master).
+
+### Not tested
+
+No real K2 was used. Untested: the K2's real relative encoder values (two's complement per the sheet's `mode: relative`
+is assumed), LED velocities and note-on-with-velocity-0 as "off" on the hardware, the K2's LAYER key (it shifts the
+note numbers on the device; this map is its first layer), several MIDI inputs at once, a browser permission prompt, and
+the look on screen (no browser was opened).
+
+### Model gaps
+
+No deck blackout or clear-all in the model (only `clearLayer`, `master`). Tap goes through the view because the show clock
+may own the tempo.
+
+## 2026-11-10 — Perform: laser window, blackout for picture + light + laser
+
+**What**
+- New window kind `laser` (`src/perform/presets.js` WINDOW_KINDS, WINDOW_ORDER; `LaserWindow` in `src/perform/PerformWindows.jsx`). Status (cubes connected of configured, armed yes/no read-only, sim), the desk's looks as buttons (live one marked `is-live`), laser master, "Laser follows Light". Engine unreachable: one line "Laser engine not on this machine".
+- Master · Blackout now sends PICTURE + LIGHT + LASER, with three tags (live / black / absent) from real reads. A failed target is named and does not stop the others. Release lifts the laser blackout only if this page set it.
+- Preset `show` = deck + master + cues + clock + laser (`vj` untouched).
+- One go: a cue may carry `laserLook` (schema `src/shared/projectSchema.js` + hand mirror `shared/projectSchema.cjs`; absent unless set). `fireCue` fires light, then laser look (`src/map/cueFiring.js`). A Laser picker sits in the cue editor (`src/map/MapCueList.jsx`).
+- One wire: `src/map/laserLink.js` (all addresses), poll hook `src/perform/useLaser.js` (2 s, paused when hidden).
+
+**Endpoints (serverXR/src/routes/laserRoutes.js)**
+- GET `/laser/api/state` :219 · GET `/laser/desk/api/state` :355
+- POST `/laser/desk/api/go` {look} :358 · POST `/laser/desk/api/master` {level 0..1} :371 · POST `/laser/desk/api/follow` {on} :376 · POST `/laser/desk/api/blackout` {on: boolean} :382
+- NOT used, not reachable: `/laser/api/arm`, `/laser/api/blackout`, find, config, show.
+- Note: desk blackout ON disarms the engine unless "Blackout keeps the arm" is set (laserDesk.js setBlackout). Lifting it from Perform does NOT re-arm; arm on the Laser page.
+
+**Tested** (vitest, fetch mocked): `src/perform/PerformLaser.test.jsx` (status, no arm control, look press, no looks, master/follow, unreachable, blackout x3, failure isolation, release only if set here, cue go order, Show preset overlaps), presets.test.js.
+**Not tested**: no real laser or light desk answered; only GETs were sent to the live system. No browser look (desktop/phone) yet. `serverXR/src/schemaSync.test.js` passes (66), but it does not cover `laserLook`.
+
+# feat/perform-output-control (2026-11-10)
+
+Owner (VJ, show Saturday): "we need button where we click it open close the output, and also setting for that window mb we want to many windows".
+
+## What the model already had
+- `mapping.output = { width, height, show?, slate? }` (`shared/projectSchema.cjs` normalizeMappingState, twin `src/shared/projectSchema.js`). Default 1920x1080.
+- `output.show` = which MACHINE and screen a stage box (`di stage run`) puts the kiosk on (normalizeOutputShow). Not touched: it is the stage box's answer; this work is what the button does on the machine in front of the person.
+- `surface.resolution` default [1280, 720] (projectSchema.js:252, :1775). One output only: `MapOutput.jsx` draws ALL surfaces; the route is `/{space}/map/{project}/out`; one window name `di-map-out-{project}`.
+- Ops: `setMappingState` (patch; never touches surfaces/cues), `setMappingSurface`.
+
+## Built (1 and 2)
+- `src/perform/OutputControl.jsx` (+ `outputControl.css`): toggle OPEN OUTPUT / CLOSE OUTPUT with a text state OPEN / CLOSED, and a Settings panel. Replaces the two "Open output" buttons in PerformWindows.jsx.
+- `src/perform/outputWindows.js`: controller (handle poll of `win.closed` every 1 s; BroadcastChannel ping/hello/bye for recovery after a reload; asks a recovered page to close itself), screen list (Window Management API, only when present; permission only on the "List screens" press unless already granted), `matchScreenOps` (output AND every surface resolution in one batch), `withOutputWindow`.
+- `src/map/outputPresence.js`: the output page answers ping with hello, says hello on load and bye on pagehide, closes on request, and requests fullscreen on the first click/key when `output.window.fullscreen`.
+- Schema, both twins: `output.window = { screen?: {label,index,size}, fullscreen?: true }`; absent means absent, old documents are byte-identical.
+
+Browser limits stated in the panel: no screen placement outside Chromium; full screen needs one click in the output window; the window can only be closed by script if the page was opened by script (otherwise "close it by hand"). Pop-ups must be allowed.
+
+## Multi-output: design, NOT built
+Why not now: a clean second output touches the schema twins, MapStage/MapOutput filtering, the desk wall editor (assigning surfaces), cues (a cue stores per-surface state, fine) and the stage box (`show`), and there is no browser here to prove any of it before Saturday. A half model would be worse than one honest output.
+
+Shape:
+- `mapping.outputs = [{ id, name, width, height, show?, slate?, window? }]`; `mapping.output` stays and means outputs[0] ("Output 1"). Old document: `outputs` absent -> one output named "Output 1" made from `output`. Writers keep `output` in sync for output 1 so old readers still work.
+- `surface.output = '<outputId>'`, absent = output 1. Every surface belongs to exactly one output; a surface on two walls is two surfaces (the corners differ anyway).
+- Route: `/out` = output 1, `/out?o=<id>` the others. Window name `di-map-out-{project}-{id}`; presence channel carries `{ id }` in every message.
+- `MapOutput`/`MapStage` draw only surfaces whose `output` matches; the desk shows an output switch.
+- Controller: `createOutputController` gets an `outputId`; the list UI maps over `outputs` with "+ output" and remove (removing reassigns its surfaces to output 1 after a confirm).
+- Tests to add: old doc = one output "Output 1"; `?o=` parsing in getMapLocationState; surface filter; twin agreement in schemaSync.test.js.
+
+## Not verified
+No browser was run. Checked by vitest (jsdom, fake window/channel) only. Needs a look on the real desk and a projector before the show.
+
+# feat/perform-smart-windows (2026-11-10)
+
+Owner: "make windows smart how its in our system i mean also add the right click and the window arrange thing and also the hotkeys and the drag things there".
+
+## Found in the system (grep of src/raw, src/studio, 2026-11-10)
+
+| Piece | Where it is | Used here |
+|---|---|---|
+| Right-click menu component | `src/raw/components/ContextMenu.jsx` (items `{id,label,kb,run,disabled,danger,items}`, portal, keyboard, submenu) | reused as is |
+| Window menu on a title bar | specified in `docs/raw/2026-10-02-keys-and-mouse.md` ("Window: Pin, Minimise, Maximise M, Dock, Close"); NOT built: DesktopWindow had no context-menu hook | added prop `onTitleContextMenu` to `DesktopWindow.jsx` (one line, Nodes passes nothing) |
+| Drag by title bar, resize by 8 edges/corners, arrow-key move/resize, grid snap | `src/raw/components/DesktopWindow.jsx` (`startDrag`, `startResize`, `grid` prop) | already in use by Perform: nothing built |
+| Maximise / restore | `src/raw/utils/workspaceLayout.js` `maximiseFrame/restoreFrame` (Nodes); Perform's own percent version `toggleMaximize` in `PerformDesk.jsx` | Perform's existing one |
+| Next window | `RawEditor.jsx:2690-2699` Ctrl+` and `cycleFocus` (`workspaceLayout.js`) | `cycleFocus` reused, same key |
+| Esc closes the front window | `src/raw/utils/windowCascade.js` `pickEscapeWindow`, `RawEditor.jsx:~2640` | `pickEscapeWindow` reused; limited to windows added by hand |
+| Cascade of coincident windows | `windowCascade.js` `cascadeCoincidentWindows` | not applicable (Perform tiles) |
+| Arrange / tile all | none in Raw or Studio (`studio/utils/spaceArrange.js` sorts spaces, not windows; "Shift+A align/distribute" is phase 2 of the keys doc, unbuilt) | built: `tileRects` in `src/perform/presets.js` |
+| Layout storage | Perform: percent rectangles in the arrangement, kept by "Save as mine" (layout hook) or "Save to the show" (`upsertPerformPreset` op in the document) | unchanged; menu rows open that same save form. No new browser storage |
+
+## Keys (table in `src/perform/windowKeys.js`)
+
+| Key | Does | Source |
+|---|---|---|
+| Ctrl+` / Ctrl+Shift+` | next / previous window (stack order, minimised skipped) | Nodes, RawEditor |
+| M | maximize / restore the front window | keys doc, Window menu |
+| / | add-window list | keys doc, "add a node" family (Tab left to focus) |
+| Esc | hide a window added by hand this session | Nodes Esc (narrowed: a stray Esc must not close the deck mid-show) |
+| Shift+A | arrange all | keys doc Shift+A family (unbound in Nodes) |
+
+Never fire: focus in input/select/textarea/contenteditable; Ctrl/Alt/Meta (except Ctrl+`); a menu open; default prevented; key repeat. Not used: 1-9 (cues), Space/Enter (deck MIDI learn), B (Blackout has no key; MIDI is not the keyboard).
+
+## Arrange
+`tileRects(ids, widthClass, area)`: choose rows x cols whose cell is nearest 16:9, split the 12x8 (4x8 phone) unit grid into whole-unit rows and columns, remainder to the first. Fills the grid exactly, no overlap, order kept (reading order of the current layout). Clears maximised and minimised state.
+
+## Not done / not verified
+No browser look (desktop or phone). Touch long-press = right-click (keys doc rule 5, `useLongPress`) not wired on title bars (it would fight the drag). Menu styling is raw.css `raw-ctx-*`, no new CSS beyond the transparent `.perform-desk-bg`.
+
+## 2026-11-10 — Perform: window title bars take one row
+
+- Owner N3511, looking at the VJ preset on a laptop: "look how place used bad". Measured on `/venue-b/perform/venue-b-screen`: a title bar was 59px at a 1400px page and 130px in the narrow side windows at 700px (it wrapped to three rows), which left the Clock 10px of body and Master none.
+- `src/perform/perform.css` now dresses the bar on Perform only (`.perform-shell`): one row, the family word yields first and the title ends in an ellipsis, the word "pinned" is gone (every window there is screen-pinned), no drop shadow (di-brand SYSTEM.md rule 4), and the three controls are 28px on `pointer: fine`, 44px on touch as before. After: 35px bars at both widths; Clock body 105px, Master 88px at 700px.
+- Nodes keeps its own bar; `raw.css` is untouched.
+- Still undone: the bottom reserve band and the preset margins leave about 73px empty under the windows; no render test pins the bar height (measured by script); not looked at on a phone. The owner compares the VJ desk with Resolume and TouchDesigner (N3513): a layout spec for the deck is owed.
+- Review of #1266 (no blockers): on a touch screen the 44px controls left a 200px window no room for its title, so there the bar may wrap to a second row again (`pointer: coarse`); measured with touch emulation at a 700px page: bars 51/74px, every title whole. The comment's before-numbers now match the measurement. Left as is: `RAW_WINDOW_MINIMIZED_HEIGHT = 56` is now 21px more than a minimized Perform bar with a mouse, so a minimized window stops 21px short of the bottom edge.
+
+## 2026-10-04 — add files to a sources project that already hangs
+
+- **What.** `scripts/place/add-sources.mjs`: reads the project `<space>-sources`, skips files whose name is already
+  on it, uploads the rest, hangs them in new rows above the top row. `import.mjs` now exports `uploadAsset`,
+  `sendOps`, `must`, and `uploadAsset` takes `onRefused` so a refusal carries name, size, status, reason.
+- **Why.** In space `moxir` the project `moxir-sources` holds a wall of 37 hall photos hung by `import.mjs` on
+  09-23. 14 files exist that are not on it (12 X-T5 JPGs, plus a 111 MB mp4 and a 17 MB jpg the first import
+  skipped). `import.mjs` hangs a whole folder once and cannot add to a wall that exists.
+- **Why a separate file.** `import.mjs` needs a `place.json` work folder and a hall to run; this needs only a
+  space, a folder and the API.
+- **Layout.** The wall was built with the total known, so its top row is the contact sheet's first row. New
+  pictures use `sourceWallSlot` with the total unknown (a full row of 8, centred), starting one row above the
+  highest picture read from the document, so no existing transform is touched. Limit: about 8.6 m up on a 37-picture
+  wall; owner may prefer a second wall beside it (not built).
+- **How proven.** vitest, `scripts/place/add-sources.test.js`, 7 tests against a stand-in server; with
+  `import.test.js` `Tests 24 passed`. Each guard fails when its fix is reverted (layout 1 failed, skip guard 3,
+  refusal report 1, exit code 1, bare-name match 1) and the file has `no tests` (fails to load) on origin/dev.
+  NOT run against any real server: the dry run on moxir and the real run are the next step, and the wall has to be
+  looked at in the browser afterwards.
+- **Limits.** Name match only (a renamed copy of a hung picture would be hung again). Reads the document once and
+  does not re-check between upload and write (a concurrent writer to the wall could produce a clashing id). No
+  delete or rename of pictures.
+- **`--originals` (owner's addition, same day).** dev's `moxir-sources` holds reduced copies (e.g. `000-file_83.JPG`
+  1,204,458 B on dev vs 2,885,346 B original). With the flag, a hung name whose local file is larger is uploaded and
+  the SAME entity is pointed at it (`updateComponent` media `{assetId}` only), the old asset dropped after a
+  read-back. Proof: 5 more tests (12 in the file); reverted guards fail (swap-when-not-larger 1, no read-back check 1,
+  flag ignored 4, patch widened beyond assetId 1). The 111 MB mp4 is over `MAX_UPLOAD_MB=100`
+  (`serverXR/src/config.js:137`) and is reported as refused, not transcoded.
+
+## 2026-10-04 (evening) — add-files.mjs: all MOXIR files into one private project
+
+Owner: "there is not all info about moxir on dev — I want all." New `scripts/place/add-files.mjs` + `manifests/moxir-documents.json`.
+Decision: a non-image file lives in a project as an **asset** (`document.assets` = the Files panel; PDF to pages only on "+ Add";
+AssetsPanel hint "stored and usable by URL") — no entity type invented. Private first: created with `visibility:'private'` in one
+request, writes blocked until read back private. Hard facts used: public space file list is public, private project URLs 404 for
+visitors; Cloudflare 413 above 100 MB; images re-encoded by assetScrub. `uploadAsset` in import.mjs gained `name`/`mimeType` options.
+Tests: `add-files.test.js` (15). Run record and refusals: `REPORT-moxir-documents.md`.
+Owed: the originals of the hall photographs on dev are reduced copies (`add-sources --originals`); maker page for the 24 PDFs is only
+known where media.json has the sha256.
+Run findings (dev, 2026-10-04): (1) the server takes only image/ video/ audio/ model/ + json, pdf, zip, gzip, text/plain, octet-stream for a listed
+extension: csv/md/html declared text/plain, MVR/GDTF (ZIP containers) application/zip; (2) uploads are limited to 60 per 10 min per session (HTTP 429
+"retry in Ns"): the tool waits and retries; a re-run skips what is there by name. 133 assets in moxir-documents (132 + PROVENANCE.md), private, visitor 404.
+
+## 2026-10-14 — refreshed onto dev
+
+- Merged `origin/dev` (84fc193c). One conflict, a modify/delete: dev had folded and deleted this session note; kept this branch's note (the push hook wants it) and extended it. No code conflicts.
+- Tests: `scripts/place/add-files.test.js` 20 passed before, 20 passed after; the wider `scripts/place` filter went 203 passed + 4 skipped (14 files) before to 464 passed + 2 expected-fail + 47 skipped (35 files) after, the extra files being dev's.
+- UNVERIFIED: nothing looked at in a browser (no visual change in this refresh).
+
+## 2026-11-10 — Space `venue-b`: Live in Yerevan facts page and the 4 light-plot views (ledger N3296)
+- spaces/venue-b holds one page (facts.html) and the four plot images (front, perspective, side, top) from the artist's team.
+- Facts come from public event pages; the owner's chat brief and the full-data analysis live outside the repo in ~/work/venue-b.
+- Not done: effect prototypes (freeze before the drop, silhouette over a changing background); screen size, video input and light console are still unknown.
+- Not tested: the page on dev after carry (import said "already here", page unread).
+- Added a prod tier to spaces/venue-b/di-space.space.json (declaration only, isPublic stays false): the space-sync test needs every declared space to name prod + dev.
+- 2026-11-19: added two reusable tools from the Venue B prep: `scripts/td/td_describe.py` (headless TouchDesigner project reader, 274 of 274 read on 11-10) and `scripts/matte/speed-test/` (browser silhouette matte, 53.9 fps at 1920x1080 on RTX 3080 Laptop). Private footage and chat notes stay out of the repo (repo is public).
+
+## Play / Stop in Studio and Make (ledger N1462 / N1469, slice B)
+- Play ▸ on the Studio's top bar and on Make walks the project as a visitor would, over the editor, on a COPY of the document (project/play/playCopy.js).
+- The walk is the view page's own (PublicProjectSceneSurface, navMode walk): LiveProjectScene plus slice G's graph layer. No second runtime.
+- The PLAYING bar (red, the one alarm colour) says "Nothing you do while playing is saved"; Stop ■ unmounts the layer. The editor is never unmounted: same camera.
+- Start point = `worldState.spawn` (LiveProjectScene "Data-driven arrival"); none = the walker's default. A way to SET it in the editor is owed.
+- Tests: PlayLayer.journey.test.jsx (edit → Play → walk → Stop: camera equal, document fingerprint equal).
+- Not tested: a phone (owed); Make's Stop in Armenian (words unchecked by a speaker).
+
+## 2026-11-19 — plot_grid_measure.py: measure a drawn rectangle against the plot's own grid
+
+- `scripts/place/plot_grid_measure.py` generalises a one-off script: it measures a rectangle on a light plot (PNG/JPG or PDF) in grid squares, metres and, for an LED wall, whole cabinets and pixels. Every number of one drawing became an argument (`--near`, `--grid-m`, `--cabinet-m`, `--cabinet-px`, `--cue`, `--dpi`).
+- `scripts/place/plot-grid-measure.test.js` draws its own plot (grid, rectangle, magenta bar) and asserts pitch, squares, cabinets, metres, a cue, the FAIL cases, the picture size and the PDF path. It skips without python3 + numpy + Pillow.
+- Compared once against the old script on one private real drawing: same pitch, outline, squares and LED line. Only that one drawing was compared.
+- README section added to `scripts/place/README.md`. A size read from a drawing stays a reading, not a confirmed size.
+- Round 2 (review of the PR): a bad `--picture` name and a cabinet size of zero or less are one FAIL line; a see-through PNG is laid on white; the LED line names the whole cabinet ratio; the test asks for numpy with `-I`; README names the uv route and the filled/coloured-outline limit; the examples use made-up numbers; new skill `venue-plot-measure`.
+- Round 3 (the lead's second review): the LED line prints the metres of whole cabinets exactly (a 2.25 m wall was printed as 2.2 m); `--cabinet-px 0` says "must be positive"; `--picture` never overwrites the drawing itself; the test's second rectangle sits on its grid lines and reads 3.00 x 2.00; README says what was read about pip on our Arch machines.
+- Round 4 (the lead's last probes): a size given as `nan` or `inf` is refused with one line (before: `--grid-m nan` printed "nan m" with exit code 0, `--cabinet-m nan` a traceback).
+
+## 2026-11-12 — propose carries a file over 100 MB in parts
+
+- `space-bundle.mjs propose` sends a file over 64 MB (`DI_PROPOSE_SINGLE_MAX_BYTES`) through the chunked-upload route with `kind: "proposal"`; finish runs `submitProposalFile` in serverXR/src/index.js, the same function the one-POST proposals route now calls.
+- The parts client is shared with `di open --to` (scripts/di/partsUpload.mjs). A server that does not echo the kind is cancelled before any part is sent.
+- Tests: bundleParts.test.js (kind proposal), scripts/space-proposal.test.js. Not tested: a real 843 MB file against a live server.
+
+## 2026-12-17 — dev:quest: the dev server inside a Meta Quest over adb
+
+- New `npm run dev:quest` (`scripts/dev-quest.mjs`): `adb reverse` makes the headset's own `localhost:<port>` reach this computer's dev server, so WebXR is on (localhost is a secure context) with no certificate and no shared wifi; vite live reload rides the same port. `--port`, `--path`, `--serial`, `--stop`.
+- Finds adb on PATH, `ANDROID_HOME`/`ANDROID_SDK_ROOT`, or the Windows/macOS/Linux SDK folders; picks the Quest over phones and emulators; says plainly when the headset is missing or waiting for "Always allow".
+- `npm run dev:xr` (HTTPS on the LAN, one "not private" tap per session) stays; dev:quest is the cable route.
+- Seen on a Quest 2 by USB (dev copy on its di-dev port): algovrithm opened, secure context true, `immersive-vr` supported, vite client loaded.
+
+### Ready the moment it is picked up (second round, same day)
+- Open check + fallback: after `am start` it reads the headset browser's devtools (`adb forward tcp:0 localabstract:chrome_devtools_remote`, `/json/list`) for a NEW tab with the address; when a system dialog in front swallowed the start, it opens the page with `Target.createTarget` instead (`DEV_QUEST_OPEN=devtools` forces that path).
+- `--start`: starts the dev server when nothing answers — `di-dev up <tree>` where di-dev is installed (and this folder's tree port is the default port), else `node scripts/dev-stack.mjs` in front.
+- `--connect host[:port]`: `adb connect` first, then uses that serial (the headset over wifi).
+- Keeps the display awake while developing (`com.oculus.vrpowermanager.prox_close`); `--stop` hands it back (`automation_disable`).
+- By cable it re-opens the wifi door (`adb tcpip 5555`) when a headset restart closed it (`service.adb.tcp.port` empty), before any link, since it restarts adbd.
+- Seen on the Quest 2 over wifi: `--start` brought the dev server up and the page opened by the browser start; the devtools-only path opened it as a new tab; both read secure true, immersive-vr true, vite client loaded; virtual proximity CLOSE while on, DISABLED after `--stop`. The cable re-open path is unit-tested only.
+- Tests: `scripts/dev-quest.test.js` (11). Review fixes: a di-dev tree never falls back to 5173; `--start` without di-dev refuses another port; a failure or Ctrl-C undoes the dev stack, link and awake display; `--connect` waits for the device state.
+
+## Release record, install gate, show-live freeze, true version label, rollback drill (audit S10, G05 + G27)
+- New `scripts/release/` and `scripts/show/install.mjs` + `scripts/show/hot-swap.mjs` replace di-atlas `install-look.sh` and `ui-hot-swap.sh`.
+  - `record.mjs` keeps test runs and writes `<pack>.release.json` (an in-toto Statement, self-attested).
+  - `show-live.mjs` is the freeze flag.
+  - `target.py` is the target-side half.
+  - `restore.mjs` and `drill.mjs` restore a release and time the rollback.
+- `di version` prints the label `<base>+ui.<sha8>` per overlay (`scripts/di/overlays.mjs`); `--json` lists the overlays.
+- Tests: `npx vitest run scripts/di/ scripts/release/` gives 669 passed (48 files), 14 of them new in `scripts/release/release.test.js`.
+- Drill on main-desk with real packs, on tmpfs, without npm ci or a service: N-1 install 749 ms, hot swap 203 ms, rollback 56 ms, forward 116 ms, restore 971 ms.
+- Not tested: the ssh route to a real show machine (the stage Mac is live), the Hyprland reload, a laser state across a swap.
+- Owed: the owner's install window after the show; S13 wires `di show go` and `di show checkpoint` into `--go-cmd` and `--checkpoint-cmd`.
+- Round 2, the verify of #1240 (F1-F7 and brief point 5):
+  - verdict phrases and the heading line are read; UNKNOWN, no review and a PASS with an open must-fix are refused (hard while live);
+  - `uim.<manifest8>` labels an overlay with no commit; `--on-no-go undo|warn`; the drill reads the laser before and after each step.
+  - Tests: `npx vitest run scripts/di/ scripts/release/` gives 673 passed (48 files); 7 of the 18 release tests fail on the round-1 code.
+  - Owed rows: F5 (the freeze flag is turned by hand), F6 (the test scope is not judged), the drill's laser on a served replica, and the owner's pick of `--on-no-go`.
+
+## 2026-11-01 — Resources page audit (N1719)
+
+- Owner 01:2x: "there some thing need to fix … check everything yourself". Page rebuilt as plain-word cards (state in words, one plain sentence, proof under "How we know"), "Needs a look", honest pick by job ("not for others", "not checked"), glossary. Model: `plain` field, `STATE_WORDS`, `GLOSSARY`, `notForOthers`, `unchecked`.
+- Data (private di-atlas): stale rows fixed, 3 tailnet nodes added.
+- Tests: `npx vitest run resourceModel render-resources` — 21 passed. Screenshots light/dark, desk/phone on the agent screen.
+- Not done: phone page is still ~13 k px (34 cards); collapse by kind is owed.
+
+## 2026-11-01 — Resources: one list of what we can run work on
+
+- Owner 01:0x: "i want to add all what we have in di.iiii … resources all kind of". New contract `shared/resources/resourceModel.mjs` (`di.resources/1`: six kinds, states with proof, who may use, best-for jobs, secret-value guard, `bestFor` pick) and page renderer `scripts/resources/render-resources.mjs`; example file `shared/resources/example.resources.json` (made up).
+- Decision record: `docs/ai/decisions/2026-11-01-resources-one-list.md`. The team's real file stays private (this repo is public): di-atlas `resources/resources.json`.
+- Tests: `npx vitest run resourceModel render-resources` — 17 passed. Screenshots light/dark, desk/phone on the agent screen.
+- Not done here: a space door for a private file (`space-code-push.mjs --from <dir>`), a timer that re-checks states.
+
+## 2026-10-20 — rig checks made real (ledger N224)
+
+- `di_rig_check` listed tie-off, inside-hall and laser-lantern as `unavailable` (owed since #810). The geometry already
+  lived in `scripts/rigbuild/safety.mjs` (moved out of #772's tests); only the wiring and the lantern rule were missing.
+- Added to `safety.mjs`: `lanternFailures` (beam must rise to the deck, land on solid deck, land > 1 m from every other
+  beam; computed from the lamp's position and aim), `outsideHallLines`, `hallMissing`. The tests now call these, so tool and tests share one rule.
+- `sdk/rig.js` runs per version: `tieoffClash`, `insideHall`, `laserLantern` (pass/fail with reasons; `n/a` when the version has no
+  tie-offs/lasers; `unavailable` with the missing hall keys when a hall lacks them). Lamps via `laserLampsOf` (all laser models).
+- Still `unavailable`: `tieoffRating` — tie-offs hold prose only, no `rated_kg`, no anchor capacity in any hall. Owed from the rigger.
+- Sources: audit 2026-10-05 A-02/A-03/A-10 (PR #772); 3 m floor as in laser-distance.mjs. The 1 m beam-spread rule is a project rule, UNVALIDATED.
+- Tests: can-fail cases for each (wall pulled in, lantern/flat/converging beams, existing cab segment case); Known · full passes on its committed hall.
+
+## 2026-10-19 — Agent laser test tools and wire checks, moved into `scripts/rigbuild/` ("nothing is left behind")
+
+Owner rows N1001 and N1023. The tools an agent wrote on 2026-10-17 for the 40 W lasers and the beam work lived only in
+`agent-reports-2026-10-17/`. They are now generic di.iiii scripts: no production name, no address, universe or channel in any default.
+
+| now | was | what it does |
+|---|---|---|
+| `scripts/rigbuild/wire-channels.mjs` + `cue-wire-check.mjs --channels --node-follow` | `chancheck.mjs`, `nodelag2.mjs` | every lamp's static channels vs the cue's look; whether each node follows the desk. Read-only |
+| `scripts/rigbuild/wire-log.mjs` | `shape-log.mjs`, `shape-log-at.mjs` | read-only logger: one line per change of a channel window, with time |
+| `scripts/rigbuild/laser-axis-loop.mjs` | `la40-sweep.mjs` | X then Y sweep of one two-axis laser, found bytes restored. Dry run unless `--send` |
+| `scripts/rigbuild/wire_match.py` | `shape-chart.py`, `video_align.py`, `video_at_graphic.py` | photo/video to wire value (chart, align, frames) |
+| `scripts/rigbuild/browser-lamp-lit.cjs` | `green-lit-in-browser.cjs` | a lamp reads lit only inside an agent test browser; the real wire is never written |
+
+Not moved (and why): `cdp.mjs`, `probe-pose.mjs`, `green-shots.cjs` (hard-coded paths of one worktree and one project),
+`checkpoint.mjs`, `u2wash.mjs`, `wire-motion.mjs` (already covered by `cue-wire-check`), `md2html.py`, the logs.
+
+Tests: `scripts/rigbuild/wire-channels.test.js`, `rigtools.test.js` (fake desk, restore on failure and abort, dry run uses no network),
+`wire_match_test.py`, and a new case in `cue-wire-check.test.js`. Not tested: any run against real lights; the browser part of
+`browser-lamp-lit.cjs` (needs a test browser); `wire_match.py` chart/align/frames on real photos and video (only its pure parts).
+
+## 2026-10-15 — the loading ring names "too many tabs of this site are open"
+
+- After 6 s on the room's loading ring with no live stream open, the page counts other tabs of the site over a BroadcastChannel (`src/utils/siblingTabs.js`); five or more others on a non-h2 origin make the ring's second line say "too many tabs of this site are open — close one".
+- `LoadingScreen` got an optional `slowText` that replaces the generic 8 s line when the cause is known.
+- Tests: counting, none/no-API, h2 stays quiet, slowText. Not tested in a real browser with six tabs.
+- Owed: sharing one live stream across tabs (needs a leader-tab election; serverXR untouched) — row N805.2.
+
+## 2026-10-23 — 360 footage (Insta360) accepted as scan input
+
+Owner: "i want to full also i have 360 insta, so start with the android ..." — he owns an Insta360; its footage should feed the scan of a place (a venue next).
+
+What changed: `scripts/place/frames.mjs` now recognises 360 pictures and clips by content (XMP GPano, ffprobe spherical data, 2:1 shape), cuts each sphere into 9 pinhole views (8 round the horizon at 90 degrees + 1 up, photographer masked), and mixes them with phone frames. `place.mjs --from` and `--from-space` pass the 360 flags through. New: `pano-lib.mjs` (pure), `split360.py`, `pano_synth.py` (synthetic test room), tests `pano-lib.test.js`, `pano.test.js`. README section "360 footage".
+
+Measured (synthetic room): views differ from a ground-truth pinhole render by 1.7-2.9 / 255 and from ffmpeg v360 by 2.2-2.5; a 5 degree error fails (> 8).
+
+Owed: a real Insta360 file (model, export settings) to validate detection and the sampling defaults; a rig-aware Meshroom build (rig.json is kept, the batch ignores it); the Insta360 SDK redistribution terms (not needed while we read the Studio export); raw .insv/.insp stay unsupported by design.
+
+## 2026-10-23 — the AR scan on Android: coverage paint, floor map, next spot, live warnings, real size, posed frames
+
+- `/{space}/scan` keeps the camera walk as the fallback and gains "Scan in AR" where `immersive-ar` is supported
+  (Chrome on Android, ARCore). Code in `src/scan/ar/`; the deciding part (`scanBrain.js` and what it calls) is pure and
+  tested by replaying walks; `?ar=play` replays a synthetic walk (or `&session=<url>` a phone's) on any screen.
+- Every kept frame is gated by predicted blur (from the AR poses), too close and too dark. On the synthetic walk the
+  un-gated 400 ms camera keeps 104 faulty of 301; the gate keeps 0 faulty of 45.
+- One pose sidecar per walk (`<walk>.poses.json`, pose + intrinsics + metres) and a 2 Hz session file land in
+  `<space>-sources` as assets. `scripts/place/poses.mjs` writes a COLMAP known-pose model, locks the poses into Meshroom's
+  SfMData (rotation order checked with `aliceVision_exportColmap`: column-major) and scales the reconstruction;
+  `fit.mjs` / `place.mjs --scale-from`.
+- NOT done: no run on a phone yet — WebXR, depth, the camera picture's orientation and the camera-access resolution
+  (UNMEASURED; the screen and the sidecar print it) wait for the owner's a phone. Decision record:
+  `docs/ai/decisions/2026-10-23-scan-ar-guidance.md`.
+
+# feat/setup-map-fullscreen-2026-11-26
+
+## 2026-11-26 — Setup map full screen
+Owner N6889 (2026-11-26): "i want to full screen where i can open minimap full screen".
+Setup map full-screen button (⛶, Shift+F, Esc leaves): map + floating Aim panel; refits on enter/exit; right-click menu stays inside full screen.
+Checked headless at 1280x800@2 and 1920x1080: 33 boxes, 0 under the Aim panel, 0 outside the map; lighting test.js + test-http.js all passing.
+
+## Share door, phase 1 — 2026-10-21
+
+- New `serverXR/src/share/`: `postStore` (SQLite `share_posts`: draft → approved → sent | failed, results per channel),
+  channel contract + shared checks (`channels.js`), adapters `telegram.js` · `bluesky.js` · `mastodon.js`, `shareService.js`
+  (validate, resolve media, send with retry that never double-posts), `preview.js` (the page).
+- `serverXR/src/routes/shareRoutes.js`, mounted in `index.js` behind `requireAdminAlways`: `/api/share/channels`, `/api/share/posts[/:id[/send]]`,
+  `/share/posts/:id/preview`. Tokens only from env: `config.share` (`SHARE_TELEGRAM_*`, `SHARE_BLUESKY_*`, `SHARE_MASTODON_*`).
+- CLI: `di post draft|show|send|channels` (`scripts/di/post.mjs`, wired in `cli.mjs`, flags in `args.mjs`, help line in `ui.mjs`).
+- Words added to `docs/ai/vocabulary.md`: post, share channel, share door. Docs: `docs/ai/publishing.md`, decision `2026-10-21-share-door.md`.
+- Tests: `share/share.test.js` (fake HTTP server: each adapter, store, retry, missing token / API 4xx / media too big),
+  `routes/shareRoutes.test.js`, `scripts/di/post.test.js`.
+- Not tested: a real send to any channel (no token on this machine).
+
+## 2026-11-09 — share door gets an Instagram channel (one image or reel)
+
+- Added `serverXR/src/share/instagram.js`: container → (poll reels) → media_publish → permalink via the Meta Graph API (graph.facebook.com v23.0, Bearer token); registered in `shareService.js`; settings `SHARE_INSTAGRAM_TOKEN` / `SHARE_INSTAGRAM_ACCOUNT` / optional `SHARE_INSTAGRAM_API` in `config.js`.
+- 6 new tests in `share.test.js` (29 pass): publish, reel polling, missing settings, text-only/non-public media, caption > 2200, token redacted on API errors.
+- Instagram fetches media itself, so only public https URLs work; space assets are not public yet.
+- Undone: carousels (several images), and the token is not yet placed on the always-on machine (env only, never in the repo or database).
+
+## 2026-11-12 — scripts/show/board/ledger_board.py: the work board of a show, from its config
+
+- The owner asked for one page to track a concert's work across chats ("what we do, what is what, what left"); the lead chat on
+  main-desk wrote it as `~/work/venue-b/board/build.py` and owed landing it here. A studio-laptop chat (dob-05) had built a second
+  board from `board.py`; the owner said "make them one", then picked "finish the board the way the lead wrote it".
+- `ledger_board.py` + `ledger_page.html` are that builder with every show name moved into `board.json` (title, show time,
+  ledger, reports, chats, areas, pull requests, branch filter). `facts.md` gives the first section. `board.py` is untouched.
+- Tested: `python3 -m unittest scripts/show/board/test_ledger_board.py` (3 tests); on main-desk the old builder and this script,
+  same sources, same minute: both print `rows 191 … unsafe 20/22`, pages differ in 2 lines (the footer naming its source).
+- Not done: the lead chat still runs its own `build.py` (the show folder is not a repository); switching it is the lead's
+  step after this merges. No watch mode (the lead rebuilds and publishes by hand). Not seen in a browser from this tree
+  beyond a headless screenshot of the same page built by `build.py`.
+
+## 2026-11-23 — rebuilt on dev (owner yes, N6316; replaces #1271)
+
+- #1271 carried old history and two unrelated session notes (hotfix space scope, release dev to main); this branch is dev plus only the show-board files.
+- ledger_board.py:161 nested same-quote f-string (a SyntaxError before Python 3.12) now uses double quotes inside.
+- Tests: `python3 -m unittest test_ledger_board` → Ran 3 tests, OK. No Python job in CI runs them yet.
+
+## 2026-10-20 — show-checkpoint: a show's state snapshot and one-command restore, as a di.iiii command
+
+- Migrated the one-off `checkpoint.mjs` (MOXIR, 2026-10-17, ledger N1013.1) into `scripts/rigbuild/show-checkpoint.mjs`. No production name in code or defaults: project, space, side files are flags.
+- Snapshot: project document, desk looks/cues/rig/state/layers, `--include` side files, versions.txt, manifest.json, RESTORE.md, and a private copy project (`--no-copy` skips). Desk failures are recorded in the manifest; a failed document fetch exits non-zero.
+- `--restore <dir> --yes` PUTs the saved document back to the manifest's project; without `--yes` it prints the plan.
+- Tested: vitest with a fake client (`show-checkpoint.test.js`), plus one read-only `--dry-run` against the local serverXR. Not tested: a real snapshot, copy and restore (would write).
+
+## `di show count`: the read-only count that is step 1 of "a show lives in its project"
+- New: `scripts/show/count.mjs` (flags, formatting, the per-browser stores, the save time of the largest document) and
+  `scripts/show/lib/countCore.mjs` (the counting; Node built-ins only, one JSON object, runs piped over ssh too).
+- It counts project documents (lamps, designed looks, cues, laser objects), every desk file (light show files, the laser
+  desk file), what names a project, and sizes. It reads keys, counts and sizes, never a value; the `output` key of a show
+  file is dropped unread and the laser rig file is only `stat`ed. It writes nothing anywhere.
+- Default output has no id, path or host; `--ids` adds them (for a list kept on our own machines); `--json` prints one object.
+- Tests: `scripts/show/count.test.mjs`, on a made-up home inside `TMPDIR`: exact counts, read-only (listing identical, also
+  with write bits removed), no value, the core piped, the path to another machine with the transport faked.
+- A folder named by a flag or by the environment that is not there stops the count (exit 1); a flag or a word the count
+  does not know is refused (exit 2), so a mistyped `--data-dir` never falls back to the default folder.
+- On another machine di's own Node is used when it is there, then the one on PATH; the per-browser stores and the save
+  time come from this code tree, so they are left out there and the text says so.
+- Sizes, per document that holds a show: the bytes as saved, the compact characters (whole, each show part, and whole
+  without the show part) and gzip at level 6 with and without the show part. A door may compress at another level or not
+  at all, so the text names the level. Of the other data folders it saw, one is called "the same folder as the one
+  read" only when it is that folder.
+- Review round after the first push: the documents without a show are counted from the documents that were read (a
+  document that could not be looked at made that number one too small); the code tree is only the one the command sits in
+  at `scripts/show`, so the installed di never reads a folder two levels up as "the code"; the help line names `--local`.
+- Undo: remove the command. Plan: `docs/architecture/SHOW_IN_THE_PROJECT.md`, step 1.
+
+# Show desk: the lighting desk and the laser desk on one page (ledger N1614, N1614.1), 2026-10-31
+
+## What it does
+
+A new page at `/serverXR/show/` (title "Show desk") for the person who runs a show, one screen with no page scroll at
+1278x758: the top line (the scene on the lights, the look on the laser, Laser On/Off) with Blackout all at the far right;
+Scenes (the lighting desk's scenes in its order, the look that follows each, its lamps' colours); Lights (a fader and a
+live colour per patched lamp, Master, Release holds (N)); Laser (per cube On, Off, Size and a calm preview; Master; the
+live look); links to the full Laser desk and Light desk. Any patch, any number of cubes, any scene list; a missing half
+says so in plain words. No production name in code, defaults or test expectations.
+
+## Routes (only the two desks' own; same origin, so their guards apply)
+
+- Scene: `POST ../light/api/scenes/recall {id}` then `POST ../laser/desk/api/go {look}` (laser/ui/sceneRow.js pressScene)
+- Blackout all and the B key: `POST ../light/api/master {blackout:true}` + `POST ../laser/desk/api/blackout {on:true}` at
+  once, always both, on every press; never a lift (fix 1 below). A press while a lift is in flight goes dark again once
+  that lift has landed, so B always wins.
+- Lift blackout, one per desk at the head of its half (fix 2): lights `POST ../light/api/master {blackout:false}` (the
+  lighting desk's own Blackout off), laser `POST ../laser/desk/api/blackout {on:false}` (the laser desk's Shift+B,
+  desk.js:922). Shift+B lifts each one. Only a desk that answered its last state read AND reports its blackout on;
+  600 ms gap per desk; lifting never arms.
+- Lamp fader: `POST ../light/api/fixture {id, values:{dimmer}, on:true}` (the lighting desk's setRole), 50 ms throttle
+- Light master: `POST ../light/api/master {master}` · Release holds: `POST ../light/api/raw {clear, universe}`;
+  Release all holds (shown only when a script holds channels): `{clear, all:true, universe}`
+- On / Off: `POST ../laser/api/arm {armed, cube, out:'desk'}` (one cube, a press only; phrase mode points to the Laser desk)
+- Size: `POST ../laser/desk/api/cube {id, size}` · Laser master: `POST ../laser/desk/api/master {level}`
+- Reads: light `api/state`, laser `desk/api/state` + `api/state` once a second; `desk/api/follows` every 20th poll;
+  `desk/api/view` 500 ms while every cube is Off, 80 ms while one is On; all paused while hidden
+
+## Where it lives
+
+`serverXR/src/showDesk/ui/` (index.html, show.css on top of ../laser/desk.css, show.js), `routes/showDeskRoutes.js`
+(files only, requireLocalRuntime; base path only), catalogue `entries/showDesk.js` (GET /show), wiki `show-desk`,
+`lighting/ui/colour.js` exports `EMITTER_MIX`/`mixOf` (equal to app.js's table, guarded). Tests:
+`serverXR/src/showDesk/showDesk.test.js` (23), `routes/showDeskRoutes.test.js` (3); the copy-words test reads the page.
+
+## Measured (agent screen, 1278x758 CSS px, scale 2, scratch serverXR seeded from the Mac's light state and 72 looks)
+
+scrollHeight 758, scrollWidth 1278, last element bottom 758, right 1278; rows 0-60-90-266-724-758; no button or fader
+under 40 px; 0 console errors. Shots: ~/work/agent-reports-2026-10-31/projector-room/show-desk/ (rest, after a scene
+press, Blackout all on). Scratch light output was off (output.enabled false) and the cube had no address (sim).
+
+## Limits
+
+Not seen on the stage Mac's Chromium, over remote desktop, or with a real cube (scratch only; no pack, no install).
+The word: "Show desk" (vocabulary: Light is "the lighting desk"; a show is "played on a clock or a desk"); not "show
+page", which is `/{space}/show/…`; "workspace" is banned.
+
+## Review (learn once)
+
+A bash heredoc overwrote the tracked `serverXR/src/routes/showRoutes.js` (the space show page's routes); restored from
+HEAD in the next call, no loss. Lesson: new files through the Write tool (it refuses an unread file) or
+`git ls-files --error-unmatch <path>` first. A scratch serverXR's lighting desk broadcasts Art-Net once built unless its
+show.json says output.enabled false: owed, a scratch default (ARTNET_OFFLINE=1 in di-dev --api scratch).
+
+## Fixes after the 3-lens review (same day, 18:2x-18:5x; branch head was 3fcf3d3df)
+
+The review (safety-routes, design-words, operator-look) said "not to install" until four things were fixed. Built exactly:
+
+1. **Blackout all is one-way** (show.js pressBlackout). It only ever sends the two dark POSTs, on every press, so a panic
+   re-press after 0.6 s can no longer lift both. Why: the old toggle relit the lamps on a re-press, and with the laser
+   desk's "Blackout keeps the arm" ticked the review measured 19406 lit points in the next second from the lift alone.
+   The laser desk's own Blackout is one-way for the same reason (desk.js:171-173, review 1218 M1). Dark is never gapped:
+   a panic retry is never dropped (the laser desk's review D4).
+2. **Lifting is separate and per desk** (index.html #liftLights / #liftLaser, show.js pressLift). Each sits at the head
+   of its own half, far from Blackout all (measured: lifts at x 81 and x 711, y 283; Blackout all at x 1048, y 8). A lift
+   is enabled and sent only for a desk that answered its last state read and reports its blackout on, so a desk whose
+   read failed is never lifted (the old press lifted both even when one had not answered). Each uses its desk's own
+   route and body; 600 ms gap per desk.
+3. **The panic key** (show.js keydown): B = Blackout all, dark only; Shift+B = lift each desk that answered and is dark.
+   A text field keeps B (the laser desk's `typing` rule, desk.js:885); `e.repeat` is ignored; the gap guards the lift only.
+4. **Square faders** (show.css): the lighting desk's slider rule in tokens: no native look, track 6 px `--field` with a
+   1 px `--line` border, thumb 22 px x `--target`, radius 0, `--text`, the WebKit thumb centred on the track.
+
+Also: the wiki's Show desk paragraph described the old toggle; it now says the above (src/wiki/wikiContent.js).
+
+Tests: `showDesk.test.js` replaces the "second press lifts both" test with: any number of Blackout all / B presses
+never send `{blackout:false}` or `{on:false}` (20 POSTs, all dark); each desk lifts alone, only when it answered and is
+dark; a desk whose state read failed is never lifted (button or Shift+B, even with the button forced enabled); B, Shift+B,
+a text field, auto-repeat and the 600 ms lift gap; B during a lift in flight ends dark; both thumb rules say radius 0.
+`npx vitest run serverXR/src/showDesk serverXR/src/laser serverXR/src/httpContracts.test.js serverXR/src/catalogue`:
+24 files, 513 passed. `npx vitest run src/wiki`: 3 files, 27 passed. eslint on the changed files: 0 problems.
+
+Seen (agent screen lane 2, 1278x758 @2x, scratch serverXR at its own address, light output off, one cube with no
+address): at rest both lifts are disabled; after Blackout all both desks read dark by GET and both lifts are enabled;
+Lift on the lights lifted the lights only; B made both dark; Blackout all pressed again after 800 ms kept both dark;
+Shift+B lifted both. No page scroll, no target under 40 px, 0 console errors. Shots and numbers:
+~/work/agent-reports-2026-10-31/projector-room/show-fix/.
+
+Owed (should-fix from the review, not done here): stale status words for up to 12 s after an outside blackout change;
+On stays enabled on a Stopped cube; no busy flag on On, Off, the Release buttons and a scene re-press; one integration
+test with the real routers; the bare /show mount when no base path is set; the vocabulary row for "Show desk"; Light
+desk vs "the lighting desk" naming; no link into the Show desk; small 10-11 px text in the states that matter; Blackout
+all should be the loudest thing while a cube is On; the white "on" fill is harsh in the dark; the three links under 40 px;
+more cubes, lamps and scenes than fit; a known-fixes entry for the toggle. Seen on this run: the laser Master fader gets
+shorter while " · blackout on" shows beside the look name (the look name is not fixed width; it was so before too).
+
+
+## 19:40-20:15 · the live version (owner 19:2x: "where to edit scenes real time"; 19:3x "we come from TouchDesigner"; 19:5x touch, dots)
+
+Built on 3ea40f800, in `serverXR/src/showDesk/ui/{index.html,show.js,show.css}`, `ui/midi/{xone-k2.json,README.md}`,
+`showDesk.test.js`, the wiki article `show-desk`:
+- Layout "Console" (underground/ui-1): top line (title, what is on, status + unsaved state; Blackout all 283x56 at the right
+  with Lift lights / Lift laser under it), one row of scene keys numbered 00.., the live strip, one fader bank (upright
+  lamp faders with colour swatches under them, Lights master with Release holds, Laser master, per cube Size + preview + On/Off),
+  the links + MIDI line. Every control and safety rule of 3ea40f800 is kept (all its tests pass unchanged in meaning; the
+  layout tests were rewritten for the new rows, the lifts test now pins the lifts under Blackout all and never in the bank).
+- Live strip (touch-first): colour pads 56 px (laser desk SWATCHES + #e0001a #f0eaff #7a20ff), Rainbow, shape pads
+  (spots first), effect pads Pulse/Sweep/Spin/Cycle (tap off, tap again on at the last depth) with depth faders, Mirror,
+  faders for level, size, copies, rotation, phase, pulseBeats, sweepBeats, points, BPM + Tap, an XY pad (x, height).
+  Routes: `../laser/desk/api/looks/edit {id: liveId, field}` (per field <= 1 per 60 ms, last wins, never without a live
+  look), `../laser/desk/api/bpm {bpm}|{tap:true}`; lamp swatches `../light/api/fixture {id, values:{r,g,b,(other emitters 0)}, on:true}`.
+- Save scene = `../light/api/scenes/update {id: lit scene, restage: true}` + `../laser/desk/api/store {id: liveId, look}`
+  (NOT desk/api/save: it copies a changed look to "<name> 2" and moves the live id off the scene link; lead's correction).
+  The lit scene is kept by the page, because the lighting desk's POST /api/fixture clears its activeScene (desk.js:1680).
+  Undo = `../laser/desk/api/undo` + `../light/api/scenes/recall {id: lit scene}`. Status: "unsaved changes" from the laser
+  desk's `unsaved`; "lamps: saved on Save scene" (the lighting desk has no unsaved flag for scenes).
+- MIDI (Web MIDI in the page): default K2 map (see ui/midi/README.md), pick-up for faders/pots, relative encoders step from
+  the screen value, Learn (tap Learn, tap a target, move a control; localStorage), Export map. MIDI_OK is the whitelist of
+  targets; On/Off/lifts/Undo/Save/Release are not in it, and a stored map is read through it.
+- Tests: `npx vitest run serverXR/src/showDesk` -> 47 passed; the brief's set -> see the report. Not tested: a real K2,
+  the stage machine, Chromium's MIDI permission prompt there.
+
+## Space pass (20:2x-20:4x; the owner on the 7fc2aa974 picture: "UI ok, but some things there are huge; you can optimize to use the space right")
+
+Layout and sizes only (`ui/show.css`), no logic, no route, no control added or removed. Measured on the agent screen
+(lane 2) at 1278x758 and 1920x1080, scratch serverXR (`di-dev up show --api scratch`) seeded with the 19:57 saved light
+state (3 lamps, 10 scenes, output.enabled set false); the scratch laser desk had 6 cubes and no MUTH looks.
+Shots and numbers: ~/work/agent-reports-2026-10-31/projector-room/show-space/ (1-rest-1278, 2-after-scene-1278, 3-1920, measure.json).
+
+| What | Before (7fc2aa974) | After |
+|---|---|---|
+| Fader thumbs | live strip 44x44, bank 44x22 | 44x22 on every fader (lying: 44 along the travel, rows 34; upright: 44 across) |
+| Colour pads | 56 px, gap 4 | 40x40, gap 4, one row |
+| Lamp colours | 4x3 grid of 44 px per lamp | 32 px in two rows (6+5) per lamp (brief's fallback, see below) |
+| Scene keys | min 112 px, name cut, row scrolled | 117x70 at 1278: number, full name (12 px, two lines at most), look; scrollWidth 1206 = clientWidth, 0 names cut |
+| Shapes | one row of 44 px, scrolled | two rows of 36 px, 13 px text, spots · dots first; scrollWidth 1054 = clientWidth |
+| Effects + knobs | three flex rows | one grid of five equal columns (208 px at 1278, 336 at 1920); values right-aligned, one edge |
+| Lamp fader travel | ~80 px | 142 px at 1278, 464 at 1920 |
+| Preview / Size strip | ~216x169 (flex) / 76 px | 166x125 (4:3) / 56 px |
+| Lifts | 4 px under Blackout all | beside it, 24 px clear (measured 24 and 24); Blackout all 283x56 -> 220x91 |
+| Rows | 104 / 72 / 250 / >=260 / 48 | 100 / 80 / 238 / >=260 (294 at 1278) / 46; page scroll = viewport at both sizes |
+
+Choices: the shared palette (last-touched lamp) was not built: selecting a lamp by touching its fader can move its level,
+and it is new logic on show night; the per-lamp 32 px pads are the brief's fallback. The brief's "22 wide, 44 tall on
+upright faders" was read as the lighting desk's turned cap (`lighting/ui/style.css` .vwrap 18x26 before its turn); on
+the screen the upright caps stay 44 wide x 22 tall (a 44-tall cap costs 22 px of travel on every lamp fader).
+Limits: the lamp swatches (32x32) are under the 44-in-one-direction rule; at 1920 each cube card keeps ~390 px of pane
+under On/Off (6 scratch cubes, cards do not widen; with the show's 2 cubes they widen); the "rest" shot shows the scene
+the first run pressed (the scratch desk kept it). Tests: `npx vitest run serverXR/src/showDesk serverXR/src/httpContracts.test.js`
+-> 146 passed (one new: the lifts stand 24 px clear of Blackout all); eslint exit 0.
+
+## Touch · Compact, the desk switch, one top line, small caps (2026-10-31 20:55–21:45, Opus agent for dob-fa)
+The owner at the stage Mac (1280 x 800 with a mouse; the browser window is ~1280 x 700): "fix the UI, it is huge … it's
+not the touch screen"; 21:0x "add buttons so I can easily go from one desk to the other"; 21:1x the top part "uses the
+space badly"; 21:2x the sliders "why so ugly".
+- Two densities, nothing lost: Touch (the hand sizes) and Compact (`body[data-density="compact"]`, one block of tokens at
+  the end of show.css). The switch "Touch · Compact" sits in the bottom line before the MIDI line; the choice is kept per
+  browser (`diShowDesk.density.v1`); until one is made, `(pointer: fine)` and no `(any-pointer: coarse)` means Compact.
+- "Show · Light · Laser" (class `deskswitch`) after the mark: plain links ./ ../light/ ../laser/, Show marked
+  aria-current="page"; 44 tall in Touch, 28 in Compact. The bottom links stay.
+- The top part is one line: Touch 64, Compact 48. Blackout all 160x44 / 140x36 (one line; its colour and weight kept);
+  the lifts side by side 100x32 / 90x28, 24 px clear of it in both. "Show desk" stays as the h1 for screen readers; the
+  scene row is labelled "Scenes", its explainer is the row's title (#scenesNote kept for screen readers).
+- Faders: tracks 4 / 3 px in var(--line); caps 24x14 lying, 14x24 upright / 16x10, 10x16; caps muted, var(--text) only in
+  the live strip while a look is live; the inputs stay the hit area, 32 / 20 tall.
+
+Measured on the agent screen (lane 2; scratch serverXR seeded with the 19:57 light state: 3 lamps, 10 scenes,
+output.enabled false); numbers in agent-reports-2026-10-31/projector-room/show-compact/measure.json; CSS px:
+
+| | Touch | Compact |
+|---|---|---|
+| rows at 1278x758 | 64/80/238/330/46 = 758 | 48/62/182/296/32 = 620, air below |
+| 1280x700 (the stage window) | fits, bottom line ends at 700 | fits, bottom line ends at 620 |
+| scene keys | 117x70, 0 names cut | 117x52, number + name on one line, 10 of 10 names cut (…) |
+| colour pads, lamp pads | 40, 32 | 26, 22 in 2 rows |
+| shapes | 2 rows of 36, 13 px | 2 rows of 26, 12 px, no scrollbar |
+| effect pads, knob rows | 76x34 at 14 px, 34 | 76x26 at 12 px, 26 |
+| lamp fader (1278x758) | 44x200 | 22x186; the two masters 44 wide in both |
+| preview | 166x125 | 132x100 |
+| Blackout all, lifts, gap | 160x44, 100x32, 24 | 140x36, 90x28, 24 |
+| smallest control | the di.iiii mark 71x25 | the lying faders 128x20; 0 under 22 px in both directions |
+
+"masters 44 wide" was read as the master faders (44 in both densities); their strips stay 96, because 44-wide strips
+cut "Lights", "Laser" and "Release holds (0)". `--master-w: 44px` in the Compact block builds the other reading.
+Open: at 1280 the one-line top cuts the scene and look names (Touch "MUTH…", Compact "MUTH 05 …"); Compact scene keys
+cut every name; "Sweep beats" is cut at 12 px; not seen on the stage Mac's Chromium; no touch screen tried.
+Tests: `npx vitest run serverXR/src/showDesk serverXR/src/httpContracts.test.js` -> Tests 153 passed (153); eslint 0.
+
+## Two pages, one state (21:2x: "my desk here and the Arch desk are not synced")
+show.js already reads both desks every 1 s (`POLL_MS = 1000`, show.js:23, while the page is visible) and redraws scenes,
+the live look, lamps and status from it, so the poll rate is not the cause. Changed: `HOLD_MS` 1500 -> 1000 (a held fader
+follows the poll 1 s after it is let go). Test: a change on the fake server shows within 2.5 s with no press.
+Open hypotheses for the two machines: the other page hidden (the poll pauses while `document.hidden`); the two pages on
+two different servers (main-desk's own di vs the stage Mac); a guard refusing the other machine's reads.
+
+## Rows · Upright: the fader bank as rows (2026-10-31 22:3x-23:5x, branch feat/show-desk-gaps-2026-10-31 from c19a83534)
+The owner at 22:0x: "update the UI, fix all gaps, look: the faders area is not used right". Method: an audit of the page with its own
+instrument (nine gaps), two designs (Rows, Tiles), a judge; Rows won, with Tiles' colour monitor grafted at row size. Reports:
+agent-reports-2026-10-31/projector-room/show-gaps/ (audit.md, design-lamps-as-rows.md, judge/judge.md, build/, REPORT.md).
+- Rows (default): one lamp = one row (colour tab, name and patch line, a lying level fader, the level, 11 colour pads); the two masters
+  are two short lying faders at the right of the rows; the cubes are one line under them, one card each (name and state, picture,
+  On and Off, a lying Size fader). No element moved: grid placement only (`.bankpart { display: contents }`), so `show.js` render code,
+  ids and `data-midi` are as they were. Compact 1280x700: 44 | 62 | 182 | 380 | 32 = 700; Touch: 56 | 80 | 238 | 280 | 46 = 700.
+- Upright (the console posture, chosen at the 20:2x space pass): the same page with `body[data-bank="upright"]`; a Rows · Upright
+  switch in the bottom line before Touch · Compact, kept per browser in `diShowDesk.bank.v1`. Every Upright rule stays in show.css
+  untouched (a test asserts it). Undo of the default: the Upright button, or `data-bank="upright"` on the body in index.html.
+- The audit's gaps closed: the dead band under the bottom line (`--bank-max` 1fr in Compact too), the lamp card holes, the cube strip
+  cut off, the masters' side air, the colour pads' side air, the Live strip's colours row, the bottom line's right end (the new switch),
+  the top line's slack (56 / 44 tall; Blackout all 48 / 40, lifts 40 / 34). Partly: the air under the cube name (kept for the stop text).
+- The lamp's swatch is a 22 px tab as high as its row (graft from Tiles; the colour logic is show.js's, no brightness filter).
+
+Measured with the audit's own script (measure-show-desk.cjs, headless Chromium, the harness with the seeded 3 lamps, 10 scenes, 2 cubes),
+base c19a83534 against this build, CSS px, Compact 1280x700 | Touch 1280x700 | Compact 1278x758 | Touch 1278x758:
+
+| | before | after |
+|---|---|---|
+| empty share of the whole screen, A | 58.3 / 42.6 / 61.5 / 45.1 % | 40.8 / 35.6 / 43.8 / 37.7 % |
+| dead band under the bottom line | 80 / 0 / 138 / 0 | 0 / 0 / 0 / 0 |
+| cube strip overflow (the 2 cubes) | 30 / 98 / 32 / 100 | 0 / 0 / 0 / 0 |
+| fader bank empty share, A | 69.8 / 57.4 / 69.8 / 60.7 % | 47.9 / 46.9 / 52.2 / 49.6 % |
+
+By the instrument's own definition a small mark is up to 48 px; the Compact tab (22 x 54) is not one, so it counts the tab as empty (Compact is 0.2 point above the design's 40.6; Touch, a 22 x 38 tab, is 0.1 under).
+DOM rects of the build, four screens: no page scroll, no inner scroller, 0 overlaps between controls, 0 controls under 22 px in both
+directions, 0 card children outside or cut, 0 console and page errors; 136 controls against 134, none missing, only the two new Rows and
+Upright buttons added, every control 100 % visible. Controls with one side under 22 px: the 13 lying faders of the Live strip, 128 x 20 in Compact, the same 13 at c19a83534. The page needs
+636 px in Compact (was 620, summed from the base tokens) and 688 in Touch (was 688): at 1280x636 and 1280x688 the bank is 316 and 268
+high, 0 problems.
+
+Found and fixed while building (states the audit never shows; probes in build/):
+- "Release all holds" shown: the Lights label was cut to 34.7 px ("Lig…", Touch 37.3) and both hold buttons overflowed. Cause: a grid track
+  that holds an `overflow: hidden` item starts at 0 (docs/ai/known-fixes.md). Now 70.3 x 29.9 (Touch 73 x 29.9), buttons 77.5 x 30 (80.1 x 32).
+- 3 cubes or more: the cube line scrolls sideways and its scrollbar takes 15 px of its height, but the picture was sized from the line
+  (`100cqh` ignores the scrollbar), so it was 152 px in a 149 px card (Touch 100 in 97), cut at both ends. The card is now the size
+  container: the picture is 180.8 x 137 (Touch 113.3 x 85); with 2 cubes it is as before, 200.6 x 152 (133.3 x 100).
+- 5 lamps, 3 cubes and a stopped cube in Touch (the stop text is three lines): the card needs 109 px of its 95; it scrolls inside itself
+  (`align-content: safe center`), nothing is cut off. 5 lamps: the list scrolls inside itself (336 in 200 Compact, 256 in 152 Touch).
+
+Costs of Rows, said to the owner: Rows is the default because his 22:0x ask is the word; Compact needs 636 px (was 620); the Size fader is
+181 px long in Compact (was 214.6); the Touch cube picture is 133 x 100 (was 166 x 124.5); lamps beyond three scroll inside their list.
+Not seen: the stage Mac's browser, a touch screen, a real MIDI controller on a lying fader, real cubes, the owner; browsers older than
+Chromium 105 (container query units, `:has()`, `display: contents`) have only the fallback heights.
+Lights and laser: no scene, colour, palette or look changed; both halves were arranged in the same job and measured on one page.
+Tests: `npx vitest run serverXR/src/showDesk serverXR/src/httpContracts.test.js` -> Tests 159 passed (159) (showDesk.test.js 57 -> 61: the
+switch, the stored choice and a throwing storage, nothing lost / every Rows rule scoped, the rows fit and the grid areas); eslint exit 0.
+Owed: the layout gate (measure-show-desk.cjs, gate.cjs, the harness) lives only in the agent-reports folder; it moves into scripts/ as a
+repo tool (ledger row, owner: the next show-desk job); a look on the stage Mac's own browser.
+
+## 2026-11-27 07:59 — show desk check tools: light page picture check, missing-looks audit
+
+- Moved two read-only tools from a report folder into `scripts/show/`: `light_page_check.mjs` (from minimap_check.mjs; same measuring, now takes --url/--out/--sizes and --expect N or --show) and `desk_missing_looks.py` (as it was). Owner N7279.7, N7034.4, N7279.3.
+- light_page_check refuses any host but 127.0.0.1, localhost or *-test.diiii.localhost (exit 2): the old tool's default was the live desk. Fit maths are pure exported functions with tests; the browser part only gathers boxes.
+- Tests: `scripts/show/desk-check-tools.test.mjs` (host refusal, fit functions incl. cut light, fill under 50 %, 3 px return, the 11-27 numbers; missing looks rc 0/1/2, 5-letter rule).
+- Real run on a scratch desk made by the recipe from this worktree (show copy of the Sample Night desk, read-only): PASS at 4 of 4 sizes, 33 lights, 0 cut; `--expect 34` exits 1. Output in the chat's scratch folder.
+- README: scratch-desk recipe, "Before a look is called lost", and the mirror_sync-first rule for loading looks (exit 2 = a sign never seen on the rig; the load stops).
+- Fixed the hand-typed time in `fix-aim-fine-trim-compat-2026-11-26.md` (05:0 + x) with the commit time of e30c50a3f.
+- 08:29 (dob-7a, fix round 1 of #1400): merged origin/dev; light_page_check: symlink-safe start, exact refusal rules (a)-(d) incl. the installed di port, LIGHT_PAGE_CHECK_NO_BROWSER for tests, a cut case per edge, exact light count, honest PASS line; desk_missing_looks: whole-word candidates printed for a person, exit 3/1/2 (text alone never exits 0); README recipe steps 1-2 exact; the camera-record time written as the record holds it (2026-11-26 22:40 +04, record time).
+
+## 2026-10-31 — the Show desk's fader bank as rows, Upright kept as a mode (the owner: "the faders area is not used right")
+
+- The Show desk (`serverXR/src/showDesk/ui`) lays its bank out as Rows by default: one lamp = one row (colour tab, name and patch line, a lying
+  level fader, the level, 11 colour pads); the two masters are two short lying faders at the right; the cubes are one line under them, one
+  card each (name and state, picture, On and Off, a lying Size fader). No element moved (grid placement; `show.js` render code, ids and
+  `data-midi` untouched). Upright, the console posture the desk had, is `body[data-bank="upright"]`: a Rows | Upright switch in the bottom
+  line, kept per browser in `diShowDesk.bank.v1`; its rules stay untouched in `show.css` and a test asserts it. Undo of the default: the
+  Upright button, or `data-bank="upright"` on the body in `index.html`.
+- Also in this branch: the Live strip's colours row and the bottom line's right end are filled; the top line is 8 to 20 px slimmer with bigger
+  stops; the lamp swatch is a tab as high as its row (graft from the Tiles design); the wiki's show-desk entry, `vocabulary.md` (Rows · Upright)
+  and `known-fixes.md` (a grid track that holds an `overflow: hidden` item starts at 0) are updated.
+- Fixed on the way, in states the audit never shows: "Release all holds" shown cut the Lights label to 34.7 px; with 3 or more cubes the picture
+  ignored the cube line's 15 px scrollbar and was cut (the card is now the size container); a card taller than its box scrolls inside itself.
+- Measured with the audit's own script, base against this branch, Compact and Touch at 1280x700 and 1278x758: empty share of the whole screen
+  58.3 / 42.6 / 61.5 / 45.1 % to 40.8 / 35.6 / 43.8 / 37.7 %; dead band under the bottom line 80 / 0 / 138 / 0 to 0; cube strip overflow
+  30 / 98 / 32 / 100 to 0; 136 controls against 134, none missing, none under 22 px in both directions, 0 overlaps, no page scroll, 0 console
+  errors. `npx vitest run serverXR/src/showDesk serverXR/src/httpContracts.test.js`: Tests 159 passed (159); eslint exit 0. Details and the
+  states probed: the Rows · Upright section of `feat-show-desk-2026-10-31.md`.
+- Costs of Rows: Compact needs 636 px (was 620); the Size fader is 181 px long in Compact (was 214.6); the Touch cube picture is 133 x 100 (was
+  166 x 124.5); lamps beyond three scroll inside their list. Rows is the default because the owner's ask is the word.
+- Not seen: the stage Mac's browser, a touch screen, a MIDI controller on a lying fader, real cubes, the owner. Owed: the layout gate
+  (`measure-show-desk.cjs`, the gate and harness scripts) lives only under `agent-reports-2026-10-31/projector-room/show-gaps/` and moves into
+  `scripts/` as a repo tool.
+
+## 2026-11-26 — show desk tools: mirrored moving-bar pairs, tilt flip, looks loader
+
+- Moved three tools that lived only in a show report folder into `scripts/show/`: `mirror_sync.py`, `flip_truss_tilt.py`, `live_load.mjs`, with `scripts/show/desk-tools.test.mjs` (synthetic fixtures, loader against a throwaway offline desk from `createDesk`).
+- Rule behind them is DATA read from the presets `constants` (`MIRROR_MODE_PAN/TILT` over `MIRROR_MODE`, `FACE_SIGN`, `CELL_MIRROR_LR`); no FACE_SIGN or axis mode = exit 2. Camera record 2026-11-26 22:40 +04 (record time) (dob-3f's hold, all 18 bars at pan 128, viewed by dob-39): right bars hang turned 180 deg, tilt above centre lands inward on both sides; true mirror = pan R = 65536 - pan L, tilt R = tilt L, R cells = L cells reversed. The first rule (both trusses same way, mirror (65536 - pan, 65536 - tilt)) was measured wrong for that hall; it stays as presets values (`MIRROR_MODE negate, FACE_SIGN -1`) plus `--keep-cells`. Undo: the tools never change their input; the output is a new file (owner N7020, N7024).
+- Cells are mirrored by default from the same lead; `--keep-cells` leaves every colour. The output prints the rule it used. Mutation check: flipping the FACE_SIGN factor in `into` fails 8 of 23 tests.
+- Generalised: the pair list comes from presets units (`L<n>`/`R<n>` default, `--left/--right` options); the desk base URL is an option; no production names in code.
+- The old golden check (28 of 28, 27 of 27 looks) was made with the old hard-coded rule; it is not repeated for the camera rule.
+- Not tested: against a live desk (never touched from this branch); full repo test suite.
+- Round 2 (review): the walk proof allows the partner's cells only; each key the rule uses needs `measured.<KEY>` (same value, confidence not none) or exit 2, `--rule-unmeasured-ok` skips it; the rule line prints confidence and method; a float FACE_SIGN 1.0/-1.0 works. Mutations: flipping FACE_SIGN in `into` fails 8 of 29 tests; letting the walk allow the lead's cells fails the patched-copy test.
+- Round 3 (05:28): `twoSided: true` on a look is kept by the desk (`sanitizeLook`, only when exactly true) and left as it is by mirror_sync.py (named in one line); a boolean measured value for a number constant is refused (exit 2); the float test writes a literal 1.0/-1.0; the --keep-cells test now runs sync. Mutations (FACE int() removed; `if CELLS:` -> `if True:`) each fail one test.
+- Round 3b (05:32): a twoSided look still gets the wall check (exit 1, named); with --copy-suffix it is not copied (named "not copied"); mutation (twoSided ignored) fails 3 tests.
+- Round 4 (05:49): docs say nothing sets twoSided yet (set it by hand); the run proves its twoSided looks leave as they came in (exit 1 naming it); boolean message fixed; wall line names own id/name; capture drops twoSided noted.
+- Round 5 (06:00): test for the --copy-suffix half of the twoSided proof (fails when its BROKEN line is replaced by pass); both exit-1 lists name the new cause.
+
+## Skills batch 1: show-scenes-job, show-checkpoint, hall-compare, release, job-end-gate and a skills index
+
+Ledger N1311.1. Adds five agent skills under `.claude/skills/` and `.claude/skills/README.md` (one index of all skills on dev). Safe `epic-build` flags are the default in `show-scenes-job`; the full rebuild is named destructive and opt-in. `docs/ai/skills/show-scenes-job.md` now points to the skill. No script was changed. Known limits: no checkpoint script exists yet (the skill is the written method, unvalidated as a script); `tools/lint-words.sh` is not in the repo; commands not run in the session are marked UNVERIFIED in `release` and `job-end-gate`.
+
+## 2026-10-28 — Solid walls: walk mode stops at the scene's own walls, trunks and models (part 2 of the Escape-the-Haunted-School parts)
+
+- Before: walk mode only clamped the walker to 2D floor rectangles (`src/components/walkableAreas.js`: "Walk mode has never had wall collision"). A visitor strolled through every wall and trunk.
+- Now: `worldState.solidWalls = { enabled: true }` makes the walker a capsule (radius 0.3 m, eye at `EYE_HEIGHT`, lowest point 0.3 m above the feet, highest 0.1 m above the eye) swept against the meshes the scene is drawn with. It slides along a wall, does not pass through one and does not get wedged in a corner. Off (`null`) is the default and then `walkStep()` is `confineToAreas()` exactly (unit-tested), so every existing project walks as before.
+- Method: three-mesh-bvh `shapecast` + `closestPointToSegment` (the pattern of its own `characterMovement` example), steps of at most half the radius so a thin trunk cannot be jumped over, and contacts applied deepest first (a flat wall is two triangles; applying the diagonal edge's sideways push first made a walker pushing straight at a wall drift 0.4 m along it in 2 s, caught by the first test run).
+- Files: `src/components/solidWalls.js` (maths, collider, keeper), `LiveProjectScene.jsx` (Walker takes `solidWalls`, calls `walkStep`), `src/shared/projectSchema.js` + `shared/projectSchema.cjs` (the field), tests beside each, `scripts/solid-walls/` (the moonlit-forest fixture and the look/measure script for `di-test-browser`).
+- Floors stay as today in this part: no stairs, ramps or falling. Contacts whose normal is mostly vertical never push sideways, and anything under 0.3 m (a kerb, a floor slab) never blocks.
+- Not in this part: flying and the headset's own locomotion (XrLocomotion) ignore the walls; skinned and instanced meshes are left out; a mesh that keeps moving is left out. Phones are not measured (owed), so they get a quarter of the triangle limit.
+- Where it says what it is doing: `data-solid-walls` on the canvas (`on: 125 solid meshes, ...` or `off: ... over the limit ...`), also `console.warn` when off; stats on `canvas.__solidWallsStats`.
+
+# Stage watch, USB cut mode, link lines, show-status route, Show-desk line (plan S11), 2026-11-01
+
+## What it does
+
+- `scripts/stage/watch/` — a recorder service for the stage machine (G04, G11, G12): per-USB-device kernel error rate from
+  `/dev/kmsg`, heat with the sensor's own crit, throttle counts, cpufreq, top 3, journald's share, MIDI Rx, laser NIC
+  counters; link lines once a minute. CSV into the show record, `latest.json` for readers. USB policy warn | cut
+  (default warn), protected devices never cut, one-command undo; udev asks systemd for a 30 s re-check after a hot-plug.
+  README.md there carries the method, sources and limits.
+- `GET /show-status` (serverXR `stage/showStatus.js`, `routes/showStatusRoutes.js`; G25): one JSON of the running show,
+  schema `di.show-status/1` — light scene, laser armed or stopped and why, controller heard, link, heat, the watch, last
+  change; two clocks (`changed_at`, `sent_at`, period 30 s + grace 60 s). Pushed to the di.bo door only when
+  `DI_SHOW_STATUS_PUSH_URL` is set. S12 and S14 plug in with `setProvider('laserSafety' | 'controller', fn)`.
+  `stage/fixtures/show-status.example.json` is the example S06's card is built against.
+- The Show desk: ONE line in the status corner (`showDesk/ui/stageLine.js`), hidden on a server without the route.
+
+## Tests
+
+`npx vitest run scripts/stage/watch serverXR/src/stage` — Test Files 2 passed, Tests 24 passed.
+`npx vitest run serverXR/src/catalogueContracts serverXR/src/stage serverXR/src/showDesk` — Test Files 3 passed, Tests 74 passed.
+
+## Not tested
+
+The stage machine itself (live in a show): its hwmon names, `/proc/asound` text, `/dev/kmsg` as root, the real cut on a
+real controller, the install. The line's warn and alert colours were not pictured (the harness showed only "ok").
+
+## Owed
+
+The usbmon and interface-cut bench (hub and controller at main-desk); the tailscaled CPUWeight bench (his word: heat);
+the read-only journal read of both link drops; the owner's warn-or-cut word; the install window after the show; the Wiki line.
+
+## Round 2 (2026-11-01 04:xx, after the independent verify refused 64acbb3d1)
+Fixed verify A-K (agent-reports-2026-11-01/fix-wave-1/S11/VERIFY.md); each fix and its test: the PR comment https://github.com/dob-0/di.iiii/pull/1239#issuecomment-6551134901.
+Still open: the 2 % CPU bar at the night's rate (met at idle only on main-desk, 1.57-2.35 % over 13 runs); /dev/kmsg's own cost
+(root); S06's side of the shared door fixture; the alert line hides heat and link behind its ellipsis (the title has them).
+
+# feat/studio-screen — the door between the 3D room and the deck (2026-11-10)
+
+Owner (a VJ): the 3D space and the VJ chain have a "logical gap". A read-only trace found the engine
+(plane + components.surface + `network` surface = deck) but no door. This branch is the door.
+
+## What it does
+1. **Screen** in Studio's Create panel (`LibraryPanel.jsx`, entry `SCREEN_ENTRY` in `project/entityPalette.js`).
+   `StudioEditor.handleCreateEntity('screen')` -> `studio/utils/screenOps.js buildScreenOps`: a 16:9 plane
+   (3.2 x 1.8, standing, bottom edge at the view point) named "Screen", bound to the first `network`
+   surface; else a new surface (kind network, ref = first `vj.deck`, else first `top.out`); with neither, an
+   unbound plane. Surface + plane go in ONE ops batch = one Ctrl+Z (useOpHistory batches).
+2. Inspector (plane): "Shows" select, option "Name — source" (`screenSurfaceOptions`), buttons "Open in
+   Projection" (`buildMapPath`) and "Open the deck" (`buildPerformPath` preset `vj`, from=studio).
+   Inspector (file video): section "Live deck", "Show the live deck here instead" = `buildVideoToScreenOps`
+   (new plane at the same transform + deleteEntity of the video, one batch; Undo restores the video).
+   The buttons reach the Inspector through `ScreenActionsContext` (StudioShell.jsx is not touched).
+3. "Edit in Nodes" passes the node id: `StructurePanel` calls `onEditInNodes(row.id)`; `StudioEditor`
+   opens `/{space}/raw/projects/{id}?node=<id>` (the bar's Nodes button still opens the bare path).
+   **RawEditor does not read `?node=` yet** (another agent holds that file; see the change below).
+4. Words: map source kind "Project" -> "3D scene" (`map/MapInspector.jsx:9`). No test baseline names it.
+
+## Not done / open
+- Screens stay dark in Play and in the `project` stage source (needs a measured GPU cost first).
+- Nothing was seen in a browser; only unit tests ran.
+- RawEditor: read `?node=` (below).
+
+## RawEditor change (for the agent holding it)
+On load, read `new URLSearchParams(window.location.search).get('node')`; if a node with that id exists in the
+document, select it and centre the canvas on it, then drop the param:
+```js
+const wantedNode = new URLSearchParams(window.location.search).get('node')
+useEffect(() => {
+    if (!wantedNode || !document?.nodes?.some((n) => n.id === wantedNode)) return
+    selectNode(wantedNode); focusNode?.(wantedNode)   // use RawEditor's own select/center helpers
+    const q = new URLSearchParams(window.location.search); q.delete('node')
+    window.history.replaceState(null, '', `${window.location.pathname}${q.size ? `?${q}` : ''}`)
+}, [wantedNode, document?.nodes])
+```
+
+## Tests
+`src/studio/utils/screenOps.test.js`, `StudioInspector.test.jsx` (screen rows), `panels/LibraryPanel.test.jsx`,
+`StructurePanel.test.jsx` (node id). Wiki: map article paragraph, `updated` 2026-11-10.
+
+## 2026-10-07 — an opt-in `manage` scope on sync keys, so a follower's trash, privacy and move reach the host
+
+- Owner's yes: 2026-10-07, ledger row N204. Stacked on PR #800 (a project's life crosses a follow, host to follower).
+- Design first, DRAFT for security-auditor review: `docs/architecture/SPEC_space_sync_keys.md` §13 and
+  `docs/architecture/SPEC_follow.md` "With a `manage` key".
+- Scratch servers and the integration harness only; no dev.diiii.xyz, no installed di, no real keys.
+- Built: `scope` column on `space_sync_keys` ('edit' default), `sync_key_actions` table (the key log),
+  `syncKeyActions.js` (limits 10/h 30/d trash and move, 30/h 100/d private; counted from the log under a per-key
+  lock), `canManageProjectsState` in index.js used by exactly the trash, private and move gates;
+  the second manage key of a move (not added to the editor scope) — first an `X-Di-Sync-Key-Also` header, moved to the JSON body as `alsoSyncKey` by review L4; the header is not read (corrected 2026-10-20, review r3 I3). New routes:
+  `GET /api/sync-keys/self`, `GET /api/spaces/:id/sync-keys/actions`, `POST /api/spaces/:id/sync-keys/:keyId/undo`.
+  Follower: asks its key's scope every 10 min; `planProjects({ manageThere })` mirrors guards 1-3 the other way;
+  base now keeps `visibility`; `moveThere` uses the other follow's key (index.js `sameHostSides`). CLI:
+  `di invite SPACE --manage | --actions | --undo KEYID`; `di follows` shows `key: manage|edit`. Wiki entry updated.
+- Tests: `syncKeyManage.test.js` 15/15 (one real server, auth on); followProjects 26/26; contracts 199/199;
+  follow integration 53/53 twice (7 new, ~215 s each); with the carry switched off 4 of the new integration tests fail.
+- Pre-existing, not this branch: `scripts/di/openFile.test.js` "di mcp from an install" fails on #800's branch too.
+- Owed: an interface panel for sync keys (mint with the manage checkbox, key log, undo) — on a hosted di.iiii a
+  manage key can be minted today only from a signed-in session calling the API; security-auditor review; a real
+  two-machine run.
+- Round 2 (independent security review, verdict "do not merge"; PR back to draft): C1, H1, M1, M2 and L1–L4 fixed,
+  manage keys 90 days with a 14-day warning, spec §13 rewritten to what the code holds (resolution table §13.9).
+  The reviewer's six tests are in the suite (`syncKeyManage.review.test.js`). Results: 23/23 key suites,
+  contracts 199/199, follow integration 54/54 on one run and 53/54 on the other; the one failure is the
+  pre-existing "start from now" flake, which also fails on #800's branch (2 of 5 runs there, 1 of 5 here).
+- Round 3 (review round 2, "merge after fixes"): R2-A communal/guest space refused by id, token scopes counted,
+  fail closed; R2-B positive `via:'signin'` stamp + one re-issue helper; R2-C session mints off when the cookie key
+  is a token (startup warning); R2-D follower reads the address pin. Key suites incl. the reviewer's round-2 file:
+  32/32. The full batch was stopped by the session for low memory and is owed.
+
+## 2026-10-20 — #811 brought onto dev and finished
+
+- Base changed from #800's branch to `dev` (#800 merged today as c2134fbf, squashed). Merged origin/dev; every
+  conflicted file was resolved as dev's version plus #811's own delta (d80dc543..1473a83c) applied 3-way, then the
+  hunks by hand (follower.js `slugs` + `key`, ui.mjs `followKeyLines` beside the one-address lines, projectRoutes.js
+  dev's file lock for writes + #811's per-key lock, the move kept in-process). CURRENT.md is dev's.
+- Review status: round 1 (C1, H1, M1, M2, lows) and round 2 (R2-A..D) fixed in the branch; the round-3 review was
+  started 10-07 and never written. Re-checked today on the merged code: the scope is opt-in (`manage: true` only),
+  default `edit` in the store and the database column, checked on the server for trash, hide and move.
+- Found and fixed: an `edit` key as the move's second key answered 401 instead of 403 (known-fixes row). Three
+  contract cases added to syncKeyManage.test.js, on their own client address because the suite already spends the
+  mint limit of one address (30 per 10 minutes).
+- Evidence: new cases 2/21 failing before the fix, 21/21 after; scope check removed on the server -> 2 fail; same-owner
+  check removed -> 1 fails; the reviewer's round-1 file on the pre-fix head 712aff84: 6 fail (C1: "move answered 200").
+
+## 2026-10-01 — a sync light in the space bar and a four-word join code, so two installs link without a terminal
+
+- Built sketches A + C of `~/Downloads/di-sync-ui/sketches.html` (owner-approved, words kept). Spec section:
+  `docs/architecture/SPEC_follow.md` "The sync light and joining with four words". Wiki: article `link-a-machine`.
+- **A, the light** (`src/sync/`, mounted in `SurfaceBar`): `SYNCED · show-laptop · 0.1 S` / `show-laptop NOT ANSWERING · 2 MIN`; a
+  panel with the host, last edit, files still coming, clashes today (host's version kept), Invite a machine, Stop
+  following. Text rules are one pure file (`syncLight.js`); "SYNCED" is said in one case only and the test walks all
+  1,152 input combinations. Facts: `GET /api/spaces/:spaceId/sync` — owner/admin, or the person at the machine when
+  auth is off; never the key. `follower.js` now reports `hostAnswering`, `hostRefused`, `lastAnswerAt`, `latencyMs`
+  (round trip of the small project-list read; a parked read is never used) and `convergedAt`, and publishes before a
+  parked read so a quiet room is not "connecting" for 20 s. The host hears followers through `POST /machines/sync`
+  (`hub.noteFollower`, never for a guest).
+- **C, join**: `joinCodeStore.js` (+ `joinCodeWords.js`, EFF Short Wordlist #1, CC BY, with our cuts listed). Only a
+  hash is stored; the real sync key is minted at redeem by `mintSyncKey`. 10 minutes, one space, single use,
+  revocable, one live code per space. Two anonymous routes sit BEFORE the blanket write gate; wrong guesses are
+  counted by the store itself because `rateLimit.js` exempts local installs. The Join form (`JoinMachine.jsx`, on the
+  local home) goes through this install's own server (`follow/join.js`), which refuses itself / already followed /
+  same-named space (needs merge) BEFORE spending the code.
+- Seen on the real surface: two real servers (host :4361, joiner :4362, DI_LOCAL=1) + vite :5191, Chromium at 1280x800
+  and 390x844 DPR 3 under the browser lock: join form -> found -> joined; light "SYNCED · main-desk · <0.1 S"; panel;
+  invite code with addresses; host killed -> "main-desk NOT ANSWERING · 22 S" with the sketch's sentence. 390 px: chip
+  and buttons 44 px tall, no horizontal overflow (scrollWidth 390), `--sbar-h` follows the two-row bar.
+- Tests: joinCodeStore (17), followRoutes (10), join (9), syncStatus (5), hubFollowers (4), followerLight (4),
+  joinIntegration (12, two real servers incl. auth-on and DI_LOCAL), syncLight (20), SyncLight (11), JoinMachine (4),
+  plus a guest case in machines/routes.test.js. Mutation-checked: removing each guard fails its test.
+- Owed, plainly: no QR (needs a library); no "2.5 GB" in the found line; no host-side "stop sharing" button (use
+  `di invite --revoke`); clashes-today and host's follower list are in memory (a restart resets them); real
+  Tailscale numbers not measured (loopback: 2-3 ms); the sketch's "Nothing is lost" holds only while the host's op
+  log holds the gap. The first invite has a door on the space's card (Manage row), because the light itself only
+  appears once something is shared.
+- Workaround named: `serverXR/node_modules` here is a symlink to `~/work/di.iiii/serverXR/node_modules` because
+  `di.iiii-pack-team-laptop` has none; the real fix is `npm --prefix serverXR ci` in this worktree.
+
+## 2026-11-12 — Studio: number-keys switch and "GO on Light" with a replace question
+
+- Keys 1-9 in Studio now have a visible Keys 1-9 row (and a collapsed-header chip) with one-touch off, kept on this device; default stays ON.
+- The scene editor's "Play" is now "GO on Light"; before loading it reads Light and asks once if Light runs another project's cue list.
+- Written without running anything (the machine was under a frame-rate gate), then checked on a throwaway CPU box: the 13 test files that load the changed modules, eslint on the changed files, and the push checks. The first box run failed `src/copyVocabulary.test.js` (the wiki paragraph said room) and `docs:ai:check` (the box's git branch was not this branch); the word is fixed.
+- Known limit: the editor's GO skips the cooldown and who-may-choose guards of `RoomFavourites.jsx`.
+- Review fixes: an unnamed Light list asks, ids compared by their first 64 characters; the confirm uses the asked answer's replace(); GO on Light only drawn with onPlay; no aria-pressed on the two toggles; the row note is one line.
+- Second review fixes: the confirm sends the document and cue the editor shows at that moment; one GO at a time (a press while Light has not answered sends nothing).
+
+## 2026-12-16 — Monitor → Usage: how the AI week goes, from every machine
+
+- The owner asked for "charts of usage but extended ... in which point and how its going like advanced usage tracking" (N9814),
+  picked a page in the di app with every login, chat and helper, keys, Colab and credits, and a week line with forecast, day by day,
+  weeks compared and a warning when over pace (N9815), said yes to the sketch (N9820) and to the build (N9828).
+- `GET /api/monitor/usage` runs ONE program, `di-usage page` (di-atlas `tools/usage/di-usage`), on the Models tab's local door: the
+  local tier only, admin, the same machine at di's own address, di's own page. Kept 60 s, one read at a time.
+- The Usage tab (key 0) reads it every minute: strip per plan login, the week line with safe pace and forecast, over pace, keys and
+  credits, day by day, weeks compared ("reset moved" when a reset came early), and every chat and helper of every machine.
+- Walked before merge with the door's real answer routed into the page (the tree's vite proxy is refused by the same-machine guard,
+  as the Models door is): fit 0 at five sizes. The installed walk at http://diiii.localhost/ comes after the install.
+
+# feat/ux-move2-pull-to-move — View | Edit: a new box stays in reach (2026-10-29)
+
+Base `origin/dev` 42db10536 (rebased 2026-10-29). Worktree `~/work/di.iiii-move2`. Not pushed. Test copy the owner tried:
+`http://move2-try-test.diiii.localhost/move2-try/studio` (di-dev stack `move2`, scratch data). The branch name is historical
+(it began as a "Move 2" try-out); what ships is the Studio's **View | Edit** switch.
+
+## Why
+
+UX audit 2026-10-28, finding F030 (`~/work/agent-reports-2026-10-28/ux-audit/findings.json`; pictures `capture/flows/T5/desktop-08.png`
+→ `desktop-10.png`): the child and the senior pulled the box they had just added; the Studio was in Navigate, the view turned and the
+box left the screen. Plan slice S55 "a new box stays in reach". The owner tried a pull-to-move build, then said "look it can be the edit
+mode and view mode"; the lead read it back and he said "yes"; after trying View | Edit on the test copy he said "fine".
+
+## What View | Edit is
+
+- **One switch** `ViewEditSwitch.jsx` (+ `styles/view-edit-switch.css`): square, Inter, house tokens, 44 px targets; top centre of
+  the desk Studio and in the phone's top row (where the old Edit/Editing button was). Same state as the Tools window and the E key.
+  In code View = the Navigate tool, Edit = the Edit tool (`viewportEditMode`).
+- **View:** every pull turns the view; nothing can move by accident. Move 1, untouched.
+- **Edit:** a left drag, or one finger, that starts on the ONE selected thing slides it on the horizontal plane through the grabbed point
+  (three.js DragControls' ground-plane drag, `Ray.intersectPlane`): height never changes, the grabbed point stays under the pointer. A ray
+  grazing that plane (slope under 0.1) uses the upright plane facing the camera and keeps only its sideways part; a floor hit farther
+  than 20 grab distances is skipped. Release = one `onTransformCommit` = one `updateComponent` op = one undo step. Under 3 px it is a
+  click. A cancelled pull (pointercancel, window blur) puts it back, nothing written.
+- **Always the camera (Move 1), also in Edit:** a press anywhere but the one selected thing; Alt/Shift/Ctrl/Meta held; the middle or right
+  button; a second finger; a press on a gizmo handle; two or more selected. The arrows (gizmo) stay for exact moves.
+- **Never moves by a pull:** a locked or hidden thing, the place's own geometry (`isPlaceGeometry`: building / `viewRole: architecture`,
+  `place-hall`, venue plan, steel, fixtures, rig pieces, beams), or anything inside one of those. Not on a visitor's page (no
+  `onTransformCommit`), not in Walk, Fly or XR.
+- **Adding** from Create (also the quick insert and a drop) switches to Edit (`StudioShell.jsx` wraps `onCreateEntity` /
+  `onCreateFromAsset`); the new thing is already selected by `StudioEditor.jsx` `handleCreateEntity`.
+
+## Files
+
+- `src/studio/components/ViewEditSwitch.jsx`, `src/studio/styles/view-edit-switch.css` — new: the switch.
+- `src/studio/navigation/pullToMove.js` — new: the pull (pure rules, `PULL_TOOLS = ['edit']`, `pullPressAllowed`, `createPull`, `usePullToMove`).
+- `src/studio/navigation/useCameraNavigation.js` — takes `mode` (the Studio tool) and `pull`; the pull branch runs before Move 1's, only in Edit. Move 1's branch not edited.
+- `src/studio/components/StudioShell.jsx` — the switch on desk and phone; Create switches to Edit.
+- `src/studio/components/StudioViewport.jsx` — builds the pull; the gizmo registers itself; pose and selection box follow a pull.
+- `src/studio/components/BoxSelect.jsx` — no box from a press that started a pull.
+- `src/studio/utils/entityObjectRegistry.js` — `getEntityObject`.
+- `src/studio/navigation/moves.js` — comment only. `useMoveSettings.js`, `StudioHelpDialog.jsx` — one mouse table "View and Edit (like Sketchfab)".
+- `src/wiki/wikiContent.js` — the VIEW | EDIT paragraph, `updated: '2026-10-29'`. `docs/ai/vocabulary.md` — row "View | Edit".
+- `docs/ai/known-fixes.md` — F030 entry. Tests: `src/studio/navigation/pullToMove.test.js` (new), `src/studio/components/StudioShell.test.jsx`.
+
+## Decisions and readings (say if wrong)
+
+- **Changed on purpose, then kept as a mode (S55V2, owner 2026-10-29 "i think we can have this as mode … what we have never lose"):**
+  the Edit tool's mouse was "exactly like Blender" (left button only selects, middle orbits; 2026-10-12, `ed2c5290e`). The default in
+  Edit is now Pull to move (camera = Move 1, plus the pull), and **Scene → Move → Mouse in Edit → Like Blender** brings back the
+  2026-10-12 map exactly (`navigation/editMouse.js`; `editMouse.test.js` compares it with origin/dev's map).
+- **Words:** `vocabulary.md` already uses **view** for a named camera a project keeps; the switch uses the owner's own word "View", and
+  the new row writes both meanings down.
+- No "Move 2" ships: `MOVES`, `DEFAULT_MOVE_ID` and `move1.golden.test.js` equal `origin/dev` (`preference.js` only gains the Edit
+  mouse key). A browser that stored
+  `move-2` during the try-out reads Move 1 (`normalizeMoveId`).
+- "Rig of a place" = fixtures, rig pieces, beams and steel; a light added from Create is the person's own and pulls.
+- With two or more selected a pull is the camera's; moving a whole selection by a pull is not built.
+
+## Tests
+
+See the commit and the round-3 result file `~/work/agent-reports-2026-10-28/ux-fix/round3b/S55V-work.json` for the runs after the
+rebase (scoped vitest through `di-cool 85 900`, eslint on changed files, and the same tests run against `origin/dev`'s product files to
+show they fail on the old code).
+
+## Not done / limits
+
+- Not pushed, no PR. `npm run build`, `start-check`, full `npm run test` not run (heat rule; scoped runs).
+- Touch: a second finger during a pull is not a pinch (the first finger belongs to the pull). Snapping does not apply to a pull.
+- Open PRs #1174 (Undo/Redo buttons) and #1176 were not on `origin/dev` at the rebase; whichever lands second rebases.
+
+## Review (S55V, 2026-10-29)
+
+- The switch now has the keys of a radio group (WAI-ARIA APG "Radio Group"): one Tab stop, the arrows flip it (`ViewEditSwitch.jsx`;
+  test "the switch is one Tab stop…" in `StudioShell.test.jsx`, fails on the commit before).
+
+## What this branch replaced, and where each one is kept (S55V2, 2026-10-29, rule "nothing we have is ever lost")
+
+Read from `git diff origin/dev...HEAD` (every `-` line of the branch):
+
+| Was on origin/dev | Now | Kept as |
+|---|---|---|
+| Edit's mouse = `blender` map (2026-10-12 "edit like Blender", `ed2c5290e`; StudioViewport `getNavigationPreset(editMode === 'edit' ? 'blender' : 'studio')`) | Edit default = `studio` map + pull | **Mode**: Scene → Move → Mouse in Edit → Like Blender (`editMouse.js`, key `di.studio.navigation.editMouse`); `editMouse.test.js` = origin/dev map |
+| Blender's per-pixel turn speed in Edit (`viewportHeight / 900`) | unused with Pull to move | **Mode**: comes back with Like Blender (the same `preset.id === 'blender'` line, untouched) |
+| Help → Shortcuts: two mouse tables, "Navigate (like Sketchfab)" and "Edit (like Blender)" | one table | **Back**: both tables, titled "View, and Edit with Pull to move" and "Edit with Like Blender" |
+| Help note "The tool picks the mouse: Navigate moves like Sketchfab, Edit exactly like Blender." | `VIEW_EDIT_HELP_NOTE` | **Mode**: the note now names both Edit mice; the old sentence is true again with Like Blender |
+| Phone top row: one toggle button "Edit" / "Editing" | View \| Edit switch (same state, same place) | **Tool**: the switch does the same toggle; the Tools window's Navigate / Edit and the E key are unchanged |
+| `StudioShell` passed `onCreateEntity` / `onCreateFromAsset` straight through | wrapped: adding switches to Edit | added behaviour, nothing removed (with Like Blender the left button then only picks, as on 10-12) |
+| `// eslint-disable-next-line react-hooks/exhaustive-deps` above `bindings` useMemo | removed | not a behaviour (the deps are complete) |
+
+Not touched by the choice: View (Move 1, `move1.golden.test.js` unchanged), the Shift+? "Mouse navigation" preset (`NAVIGATION_STORAGE_KEY`,
+read nowhere in StudioOrbit on origin/dev either), Walk/Fly.
+
+## Review (S55V2, 2026-10-29)
+
+Independent review of `45d8ec7f5` (Mouse in Edit). Like Blender gives Edit origin/dev's `blender` map and no pull (`presetForTool`,
+`pullOnFor`; both the pull hook and the press branch are off). The new tests fail on `88b5e6624` (3 files, editMouse.js missing,
+2 UI tests red) and pass here with the related suite (12 files, 193 tests). Reviewer fix: the stale header comment in
+`useCameraNavigation.js` (said the Studio uses 'studio' in Edit always). The default stays Pull to move: the owner names it in the
+merge window; Like Blender is one click away in Scene → Move.
+
+## 2026-10-28 — One di.iiii question box and an Undo notice (UX fix S01)
+
+- Added the shared primitive in `src/components/ui/`: `AskDialog` (role=alertdialog, named buttons, Esc says no, Tab stays inside, a danger question starts on the safe button, optional one-line field), `UndoNotice` (role=status, Undo for 10 s, hover or focus holds the clock), `useAsk` / `useUndoNotice` (promise-style `ask()`, `notify(message, onUndo)`), `ui.css` (house tokens, square corners, Inter, 44 px buttons).
+- Added `nativeDialogs.budget.test.js`: counts `alert(` / `confirm(` / `prompt(` calls with the plan's one rule and lets the count only go down. Measured 112 on origin/dev db7d9c667 (the plan judge got 109 with its own run; the guard uses its own measure). S47 and S48 take it to 0; each slice that removes calls lowers `BASELINE`.
+- No user of the primitive yet, so no screen picture and no wiki line: the first users (S02, S04) bring both. Nothing here is a bug fix, so no known-fixes entry.
+- Not done: no app uses it yet; the AskDialog is not mounted anywhere (each user renders `{askDialog}` from `useAsk()`).
+- Review fix: each question and each notice now starts fresh. `AskDialog` mounts its box only while open, and `useAsk` / `useUndoNotice` key every ask and notice, so a field never shows text typed into an earlier question and the same message twice gets its own full 10 s. Three tests cover it; they fail on the first version of the branch.
+- Review fix: `useUndoNotice` now keeps its `role=status` live region in the page all the time and only changes what is inside it, so a screen reader reads the message out (a region added together with its text is often not read). A standalone `UndoNotice` still carries its own status wrapper (`region` prop). The hook test checks the region is there and empty before the first notice; it fails on the earlier code.
+
+## S13b — the language table (UX plan, languages design 2026-10-29, ledger N1490)
+
+- One table: `shared/i18n/languages.cjs` (server) and `src/i18n/languages.js` (client mirror): en (bare), hy (Հայերեն, ՀԱՅ, hy_AM), ru (Русский, РУС, ru_RU); hy and ru `public:false`.
+- Helpers on both sides: `splitLang` (a whole lower-case first segment only), `withLang`, `isLanguageFree` (works, chat, light, ai, static directories, paths with a file extension), `isPreviewHost` (`dev.*`, `*.localhost`).
+- `shared/i18n/langPath.cases.json` is the one case table; `src/i18n/languages.test.js` runs it through both copies and fails if their data drift.
+- `en`, `hy`, `ru` reserved from the table (`shared/reservedSegments.cjs`, `RESERVED_APP_SEGMENTS`); robots.txt twins for `/hy|ru/admin|preferences`.
+- Fix: `createBasePathHelpers` and `stripAppBasePath` own whole segments only (base `/hy` no longer turns `/hyper/studio` into `per/studio`). `getBasePrefix` unchanged.
+- `scripts/i18n/count-short-ids.mjs`: read-only count of space/project ids under 3 characters (guest view) on prod, dev and main-desk.
+- Nothing is wired to a page yet: no visible change. Next: S13c (core words), S13e (server head), S13f (router basename).
+
+What the change replaces, and where the old stays (nothing is lost): the `startsWith` base-path strip is replaced by a whole-segment strip — the old behaviour was a bug (`/hyper/studio` → `per/studio`) for any base path, and every real base path (`/app`, `/hy`) still strips exactly as before for `/app`, `/app/x`. `/hy/…`, `/ru/…`, `/en/…` were empty shells that fell through to the space lookup; they are now reserved words (no space can be named so: ids are 3+ characters, `spaceStore.js:23`). No English address changes.
+
+## A page project shows page tools only (UX fix wave 3, slice S16, PR a)
+- Replaces: the full 3D toolset drawn on every non-empty project, also a page (#1161 opened the page, kept the tools).
+- Kept (nothing is lost): "Add a scene" (cluster Scene row, phone bar) brings every 3D tool back with Create open, for the page's life;
+  "⚒ All tools" (mode) keeps the old full screen on every project; a page that also holds a scene is unchanged; `?open=create` still opens Create.
+- Files: StudioShell.jsx (`pageOnly`, `handleAddScene`, phone bar), StudioControlCluster.jsx (`pageOnly`, `onAddScene`), StudioViewportLayout.jsx (`shared.pageOnly`).
+- Measured (agent lane, scratch stack ux-s16): page project 1440 px 13 -> 0 3D buttons, 390 px 8 -> 0; canvas 0 before and after; scene projects 13 / 8 unchanged.
+  Pictures and counts: ~/work/agent-reports-2026-10-28/ux-fix/wave3/S16/shots/.
+- Tests: StudioShell, StudioControlCluster, StudioViewportLayout, StudioJamMode, StudioCueStrip, move1.golden, viewportMode (5 new fail on origin/dev).
+- Not in this PR (PR b): "Add pages or pictures" opening the file chooser (F029); "Add a scene" from the plain project view opening Create on a phone (F086); the "Add something" coach pill on a page.
+
+# Session: feat/ux-s18-code-editor (UX wave 3, slice S18, finding F018)
+
+## What the change replaces, and where the old stays (owner rule 2026-10-29: nothing is ever lost)
+- Replaces: the Code window's bare `<textarea>` (CodeEditorArea.jsx, system `monospace` 12 px, no name, no line numbers/colours/find, Tab left the box).
+- Old stays as a **mode**: the same textarea (`PlainCodeArea`) is chosen with "Use a plain text box" under the editor (remembered in localStorage `di.codeEditor.plain`; "Use the code editor" goes back). It is also shown while the editor loads and if the editor fails to load (error boundary). The old code is in git history of origin/dev 8f20185c1.
+- The commit path (400 ms idle, blur, unmount -> `onCommit`) is the same code for both, `codeBuffer.js`.
+- The default stays the new editor only because slice S18 in the plan says so; the owner can flip the default.
+
+## Dependency provenance (rule: provenance and law) — read from node_modules/<pkg>/package.json and LICENSE, 2026-10-29
+All "license": "MIT", LICENSE first line "MIT License" (copyright Marijn Haverbeke and others):
+@codemirror/state 6.7.6 · view 6.43.15 · commands 6.11.1 · language 6.13.1 · search 6.7.2 · lang-javascript 6.2.5 · lang-html 6.4.12 · lang-css 6.3.1 (all exact in package.json/package-lock.json). `@lezer/highlight` 1.2.5 is new too (not in origin/dev's lockfile; corrected by the reviewer: `git show origin/dev:package-lock.json | grep -c lezer` = 0), a direct dependency, exact, MIT. Transitive (read by the reviewer from each node_modules/<pkg>/package.json, "license": "MIT"): @lezer/common, lr, html, css, javascript; style-mod; w3c-keyname; crelt; @marijn/find-cluster-break.
+Method source: CodeMirror 6 reference (codemirror.net/docs/ref) — tab-focus mode (`temporarilySetTabFocusMode`) is the library's own WCAG answer.
+
+## Build size (`npm run build`, same machine, before = origin/dev with the deps installed but unused)
+- Before: vendor 791.10 kB (gzip 240.01), 304 js files, 7 974 833 bytes JS total.
+- After: vendor 791.10 kB unchanged (same hash); new `codemirror-vendor` 493.69 kB (gzip 171.60) + CodeMirrorBox 2.34 kB (gzip 1.19) + css 0.62 kB; 307 js files. Not in index.html: loads only when the Code window opens an editor.
+- Before adding the `manualChunks` entry the same code made vendor 1 285.81 kB (+495 kB on every route) — caught and fixed.
+
+## Review fixes (wave 3 reviewer)
+- The editor is marked dark (`EditorView.theme({}, { dark: true })`): before it, CodeMirror's light base theme drew a black caret, a light grey find bar and a light selection on the dark studio.
+- studio-code.css rules inside the editor name `.cm-editor` too, so they outweigh the library theme whatever loads last (mono font, gutters, active line).
+- A change from outside (asset insert, sync) replaces only the part that differs, so the cursor stays where it was.
+- "Use a plain text box" is at least 24 px tall (WCAG 2.5.8).
+
+- Picture step fix: the editor has a height limit (70vh) and scrolls inside, so the find bar and "Use a plain text box" stay reachable with a 680 KB file; the line-number gutter is opaque.
+
+## Not done / owed
+- The 680 KB sample-hall file in a browser, desktop and phone, before/after pictures: not taken by this builder (see S18-work.json notes).
+- "Whole page sent at each pause" is S31.
+
+## Round 2 (picture step)
+The editor now fills the free height of its own Code window (desktop) and Code sheet (phone) through a flex chain with min-height 0; the 70vh cap is gone. Nothing removed: the plain text box, find, opaque gutter stay.
+
+Review of round 2: the Code window body and the phone Code sheet body keep their own scroll (no `overflow: hidden`), so the buttons and the library list under the editor are never clipped.
+
+## Empty rig pages offer the next step as a button (UX slice S22, finding F038)
+- NextStep.jsx / nextStep.js: plain line + buttons on the empty cards (rental, positions, looks), plot (hall) and scenes pages; no script name in the page text.
+- New actions in the app: "make a first look" (every lamp `point` at the stage centre, open white), "load looks from a rig file", "load the hall plan" (hall.json).
+- rigLooksFrom / groupKeys / rigLooksOp moved to src/rigbuild/rigLooksFrom.js; scripts/rigbuild/looks.mjs imports and re-exports them (still runs: `node scripts/rigbuild/looks.mjs --rig …`).
+- Kept: every script (looks.mjs, rental.mjs, load-plot.mjs, show-cues.mjs) runs as before; the old hint text lives in git (origin/dev fe77231ee).
+- Not a server route (the plan's idea): the buttons send ops through the page's own op path, which already has undo, read-only and the server's write check.
+- Tests: src/rigbuild/nextStep.test.jsx (16); rigbuild + styles + rig tools suites green. Seen: desktop + phone, dark, scratch stack (agent report S22/shots).
+- Picture fix: the empty scenes deck's button was bare text (nextStep.css reads --ink/--paper, scenes.css set neither); scenes.css maps them to the deck's --sc-* colours and keeps its 44 px. Guard: nextStep.test.jsx "sets the colours its CSS reads" (fails on the old scenes.css).
+- Not done: the kit's rig card still has no try link ("Start a rig" needs a page that makes a project first).
+
+# feat/venue-profile-go-2026-11-01 — venue profile, `di show go`, checkpoint, show skills
+
+Slice S13 of the show-day fix plan (agent-reports-2026-11-01/audit-show-day/PLAN.md), gaps G07, G10, G12, G13, G15, G16, G20, G27.
+Base `origin/stage/copy9-2026-10-31` (63d9dc1dd). Built 2026-11-01 03:0x–03:4x by one Opus agent.
+
+## What changed
+- `scripts/show/` (new): `di show go | checkpoint | profile | mark`, the venue profile loader (flag > DI_* env > venue file >
+  default; a machine marked for another venue is refused), a read-only probe, the GO lines under ILDA's four phases, the
+  checkpoint (from di-atlas a0ffd48), a lint that fails on a production name or id in any default, two seed profiles.
+- `scripts/di/cli.mjs` + `ui.mjs`: the `show` command (lazy import, a clear message when a pack has no show tools).
+- `scripts/pack-runtime.mjs`: ships `scripts/show` as `show/` beside `cli/` (tests left out).
+- Skills: `show-checkpoint` corrected (the command exists now), `show-night` and `crew-channel` new, `job-end-gate` gains
+  2b scratch-keep and 5b LESSON/SLIP closure.
+
+## Found while building (each guarded by a test)
+- GNU `readlink -f` prints a path for a missing `current` link: a machine with no running di read as version "current".
+  Both bash halves use `readlink -e`; `checkpoint.test.mjs` "fails (exit 1) … when no version is running".
+- A static import of `../show/` from `scripts/di/ui.mjs` broke every `di` command in an installed copy (`cli/` has no
+  `../show/` until the pack ships it); caught by `openFile.test.js`. ui.mjs now holds a pointer, not an import.
+- The stage machine's tailnet address was kept out of this public repo: host and user live in the operator machine's
+  `~/.di/data/show/venues/<id>.json` or `DI_SHOW_HOST`.
+
+## Tests
+`npx vitest run scripts/show/ scripts/di/ scripts/packProfile scripts/check-agent-frontmatter` → Test Files 51 passed (51),
+Tests 754 passed | 1 skipped (755). `npx eslint scripts/show scripts/di/cli.mjs scripts/di/ui.mjs` → 0 problems.
+
+## Owed (rows)
+- GO seen once on the real stage machine, in daylight (owner); `di show mark <id>` on it (provisioning, S14).
+- The owner confirms both seed profiles (`toConfirm` lists); LSO, zone, stop limits (G06); the port plan (G12).
+- The interfaces GO reads from S10 (release.json, PATCHES), S11 (watch unit + csv), S12 (`safety` block), S14
+  (`midi.heardAt`, posture unit): NO-GO until each lands; names are this slice's, one line to change each.
+- "venue" is not in `docs/ai/vocabulary.md` (its word is "place"): the owner or the word keeper decides.
+- Project documents of a space are not yet in `di show checkpoint` (skill step 1b by hand).
+- Wiki entry for `di show` (`src/wiki/wikiContent.js`) not written.
+
+## 2026-11-10 — VJ deck: Resolume layout in di style
+
+Owner: "yes like resolume in di style". A layout and controls build on the EXISTING deck
+(`src/raw/components/vjDeck/VjDeckView.jsx`, `src/project/tops/vjDeck.js`), not a new deck or engine.
+Branch `feat/vj-resolume-layout`, on top of 64eaadab7 (bypass / solo / side / crossfade in the model).
+Earlier design: di-atlas-perform `decisions/2026-09-24-vj-pure.md` (layout A).
+
+### Layout (placement `perform` or `inside`; the node-panel `window` placement uses the same markup, compact)
+
+1. TOP BAR, one row (`.vj-deck-top`): BPM readout, TAP, reset, "follows Light" tag | CROSSFADER
+   (`.vj-deck-crossfader`: label A, range 0..1 = `deck.crossfade` via `setCrossfade`, label B) | MASTER
+   slider + number | + Layer, - Layer, + Column.
+2. MAIN (`.vj-deck-main`), two columns.
+   - LEFT, flexible: the clip grid. First row = column triggers. One row per layer.
+     Each layer's strip head (`.vj-deck-layer`): `[B]` bypass, `[S]` solo, name, clear `x`; second line:
+     side select (- / A / B) and blend select; third line: opacity fader + number.
+   - RIGHT, fixed 300px when wide: `.vj-deck-monitors`, two 16:9 monitors stacked, each with a mono uppercase
+     caption: PREVIEW (`.vj-deck-monitor--preview`: the selected clip, its live picture if playing, else its
+     still, else "Select a clip") and OUTPUT (`.vj-deck-monitor--output`: the master picture that was the small
+     "Out" canvas in the header, now here and bigger).
+3. BOTTOM ROW (`.vj-deck-bottom`), two panels: SOURCES (`.vj-deck-sources`: Wired in 1-4, Footage, upload) and
+   CLIP (`.vj-deck-clip`: speed, in, out, mode, remove; always visible when a clip is selected, no "Settings"
+   click; "Select a clip" when none).
+
+Layer drawing order: the model keeps index 0 = bottom of the stack; the grid already drew it reversed (top layer
+first, as Resolume draws it). Kept as is, only the drawing order, the model order is untouched.
+
+No effect rack is drawn: effects are not built, nothing fake goes on screen. OWED: effects rack (per layer and
+master) when effects exist.
+
+### Brand rule -> how this surface follows it (di-brand SYSTEM.md)
+
+| rule | how |
+|---|---|
+| 1 one accent, meaning only | this deck's "marker" is `--di-ink` (as before): only the playing clip and an active solo use it; no new colour |
+| 2 square corners | every new box uses `var(--di-radius)` (0); monitors and panels are plain rectangles; slider thumbs stay native |
+| 3 1px lines | all borders 1px; the playing clip keeps its existing `inset 1px` ring, no heavier stroke is added |
+| 4 no shadow / glow | none added; monitors are black rectangles with a hairline |
+| 5 mono leads | captions, B/S, A/B, numbers are mono, uppercase, tracked; clip and layer names stay as they were |
+| 6 motion | none added; no transition at all |
+| 7 semantic triple | Bypass active uses `--di-warning` (the existing triple), not a second accent |
+| tokens only | `--di-space-*`, `--di-text-*`, `--di-ink/-dim/-bg/-black/-surface-*`, `--di-warning`; only white/black rgba as before (spine.test) |
+
+### What yields when space runs out (container query `vjdeck`)
+
+- below 900px: monitors leave the right column and sit under the grid, side by side.
+- below 560px: PREVIEW is dropped (OUTPUT stays); SOURCES and CLIP stack.
+- `pointer: coarse` (and narrow viewport): the existing 44px touch targets are kept, B/S included.
+- no horizontal page scroll; the grid scrolls sideways inside `.vj-deck-scroll` when columns exceed the room.
+
+### Perform preset
+
+`vj` gives the deck the room (wide: deck fills the area; `out`, `clock`, `master` stay in the window catalogue and
+can be opened from "+ window"). Today's four-window arrangement is kept as built-in `vj-windows`, "VJ windows".
+
+### Tested / not done
+
+Ran: `npx vitest run src/raw/components/vjDeck src/perform src/project/tops src/styles` = 35 files, 671 tests pass
+(spine.test included); `npx eslint` on the three dirs rc=0; `npm run docs:ai:check` passes.
+New tests: B/S toggles (right layer, aria-pressed, titles, dimmed row), B/S reflect the deck, side select,
+crossfader, PREVIEW/OUTPUT monitors, CLIP settings without a click; presets: `vj` is the deck alone,
+`vj-windows` keeps the four. Adapted (not deleted): the "settings behind one button" test became "settings show
+without a click"; the blend-alone-on-its-line test now allows the side select beside it; PerformDesk and presets
+tests that needed the four windows now open `vj-windows`.
+
+NOT done / not tested: nothing was looked at in a browser (no desktop, no phone, no `verify:surfaces`); sizes,
+breakpoints (900 / 560) and the 44px targets are by CSS only, never measured; the 190-210px strip head with
+three toggle-size buttons is untested at 390px (grid may scroll sideways there); the Wiki entry
+(`src/wiki/wikiContent.js`) is not updated; the effect rack is owed (effects do not exist); the PREVIEW still for
+a non-playing wired input clip shows the node picture (live), not a still.
+
+### Round 2 (2026-11-10): the owner saw "now its black" and "there are bugs"
+
+- Camera clip: `{ kind: 'camera', camera: '<device label>', device: '<id hint>', label }`. `expandDeck` emits the existing
+  `top.camera` (values `device`, `deviceLabel`, `mirror:false`); the runner (useTopNetwork `resolveCamera`) matches the id
+  first, then the label, so the label carries it to another machine. One operator per camera label per deck
+  (`cameraNodeId`), shared by every layer using it: one getUserMedia. Speed/in/out/mode do not apply; CLIP shows the name and Remove.
+- SOURCES gets "Cameras" (`.vj-deck-cameras`, buttons `.vj-deck-camera` aria "Camera <label>", `.vj-deck-allow-cameras`
+  "Allow cameras", `.vj-deck-camera-none`): `enumerateDevices()` videoinputs, re-read on `devicechange`.
+- Image footage NOT added: `top.clip` plays a `<video>` (clipVideos.js) and its picker is `pickAsset: 'video'`; it cannot draw an image.
+- Side picker: options `A/B –`, `A`, `B`, wider chip, aria "Crossfader side for Layer N".
+- perform/inside: layer rows share the free height (`minmax(96px, 1fr)`, row max 200px); window placement unchanged.
+- PREVIEW, selected clip not playing: input shows its wired node's canvas; camera shows a private `<video>` (a second
+  reader of the device, OUTPUT untouched), else name + "not playing".
+- "follows Light" after reload: not a layout loss. It is `clock.leader === 'light'`, which needs the first poll of the Light
+  desk (useShowClock, 0.5 to 15 s by state; none while the tab is hidden); same code as before the new layout.
+
+## 2026-11-10 — di-studio.xyz pages move to diiii.xyz with a 301; the install scripts and the API stay
+
+- nginx.conf: a `map` on `$host$request_uri` sends every page on di-studio.xyz (and www.di-studio.xyz) to the same path on diiii.xyz with a 301, so the old host's links and search rank move to the one address.
+- Never redirected, because a redirect would break them: the install scripts (`/get`, `/get.sh`, `/get.ps1`, with or without a query; `curl … | sh` does not follow a 301) and `/serverXR` (bare, or with a path or a query).
+- serverXR/src/routes/ogRoutes.js: the Organization JSON-LD names di.iiii and links its Instagram.
+- src/legacyHostRedirect.test.js: 4 tests — the map and the 301 exist; pages and robots/sitemap go to the same path on diiii.xyz; the API and other hosts are left alone; the install script paths are never redirected.
+- Not done here: nginx itself was not run on this machine (no `nginx -t`); the redirect takes effect only after the next deploy to prod.
+
+## 2026-10-29 — "game" names a project you play, and the Play words
+
+- Slice A of the Studio games design: `docs/ai/vocabulary.md` gets "Amended 2026-10-29" (Play, Play panel, play-test, thing you can use, take / open / locked / Use, rules · round · counter, start point, walker) and the **game** row names both senses, still one meaning: a type of something.
+- Decision record: `docs/ai/decisions/2026-10-29-game-is-a-project-you-play.md` (owner's words, the two options, his pick).
+- Not done here: the word for "needs you:" in a game has no pick yet; the Play button itself is slice B.
+
+## 2026-10-22 — Light v3 #1112 review fix
+
+- Review fixes from `agent-reports-2026-10-22/light-v3/review/REVIEW.md`; pushed from a local worktree branch, same PR branch as feat/light-output-unreachable.
+- Every Art-Net/sACN driver error now sets lastErrorAt, so the output pill red clears; test added.
+
+## 2026-10-22 — Light v3 #1113 review fix
+
+- From `agent-reports-2026-10-22/light-v3/review/REVIEW.md`; same PR branch as feat/light-touch-colours, now based on the #1112 fix head.
+- The fixtureColour contract test now lifts `colourOfLamp` and gives the lifted code `window.deskColour`; CI node-22-compat red cleared locally (10/10).
+
+## 2026-10-22 — Light v3 #1114 rebase + follow-ups
+
+- From `agent-reports-2026-10-22/light-v3/review/REVIEW.md`; same PR branch as feat/light-pixel-strip, rebased onto the #1113 fix head (conflicts in lighting.test.js, index.html, style.css kept both sides; #1114 Touch strip tile class renamed `tstrip` -> `pxtile` because #1113 owns `.tstrip` for the look-tile colour strip).
+- Follow-up 1 done: `outputBus()` loops `allExtras()`, so a strip with its own receiver shows on the bus (test added).
+- Owed (row): `POST /api/strips/pixels` has no flash cap; Flash Guard (#1079) must cover strips before step 1.5 (video to lights) drives it.
+
+# fix/address-guard-2026-11-22 — a check for every public address, before and after a change (2026-11-22)
+
+Base `origin/dev`. Made on studio-laptop (`~/work/di.iiii-address-guard`), pushed from main-desk (lint needs node_modules).
+
+## Why
+
+2026-11-22: di-studio.xyz pages were forwarded to diiii.xyz with a Cloudflare 301 while GitHub/Google sign-in still returned to
+di-studio.xyz/serverXR. The session cookie is host-only, so sign-in ended as Guest and Sample User D's push got 401. The forward was removed,
+but his browser kept the cached 301. Owner: "make that we change something and nothing will broke from back".
+
+## What
+
+- `scripts/address-guard.mjs` (`npm run address-guard`): per name in `scripts/address-guard.names.json` checks API health, `/get`,
+  that each sign-in start returns to the host the page lives on, and that no page jumps cross-host with a permanent 301/308 unless
+  marked `settled`. `www.` names are `aliasOf` their apex. Read-only, one name at a time, waits on 429. Exit 1 on any problem.
+- `scripts/address-guard.test.mjs` (`node --test`): 7 tests, including the 11-22 case.
+- `docs/ai/known-fixes.md`: the 11-22 entry.
+
+## Validation
+
+- `node --test scripts/address-guard.test.mjs`: pass 7, fail 0.
+- Live run 2026-11-22 18:5x: fails on diiii.xyz only, "github sign-in returns to di-studio.xyz but the page lives on diiii.xyz" (and google),
+  which is the real open bug; the domain chat owns moving the callbacks.
+
+## Open
+
+- Callbacks, cookie host and env to diiii.xyz (domain chat; needs the owner's GitHub login + Google 2-step).
+- Wire the guard into the deploy workflows after the callbacks move (it fails today, by design).
+
+## Admin made usable: Tasks and shows as rows, 3D/2D maps that hold still (ledger N6446.1)
+- Tasks and shows: each feed is a card (name, count, machine, age) with rows that carry the state edge of the colour legend, a table for column output, "Show all"; was a raw text dump. Parser `monitorFeedText.js` (6 tests).
+- 3D map flicker fixed at the root (an open card moved itself off the pointer); a drag from a card turns the camera; the wheel zooms the Spaces world 3D. Known-fix entry + CSS guard tests.
+- 2D map: far out, names draw at 12 px above their boxes where they do not overlap (was 4-6 px, cut); names in a box leave room for the kind glyph; the hint says "scroll" when the wheel zooms.
+- Monitor tab bar gets its own row under 1800 px (it wrapped at 1536).
+- Measured headless, 18 views x 3 sizes (1536x864 at DPR 1.25 and 1.667, 768x864): 0 items cut or past the edge, 0 page errors. Tests: preferences 28 files. Not tested: the owner's own screen.
+
+## 2026-11-26 — fix: fine trim byte-compat with the old engine, test-move re-press (review of #1373)
+
+- Meant: a show that uses only whole trims must render the same bytes as before #1373, on every head; the Move button must never snap a head.
+- Done: `engine.js` position branch = the old value first (copied from bdf2b70d8), then only a fractional trim or a test swing added on top (fine channel when the head has one, else the coarse, clamped; garbage limits cannot make a garbage byte). `testmove.js` `pressTestMove` / `testMoveSteps` / `testMoveLive`; `desk.js` testmove route keeps `from` on a re-press, keeps the other axis as `prev`, `{off:true, ids}` stops only those. `app.js` localStorage in try/catch. Wiki Move paragraph says what a re-press does.
+- Design note (until 2026-11-27, superseded by the next line): with Swap, the fine byte stays on its own channel (old behaviour), so the desk fine value of the swapped-from axis is not carried; that was the old engine too, by the lead's rule "byte-identical in every case".
+- Update 2026-11-27 (lead's call, dob-39 04:29, after #1381 made head-motion looks write fine bytes): on a 16-bit head the fine byte travels with its coarse. Invert mirrors the pair as one position, 255 - (coarse + fine/256) (100/200 gives 154/56; the pass-through gave 155/200, so a slow inverted sweep stepped the wrong way inside each coarse step); Swap takes the source axis's fine value along. Proof: grid of 5184 cases with no fine value (both head spellings, every Invert/Swap flag, four limit/trim sets): 0 differ from bdf2b70d8; 46656 cases with fine values and every Invert/Swap flag: 0 differ from dev's pair mirror (#1373), 37260 differ from the old pass-through, by design. The mutant without the pair rule fails 2 checks. No Sample Night head has Invert or Swap on (the lead's scan: 0 truthy keys), so tonight's show bytes do not change.
+- Proof: grid compare against bdf2b70d8 (100352 cases, whole trims, no swing) 0 differing; live show copy "163840 bytes compared, 0 differ"; planted 2.5 trim copy shows 80 differ (compare is live). Test counts are in the PR.
+- Rollback: the engine before #1373 truncates a fractional trim toward 0 (`trim | 0`), 2.5 becomes 2; whole trims are unaffected. Also in known-fixes.
+- Not run here: test-keymap.js and test-node-section.js need a browser / DESK_URL (no chromium at /opt/pw-browsers on this machine).
+- Lesson: a "same bytes as before" claim needs a grid over limits, flags and fine values plus the live show, not one frame (the first proof was one frame).
+
+- 2026-11-27 01:35 UTC (commit time) (dob-7a): re-review of the rebased head found that dev's guard line for "The fine byte stayed behind" named two checks aa042bdeb folded into "Invert and Swap move the fine byte with its coarse, as one 16-bit pair"; the guard now names that test. Every name in both fine-byte guard lines counted 1 by git grep; `npm run docs:ai:check` passed. Follow-up, old behaviour (not this PR): min/max maps only the coarse byte, so a slow 16-bit sweep with limits not 0..255 steps back by up to 255/256.
+
+## Chats tab: Yes / No only for yes-no questions (2026-12-16)
+
+Seen on his installed di right after #1459: an open question ("Which part of a card feels most wrong to you …?") had Yes / No taps.
+Now only a yes-no question gets them; another question says to Watch the chat and type. Details: known-fixes "offered Yes / No for a question asked in words".
+
+## Autoupdate: a hot machine updates after 30 minutes of heat skips (2026-11-24)
+
+Owner 11-24: "why it not update the main-desk why it not synced how much time tell that keep workflow synced".
+Measured: main-desk journal "skipped-heat cpu package 91 C > 85 C"; studio-laptop 91-105 C, never auto-updated.
+Fix: HEAT_WAIT_MAX_RUNS = 6 (30 min), then update anyway; count reset on any other run.
+Tests: scripts/di/autoupdate.test.js 51 passed.
+
+## 2026-11-10 — autoupdate: a hub that is down is hub-down (exit 0) for the first hour
+
+- main-desk ran 132 failed di-autoupdate ticks in 7 days (journalctl --user), every one a hub 502/503 or fetch failed in two outages (11-03, 11-09). Now logged as hub-down, exit 0; after 12 ticks in a row (1 hour) it is failed again. Real faults (404, checksum, EACCES) unchanged.
+- Test: scripts/di/autoupdate.test.js, 21 passed, 0 FAIL lines, rc 0 (4 new, red before).
+- Not done: nothing installed or restarted; the live copy follows after merge.
+
+## 2026-11-10 — autoupdate hub-down: review round 1 (f-1258)
+
+- Fixed: a garbage `hubDownRuns` in the state file (string, object, array, negative, float) kept hub-down silent for ever; now read through `savedHubDownRuns` (positive integer, else 0). A heat skip no longer resets the count. `di autoupdate status` shows "N of 12 runs".
+- Test: scripts/di/autoupdate.test.js, 50 passed, 0 FAIL lines, rc 0 (8 red before); a table test for every classifier branch (429, 5xx, ECONNREFUSED/RESET, ETIMEDOUT, EAI_AGAIN, ENOTFOUND, fetch failed = hub-down; 401, 403, 404, 400, 200, checksum, EACCES = failed).
+- Not done: classifier still matches the words anywhere in the text (low, bounded by the 12-run limit); the limit counts runs, not time.
+
+## 2026-10-26 — the top bar says each space once, by its name: no more "di.iiii · main", "di.iiii · di-iiii" and "di.iiii · di.iiii"
+
+- Owner's request "fix all", the bar part. Measured on the installed di (1440 px strip, 8 addresses, before the change): the platform's own space read `di.iiii · di-iiii` on `/di-iiii`, `di.iiii · main` on `/main`, `/main/landing` and `/di-iiii/landing`, `di.iiii · di.iiii` on `/di-iiii/projects` (tab `di.iiii — di.iiii` on two of them), and `di.iiii · di.iiii · Everything made here` in Studio. `/sample-camp/welcome` said the space's name but linked `/dilijan`, the id, where `/sample-camp` linked the address.
+- The rule is the one `docs/ai/vocabulary.md` already has ("One name per space"; the file is not edited): the bar says the space's NAME (its label), else its ADDRESS (`spaceAddressOf`: slug, else id), on every page of the space and whichever address was typed. The space link is always `/<address>`. The tab never reads "di.iiii — di.iiii". For a space nobody named the dictionary says nothing and the `/spaces` card says the id; the bar now says the address (listed under "Not done").
+- NOT the dictionary's rule, and open for the owner: when the name is the brand `di.iiii` the bar shows the brand once, with no space word and no link of its own to the space (the wordmark leads to `/spaces`), and the tab stays index.html's default. `vocabulary.md` ("One name per space") says a stored name that is simply wrong, "a space labelled "di.iiii"", is fixed in data, "not a code carve-out"; the 2026-09-15 note (`fix-one-name-per-space.md`) lists `main` labelled "di.iiii" as the owner's call, and nothing since decides it. The task for this change asked for the brand once, so the code does it (`isPlatformName` in `oneNamePerSpace.js`): it keys on the label in any letter case, so any space labelled "di.iiii" is treated the same, and the server has no guard on that label (grep of `serverXR/src`: only hostnames are refused). Read by GET on 2026-10-26: `main` is `{slug: di-iiii, label: di.iiii}` on diiii.localhost, dev.diiii.xyz and diiii.xyz. His two ways: (a) amend `vocabulary.md` lines 300-307 and its "Code:" line (it still names `useDocumentTitle.js` for tabs); (b) relabel `main` (`spaces/main/di-space.space.json`, then space-sync to dev and prod) and delete the carve-out: five source lines and the tests that pin it. Until he says, the code and the wiki say what it does and that it is undecided.
+- Built: `src/utils/oneNamePerSpace.js` (the rule in one file: `spaceWordFor`, `isPlatformName`, `spaceTabTitle`); `SurfaceBar` takes `spaceAddress`; `useSpaceName` became `useSpaceIdentity` (label and address from the space's record; Raw, Map and every rig bar use it, so the seven rig pages needed no change); Studio, the viewer, `PublicProjectViewer` and the contents page hand the bar label else address (it was the typed id) and set the tab with `spaceTabTitle`. The wiki article "The bar: where you are, and the way out" says the same in one added sentence (`updated` bumped).
+- Tests: new `oneNamePerSpace.test.js` and `StudioEditorSpaceName.test.jsx`; added cases in `SurfaceBar.test.jsx`, `surfaceBar.embed.test.jsx` (7 surfaces x 3 spaces x 2 typed addresses), `SpaceSurfaceApp.test.jsx`, `SpaceContentsPage.test.jsx`, `PublicProjectViewer.test.jsx`. Red first, by checkout of origin/dev's version of the 10 changed source files (the two new source files removed, the old hook put back): of the 11 test files that see the bar, 7 fail (45 tests failed, 205 passed, and the helper's test file cannot import); back on the branch the same 11 files pass, 261 tests, 0 failed. The wider run, five heat-guarded batches of 3 workers (`rigbuild/`, `raw/`, `studio/`, `project/components` + `project/viewport`, and `map/ kit/ pages/ components/ sync/ hooks/ utils/ SpaceSurfaceApp RootApp copyVocabulary`; the patterns overlap, so some files ran twice): 721 file-runs, 7315 test-runs, all pass. `works/boundary` 5/5, `wiki` + `copyVocabulary` 29/29, `docs:wiki:check`, `docs:ai:check`, `check:fallback-patterns` pass. eslint on the 18 changed files: 0 errors, 8 warnings, all in RawEditor lines this change does not touch.
+- Seen: a dev tree of this branch (test browser, 1440 px, the installed di's data). `/di-iiii`, `/di-iiii/landing`, `/main`, `/main/landing` and `/di-iiii/projects` say `di.iiii` alone (the tab of `/di-iiii` and `/di-iiii/projects` is now index.html's default); `/sample-camp` and `/sample-camp/welcome` say `Sample Camp As A Screen` and both link `/sample-camp`; Studio says `di.iiii · Everything made here`. The loading moment, measured once per address on that tree: Studio's bar first says the typed word (`di.iiii · di-iiii` at 715 ms after the page was asked for), the space's record answers 338 ms later and the word goes; typed `main`, the same in 317 ms.
+- Not done, on purpose: the bar's tool links (Studio, Nodes, Projection, the project) still use the typed word or id; the `/spaces` card still falls back to the id, not the address (`studio/utils/spaceNames.js`); `vocabulary.md` unchanged (its "Code:" line still names `useDocumentTitle.js` for tabs, and the rule for the bar and the tab now lives in `src/utils/oneNamePerSpace.js`). A space with no name now shows its address (it showed the typed id) in the bar, the Studio title, the contents heading and the tab.
+- Not run: the whole suite in one go (it reached 100 C on this machine and was stopped), so the suites outside the five batches are left to CI; a phone-width look; the Raw, Map and rig bars in a browser (tests only).
+- Second review (2026-10-26): the brand once is now stated as the open carve-out it is (here, in the PR, the wiki and the code comments); the wiki says the platform's own space has no link of its own in the bar; two comments that were false (the `/spaces` card's rule is name, else id; the bar does not say what `/spaces` says for an unnamed space) and two words (`place`, `desk`) are fixed. No behaviour changed.
+- Decided (owner, 2026-10-27, "take what is right"): the dictionary's way, data. `spaces/main/di-space.space.json` names the platform's own space `Home` (it said `di.iiii`); `isPlatformName` and the brand-once branch are deleted; the bar reads `di.iiii · Home` and links `/di-iiii`; the space has its link back. The tab of that space's pages stays index.html's title by the id `main` (the front door's own title, the decision that predates this change), and the viewer is handed the record's id for it (`spaceRecordId`), since it is given the typed word as `spaceId`. The label is changed on dev, prod and the installed di by `PATCH /api/spaces/main` (a rename is not carried by a follow). `vocabulary.md` needs no edit: this is its rule.
+
+## 2026-12-07 — Nodes opens every canvas at a readable size, the rest scrolls
+
+- The owner sent a picture of a 3-column board in a ~720 px di window: every card showed its title alone. The opening fitted the width (49 %), and below 11/13 a card drops its text (semantic zoom).
+- He chose readable text over every card in view (N8712, N8713). The 11/13 legible floor that only phones had now holds for every opening and every untouched re-fit (`src/raw/utils/openingView.js`); Fit (H) is still the overview.
+- The audit F1/F2/F7 tests now say the new rule: legible zoom, first card top-left, the rest continues right and below. All Nodes tests pass.
+
+## Chats tab fixes (owner N9502 "there are some bags", N9507, 2026-12-14)
+
+Fixed on the Monitor's Chats tab: chats named by a window marker (`dishow-mark-…`) now carry their own session name (from
+`~/.claude*/sessions/<pid>.json`); report rows match by session id; only a chat named `lead` leads, otherwise the tab says no lead runs
+and shows the chat that asks; page watches no longer count as terminal windows; a full set of watches makes room (oldest ends, says why);
+the page ends its watch when it leaves (`POST /api/monitor/term/:name/unwatch`); chats outside tmux are listed under "In your terminal";
+the alert strip shows whole asks. Root causes outside this repo are fixed in di-atlas on the same day (di-show marker, address router
+leaving upstream streams open). Details and tests: known-fixes "Monitor Chats tab: chats named dishow-mark".
+Not built (his word first): a way for his own terminal chats to be watched and typed to from the tab.
+
+# fix/contents-links-use-address
+
+## The space's own links (the "Everything in this space" badge, the hub's "Everything inside") use its address, not its id
+
+- 2026-10-25: after #1128 the sweep (`scripts/space/sweep-space.cjs`) still found /dilijan/projects on all 14 Dilijan pages on
+  dev: the floating badge `SpaceContentsBadge` got `resolvedRouteSpaceId`. Now `spaceAddressOf` (moved to `src/utils/spaceAddress.js`)
+  feeds the badge and SpaceHub's "Everything inside"; known-fixes entry written. The admin console's button keeps the id (admins).
+
+## 2026-11-10 — the deck says why a camera is black, and never plays the wrong camera
+
+- Owner's hands-on test on main-desk found two camera bugs in the VJ deck. A busy "Phone" camera (`NotReadableError`) left its playing tile and PREVIEW black with no words. On a first page open the clip named "Phone" played the laptop webcam, because `resolveCamera` fell to the default camera when the label was not yet visible.
+- New `src/project/tops/cameraResolve.js`: a named camera (label or id) is never the default one; hidden labels trigger one permission probe, then the list is read again; a really absent camera throws `CameraNotFound`. Only a source with no label and no id uses the default.
+- `useTopNetwork.js` camera effect: opens through that rule, reports `camera.errorName` next to `camera.error` (topReports stays the single source), retries 2 s, 4 s, 8 s then every 8 s and on `devicechange`, no retry after a refusal by the person.
+- `VjDeckView.jsx`: the playing camera tile and PREVIEW show the plain reason via `cameraFailureText` (new `CameraNotFound` sentence naming the camera). CSS in `vjDeck.css` (`.vj-deck-tile-fail`, `.vj-deck-monitor-fail`).
+- `MapSourceView.jsx` was read: it never falls to the default for a named input; unchanged.
+- Tests: `useTopNetwork.camera.test.jsx` (5), `VjDeckView.camera.test.jsx` (+2). Not verified on real cameras or the owner's browser.
+
+## 2026-12-05 — security check green again: ws, cross-spawn, engine.io, node-forge bumped
+
+Owner N8430: "yes fix it first then the merges" (the CI `checks` job failed on every PR since 2026-12-02).
+
+## What
+- Cause: `npm audit --production --audit-level=high` in CI found new advisories: root ws 8.21.1 (DoS via pong
+  responses), cross-spawn 7.0.6 (critical, Windows command injection); serverXR ws 8.22.1, engine.io 6.6.11,
+  socket.io-adapter 2.5.8 (high), node-forge 1.4.2 (moderate).
+- Root: ws pinned to 8.23.1; an override scoped to engine.io-client (`"engine.io-client": { "ws": "$ws" }`) so socket.io-client's engine.io-client (asks `~8.21.0`)
+  uses the same patched ws instead of npm's suggested downgrade of socket.io-client to 4.2.0. cross-spawn → 7.1.2.
+- serverXR: ws pinned to 8.23.1; `npm audit fix` moved engine.io → 6.6.13, socket.io-adapter → 2.5.9, node-forge → 1.4.4.
+- Lockfiles written with npm 12 on the build machine (`--package-lock-only`, then `npm ci` to prove they install); the full test suite runs in CI.
+- Remove the override once engine.io-client ships a ws range that allows 8.23 (6.6.8 still asks `~8.21.0`).
+
+## Measured
+- Before: root "4 vulnerabilities (3 high, 1 critical)", serverXR "4 vulnerabilities (1 moderate, 3 high)" (CI run of 2026-12-04).
+- After: `npm audit --omit=dev --audit-level=high` → "found 0 vulnerabilities" in both trees.
+- Supersedes dependabot's serverXR ws 8.23.1 PR (it failed on the root audit).
+
+## Rollback
+Revert the PR; the lockfiles go back to the old versions.
+
+## 2026-11-27 — the drawn APC40 crossfader is a real mkII crossfader
+
+- Owner (N7633): the crossfader read as a broken cross (tall cap on a thin line, a vertical tick across it), ran next to the AKAI logo, A and B floated away from it.
+- `serverXR/src/lighting/ui/apc40draw.js`: a horizontal track with a short, wide cap riding on it (3.2 % of the panel height); end stops sit at the two ends and never cross the track; A and B sit 1.2 % outside the ends, centred on the track; the old dark groove behind the cap is gone. Both views (Labelled, Real layout) share the drawing.
+- `serverXR/src/lighting/tools/apc40-readable-check.mjs`: new overlap assertion (screen boxes of logo, AKAI, crossfader, A/B and end stops must not intersect any other drawn element; label vs label too; controls vs controls are not checked) at 606x780, 662x830, 1534x830, 1536x864 in both views; 662x830 added to the default sizes. Result: 0 overlaps over 230 drawn elements per page, 16 page checks.
+- Pictures and log: apc-look/r4/ (before-*, after-*, check-after.log, after/).
+- Not checked: the owner's real screen, the live desk. Rollback: revert the PR.
+- Round 2 (review nits): end stops 1 px floor (`max(1px,.09%)`, left stop anchored by its right edge); thin boxes count at any positive overlap; self-test `APC_OVERLAP_SELFTEST=1` forces the crossfader onto AKAI and the check FAILS (apc-look/r4/check-selftest.log); dead geometry write dropped; wording matches the code.
+
+## 2026-11-27 — drawn APC40: Labelled and Real layout views, both at every width
+
+Owner: "fix and update ui that i can see what is what"; N7606: "we have midi ui from the di sound music u can see that"; N7621: "i want to both i mean what we have now and also the UI midi from the di sound".
+
+- `serverXR/src/lighting/ui/apc40draw.js`: a two-button switch ("Labelled", "Real layout") sits next to the pane heading. Labelled = the drawing with leader lines; under 1000 px it is drawn at 1.1x in a pan box with Left / Right buttons (trackpad, scrollbar or buttons) so names and lines stay >= 11 px. Real layout = the di music page's view (studio-music devices.js fitApc): whole unit fitted to the width, no pan, pads show their number, the PADS / BUTTONS lists below name them. The choice is kept per browser (localStorage `deskApcView`); until picked: Labelled when the pane is wide, Real layout when narrow.
+- `serverXR/src/lighting/tools/apc40-readable-check.mjs`: both views at 606x780, 1534x830, 1536x864: drawing visible and first, switch in view, min px >= 11, 0 cut, 0 duplicates, 0 labels under bars, Real layout whole (no pan), Labelled narrow pans to both ends. Scratch-only guard kept.
+- Measured (scratch desk, the live desk's 120 looks, GET only): pad min / leader min px: 606x780 labelled 11.0 / 12.0, real 11.0 / none drawn; 1534x830 labelled 11.0 / 12.0, real 14.0; 1536x864 labelled 11.0 / 12.0, real 14.0.
+- Not checked: the owner's real window.
+- Rollback: revert the PR.
+
+## Review nits (r3b)
+
+- The "Labels with leader lines" checkbox is hidden in Real layout, where it does nothing.
+- Narrow Labelled view: the empty band above the leader labels in view is trimmed (the unit is pulled up under them as the pan box scrolls); band 55 px -> about 25 px at 606x780. Check re-run, all 6 combinations PASS (log in apc-look/narrow/r3b/).
+
+## 2026-11-27 — the drawn APC40 is readable: fit by width, 11 px floor
+
+- Owner: "fix and update ui that i can see what is what". Measured by dob-39: scale 0.65 at 1534x830, pad names 3.9-7.2 px, leader labels 6.8 px (height-bound fit, buttons table took 312 px of the width).
+- `serverXR/src/lighting/ui/apc40draw.js`: the unit is fitted by WIDTH only (scale 1.124 at 1534x830, 1.126 at 1536x864); the legend sits below it in two columns (PADS list left, BUTTONS table right) and the pane scrolls. Pad names are sized in px on screen (14 down to 11); a name that does not fit at 11 shows its short form (leading code "R1", "H3", or number + word "5 Comet"), full name as the pad's title and in the PADS list. Leader labels 12 px on screen.
+- Check: `serverXR/src/lighting/tools/apc40-readable-check.mjs` (headless, scratch desk on 127.0.0.1 only, the 100-row sampleNightMap.fixture.json, all 3 look pages of the 98-look Sample Night copy): min pad name 11.0 px, min leader label 12.0 px at both sizes, 0 cut.
+- Not checked: the owner's real screen, the live desk, other widths below 1000 px (single column).
+- Rollback: revert the PR.
+
+## Round 2 (review of #1401 not clean)
+- Merged origin/dev (carries #1398 and CI fix 114870032).
+- I1: the check no longer scrolls the pane; it asserts the first view opens at scrollTop 0 and no leader label overlaps a sticky/fixed bar. I2: short forms are code + first word + "mirr." (e.g. "R5 Interrog.", "5 Comet mirr."), and the check asserts no two different looks show the same text on a page (0 duplicates). Item 4: heading and both pad-order buttons asserted inside the first view.
+- Pictures: apc-look/readable/r2/ at 1534x830 and 1536x864, 3 pages each.
+
+## Light desk: the async show save gets its own temp file (review of #1387)
+
+The timer save wrote `show.json.tmp` while close(), import, restore and switch (sync saves) used the same name: the sync save truncated the file the async write still had open, then renamed it, and the async write kept writing into show.json. Now the async writer uses `show.json.async.tmp`; its commit (gen check + renameSync) is one synchronous step; switchShow bumps `showWriteGen`; a dropped write returns false and skips the rig-file and status tail; the looks text is captured once with the head and tail. Dead `stateText` removed. Page: `pullState` keeps the rev and list from the time of the request; capture/startLook replace by id (`addLookLocal`). Tests: `looksCache.test.js` (close, import, restore during an in-flight save). Open: the cache holds the looks as text and as a Buffer (R2-L5, memory twice).
+
+# fix/desk-fader-one-2026-12-06 — one group-fader design, fine dimmer dark in blackout under both names
+
+Stacks on #1422 (the studio desk's group faders, `state.submasters`). Replaces #1407 (per-lamp `sub`), which clashed with
+#1422 in `engine.js` and fixed the fine-dimmer glow for only one of the two names real shows use.
+
+## What
+- `engine.js`: a 16-bit dimmer's fine byte is scaled with its coarse byte as one level by master, blackout, group faders,
+  effects and the K2 gate, for `dimmerFine` AND `dimmer_fine` (`dimmerFineIndex`). Before: #1422 handled only `dimmerFine`
+  (and only zeroed it below 0.5), #1407 only `dimmer_fine`. Real shows: one show file uses `dimmer_fine`, another `dimmerFine`.
+- `ui/app.js`, `ui/midiPatch.js`: the APC40's three truss-group faders drive desk group faders `apc-<key>` (on top of
+  whatever plays, like the master) instead of writing the lamps' dimmers, which a running look overwrites (owner N7670).
+  SOLO is one more group fader, `apc-solo` (the lamps a solo leaves at SOLO_REST); levels multiply in `subFrame`.
+  The K2 preset keeps the `apc-*` faders; the K2 target list skips them.
+
+## Tests (a 4-core build box)
+- New `fineBoth.test.js` (14): 7 fail without the engine change, all pass with it.
+- `fineBoth`, `groupFaders`, `apc40MapAll`, `midiPatch`: 94 passed. Two source-pattern tests updated for the new wiring.
+- Whole `serverXR/src/lighting`: same timing failures as the untouched #1422 base on this machine (test-http test move,
+  test-cues, looksCache 120 s); test-strobe-cap passes alone.
+- eslint on the changed files: 0 errors.
+
+## Not tested
+- The real APC40 and the real rig. The live desk was not touched.
+
+## 2026-11-27 — light desk: a look edit no longer stalls the DMX output for half a second
+
+- A save serialised all 80 looks (42 MB) again after every look edit, on the DMX loop's thread: the worst frame gap after an edit was 515 ms (p50), 596 ms (max), measured on a scratch desk with a copy of the live show file.
+- Now one JSON text per look object (WeakMap), made when the look is new, warmed one look per 5 ms timer; the file is written from those pieces, byte-identical to JSON.stringify(state) (test). looksEdited() drops all entries.
+- Not measured: a show load or import (all looks new at once; the warm-up spreads the work, the save in the same tick is not).
+
+# fix/desktop-page-links — links inside a code page open (2026-12-08)
+
+## Why
+Owner N8932: in the di app the links of a page could not be opened.
+
+## Cause (reproduced)
+A code page is a sandboxed iframe in a process of its own. Electron's `input-event` reports the main frame only, so the
+external gate (`desktop/src/handlers.js`) saw no press and logged `refused to open … (no recent click or key)`.
+
+## Change
+`desktop/src/pageInput.js`: the preload of page views; an inner frame sends `di-page-input` on a trusted press. It exposes
+nothing to the page. The gate's window (2 s) and rate (1 per second, 5 per minute) are unchanged.
+
+## Tests
+`node --test desktop/test/handlers.check.js` (a press inside a frame counts once); the CI smoke test clicks a link inside a
+sandboxed srcdoc frame.
+
+## 2026-12-07 — di desktop app: a tab closes when a person clicks its ×
+
+- Cause, reproduced on the merged app (agent screen, real X clicks): pressing × also
+  pressed the tab, which opened it; the main process sent a new state and the toolbar
+  rebuilt every tab between the press and the release, so the release met a new ×
+  and no click came. A click held 120-150 ms failed 4 of 4; an instant click closed.
+  Ctrl+W and a middle click on the tab closed fine. CI passed because Playwright's
+  default click releases at once.
+- Fix: the toolbar draws its tabs in place by id (a tab that stays keeps its node and
+  its ×), and the press on × no longer opens the tab first (as in other browsers).
+- Test: the smoke suite now closes tabs with held clicks (180 ms) on the open tab and
+  on a tab behind, and checks a redraw keeps the tab node.
+
+## 2026-11-12 — the dev tier takes a 2 GB space file (fix/dev-upload-limit)
+
+- Meant: dev.diiii.xyz accepts an 843 MB space file from `di open FILE --to` (owner row N3847). Production unchanged at 100 MB.
+- Changed: docker-compose.dev.yml (MAX_UPLOAD_MB 2048), nginx.conf (bundle/proposals location), serverXR/src/index.js (requestTimeout 0 above 100 MB), scripts/uploadLimit.test.js, known-fixes.
+- Note: branch fix/local-upload-no-limit (unmerged) also touches index.js requestTimeout; both lines are compatible, a merge conflict there is trivial.
+- Risk: dev server mem_limit 384m; multer streams to disk, but the import spawns scripts/space-bundle.mjs in the same container; its memory on an 843 MB file is unmeasured.
+- Undo: revert the commit, or set DEV_MAX_UPLOAD_MB=100 in the dev .env.
+
+# fix/di-held-port-all-commands-2026-11-19
+
+## Task
+Follow-up of #1306: `di status`, `di restart`, `di update` and `di new` still trusted any health answer on the port, so another program's server was treated as this install's.
+
+## Changed
+- `scripts/di/cli.mjs`: `heldByStranger`, `ownAlive`, `sayNotRunning`; used by status, restart, update, new.
+- `scripts/di/heldPortCommands.test.js` (new); `scripts/di/oneAddressPrinted.test.js` writes the pid file for its in-process server.
+- `docs/ai/known-fixes.md`: entry 2026-11-19.
+
+## Proof
+`npx vitest run scripts/di` → 759 passed; with `ownAlive` set back to `alive`, 2 of 3 new tests fail.
+
+## Not done
+Docker installs keep the old reading; macOS/Windows fall back to the old answer where /proc is missing; `di save` reads data directly (no check needed).
+
+## di on PATH for login and script shells on Arch (2026-11-22)
+- bootstrap.mjs: on Linux bash the PATH block also goes to .bash_profile when it exists (else .profile, as before).
+- Why: Arch's .bash_profile sources .bashrc, which returns for a non-interactive shell before the block; .profile is skipped. On studio-laptop `bash -lc 'command -v di'` found nothing.
+- Tested: sandbox HOME with Arch's files: login and interactive shells find di.
+- Not tested: a full bootstrap run (no unit test for this function).
+
+## di wifi proves it is the owner (N1418.16)
+- Cause: the CLI calls the install by its certificate name (local.thedi.studio); the route's Host check only allows loopback/.localhost names, so GET /api/wifi-door answered 403 owner-only.
+- Fix (B+A): the CLI sends the install's own ADMIN_API_TOKEN as a bearer; the route accepts it only from this machine, never through the wifi door or a proxy.
+- A guest browser cannot know the token, so rebinding and plain loopback still do not open the door; no token still 403.
+- Tests: wifiCmd.test.js (bearer sent), wifiDoorRoutes.test.js (token ok, none/wrong/foreign/remote/wifi-door no); wifiDoor.test.js keeps the 421.
+- Not tested: a real phone on the wifi.
+
+## 2026-12-06 — di window round 4 fix (after REVIEW-r3)
+
+- Working branch for the round 4 fixes of the di desktop app (PR #1426); its commits go onto `feat/di-window-toolbar-2026-12-05`. What changed is in that branch's note, section "Round 4 fix"; fold this file into it when the PR lands.
+- Show mode works beside an open di (both orders, one app per profile); screens named as a person reads them (Laptop, Screen N, ", turned"); no words point into the hidden menu row; the show hint is a small corner box; the reveal picture waits for a painted frame.
+- Esc rule unchanged (`ESC_TAP_LEAVES_FULL_SCREEN = false`): the owner picks.
+
+## 2026-12-06 — di window round 5 fix (after REVIEW-r4)
+
+- Working branch for the round 5 fixes of the di desktop app (PR #1426); its commits go onto `feat/di-window-toolbar-2026-12-05`. What changed is in that branch note, section "Round 5 fix"; fold this file into it when the PR lands.
+- Questions and pickers never on a show screen; the forget item is short and whole at 480x360; every drawn list is fit-checked with 0 cut; the show-hint picture is taken while a test hold keeps the hint up.
+- Esc rule unchanged (`ESC_TAP_LEAVES_FULL_SCREEN = false`): the owner picks.
+
+## 2026-12-06 — di window round 6 fix (after REVIEW-r5)
+
+- Working branch for the round 6 fixes of the di desktop app (PR #1426); its commits go onto `feat/di-window-toolbar-2026-12-05`. Fold this file into that branch note when the PR lands.
+- Fail closed: screen share from a window that cannot be told is refused like a show window; a normal window is always asked, even with one screen. A show page's camera, microphone and share are always refused, never asked, never kept (lead decision for live shows).
+- The offline/crash page never renames a tab; the session keeper keeps the last real title (smoke: restart with the server down).
+- Keep/Esc on the corner question gives the keys back to the show page; at 480x360 this window's screen keeps a short "here".
+- Esc rule unchanged (`ESC_TAP_LEAVES_FULL_SCREEN = false`): the owner picks.
+
+# fix/sample-camp-address
+
+## Dilijan's address is /sample-camp, and its front page builds with each server's own image ids
+
+- 2026-10-25 owner: "make it /dilijan_camp" (an underscore is refused by the platform: lowercase, numbers, dashes) -> yes to
+  /sample-camp; "keep only this": every link and door names /sample-camp; /dilijan (the space id) still opens it, so links
+  already shared keep working.
+- apply-structure `address`: sets the space's slug, moves every quoted link into the space in every page (plain, escaped and
+  srcdoc quotes; `moveAddressHtml`) and every door into it (`moveAddressPortals`), after all other steps; tests 4 passed.
+- Owner's screenshot (dev front page, the yard as one broken piece): two of the yard's photos 404 on dev. A tier given an
+  already-cleaned copy of an image stores it under another id (memory: asset id churn); dev's the-yard page carries dev's ids,
+  the front page carried the repo's. `front/build.mjs --ids-from API` takes them from that server's own page (same page, same
+  order; refuses otherwise). Seen on dev: 49 loads, 0 failed, the whole building.
+- Applied: dev (slug, 15 pages, the hall's 7 doors + 5 rooms' doors), the test copy, own di (slug by its API; the follow
+  refused the whole-page replaces -> `di follow dilijan --take-host`, restore point first; hall arrived with the new doors).
+- Owed: a follow does not carry a space's slug (own di had to be set by hand through its API); the e-door-6 re-write on every run.
+- 2026-10-25 owner: "check one by one everything, all bugs". `scripts/space/sweep-space.cjs` (run with di-test-browser): every
+  public project of a space, page/console errors, failed loads, every link and door followed (a /space/project must exist and
+  be public; a link with the space's old id is flagged), a wide and a phone picture; report.json. Run on dev, 14 pages.
+  Found and fixed: (1) the viewer's "everything in this space" link used the space id (/dilijan/projects): the surface now
+  passes the address (`spaceAddressOf`, slug or id); (2) three worlds (mushroom-house, orange-room, tsaghkanots) loaded their
+  files from prod by full address: apply-structure `relativeAssets` makes them relative where the server has the file (dev: 5).
+  Checked, not bugs: WebGL/shader errors are the agent test browser (NVIDIA shader compiler, dob-67 N1271.7); the same five
+  worlds draw with 0 WebGL errors on software GL; /api/resolve/<space> 404 is the designed "no forward" answer; the flower
+  garden's optional artifact runtime (_runtime/_transforms) is not hosted (the page catches it, draws fine);
+  unicode-fonts 404 falls back to the CDN (pre-existing).
+
+# fix/dilijan-cinema-to-dev
+
+## The Dilijan hall's cinema reaches dev (the two N1259 commits stranded after #1125's squash merge)
+
+- 2026-10-25: #1125 was squash-merged into dev at 2026-10-23 21:08; the cinema commits (3225cb431, e4dc7f83b) were pushed to
+  `feat/aren-yard-looks` after that, so they never reached dev. This branch carries them onto dev unchanged (clean cherry-pick).
+- What it adds: `apply-structure.mjs` `entities` (a media file named by an entity uploads once by sha256 and is named by assetId),
+  its vitest (2 passed), the 54.5 s loop of the five worlds, and the hall's screen entity in `spaces/dilijan/structure.json`.
+- Owed: applying the structure to dev (`apply-structure.mjs … --api https://dev.diiii.xyz --apply`) after merge; the owner's pick on
+  the day-2 photo board that hides the screen's top ~1.2 m (N1259.4).
+- 2026-10-25 owner: the day-2 photo board overlaps the cinema screen, not needed -> apply-structure gains `remove` (project -> [entity id]); the 16 day-2 photos are removed from `welcome`; tests 3 passed; applied on the test copy and seen (scratchpad hall-after.png).
+- 2026-10-25 owner, next message: 'keep just photos' -> the photos come back (space restore point 2026-10-24T20-59-26-580Z on the test copy), the film leaves the screen (`remove: welcome -> e-screen-video`, the mp4 out of the repo). Seen: scratchpad hall-photos.png.
+- 2026-10-25 owner: "make the preview of the portals of each world" (pictures on the photo board untouched). A door can carry a
+  picture of its world: `components.media.assetId` on a portal fills its opening (round door or frame), cover-cropped
+  (`portalPreview.js` coverCrop), veiled 0.85 idle / clear on hover, kept upright while the 'float' animation spins the
+  ring in its own plane (`uprightTurn`). Wired in both renderers: EntityContent (Studio/Raw) and LiveProjectScene (viewer).
+  The six Dilijan doors got squares in `spaces/dilijan/door-previews/` (mushroom + orange room: stills from the test copy;
+  drive, yard, garden: frames of the 10-23 cinema film; Anahit & Vachagan: a still, cropped clear of the test browser's
+  camera prompt). apply-structure: an existing entity keeps the components the structure does not name; an image's stored
+  id differs from its file sha256 (server strips metadata), so the file hash rides in the asset name and a re-run finds it.
+  Tests: 64 passed (10 files). Seen on cinema.diiii.localhost: 5 of 6 doors upright after 40 s; the garden door is behind
+  the photo board in every view taken. Owed: dev write after merge; a re-run still re-writes e-door-6 (its `doors` entry
+  is applied before the picture) — harmless, not idempotent.
+- 2026-10-25 owner: "arrows or something showing come here or click me". `reference.invite: true` (schema + server mirror,
+  only `true` kept): a ripple (2 rings, staggered, grow 55 %, fade) and two chevrons sliding in toward the ring, in the
+  door's colour, upright with the picture, clickable; still under prefers-reduced-motion; no words (the name stays the
+  reward for approaching). Timing pure + tested (`portalInvite.js`). apply-structure merges components one level deep so
+  `reference: { invite: true }` keeps the target. Seen: ripple + arrows move between two frames 1.1 s apart, 0 page errors.
+  Not done: the frame-style door does not invite yet; arrows read small from the far side of the hall (owner's call).
+- 2026-10-25 owner: "make autofly but not fpv". Found: Auto fly did nothing in the hall (the smart view needs a building;
+  the hall has none). Now: a room with >= 2 top-level doors and no stage flies `tourPath` (autoFly.js): level (roll 0),
+  1.8 m/s between doors, a halt (0.35 m/s) 12 m in front of each door looking into it, rises over any obstacle box
+  (`flightObstacles` from the scene). Without a building the frame is `doorsFrame` (the doors' box + 6 m, floor 0,
+  8 m headroom), only while flying; StudioViewport keeps the smart view mounted after a flight to hand the camera back.
+  The drone lap is unchanged for rooms with a stage. Measured in the hall: 7 stops, 249 samples, 0 inside any of 137
+  objects, lap 57 s, y 3.4-5.3 m, vmax 1.80 m/s; halts frame Orange room, Drive, the yard; click stops it; wheel works after.
+- 2026-10-25 owner: "move it up and make it interactive button": the Dilijan front page's way into the hall is now right under the title (y 530 of 1352, was 1249): a picture of the hall (images/hall.jpg, from the test copy), the five worlds' colours, an arrow that nudges; hover = light, picture leans in 7 %, strip 6->12 px, arrow runs; press sinks 2 px; focus ring; stacks on a phone; still with reduced motion. Old button under the building removed. Seen at 1600 and 390 px; click opens /dilijan/welcome.
+- 2026-10-25 owner: "make the right order, the yard can go down" + "check the reorder with the logic": front page = title + the hall button -> each kid's world -> what the camp was -> the six days (ends on the showcase) -> the place of the screening (the yard scan, its own section) -> credits. No text refers to position; the caption no longer repeats the new heading. Seen at 1440 px; the yard loads when scrolled to.
+- 2026-10-25 owner: "make the space name Sample Camp As A Screen": structure.json `label`; apply-structure sets a space's shown name (PATCH /api/spaces/:id, only when it differs; address stays /dilijan); test 6 passed; applied on the test copy.
+
+## the doc-paths check refuses lasting docs that name a session note
+
+- `scripts/check-doc-paths.mjs`: a document outside the notes folder that names one note file (not the folder, not its README) fails the check, even while the note exists, because `npm run land` deletes it at the fold.
+- Why (ledger N843): the dev deploy of #971 failed at "Check AI docs" after the fold removed a note a lasting doc named; #974 fixed it by hand.
+- Test: `scripts/check-doc-paths.session-notes.test.js` (runs the script on a temp tree): 4 cases.
+
+# fix/follow-batch-by-size
+
+## A follow cuts each send by size, so a heavy batch reaches the other side (N1291)
+
+- 2026-10-26 (owner: "i want to sync local and dev"): a read-only compare of every shared space (dev with each follow's key,
+  the own di) gave 320 of 322 projects identical. moxir-scenes-v7-0: the own di at version 1584, dev at 1224; the 360 ops
+  between are laser-cube `updateComponent` writes of show night (2026-10-17), ~265 KB each, 95 MB. `di follows` said
+  "the other di.iiii refused this side's changes … request timeout" for nine days: 200 ops (53 MB) in one request, over
+  express.json's 10 mb limit and the 8 s timeout.
+- Fix: followPlan.js `unseen`/`moreToCarry` also cut a batch at 2 MB (BATCH_BYTES); one op always goes, however big; order
+  and the contiguous cursor (accountedThrough) unchanged. Tests: 4 new (the 360 x 265 KB case carried in order, each once;
+  a giant op alone; small ops still 200); src/follow 18 files, 233 passed.
+- Owed (not this PR): laser cubes writing ~265 KB of beam frames per op into the document is runtime state in the op log.
+
+# fix/follow-carries-space-address
+
+## A follow carries the space's address from the host
+
+- 2026-10-25 (N1279): after Dilijan moved to /sample-camp on dev, the own di still had /dilijan; a follow carried the
+  space's label, visibility and front door (followSettings.js, 10-05) but not its slug. The own di was set by its API.
+- Fix: `planSettings` returns the host's chosen slug (slug equal to the id = none chosen) as `slug`, apart from the patch;
+  a host with none never clears this copy's. `follower.js` sends it in its own PATCH, so a slug taken here (409) is said
+  once and does not hold back the label or the door. Host -> follower only, as for every space setting.
+- Tests: followSettings.test.js (4 new), followIntegration.test.js "the host's space address reaches this install too"
+  (two real servers; fails on dev's code after 15 s, passes here). src/follow: 18 files, 229 tests passed.
+
+## 2026-10-26 — the follow engine says a repeating failure once (DSC-2, 9, 10)
+
+- The owner's whole-machine check of main-desk (N1271/N1283/N1319): the installed di used ~13 % of one core; profiles showed request volume, not a hot function.
+- What ships: a file held on neither machine is said once (one line in, one line out) while it keeps the old retry clock; the machine link keeps each loop's last failure, says a refusal once and backs off to 10 min; pinned agents keep alive with the global agent's exact options.
+- After the first review: the 5 min -> 6 h back-off for a file held nowhere was taken out. It could make a file hours late in the hub setup (an upload's op reaches dev before its bytes, a follower sees the name first). The old clock is back, proven by a test whose try times equal origin/dev's (0, 2, 12, 42, 342 … 984 s); only the log is quieter (1 line over 16 tries, was 4). Pinned agents add `scheduling: 'lifo'`, equal key for key to `http(s).globalAgent.options` on Node v22.23.2.
+- After the second review: DSC-7 (one project-list read per tick) and DSC-1 (document asset ids cached per chase pass) were taken out completely; `follower.js` is origin/dev's byte for byte. DSC-7 reverted a short name changed on a follower (carryProjectLife returns changedHere=false after a PATCH on the host, so syncSlugs used the host list read before it: origin/dev keeps 'show2' on both sides, DSC-7 ended 'show' on both). DSC-1 cached a document read made after noteOps and before the inbound carry, so the ids the op named were missing and later held-nowhere files of that project were dropped for the pass. Their tests (`followRequests.test.js`, the two DSC-1 cases in `assets.test.js`) went with them.
+- Not changed, waiting for the owner: DSC-1 and DSC-7 (need a design that keeps sync behaviour), DSC-4 (comparison scope) and DSC-5 (skipping project streams).
+- Not measured live: the drop in log lines and refused requests on main-desk needs this commit installed there (`di update --from`), which this job may not do.
+
+## 2026-10-20 — the three LOW findings of PR #1046: a bounded floor, a 0 m reach that is a result, a parity test that says what it covers
+
+- **What:** the Opus review of #1046 (physics_check.py, `hall-reach.mjs`, `laser_frames.py` all read `dims.shell`) left three LOW findings. Fixed in this order, physics first, each with a test that failed on `origin/dev` (f8204d7f) first.
+- **1. The floor is the hall's footprint.** `first_surface_through` (python) and `hallFirstSurface` (node) take the floor only where the ray meets y = 0 inside the shell's x, z extent (x -36.7..60.7, z -54.1..54.1 in the v13 record). A ray that meets nothing ends in `open sky (through <opening>)`: the ray leaves the box that holds the shell at one face; the slab group touching that face nearest the exit point names the wall (id without its trailing number: `end-wall-entry opening`, `end-wall-far opening`), the top face is `the roof`; a ray that started outside the hall is plain `none (open sky)` (as before). `laser_frames.rule_label` reads both words as `open sky`. Tests failed first: 6 of 9 new python cases (`FloorIsTheHallFloor`), the node gate case. A gated fixture room (a 2 x 3 m gate in the north wall) carries them.
+- **2. 0 m is a result.** `reachOf` returns 0 for a lamp inside a slab or on the floor aiming down (it returned `throw_m`, e.g. 30, or the type's 40). `v1Entities` writes `beam: { visible: false, haze }` with NO length for it: 0 cannot be stored (`projectSchema.js` drops a length that is not > 0, and the room then draws its 60 m default), and any other length is a beam through the slab or floor. The build reports `0 m: <id> inside_slab|on_floor (<surface>)`, never moves the lamp (the words are physics_check's rows). Decision to confirm by the owner: a hidden beam, not a short stub. Failed first: reachOf 30 != 0, beam visible with length 30 (with the gate case of 1 and the parity case of 3, all 5 new node cases failed on dev).
+- **3. The parity test says what it covers.** Old: `600` rays = 240 distinct from 40 of the 280 origins (measured: `(k*7) % 280` and `(k*11) % 48` repeat), distance only. Now 600 distinct rays from all 280 origins (asserted), distance AND surface name (slab id / floor / open-sky words) equal. It found a real difference at once: ray 214 runs into the corner of the east wall and the entry wall at one distance, node took the first slab found (east wall), python the lexicographic `min((t, name))` (entry wall). Both now take the name that sorts first. On dev the new parity test fails for lack of the surface API (it compared no slab); the 240/40 numbers are counted (`measure` script in the proof), not argued.
+- **Measured, read only (nothing written, no `--fix`, no stored rig or frame regenerated).** `physics_check.py` before (dev) -> after on the live documents moxir-scenes-v2-0 v526 (79 beams) and moxir-v2-11 v928 (97): leaks 4 -> 4 and 6 -> 6, the leak rows identical line for line, 0 lamps with a changed first surface (every lamp's ray ends on a wall, deck or the floor inside the hall). The 44 DMX lamps of the hall reference 10-17: 0 changed. epic-build `reachOf` on the epic rig (96 lamps) and the v2.11 energy rig (60): 0 changed, 0 lamps at 0 m (lasers are not cast by it). `laser_frames.py` (v2.11 energy rig, 50 scenes of 10-17, hall v13, level cap 1, 99 888 rays): 384 rays move: 372 `floor` and 12 `column line (bay edge)` -> `open sky`, all through `end-wall-entry opening`, old end 240.2-297.3 m (median 262.4) outside the hall, now drawn to the 120 m open-sky point; verdict fail -> fail for all 384, ok -> fail 0, fail -> ok 0, fail count per scene unchanged (100 scenes), `room_frames` output identical. Why they move: a ray that left by the entry gate and falls met the unbounded plane y = 0 far out; the hall has no floor there.
+- **Tests:** python place suite 51 OK (was 42); `vitest run scripts/place scripts/rigbuild` 104 files, 1740 passed, 2 expected fail (as before); eslint clean on touched files; `check-agent-docs`, `check:fallback-patterns` clean.
+- **Not tested:** no look from outside or from the floor (no scene render); epic-build was not run against any project (the 0 m report was run in the test only); no other hall than MOXIR's v13.
+- **Left behind / owed:** none new. Limit: the footprint is the shell's x, z box, not the outline; the opening name is the nearest wall slab group, not a surveyed gate.
+- **Cost / method:** worktree `../di.iiii-lows`; slab method and the opening naming as in the #1046 note.
+- **Review of #1050 (two MEDIUM findings), same branch.** Both were real (reproduced by the tests below, each failing before the fix). (1) The bounded floor let a beam out of a gate and down fall below grade as open sky: now `ground outside (through <opening>)` stops it at y = 0 outside the footprint, python + node + `laser_frames.rule_label` (-> `floor`, as on dev). (2) `physics_check` skipped `visible: false` beams, so epic-build's hidden 0 m beam made `inside_slab` / `on_floor` vanish after one build log line: a lamp with no drawn beam is still cast, and a first hit of 0 m is a row (`hidden: true`). Known-fixes entry: "A beam out of a gate and down was drawn underground ...".
+
+## 2026-11-26 — light desk heads write 16-bit pan/tilt for pan_fine / tilt_fine profiles
+
+- `headsPose` (`serverXR/src/lighting/headMotion.js`) now finds the fine channel with `fineRoleIn` from `roles.js`, the resolver the trim uses, so the Sample Night bars (MovingBar43, BAR1240PIX57) get both bytes while a look moves their heads. Other profiles give the same bytes as before.
+- New `serverXR/src/lighting/tests/test-head-fine.js` (7 cases) and a `known-fixes.md` entry. Not run on the real rig.
+
+# fix/kit-pictures-local
+
+## 2026-10-26 — The Kit's pictures reach the local pack
+
+- 2026-10-26 (owner: "fix all" in the di.iiii space; found by the /tools check, report tools-room.md part C): all 21 pictures
+  of the Kit page are 404 on the own di (dev is fine), because `public/kit` is not in the local pack's include-list
+  (`PROGRAM_PUBLIC_DIRS`, src/works/buildProfile.js). Cause, evidence and the ruled-out causes: docs/ai/known-fixes.md,
+  entry of the same date.
+- Fix: `'kit'` joins the list (22 files, 205 KB). The list is still an include-list; nothing else was widened.
+- Guard (src/works/localProfile.test.js): every Kit card picture is under a carried entry (plain and slim local builds),
+  and every top-level entry of public/ is carried or named as left out with its reason. A new folder in public/ now fails
+  the test until someone decides, which is how `kit` would have been caught on 2026-09-28. It does not prove that every
+  file a page names is carried: the chat pages name `chat-app/` and `chat-sw.js`, /for-apps names `robots.txt` and
+  `llms.txt`, and all four are left out (below).
+- Checked the rest of public/ the same way (curl of the own di against dev, and who names it in the code):
+  - `chat-app/`, `chat-sw.js`: named by the chat pages once someone is signed in; own di 404, dev 200. NOT changed: it is
+    a behaviour change (a service worker starts on installs), `chat-sw.js` is a file where the list holds directories
+    only (scripts/packProfile.test.js), and the sign-in wall kept the effect from being seen. Listed OWED in the test.
+  - `robots.txt`, `llms.txt`: linked from /for-apps; every di.iiii address in them is https://diiii.xyz/ (llms.txt also
+    links the source on github.com, and both hold the placeholder https://example.com/bot). Left out. On an install
+    those two links on /for-apps answer 404; hiding them there is a page change nobody asked for.
+  - `og/`, `.well-known/`, `serverXR/`, `.htaccess`, the two `*-default-scene.php`: hosting furniture; no page in src/
+    names `.htaccess`, `serve-asset.php` or the two php shims (grep, 2026-10-26). Left out, each with its reason in the test.
+- Tests: `npx vitest run src/works/localProfile.test.js` red on origin/dev's list (3 failed, 11 passed), green on this
+  one (14 passed); with scripts/packProfile.test.js, src/utils/reservedSegments.test.js, src/kit and src/works: 9 files,
+  76 passed, 1 skipped (the skip is the slim-size check, which needs a dist/).
+- Pack proof: the real `di-local-public-dir` step run into a temp directory (script beside the report,
+  agent-reports-2026-10-26/fix-all/kit-build/pack-public.mjs): 0 of 21 pictures on origin/dev's list, 21 of 21 on this one.
+- Not done: no full `vite build`, no pack and no `di update --from` (the real-surface check needs an installed pack:
+  `curl -sI http://diiii.localhost/kit/walk.webp` must then say 200 `image/webp`, and `/tools` must show no broken picture).
+
+## 2026-10-26 — the landing's promises made true, in every place they are written
+
+- What: twenty sentences on the landing were false or never measured (checker and skeptic reports: `agent-reports-2026-10-26/fix-all/claims-a*.md`, `claims-b*.md`). The decided replacements are now in every place the sentences are written: the platform home (`src/landing/LandingPage.jsx`, drawn at `/`), the repo source of the standing copy (`spaces/main/pages/landing/index.html`, project `di-landing` of the space `main`, at `/di-iiii/landing`), the wiki articles `guest-and-sandbox-modes`, `publishing` and `api-and-agents` (re-stamped 2026-10-26), and the wiki lede (`src/wiki/WikiPage.jsx`). The copy's link to the space now uses the address (`/di-iiii`), as the live page already does, so its source equals the live page after the edits.
+- On the platform home "Step inside" is a camera move into the scene behind the page, so step 1 says that and sends building to the Spaces page; on the copy the button goes to `/spaces`, so it says "Open the Spaces page". The local-install twin of step 1 ("Click Step inside or go to any space URL") was changed the same way. The wiki article the landing's card points to no longer says Step inside opens a private sandbox, and its older paragraphs about the landing (one door, "the front door is the room", "Look around") now describe today's three routes.
+- The live page is NOT changed here. Its edits are a structure file for `scripts/space/apply-structure.mjs` (`agent-reports-2026-10-26/fix-all/copy/di-landing-structure.json`): the dry run on the own di and on dev says 19 edits, each matching once; the live text plus the edits equals the repo source byte for byte. Applying it writes to the space and is the lead's step, after this merges.
+- Tests: new `src/landing/landingPromises.test.js` — 48 of 51 fail on origin/dev's sources, 51 of 51 pass here; `LandingPage.test.jsx` follows the new "Open your Spaces" label. The landing, wiki, copy-vocabulary, sitemap and root suites: 23 files, 289 tests pass (before the change: 22 files, 237 tests). Lint has 0 errors; `docs:wiki:check` and the fallback-pattern check pass.
+- Not done: the copy's "GitHub sync — pushes auto-update the live space" card is left as it is (needs the owner signed in: `GET /serverXR/api/github/app` on prod). The Guest & sandbox card still says "a shared global space" (the word is Open Space; optional in the reports). The front door's "Agent capabilities" ticks were not part of the decided list. The guest article's sentences about `/main` healing to `/` were not re-checked.
+- Second pass (the builder that continued after the usage limit): looked at all 27 before/after pictures, wide 1440 and phone 390 (`agent-reports-2026-10-26/fix-all/copy/review/`), and five more (`copy/shots2/`). Nothing overflowed or overlapped; one thing was wrong in the words, two were found beside it. (1) Claim 22: the local install's line under the three buttons said "Studio is a room on the same desk" — it names no button and `desk` is retired in the dictionary ("say the true thing"); it now says "no account, no quota. Step inside walks into the scene." (`LOCAL_CTA_SUB`, same length: 55 characters against 56, one line on wide and on phone). Red on origin/dev's `LandingPage.jsx`: the 3 new tests fail; green here. (2) The `api-and-agents` article read "Apps, scripts and AIs has the rate limits" (an article title as the subject); it now says the rate limits are in that article. (3) Seen and not changed: on the phone the copy's hero line ends with the one-word line "invite."; the guest article's sentences about `/main` healing to `/` were left unchecked by the first pass and by this one; the third pass (next line) checked them and they were false.
+- Third pass (a skeptic's two must-fix rows on PR #1139, fixed by a continuing builder). (1) `publishing` said a space opens only when a project is live and the space is Public; Public alone opens it (`requireReadRole`; on dev the public space the-light-put-back has no live project and its scene answers 200 with no session). It now says: mark the space Public and anyone can open it without signing in; set a project live and that project is what they see there. (2) The front-door paragraph of `guest-and-sandbox-modes` called the scene "room", said "the room has one address and it is the bare domain" and that an old /main link "heals to /". Seen in the agent browser: the space has its own address /di-iiii (same scene as /?room=1); on dev /main ends at /?room=1; on the own di (a local install) /main stays /main, / is the local home and /?tour=1 the landing; pressing Step inside turns the page into pieces on the scene's floor, with no new page; at 390 px the hero is a plain page and the scene loads only when Step inside is pressed. Rewritten from that. Pinned by claims 23 to 25, a paragraph test (routes, the phone clause, no "room" for the place) and three code premises: 58 tests; with origin/dev's `wikiContent.js` 8 fail, with the branch's earlier head 5 fail, on the branch 58 pass. Not taken (the skeptic's notes, not must-fix, left to the lead): "Changing anything does" for a guest session (a session is enough, a sign-in is not), a comma in the `di mcp` sentence, hosts named in the `?embed=1` paragraph.
+
+## Laser desk: the stops never move; tile names wrap; dark Follows select; plain Safety words (2026-10-31)
+- Found by a look at the final copy (copy9) on the agent screen, 1278x758 and 1100x758 at device scale 2 (report F1-F3, F5, F6 in
+  ~/work/agent-reports-2026-10-31/projector-room/copy9-look/REPORT.md), built for the Projector Room show. Pictures and numbers of this
+  job: ~/work/agent-reports-2026-10-31/projector-room/desk-ui/REPORT.md.
+- Top bar (`desk.css`, `index.html`, `desk.js`): the controls were one flex-wrap box, so a followed scene's status (240 px) wrapped it to a
+  third line and moved Disarm all from the right end to x 256-343 on that line (bar 128 px). The pill, Blackout, Release and Disarm all are
+  now one `.stops` group (flex none, margin-left auto) at the right end of the show row. The follow label, "Blackout keeps the arm" and the
+  status moved to an `.options` row beside the page tabs; the status has a 200 px basis that only shrinks, an ellipsis, and its whole
+  sentence as the title. Measured with the longest real names and pills: bar 91 px, Disarm all x 1181-1268 (1278) and 1003-1090 (1100),
+  y 52, the same for every status text and pill text.
+- The show row needs about 1022 px with the longest pill (210 px, "Disarmed · 1 cube · 1 stopped"; computed from the measured parts, seen
+  fitting at 1100 and wrapping at 900); narrower, its left tools wrap inside their own box (900 px: bar 128 px) and the stops stay at the right end of the first line. The whole header stays two rows: one row would need
+  about 1500 px for its 15 controls, so "one row" is met for the controls row, not for the tabs.
+- The status reads "Followed MUTH 05 Catacomb" (one name when the scene and the look share it), "Followed A → B" when they differ.
+- Tiles: names wrap (a look name is at most 40 characters, cut server-side in `normaliseLook`), no ellipsis anywhere: 10 of 72 were cut, 0
+  now; rows with two-line names are 109 px high (was 93), tile width unchanged.
+- Light desk scene list (`lighting/ui/style.css`, `app.js`): the laser note sat in an inline span, where text-overflow does nothing, so it
+  was cut with no ellipsis; it is now a block with an ellipsis and its whole text as the title (bank row and Touch tile); `margin-right: -8px`
+  keeps notes that fitted fitting. The filter box was 42 px with Follow off too (it predates a749f8443, which changed no markup or rule of it):
+  it now takes the first row (209 px) and the buttons wrap under it.
+- Edit: "Follows light scene" is a full-width select under the preview, above Shape, in the page's own tokens (it was a native mid-grey select
+  below the fold). An inline label beside it was tried and clipped a 23-character name at the arrow, so the label stays above. Setup > Safety says the sign-off and dark-rule modes from the engine's state in plain words; the DI_LASER_ names stay in the wiki.
+- Phone (390 px, one look): the pill first, the three stops together, the options last. That order is new.
+- Tests: `deskCss.test.js` (DOM and rule tests), `desk.test.js` (status text, Safety lines), `lighting/ui/sceneListCss.test.js`; the nine new
+  rule tests fail on the original css, html and app.js. `npx vitest run serverXR/src/laser serverXR/src/lighting src/wiki`: 31 files, 466 tests passed.
+- Not tested, owed: the Mac's own Chromium and its fonts (every width above is this machine's), a real cube, the installed copy. The wiki line
+  on Follow light scenes could name the status; not changed (outside this job's files).
+
+## 2026-10-30 — laser desk safety fixes stacked on #1218 (review M1, S1-S3)
+
+- Desk Blackout never toggles: `on` must be a boolean (else 400); lifting it is same-machine only, going dark is a stop; key B only goes dark, Shift+B or the button lifts. Wiki, key list and catalogue follow.
+- The engine counts its blackouts and the desk latches when the count rises, also while released and before a Go.
+- A live edit with nothing live answers 409; a cube's size has a floor of 0.3.
+- Six new tests, each failing on #1218's head. Still owed: review M2 (20 Hz frames against the engine's pacing, measure on the Mac) and S4 (no dead-man).
+
+## 2026-10-30 — laser desk fixes from the venue stage audit (rows 2, 3, 6, 7, 10, 19, 22, 23, 24, 25, 29, 30, 31)
+
+- Blackout always works: B is handled before the field check (a text field keeps its own B), a second B inside 400 ms and a held B are ignored; the top-bar button only turns it on; Release or Shift+B lifts it; the desk's Blackout calls the engine's blackout even when released or another Out drives a cube.
+- Keys act on the Control page only (digits, Enter, Delete, Backspace, arrows, F2, Ctrl+D) and a held key does not repeat.
+- Placement cannot jump: Setup sliders show their number and send one change on release; the wheel changes nothing there or on Edit sliders (Alt+wheel still nudges); the Setup table is not rebuilt while a slider has focus or a pointer is down; an out-of-range placement is refused (400), not clamped.
+- Cuts are counted: per cube `lit`, `blanked`, `offField`, `offPercent`, `dark`; the Stage card says "N % of this look is off the field"; `driving` is true only while something is lit.
+- The 50 ms tick catches and logs its own errors, once per distinct message.
+- 29 new tests (`laserDeskStageAudit.test.js`, `ui/desk.test.js`), 26 fail on the code before. Not done here: audit rows 1, 4, 11, 18 (the saved placement), 5/20/26/41 (draw load, partly #1224), 8, 9, 12-17 (engine and light desk).
+
+## 2026-10-30 — Laser engine sends every point on time (catch-up pacing, underrun counter)
+
+- laserEngine.js now works out the points due from the time since the last stream (fraction carried, stall capped at 100 ms, cube free count still caps the send) instead of a fixed 600 per tick; guards unchanged.
+- The fake cube got a ring buffer that counts underruns and overflow (scripts/laser/fake-cube-buffer.mjs); fake-cube-rehearsal.mjs sets its own loopback flag and exits non-zero below 28000 points/s.
+- Fake cube, 2 runs: old engine 28923-29343 points/s and 49-58 underruns; new 29700 points/s and 2-5 underruns.
+- No cushion is built yet and an Ultra's empty-buffer behaviour is unknown: both need a real cube. Merges only after a real-cube test.
+
+## 2026-10-30 — Laser engine: stage-audit safety fixes (rows 8, 9, 33, 34, 36)
+
+- Off is always sent: Disarm-all and Blackout no longer skip the output-off when the engine thinks it is disarmed, and a new socket sends output-off twice to every addressed cube.
+- A raw point outside -1..1 is blanked and counted in setFrame (it used to be clamped lit onto the field edge).
+- After a still-beam, frame-too-long or over-temperature stop the cube stays dark until Release, On or a new Go (`go: true` on the frame post). A no-frame stop resumes by itself only within 2 s for the same Out, else the cube is disarmed. `stopResume: "legacy"` in laser.json keeps the old rule.
+- A no-Origin, no-Referer POST that makes light (arm on, frame, alive, show) needs the local token (`<data>/laser/.token`, 0600, header `x-laser-token`). Stops stay open. The sign-off phrase is unchanged.
+- Blanked/dropped counts are kept per cube (`pointLoss` in the engine state).
+- Not done: the desk does not yet send `go: true` on its Go (desk code is not on this base), the engine is still built on the first request and not at server start, nothing was tried on a real cube.
+
+## Laser: an On with nothing to draw says why it goes off; the desk re-posts a picture the engine lost (2026-10-31)
+- The owner asked (N1585, 15:1x) "check why laser not works". The Mac's log: cube-1 ON 15:08:56, off by the 5 s dark rule
+  15:09:01, while the desk had nothing live ("Nothing on the laser"). Read at 15:25: blackouts 0, every stop counter 0,
+  23 °C, power scale 1; a look (muth-05-catacomb) live since, the desk's frame 0.1 s old, the cube Off.
+- `laserOnDark.test.js` replays 13 sequences on the real desk + engine against a fake cube: On with nothing live, after
+  a Release, or after a restart (the live look is not kept) goes off at 5 s, by design (R2); a lit look live plays in
+  every other sequence (still look, Off/On, 12 s off, Disarm all, Blackout lifted, engine rebuilt).
+- Bug found and fixed: a dark desk picture (all off the field) cleared by a Blackout from another page was never posted
+  again (`alive()` answered `kept: false`, the desk counted it as sent), so the cube went off 5 s after the next On.
+  `laserDesk.js` now posts the picture again on `kept: false`.
+- Said on the page: the engine keeps `offBy` (dark-idle, out-let-go) until the next On and reports `darkOffInMs` and
+  `guard.darkIdleMs`; the desk shows the countdown and the reason in the Looks head, on the cube's card and in Setup.
+  No guard value changed. Wiki (the laser desk) and known-fixes updated.
+- Tests: laser + routes 298 passed (15 files); 6 new tests fail on the code before. Page seen on the agent screen with a
+  stubbed server, desktop and 390 px phone (no horizontal scroll). Not tested: the real cube, the Mac's page.
+
+## 2026-10-30 — Laser: output state unknown on fw 1.17; Find sweeps each network at once
+
+- S3: LaserCube 7.5W Ultra Mk2 fw 1.17 answered byte 5 = 2 both dark and lit, so `parseFullInfo` reports `outputEnabled: null` there; raw `statusFlags` kept.
+- S8: `findCubes` sweeps each /24 on its own socket concurrently; a silent wifi /24 no longer delays the laser network.
+- Not tested on hardware: whether sweep order was the true cause of the empty Find at the stage is unconfirmed (unit test uses a virtual clock).
+
+## 2026-11-23 — laser shape tests get a 60 s limit, so CI stops failing PRs at random
+
+Why: the laser guard and shape tests sweep every shape over whole loops. On a busy CI runner single tests ran past
+vitest's 5 s default ("Test timed out in 5000ms"), so unrelated PRs (1179, 1185, 1271, 1297) failed at random and the
+lander skipped them. On studio-laptop the same tests take 6-14 s each.
+
+Change: `vi.setConfig({ testTimeout: 60_000 })` in serverXR/src/laser/laserGuards.test.js and
+src/project/nodes/laser.shape/laserShapes.test.js. No test logic changed.
+
+Tested: `npx vitest run serverXR/src/laser/laserGuards.test.js src/project/nodes/laser.shape/laserShapes.test.js` = 170 passed
+(before the change, laserGuards alone: 5 timed out in 5000ms on this machine).
+
+Also: services/name-broker/test/worker.test.js signs ±125 s instead of ±121 s. Across a second boundary "+121" became 120, inside the window, and CI got 204 on this PR (20:35). Tested: `npx vitest run services/name-broker`.
+
+## Laser desk: the Looks bank keeps its row height, 72 tiles scroll instead of squeezing (2026-10-31)
+- The owner (2026-10-31, Projector Room, the stage Mac's laser desk): "the UI is so bad, the preview things, fix that".
+  The bank holds 72 looks; its rows were 17 px instead of 93 px, names cut in half, pictures over the next row.
+- Cause (measured on the agent screen with the same 72 looks, read from the Mac): `.tiles` is a grid in a fixed-height pane
+  and `.tile` has `min-height: 0`, so the auto rows start at base size 0 and share the free height. The squeeze also made
+  every tile count as on screen: all 72 tiles redrew every 50 ms (1440 draws a second).
+- Fix: one property, `.tiles { grid-auto-rows: max-content }` in `ui/desk.css`. Window 1280 x 670: row 16.9 to 93.2 px, tiles
+  on screen 72 to 21, draws a second 1440 to 409. Window 1280 x 760: 21.3 to 93.2 px, 72 to 28, 1404 to 546. The bank
+  scrolls to its last tile. The element geometry of the Setup tab and of the Stage and Edit panes is identical before and after.
+- Guard: `ui/deskCss.test.js` (a text contract; jsdom has no layout engine) and the known-fixes entry. Not changed: the tile
+  redraw rate (50 ms), the look of a tile, the number of columns; the redraw rate is a separate decision of the owner.
+- Not tested: the page on the Mac itself (seen only on the agent screen, Chromium at device pixel ratio 2).
+- Built for the Projector Room Mac as a test copy on top of the commit it runs (0.4.4-look.4edc8a4b).
+
+## Light desk: broadcast keeps off the laser network; the Fader says what leaves (2026-10-30)
+- Measured on the show Mac: broadcast frames and polls went onto the cube's link (10.42.1.255); now `broadcastPlan` skips networks holding a cube from laser.json; `broadcastAll: true` restores all.
+- Fader: raw holds ride the master by design (engine.js, panic path); kept as default, the page now says "master N% scales them" and keeps the wire number under each fader.
+- Tests: artnet.broadcast.test.js (8), tests/test-http.js (+2: raw vs master round trip, broadcastAll).
+- Not tested: the live Mac; the lead ships a test copy.
+- Left: eslint would not start in this worktree (config error), so only the tests ran.
+
+## Light desk: panic key, go-live arm, driver switch, MIDI pad (audit rows 14–17, 2026-10-30)
+- B and the MIDI blackout pad send blackout:true only; B ignores auto-repeat (`ui/panicKeys.js`).
+- The go-live arm survives the poll, ignores a press within 400 ms and names driver and port.
+- Driver radios set a pending choice; a "Switch to <driver>" button posts it, confirmed while output is on.
+- Tests: `panicKeys.test.js`; not tested: the live Mac, a real MIDI pad, no browser run.
+
+## Light desk: the Setup form posts only what changed (2026-10-30)
+- Fault: a desk page loaded with Art-Net in its form posted the whole output over the live USB (enttec) output at 21:00, silently.
+- Fix: the form follows the live output on every poll; a change posts only its key (`ui/outputPatch.js`); POST equal to current = no save, no restart; driver flips log `old -> new`.
+- Tests: `outputPatch.test.js` (8), `tests/test-http.js` (+1: enabled alone keeps driver; equal POST leaves show.json mtime); `test:http` is not an npm script here, run as `node serverXR/src/lighting/tests/test-http.js`.
+- Not tested: the live Mac; the lead ships a test copy. Note: this worktree's node_modules link was empty, re-pointed to di.iiii-agent-door's.
+
+## Light desk: title names the wire, Identify decides by protocol (2026-10-30)
+- Measured at the venue: the desk drove ENTTEC on /dev/ttyUSB0 but called itself "Art-Net Desk"; Identify said "not ENTTEC" for our vizzz node (1a86:7523).
+- Title is now "Light" + a wire line from the live output (`wireName` in ui/app.js); `<title>` follows.
+- Identify (`serverXR/src/lighting/identify.js`) reads the widget's GET_WIDGET_PARAMS reply; a held port is never probed and says so. Windows stays registry-based, labelled "not probed".
+- Tests: `serverXR/src/lighting/identify.test.js`. Not tested: the live Mac (a test copy ships first).
+
+## 2026-12-04 — Mapping desk: smooth wall and monitors, and the studio screen's effects
+
+Two pieces of work on the mapping desk (`src/map`), as they run on the bar machine for the bar and the studio screen. They are separate commits, so either can be dropped.
+
+- **Smooth wall and monitors** (owner: "mapping desk is laggy"). Chrome throttles a sandboxed clip page at `opacity: 0`, so the relay rack is now a 1 px window at opacity 0.01. A plain stage paints as one picture (`stageBatch.js`, `meshRenderer.drawStage`) instead of one canvas per slice; anything else falls back per frame. The desk shares one rack between Output, Preview and the Mapping window (`MapRackHost.jsx`). Measured headless on the bar machine's NVIDIA GPU: /out clip 30 → 120 fps, late frames 236 → 0; painter on vs off differs by at most 2/255. Off switch for comparing: `localStorage['di.map.oneCanvas'] = 'off'`. Guard `src/map/stageBatch.test.js`; known-fixes entry of the same date.
+- **Studio effects** for the studio's wide projection screen (about 2.4:1). Contour Stripes and Depth Scan (Stylize), 4-Colour Palette (Colour), and Shape Mask made into Shape (Key): 9 shapes measured in the screen's own shape, several in a row, outline, turn, and jump / step / walk on the beat without bending. Depth Scan is the VJ deck's depth scanner, with the camera frame and green palettes left out. `deskBeat.js` takes the show engine's address from `VITE_DESK_ENGINE` (default still the bar's :4780), so a second desk can follow the studio engine. Wiki updated: 64 effects.
+- Tests: `vitest src/map src/wiki` all pass; the same run also picks up serverXR lighting files whose regex tests fail on a Windows CRLF checkout (unchanged by this branch).
+- Not done: the effects have been checked headless and in the desk, but not yet on the real studio projector. The studio clips themselves live only in the bar machine's local mapping data, not in this repo.
+
+## 2026-12-05 — review fixes: old Shape Mask looks unchanged, fades seen again
+
+Fresh review of the PR (owner: "yes fix it first then the merges") found two should-fix points; both fixed here.
+- Old looks: a Shape Mask look saved before this branch (none of area/count/move/every/turn/line, one of the three old
+  shapes) now plays exactly as before: the shader takes an old-drawing branch (a.x + 64) with the old maths (picture-fraction
+  middle, y down, softness up to 0.5, default 0.01). It is never converted: the dock shows its own old controls (card
+  "Shape Mask (old)"), on load and on edit. Tests: same packing as the old uniforms, soft default, new looks never read as old.
+- Fades: a layer that just became ready is `entering` for the fade time (+60 ms), so the one-canvas painter (`batchable`)
+  leaves the fade-in to the slices instead of snapping it on. A fade of 0 goes straight to `shown`. Tests updated.
+- Names: personal and machine names in added lines made neutral (the CI layer guard).
+- Checked: `npx vitest run src/map` 623/623 tests pass (the only failing file, a serverXR sitemap test, needs serverXR's node_modules);
+  eslint 0 errors; the Shape shader compiles (glslangValidator, GLSL ES 1.00).
+- Still open: a surface's own opacity 0 → 1 change also pops under the one-canvas painter (not changed); Shape params are set
+  twice a frame in stage mode (harmless). Not seen on the studio projector.
+
+## 2026-12-05 — second review round
+- An old Shape Mask look is no longer converted: it keeps its own old controls (shape circle/square/diamond, size, softness 0 … 0.5, middle, keep) for play, edit and LFO, so an edit never moves it (`paramSpecs`, `oldForm`). Converting was tried and dropped: the dock showed old values over new units, and the clip frame is not always the output shape.
+- stageBatch test: an 'entering' layer is never batched.
+- Third review: 0 blockers; added a dock test (old controls, reset stays old; fails with the old reset put back), softness limit tests, card name "Shape Mask (old)".
+- Still open: second reveal during a fade waits for the first timer (cost, no snap); legacy GLSL compile is checked by regex only; not seen on the projector.
+
+## Review 4 fixes (2026-12-07)
+- Preview thumbnails for clip pages: taken from the canvas that is shown (`shownCanvas`): under the one-canvas painter the slice canvas stays blank.
+- Shared rack: a clip page takes one set of settings, so a visual with its own settings gets its own page (`rackKeyFor(source, frame, owner)`); the same visual on Output, Preview and the Mapping window still shares one. "Has settings" = at least one (stored visuals carry `params: {}`), so clips without settings still share; review 5: a clip announcing its settings for the first time changes key once (one page reload).
+- A surface's own opacity fade (CSS, the mapping's fade) holds the slices for fade + 60 ms (`createFadeHold`), so it no longer jumps at the end.
+- Private production name taken out of comments and this note.
+- Tests: `src/map/reviewFour.test.jsx`; `vitest src/map` 642/642.
+
+## 2026-11-10 — Output re-opens a camera whose track ended
+
+- What: `src/map/MapSourceView.jsx` (`MapCameraSource`, used by `camera` and `stream` surfaces) now re-opens its camera by itself when the video track fires `ended` (or the stream goes `inactive`). It stops the old tracks, asks the device lookup of `MapStreamSource` again (`onStale`), and calls getUserMedia again after 0.5 s, 1 s, 2 s, then every 3 s, until live or until unmount / a different device. The first open retries the same way on NotReadableError, TrackStartError, NotFoundError, OverconstrainedError, AbortError when a device was asked for. NotAllowedError is not retried and keeps "camera not permitted".
+- Why: on 2026-11-10 the projection output showed a phone camera (v4l2loopback fed by scrcpy) through a `stream` surface; after about an hour the track went to "ended" and the output stayed black until someone reloaded, though the camera was back (owner row N3522).
+- Tested: `src/map/MapSourceView.reacquire.test.jsx`, fake timers and a faked `navigator.mediaDevices`: ended track leads to a second getUserMedia and the video gets the new stream; old tracks stopped; unmount in the back-off makes no further call; NotAllowedError is one call; NotReadableError then success. `npx vitest run src/map` and `npx eslint src/map` (no new warnings).
+- Not tested: no real camera, scrcpy or v4l2loopback was used; no browser, so how a real browser orders `ended`, `inactive` and `devicechange` on a real unplug is unchecked. No desktop/phone surface screenshot. While a first-open retry runs for a device by id the surface stays a black video (no text), by design, so the mounted `<video>` and its effects survive.
+
+## 2026-11-10 — Review round 1 (three findings fixed)
+
+- Found: (1) MEDIUM: a lost track on a `stream` surface made `MapStreamSource` look the device up once; a miss (scrcpy restarting, no `devicechange` from v4l2loopback) swapped in the placeholder, unmounted `MapCameraSource` and its back-off, and nothing woke it up again. (2) MEDIUM: `tries` reset when getUserMedia resolved, so a feed that opens and ends within a second retried at 0.5 s forever. (3) LOW-MEDIUM: the default camera (empty ref) never retried after a live track ended, because the retry required a device id.
+- Changed in `src/map/MapSourceView.jsx`: (1) `MapStreamSource` re-runs its lookup on its own timer (0.5, 1, 2 s, then every 3 s) while the label is missing, stops on match / unmount / ref change, and once an id was found a miss keeps the mounted camera instead of the placeholder; the hidden-label getUserMedia probe runs at most once per mount, retries only call enumerateDevices. (2) The back-off resets only after the track stayed live `STABLE_MS` = 5 s. (3) After a track was live, a re-open failure retries for the default camera too; a first-open failure keeps "camera unavailable"; NotAllowedError never retries.
+- Tests (`src/map/MapSourceView.reacquire.test.jsx`, 17 tests): unmount during a back-off that was really pending (timer count before and after); refused permission on first open and on a re-open; `inactive` as a trigger; back-off 0.5/1/2/3/3 s with fake timers (camera and stream lookup); flapping feed escalates; reset after 5 s live; default camera after ended + one NotReadableError, and its first-open message; stream kind: label missing for two polls then back under a new id, re-opened with no `devicechange`; camera view not unmounted by a miss; probe at most once. Against `origin/dev` file: 14 of 17 fail; against the previous commit 1f06069be: 7 of 17 fail.
+- Not tested: still no real browser, scrcpy or v4l2loopback; real timing of `ended`/`inactive`/`devicechange` unchecked; a device that stays missing for a long time keeps polling enumerateDevices every 3 s until unmount (by design); the case where a flapping feed lives between 1 s and 5 s is only covered by the 1 s case.
+
+## Review round 2
+
+Finding: with a device id set, a first open that keeps failing (stale id, device gone) retried for ever behind a black rectangle with no words. Change: while a retry is pending the surface says "camera reconnecting…" over the still-mounted `<video>` (the returning stream needs the element), on a first-open retry and after a live track ended; it clears when a stream is attached. Two tests added. Not covered by tests (reviewer's list, no defect found by reading): device id change during a pending retry, a late open after unmount, `devicechange` racing the lookup timer, a stream that arrives already ended, `ended` and `inactive` both firing.
+
+## 2026-11-20 — the Monitor's Credits box no longer fails (and holds the snapshot) at the hourly slow check
+
+- Why: the Credits block ran `di-credits status --json` under an 8 s limit. The tool keeps its probe verdicts for 3600 s and makes the real calls on the first run after that (12.1 s measured on main-desk; 2.2–2.9 s warm). So once an hour the box said "Unavailable here" and the whole snapshot waited the 8 s (snapshots of 20:42, 20:43 and 21:14 UTC on 2026-11-19 were 8.0 s each). The tool writes each route's verdict when that route's probe ends, so the same 8 s kill left a probe that was still running uncached, and every snapshot and every 30-second report started that real model call again (about 250 calls an hour on main-desk, measured by the lead chat on 2026-11-20 at 03:45). It also explains why a fresh `/admin#monitor` showed "Spaces and users" for a while: the Monitor tab appears only after the first full snapshot.
+- What: `serverXR/src/monitorStore.js` keeps the last good list (`creditsMemo`) and renews it in the background; constants `CREDITS_FRESH_MS` 60 s, `CREDITS_STALE_MS` 5 min, `CREDITS_DROP_MS` 30 min, `CREDITS_WAIT_MS` 3 s, `CREDITS_COMMAND_MS` 30 s. The 30 s is the cure for the repeated calls (a cold 12.1 s run ends inside it, so every probe ends and `di-credits` writes its verdicts) and the longest the one-shot report can afford: its credits read ends at 30.5 s at the latest (the limit plus the store's 0.5 s hard cut), then git 5 s, ledger 5 s and send 15 s make 55.5 s, under the report timer's `TimeoutStartSec=60`. Panel fields: `stale`, `refreshError`, `checking`, and `checkedAt` only on an old list. Store option `creditsWaitMs`; `scripts/di/monitorReport.mjs` passes the command limit plus 2 s (a one-shot process has no earlier list). `MonitorSection.jsx`: "Checking now" note; "This list was read N ago; the latest check failed: …" or "…; a new check is running" (N is counted on the server's clock: `ago(iso, nowMs)` takes an optional clock, one argument works as before); tile "—" while checking, amber when old. Wiki: the Credits paragraph tells the three-second wait, the notes and the drop.
+- Tested: `npx vitest run serverXR/src/monitorStore.test.js scripts/di/monitorCollect.test.js scripts/di/monitorReport.test.js src/components/preferences/MonitorSection.test.jsx --maxWorkers=2` printed 4 files, 113 passed, 0 failed (monitorStore 35, monitorCollect 2, monitorReport 23, MonitorSection 53); `monitorFormat.test.js` adds 2 (115 in all). The review's 39 one-line mutations of the fix, run with a copy of its driver: 39 of 39 killed, and 7 own mutations of the new code (limit 40 s and 20 s, `checkedAt` on every list, `refreshError` without a failure, `ago` on the page's own clock twice, the old note text): 7 of 7 killed. eslint on the 8 touched code files, `npm run docs:ai:check`, `npm run start-check` and `npx vitest run src/copyVocabulary.test.js` (52 passed) were run on the final tree.
+- Not done: `di-credits` runs its probes one after the other (a di-atlas-live change); the hub drops `checkedAt`, `stale` and `checking` of another machine's credits (it keeps `ok, configured, rows, ready, total, error`); other machines' credits in the signed-in Monitor are still owed (ledger N5841.3). Not tested: a real slow hour on a screen, and the signed-in view.
+
+## 2026-11-22 — Monitor map: bars and overlays never overlap, full screen covers the page
+
+- Owner picture: in the 3D Map the view bar sat on the camera tools, the hint text sat on the legend, "Exit full screen" broke into three lines and full screen stayed inside the page column.
+- Cause of the full-screen miss: `.monitor-page .monitor-map { position: relative }` came later than `.monitor-map.is-fullscreen` with the same weight, so the map was never fixed; now it only applies when not full screen.
+- Hint and legend now share one foot (2D and 3D), the stage isolates its 3D card labels so the bars stay on top, buttons keep one line, camera tools wrap from the right.
+- The view bar sits above the stage when the map is under 960 px wide (container query); on the Map tab under 1200 px the map takes the full width and "What changed" goes below it.
+- Checked by headless pictures at 543x680, 960x800, 1152x864, 1280x720, 1536x864 (page and full screen): 0 overlaps in the measured fit check, every picture read.
+
+## Monitor: the map is drawn the same on every machine (2026-11-24)
+
+Owner 11-24: "why still in main-desk the agent map is different than here i told that i need to all".
+Measured: same 71 node ids on both, but order viewer-first, self line "runs" vs "reports", own spaces panel failing (404 / fetch failed).
+Fix: sorted nodes, lines and tiers; one line kind; spaces panel reporter-only at the API address.
+Tests: 412 passed (monitorHub, monitorStore, monitorReport, monitorAccount, preferences).
+
+## 2026-11-17 — Monitor map and phone admin menu (N4679, N4680)
+
+- Owner sent three screenshots and a note: phone admin list scrolls sideways, map needs full screen and movable 2D nodes, the wheel traps the page over the 3D map, and the Arch Mac and other devices are not on the map.
+- Changes: `PreferencesShared.jsx` (SectionNav disclosure), `preferences.css`, `MonitorMap.jsx` (full screen, wheel rule, node drag), `MonitorMap3D.jsx` (wheel rule), `monitorHub.js` (tailnet devices as map nodes).
+- Tests: `MonitorMapUx.test.jsx` (5) and a hub test; `src/components/preferences` 15+ files pass.
+- Looked at on the agent screen (scratch server of this tree): phone menu open, 2D full screen with a dragged node (moved 106 x 52 px), 3D wheel scrolled the page, map shows 10 machine nodes.
+- Not done: touch one-finger on 3D; the wiki page for the Monitor was not updated.
+
+## 2026-11-20 — fix: /api/monitor/mine for the real terminal login (ledger N5850)
+- Found on the live dev tier after #1324 deployed: a real `di login` got 404 "Cannot GET /serverXR/api/monitor/mine".
+- Cause: round 4 of the review of #1324 made the route require `authState.type === 'cli-token'`; the server builds a terminal login as `type: 'session'` with `actor: 'di.cli'` (index.js resolveCliTokenState). The unit test used the invented shape, so it passed.
+- Fix: the route requires `actor === 'di.cli'`; the test uses the shape the server builds.
+- Lesson: a route test for a login type uses the state the server really builds (read resolveCliTokenState), and the first live call after a deploy is part of the job.
+
+## 2026-11-20 — Monitor chips stay whole on narrow screens
+
+Another session found words broken mid-word ("refere / nce", "commi / t unkno / wn") in the DEV / PROD / LOCAL strips at 768 px and 390 px after the Monitor look (#1325).
+
+- Cause: #1325 hid the tier meta and sparkline only above 900 px, so narrower screens squeezed the full meta into a 36 px chip.
+- Fix: the tier meta and sparkline stay in the hover tip at every width; chip text never breaks inside a chip; on a phone the issue chips and the filter row stay inside the screen.
+- Checked: pictures at 1536x864, 768x864, 390x844 (Board and Map), right-edge offenders 0 at each; vitest src/styles + src/components/preferences green (flake in one repo-connect test, passes twice on rerun).
+- Not done: real phone, real GPU.
+- Lesson: after a CSS change run the whole `src/styles` folder and picture the narrow sizes too, not only the desktop sizes.
+
+## 2026-11-23 — the Monitor's open-PR count stopped at 30
+
+- The Monitor said 30 open PRs while GitHub had 57 (28 drafts). The machine report asked `gh pr list` for 30 rows and counted the rows; the shared picture cut the list again at 40 and recounted.
+- Now the report asks for up to 300 and sends its real totals (`open`, `drafts`); the shared picture and the account feed carry those totals and up to 300 rows, so a machine that lends the list shows the same count as GitHub.
+- Guards: monitorStore test (gh limit ≥ 300), monitorHub test (57 rows and totals through getShared and the lent snapshot), monitorAccount test (totals kept).
+
+## 2026-11-19 — `di monitor report` works from an installed di
+
+- `scripts/di/monitorReport.mjs` found `serverXR/` two folders up. In an installed di the file lives in `cli/`, one folder under the root, so the sender failed with "Cannot find module .../versions/serverXR/src/monitorStore.js" on 0.4.4-dev.201dc681.
+- The root is now the nearest parent holding `serverXR/src/monitorStore.js`; the timer's cli path is the sibling `cli.mjs`; the release manifest is read from `serverXR/release.json` or the install root.
+- Tests: two new layout cases (repo, installed) in `monitorReport.test.js`; the file passes.
+- Not done: a live send to the dev tier, and the sender timer on each machine, both need this fix released first.
+
+## 2026-11-20 — the monitor sender timer names `~/.di/current`, not a version folder
+
+- Why: main-desk stopped reporting at 23:30 on 11-19. Its unit named `~/.di/versions/0.4.4-dev.ee04a819/cli/cli.mjs`; `di update` keeps the new version and the one before it, so the folder survived the update at 21:55 and was removed by the one at 23:30; every run after it failed with "Cannot find module" (161 runs to 00:55); the timer still showed `active`. A machine that stops reporting looks like a machine that is off, so the signed-in Monitor lost it.
+- What: `stableCliPath` in `scripts/di/monitorReport.mjs`; `installTimer` writes `~/.di/current/cli/cli.mjs` when that link leads to the running copy (an installed di), and the running file otherwise (a source tree), and in that second case prints a note that the unit stops when that folder is removed. `installTimer` takes `diRoot` and `cliFile` so a test can build an install in a temp folder.
+- Tested: `npx vitest run scripts/di/monitorReport.test.js`: 23 passed (8 new). An independent review ran 24 one-line mutations of `monitorReport.mjs` against that file: 18 were caught and 6 were not (the note's link and advice sentence, the default install root, and the two things `runMonitor` does for `install-timer`: pass `--remove` on and not pass a `cli` of its own). The tests added after it catch all six, and the new guard against a call without `cli` (7 re-runs, each fails one test); eslint on both files clean. Not tested: a real `di update` on a machine. The proof is a successful journal run after the SECOND update that follows a reinstall of the unit (the first keeps the old folder, so it proves nothing).
+- After it lands: every machine that already runs the timer re-runs `di monitor install-timer` once from a version that contains this fix (main-desk first); `scripts/monitor-join.sh` already runs it on a machine that joins.
+- Not done: the macOS launch agent (PR #1322) needs `stableCliPath` for its `cli` default, and it conflicts with this change in `installTimer` and its tests (rebase after one of them lands); `di monitor install-timer` has no platform check (on macOS and Windows it still writes systemd files; #1322 adds the launch agent); the unit's node path is also a versioned folder on main-desk (`~/.local/opt/node-v22.23.2-linux-x64/bin/node`); no alarm when a timer's last run fails.
+
+## A restart of the install points its name home (2026-10-29)
+- Measured: the wifi door was open at 05:54; two restarts later the name still answered the wifi address while the door refused.
+- wifiDoor.js: pointHome() (one signed PUT 127.0.0.1) and startHome() (5 s after start, one retry after 60 s, unref'd); index.js calls it at start.
+- `di wifi --stop` on a closed door points home too; `di wifi --status` names a name that still points at a wifi address.
+- Not tested: a real restart on the owner's install; dig must answer 127.0.0.1 within a minute.
+
+## Old-address guard: CURRENT.md is history (2026-10-29)
+
+The dev deploy folds session notes in place before its tests; `session-land.mjs` rewrites CURRENT.md's "Last session" list from the note titles, and a title that named the old zone turned shard 2 of run 40800836764 red. CURRENT.md is a dated digest like PROGRESS.md, so the guard now lists it as history. One line, one test file.
+
+# fix/owner-page-scheme-2026-12-14
+
+## 2026-12-14 — di's own page behind the owner's address router reads as http (owner N9429)
+
+After #1453 the Models door passed curl but the real page still got 403 "cross-site request": the address router reaches di
+over TLS, so the own-page check took the scheme from the socket (https) while the page's Referer/Origin is http://diiii.localhost.
+Measured on the installed di: Referer http://diiii.localhost/admin through the router → "cross-site request".
+
+- `ownPageRefusal(req, { routerScheme: true })` / `requireOwnerPage`: when the request is the owner at this machine through the
+  router (isOwnerAtMachineRequest: loopback, X-Forwarded-Proto: http alone), the scheme is http. Chat terminals' and Models doors only;
+  the laser door keeps the socket's scheme.
+- Tests: own http page passes with routerScheme; without it (laser door) still refused; another site, a client mark, a foreign
+  Host still refused. Control: 5 failed on the old guard.
+
+## The pack carries docs/ai/public (ledger N1409)
+- dev.diiii.xyz answered 404 for /llms.txt and /ai/context: the dev tier runs the pack natively and the pack lacked docs/ai/public, where serverXR/src/aiPublic.js reads.
+- scripts/pack-runtime.mjs now copies that folder (24 KB) into the stage, in every profile (the dev tier packs the local profile, so gating on profile would keep dev at 404).
+- aiPublic.js header corrected; scripts/packProfile.test.js guards the copy.
+- Not tested: the Mac's dev pack (checked after the deploy).
+
+## 2026-11-10 — Perform page: blackout and master only reach this space's desk, honest blackout state, one poll loop, coalesced sliders
+
+- Master window: blackout, its lift and the LIGHT master go to the space-keyed address (`/light/space/<id>/api/master`, new `setLightLooksBlackout` in lightingLink.js) and only when `lightRelation(light, spaceId) === 'own'`. With another show on the desk the LIGHT tag reads "other show", nothing is sent to the light, the LIGHT slider is disabled; deck and laser blackout still work.
+- Laser desk: ACCEPTED LIMIT. Nothing in serverXR/src/laser names a space or show (desk `state()` laserDesk.js:795 has none; the engine's `/laser/api/state` carries only the player's `show.project` while a show plays, laserRoutes.js:219, and the desk's blackout/master do not follow it). The page cannot tell whose look the desk plays, so the Laser block and the LASER tag say "MACHINE-WIDE" (reason in `title`); its blackout/master act on whatever it holds. A server-side fix needs: a show key (space id) stored on the laser desk when a show/bank is loaded, returned in `desk/api/state`, space-keyed routes `/laser/space/<id>/desk/api/*` that answer 409 `other-show` like the light desk (lighting/desk.js showKey guard), then this page treats a mismatch as "other show".
+- Blackout state: "set here" flags are set only after the desk answered yes; a failed target shows a failed tag (dashed mark, no new colour) and the next press retries only the failed targets (a failed lift keeps its flag).
+- useLightLooks / useLaser: each effect run owns its `cancelled`; a quick off/on no longer leaves the old loop alive.
+- Sliders (Master LIGHT and LASER, Light block, Laser block): `useSliderSend` — one request in flight, latest value trailing, local value while dragging.
+- DesktopWindow: the reclamp effect now lists `bounds` in its deps (it never read `grid`, so none is needed).
+- Tests: PerformFrameFix.test.jsx (fetch mocked, no real service). Not tested: a browser, a real desk.
+
+## 2026-10-20 — physics_check.py reads dims.shell (one source); the hand-copied planes are gone from it
+
+- **What:** `scripts/place/physics_check.py` now casts every beam against the hall record's `dims.shell` (65 slab boxes from
+  `hall_shell.py`, PR #1044) with the slab method, from inside or outside a slab; the floor `y = 0` is the one plane kept (the shell has no
+  floor). A hall record with no `dims.shell` is refused: stderr names `hall_shell.py --write`, exit 2, nothing checked. Output format,
+  `--tol`, `--fix` (`fix_ops`) and exit codes are unchanged; `main(argv)` takes an argument list so tests call it. Why: owner rule
+  "Physics first" 2, a stored number that only fits an old state is a bug; the file had `WEST_X, EAST_X, WALL_Z, BACK_Z`, the deck and ridge copied by hand.
+- **Truth used:** the owner's final reference rig = project moxir-scenes-v2-0 v526 (`hall-compare.mjs --ref scripts/place/rigs/moxir-hall-reference-2026-10-17.json`:
+  EQUAL, 44 DMX lamps, 3D and desk) and the v2.11 project moxir-v2-11 v928. Hall record v13 skin (the GLB the room draws); the v11 record
+  carries the identical shell (checked: equal lists).
+- **Measured before -> after** (same documents, same hall record, `--tol 0.5`; drawn beams = spot lights with a beam or light length;
+  full per-lamp table in `~/di-health/merge-proof/phys-shell.txt`):
+
+  | project | beams | leaks before | leaks after | lamps with first-hit change (> 5 mm or verdict) |
+  |---|---|---|---|---|
+  | moxir-scenes-v2-0 v526 (reference rig) | 79 | 0 | **4** | 33 |
+  | moxir-v2-11 v928 | 97 | 0 | **4** | 50 |
+
+  Why the first-hit distances changed (each row of the table carries its reason): deck underside 13.35 in the model vs 13.3 copied: +0.05 m / dy
+  on 24 (reference) / 37 (v2.11) lamps, 61 rows all matching that prediction to 1.5 mm (largest +0.435 m, laser 41, oblique); the second
+  lantern (span 1, x 18..30) the copied planes did not have: 4 beams now rise past the deck opening to the roof underside 15.7; lantern roof
+  underside 16.4 vs ridge 16.5: 1 / 3 lamps; 2 lamps in v2.11 stand OUTSIDE the walls (floor PARs, x -39.57) and the copied planes had
+  stopped them on a deck they never reach, now open sky; and **the four leaks**.
+- **The four leaks are a real finding, not tuned away:** `rig-beam-planes-03`, `-04` (x ±2.07, z -5.21, drawn 15.81 m, deck at 12.65 m), `rig-par-cut-09`
+  (drawn 10.82, deck 7.66) and `rig-laser-42` (85.9 m, deck 59.11 m) stand in the 12 m gap |z| < 6 between the lantern segments of span 0 where the model has a
+  CLOSED deck at 13.35; the copied planes had the lantern the whole length and let them through to the ridge. Their stored `beam.length` runs through the deck. On
+  screen the room clips at run time (`beamReach.js`), so nothing was seen; the document is wrong. NOT changed here (`--fix` would write 4 lengths into the owner's
+  projects: his call, a ledger row). They sit in both projects.
+- **Tests:** `scripts/place/physics_check_test.py` 17 cases (3 old fix_ops + slab stop on a fixture room; beam through the 4 x 4 m deck opening stops on the
+  lantern roof; beam beside it stops on the deck; floor; beam from outside meets the wall it stands behind; origin inside a slab = 0 m; refusal without shell and a
+  malformed slab; `main()` output format and the leak row; the real hall: gap deck 12.35, lantern roof 15.4, span-1 lantern, east wall 60.4, ribbon glazing 60.52, back
+  wall 53.8, the far gate = open sky; the reference rig's 44 lamps drawn to their first surfaces = 0 leaks, and +1 m each = all leak, on both hall records) and
+  `scripts/place/physics-check.test.js` (runs them in the node suite; CLI refusal exit 2). Ran: python place suite OK (28 after the review round); vitest `../scripts/place ../scripts/rigbuild`
+  103 files 1720 passed (2 expected fail, as before); `hall-shell`, `laser-margin`, `laser-frames-py`, `scenes-tools` pass unchanged.
+- **Limits:** rest axis only; slab boxes, not triangles (no space frame lattice, columns, cranes); glazing ends a beam although light would transmit; a beam through a
+  shell opening (the far gate, the entry gate) ends in open sky and is never a leak (an outside-exposure check is separate); a lamp outside the hall is not reported
+  (2 in v2.11). `validated: false` is inherited from the shell (a parametric model, not a survey; heights unmeasured, hold point H5).
+- **Left behind, now rows (two copies of the same bug):** (1) `scripts/rigbuild/hall-reach.mjs` (`HALL_WALLS`, deck, ridge) — epic-build writes `beam.length` from it: the
+  source of the four stored lengths; comment now says so. (2) `scripts/place/laser_frames.py` called `physics_check.first_surface(p, d, dims)`; it now holds the old planes
+  as `hand_planes_first_surface`, labelled legacy, so its output and committed designs do not move under this change (its labels 'entry wall', 'floor' and its dims-only test
+  hall lean on them). Both move to `dims.shell` in their own PR with their own before/after.
+- **Cost / method:** 1 worktree `../di.iiii-phys`; ~45 tool rounds; two vitest runs of ~140 s each behind `di-cool`. Method: ray against axis-aligned boxes, slab method (Kay &
+  Kajiya 1986; Williams et al. 2005 for the zero-direction case).
+- **Review round (2 findings, both real, fixed with tests that failed first: 8 of the 11 new cases failed before):** (1) a lamp ON a slab face (within 1 um) and aimed away got first hit 0
+  (`ray_box` accepted t0 = t1 = 0): a false leak, and `--fix` would have written `beam.length` 0 (hidden beam); 13.35 m up, [-20,13.35,0] aimed down gave 0.0, 1 mm lower gave 13.349
+  (floor). Now an on-face origin hits only if the ray goes INTO the slab; one aimed away or along the face does not meet it. A lamp deeper inside a slab is still reported (first hit 0,
+  `inside_slab: true`) but `fix_ops` skips it: length 0 would hide the beam, the lamp has to be moved. (2) `--tol` 0.5 m is thicker than every slab (deck 0.15, walls and lantern roof 0.30,
+  glazing 0.06 / 0.04), so a beam could end outside the building within tol. The allowed overshoot is now `min(--tol, depth through the slab hit)`; a beam ending past the slab's
+  far face is a leak. The three issue inputs now read LEAK (deck 12.35 + 0.45, lantern roof 15.4 + 0.45, ribbon glazing 10.52 + 0.45). Live documents unchanged: both projects
+  still 4 leaks (79 / 97 beams), no new leak, 0 of 176 lamps on or in a slab. Limit: the floor is a plane with no thickness, so the overshoot below it is still `--tol`.
+
+## 2026-10-20 (update, branch pr1046-update) — dev merged in; two LOW findings fixed; the two other copies of the hand planes moved onto the shell
+
+- **Merge:** `origin/dev` merged into the branch (never rebased). The only conflict was the end of `docs/ai/known-fixes.md` (this PR's physics entry vs dev's show-checkpoint entry): both kept. Dev's laser rules (#1041: `laser-distance.mjs`, `laser_rules.py`, the 40 W chart) and the other place / rigbuild work merged without a textual conflict; no declaration is duplicated.
+- **LOW (a), a lamp outside the hall:** `physics_check.py` now reports a lamp whose origin lies outside the hall (the box that holds every slab, floor to the highest top) as a leak row with `outside_hall: true`: counted in `leaks`, exit 1, never fixed (`fix_ops` skips it; `first_hit` and `over_m` are null when its ray meets nothing). Why this and not a second count: the CLI contract has ONE count and one exit code, and the first line's keys stay as they were; a lamp outside is a physics fault of the same kind (the check's premise, a lamp in the room, is false), the row says why. Live, read only: moxir-scenes-v2-0 v526 stays 79 beams, 4 leaks; moxir-v2-11 v928 goes 97 beams, 4 -> **6** (the two floor PARs `rig-par-planes-02` / `-29`, x -39.57, now named). Limit: a box, not the hall's outline; a lamp meant to stand outside needs the owner's word.
+- **LOW (b), a lamp at floor level aiming down:** the floor is the first surface at 0 m (`first_surface` -> (0, 'floor')), reported as a leak row with `on_floor: true`, never fixed, never open sky (before: `p[1] > 0` was false at y = 0, so it read 'none (open sky)' and passed).
+- **hall-reach.mjs** (epic-build's `beam.length`) now reads `dims.shell` through the same rules (slab method, flush face = no hit, floor at 0 m, refusal without a shell, `epic-build` dies with the message); `HALL_WALLS`, the deck, ridge and lantern width are gone. It is a node port of the same maths; `hall-reach.test.js` holds it equal to `physics_check.py` on 600 deterministic rays of the real v13 shell (distance to 1e-9, same slab). **Measured before -> after** (lamp rest axes, 5 mm): epic rig `moxir-epic-2026-10-08` (epic-build's default) 106 fixtures, 72 first hits moved, 28 were longer than the model allows (7 by more than 1 m, largest 5.45 m: rig-par-press-sides-02 28.06 -> 22.62); v2.11 energy rig 67 fixtures, 52 moved, 17 were longer (rig-laser40-1 86 -> 59.21 m, the 4 deck-gap lamps 15.81 -> 12.66 and 10.82 -> 7.67); none turned to open sky. This is a finding: a stored `beam.length` written by an earlier epic-build run is NOT rewritten by this PR; the next `epic-build` writes the new numbers.
+- **laser_frames.py** now takes every ray's first surface from `physics_check.first_surface` over `dims.shell` (the legacy `hand_planes_first_surface` and its four plane constants are deleted); a hall record without a shell is refused (exit 2). Labels the rules speak are derived from the slab names (`rule_label`): `roof deck`, `entry wall` / `back wall`, `east wall` / `west wall`, `lantern glazing (roof | side | kerb)`, `wall glazing (...)`, `open sky`, `floor`; a slab it does not know FAILS ('unclassified shell surface'). New hall rules in `HALL_RULES` (waivable by the officer's switch like the others): `wall glazing`, `open sky`. **Decision for the owner / the laser officer:** the lantern kerb (solid in the model, `validated: false`) is NOT cleared as a stop; rays ending on it fail like the old lantern-glazing rule did (failing closed keeps the check as strict as before; 15 000 rays of the measured set end on it).
+- **Measured before -> after, laser_frames** (`--level-cap 1`, the v2.11 energy rig `moxir-v2-11-energy-2026-10-15.json` + `moxir-scenes-50-v2-0-2026-10-17.json` + hall v13; every ray of every lit scene, cube lines and the DMX lines): 99 888 rays; end distance or label or verdict changed on 65 736; verdict ok -> fail 947 (524 'entry wall' -> lantern glazing side, 176 -> kerb, 113 + 82 deck -> side / kerb, 36 + 16 back wall), fail -> ok 5 632 (rays the old planes ended on 'lantern glazing (ridge)' that the model's CLOSED deck gap stops: now `roof deck`); same-label rays moved by a median 0.000 m (max 3.66 m); fail rays 56 514 -> 51 829 over 100 scene-kinds; 18 scene-kinds changed their fail count (e.g. `green-storm` cube 3 112 -> 0; `the-word` cube 0 -> 17; the DMX lines of `green-sparkle`, `green-ash`, `deep-tent`, `afterglow` 0 -> 13 each). **The frames the room plays do not move:** `room_frames` output is byte-identical old vs new for the 36 cube lines and the 2 DMX lines (the surfaces only feed the checks and the plan's rays). Both runs are `ok: false` (as before: that rig and these scenes carry many hall-rule fails on the old planes too). Run time 1.7 s -> 4.7 s for the 99 888 casts.
+- **Tests (failed first):** `physics_check_test.py` +10 cases (38 in the place suite: extent, outside, row + exit 1, never fixed, strict JSON, floor at 0 m, floor-aimed row); `hall-reach.test.js` 8 (new file; the moxir-v2 hall test now builds a small shell); `laser-frames-py.test.js` +6 (6 of 6 failed on the old `laser_frames.py`, 12 old ones passed). Ran: python place suite 38 OK; vitest `scripts/place scripts/rigbuild` 104 files 1736 passed (2 expected fail, as before); eslint clean on touched files (6 old warnings elsewhere); `check-agent-docs`, `check:fallback-patterns` clean.
+- **Not tested:** no look from outside or from the floor (no scene render); `--fix` not run on any project; no stored rig output regenerated or committed (no `.laser-frames.json` written); no hall but MOXIR's v13.
+
+## 2026-10-29 — Play: editor keys cannot touch the saved project while playing (review fixes for #1220)
+
+- One shared flag, `src/project/play/playingFlag.js`: PlayLayer holds it while mounted; the Studio shell, editor, camera, walk, cues, box select and the viewport kick return early while it is held. Delete, Ctrl+D, Ctrl+Z and F no longer reach the saved project or the editor camera during Play.
+- The flag is released one macrotask late, so the Esc that ends Play no longer closes the Objects window on its way out.
+- Fly is hidden inside Play (`walkKeyHintText({ fly })`); Armenian words for PLAYING and Stop sit on the i18n check page (`docs/ai/vocabulary.md`, unverified).
+- Test: `StudioEditorPlayKeys.journey.test.jsx` drives the real keydown path (select, Play, Backspace, Ctrl+D, Ctrl+Z, Stop → fingerprint equal).
+- Not done: the browser picture run selected no object (the click on a row did not select), so that case rests on the journey test; the walk in the scratch stack showed an empty room ("loading the room").
+
+## 2026-10-27 — PR #1088 merged with today's origin/dev
+
+- Merged origin/dev into the PR's branch; the one conflict was `docs/ai/known-fixes.md` (both sides appended an entry). Kept both: dev's rows first, then this PR's README entry.
+- Nothing else changed: the README positioning line, the diiii.xyz links and `src/positioningLine.test.js` are as the PR had them.
+- Checked after the merge: lint 0 errors, build ok, `positioningLine.test.js` + `ogRoutes.test.js` 46 passed, `docs:ai:check`.
+- Not changed: the PR's own note stays in `cloud-mkt-channels-measurement-2026-10-21.md`; this file exists only because the fixer worktree has a different local branch name.
+
+## 2026-10-28 — PR #1090 merged with today's origin/dev
+
+- Merged origin/dev into the PR's branch; the one conflict was `docs/ai/known-fixes.md` (both sides added an entry). Kept both: this PR's root-files entry, then dev's rig-pages entry. `src/wiki/wikiContent.js` merged without conflict.
+- Checked after the merge: lint 0 errors, build ok, `vitest related` on the PR's files: 1082 files / 12423 tests passed.
+- This file exists only because the fixer worktree has a different local branch name; the PR's own note is `cloud-mkt-backstage-hygiene-2026-10-21.md`.
+
+## 2026-10-28 — the idle sweep trashes and reports; /privacy says so
+
+- #1094 merged with today's dev (no conflicts); the sweep sends idle spaces to the trash and skips reachable ones.
+- /privacy and the privacy inventory now state the 30-day idle rule plus the 30-day trash hold, and name `sweep_log`.
+- Tested: lint 0 errors, build ok, vitest related 145 files / 1734 tests passed.
+
+## Editor frame is di.iiii's: PR #1096 merged with today's dev
+
+- Merged `origin/dev` into `claude/brand-studio-frame-u4jb6r`; one conflict, `docs/ai/known-fixes.md`, both sides' rows kept.
+- lint 0 errors; build ok; 36 related test files, 517 tests passed.
+- No code changed beyond the merge.
+
+## 2026-10-28 — PR #1103 merged with today's origin/dev
+
+- Only conflict: `docs/ai/known-fixes.md` (both sides added entries). Both kept; no dev entry dropped.
+- Theme intent unchanged (square, dark, type ladder); see `claude-mui-theme-square-radius-6kb2y3.md` for the change itself.
+- Checked after the merge: lint, build, and 17 related test files (208 tests) all pass.
+- Not run: the full suite (GitHub CI runs it), `verify:surfaces`, any browser look.
+
+## brand words copy: PR #1104 merged with dev
+
+- Merged origin/dev into `claude/brand-words-copy-ihzbez`; conflicts in `docs/ai/INBOX.md` (kept both parked items) and `src/landing/LandingPage.jsx` (took dev's `LOCAL_CTA_SUB`, which already drops "room").
+- Checked: lint 0 errors, build ok, `vitest related` 131 files / 2357 tests passed.
+- Not checked: full suite, a real browser.
+
+## Skills batch 1 fix: the release skill says a merge is a window (N1353)
+
+Merged today's dev into the skills batch and changed the one line in `.claude/skills/release/SKILL.md` that said "a merge is a word": it now says a merge is a window, opened with `di-ask "merge …" -- di-merge`, his Enter merges (owner rule 2026-10-27). No other skill of the batch carries the old wording (grep). Lint and build green; no code touched, so no tests relate.
+
+## 2026-10-28 — feat/di-name-2026-10-28: `di name`
+
+- `di name` claims this install's network name after `di login`, orders its own certificate (ACME DNS-01 through the name broker's TXT endpoint), keeps it all in `~/.di/name/`, and renews below 30 days.
+- `di status` gains a `name:` line; `di up` and `di autoupdate run` renew at most once a day and log one line to `~/.di/logs/name.log`.
+- Code is `scripts/di/networkName.mjs` + `nameStore.mjs` (the old `name.mjs` is the `di.local` mDNS publisher); `acme-client` 5.4.0 pinned in `serverXR/package.json`.
+- 29 tests against a fake broker and a fake ACME client; no real broker, Let's Encrypt or Cloudflare call was made.
+- Owed: the real order (staging first), the real broker (PR 1), `di name --help` text.
+
+## 2026-10-05 — desk-plan.mjs: MOXIR Known · full onto the moxir desk, planned offline, exact or fail (audit B1/B2)
+
+- New `scripts/rigbuild/desk-plan.mjs` (RIG_BUILD §19.6): plans ONE chosen version onto its space's desk on a
+  COPY of the show, with the desk's own code offline; every other version's rig fixtures off (all universes),
+  the chosen project at exactly the document's addresses or exit 1, looks on, the document's cue list loaded
+  with loop OFF and not started, OUTPUT never touched. `--gate` runs patch-sheet.mjs against the planned show;
+  `--apply` (desk stopped) backs up to `~/di-backups/` and swaps the file; `--undo` restores.
+- Dry run on a copy of main-desk's moxir desk (sha256 1adeeb05…): 241 off (U1 62, U2 49, U3 36, U4 54, U5 40),
+  68 on (U1 57 / 512 ch, U2 11 / 176 ch); 25 looks; 10 cues, 114 s, loop off; gate PASS; negative control exit 1.
+  Output in `~/Downloads/moxir-desk-plan-2026-10-05/`. The live desk was NOT changed: applying is the owner's.
+- Fixed: `planPatch` counted off-DMX lamps as "in no block" (Known · full has 16), so no sheet could pass.
+- `moxir-2026-10-17-known-full.patch.json` = the patch AS DOCUMENTED (0 ops), not the data-run plan (audit W1, owed).
+- Open: at rest the planned desk is NOT dark (desk fixtures rest at dimmer 255: 227 non-zero ch on U1, 44 on U2) —
+  OUTPUT on before the first GO lights every lamp; the owner's call. The crew sheet says "maker's" for the
+  TESTED (Sevan) channel lists (audit B5). Not seen in a browser.
+- INCIDENT 02:01:20: testing apply's "is the desk stopped?" probe, `GET https://local.thedi.studio/light/api/show`
+  BUILT the lazy installed desk, which resumed the Minimal's saved running loop (OUTPUT stayed off: no DMX).
+  Probe fixed to `/light/api/clock` (never builds the desk); known-fixes row. The desk was left as it is; `di down` stops it.
+- Apply flow corrected: `di down` FIRST, plan from the stopped show (document from dev), apply, `di up` — a running
+  desk saves at every cue, so a plan made while it runs is stale (apply's sha check refuses it).
+
+## 2026-10-14 — refreshed onto dev
+
+- Merged `origin/dev` (84fc193c). Conflicts: `known-fixes.md` (both kept) and `RIG_BUILD.md` (both §19.5 headings: dev's "MOXIR v2" keeps §19.5, this PR's section is now §19.6, and its references in `desk-plan.mjs`, `desk-plan.test.js`, `scripts/rigbuild/README.md` and this note were renumbered).
+- Dropped the part that failed tests: this PR's `planPatch` change in `src/rigbuild/patchPlan.js` (+ its test "lamps off DMX"). It skipped every `fixture.dmx === false` lamp; dev's MOXIR v2 `planPatch` already leaves them alone unless a block names them, and the blanket skip broke 7 of dev's tests (`moxirV2Patch.test.js`, `patchPlan.test.js`). `desk-plan.mjs` and its test are untouched by the drop.
+- Tests (`src/rigbuild`, `scripts/rigbuild`): before 1243/1243 (89 files). After the merge with the change kept: 1602 passed / 7 failed. After dropping it (and its test): 1608/1608 (121 files; the larger count is dev's added tests).
+- UNVERIFIED: the dry-run numbers in the PR body (57 on U1 etc.) were measured on Known · full v2 of 10-05; dev has since redesigned the MOXIR patch (two universes, `moxir-v2-patch-2026-10-09.json`), so they were not re-measured and `moxir-2026-10-17-known-full.patch.json` ("the patch as documented") was not re-checked against the current document. `desk-plan.test.js` passes, which does not prove that.
+
+- 2026-10-28: merged origin/dev; test reads library/all.json (types/moxir.json retired); header examples are plain arguments.
+
+## 2026-10-28 — event agents folded into the venue skills (owner N1356: fold, do not add beside)
+
+- The nine event agents and the `venue-show` runbook of 10-07 are dropped from this branch; dev's venue skill family stays the one home.
+- What dev lacked went into `docs/ai/skills/venue-to-show.md` §7 (capture/consent, gear check, patch, paper and rentals, rigging safety packet, looks and
+  surface check, extra traps, and the standing rules: one show version, owner runs server writes, no software GL) with three pointer skills
+  `venue-gear-check`, `venue-paper`, `venue-safety-packet` (README rows added).
+- `docs/architecture/EVENT_LAYERS.md` kept (dev has no equivalent); its pointers and `scripts/rigbuild/README.md` now name the venue skills.
+- Docs and skills only. Tests: see the PR. Not done: no agent ran a real job; the MCP side stays on `feat/mcp-rig-tools-2026-10-07`.
+
+## 2026-10-28 — PR #812 refreshed: XR production cycle doc repointed to what is on dev
+
+- Merged origin/dev (clean). Dead links to the event layers file and the MOXIR tool map now point to the venue skill family (`docs/ai/skills/venue-to-show.md`) and `docs/moxir/MOXIR.md`.
+- Tool rows marked "not on dev yet" where the script lives only in an open PR (`desk-plan.mjs` #766, `rebuild-compare.mjs` #767); every other named path checked to exist.
+- Vocabulary: "room" for a scene changed to "scene". Docs only; no code touched.
+
+## 2026-10-28 — PR #897 brought up to today's dev
+
+- Merged `origin/dev` into `cloud/fold-notes-2026-10-13` (493 commits behind); the only conflict was `CURRENT.md`, taken whole from dev.
+- `scripts/session-land.mjs` already uses `planFold`/`applyFold` from `fold-notes-branch.mjs`; dev's version of the rest is unchanged.
+- Tested: lint, build, the fold-notes, session-land-lib and check-agent-docs.fold-notes tests.
+- Not tested: a run of `land:branch` against the real notes; the full suite (CI runs it).
+
+## fix/privacy-and-page-text — /privacy says what the code does: sign-in, logs, chat, sessions, retention (2026-10-26, N1300)
+
+What: the built-in /privacy said sign-in was "GitHub or Google" only (diiii.xyz also offers Telegram, every install offers password accounts); the "signing in" section now names the four kinds of account, what each keeps, link lifetimes and when records are deleted. A second re-read against the code found seven more claims false or unpromised, now each said as the code does it: no user ids in logs (7 logger lines write an account id, 2 write a name), IPs never stored (approval records keep one and are never deleted), chat never stored (space chat keeps 500 lines, mesh rooms 5,000, AI chats until deleted), guests 30 days (7), no sign-out-everywhere (sign-out ends every browser session and bot key of the account; terminal logins stay), backups nowhere else (copies are kept off the server and on Google Drive), mail-link deletion (pruneAuthTokens has no caller). Inventory (`docs/ai/privacy-data-inventory.md`, two cited re-check blocks), known-fixes (two entries) and the wiki's "Privacy & terms" updated.
+Why: owner's "fix all"; read-only check `agent-reports-2026-10-26/fix-all/privacy-domain.md`. Legal text must be true.
+Tests: `npx vitest run src/pages/PrivacyPage.test.jsx` 8/8; on origin/dev's page 7 failed | 1 passed (all 7 new guards red); mutation (a fake `pruneAuthTokens()` call in serverXR) 1 failed | 7 passed; with copyVocabulary + WikiPage 3 files, 29 tests green; eslint on both files exit 0.
+Pictures (looked at): /privacy before on own di (old claims) and after on the privacy-text tree, 1440x900 and 390x844; no overflow on the phone.
+Not done (owed): call `pruneAuthTokens` from the half-hourly sweep (code change; the page then says the rows are deleted); the live deployment's backup copies not re-checked (VPS offline; a Google Drive copy is unverified); uploads and op authorship, open call, localStorage count, third-party scripts not re-checked; hub pass, terminal sign-in, di.bo's own keeping and act-token not described.
+
+## Review of #1141 — renewal, terminal logins, nginx log, link keys, Cloudflare, backups (2026-10-26, N1300)
+What: eight review findings fixed on /privacy: the cookie is renewed while in use (guests too); sign-out ends browser sessions and Telegram bot keys, not terminal logins (90 days unused, 365 days, or revoked one at a time); the server's own log keeps only failed answers (#1136, merged in) while the production nginx logs every request in nginx's combined format; sign-in links carry their key in the URL, so it can reach those logs; Cloudflare carries diiii.xyz and dev.diiii.xyz and asks for NEL reports; backups: newest 14 on the server, 58 on main-desk, a Google Drive copy that never deletes; the approval bot also gets change notices and the gate holds an owner's own space delete; the wiki line. Inventory review block, known-fixes entries updated and a third added.
+Tests: PrivacyPage.test.jsx 10/10 (2 new, 4 extended); with copyVocabulary + WikiPage 3 files, 31 tests. Red: page as reviewed (a7557a399) 6 failed | 4 passed; origin/dev's page 9 failed | 1 passed; nginx log format named (mutation) 1 failed | 9 passed.
+Owed: the reset key is spent by the POST, not the GET, so a logged key works 30 minutes (security); `recentEvents` holds the last 25 request URLs in memory (who can read `index.js:2491`'s answer not checked); NEL on the diiii.xyz zone is the owner's choice (Cloudflare can switch it off); a retention for the main-desk and Google Drive backup copies; the newest pulled archive is from 2026-10-22; the live Mac nginx log not opened.
+
+## 2026-10-26 — a reserved word is refused as the id of a new project; a follow still carries the one that exists
+
+- Why: the reserved-names report (fix-all, 2026-10-26) found the project `privacy` in the space `main` (own di and dev, no short name) opens only at `/di-iiii/p/privacy`. With no short name a project's address is `/{space}/{id}`, and `src/utils/spaceRouting.js` throws a reserved word away in that position. The short name (PATCH) and space creation already refused these words; project creation was the third door. The Studio sends the title as the id source on every create (`{ title, slug: title }`), so a project titled "Plot", "Patch", "Build", "Light", "Chat", "Terms" or "Wiki" got a dead address too.
+- Change: `POST /api/spaces/:id/projects` answers 400 `"<id>" is a reserved address and can't be a project name — try another.` for a word of `RESERVED_PROJECT_SLUGS` (`shared/reservedSegments.cjs`), on the cleaned-up id and before the 409. The route's `isReservedProjectSlug` default is now that list (it was `() => false`: a router mounted without the predicate refused nothing, silently). `ensureProject` is untouched, so snapshot restore, the open-jam bootstrap and a project already stored under such an id keep working.
+- Lead's decision (2026-10-26): keep `carried: true`. The follower makes a project the other side has through this same route (`follower.js` makeMissing, body `{ slug: <id>, title, visibility? }`, in both directions), so a plain 400 would keep `privacy` from every new install that follows `main`, and from the host ("could not make room for privacy (400)"). `carried: true` (the boolean true only; "true", 1, null and false do not count) skips just the reserved check; the 409 is unchanged; makeMissing sends it. It is the caller's own word, not a check: any editor can send it, and what it buys is a project that opens only at `/p/<id>`.
+- Also: catalogue entry for `carried` (serverXR/src/catalogue/entries/spaces.js), a comment in `shared/reservedSegments.cjs`, one amendment in `SPEC_space_urls_and_portability.md`, one sentence in `SPEC_follow.md`, a `known-fixes.md` entry. No wiki article states a naming rule (`src/wiki/wikiContent.js` searched for reserved, slug and short name: it only says a public link can be edited), so no article changed. `tools/lint-words.sh` does not exist in this repo; no UI string changed.
+- Tests (red first, on origin/dev's source files with the new tests): `6 failed | 9 passed | 124 skipped (139)` in the five files (projectContracts 4, projectRoutes.reserved 2; the 9 that pass are pins that must hold on the old code too: a name that only contains a word, a stored reserved id, ensureProject, snapshot restore, the two follow cases, three unit pins). The follower change is needed: my route with origin/dev's `follower.js`: `2 failed | 60 skipped (62)` in followIntegration, both at the 10 s settle wait (10009 ms, 10051 ms). Green on this branch: `15 passed | 124 skipped (139)`, same command. Wider runs: catalogue + schema-sync + reserved-words contract (catalogueContracts, schemaSync, src/utils/reservedSegments) 3 files, 73 passed; `serverXR/src/follow` 18 files, 236 passed; projectStore + spaceStore + `serverXR/src/routes` 29 files, 326 passed; `npm run test:server-contracts` 15 files, 240 passed; `npm run lint` exit 0 (api-contract ok); `test:schema-sync` 64 passed; `docs:wiki:check`, `docs:ai:check`, `check:fallback-patterns` ok; `src/copyVocabulary.test.js` 11 passed.
+- Not done, owed: the data (`privacy` needs a short name, `PATCH /serverXR/api/projects/privacy {"slug":"privacy-policy"}`, the owner's yes: question 1 of the report); the copy scripts (project-pull, space-sync, space-sync-github, local-mirror, tier-sync) make projects through the same route and do not send `carried` yet, so for a reserved id they get the 400 (only `privacy` exists today); the refusal is not seen on the Studio screen yet (the `di-dev` tree runs the installed server, which has the old code; question 2 of the report: a project titled Plot, Patch, Build or Light is now refused); bare-id links in ShowSurface.jsx:104, SceneBar.jsx:20 and RoomCueList.jsx:106 stay as the report said.
+- Review fixes (2026-10-26, a reviewer's two must-fix items). (1) Three sentences (the catalogue entry, the comment in `shared/reservedSegments.cjs`, the known-fixes entry) said `carried` stops a project that is new from taking a reserved id. The route only reads `req.body?.carried === true` and cannot tell a project that exists elsewhere from a new one: the test `takes carried: true on the caller's word` makes the project on a server with no other side. Every place now says what this note already said: the caller's own word, not a check; never send it for a project that is new, which would open only at `/{space}/p/{id}`. The same words went into the route comment, both SPEC lines and two test names. Wording and names only, no logic. Re-run after the edit, same command as above: red on origin/dev's route + follower `6 failed | 9 passed | 124 skipped (139)`, green on the branch `15 passed | 124 skipped (139)`; catalogueContracts + schemaSync + reservedSegments 3 files, 73 passed; eslint on the changed JS files exit 0; `docs:ai:check` ok. (2) The refusal, seen: a scratch stack of this worktree (`di-dev up reserved-id --api scratch`, its own serverXR on throwaway data), the Studio's project list at `/main/studio`, a project named "Privacy". The status line under the title reads `"privacy" is a reserved address and can't be a project name — try another.`, the list stays empty and the address stays `/main/studio`. The line is plain grey, not the red error colour: the Studio colours a status red only when it contains "error" or "failed" (`StudioHub.jsx` line 622); not changed, nobody asked. "Privacy Policy" was made (201, id `privacy-policy`) with the same request the Studio sends (`POST /api/spaces/main/projects`, sent from the page, not by the button, so the 3D editor did not open), and the list shows it with no `privacy`. Pictures: `docs/ai/handover/project-id-not-reserved/refused-privacy.png` and `privacy-policy-still-made.png` (1280 x 720, the red box at the bottom right is the dev copy's own "SCRATCH data, thrown away" badge). Not seen on the installed di or on dev: they run the old code until a deploy. The stack was stopped and its data wiped.
+
+## 2026-11-12 — a proposal reads a .diiii that carries a light show (format 2)
+
+- Bug: `space-bundle.mjs propose` of a format-2 file (carries `space/lighting/show.json`) was refused at finish: "This file is format 2; this di.iiii reads 1". `contentProposals.js` still had `BUNDLE_VERSION = 1`, and apply never wrote the show.
+- Fix (serverXR/src/contentProposals.js): reads format 2 (format 3 still refused); validates the show is a JSON object (rig `output` dropped); the summary says whether the file carries a show, its fixture/scene/look counts, and whether it differs from the space's current one (key-order-normalised compare); apply writes it the desk's way (temp file, previous copied to `show.prev.json`, rename). A show here that the file lacks, or a format-1 file, leaves the space's show untouched.
+- Restore point: `takeRestorePoint` snapshots scene and projects only, not lighting/. So the replaced show survives as `show.prev.json` (rename it over `show.json` to undo); the summary text says so.
+- Desk reload: new `desk.adoptShowFile(id)` (via `registerLightingRoutes(...).adoptShowFile`, wired in index.js) re-reads the show if the desk has that space loaded and drops a pending save, so the old in-memory copy is not written back over the new file. Never builds a desk.
+- Tests: serverXR/src/contentProposals.lightShow.test.js (8). `npx vitest run serverXR/src/contentProposals* serverXR/src/routes scripts/space-bundle.test.js scripts/space-proposal.test.js`: 41 files, 461 tests passed. serverXR/src/lighting: 83 passed. eslint 0 errors; lint:api-contract ok.
+- Not tested: a real desk with the space loaded (adoptShowFile has no test of its own); not run against a live server.
+
+# fix/public-cleanup-2026-11-29
+
+## What
+
+Public check of 2026-11-29, code lane. Server status page and health detail for admins only; a space's upload list for its people only; Monitor board article out of the public wiki (to the private di-atlas repo (ops/monitor-board.md)); private spaces out of the sitemap; a made-up tailnet address in tests; private notes out of the tree.
+
+## Open
+
+/hy, /ru, /kit "Nothing is open"; /spaces 6 failing resolve calls per load; money amounts inside PROGRESS.md and RIG_BUILD.md.
+
+## Rollback
+
+Revert the PR's commits; the moved files have copies in the owner's backups.
+
+## the docs gate counts a branch's session note as its recap
+
+- `scripts/check-agent-docs.mjs`: the CURRENT.md freshness rule now reads the newest of `CURRENT.md` and `docs/ai/sessions/*.md` (README excluded), from `CURRENT_MD_RECAP_PATHSPECS` in `scripts/repo-state-lib.mjs`.
+- Why (ledger N885): a branch may not write `CURRENT.md` (only `npm run land` does), so when dev's last fold was older than the 2-day grace, every branch push was refused. On 10-19, 107 notes were waiting and the rig-tools branch could not push; PR #1027 folded them by hand.
+- Test: `scripts/check-agent-docs.recap-paths.test.js` (temp git repo with dated commits).
+- Still open: N843, the doc-paths check should refuse a docs/ai/sessions path named outside that folder.
+
+## 2026-10-26 — the request log keeps only answers that went wrong
+
+- The owner's whole-machine check of main-desk (N1307) found the journal reaching back six days: studio-server wrote ~1,750 request lines a minute, 98 % of them OK answers to the follow engine's own polling, and the 4 GB cap rotated older boots away.
+- morgan now skips answers below 400 (`serverXR/src/accessLog.js`, the method morgan's README gives); `DI_ACCESS_LOG=all` brings every line back. Tests run the real morgan.
+- Still owed (separate rows): the follow engine's idle load on main-desk (~17 % of one core, from polling its own server) and its repeated "could not be carried" warnings for files neither machine has.
+- After two reviews: a request the client gave up on keeps its line (no answer sent, though statusCode reads 200); morgan moved ahead of express.json so 400/413 body errors get a line; `DI_ACCESS_LOG=1` works like the other DI_* switches. The follow engine's 404 probes for asset metas neither machine has (~32k lines a day on main-desk, two moxir projects) stay as their own owed row.
+
+## Raw: a new node's card window no longer opens over its own node
+
+- Cause: `RawGraphSurface` published its on-screen origin (`originTop`) only on pan, zoom and window resize. When the first node lands the empty-canvas hint leaves and the top bar settles, so the surface moves (168 then 0, really 57 px) with no pan. World windows are rendered through the published origin, so the Laser Out window sat 57 px above where its card was drawn, over Blackout and Budget. Placement itself (`placeNewWindowFrame`) was right: window world y = card y + height + 16.
+- Generic: every unpinned window placed beside a card was off by the same stale origin, not only Laser Out.
+- Fix: the origin is re-measured on ResizeObserver, one frame after a pan, and on resize; an unchanged measurement is not republished. Saved or dragged window positions are untouched (world units).
+- Test: `RawGraphSurface.origin.test.jsx` (fails before: originTop stays 168; passes after: 57).
+- Pictures: rawwin-before.png / rawwin-after.png in ~/di-health/merge-proof (agent screen, /raw local canvas, Laser Out added).
+- Not tested: phone width, pinned windows, a second browser engine.
+
+## Laser sends time out at 4 s; a new Screen skips a surface whose deck was deleted (review N3876, 2026-11-12)
+
+- `src/map/laserLink.js`: `postLaser` races a 4 s timer (`LASER_POST_TIMEOUT_MS`), aborts the fetch, answers `false`.
+- `src/studio/utils/screenOps.js`: `findPictureSurface` reuses a `network` surface only when its `ref` is a node still in the document.
+- Guards: `src/map/laserLink.test.js`, two cases in `src/studio/utils/screenOps.test.js`; entry in `docs/ai/known-fixes.md`.
+- Tested: vitest on laserLink, blackoutPlan and screenOps, 3 files and 23 tests passed. Not tested: a real hung laser engine, the Studio UI in a browser.
+- Review findings left open for the owner: a video-to-Screen swap deletes the video's children (undo restores them); a Screen takes the first picture surface, not the preferred deck.
+
+## 2026-10-20 — the "too many tabs" ring now shows when the scene code is the thing waiting
+
+- the browser run (6 tabs over http) showed the line never appeared — the starved tab got its document and hung on the lazy scene chunk, whose Suspense fallback was the plain ring. Both waits now draw `LiveStallRing`; tabs answer pings for their whole life (`useAnswerTabPings`). Seen in the browser after the fix: the 6th tab reads "too many tabs of this site are open — close one"; 1 tab loads normally.
+
+## 2026-11-04 — three written rules enforced in CI: session notes on dev/main, "room" case-insensitive, tools/lint-words.sh
+
+- check-agent-docs.mjs: on CI's detached HEAD the branch now comes from GITHUB_HEAD_REF (pull_request) or GITHUB_REF (push); merge-queue runs are skipped. dev/main fail on a session note not in docs/ai/sessions-baseline.txt (the 242 existing notes are untouched and listed there).
+- copyVocabulary.test.js: Room is case-insensitive; 268 hits (249 distinct strings) at widening time are in src/copyVocabulary.room-baseline.json, new ones fail, fixed ones must leave the baseline.
+- tools/lint-words.sh added (node, not Vale: reason in its header), wired as `npm run lint:words` in ci.yml.
+- Owed: fold the 242 notes; turn the 249 baselined strings into Scene/space wording (owner's pass on the wiki).
+
+# fix/same-machine-proto-2026-12-14
+
+## 2026-12-14 — the address router's scheme note alone is not a proxy (owner N9429)
+
+Owner 2026-12-14 N9429: "yes fix the guard". After the Models tab (#1452) was installed, its door and the chat terminals'
+door answered 403 "same machine only" at http://diiii.localhost on the owner's laptop: the address router there forwards a
+loopback browser with only `X-Forwarded-Proto: http` (kept on purpose for sign-in callbacks), and the strict same-machine test
+counts any `x-forwarded-*` header as a proxy. Measured: direct "200", the same request plus X-Forwarded-Proto "403".
+
+- `localRuntimeGuard.isOwnerAtMachineRequest`: loopback peer, no client mark (X-Forwarded-For/-Host/-Port…, Forwarded, Via,
+  X-Real-IP, CF-Connecting-IP, Tailscale-User-Login…), no TRUST_PROXY; X-Forwarded-Proto alone allowed.
+- Used by the chat terminals' door and the Models door only. The laser door keeps the strict test (review round 2, 2026-10-14).
+- Tests: the scheme note alone passes on both doors; with any client mark still 403; the laser "X-Forwarded-Proto alone" case
+  stays refused. Control: the new tests fail on the old guard (2 failed).
+- Fresh Opus review: READY, no must-fix. Its hardening taken: only the router's exact value `http` passes (a TLS-offload door
+  hand-setting `https` with no client mark still refuses); unit tests for another peer, https, an extra X-Forwarded-Port and
+  TRUST_PROXY; the chat terminals' header comment no longer says "the lasers' rule"; the strict list is marked "never sync down".
+
+## Video to Screen keeps the objects inside the video (owner N3967, N3971, 2026-11-12)
+
+- `src/studio/utils/screenOps.js`: `buildVideoToScreenOps` moves the video's direct children under the new Screen before deleting the video; returns `movedChildren`.
+- Guard: new case in `src/studio/utils/screenOps.test.js` (apply + invert round trip); entry in `docs/ai/known-fixes.md`.
+- Tested: vitest screenOps 13 passed. Not tested: Studio UI in a browser. Limit: an unrotated video becomes an upright Screen; its children turn with it.
+
+## show-checkpoint guards (2026-10-20)
+
+Two safety fixes in `scripts/rigbuild/show-checkpoint.mjs`: the default token file only goes to the default api (else `--token-file` is required, refused before any call), and restore refuses a project newer than the saved version unless `--force-overwrite`. Tests 6 -> 8 (2 new failed on dev first). Not tested live against a real serverXR; the rule is covered with the fake client. RESTORE.md text and known-fixes updated.
+
+## show-checkpoint: first real save and restore (scratch serverXR)
+
+- Ran save then restore against a scratch serverXR (`di-dev up ckpt --api scratch --require-auth`): save wrote 9 files + a private copy project; restore put the saved document back (4 entities, equal except `updatedAt`).
+- Found: `--restore` without `--token-file` sent the default `~/.di/di.env` token to the manifest's api and failed with a bare `HTTP 404`. The error now names the api and says to pass `--token-file`; RESTORE.md shows the flag. Test added.
+- Not a bug: the scratch stack serves the `/light/api/*` desk routes (empty state), so no desk failures were recorded; the failure path stays covered by the fake-client test.
+
+# fix/show-tab-root-2026-11-26
+
+## 2026-11-26 — Show tab from the root desks
+
+Owner N6923 (picture of diiii.localhost/show/ "We could not find show"): the Light and Laser desks at /light/ and /laser/ sent their Show tab to /show/, which is a space address.
+Fix: the Show desk is also mounted at /serverXR/show (never a bare /show, so a space named show stays free); the tab points there when the desk is at a root alias.
+Checked headless: /light/, /laser/, /serverXR/light/ Show tab -> /serverXR/show/ (200, "Show desk").
+
+## 2026-11-01 — Green CI for the stage branch: a pathname in a test, a cross-repo doc path in source, and desk page timers that outlived their test files
+
+- What it is: the fix for CI run 41305326654 on PR #1237 (`stage/copy9-2026-10-31` into dev). Three separate causes, one draft PR into the stage branch, so #1237 turns green without a rewrite. Test-side changes plus one comment in `serverXR/src/stage/showStatus.js`: no page code, no behaviour and nothing a person sees changes, so there is no Wiki change.
+- Symptom (read from the job logs and `gh run view`): test shard 3/3 red with 2 failed tests; shard 1/3 red with 13 unhandled errors and no failed test (`Tests 4910 passed`); node-22-compat red with both (`Tests 2 failed | 14517 passed`, 8 unhandled errors); build-and-test red only because it requires them. checks, shard 2/3 and browser-checks were green.
+- Cause 1, `scripts/show/checkpoint.test.mjs`: it built a path from `new URL(...).pathname` (`/C:/...` on Windows), which `scripts/noPathnameMainGuard.test.js` refuses.
+- Cause 2, `serverXR/src/stage/showStatus.js`: a comment named the di-bo repo's crew-feed doc by a docs path, and `src/docPaths.test.js` resolves every docs path in source against this repo, where that file is not. (The doc exists in di-bo, section "The status push, schema v1"; its reader is `validateStatus` in `lib/card.mjs`; both read through `gh api` this session.)
+- Cause 3, the laser desk page tests: six of them boot `desk.js` with `new Function(...)` and the page polls for ever; only `deskCalmStored.test.js` stopped its timers. The others left them running past the end of the file, so the first tick after vitest took `document` or `requestAnimationFrame` out of the global scope threw a ReferenceError with no test running (node-22-compat: "document is not defined" 7 times, "requestAnimationFrame is not defined" once). Vitest counts that as an unhandled error and exits 1 with every test green. Which file is hit follows the timing: `deskSets` (13) on shard 1/3; `deskRemove` (6), `deskSets` (1), `deskCalm` (1) on node-22-compat. Six isolated runs of `serverXR/src/laser/ui` showed none, so the full suite is the arbiter.
+- Fix: `fileURLToPath(new URL(...))`; the comment names the doc and its repo and writes no docs path (it says why). New `serverXR/src/testSupport/pageTimers.mjs`, `capturePageTimers()`: wraps `setTimeout`, `setInterval` and `requestAnimationFrame`; `stop()` cancels everything the page armed, lets one event-loop turn pass so an await still in flight re-arms into the wrappers, cancels again and puts the real functions back. The six laser desk page tests and `serverXR/src/showDesk/showDesk.test.js` (its page, `show.js`, re-arms its poll and preview timers the same way) call it at module level and `await pageTimers.stop()` in `afterAll`. The page code is unchanged: a page lives as long as its tab, and the leak exists only because a test outlives its document.
+- Guard: `serverXR/src/testSupport/pageTimers.test.js` (9 tests). It tests the helper, and it fails any test in `serverXR/src/laser/ui/` or `serverXR/src/showDesk/` that boots a page with `new Function(` without a module-level `capturePageTimers()` and a `.stop()` on it. The check's own rule is tested on made-up sources (a bare test, a capture inside a hook, a capture nobody stops, and the layout `desk.test.js` has, with the capture below its `beforeAll`). The frame case reads a stub frame queue instead of waiting for a frame: the first version waited, and a helper that did not capture frames at all still passed it.
+- Lesson: fix a timing leak for the class, not the file. The first fix of it (commit "test(laser desk): stop the page's timers after the calm-stored test") covered one of six files and CI found the next. A cleanup every author must remember is a guard's job. A local baseline needs CI's installs: `serverXR` has its own `npm ci`, and without it 83 test files fail on a missing module and the baseline lies. Known-fixes entry added.
+- Tested (main-desk, node 22.23.2, 2026-11-01):
+  - Guard red, then green: with the widened guard and the Show desk test not yet wired, the check named `showDesk/showDesk.test.js` and nothing else (`Tests 1 failed | 8 passed`); after wiring it, `pageTimers.test.js` and `showDesk.test.js` passed (`Tests 70 passed`).
+  - Six mutations of the helper, each restored byte-identical (`cmp`): no drain turn, frame wrapper removed, frames not remembered, frames remembered but never cancelled, real functions not put back, timers never cancelled. Each turned at least one test red; the three frame cases turn the stub-queue test red.
+  - Timers still pending when each page test file ends, counted with a throwaway probe in the helper (removed again): `desk` 4, `deskCalm` 4, `deskCalmStored` 4, `deskRemove` 61, `deskScenes` 5, `deskSets` 61, Show desk 3. None was re-armed during the drain turn. Each one is a callback that would fire into a torn-down environment.
+  - `npx vitest run docPaths noPathnameMainGuard show/checkpoint serverXR/src/testSupport serverXR/src/laser/ui serverXR/src/showDesk/showDesk.test.js`: 20 files, 245 tests passed, no error section.
+  - The full suite on the pushed head: its numbers are in the PR description. A result belongs to a commit, so it is not written into a file of that commit.
+- Not tested: CI itself on this fix. `ci.yml` runs for pull requests into dev or main only, so this draft PR (base: the stage branch) gets no run; the first CI run is #1237's, after this PR is merged into its branch. Windows: the `fileURLToPath` line was not run there. That the Show desk page leaks in CI: no CI error came from it; it is wired because it re-arms the same way and 3 of its timers were pending when its file ended.
+- Owed: the guard sees two directories and the `new Function(` way of booting a page. A page test elsewhere, or one that boots a page another way (`vm`, `eval`, a script element), is not seen: name its directory in `PAGE_TEST_DIRS` in `pageTimers.test.js` when a page gets tests. If a later CI run still shows an unhandled error, its "originated in" line names the file that is not covered.
+
+# fix: standby release carries docs/ai/public — 2026-10-28
+
+## What changed
+
+- scripts/standby/build-runtime.sh: the release root gains docs/ai/public and src/wiki/wikiContent.js at the Dockerfile's relative places (app/src is serverXR/src), as serverXR/Dockerfile lines 41-51 do.
+- scripts/standby/build-runtime.test.js: a test guards both copies.
+
+## Why
+
+- dev.diiii.xyz answered 404 for /llms.txt and /ai/context while prod answered 200 (ledger N1409): the Mac builds the dev tier with this script, which mirrored the Dockerfile but skipped those two copies.
+
+## Tested
+
+- build-runtime.test.js: 4 passed. Not tested: a real Mac release; the next dev deploy is the check (curl dev/llms.txt → 200).
+
+## Owed
+
+- The Mac's ops/current copy of this script is installed by the standby route (mac-safe-change).
+
+# fix/structure-address-code-files
+
+## apply-structure moves a space's address inside multi-file pages too (N1290)
+
+- 2026-10-26 whole check, area 1: di-iiii/di-landing linked /main (the space's old id). Its HTML lives in
+  presentationState.codeFiles (index.html), which the address step never read (codeHtml only).
+- Fix: the address step also moves links in every .html/.htm code file; other files are left as they are.
+- Test: apply-structure.test.mjs "the address in a page made of several files" (HTML moved, JS untouched, saved as edits,
+  re-run sends nothing); scripts/space 54 passed.
+- Live, 2026-10-26 02:2x: applied on the own di (backup ~/work/agent-reports-2026-10-26/main-address-backup.json):
+  "1 link(s) in code files /main -> /di-iiii"; dev had it 20 s later through the follow (out 1, still following) —
+  the first live proof of #1131 (tool saves as edits are carried).
+
+# fix/structure-edit-once
+
+## An edit that adds a line goes in once, and its re-run is a no-op (N1330)
+
+- 2026-10-26 (owner: "ok so now eveytying pushed from this and we synced with dev ?"): putting the di.iiii space's
+  page text on dev (9 edits) left the dry run saying "1 × tools-room" after `--apply`. The page was right; the edit
+  keeps the label (`from`) inside its `to` and adds a line, so the label matched again and a second run would add
+  the line twice.
+- Fix: `editHtml` skips the places that already read `to` when `to` holds `from` (`scripts/space/pages-lib.mjs`).
+- Test: combine-pages.test.mjs N1330 case (red on the old code, green now); scripts/space 56 passed.
+- Checked live with the fixed dry run: dev and the own di say 0 to do; the tools room has the label once and the
+  added line once on both.
+
+# fix/structure-edits-code-files
+
+## apply-structure runs every HTML step on multi-file pages (N1300)
+
+- 2026-10-26 (owner: "fix all" in the di.iiii space): the suite page names an old domain and the landing page has
+  promises to correct; both keep their HTML in presentationState.codeFiles, and apply-structure's text edits and relinks
+  only read codeHtml (#1134 had added the address step alone).
+- Fix: one helper (`inHtmlFiles`) runs text edits, relinks and the address move on every .html/.htm code file; other
+  files are untouched; the page is saved once, as edits.
+- Test: apply-structure.test.mjs "text edits and relinks in a page made of several files" (HTML changed, JS untouched,
+  re-run sends nothing); scripts/space 55 passed.
+- Not covered: `relativeAssets` still reads codeHtml only.
+
+# fix/structure-writes-edits
+
+## Page tools save as edits, so a follow carries them (N1282)
+
+- 2026-10-25: twice in one night a Dilijan apply-structure run on dev stopped the own di's follow ("one side replaced the
+  whole work"), until `di follow --take-host`. The tools saved a page with PUT /document = a `replaceDocument` op, and a
+  follow refuses whole replaces by design (serverXR follow/followPlan.js). Owner's pick: route b, the tools write edits;
+  the follow's rule is unchanged.
+- `scripts/space/pages-lib.mjs` `documentEdits(before, after)`: createEntity (an upsert) / deleteEntity (children it takes
+  that stay are made again) / upsertAsset / deleteAsset / setPresentationState / setWorldState. Any other changed field is
+  named and the save refused, never dropped. `saveDocument(call, id, after, { from })` posts them to /ops at the version the
+  tool read: an edit made in between is a 409, never undone. apply-structure keeps an untouched copy of what it read
+  (its steps change the read document in place).
+- Used by apply-structure, combine-pages (incl. --undo) and refresh-combined-tab; no tool in scripts/space PUTs a document now.
+- Tests: pages-lib.edits.test.mjs (6, ops applied with the platform's own applyProjectOps); the fakes take /ops;
+  scripts/space 53 passed. followIntegration "a page tool's save on the host reaches this install" on two real servers:
+  passes; the same test with the old PUT fails (15 s, never arrives).
+
+## 2026-11-27 — Studio's code frame answers the read bridge too
+
+- `StudioPresentationSurface` now wires `createCodePageReadBridge` to its srcDoc code frame (same as `PublicProjectViewer` and `PresentationCanvas`). The owner opened the Sample Night main stage page at `/sample-night/projects/sample-night-show-summary` (Studio) and its live tiles stayed "–".
+- Test: `StudioPresentationSurface.test.jsx` "answers a code page read from its own frame through the read bridge".
+- Not checked live in a signed-in Studio (test browser has no sign-in); checked after install on the owner's own tab.
+- The bridge's trimmed state now carries each light's plan place (x, y), so the Sample Night page draws the rig as the desk's minimap (owner 2026-11-27: "look to minimap and build with that").
+
+## 2026-10-28 — Studio opens a code project on its page, not the empty 3D grid
+
+- The owner, looking at his space sample-hall on dev after #1153: the Studio still opened a web-page project with the Code window's toggle on "3D room", an empty 3D grid and the Create window (primitives, lights) open, and he called the code view a mess.
+- Cause: #1153 taught only the public view to open what a project holds. The Studio viewport and the Code window toggle read `presentationState.mode || 'scene'` (the default for every document), and the shell drew Create on every bare project.
+- Fix: `src/studio/utils/viewportMode.js` decides from what the project holds, reusing `resolveOpeningView` and `holdsScene` from `src/shared/openingView.js`. A page project opens on its page and Create does not open by itself (`?open=create` and the control cluster still open it). A project that holds a scene opens its scene as before, even when its public entry view is Code. The toggle says "Scene" instead of "3D room" (vocabulary.md).
+- Reviewed independently (Opus): MERGE-READY; the reviewer added the `?open=create` guard. Its one open behaviour question (scene projects with a Code entry view) was settled the conservative way: they open their scene as before.
+- Still messy on a page project, left for the UX audit and redesign (ledger N1391, N1392): the Objects window opens behind the Code window; the H V N W buttons, the axis gizmo, the Walk/Fly tools and the "Perspective" camera label stay on a page; an "Add something" hint shows over the page; on a phone the Code sheet covers about two thirds of the page.
+- A Scene pick on a page project with no objects lasts for the page only (a stored 'scene' cannot be told from the default); written in known-fixes.
+
+## fix/surface-1-2026-10-20: loading strip covered Low and Move on a 320 px phone
+
+- Defect: `.model-loading` (centred, nowrap, no max-width) ran the full 320 px and lay over the right-hand view buttons at y 96 px (picture iphone-se--_main.png).
+- Fix: `@media (max-width: 480px)` in `src/studio/styles/model-loading.css`: left-anchored, `max-width: calc(100vw - 144px)`, dots hidden, track on the strip's bottom edge.
+- Guard: `src/studio/styles/modelLoading.test.js` (red before: no narrow rule).
+- Not proven: whether "0 of 2" after 7 s is a stuck load or slow models; not touched.
+
+# fix/sweep-knows-slugs
+
+## The space sweep judges short names, files and view routes right (N1290)
+
+- 2026-10-26 whole check, area 1 (14 public spaces on dev, 212 pages): 678 links flagged, 677 of them wrong. The sweep
+  knew project ids only (/network/the owner-the owner is network-the owner-the owner's short name: 668), judged real files as
+  spaces or projects (/suite/mark.svg, /wcc/artist-works-land/index.html) and the /<space>/studio and /<work>/scene views.
+- Fix: a project is known by id and slug; a path ending in a file extension is judged by its HTTP answer alone;
+  studio, show and scene are views, not projects.
+- Re-swept on dev with this copy: network 68 pages, 1012 links, 0 broken; open 41/0; wcc 49 + /wcc/scene (route, fixed
+  after); di-iiii 41 + 1 real (/main, the space's old id).
+
+# fix/sync-key-info-findings-2026-10-20
+
+## Goal
+
+Close the info findings I1–I5 of the round-3 security review of #811 (sync keys, `manage` scope). L1/L2 were
+fixed in #1035. Source: the owner's reports folder, `pr811-review-r3.md` (2026-10-20).
+
+## What changed
+
+- **I1 (code):** `serverXR/src/index.js`, `/api/projects/:projectId` gate: a request whose second key did not
+  resolve (`authState.reason === 'second-key'`) answers 401 before the project is looked up — the same body for a
+  private project, a public one and an id never made. Before: 404 on a private project, 401 otherwise.
+- **I2 (code):** `serverXR/src/routes/projectRoutes.js`, move route: `404 target space not found` only for an admin;
+  anyone else gets the 403 a space they may not use gets, word for word. `managesTo` guards a missing target.
+- **I3 (docs):** `follower.js` comment and the 2026-10-07 session note said `X-Di-Sync-Key-Also` header; they now say
+  `alsoSyncKey` in the JSON body, as the code reads it. The spec already said so. The description of #811 itself
+  still names the header: editing a merged PR's text was refused by the auto-mode guard (External System Writes).
+- **I4, I5 (notes, no code):** `docs/architecture/SPEC_space_sync_keys.md` §13.3 (case-sensitive `MOVE_ROUTE` fails
+  closed), §13.7 (undo only inside the 30-day trash window, with the purge mechanics; a key is a bearer secret bound
+  to nothing), §13.9 round-3 table, §13.10 owed rows.
+- API catalogue note for the move (`catalogue/entries/projects.js`), known-fixes entry.
+
+## Tests
+
+- Before the fix (origin/dev bd4d8908 + the new tests): 3 failed / 21 skipped — I1 `case 1: {"error":"Project not
+  found."}: expected 404 to be 401`; both I2 tests `{"error":"target space \"no-such-space-i2\" not found"}: expected
+  404 to be 403`.
+- After: the 3 new tests pass. `syncKey*` 36/36 (33 before + 3 new); with `httpContracts`, `src/follow*`,
+  `src/routes`, `catalogueContracts`: 49 files, 632/632. `syncKeyMoveRace` 3 runs: 3/3 each time.
+- eslint on touched files: 0 errors (2 old warnings in index.js); `check-agent-docs` and `check:fallback-patterns` pass.
+
+## Not done
+
+- No timing padding: the move still reads the target's meta before refusing (one file read; not measured).
+
+## fix/sync-key-move-race-2026-10-20: #811 round-3 findings L1 and L2
+
+- L1: key move and key trash re-read the project's space inside the key lock; the loser answers 409 `project_moved` and is logged as refused.
+- L2: `keyMoveWidensAccess` logs the internal error and returns a fixed text.
+- Tests first: `serverXR/src/syncKeyMoveRace.test.js`; on origin/dev 2 of 3 failed (race 200+200, driver text in the 403); after the fix 3/3, race test 10 of 10 runs.
+- Not covered: the owner-move vs key-trash race is not deterministic in a black-box test (the case only asserts that both never apply); an owner's (non-key) move is not changed.
+
+## fix/sync-key-race-test-deterministic-2026-10-20: the two-moves test no longer depends on timing
+
+- Symptom: `serverXR/src/syncKeyMoveRace.test.js` (L1, two simultaneous moves by one sync key, loser must get 409) failed once in a full root vitest run under load; green alone.
+- Cause (measured, run-base-11 of 30 under 24 busy loops on origin/dev): `Promise.all` of two fetches does not make the requests overlap. When the second started after the first had finished, it was stopped earlier, at the route's scope gate, with 403 "Space access denied", never reaching the re-read inside the key lock that answers 409 `project_moved`. Statuses `[200, 403]` instead of `[200, 409]`.
+- Fix: `serverXR/src/testBarrier.js`, a rendezvous that is inert unless `NODE_ENV` is exactly `test`. Requests carrying `X-Test-Barrier: <name>:<n>` wait in the move route (after every gate, before `withKeyLock`) until n of them have arrived; a missing partner fails after 15 s with a message (500), it is never let through. The race test sends `race-<i>:2` on both moves, so both are past all gates before either takes the lock and the loser can only be stopped by the in-lock re-read.
+- Teeth kept: with the in-lock re-read disabled the test fails 3 of 3 runs at once with `[200, 200]` (before: it failed only when the scheduler happened to overlap them).
+- Not covered: the key-trash vs move test stays black-box (either order is legal, it only asserts both never apply). Other flakes seen in the full suite under load, not touched: `ndiContracts.test.js` (not-installed vs no-koffi, fetch failed), `followerLight.test.js` (silent host), `lighting.test.js` (cue loop).
+- Guards: `testBarrier.test.js` (holds until partner, inert outside test, no header, timeout, bad header).
+
+## Test harness: no test server starts on a port the test picked and released (EADDRINUSE flake)
+
+Branch `fix/test-harness-port-0-2026-10-20`. Trigger: `followIntegration.test.js` failed 1 in 10 with `listen EADDRINUSE 0.0.0.0:42421`.
+
+What changed:
+- `serverXR/src/testSupport/spawnServer.mjs`: `spawnServerUntilReady` takes `nodeArgs` and an optional pinned `port` (restart of the same install); retries a lost race up to 5 times on a new port.
+- 16 test files that hand-rolled "probe a port, close it, spawn, poll health" now use it (follow, join, machines, catalogue, gracefulShutdown, laserShutdown, ndi, place, projectMove, projectVisibility, proposal, shelfScope, show, spaceArchive, spaceTrash, sync). `localName.test.js` binds its door on port 0 and reads the bound port.
+- `testSupport/noPickedPort.test.js`: fails on the unfixed code (17 files listed), passes after.
+- `gracefulShutdown.test.js` `findDb` tolerates the lock directory that vanishes mid-walk (exposed by the faster ready signal).
+
+Why not `PORT=0` in the server: `config.js` reads `Number(process.env.PORT) || 4000` and `index.js` copies the number into several derived values (`SELF_API_URL`, addresses, events); making the server accept 0 is a production change, so the harness is fixed instead: the child's own bind is the proof, a lost race is retried.
+
+Not done: `localNameContracts.test.js` still picks the DOOR port with `getFreePort` (the door is a second listener inside the child; it stands aside by name on a taken port and the test already forces that case). Owed if it ever flakes.
+
+CI fix (2026-10-20): `spawnServer.test.js` expected 3 servers per lost-race retry, but this branch raised the helper's cap to 5 (17 files now race), so it failed deterministically on CI (it also failed locally once run on this branch; no slowness involved). All 5 servers are stopped, none leaks. The cap is now one exported constant `MAX_ATTEMPTS` and the test counts against it (and still fails if a retry leaves a server behind: checked by disabling `stopChild`).
+
+## 2026-12-07 — text assets say charset=utf-8, so a .md shows its letters right
+
+- A .md asset opened in the di app showed Armenian letters and em dashes as mojibake ("Õ„ÕˆÕ’Ô¹ â€”"). The bytes were
+  valid UTF-8; every asset door sent the stored type ("text/plain") with no charset, and with nosniff the browser
+  reads that as windows-1252.
+- `serverXR/src/assetCharset.js` `withTextCharset()`: text kinds (text/*, JSON, SVG, +json, +xml) get
+  "; charset=utf-8" when their bytes are UTF-8 (first 1 MiB, answer kept in memory per path + size + mtime).
+  Latin-1 / UTF-16 files keep the type they had (they read right under the old default); a charset the uploader
+  named is kept; html/xml keep the types the safety helpers give them. Used by `serveFile` (space + commons doors)
+  and the project asset door.
+- Tests: `assetCharset.test.js` (unit), `assetCharsetContracts.test.js` (real server, space + project doors,
+  GET / HEAD / Range; red without the fix). Seen in the di app at 480×776 and 766×830 (scale 1.25): 0 garbled marks.
+- Open: assets are served `immutable` for a year, so a text file a browser already cached keeps its old header
+  until that cache is bypassed. The upload policy refuses text/markdown and text/csv uploads (a .md arrives as
+  text/plain); those kinds reach a space by follow / Drive import and are covered by the contract test on disk.
+
+## Tiny fixes 2026-10-20
+
+- serverXR/src/config.test.js: import `vi` from vitest; 20/20 pass from repo root and from serverXR/.
+- src/wiki/wikiContent.js: "Objects window., whichever you use" fixed to "Objects window; whichever you use" (lock paragraph).
+
+# fix/touch-compact-2026-11-26
+
+## 2026-11-26 — Touch page compact, minimap fixed
+
+Owner N6942 (picture of his 761x799 window): "ui is to huge and take the too many space optmize it do the screen shots and messure everything"; N6944: "check also the minimap it bagged".
+
+Measured headless on the live desk at 761x799, 1536x864, 768x864, 1280x800, 639x678, 390x844 (scratchpad touchshot.cjs):
+- before at 761x799: live strip 301 px, look tile 177x90, Depth/Speed/Master tracks 39 px, TAP and FX off past the right edge, the rig drawn 26x27 px in a 735x107 box.
+- after: strip 245 px (173 wide), tile 144x61, fader tracks 139 px, 0 items past the edge, 0 overlaps, rig 72x81 (236x267 wide).
+
+Cause of the minimap: fitStage kept 96 px of vertical air (for the Setup plan's labels); the Touch box is ~107 px tall, so 11 px were left for the rig.
+Compact sizes only with a mouse (pointer: fine); a finger keeps the 44 px targets.
+- Wiring guard: a .touchwrap grid now passes only if every child has a fixed grid row and the strip row is auto; checked that it still fails when the strip loses its row. Lighting vitest 83 passed.
+
+# fix/touch-minimap-2026-11-26
+
+Owner N7040 (2026-11-26): "and why minimap not work right fix it".
+
+## Cause
+The Touch minimap is framed (`fitStage`) once, when the page opens. `handleStageResize` only rescaled the pan by the box ratio and kept the zoom, so when the box changed size the old zoom no longer framed the rig. Reproduced headless against the live desk's own page (33 fixtures, read-only, every POST aborted): 1536x864 -> 844x390 -> 1536x864 left all 33 lights as one 8 px square at (165,139) in a 338x283 box; the frame at 844x390 had been computed on a 25 px box (zoom clamped to 0.01). A tiled Hyprland window or a turned phone does the same.
+Second cause: `.touchwrap .touchstage { min-height: 0 }` (two classes) beat the media rules `.touchstage { min-height: 110/120/140px }` (one class), so those minimums never applied; a short window (844x390) gave a 25 px stage, a 7 px rig.
+Checked and fine: positions (x,y of all 33 vs the drawn boxes), colours (DMX read from /api/dmx, same `colourOfValues`), 33 distinct places at 1536x864, 2560x1440, 390x844, 1024x768. Not a tilt/beam bug: the minimap draws no beams or heads, only a square per light coloured from the output frame.
+
+## Change
+- app.js: a resize of the Touch box frames the rig again, unless the view was panned, pinched or zoomed by hand (`touchHandView`; the fit button clears it).
+- style.css: the three short-window min-heights use `.touchwrap .touchstage:not(.folded)`.
+- ui/touchStageFit.test.js: 3 guards, fail before (3 failed), pass after.
+
+## Measured (headless, installed build = before, my files served into the same page = after)
+- 1536x864 fresh: before = after, 33 of 33 inside the 338x283 box, rig 51,8 to 287,275.
+- 1536 -> 844x390 -> 1536: before rig 8x9 px speck (165,139); after rig 51,8 to 287,275 again.
+- 844x390 box height: before 25 px, after 73 px.
+- 390x844 and 1024x768: unchanged, 33 of 33 inside, nothing cut.
+- Pictures: before-*.png / after-*.png in this folder.
+
+## Not checked
+?view=touch (the page reads only #touch; that URL shows the Control page, minimap hidden at 0x0). A real touch device. The second monitor DP-3 (hyprctl lists only eDP-1, 2560x1440 at 1.667 = 1536x864 css).
+
+## 2026-11-19 — human-eye sweep of the web UI (not /admin): wiki phone column and tools card head fixed
+
+Detector: `scripts/check-box-escape.mjs` (from `origin/fix/ui-box-escape-2026-11-17`) at 1440/700/390. Pictures: own driver on `di-test-browser` (agent screen), scratch copy `eye.diiii.localhost` (auth disabled, so no route sat behind a gate; the scratch dev banner chips are dev-only chrome). Pictures walked by eye: each route's first screens at 390, 700, 1440 (up to 8 scroll steps for long pages). Pictures kept in `~/work/agent-reports-2026-11-19/eye-sweep/`.
+
+Routes (from `src/RootApp.jsx`, `src/utils/spaceRouting.js`): `/`, `/wiki`, `/studio`, `/tools`, `/for-apps`, `/ai/setup`, `/privacy`, `/terms`, `/device`, `/main`, `/raw`, `/make`, `/kit`, `/map`, `/scan`, `/perform`, `/spaces`, `/projects`, `/chat`, `/open`, `/studio/open`. Not visited: `/admin` (other agents), `/light/*` (rule), `/shoot/{key}` (needs a real sheet).
+
+| route | size | what | severity | fixed? |
+|---|---|---|---|---|
+| /wiki | 390 | article box 37 px wider than the window (141 detector hits): phone layout track `1fr` and the content grid's implicit column sized to content | high | yes, wiki.css |
+| /tools | 700 | card's "where" label 15 px past its card (`flex-shrink: 0`) | medium | yes, kit.css |
+| /wiki | 390 | sidebar lists ~100 article titles before the first article (279 k px page) | note | no, redesign (needs a collapsed index) |
+| /studio | 1440 | space URL in a narrow card elided with "…" next to Copy | low | no, intentional elision |
+| /open | 390 | Share and + buttons sit under the dev-copy banner | dev only | no, banner is not in production |
+| /wiki | 1440 | Ask di block fills 60 % of the width, empty band right | low | no, composition choice |
+| all other routes listed above | 390/700/1440 | 0 escapes, no sideways scroll, nothing cut | none | n/a |
+
+Before: 2 routes/sizes with escapes (/wiki 390: 141, /tools 700: 1). After: 0 on /wiki 1440/700/390, /tools 1440/700/390, `/` 1440/700/390.
+Menus/dialogs: the click walk (`More`, `Open a file`, `New space`, ...) was started but the browser heat gate stalled it; only /wiki `Ask` and /studio `Open a file`, `New space` were clicked (no popover left the window). Hover cards and drawers were not walked: not done.
+Detector run after the fix covered `/wiki`, `/tools`, `/`; the other routes were not re-run (unchanged files).
+
+## 2026-11-26 — the auto-updater never steps back a commit; `di update --from` warns when autoupdate would undo it
+
+- The Sample Night desk went back a version: a file install ran ahead of the hub, then the 5-minute tick followed the hub (older commit).
+- The timer now runs `di update --channel <c> --auto`. On the dev channel it holds (log outcome `held`) when the hub's commit is older than, not a descendant of, or cannot be ordered against the running one (GitHub compare, one GET, only when the commits differ). `--allow-downgrade` steps back on purpose and writes a `downgrade-allowed` line to `~/.di/logs/autoupdate.log`. `di update --rollback` is a separate door and unchanged.
+- `di update --from <file>` prints a `!!` warning when automatic updates are on and the hub serves another commit than the file (or cannot be read); say `di autoupdate off` first.
+- Code: `scripts/di/updateGuard.mjs`, wiring in `scripts/di/cli.mjs` and `scripts/di/autoupdate.mjs`; tests `scripts/di/updateGuard.test.js`.
+
+## Uptime: probe dev and yokozo, one issue on failure
+
+- Changed `.github/workflows/uptime.yml`: added probes for https://dev.diiii.xyz/serverXR/api/health and https://yokozo.xyz/ next to the existing ones, kept `workflow_dispatch:` (already present), and added a step that opens or updates ONE issue titled "uptime: site down" with the failing targets (`issues: write`, `gh issue`; comments when the state turns to down (up or unknown → down), stays quiet on down→down so one outage is one issue; a change of WHICH sites are down mid-outage is not detected, and the issue is never closed automatically — both owed).
+- GitHub schedules are best-effort (measured 4 of 144 runs in 24 h on 10-09), so an outside monitor is still owed.
+- Ledger N426.2.
+- 2026-10-20: merged dev; the issue step now also comments when the SET of down sites changes (marker <!-- sites: ... --> in the newest issue body/comment). Probe dry-run against the 5 URLs: all up; marker parse tested locally.
+
+## 2026-10-28 — Code window: closing a tab never deletes; import asks first (UX fix S02)
+
+- Depends on #1167 (S01: AskDialog and Undo notice); this branch starts from it.
+- `FilesPanel`: the tab x only closes the tab; "Closed tabs" reopens; "Delete file" asks (AskDialog, danger) and then offers Undo. Import (files, zip, folder) asks "Add them" then "Replace all / Keep my files" when the project has files, says what was added or left out, and offers Undo. A broken zip shows its reason in an alert. The start page is marked "opens first" and renaming it asks first. Import buttons are now "Add files" (files and zips together), "Add folder", "Download all". Pure helpers live in `src/utils/codeFilesBundle.js` (`startPageFile`, `readZipFiles`, `mergeImported`, `undoImported`, `restoreDeleted`).
+- Tests: seven new cases in `FilesPanel.test.jsx`, five describe blocks in `codeFilesBundle.test.js`; known-fixes entry and the wiki article "How content flows" updated.
+- Fix round (review FIX-FIRST): import is ONE question, Cancel / Replace all / Add them; Esc, the dark area and Cancel stop with no second question. `AskDialog` got an additive third button (`altLabel`, `onAlt`; `useAsk` answers `'alt'`): this touches S01 files, so merge after #1167 and expect a trivial rebase. The Add files / Add folder / Download all row now shows with every tab closed (Rename and Delete wait for an open tab). axe-core on the panel reported `nested-interactive` x2 for the tab x; the x is now an `aria-hidden` span and Delete on the focused tab closes it; a test runs axe.
+- Owed (other slices): tab labels are 0.72rem, under the 12 px rule (Q1 slice); "blank index.html" is lower case; the editor textarea has no label (axe `label`, was already there). The PR text must say "Depends on #1167".
+- Review (2026-10-29): F144 second half done: a project with no files offers "Use a web address" next to Add files (opens the embed field); the wrong wiki `updated` bump on room-render-studio-tech-show was reverted and studio-content-model set to 2026-10-29. Fails-on-old: `Tests  21 failed | 25 passed (46)` with the product files of e75af0d8e.
+- Round 3 (2026-10-29): `AskDialog` portals to `document.body`, narrow screens centre it in the safe area and stack buttons full width; the rename field's Enter calls `preventDefault` (the question's focus move let the same Enter press "Keep the name"). Not done: the Undo notice is still drawn in place and, on desktop, covers the Code panel's Delete button for 10 s after an import (picture S02shots/desktop-undo-overlap.png); no wiki change (no new feature text).
+- Round 4 (2026-10-29): one shared `--di-bottom-offset` (ui.css `:root` = the safe area; `.has-studio-bottom-bar` in studio-mobile.css = 48px + safe area, class set on `<html>` by `StudioShell` only while the phone bar is drawn). The Undo notice and the phone question box both read it, so nothing floats under the bar. `.smb-nav` got `min-height` equal to the offset. Nothing removed: the desktop notice position is unchanged (offset = safe area only). Tests: `bottomOffset.css.test.js` (4) and a `StudioShell.test.jsx` case; 5 fail on the old files. Picture at 390x844 not taken by this builder (browser step stays with the lead).
+- Review round 4: the bar's offset rule is `:root.has-studio-bottom-bar` (a lone class ties with ui.css's `:root` and lost when ui.css loaded later). Nothing lost: the old tab-x delete stays as a tool ("Delete file", now asked, with Undo); the old import (replace everything) stays as the choice "Replace all".
+
+## 2026-10-28 — Studio: Undo and Redo buttons you can see, and "Saved" in words
+
+- UX audit slice S03 (F025, F089). Undo and Redo buttons in the Studio control cluster header and in the phone top bar; both call the same `undo` / `redo` as Ctrl+Z and are disabled at the ends of the history.
+- New `StudioSaveLine` says `Saved 14:32`, `Saving…` or `Not saved: …` from the sync state; `StudioEditor` now passes `pendingOpCount` and `authExpired` in `syncState`.
+- Not done: the "Undone: ..." message and a Versions list (F025 fix direction), the keyboard side (S58).
+- Review: the save line said "offline" for every sync failure; it now says offline only when the server was unreachable, "trying again" for a refusal or a conflict that keeps coming back (regression test in StudioControlCluster.test.jsx).
+- Review round 2: the line is silent until the project has loaded (and says `Not opened` on a load failure); `aria-live` only for a failure; the sync dot is the scene connection only (no red repeat of a save failure); phone Undo/Redo 44 px. Pictures (scene and page project at 1440 and 390, Saving and Not saved) NOT taken yet: both test-browser lanes were held by other jobs; owed before merge. Still owed as its own plan row: the "Undone: ..." message and a Versions list with restore.
+- Review round 3: the fixed phone top bar could wrap to three rows when the save line was long. Undo, Redo and the save line now sit in one full-width row of their own (`.smb-status-row`) after Edit; the bar is at most one row taller in every state. Two tests fail on the old code. The 390 px pictures (Saved, Saving, Not saved) are still owed to the proof step; not taken here.
+- Review round 4 (independent judge): the full-width `.smb-status-row` inherited `pointer-events: auto` from `.smb-topbar > *`, so its empty part swallowed touches meant for the scene; now `none` on the row and `auto` on its children (test in `studioUndoTap.test.js`, fails on the old CSS). known-fixes: a literal `\u2026` written as `…`.
+
+## 2026-10-28 — Space: going public asks first; Delete stands apart (UX fix S04)
+
+- Builds on S01 (`feat/ux-s01-ask-undo`, PR #1167): uses `useAsk` and `useUndoNotice`.
+- Manage on a space card is grouped: Name · Who can see it · Invite people · History and backup · More (folded: Own domain, Link project, Preview, GitHub sync) · Put away (Archive) · Delete, last, on its own line under a rule. Labels 12 px, normal letters (owner Q1 default A); buttons 32 px, a finger (44 px) under a coarse pointer.
+- "Public"/"Private" is now a `role=switch` "Anyone with the link can see it", On/Off in words, with a line on who sees the space (`src/studio/utils/spaceVisibility.js`). Going public asks (names the space, "Make it public" / "Keep it private"); going private does not. A failure shows in the page notice (`role=status`), not `alert()`. The map view's "Make public" and the "Not public" warning's button share the same handler, so they ask too.
+- One delete: `useSpaceDelete` in `SpaceTrash.jsx`, used by the Spaces page and the admin Directory. Same box, then a notice "“Name” is in the Trash for N days." with Undo (restores from the Trash). The admin project delete asks in the di.iiii question box.
+- Native-dialog budget 112 → 109.
+- Not done: `useSpaceActions.handleDeleteSpace` (old editor space list) keeps its `window.confirm` and `alert()`s; the admin Directory's own Public/Private button still flips in one click; the children's lab lock on the switch is S30.
+
+## 2026-10-29 — check of 6fcdd33cf (fix round, builder)
+
+- Tests on the new code: `npx vitest run --maxWorkers=2` on SpaceHub.test.jsx, AdminManageSection.test.jsx, hubTouch.test.js, nativeDialogs.budget.test.js, copyVocabulary.test.js, landingPromises.test.js and src/wiki: 9 files, 209 passed.
+- eslint on the 9 changed JS/JSX files: exit 0, no warnings.
+- Old code (the four source files of 6fcdd33cf^ restored, `spaceVisibility.js` moved out, new tests kept): 11 failed of 83 — the 10 new regression tests plus the budget guard (112 > 109). Source restored afterwards; tree clean.
+- Owed: the proof pictures (Manage on a space card, desktop and phone, before and after) were not taken in this round.
+
+## 2026-10-29 — independent review (judge)
+
+- Re-ran: vitest on 10 related files, 222 passed; eslint on the changed JS/JSX, exit 0; old code (four sources of 6fcdd33cf^, spaceVisibility.js out): 11 failed, as the builder said.
+- Fixed in review: the delete box (`SpaceDeleteDialog`) now takes the keyboard (focus on Cancel, Tab stays inside, focus back on close; WAI-ARIA APG modal dialog). New test in `AdminManageSection.test.jsx` fails on a3c8fca12, passes now (3 files, 77 passed).
+
+## 2026-10-28 — shared sizes: 12 px floor, normal-letter labels, readable greys, underlined links (UX audit S05)
+
+- The owner said "ok fix everything" after the deep UX audit; this is slice S05 (findings F140, F128), answers Q1 A.
+- `src/styles/base.css`: type rungs 1 and 2 now 12 px; `--di-label-tracking` 0.02em; new `--di-label-case: none`, `--di-target-min: 24px`; `--di-faint` .46; `--ui-border` .42 cyan; bare links in a paragraph underlined. 30 label rules in 15 stylesheets read `var(--di-label-case)`; `legal.css` links underlined; `controls.css` labels on the tokens.
+- Tests: new cases in `brandTokens.test.js` and `contrast.test.js`; `landingBrand.test.js` follows the new token. Related suites (styles, landing, pages, wiki, surface bar, account button) pass.
+- Not done: Studio and tool stylesheets keep 679 literal px sizes (S09 to S12); labels that set capitals by a literal (not by the tracking token) are untouched; if the owner answers Q1 B the labels keep capitals at the new size: set `--di-label-case: uppercase`, one line.
+
+## 2026-10-28 (round 2) — review FIX-FIRST: proof pictures, mobile run, one real overflow found and fixed
+
+- 390 px picture of the local home on the dev stack showed the 12 px rung had broken the door row (`.lh-doors`): "Phones & headsets" broke in two, "What is di.iiii?" was cut at the right edge. Fixed in `src/landing/localHome.css` (row wraps, each door nowrap); guard `brandTokens.test.js` "the local-home door row" (fails on the round-1 CSS); known-fixes round-2 line. After: all 7 doors visible on 2 rows, `overflowEls` 1 to 0.
+- Proof (outside the repo, `agent-reports-2026-10-28/ux-fix/S05-round2/`): after pictures of `/`, `/wiki`, `/terms`, `/for-apps` at 1440 and 390 (`after-fixed/`, door-row bug in `after/`); before pictures are the audit capture at 4ef52d1b7 (`ux-audit/capture/shots/wiki/phone.png` and others). `metrics.log` holds the numbers.
+- `scripts/verify-surfaces.mjs --mobile-only` (the body of `npm run verify:surfaces:mobile`, run through a CDP adapter on the agent-screen browser, pages `/ /wiki /terms /for-apps`, 5 devices): 15/20 ok, overflow 0 on all 20; the 5 problems are 404s of `/serverXR/api/resolve/<slug>` on `/` (the installed di answers the same 404, `curl .../resolve/main`), not CSS.
+- Not seen: Studio hub and rig build (the dev stack's data has no `sample-hall` / `scene-house`, both pages say Not found); `/spaces` (hangs the agent browser, ledger N1413); the owner's look at `--ui-border` .30 to .42 (brighter control edges on 245 uses) is still owed to him.
+
+## 2026-10-29 — independent review (judge)
+
+- `.device-code` (`src/pages/deviceLogin.css`) is a code to copy, not a label: it keeps its 0.16em spacing; the 0.02em label tracking had reached it through the token. No case change needed (the letters are capitals already).
+- Provenance: Q1 A is the UX plan's default the owner took with "ok fix everything", not a separate answer; the comments in `base.css`, `brandTokens.test.js` and the known-fixes line now say so.
+- Checked: the 8 new tests fail on the origin/dev stylesheets (8 failed, 25 passed) and pass on this branch.
+
+## Round 3 (2026-10-29)
+Two phone-390 faults seen in the round-1 picture: the wiki bar links under the wordmark (`wiki.css`, `safe flex-end`), and the build page status box under ITEMS (`build.css`, `max-width: calc(100vw - 188px)`). Guards in `wikiStyles.test.js` and `buildPhoneTotals.test.js`. Wiki article not changed: layout only, no new words or steps.
+
+## Round 4 (2026-10-29)
+Build phone status box moved to a second row under ITEMS (build.css); test rewritten. Layout only, no wiki article change.
+Review (round 4): the second row is for a standing phone only; lying down the box stays on the first row (the thumbs sit at bottom 96 px there). Duplicate `top` rule merged; test 3 added (3 failed on cc0113919 and on origin/dev, 3 passed here).
+
+## 2026-10-28 — Undo and Redo buttons on the plot and build; the light desk asks one way
+
+- UX audit slice S06 (F041, F042), base db7d9c667. The plot and build pages show Undo and Redo buttons (the same `undo`/`redo` as Ctrl+Z; none for a read-only visitor or the crew view). Files: `PlotSurface.jsx`, `BuildSurface.jsx`, `plot.css`, `build.css`.
+- The light desk's destructive steps all ask through one helper, `serverXR/src/lighting/ui/ask.js` (`deskAsk.ask`): a bar that never blocks the page. The six native `confirm()` calls and the `armThen` "Sure?" two-step (7 call sites, now `askThen`) are gone. The desk keeps its own design: only the ask changed.
+- Tests: `src/rigbuild/undoButtons.test.jsx`, `src/map/deskAsk.test.js`. Wiki: `lighting-plot`, `lighting-desk` updated 2026-10-28. Known-fixes rows added.
+- Not done: the audit's "act at once and offer Undo for ten seconds" is NOT built (it needs undo on the desk's server, a larger change); the destructive steps ask first, in one way. Not driven on the scratch desk: a real unpatch/scene delete click (needs a patched rig); the bar was opened by calling `deskAsk.ask`. Build page seen only by source test, not by screenshot.
+- Review: the bar's Esc now stops at the bar (it also cleared the desk's selection), the bar is named by its question (`aria-labelledby`), a keyboard user gets focus back on the button they pressed, and app.js calls `window.deskAsk` (7 eslint `no-undef` errors gone). Two tests added to `src/map/deskAsk.test.js`; both fail on the builder's ask.js.
+- Round 2 (reviewer FIX-FIRST): the node panel's two-press `nodeArm` now asks through the same bar (`nodeAsk`), so there is one confirm path; unpatching one fixture asks too (the desk server has no undo: owner's call, one line in the reply); the old two-press browser test is replaced by bar tests (`test-node-section.js`, 14 ok on the headless shell). Pictures: see `~/work/agent-reports-2026-10-28/ux-fix/S06-round2/`.
+- Owed (ledger rows): "act at once + Undo for 10 s" on the desk (needs undo in the desk server); native `prompt()` for naming and renaming a set (app.js, not destructive, outside F042); dead helpers `confirmStep`/`stillArmed` in `ui/caps.js` (still unit-tested in `tests/test.js`).
+- Pictures (headless Chromium, no display, because both agent-screen lanes were held 40-60 min by other jobs: a named workaround; scratch stack ux-s06 on `di-dev`, torn down after): `~/work/agent-reports-2026-10-28/ux-fix/S06-round2/` plot desktop and phone, build desktop and phone, desk unpatch bar and scene-delete bar at 1440 and 390 px. First look at the phone build page showed Undo/Redo sitting ON the totals panel; moved under BUILD (build.css, test added). Seen but not mine: on the phone the ITEMS button still overlaps the totals panel, as it did on the base.
+- Round 3 (second review): FIX 1 done: the desk ask bar no longer answers no after 10 s (WCAG 2.2.1); it waits until answered (test: still open after 10 minutes). Point 2 done: `role=dialog aria-modal=false`, no `aria-live`. Point 3 (mono labels on Undo/Redo) left for the Q1 slice on purpose: it matches the BUILD and ITEMS buttons beside it, and Q1 will change them together. The unpatch-one ask is the owner's call (one line in `unpatchSelection`).
+
+## 2026-10-28 — A wrong link says it is wrong; empty and missing places say what to do (UX slice S07)
+
+- UX audit slice S07 (findings F010, F070, F071, F142, F154), built from db7d9c667.
+- `/<space>/<name-not-in-space>` now shows "There is no project called … in this space" with See what is in this space, Go to the front page, See spaces, Get help — only when the server answered 404. A failed question (401, network) and a build without a server still open the space as before; resolved slugs and moved-project forwards are unchanged.
+- The unknown-space card says "We could not find …", has the three exits, and its di.iiii mark links to the front page. The P13 uniform card (missing = private) keeps its words and gains the same exits.
+- One empty sentence for an empty space and its project list: "Nothing here yet." (a visitor also reads "The owner has not shown anything."; the owner does not), with front page and spaces links.
+- The crash page no longer says "Work saved, nothing changed"; the raw error sits under "Details for helpers".
+- `/<space>/studio/director` with no director now goes to the space's Projects (replace). Bare `/scan` says where scanning lives.
+- Wiki: "Spaces & projects" gains the paragraph on wrong addresses (updated 2026-10-28). known-fixes entry added.
+- Not done here: before/after pictures on the agent screen at desktop and phone (owed by the proof step); the empty-space view keeps its dark inline colours (Q7 light theme is another slice).
+- Review round (2026-10-28): the owner no longer reads the sentence about "the owner"; the missing-project card names the space; the /scan card gives plain steps instead of a /{space}/scan pattern.
+
+## 2026-10-29 — Studio readable and easy to hit (UX audit S09: F021 F023 F036 F087)
+
+- Replaces: Studio literal sizes under 12 px; 11 px close/fold buttons side by side; 0.22-0.38 white greys. Nothing else: windows, Move 1 (golden test untouched), type families and square corners stay. The old values live in git (tag the parent `caa47f3ed`); no behaviour is removed.
+- Files: `studio.css`, `studio-space-hub.css`, `StudioFloatingPanel.jsx` (close title), new `studioReadable.test.js`.
+- Tests: studio styles/components, styles, a11y lint, move1 golden pass; the new guard failed 7 cases on the old CSS.
+- Not done: before/after pictures and `verify:surfaces:mobile` (no browser run in this builder); the 63/71 and 96/99 capture counts are not re-measured; literal sizes in other `src/studio` JSX inline styles untouched.
+- Fix round: Import files label sat at the top of its 44 px touch box; `.spa-btn-wide` gets `align-items: center` (studio.css), guard in `studioReadable.test.js`.
+
+## fix/ux-s10-space-cards (UX round 3, slice S10, 2026-10-29)
+
+Replaces → kept as: card click → Studio ⇒ the **Edit** button on the card (a named tool). Whole-card click ⇒ now opens the space; the card's title is the link. Hover-only ✕ ⇒ the word **Delete** (same action). Trash hidden when empty ⇒ always shown. Sandbox cards unchanged (open their Studio).
+Built on S05's type ladder (--di-text-3/4, 12 px floor, normal letters on card links/buttons and the contents list; greys 0.38→0.64 alpha).
+Not done: axe run on the live page (not measured here), filter bar (Grid/List/Map) sizes, before/after pictures.
+Tests: SpaceHub, StudioHub, StudioProjectsPanel, pages, hubTopRow, hubTouch, move1.golden — 298 passed.
+Review (2026-10-29): project card no longer a button holding buttons (title is the button); Rename clear of Delete. Tests: the six above + pages — 307 passed; the 6 new/changed tests fail on origin/dev code.
+Picture fix (2026-10-29): gap before "(opens in a new tab)" in the inline-flex Light link (margin, not a space); guard fails without it. Related tests 132 passed.
+
+# fix/ux-s11-rig-perform-readable (2026-10-29)
+
+Slice S11 of the UX fixes, round 3. Built on S05's 12 px ladder.
+
+What changes and where the old stays (nothing lost): sub-12 px sizes in `src/rigbuild/*.css` become 12px (the old sizes were a floor bug, kept in git history of `dev` before this commit); the step bar title/numbers move from `--di-faint` to `--di-dim` (`--di-faint` stays the token for rules); the toybox gains `--make-ink-readable` beside `--make-ink-soft` (soft stays for all other lines).
+
+Not done: no before/after pictures at 1440 and 390 (no browser run this round); the "my toybox" door (F103 second half) is in S36; the rig bar's 13 px top-bar link heights (F040) were not measured again.
+Tests: `npx vitest run src/rigbuild src/perform src/make src/styles` 168 files / 2483 passed.
+
+## Fix round 2 (reviewer FIX-FIRST)
+- Added the 24 px target floor (F040, F094): one rule in rigSteps.css for buttons, fields, step and top-bar links on every rig root; perform.css `.perform-pane`; mapSurface.css small buttons. The window square/dash/cross are already 44 px in raw.css.
+- Map labels use `--di-label-case` (was hard-coded uppercase).
+- Replaces nothing: it only raises sizes (mode/tool/archive: not needed, no behaviour removed).
+- Not seen in a browser this round: F100 phone totals, F096 float-bar contrast, cards slot at 390 px still need the ship pictures.
+
+## Review 2
+- The target floor named `.vis` and `.show`, which no page carries (roots are `.vis-page`, `.show-page`): the visualise page had no floor. Fixed in rigSteps.css; the test names the real roots with a strict boundary and fails on the previous commit (1 failed).
+- known-fixes entry updated for fix round 2 (floor, map label case, 8 tests).
+
+Round 3 (S11): on the Build page at 390 px the 12 px status box spans the full width and sat on the Undo/Redo row (top 110px, 44px tall). The box now starts at 160px (rig bar: +160px), below both the Items button and the Undo row; tests: `buildPhoneTotals.test.js` (starts below Undo/Redo), `readableType.test.js`.
+
+## 2026-10-29 — Admin console in plain words, with real switches; agent board checked on the server
+
+UX fix round 3, slice S12 (plan `agent-reports-2026-10-28/ux-fix/plan.json`; audit F045, F046, F108, F109, F110, F150).
+Two commits, meant as the plan's two PRs (a can land alone):
+
+a. Server gate. `serverXR/src/routes/agentBoardRoutes.js`: the agent transcripts board now checks the role once the caller is local: below admin → 403. The estate map (`requireAdminAlways`) and recent events (admin or empty) were already gated by role. Test `agentBoardRoutes.test.js` (6; 3 fail on the old code). Live on a scratch stack with auth on: `/serverXR/api/agent-board` not signed in 403, admin token 200.
+
+b. Plain words and switches (`PreferencesPage.jsx`, `PreferencesShared.jsx`, `usePreferencesData.js`, `preferences.css`, wiki).
+- Title by job: "Spaces and who can see them" (people side) / "Operator tools" (staff side); eyebrow "Admin"; chip "Space: main".
+- Nav: no glyphs; groups "Spaces and people" and "Operator tools (staff)"; Manage → Spaces and users, Agents → Agent sessions, Visitors → Apps that visit, Inspect → This scene, System → Log and settings, Estate → Machines. Group labels 12 px, full muted colour; phone: two even columns, 44 px rows; touch: 44 px.
+- "Socket" → "Live link" (Connected / Offline); "Roster" → "People here".
+- On/off settings are `role="switch"` with `aria-checked`, an On/Off word and a line on what they touch. Publish is "Publish to the server now".
+- "Back to Editor" → "Back to the space" (it goes to /<space>; the Editor/Studio word is the owner's call, F121).
+- Refresh remounts the open section (lists fetch again); no page reload.
+Test `PreferencesPageWords.test.jsx` (4; all 4 fail on the old code). Pictures: `agent-reports-2026-10-28/ux-fix/round3/S12/before-after.png`.
+
+Not done: a separate door (own route) for the operator tools (F046 asks for it; here it is a named staff group in the same page). Publish still has no confirm. The Agents tab still shows transcript tails to admins on a local machine (now admin-checked on the server).
+
+## 2026-10-29 — The page route on the Mac tiers (languages S13a, the gate)
+
+- Replaces: the standby's dead `client:8080` shell and sitemap addresses and the dead `/usr/share/nginx/html` alias. Nothing that worked is removed: Docker (the VPS) still reads `docker-compose.yml` unchanged; `--set SHELL_URL=…` still overrides; nginx `@shell` stays the fallback when serverXR is down.
+- `scripts/standby/server-env.mjs`: `--nginx <host:port>`, refusal of any `client:8080` leftover. `scripts/standby/nginx-conf.sh`: the alias rewrite and a leftover check.
+- Pairs with di-atlas `fix/standby-shell-url` (release.sh genenv passes `--nginx 127.0.0.1:$NGINX_PORT`). Merge order: di-atlas first (old server-env ignores the flag), then this; then `tools/standby-deploy.sh ops` from main-desk puts both copies on the Mac, then a dev deploy.
+- Tests: `npx vitest run scripts/standby/server-env.test.js scripts/standby/nginx-conf.test.js` 11 passed; 5 failed on the origin/dev scripts.
+- Rehearsal, scripts (2026-10-29 16:4x): test-pi offline (tailscale "offline, last seen 1d ago"; `ssh test-pi` timed out), so rehearsed on main-desk (agent report `ux-fix/s13/S13a/rehearse-main-desk.txt`).
+- Rehearsal, real nginx: nginx 1.31.6 (the Mac's pinned Homebrew version, `instance.sh:21`) built from nginx.org source, signature checked, on main-desk: old and new `nginx-conf.sh` both pass their own `nginx -t`; the new block served on a scratch port answered SHELL_URL 200 (static `index.html`, never the upstream), `/sitemap-built.xml` 200 (the old block's alias points at `/usr/share/nginx/html`), `/terms` reached the upstream as `/serverXR/page/terms` (agent report `ux-fix/s13/S13a/rehearse-nginx-main-desk.txt`).
+- Rehearsal on test-pi (2026-10-29 18:15, aarch64 Debian, node v24.19.0, nginx 1.26.3 Debian package; the Mac pins Homebrew 1.31.6), by the lead after the owner switched test-pi back on: `scripts/standby/rehearse-env.sh` — old server-env gives `client:8080`, new gives the tier's nginx and refuses without `--nginx`; old nginx-conf keeps the dead alias, new points it at the release dist; `scripts/standby/rehearse-nginx.sh` — `nginx -t` ok for old and new, the new block served SHELL_URL 200, SITEMAP_BUILT_URL 200, /terms 200 through the page route (upstream got `/serverXR/page/terms`). Same results as on main-desk. Scratch removed, ports free after.
+- The leftover refusal matches only the host `client` (`//client:8080`), so a name like `myclient:8080` passes.
+- Proof owed after the dev deploy: `/serverXR/page/terms` 200, an unknown address 404, `/sitemap-built.xml` 200.
+- Idea, not built: `renderPage` swallows the shell fetch error (`.catch(() => null)`); one log line would have named `client:8080` on day one.
+
+# Session: fix/ux-s15-no-3d-where-flat (UX wave 3, slice S15)
+
+Built on origin/dev 8f20185c1 (#1205 space cards was in).
+
+## What the change replaces, and where the old stays (nothing is ever lost)
+- Cards without a picture booted a hidden app each -> now a calm still. Old: MODE `?previews=live` / `localStorage dii:space-card-previews=live`.
+- Wiki 3D backdrop -> flat. Old: MODE `?scene=1`.
+- Front page idle room (canvas) -> flat by default, as the slice says. Old: MODE `?scene=1`; the door "Step inside" still flies into the room.
+- `/api/resolve/:space` 404 for nothing-to-forward -> 200 `{ movedTo: null }`. Old clients handle both (`serverSpaces.js` 404 branch kept).
+- verify-surfaces counted foreign console lines -> filtered (`verifySurfacesFilters.mjs`); own-origin errors still fail.
+
+## Not done
+OWED: (1) a real per-space picture for new visitors (server-side still stored as the space's preview asset; no such source exists today; the still shows name + blurb meanwhile) - needs the owner's yes to the name-still default or a capture job. (2) production-build network numbers for /spaces (336 requests / 2 MB before): not measured. (3) F157 (4x CPU run for one public project in the perf check): not done, owed to S60.
+
+## Every page has its own title and heading (UX S19, F125)
+- New `src/hooks/pageTitles.js`: one route -> tab-title table; Studio (spaces, projects, project, director), chat, tools, Admin use it through `useDocumentTitle`.
+- Studio project view: visually hidden h1 (project name) and a `<main>` (display: contents, no layout change). Chat home: h1 + main. Tools and Admin already had an h1.
+- Replaces: the inherited index.html title on those routes. Kept: index.html default for the landing/unknown routes (mode: fallback).
+- Tests: `pageTitles.test.js`; not tested: browser tab strip pictures, axe, S13 message layer (not on dev), Make page title.
+- Review (2026-10-29): hub/spaces/director wrapped in a `<main>` by StudioApp; project h1 moved inside its main. 20 tests, 9 fail on old sources.
+- Repair (2026-10-29): the StudioApp wrapper made two mains on /spaces and a hub (SpaceHub, StudioHub own one). The wrapper is gone; the director renders its own `<main>`. Guards: one-main counts in SpaceHub/StudioHub/StudioCodeSpaceDirector tests + a StudioApp source check; the director and source checks fail on the pre-repair code.
+
+## 2026-10-29 — A project name is unique only inside its own space (UX fix S21, F061, Q8 = A)
+
+- Server (`serverXR/src/routes/projectRoutes.js`): the create route has two doors. A person's name (`title`, no `slug`): same name in the same space = 409 `code: name-taken-in-space`, "This space already has a project called "…". Pick another name."; a name held by another space = free id `name-2…` + the name as short name; empty name = "Untitled", "Untitled 2"; a name with no latin letters = `project-N` (was a 400). Exact id (`slug` or `carried`): unchanged. `index.js` passes `findAnyProjectById` (over `findProjectByIdAny`) so a trashed project of another space is never taken over.
+- Client: `StudioHub.jsx` and `StudioProjectsPanel.jsx` send only `{ title, source }` and keep the form open with a red `role="alert"` message until the project exists. `useSpaceNaming.js`: the space clash names the space ("There is already a space called "…". Try another name."); space names stay unique on the whole di.iiii (they are the first part of every link).
+- Decision: `docs/ai/decisions/2026-10-29-project-names-per-space.md` (with the kept list and the undo). Wiki: "Shelves, draft/live/archived, and the trash" gains the project-name paragraph. Known-fixes row added.
+- Kept (nothing lost): the exact-id create door (every script, the follow, import, Nodes editor); the old 409 words on it; re-creating a trashed project of the same space by its name.
+- Owed: the mixed-version rehearsal between two builds on a scratch stack (the plan's skeptic test) was not run here; import (`legacy-import-studio`) and the Nodes editor's own create (`RawEditor.jsx`) still send `slug` = title, so a common name there still meets the cross-space 409.
+
+## Objects list shows what the scene shows (UX audit F026, slice S33)
+- StructurePanel counts and lists standing nodes of the top room (`listRoomNodes`) beside the document entities; Geo rows open the Geo.
+- Replaces: the count `entities.length` only. Kept: every entity row behaviour; the empty line still shows for an empty project (nothing removed).
+- Tests: StructurePanel.test.jsx (3 new), geoScope.test.js (1 new); the 4 fail on the old code (run with the two source files restored from origin/dev by `git show`, then put back).
+- Not done: selecting a non-Geo node in Studio outside a Geo; browser pictures (see the result file).
+- Review (S33 judge): node rows are listed only where Studio draws them (not in a jam project, where graphRoom is null).
+- Fix round 2: each non-Geo row has a visible "Edit in Nodes" button (opens Nodes for the project; Nodes has no per-node link); the marked top-room Camera is no longer listed (matches GraphRoomNodes.jsx:56-64). Top room stays not selectable in Studio (named, not done).
+- Review 2 (S33 judge): a row made in Nodes no longer shows the hand cursor or hover (`spa-item--static`), and its button is named per thing ("Edit Sphere in Nodes") for a screen reader.
+
+## 2026-10-28 — Studio keyboard: Tab moves focus, letter keys can be turned off, Esc closes (UX fix S58)
+
+- Tab in the Studio is no longer taken by the shell: it walks the focus. E and the Navigate/Edit button flip the mode; "Blender keys" (Help > Shortcuts) puts Tab = mode back as an opt-in.
+- New `src/studio/utils/studioKeyPrefs.js`: two choices kept in the browser (letter keys on/off, Blender Tab). Every bare-character shortcut in `StudioShell.jsx`, `StudioEditor.jsx` and `BoxSelect.jsx` asks it first; modifier shortcuts, Delete and Esc keep working.
+- Esc closes Quick Insert, then the help, then the window the focus is in; with a selection the first Esc deselects (the editor's own rule).
+- Walking and flying are unchanged (`useWalkNavigation.js` not edited; Move 1 untouched). Wiki entry `studio-keyboard`, help Shortcuts text and `known-fixes.md` updated.
+- Still owed: a keyboard walk with a visible focus ring at 1440 and the phone view of the switch (real-browser proof); a visible focus-ring style for the floating panels if the walk shows none; the shell's ? key is off with letters off, so the help is reached by its button.
+- Review round 2026-10-28: Esc now returns the focus to the closed window's button (WCAG 2.4.3); the checkbox reads "Single-letter keys work"; the help and wiki say the number keys 1-9 (cues) stay on with letter keys off (owed to the owner: should cue keys have an off switch too? WCAG 2.1.4 counts digits).
+- Review round 2 (independent judge) 2026-10-28: number keys (top row and numpad) are exempt from the letter switch, so the numpad views keep working as the help says; the Shortcuts row now says the Blender keys choice is "at the top of this page" (it was "below"). Real-browser keyboard walk still owed.
+- Review round 2026-10-29: Esc with the focus on the page or the scene closes the window opened last (the plan's "top window"), one per press, so the keyboard probe case "Escape with 2 windows open" now closes one; the focus-in-window reading stays first. Test fails on the previous shell. Still owed: real-browser keyboard walk (proof step).
+- Independent review 2026-10-29: Esc with the help open closed the help and a window in one press; now one thing per press (`showHelp` checked, in the effect deps). Test fails on the previous shell.
+- Picture-step fix 2026-10-29: Esc closes the window on top also with the focus on a checkbox/radio/range/button inside it (the handler returned early for every INPUT). Text fields keep their keys; Esc in one first leaves the field (blur), the next Esc closes. Test fails on the old shell.
+- Independent judge 2026-10-29 (round 3): Esc in a rename field saved the rename instead of cancelling it (the shell blurred the field before React removed it). The blur now waits one tick; test fails on the previous commit.
+
+## Light desk: names for unnamed controls (UX audit F129, slice S59)
+- Replaces: nothing. Attributes only (aria-label, tabindex, role) on 9 kinds of control; no look or behaviour removed, so nothing needs a mode/tool/archive.
+- Files: serverXR/src/lighting/ui/index.html, deskNames.test.js, wiki 'lighting-desk', known-fixes.
+- Tests: deskNames.test.js 2 passed; fails on old html (2 failed). lighting.test.js 14 passed.
+- Not tested: axe in a browser, keyboard walk on a scratch desk (desktop/phone); routes test needs serverXR npm ci.
+
+## 2026-12-07 — further out, a card still keeps its text (N8813)
+
+- After #1437 the owner zoomed further out on the rules board (below 1/2, the title tier) and the cards were empty: that tier drew the title alone by design, so #1437's rows stopped at 1/2.
+- The title tier now draws the same rows (`CardSummaryLines`, one line each at 11px on screen, "+N" on the last line) while the card is at least 64px wide on screen; a narrower card keeps the title alone. The block tier (under 0.18) is unchanged. Card geometry is unchanged.
+- Owner N8821: at the farthest zoom (the block tier, under 0.18) the cards were blank boxes. Every tier now draws the title, counter-scaled to 11px on screen; past 36 graph units it lies over the card's top (`farTitleLayout`, `.raw-graph-node-label.is-far`, one line, ellipsis) and the rows start under it. A card shorter on screen than an 11px title line (about 15px: the smallest default card, 74 units, from 0.18 down; the rules board's cards from about 0.1) gets the largest title that fits it. Scene-object cards are titled the same way. Under 1/2 the rows start right under the title (no ports or picture are drawn there) and keep coming while the card is at least 40px wide; header titles end in an ellipsis instead of a clip.
+- Final measure (his window 722x738 and his screens 1536x864, both @1.25; rules-one-by-one and di-order, 7 zooms 0.58 to 0.06): 0 blank cards at every zoom (before: every card blank under 0.18); titles at 11px on every card down to 0.14 (before: none under 0.4); rows 50/38/20/15/10 on the rules board at 0.45/0.27/0.18/0.14/0.10 (before: 0); 0 lines past a card.
+
+## 2026-12-07 — zoomed out, a card keeps its text (N8725)
+
+- The owner zoomed out on a picks board (3 columns of List cards) and every card showed only "HOLDS · 5 / MY PICK · 2 / YOUR PICK · 1": the summary tier (zoom 0.48 to 11/13) drew group names with counts and never the rows. Measured on his 1536x864 screens: two wheel notches back, 0 text lines.
+- The summary tier now draws the card's own rows, one line each with an ellipsis, counter-scaled so they stay 11 px on screen, as many as the card's box holds (`summaryPreviewLayout` in cardGeometry.js). Headings keep their counts; what did not fit is "+N" at the end of the last line, never alone; when the box is short the headings go before the rows. The title is counter-scaled in this tier too.
+- Card geometry is unchanged at every tier; the tier-invariance fixture now holds a List and a Text card. A sweep test checks real small cards at every summary zoom: at least one line of text, nothing past the card's edge.
+- Same board after: 40 to 50 text lines at zoom 0.51 to 0.83, no card without text, 0 lines past a card, 0 overlaps (1536x864 at scale 1.25 and 1.67).
+- Open: a card resized to its smallest shows no text when zoomed out (it has no box for it, as in the full tier); rows whose group was renamed away count under the last heading (older); the full row list is rebuilt per card on each zoom change (fine for boards, not measured for 500-row lists).
+
+## 2026-10-28 — land/batch-2026-10-28-a: 1061 1068 1070 1088 1090
+
+- A batch of reviewed PRs merged on top of origin/dev (ledger N1353); each PR keeps its own note. Reviews: ~/work/agent-reports-2026-10-27/reviews/VERDICTS.md.
+
+## 2026-10-28 — land/batch-2026-10-28-b: 1071 1073 1074 1075 1078 1079 1083 1096 1065
+
+- A batch of reviewed PRs merged on top of origin/dev (ledger N1353); each PR keeps its own note. Reviews: ~/work/agent-reports-2026-10-27/reviews/VERDICTS.md.
+- merged into the batch (executor, N1353): #1071 9a87c4134 · #1075 792cefef8 · #1078 ac890dc0e · #1079 aca39c73d · #1083 7a2026b24 · #1096 a7c3cf7fd · #1085 7bca1ed50 · #1065 034ea1b14. Open: `src/shared/waves.test.js` guard is red on #1085 (cuerun.js requires `../../../shared/cueClock.cjs`, outside the standalone lighting dir).
+
+## 2026-10-28 — land/batch-2026-10-28-c: 1072 1099 1091 1095 1097 1103 1090 1094 1089 1137 1082 1076 1080
+
+- A batch of reviewed PRs merged on top of origin/dev (ledger N1353); each PR keeps its own note. Reviews: ~/work/agent-reports-2026-10-27/reviews/VERDICTS.md.
+- Merged into the batch (N1353): #1090 8877898bc · #1082 e17f8e0ca · #1080 925160121 · #1098 044200aff. Left out: #1076 (a second Beat node; dev already has signal.beat from batch B, 14 files conflict, 5 add/add). The header above lists #1076 but it is NOT in the batch.
+
+## 2026-10-28 — land/batch-2026-10-28-d: 1047 1104 1081
+
+- A batch of reviewed PRs merged on top of origin/dev (ledger N1353); each PR keeps its own note. Reviews: ~/work/agent-reports-2026-10-27/reviews/VERDICTS.md.
+- #1086 (claude/osc-dmx-nodes-yhfjxv) merged into the batch (ba6bd7589); index.js import/registry lines kept both sides.
+- #1081 (cloud/raw-lamp-2026-10-21) left OUT (merged then reverted, 9cbdcaa77): src/project/nodes/light.lamp/lampType.js imports rigbuild/types/index.js, which src/rigbuild/types/projectTypes.test.js ("who may import the whole library") forbids; owed to the PR author.
+
+## 2026-10-28 — land/batch-2026-10-28-e: 1093 1077 1081
+
+- A batch of reviewed PRs merged on top of origin/dev (ledger N1353); each PR keeps its own note. Reviews: ~/work/agent-reports-2026-10-27/reviews/VERDICTS.md.
+- merged #1077 (cloud/raw-slider-and-pad-2026-10-21) as f4d2e976c: vocabulary.md both sides kept
+- merged #1081 (cloud/raw-lamp-2026-10-21) as 819d3a8e4: nodes/index.js both kept; lampType.js reads per-type files (dev's whole-library guard)
+- merged origin/dev (batches F, G, H) into the batch: conflicts in nginx.conf, serverXR/src/index.js, src/rootFiles.test.js resolved keeping both sides (llms /ai routes + sitemap/servePage); hosting test probe /aim→/main (82a8a8908 + follow-up).
+
+## 2026-10-28 — land/batch-2026-10-28-f: 1119 1117 1076
+
+- A batch of reviewed PRs merged on top of origin/dev (ledger N1353); each PR keeps its own note. Reviews: ~/work/agent-reports-2026-10-27/reviews/VERDICTS.md.
+
+## 2026-10-28 — land/batch-2026-10-28-g: 1147 1148 1149 1150
+
+- A batch of reviewed PRs merged on top of origin/dev (ledger N1353); each PR keeps its own note. Reviews: ~/work/agent-reports-2026-10-27/reviews/VERDICTS.md.
+- merged #1147 (cloud/ai-routes-2026-10-27) last; build/test fixes: llms.txt path in llmsFull.mjs+rootFiles.test.js, 'ai' once in reservedSegments, one /llms-full.txt block in nginx.conf
+- merged #1148 #1149 #1150 by batch-land (bcc2621f8)
+
+## 2026-10-28 — land/batch-2026-10-28-h: 935 808 812 766 897
+
+- A batch of reviewed PRs merged on top of origin/dev (ledger N1353); each PR keeps its own note. Reviews: ~/work/agent-reports-2026-10-27/reviews/VERDICTS.md.
+
+## 2026-10-29 — land/ux-wave3-2026-10-29: UX wave 3 batch (S15, S19, S22, S18)
+
+- Lands four reviewed PRs on top of origin/dev in this order: #1210 fix/ux-s15-no-3d-where-flat, #1211 fix/ux-s19-page-titles, #1212 feat/ux-s22-rig-next-step, #1215 feat/ux-s18-code-editor. Each keeps its own session note; nothing else in any file was changed.
+- Why one batch: all four append to the end of docs/ai/known-fixes.md, so every merge made the other three conflict. One merge run settles it once instead of three rebases.
+- Conflict 1 (after #1210, #1211, #1212, #1215): docs/ai/known-fixes.md. Each branch added its entry at the end. Resolved keeping both sides (every entry of every branch kept, none edited).
+- Conflict 2: src/wiki/wikiContent.js, article "How content flows" (#1215 on top of #1210). Both changed the "Code:" bullet. Kept the #1210 bullet (page-only projects: page tools, Add a scene) and added #1215's new bullet about the code editor (line numbers, colours, find, Esc then Tab, plain text box). The `updated` dates did not conflict and stay as dev and the branches set them.
+- Nothing is dropped: the plain text box stays as a choice beside the new editor (#1215's own mode).
+- Still undone: pushing, the PR and the merge are the lead's.
+- Review fix: in the full root suite (1199 files, cooled) CodeEditorArea.test.jsx failed once with "textRange(...).getClientRects is not a function": CodeMirror measures on an animation frame, and jsdom has no Range layout. It passed 3 of 3 times alone, so it fails only under load, which CI's shards can hit too. The test file now stubs Range.getClientRects and getBoundingClientRect when missing; no product code changed.
+
+## 2026-12-05 — venue and production names out of the public tool
+
+- Why: the owner's rule of three info layers (personal, private, di.iiii): a tool graduates to this repo without the data it ran on. The studio's private venue, production and partner names had reached code, tests, comments, CSS and notes.
+- Code and tests: the names are now made-up values, used the same way everywhere so each test keeps its meaning: space ids `sample-venue` (label "Sample Venue") and `sample-hall` ("Sample Hall"), a production `club-night` / "Club Night", a project title "Night x Club", and the Nodes bug hunt of 2026-10-02 is the "Nodes audit". The preset-name guard in `src/perform/PerformDesk.test.jsx` now asserts plain lower-case words (a name would carry a capital) instead of listing the names. `src/components/preferences/monitorMapDemo.js` uses a made-up word list.
+- Show tool: the two real venue seeds left `scripts/show/venues/`; one made-up example (`sample-stage.json`, `confirmed: false`) keeps the shape, the lint terms and the tests. Real venue files live on the operator's machine (`~/.di/data/show/venues/`) and in the studio's private repo. `scripts/show/README.md` says so.
+- Notes: PROGRESS.md, docs/ai, docs/raw, docs/research, the production docs folder and three READMEs use neutral words; the originals are kept whole in the private repo.
+- Checked: `git grep -il -I` for the names over the tree (spaces/network left out) gives 0 files; the layer guard against the private list passes on the branch.
+- Not done (the owner decides): people's names, the wcc pages, spaces/network, the old git history. Two binary files match a name by chance inside compressed data (a video under src/algoVrithm/assets and a picture under public/wcc); they are not changed. Other private group and event names that sit on lines without the venue names stay for a follow-up.
+
+## 2026-12-05 (second pass) — machine, device and person names out of the public tool
+
+- Why: the same rule (three info layers): the studio machines, a personal phone, the owner and two event and camp names were still in code comments, tests, fixtures, rig records, notes and docs outside `spaces/` (the whole-repo layer guard counted 1,071 lines in 278 files).
+- What: one mapping, applied the same way everywhere. Machines take the neutral role words of the private-layer cleaner (`main-desk`, `show-laptop`, `team-laptop`, `studio-laptop`, `studio-server`, `server-mac`, `work-laptop`, `bot-box`, `test-pi`); a phone model becomes "phone"; the owner becomes "the product owner" in docs and the made-up "Alex" in tests; a camp becomes `camp` / "Sample camp", an event night `sample-night` / "Sample Night". Three files whose names carried a name were renamed (`xrandr-main-desk-…`, `…-show-laptop-to-dev-…` (a rig record), `sampleNightMap.fixture.json`).
+- Functional values kept: the systemd unit di installs has the same name as before; it is now written as its unit file (`DEFAULT_UNIT_FILE = 'di-server.service'`, `DEFAULT_UNIT` derived by dropping `.service`), and the docs name `di-server.service`. The VS Code launch config reads `${env:USERPROFILE}` instead of one person's home path. Two tailnet addresses (a help example, an env example) became a LAN example and `<bot-host>`.
+- Checked: the whole-repo layer guard (empty-tree base) with the private list: 0 private-list lines outside `spaces/`; the camp, event and board names: 0 text files outside `spaces/` (one JPEG under `public/wcc` matches by chance inside its compressed bytes; not changed).
+- Not done: `spaces/` (waits for the owner), people names other than the owner, the old git history.
+
+## 2026-12-06 — fixes from the fresh review
+
+- Show venues: the real profiles now come from the private layer: `profile.mjs` searches `~/work/di-atlas-live/venues/data/show-profiles/` (the private repo checkout claude-sync and checkout-follow keep on its main branch on every machine of ours; `DI_PRIVATE_VENUES_DIR` names another place) after `~/.di/data/show/venues` and before the seed. They resolve only once the private repo has them on its main branch, so the private side merges first.
+- Defaults lint: `lintDefaults.mjs` takes its terms from every folder `profile.mjs` searches, so it forbids the real names wherever the private layer is checked out; in CI the layer guard holds them.
+- No made-up default space: `stage-open.sh` needs `--space` and `--project`, `sweep-space.cjs` needs `SPACE`; both refuse with one line and exit 2.
+- The switcher order in `ProjectSwitcher.jsx` keeps the live project id; it is renamed only together with the data (the live-id job, open).
+
+# perf: deck picture path, CPU to GPU (2026-11-10, branch perf/deck-gpu-path)
+
+Owner: "what cpu is load we have gpu optimize this all smart". Measured on his machine at 22:22: renderer 137.7 % + 113.4 %
+CPU, GPU process 116 %, GPU 34 %, GPU video decoder 0 %, scrcpy 41.8 %.
+
+## Per-frame CPU costs found (before)
+
+| # | where | what | weight |
+|---|-------|------|--------|
+| 1 | `src/project/tops/topEngine.js` (`frame`, source branch; `pullRemotes`) | `texImage2D(video)` on every engine tick for every source; `videoMoved` compared `currentTime`, which a live stream moves on every tick, so a 30 fps camera was uploaded 60 times a second | biggest: `texImage2D` 180-220 ms self time per second in the bench (4 sources) |
+| 2 | `topEngine.js` `thumbnails` + `useTopNetwork.js` loop | every 3rd frame, every registered tile: a GL draw to the canvas corner plus `drawImage` canvas-to-canvas copy (GPU to 2D canvas) | 105 tile draws/s for 9 tiles; `drawImage` 13-30 ms/s |
+| 3 | `topEngine.js` `meanOf`, `operator.measure` | `readPixels` 32x18 (Difference compensation, Analyze), measure throttled by `MEASURE_EVERY_MS` | small, only with those operators |
+| 4 | `pictureOut.js` `send` (`toBlob` JPEG per frame, only with a Send Out) | GPU readback + JPEG encode per frame while an output is named | large, only when a Send Out runs |
+| 5 | `picturePeers.js` `pump` (`drawNode` per outgoing stream, every frame), `previewTimer` (JPEG) | full-size readback per linked machine, every frame | only with a linked machine |
+| 6 | `useTopNetwork.js:~277` `onPreview` | `createImageBitmap` + `drawImage` per received preview | small |
+| 7 | `useTopNetwork.js` loop | engine runs the whole network every rAF even when a layer is at opacity 0 or covered | not changed (see below) |
+
+Stage page: `MapOutput.jsx:56` uses no second engine when `MapNetworkSource` draws (one engine per page); each page decodes and
+uploads its own copy of every video, so two pages = two full upload sets (unchanged, cannot be shared across pages).
+
+## Bench
+
+`scripts/perf/deck-bench.cjs`, run with `di-test-browser run` on the agent screen (throwaway `di-dev up deck-gpu`, frontend mode;
+`--api scratch` could not start: `serverXR` has no node_modules). 4 playing sources (1920x1080 and 640x480 canvas `captureStream`
+"cameras", two 1280x720 H.264 mp4 clips from ffmpeg `testsrc2`), 3 Blend + Feedback + Level, engine canvas 1280x720, 9 tiles of
+160x90. 15 s per run, 3 interleaved old/new runs per fix, mean shown. Measured through CDP `Performance.getMetrics` (script and
+task ms per second of the page) and `Profiler` (top 10 self time, in the JSON). The machine was also running the owner's browsers,
+so runs vary by +-25 %; compare means and the counted work, not one run.
+
+| fix | metric | before | after |
+|-----|--------|--------|-------|
+| 1 upload on new frame only (`videoFrames.js`) | video uploads/s | 121.4 | 87.4 |
+| | engine frames/s | 30.4 | 36.3 |
+| | script ms/s, task ms/s | 318.5, 550.6 | 327.9, 581.8 (within noise) |
+| 2 tile scheduler (`thumbnailPlan.js`) | tile draws/s (9 tiles) | 105.4 | 34.6 |
+| | engine frames/s | 35.1 | 45.6 |
+| | `drawImage` self ms/s | 13.5-30.6 | 3.6-10.4 |
+| | script ms/s | 321.1 | 304.2 (within noise) |
+
+Reading: the work that is counted fell (uploads -28 %, tile draws -67 %) and the frame rate rose 19-30 %, but total script ms per
+second did not fall measurably: the engine is main-thread bound, so freed time became extra frames. `texImage2D` of a video is
+still 2-3 ms per call; its cost is the copy of a decoded frame, which only a hardware decoder path or fewer uploaded pixels removes.
+
+## Not done (candidates, not confirmed by measurement)
+
+- Skip the upload of a layer at opacity 0 or covered by an opaque Mix (keeps the clock): needs a graph analysis of which inputs reach
+  the master; risky for Feedback/Freeze history. Not started.
+- Pause the engine of a hidden/occluded tab: rAF and `requestVideoFrameCallback` already stop in a hidden tab; an occluded
+  window on X11 is not reported hidden. Not measured.
+- Send Out JPEG (#4) and peers pump (#5): throttle to the receiver's want; not measured.
+
+## Browser flags and hardware decode (read only, nothing changed)
+
+- Flatpak Chromium 156.0.8078.47, runtime freedesktop 25.08; `~/.var/app/org.chromium.Chromium/config/chromium-flags.conf` holds
+  `--ozone-platform=x11 --use-angle=gl`. `flatpak list --runtime` shows Mesa and `GL.nvidia-615-78-08`, no `VAAPI` extension and no ffmpeg-full.
+- CDP `SystemInfo.getInfo` on the agent test browser: `featureStatus.video_decode = enabled` but `videoDecoding = []` (no decode
+  profile offered), so decoding is software, matching the owner's 0 % decoder. (Whether the test browser has exactly the owner's flags: not verified.)
+- Host `vainfo` (Intel iHD 26.3.5, renderD129): H264 High, HEVC Main/Main10, VP9 P0, AV1 P0 all VLD (decode) on the Intel UHD. `libva-nvidia-driver 0.0.18` and `nvidia-smi` (driver 615.78.08) are installed for NVDEC; decoder utilisation 0 %.
+- What it would need (unverified, lead decides): the Intel VA-API Flatpak extension (`org.freedesktop.Platform.VAAPI.Intel`) for the
+  runtime, and `--enable-features=AcceleratedVideoDecodeLinux` (plus `VaapiOnNvidiaGPUs` if NVDEC via libva-nvidia-driver, which a
+  Flatpak sandbox lacks), possibly `--use-gl=angle --use-angle=gl` kept; decode on the Intel iGPU then costs a cross-GPU copy to the
+  NVIDIA that renders. A non-Flatpak Chromium on Wayland is the other route. Test with `chrome://gpu` "Video Decode" and `intel_gpu_top`.
+- Phone feed (scrcpy, 41.8 % CPU): scrcpy decodes H.264 with FFmpeg in software; `scrcpy --video-codec`/`--video-decoder`
+  hardware options were not read here. Alternatives that skip the decode on this machine: lower `--max-size`/`--max-fps`, or send
+  the phone's H.264 through WebRTC to the browser so the browser (with VA-API) is the only decoder. Unchecked.
+
+## Light desk: the looks JSON is cached and pages skip unchanged looks
+
+**Problem (measured by a peer, 2026-11-27 01:36, live desk):** GET /api/state took 0.80 s and 1.11 s; the DMX loop froze ~0.5 s every 1-2 s. 80 looks x 64 steps (median 673 kB each) are 42.6 MB of the state, stringified on every poll on the loop's thread, and every open page pulled and parsed all of it about once a second.
+
+**Change:** `serverXR/src/lighting/desk.js` `looksJson()` caches the looks as text (valid while `state.looks` is the same array, same length, every element `===`, and `looksEdits` unchanged); `GET /api/state` carries `looksRev`; `?looksRev=N` equal to current leaves `looks` out. Page: `ui/app.js` `pullState()` and `ui/aimpanel.js` `readBack()` send the rev they hold and keep `S.looks` when the reply leaves it out. No parameter = the reply is exactly as before.
+
+**In-place mutations of a look object:** none exist today (audited desk.js, looks.js, lookMotion.js, headMotion.js, cues.js, cuerun.js, showfile.js, standalone.js, rig/sinks.js; fireLook only writes the layer). Every change puts a new object in the list. Anyone who later edits one in place must call `looksEdited()` (also exported on the desk object).
+
+**Numbers** (20 GETs after the first, 80 looks, Art-Net off, client and server in one process): 80 synthetic ~670 kB looks and the real 42.6 MB state, before/after in the PR body. Bench: `node serverXR/src/lighting/tests/bench-state.js [lighting dir]`; generator `tests/bigLooks.js`.
+
+**Tests:** `serverXR/src/lighting/looksCache.test.js`. Run: `cd serverXR && ../node_modules/.bin/vitest run src/lighting`.
+
+**Not tested:** the live desk and a real browser.
+
+**Second step (same PR):** show saves and snapshots splice the cached looks text; the timer save writes through the async fs (one in flight, `showWriteGen` guards stale writes; `close()` writes synchronously). Loop hold during a save 301 ms to 1.8 ms; a snapshot 1405 ms to ~60 ms (bench: `tests/bench-state.js`).
+
+# Light desk: press latency audit and one-call pad press (2026-11-27, dob-3f)
+
+Owner N7308: "audit and check that u can fast it more". Goal: an APC40 pad press feels instant, rig light and pad LED.
+
+## Measured (scratch copy of the Sample Night checkpoint 2026-11-27-034941, base dev b9b667bb, output disabled, host load ~13 on 16 cores)
+Tools (in the repo, re-runnable): `serverXR/src/lighting/tools/pressLatency.mjs <desk url>` (server links: send, reply, first pushed DMX frame, event-loop probe, state refresh) and `tools/pressLatencyPage.cjs` (page links, run with `di-test-browser run`, fake APC40 output, the page's own midiSend). n = 20 presses each, 1.5-2.2 s apart.
+
+| link | median ms | p95 ms |
+|---|---|---|
+| page queue: midiSend to POST leaving (40 ms timer) | 40.2 | 41.9 |
+| POST api/looks/fire reply, from the page / from node | 5.3 / 2.4 | 8.3 / 3.7 |
+| send to first pushed DMX frame carrying the new look | 2.5 | 3.8 |
+| worst answer of a 10 ms probe in the 1.5 s after a press (loop hold by the fire + its async save) | 2.6 | 11.2 (max 12.5) |
+| GET api/state?looksRev=<current> after the press | 3.2 | 5.2 |
+| pad light: midiSend to first light sent (13 of 20 within 2.2 s; waits for the state poll) | 594 | 2010 |
+| 4 pads 30 ms apart: first press to last reply | 188 | 205 |
+| pad press while play-in-order is on (old: autoplay-off call + fire): queue to the fire POST leaving | 88.1 | 131.1 |
+
+Size: GET api/state without looksRev = 42,986,484 B, 137-158 ms locally (3 runs); with the current looksRev 51,739 B, 3 ms. looks are 99.9 percent of the bytes (80 looks x 64 steps). show.json 42.97 MB; a 43 MB copyFileSync took 1 ms here (reflink), so the per-fire save is cheap on this disk.
+Live desk, 3 small GETs: api/dmx 1.8 ms, api/cues 1.0 ms, api/summary 1.2 ms (loop free at that moment).
+
+## What the numbers say
+- The server is not the lag: 2.5 ms to the first frame, loop hold under 13 ms. #1387 and the async save did that.
+- The pad's own delay is client side: 40 ms timer + 40 ms gap per queued item, and a second POST when play-in-order is on; the pad light waits for the next state poll (median 0.6 s). Covered elsewhere: the red-pad work (urgent send, onAir) and #1388 (instant light guess). Not duplicated here.
+- A full state fetch (no looksRev) is still 43 MB. Any client that does not hold the looks (first load, an older page, a bridge) pays 0.15 s locally and more on a loaded desk.
+
+## Changed
+- `POST api/looks/fire` accepts `autoplayOff: true`: turns play-in-order off in the same call (only if it is on, before the quantize wait). The pad sends one request instead of two (app.js look pad handler). Unknown look: 404 and autoplay untouched.
+- `pressFire.test.js` (5 tests), the two bench tools.
+
+## After
+Pad press with play-in-order on: queue to the fire POST leaving 88.1 to 40.2 ms median (p95 131.1 to 40.3), n = 12 each. Other links unchanged by this PR (no server change in their path).
+
+## Not checked
+The real APC40 and real Web MIDI (owner is playing it). Effects of the red-pad work and #1388 on these numbers (not on dev yet).
+
+## Rollback
+Revert the PR. An old page that still sends two calls works with the new desk; a new page against an old desk loses only the autoplay-off.
+
+## Lamp node loads fixture types lazily again (ledger N1382)
+- lampType.js loads each fixture type file on demand (import.meta.glob, not eager), cached per type, announced once.
+- Lamp body (RawViewport LampBody) loads its type and re-renders on arrival; the Lamp's patch says "loading type" until then.
+- Measured: the Raw entry chunk pulled in 13 type chunks at open before; after, 0 (see the PR body).
+- Tests: lampType.test.js adds loaded-once-and-cached; callers that read types synchronously preload in their tests.
+- Not tested: the lamp in a browser.
+
+# perf: APC40 pad lights follow the press at once (2026-11-27)
+
+Owner N7269: "when i change the scene it change but light on the midi with the delay ... make everything smooth".
+
+## What
+- `serverXR/src/lighting/ui/midiCues.js`: new `createLedPainter` (optimistic look LED, 4 s guess, desk answer corrects, poll confirms).
+- `ui/app.js`: `midiPaintLights` runs through it; a look pad press and a look tile click paint the pad red in the same tick, before the `api/looks/fire` round trip; a refused or failed fire takes the guess back; page change already repainted at once (`midiRepaintLookPads`), unchanged.
+- ARM rule kept: only the armed tab paints; in Safe the pads stay dark and nothing is sent.
+- Not touched: the state cache (PR #1387, the 0.8-1.1 s GET /api/state).
+
+## Measured (fake APC40 port, fake clock, `midiCues.test.js`)
+- Before: first LED message after a press = next poll, modelled 1500 ms gap + 900 ms state = 2400 ms.
+- After: 0 ms on the fake clock; the real send call is under 30 ms (asserted).
+- Not measured on the real APC40 (the owner is using it).
+
+## Rollback
+Revert the PR; nothing else changes.
+
+## 2026-12-04 — every machine lists everything it can share (step 1 of sharing between machines)
+
+- The owner wants his machines as one system: any machine's screens, capture cards, sound, MIDI, USB,
+  keyboard, mouse, clipboard and graphics card usable from another, rearranged by wires per space. Spec:
+  `docs/architecture/SPEC_machine_share.md` (his words verbatim, every kind and its standard transport, the order of work).
+- Step 1 here: `serverXR/src/machines/things.js` reads this machine's own hardware (Linux: sysfs, /proc,
+  `pactl -f json`, `lspci -mm`) behind a 15 s cache; the machine hello merges it with the page's list
+  (`mergeThings`: the machine's screens replace the page's; a page camera keeps its id so Camera In still opens it).
+  Hosted tiers pass no reader (`hasLocalRuntime()`), so they list nothing new.
+- The Desk node groups them per machine (Screens, Cameras and capture cards, Graphics, Sound out/in, MIDI in/out,
+  Keyboards, Mice and touchpads, USB devices, Clipboard, NDI), machines side by side, names wrap instead of eliding.
+- A screen reports the size it runs at now (Hyprland `monitors -j`, found from the user's runtime dir when the
+  server has no session env), not the first EDID mode: the TV "MT5531" prefers 1360×768 and runs at 1920×1080.
+- This machine's own card shows what its server read (`machinesIn` merged peer devices into the self card too);
+  named screens replace the page's "Screen 1". The Mac trackpad (`bcm5974`) reads "Built-in trackpad".
+- Inside a card the kinds flow into columns (`.raw-desk-groups`), cards do not stretch (`align-items: start`:
+  a stretched card spilled its columns sideways under the side panel, seen in a picture).
+- Seen maximised at 1280×800 (studio-laptop), 1536×864 (main-desk's three screens at their scales) and a 390×844 phone,
+  both machines listed: 0 items cut or past an edge. Open: a maximised window still reaches under the open side
+  panel (window system, not the Desk).
+- A fresh review found 10 things; fixed: pactl lost PipeWire without a session env (main-desk listed no sound),
+  guests received the hardware lists, "Mic" in the input skip list dropped Microsoft devices, sound listed twice
+  under page and machine names, unclear names, duplicate screen ids across two cards, ids that change on a
+  replug, Picture Out shown per screen though it picks none, NDI crowding out hardware. Open: sound names on
+  Intel boards stay long ("500 Series Chipset Family HD Audio Speaker"); MIDI read from real hardware is
+  unchecked (no MIDI device plugged into either machine today); a Pi's graphics name unchecked on test-pi.
+- Checked live on studio-laptop and main-desk (the reader run on each; the hello through a scratch stack on studio-laptop).
+- Not done yet: wires (step 2, capture card → main-desk's TV "MT5531" first), sound/MIDI, USB/clipboard/folders, keyboard+mouse.
+
 ## 2026-10-13 — physics: every beam stops at the first surface it meets, measured at run time along its current aim
 
 - Owner 20:40 (screenshot from outside the hall): "lights go out of the space - they must stay inside - fix the physics".
