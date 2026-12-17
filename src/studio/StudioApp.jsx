@@ -16,13 +16,14 @@ import {
 import './styles/studio.css'
 
 const SpaceBrickSurface = lazy(() => import('../raw/components/SpaceBrickSurface.jsx'))
+const DiNodeExplorer = lazy(() => import('../raw/components/DiNodeExplorer.jsx'))
 
-const wantsListSpacesView = () => {
-    if (typeof window === 'undefined') return false
+const readSpacesView = () => {
+    if (typeof window === 'undefined') return 'bricks'
     try {
-        return new URLSearchParams(window.location.search).get('view') === 'list'
+        return new URLSearchParams(window.location.search).get('view') || 'bricks'
     } catch {
-        return false
+        return 'bricks'
     }
 }
 
@@ -49,7 +50,15 @@ export default function StudioApp({ initialRoute }) {
             return <StudioHub spaceId={route.spaceId} />
         }
         if (route.page === STUDIO_PAGE_SPACES) {
-            if (wantsListSpacesView()) return <SpaceHub />
+            const view = readSpacesView()
+            if (view === 'list') return <SpaceHub />
+            if (view === 'di') {
+                return (
+                    <Suspense fallback={null}>
+                        <DiNodeExplorer />
+                    </Suspense>
+                )
+            }
             return (
                 <Suspense fallback={null}>
                     <SpaceBrickSurface level="root" />

@@ -30,6 +30,12 @@ async function fetchCoreJson(path, options = {}) {
 
 export const fetchDiCoreSummary = () => fetchCoreJson('/core/v1/show/summary')
 
+export const fetchDiNode = () => fetchCoreJson('/core/v1/di-node')
+
+export const fetchDiNodeSpaceProjects = (spaceId) => (
+    fetchCoreJson(`/core/v1/di-node/space/${encodeURIComponent(spaceId)}`)
+)
+
 export const fetchDiCoreGraph = (scopeKey) => (
     fetchCoreJson(`/core/v1/graph/${encodeURIComponent(scopeKey)}`)
 )

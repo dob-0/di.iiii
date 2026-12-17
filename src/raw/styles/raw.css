@@ -6026,7 +6026,8 @@ body:has(.mode-mark) .raw-graph-zoom-controls {
     white-space: nowrap;
 }
 
-.raw-editor-shell span.raw-cell--rust {
+.raw-editor-shell span.raw-cell--rust,
+.raw-editor-shell button.raw-cell.raw-cell--rust {
     color: var(--di-success, #4ade80);
     border-color: rgba(74, 222, 128, 0.35);
 }

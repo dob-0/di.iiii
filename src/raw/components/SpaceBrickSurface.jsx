@@ -483,12 +483,14 @@ export default function SpaceBrickSurface({
                         {brickCards.length} {brickCards.length === 1 ? 'brick' : 'bricks'}
                     </span>
                     {coreSummary?.perf ? (
-                        <span
-                            className="raw-cell raw-cell--count raw-cell--rust"
-                            title={`di-core Rust engine · ${coreSummary.looks} looks · ${coreSummary.fixtures} fixtures · guard ${coreSummary.guard?.passing}/${coreSummary.guard?.total}`}
+                        <button
+                            type="button"
+                            className="raw-cell raw-cell--rust"
+                            title="Open the real live di.iiii root node (read-only from installed di + Rust di-core)"
+                            onClick={(event) => navigateInApp(event, '/spaces?view=di')}
                         >
-                            ● rust {coreSummary.perf.rss_mib}M · {coreSummary.perf.eval_p50_us}µs
-                        </span>
+                            ● di.iiii · {coreSummary.perf.rss_mib}M · {coreSummary.perf.eval_p50_us}µs
+                        </button>
                     ) : null}
                     {hasMovedPositions ? (
                         <button type="button" className="raw-cell" onClick={handleResetLayout}>Reset</button>
