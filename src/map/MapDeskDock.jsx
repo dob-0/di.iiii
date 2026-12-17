@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import MapStage from './MapStage.jsx'
 import { useMeasuredStage } from './MapDeskParts.jsx'
 import { resolveMapSourceRef } from './MapSourceView.jsx'
 import {
     EFFECT_GROUPS, effectCatalogue, effectDef, effectParams, hasCssForm, newEffect, visualTakesShaders
 } from './visualEffects.js'
-import { paramValue } from './visualParams.js'
+import { newKeyPressId, paramValue, subscribeVisualKeys, visualKeysFor } from './visualParams.js'
+import { SharedRackContext } from './MapRackHost.jsx'
 import {
     LFO_BEATS, LFO_DEFAULT, LFO_WAVES, OPACITY_SPEC, anyLfoMoving, lfoMoving, lfoRange, lfoValueAt, readLfo, takesLfo, withLfo
 } from './paramLfo.js'
-import { deskBeat, deskTempo, engineAutopilot, setEngineAutopilot, subscribeDeskTempo, subscribeEngineAutopilot, tapTempo, tempoKeepingBeat } from './deskBeat.js'
+import { ENGINE_URL, deskBeat, deskTempo, engineAutopilot, setEngineAutopilot, subscribeDeskTempo, subscribeEngineAutopilot, tapTempo, tempoKeepingBeat } from './deskBeat.js'
 
 // THE DESK, LAID OUT LIKE RESOLUME'S COMPOSITION WINDOW (2026-11-10).
 //
@@ -406,6 +407,17 @@ function FillBar({ spec, value, onChange, compact = false, lfo = null }) {
                     onFocus={(event) => { setEditing(formatValue(value, spec)); event.target.select() }}
                     onChange={(event) => setEditing(event.target.value)}
                     onBlur={commitText}
+                    onDoubleClick={(event) => {
+                        // Double-click the number = the default, like the line (Emily
+                        // 12-11: she double-clicks the value itself). One click still
+                        // types. The text being typed is dropped (cancel), so the
+                        // blur never writes the old number back over the default.
+                        if (spec.default === undefined) return
+                        event.preventDefault()
+                        cancelRef.current = true
+                        onChange(fit(Number(spec.default)))
+                        event.currentTarget.blur()
+                    }}
                     onKeyDown={(event) => {
                         event.stopPropagation()
                         if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() }
@@ -921,6 +933,78 @@ function ClipSettings({ visual, onChange, onLfo }) {
     )
 }
 
+// --- the clip's own buttons (visualParams.js, di-visual-keys) ---------------
+//
+// Kick, Build (hold), Drop… — what a clip says can be PRESSED (Emily 12-11, the
+// dust clips: "buttons like in the html"). Never saved: a press goes at once to
+// this desk's copies of the clip (the shared rack), and through the show engine
+// to every other window that shows it — the wall, the NDI out. Without the
+// engine only the desk's own copies hear it, and the row says so.
+
+function sendKeyToEngine(message) {
+    return fetch(`${ENGINE_URL}/api/key`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Bar': 'pad' },
+        body: JSON.stringify(message)
+    }).then((response) => response.ok, () => false)
+}
+
+function ClipKeys({ visual }) {
+    const rack = useContext(SharedRackContext)
+    const ref = visual.source?.kind === 'html' ? visual.source.ref || '' : ''
+    const [keys, setKeys] = useState(() => visualKeysFor(ref))
+    const [held, setHeld] = useState({})
+    const [wallMissed, setWallMissed] = useState(false)
+    useEffect(() => {
+        setKeys(visualKeysFor(ref))
+        return subscribeVisualKeys((from, list) => { if (from === ref) setKeys(list) })
+    }, [ref])
+    const heldRef = useRef({})
+    useEffect(() => () => {
+        // a hold button let go by leaving the clip (or the desk) still has to come up
+        Object.entries(heldRef.current).forEach(([key, id]) => { if (id) { rack?.sendKey(ref, { key, down: false, id }); sendKeyToEngine({ key, down: false, id, ref }) } })
+        heldRef.current = {}
+    }, [ref, rack])
+    if (!ref || !keys.length) return null
+    const send = (key, down, id) => {
+        const message = { key, down, id }
+        rack?.sendKey(ref, message)
+        sendKeyToEngine({ ...message, ref }).then((ok) => setWallMissed(!ok))
+    }
+    const press = (entry) => {
+        if (!entry.hold) { send(entry.key, true, newKeyPressId()); return }
+        if (heldRef.current[entry.key]) return
+        const id = newKeyPressId()
+        heldRef.current = { ...heldRef.current, [entry.key]: id }
+        setHeld(heldRef.current)
+        send(entry.key, true, id)
+    }
+    const release = (entry) => {
+        const id = heldRef.current[entry.key]
+        if (!entry.hold || !id) return
+        heldRef.current = { ...heldRef.current, [entry.key]: null }
+        setHeld(heldRef.current)
+        send(entry.key, false, id)
+    }
+    return (
+        <section className="map-fx-keys" aria-label={`${clipName(visual)} buttons`}>
+            {keys.map((entry) => (
+                <button key={entry.key} type="button"
+                    className={`map-fx-key${entry.hold ? ' is-hold' : ''}${held[entry.key] ? ' is-down' : ''}`}
+                    title={entry.hold ? `${entry.label}: rises while you hold it, lets go on release` : entry.label}
+                    onPointerDown={(event) => { if (event.button !== 0) return; event.currentTarget.setPointerCapture?.(event.pointerId); press(entry) }}
+                    onPointerUp={() => release(entry)}
+                    onPointerCancel={() => release(entry)}
+                    onLostPointerCapture={() => release(entry)}
+                    onKeyDown={(event) => { if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) { event.preventDefault(); press(entry) } }}
+                    onKeyUp={(event) => { if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); release(entry) } }}
+                >{entry.label}</button>
+            ))}
+            {wallMissed ? <span className="map-fx-keys-note">Desk only: the show engine isn't answering, so the wall didn't get it</span> : null}
+        </section>
+    )
+}
+
 // --- the effect panel: Clip | Composition -----------------------------------
 //
 // One wide panel under the clips: what is open (tabs), its opacity and
@@ -997,6 +1081,7 @@ export function MapEffectsPanel({
                             <LfoStrip label="Opacity" lfo={visual.lfo?.opacity} onChange={setOpacityLfo} />
                         </div>
                     ) : null}
+                    {tab === 'clip' && visual ? <ClipKeys visual={visual} /> : null}
                     {tab === 'clip' && visual ? (
                         <ClipSettings visual={visual} onChange={(params) => onVisualChange(visual.id, { params })}
                             onLfo={(lfo) => onVisualChange(visual.id, { lfo })} />

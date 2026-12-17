@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
     chainIsAnimated, cssLook, effectCatalogue, effectChain, effectDef, effectParams,
-    glPasses, glslFor, hasCssForm, newEffect, visualTakesShaders
+    glPasses, glslFor, hasCssForm, newEffect, shapeAt, visualTakesShaders
 } from './visualEffects.js'
 
 describe('visual effects catalogue', () => {
@@ -71,5 +71,62 @@ describe('visual effects catalogue', () => {
         expect(cssLook([strobe], 10.1).flash).toBe('#ffffff')
         expect(cssLook([strobe], 10.3).flash).toBe(null)
         expect(effectDef('blur').passes).toBe(2)
+    })
+})
+
+describe('Shape (the studio screen)', () => {
+    const shape = (params) => effectParams({ type: 'shapeMask', params })
+
+    it('starts as a still circle measured in a 2.4 : 1 screen, hard-edged', () => {
+        const [pass] = glPasses([newEffect('shapeMask')], 0, 0)
+        expect(pass.a).toEqual([0, 0.6, 1, 0])
+        expect(pass.b).toEqual([0, 0, 2.4, 0])
+        expect(chainIsAnimated([newEffect('shapeMask')])).toBe(false)
+        expect(chainIsAnimated([{ type: 'shapeMask', params: { move: 'step' } }])).toBe(true)
+    })
+
+    it('Step with several lights them one at a time, left to right, a beat each', () => {
+        const p = shape({ shape: 'window', count: 5, move: 'step', every: '1' })
+        expect([0, 1, 2, 3, 4, 5, 6].map((beat) => shapeAt(p, beat + 0.5).lit)).toEqual([0, 1, 2, 3, 4, 0, 1])
+        expect(shapeAt(shape({ shape: 'window', count: 5, move: 'step', every: '4' }), 7.9).lit).toBe(1)
+    })
+
+    it('Jump with several never lights the same one twice running, and the desk and wall agree', () => {
+        const p = shape({ shape: 'circle', count: 4, move: 'jump' })
+        let last = -1
+        for (let beat = 0; beat < 300; beat += 1) {
+            const { lit } = shapeAt(p, beat + 0.25)
+            expect(lit).toBeGreaterThanOrEqual(0)
+            expect(lit).toBeLessThan(4)
+            expect(lit).not.toBe(last)
+            expect(shapeAt(p, beat + 0.75).lit).toBe(lit)
+            last = lit
+        }
+    })
+
+    it('one shape steps through the places it fits side by side and stays on the screen', () => {
+        // a 0.6-high circle fits 4 times across a 2.4-wide screen
+        const p = shape({ shape: 'circle', size: 0.6, move: 'step' })
+        const xs = [0, 1, 2, 3, 4].map((beat) => shapeAt(p, beat).x)
+        expect(xs.map((x) => Math.round(x * 100) / 100)).toEqual([-0.9, -0.3, 0.3, 0.9, -0.9])
+        xs.forEach((x) => expect(Math.abs(x) + 0.3).toBeLessThanOrEqual(1.2 + 1e-9))
+    })
+
+    it('Walk glides and wraps round the screen; a band walks down', () => {
+        const row = shapeAt(shape({ shape: 'column', count: 4, move: 'walk' }), 2.5)
+        expect(row).toMatchObject({ lit: -1, wrap: true })
+        expect(row.x).toBeCloseTo(0.3, 6) // half a slot (2.4 / 4 / 2) on
+        const band = shapeAt(shape({ shape: 'band', size: 0.5, move: 'walk' }), 0)
+        expect(band.wrap).toBe(true)
+        expect(band.x).toBe(0)
+        expect(band.y).toBeGreaterThan(0) // starts at the top
+        expect(shapeAt(shape({ shape: 'band', size: 0.5, move: 'walk' }), 1).y).toBeLessThan(band.y)
+    })
+
+    it('packs outside, wrap, outline and softness so the shader can take them apart', () => {
+        const [pass] = glPasses([{ type: 'shapeMask', params: { shape: 'half', keep: 'outside', move: 'walk', line: 0.05, soft: 0.1 } }], 0, 0)
+        expect(pass.a[0]).toBe(8 + 16 + 32)
+        expect(Math.floor(pass.b[3])).toBe(50)
+        expect(pass.b[3] % 1).toBeCloseTo(0.4, 6)
     })
 })

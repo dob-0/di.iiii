@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { tessellate } from './sliceGeometry.js'
 import { rackKeyFor } from './mediaRack.js'
 import { MESH_STEPS, getMeshRenderer } from './meshRenderer.js'
@@ -22,6 +22,10 @@ export const MESH_KINDS = new Set(['video', 'image', 'camera', 'test', 'colour']
 export const RackContext = createContext(null)
 export const useRack = () => useContext(RackContext)
 
+// The stage's one-canvas painter (stageBatch.js). Without one, a slice draws
+// its own canvas, as it always did.
+export const StageBatchContext = createContext(null)
+
 /**
  * corners      the slice's corners in STAGE pixels
  * warp         surface.warp (absent = flat)
@@ -35,15 +39,20 @@ export const useRack = () => useContext(RackContext)
  * fxKey        names this chain's textures in the renderer: one per stage,
  *              source and visual, shared by every slice that shows it
  * fxScale      how big the effect pass draws, as a fraction of the frame
+ * order        the surface's place in the mapping (later = in front), for
+ *              the stage's one-canvas painter
+ * phase        the crossfade layer's phase ('shown' when there is none)
  */
 const NO_EFFECTS = []
 
 export default function MapMeshLayer({
     corners, warp, source, frame, input = [0, 0, 1, 1], rotation = 0, flip = 'none',
     blackBg = true, softEdge = null, stageWidth, stageHeight, onReady = null,
-    effects = NO_EFFECTS, opacity = 1, fxKey = '', fxScale = 1, params = null, motion = null
+    effects = NO_EFFECTS, opacity = 1, fxKey = '', fxScale = 1, params = null, motion = null,
+    order = 0, phase = 'shown'
 }) {
     const rack = useRack()
+    const batch = useContext(StageBatchContext)
     const canvasRef = useRef(null)
     const key = rackKeyFor(source, frame)
     const readyRef = useRef(onReady)
@@ -87,19 +96,23 @@ export default function MapMeshLayer({
         return right > left && bottom > top ? { left, top, width: right - left, height: bottom - top } : null
     }, [mesh, stageWidth, stageHeight])
 
-    // Vertex data in the box's clip space, rebuilt only when the shape moves.
+    // Vertex data in the box's clip space (this slice's own canvas) and in the
+    // stage's (the one-canvas painter), rebuilt only when the shape moves.
     const geometry = useMemo(() => {
         if (!mesh || !box) return null
         const positions = new Float32Array(mesh.lattice.length * 2)
+        const stagePositions = new Float32Array(mesh.lattice.length * 2)
         const locals = new Float32Array(mesh.lattice.length * 2)
         mesh.lattice.forEach(({ u, v, point }, index) => {
             positions[index * 2] = (((point[0] - box.left) / box.width) * 2) - 1
             positions[(index * 2) + 1] = 1 - (((point[1] - box.top) / box.height) * 2)
+            stagePositions[index * 2] = ((point[0] / stageWidth) * 2) - 1
+            stagePositions[(index * 2) + 1] = 1 - ((point[1] / stageHeight) * 2)
             locals[index * 2] = u
             locals[(index * 2) + 1] = v
         })
-        return { positions, locals }
-    }, [mesh, box])
+        return { positions, stagePositions, locals }
+    }, [mesh, box, stageWidth, stageHeight])
 
     // Everything the renderer needs, read fresh on each of its frames; any
     // render of this slice marks it for one redraw.
@@ -107,73 +120,89 @@ export default function MapMeshLayer({
     const dirtyRef = useRef(true)
     const signature = useMemo(() => chainSignature(effects), [effects])
     const animated = useMemo(() => chainIsAnimated(effects), [effects])
-    useEffect(() => {
+    // Before paint, and before the layer below joins: its first frame reads it.
+    useLayoutEffect(() => {
         specRef.current = {
             key, source, frame, input, rotation, flip, blackBg, softEdge, box, geometry,
-            effects, opacity, signature, animated, fxKey: fxKey || key, fxScale, motion
+            effects, opacity, signature, animated, fxKey: fxKey || key, fxScale, motion, order, phase
         }
         dirtyRef.current = true
     })
 
-    useEffect(() => {
+    // A layout effect: joining a stage that already paints as one picture
+    // hides this canvas before it is ever shown (it would flash empty).
+    useLayoutEffect(() => {
         const renderer = getMeshRenderer()
         const canvas = canvasRef.current
         if (!renderer || !canvas) return undefined
         const context = canvas.getContext('2d')
         let lastVersion = -1
         let lastTick = -1
-        const layer = {
-            invalidate: () => { dirtyRef.current = true },
-            frame: () => {
-                const spec = specRef.current
-                if (!spec?.box || !spec.geometry) return
-                const colour = spec.source?.kind === 'colour' ? (spec.source.ref || '#ffffff') : null
-                const entry = colour ? null : rack?.entry(spec.key)
-                const live = entry && (entry.kind === 'video' || entry.kind === 'camera')
-                const moved = entry && (live ? renderer.tick !== lastTick : entry.version !== lastVersion)
-                // The clip's LFOs: its settings go to its page, its opacity into the pass.
-                const motion = spec.motion
-                const beat = motion ? deskBeat() : 0
-                if (motion?.movesParams && entry && renderer.tick !== lastTick) rack.setParams(spec.key, motion.paramsAt(beat))
-                const opacity = motion?.movesOpacity ? motion.opacityAt(beat) : spec.opacity
-                const animated = spec.animated || Boolean(motion?.movesOpacity)
-                // A strobe, a spin or a wave moves every frame on a still picture.
-                if (!dirtyRef.current && !moved && !(animated && renderer.tick !== lastTick)) return
-                const dpr = Math.min(2, window.devicePixelRatio || 1)
-                const width = Math.max(1, Math.round(spec.box.width * dpr))
-                const height = Math.max(1, Math.round(spec.box.height * dpr))
-                if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height }
-                const fit = coverFit(spec, entry)
-                const effected = spec.effects.length > 0 || opacity < 1 || Boolean(motion?.movesOpacity)
-                const fx = effected ? {
-                    key: spec.fxKey,
-                    sourceKey: spec.key,
-                    passes: glPasses(spec.effects, effectClock()),
-                    signature: `${spec.signature}#${opacity}`,
-                    animated,
-                    frame: spec.frame,
-                    scale: spec.fxScale,
-                    fit: {
-                        origin: [-fit.offX / fit.shownW, -fit.offY / fit.shownH],
-                        scale: [spec.frame.width / fit.shownW, spec.frame.height / fit.shownH]
-                    },
-                    opacity
-                } : null
-                const drawn = renderer.draw({
-                    target: context, width, height,
-                    positions: spec.geometry.positions, locals: spec.geometry.locals,
-                    entry, colour, mapping: textureMapping(spec, effected ? null : fit), blackBg: spec.blackBg, softEdge: spec.softEdge,
-                    fx
-                })
-                if (drawn) {
+        // This slice's draw item if it changed since it last drew (or, with
+        // force, in any case); null when there is nothing to draw.
+        const prepare = (force) => {
+            const spec = specRef.current
+            if (!spec?.box || !spec.geometry) return null
+            const colour = spec.source?.kind === 'colour' ? (spec.source.ref || '#ffffff') : null
+            const entry = colour ? null : rack?.entry(spec.key)
+            const live = entry && (entry.kind === 'video' || entry.kind === 'camera')
+            const moved = entry && (live ? renderer.tick !== lastTick : entry.version !== lastVersion)
+            // The clip's LFOs: its settings go to its page, its opacity into the pass.
+            const motion = spec.motion
+            const beat = motion ? deskBeat() : 0
+            if (motion?.movesParams && entry && renderer.tick !== lastTick) rack.setParams(spec.key, motion.paramsAt(beat))
+            const opacity = motion?.movesOpacity ? motion.opacityAt(beat) : spec.opacity
+            const animated = spec.animated || Boolean(motion?.movesOpacity)
+            // A strobe, a spin or a wave moves every frame on a still picture.
+            if (!force && !dirtyRef.current && !moved && !(animated && renderer.tick !== lastTick)) return null
+            const fit = coverFit(spec, entry)
+            const effected = spec.effects.length > 0 || opacity < 1 || Boolean(motion?.movesOpacity)
+            const fx = effected ? {
+                key: spec.fxKey,
+                sourceKey: spec.key,
+                passes: glPasses(spec.effects, effectClock()),
+                signature: `${spec.signature}#${opacity}`,
+                animated,
+                frame: spec.frame,
+                scale: spec.fxScale,
+                fit: {
+                    origin: [-fit.offX / fit.shownW, -fit.offY / fit.shownH],
+                    scale: [spec.frame.width / fit.shownW, spec.frame.height / fit.shownH]
+                },
+                opacity
+            } : null
+            return {
+                spec,
+                positions: spec.geometry.stagePositions, locals: spec.geometry.locals,
+                entry, colour, mapping: textureMapping(spec, effected ? null : fit), blackBg: spec.blackBg, softEdge: spec.softEdge,
+                fx,
+                done: () => {
                     dirtyRef.current = false
                     lastTick = renderer.tick
                     lastVersion = entry?.version ?? -1
                 }
             }
         }
-        return renderer.add(layer)
-    }, [rack])
+        const layer = {
+            canvas,
+            order: () => specRef.current?.order ?? 0,
+            phase: () => specRef.current?.phase || 'shown',
+            prepare,
+            invalidate: () => { dirtyRef.current = true },
+            // On its own canvas: the slice's box, at the screen's pixel ratio.
+            frame: () => {
+                const item = prepare(false)
+                if (!item) return
+                const dpr = Math.min(2, window.devicePixelRatio || 1)
+                const width = Math.max(1, Math.round(item.spec.box.width * dpr))
+                const height = Math.max(1, Math.round(item.spec.box.height * dpr))
+                if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height }
+                const drawn = renderer.draw({ ...item, positions: item.spec.geometry.positions, target: context, width, height })
+                if (drawn) item.done()
+            }
+        }
+        return batch ? batch.add(layer) : renderer.add(layer)
+    }, [rack, batch])
 
     if (!box) return null
     return (
