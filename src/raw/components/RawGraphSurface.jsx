@@ -297,11 +297,14 @@ export default function RawGraphSurface({
     onSelectObject = null,
     // LEVEL BRICKS (src/raw/utils/brickCards.js): drawn, not stored space,
     // project, or loop bricks rendered on the exact same canvas and card
-    // skeleton as nodes, with real dragging, ports, and multi-loop wiring.
+    // skeleton as nodes, with real dragging, native port rows, fractal insides,
+    // and multi-loop wiring.
     brickCards = [],
     brickWires = [],
     selectedBrickId = null,
+    selectedBrickWireId = null,
     onSelectBrick = null,
+    onSelectBrickWire = null,
     onEnterBrick = null,
     onMoveBrick = null,
     onConnectBrick = null,
@@ -1718,6 +1721,12 @@ export default function RawGraphSurface({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [pendingBrickWire?.fromBrickId, onConnectBrick])
 
+    const brickPortY = (card) => {
+        const titleLines = (card?.label || '').length > 26 ? 2 : 1
+        const headerH = titleLines > 1 ? 46 : 34
+        return headerH + 12
+    }
+
     const computedBrickWires = useMemo(() => {
         if (!brickWires.length || !brickById.size) return []
         const out = []
@@ -1726,15 +1735,14 @@ export default function RawGraphSurface({
             const toCard = brickById.get(wire.toId)
             if (!fromCard || !toCard) continue
             const fromW = fromCard.width || CARD_WIDTH
-            const fromH = fromCard.height || 152
-            const toH = toCard.height || 152
-            const from = { x: fromCard.graphX + fromW, y: fromCard.graphY + fromH / 2 }
-            const to = { x: toCard.graphX, y: toCard.graphY + toH / 2 }
+            const from = { x: fromCard.graphX + fromW, y: fromCard.graphY + brickPortY(fromCard) }
+            const to = { x: toCard.graphX, y: toCard.graphY + brickPortY(toCard) }
             out.push({
                 id: wire.id,
                 from,
                 to,
                 label: wire.label || '',
+                live: Boolean(wire.live),
                 color: fromCard.familyColor || '#5ce1e6'
             })
         }
@@ -1747,7 +1755,7 @@ export default function RawGraphSurface({
         if (!card) return null
         return {
             x: card.graphX + (card.width || CARD_WIDTH),
-            y: card.graphY + (card.height || 152) / 2
+            y: card.graphY + brickPortY(card)
         }
     }, [pendingBrickWire, brickById])
 
@@ -2154,10 +2162,12 @@ export default function RawGraphSurface({
                             )
                         })}
                         {computedBrickWires.map((wire) => {
+                            const isSelectedWire = selectedBrickWireId === wire.id
                             const isHovered = hoveredBrickWireId === wire.id
                             const path = buildWirePath(wire.from, wire.to)
                             const midX = (wire.from.x + wire.to.x) / 2
                             const midY = (wire.from.y + wire.to.y) / 2
+                            const strokeColor = isSelectedWire ? '#5ce1e6' : (isHovered ? '#e6f6ff' : wire.color)
                             return (
                                 <g key={wire.id}>
                                     <path
@@ -2166,50 +2176,54 @@ export default function RawGraphSurface({
                                         stroke="transparent"
                                         strokeWidth={24}
                                         fill="none"
-                                        style={{ pointerEvents: 'stroke', cursor: onDeleteBrickWire ? 'pointer' : 'default' }}
+                                        style={{ pointerEvents: 'stroke', cursor: 'pointer' }}
                                         onPointerEnter={() => setHoveredBrickWireId(wire.id)}
                                         onPointerLeave={() => setHoveredBrickWireId(null)}
                                         onClick={(e) => {
                                             e.stopPropagation()
-                                            onDeleteBrickWire?.(wire.id)
+                                            if (onSelectBrickWire) onSelectBrickWire(wire.id)
+                                            else onDeleteBrickWire?.(wire.id)
                                         }}
                                     >
-                                        <title>{onDeleteBrickWire ? `${wire.label ? `${wire.label} — ` : ''}Click to disconnect wire` : wire.label}</title>
+                                        <title>{`${wire.label ? `${wire.label} — ` : ''}Click to select wire`}</title>
                                     </path>
                                     <path
                                         d={path}
-                                        stroke={isHovered ? '#ff6b6b' : wire.color}
-                                        strokeWidth={isHovered ? 3.5 : 2}
+                                        stroke={strokeColor}
+                                        strokeWidth={isSelectedWire || isHovered ? 2.5 : 1.75}
                                         fill="none"
-                                        opacity={isHovered ? 0.98 : 0.72}
+                                        opacity={isSelectedWire || isHovered ? 0.96 : 0.68}
                                         style={{ pointerEvents: 'none' }}
                                     />
-                                    <circle
-                                        cx={wire.to.x - 2}
-                                        cy={wire.to.y}
-                                        r={3.5}
-                                        fill={isHovered ? '#ff6b6b' : wire.color}
-                                        style={{ pointerEvents: 'none' }}
-                                    />
+                                    {wire.live ? (
+                                        <path
+                                            d={path}
+                                            className="raw-brick-wire-live"
+                                            stroke={strokeColor}
+                                            strokeWidth={2.2}
+                                            fill="none"
+                                            style={{ pointerEvents: 'none' }}
+                                        />
+                                    ) : null}
                                     {wire.label && tier === 'full' ? (
                                         <g transform={`translate(${midX}, ${midY})`} style={{ pointerEvents: 'none' }}>
                                             <rect
-                                                x={-(wire.label.length * 3.4 + 8)}
+                                                x={-(wire.label.length * 3.3 + 7)}
                                                 y={-9}
-                                                width={wire.label.length * 6.8 + 16}
+                                                width={wire.label.length * 6.6 + 14}
                                                 height={18}
-                                                rx={2}
-                                                fill="#0b0d10"
-                                                fillOpacity={0.92}
-                                                stroke={isHovered ? '#ff6b6b' : wire.color}
-                                                strokeOpacity={0.45}
+                                                rx={0}
+                                                fill="#080a0d"
+                                                fillOpacity={0.94}
+                                                stroke={strokeColor}
+                                                strokeOpacity={isSelectedWire ? 0.85 : 0.35}
                                                 strokeWidth={1}
                                             />
                                             <text
                                                 x={0}
                                                 y={3.5}
                                                 textAnchor="middle"
-                                                fill={isHovered ? '#ff8b8b' : '#b8c4ce'}
+                                                fill={isSelectedWire ? '#5ce1e6' : '#a9b6c2'}
                                                 fontSize={10}
                                                 fontFamily="var(--di-mono, monospace)"
                                             >{wire.label}</text>
@@ -2764,14 +2778,33 @@ export default function RawGraphSurface({
                                     }
                                 }}
                             >
+                                <header className="raw-graph-node-header raw-brick-header">
+                                    {card.isLive && showBrickBody ? (
+                                        <span className="raw-brick-live-dot" title="Active" aria-hidden="true">●</span>
+                                    ) : null}
+                                    <span className="raw-graph-node-icon" />
+                                    <span
+                                        className={`raw-graph-node-label raw-brick-label${!showBrickBody && t.far ? ' is-far' : ''}${t.fill ? ' is-fill' : ''}`}
+                                        style={showBrickBody ? undefined : t.fill
+                                            ? { fontSize: `${t.fontSize}px`, lineHeight: FILL_TITLE_LINE, WebkitLineClamp: t.lines }
+                                            : { fontSize: `${t.fontSize}px`, ...(t.far ? { lineHeight: FAR_TITLE_LINE } : {}), ...(swatch ? { visibility: 'hidden' } : {}) }}
+                                    >{card.label}</span>
+                                    {showBrickBody ? (
+                                        <span className="raw-graph-node-category" style={{ color: card.familyColor }}>
+                                            {card.isDoor ? '3D door' : card.category}
+                                        </span>
+                                    ) : null}
+                                </header>
                                 {showBrickPorts && onConnectBrick ? (
-                                    <>
+                                    <div className="raw-brick-port-row">
                                         <span
                                             className="raw-brick-port raw-brick-port--in"
                                             data-brick-port="in"
                                             title="Input port — drop a wire here"
                                             aria-hidden="true"
                                         />
+                                        <span className="raw-brick-port-label">{card.inPortLabel || 'in'}</span>
+                                        <span className="raw-brick-port-label raw-brick-port-label--out">{card.outPortLabel || 'out'}</span>
                                         <span
                                             className="raw-brick-port raw-brick-port--out"
                                             data-brick-port="out"
@@ -2790,38 +2823,56 @@ export default function RawGraphSurface({
                                                 })
                                             }}
                                         />
-                                    </>
+                                    </div>
                                 ) : null}
-                                <header className="raw-graph-node-header raw-brick-header">
-                                    <span className="raw-graph-node-icon" />
-                                    <span
-                                        className={`raw-graph-node-label raw-brick-label${!showBrickBody && t.far ? ' is-far' : ''}${t.fill ? ' is-fill' : ''}`}
-                                        style={showBrickBody ? undefined : t.fill
-                                            ? { fontSize: `${t.fontSize}px`, lineHeight: FILL_TITLE_LINE, WebkitLineClamp: t.lines }
-                                            : { fontSize: `${t.fontSize}px`, ...(t.far ? { lineHeight: FAR_TITLE_LINE } : {}), ...(swatch ? { visibility: 'hidden' } : {}) }}
-                                    >{card.label}</span>
-                                    {showBrickBody ? (
-                                        <span className="raw-brick-header-right">
-                                            {card.status ? (
-                                                <span className={`raw-brick-status is-${card.status.tone || 'ok'}`}>
-                                                    {card.status.text}
-                                                </span>
-                                            ) : null}
-                                            <span className="raw-graph-node-category" style={{ color: card.familyColor }}>
-                                                {card.isDoor ? '3D door' : card.category}
-                                            </span>
-                                        </span>
-                                    ) : null}
-                                </header>
                                 {showBrickBody ? (
                                     <div className="raw-brick-body">
-                                        {card.insides?.length ? (
-                                            <div className="raw-brick-insides" aria-label={`Inside ${card.label}`}>
-                                                {card.insides.map((chip, idx) => (
-                                                    <span key={`${card.id}-in-${idx}`} className="raw-brick-inner-chip">
-                                                        <span className="raw-brick-inner-dot" />
-                                                        {chip}
-                                                    </span>
+                                        {card.swatches?.length ? (
+                                            <div className="raw-brick-swatches" aria-label={`Palette inside ${card.label}`}>
+                                                {card.swatches.map((sw, idx) => (
+                                                    <div key={`${card.id}-sw-${idx}`} className="raw-brick-swatch-col">
+                                                        <span className="raw-brick-swatch-bar" style={{ background: sw.color }} />
+                                                        <span className="raw-brick-swatch-label">{sw.label}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        ) : null}
+                                        {card.miniGraph?.nodes?.length ? (
+                                            <div className="raw-brick-minimap" aria-label={`Inner graph of ${card.label}`}>
+                                                <svg viewBox="0 0 244 54" width="100%" height="46" preserveAspectRatio="xMidYMid meet">
+                                                    {(card.miniGraph.edges || []).map(([x1, y1, x2, y2], idx) => (
+                                                        <path
+                                                            key={idx}
+                                                            d={`M ${x1} ${y1} C ${x1 + 10} ${y1}, ${x2 - 10} ${y2}, ${x2} ${y2}`}
+                                                            stroke={card.familyColor || '#5ce1e6'}
+                                                            strokeOpacity={0.5}
+                                                            strokeWidth={1.2}
+                                                            fill="none"
+                                                        />
+                                                    ))}
+                                                    {card.miniGraph.nodes.map((n, idx) => (
+                                                        <rect
+                                                            key={idx}
+                                                            x={n.x}
+                                                            y={n.y}
+                                                            width={n.w}
+                                                            height={n.h}
+                                                            fill="#0a0d11"
+                                                            stroke={n.c || card.familyColor || '#5ce1e6'}
+                                                            strokeOpacity={0.78}
+                                                            strokeWidth={1.1}
+                                                        />
+                                                    ))}
+                                                </svg>
+                                            </div>
+                                        ) : null}
+                                        {card.sections?.length ? (
+                                            <div className="raw-brick-sections">
+                                                {card.sections.map((sec, idx) => (
+                                                    <div key={`${card.id}-sec-${idx}`} className="raw-brick-section">
+                                                        <div className="raw-brick-section-head">{sec.heading}</div>
+                                                        <div className="raw-brick-section-text">{sec.text}</div>
+                                                    </div>
                                                 ))}
                                             </div>
                                         ) : null}

@@ -1,6 +1,6 @@
 import '../styles/raw.css'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { navigateInApp } from '../../components/SurfaceBar.jsx'
+import SurfaceBar, { navigateInApp } from '../../components/SurfaceBar.jsx'
 import RawGraphSurface from './RawGraphSurface.jsx'
 import useAuthSession from '../../hooks/useAuthSession.js'
 import useLocalInstall from '../../hooks/useLocalInstall.js'
@@ -22,7 +22,8 @@ import {
     buildSpaceBrickCards,
     DESK_BRICK_COLOR,
     inferDefaultBrickWires,
-    LOOP_BRICK_COLOR
+    LOOP_BRICK_COLOR,
+    pickLatestProjectId
 } from '../utils/brickCards.js'
 import {
     clearBrickPositions,
@@ -62,6 +63,7 @@ export default function SpaceBrickSurface({
     ))
     const [layerCountsById, setLayerCountsById] = useState(() => new Map())
     const [selectedBrickId, setSelectedBrickId] = useState(null)
+    const [selectedWireId, setSelectedWireId] = useState(null)
     const [workspace, setWorkspace] = useState(() => readBrickWorkspace(scopeKey))
     const [createOpen, setCreateOpen] = useState(false)
     const [newBrickTitle, setNewBrickTitle] = useState('')
@@ -71,6 +73,7 @@ export default function SpaceBrickSurface({
     useEffect(() => {
         setWorkspace(readBrickWorkspace(scopeKey))
         setSelectedBrickId(null)
+        setSelectedWireId(null)
         setCreateOpen(false)
     }, [scopeKey])
 
@@ -78,8 +81,6 @@ export default function SpaceBrickSurface({
         if (spaceProp) setSpaceMeta(spaceProp)
     }, [spaceProp])
 
-    // Always load spaces list (at root it IS the brick list; inside a space it
-    // powers multi-loop portal bricks so any brick can link across spaces).
     useEffect(() => {
         let alive = true
         if (Array.isArray(initialSpaces)) {
@@ -100,7 +101,6 @@ export default function SpaceBrickSurface({
         return () => { alive = false }
     }, [initialSpaces, isRoot])
 
-    // Load projects inside a space when at space level.
     useEffect(() => {
         if (isRoot) return undefined
         let alive = true
@@ -176,7 +176,7 @@ export default function SpaceBrickSurface({
 
     useDocumentTitle(
         isRoot
-            ? 'di.iiii — Root Bricks'
+            ? 'Spaces — di.iiii'
             : (contentsReady
                 ? spaceTabTitle({ spaceId: spaceMeta?.id || spaceId, label: spaceMeta?.label, address })
                 : null)
@@ -188,6 +188,16 @@ export default function SpaceBrickSurface({
             return layers ? { ...project, layers } : project
         })
     ), [contentsState.projects, layerCountsById])
+
+    const latestProjectId = useMemo(
+        () => (contentsReady ? pickLatestProjectId(enrichedProjects) : null),
+        [contentsReady, enrichedProjects]
+    )
+
+    const knownProjects = useMemo(
+        () => (contentsReady ? enrichedProjects.map((p) => p.id) : null),
+        [contentsReady, enrichedProjects]
+    )
 
     const baseBrickCards = useMemo(() => {
         if (isRoot) {
@@ -225,6 +235,10 @@ export default function SpaceBrickSurface({
         brickCards.find((c) => c.projectId === selectedBrickId || c.id === selectedBrickId) || null
     ), [brickCards, selectedBrickId])
 
+    const selectedWire = useMemo(() => (
+        brickWires.find((w) => w.id === selectedWireId) || null
+    ), [brickWires, selectedWireId])
+
     const persistWorkspace = useCallback((updater) => {
         setWorkspace((prev) => {
             const next = typeof updater === 'function' ? updater(prev) : updater
@@ -249,7 +263,7 @@ export default function SpaceBrickSurface({
             return {
                 ...prev,
                 hasCustomWires: true,
-                wires: [...baseWires, { id: wireId, fromId, toId, label: 'loop' }]
+                wires: [...baseWires, { id: wireId, fromId, toId, label: 'loop', live: true }]
             }
         })
     }, [persistWorkspace, brickCards])
@@ -263,7 +277,35 @@ export default function SpaceBrickSurface({
                 wires: baseWires.filter((w) => w.id !== wireId)
             }
         })
+        setSelectedWireId(null)
     }, [persistWorkspace, brickCards])
+
+    const handleRemoveLoopBrick = useCallback((cardId) => {
+        persistWorkspace((prev) => ({
+            ...prev,
+            loops: (prev.loops || []).filter((l) => (l.id.startsWith('loop:') ? l.id : `loop:${l.id}`) !== cardId),
+            wires: (prev.wires || []).filter((w) => w.fromId !== cardId && w.toId !== cardId)
+        }))
+        setSelectedBrickId(null)
+    }, [persistWorkspace])
+
+    // Delete / Backspace removes a selected wire or loop brick cleanly.
+    useEffect(() => {
+        const onKeyDown = (event) => {
+            if (event.key !== 'Delete' && event.key !== 'Backspace') return
+            const tag = event.target?.tagName
+            if (tag === 'INPUT' || tag === 'TEXTAREA') return
+            if (selectedWireId) {
+                event.preventDefault()
+                handleDeleteBrickWire(selectedWireId)
+            } else if (selectedBrick?.isLoop) {
+                event.preventDefault()
+                handleRemoveLoopBrick(selectedBrick.id)
+            }
+        }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+    }, [selectedWireId, selectedBrick, handleDeleteBrickWire, handleRemoveLoopBrick])
 
     const handleCreateBrick = async (event) => {
         event.preventDefault()
@@ -308,15 +350,6 @@ export default function SpaceBrickSurface({
         setCreateOpen(false)
     }
 
-    const handleRemoveLoopBrick = (cardId) => {
-        persistWorkspace((prev) => ({
-            ...prev,
-            loops: (prev.loops || []).filter((l) => (l.id.startsWith('loop:') ? l.id : `loop:${l.id}`) !== cardId),
-            wires: (prev.wires || []).filter((w) => w.fromId !== cardId && w.toId !== cardId)
-        }))
-        setSelectedBrickId(null)
-    }
-
     const handleResetLayout = () => {
         const next = clearBrickPositions(scopeKey)
         setWorkspace(next)
@@ -329,8 +362,7 @@ export default function SpaceBrickSurface({
                 key: 'root',
                 label: 'di.iiii · Root',
                 category: 'root loop',
-                summary: 'Back to all spaces',
-                insides: [`${allSpaces.length || 1} spaces`, 'multi-loop'],
+                summary: 'All spaces at root',
                 targetHref: buildSpacesPath(),
                 familyColor: LOOP_BRICK_COLOR
             })
@@ -340,7 +372,6 @@ export default function SpaceBrickSurface({
             label: 'Light Desk · Live',
             category: 'desk loop',
             summary: 'Lighting desk lens',
-            insides: ['Art-Net', 'APC40', 'cues'],
             targetHref: '/light/',
             familyColor: DESK_BRICK_COLOR
         })
@@ -350,10 +381,9 @@ export default function SpaceBrickSurface({
             const spName = spaceWordFor(sp.label, spAddr)
             out.push({
                 key: `space-${sp.id}`,
-                label: `${spName} (Space Loop)`,
+                label: `${spName} (Loop)`,
                 category: 'space loop',
                 summary: `${Number(sp.projectCount) || 0} bricks inside`,
-                insides: ['cross-space', sp.isPublic ? 'public' : 'private'],
                 targetHref: buildAppSpacePath(spAddr),
                 familyColor: LOOP_BRICK_COLOR
             })
@@ -371,83 +401,68 @@ export default function SpaceBrickSurface({
             ? 'Loading di.iiii bricks…'
             : rootStatus.status === 'error'
                 ? rootStatus.error
-                : 'No space bricks yet. Click + Brick to create your first brick.')
+                : 'No space bricks yet. Double-click canvas or click + Brick.')
         : (contentsState.status === 'loading'
             ? `Loading ${label}…`
             : contentsState.status === 'error'
                 ? contentsState.error
-                : `No bricks inside ${label} yet. Click + Brick to create one or add a loop.`)
+                : `No bricks inside ${label} yet. Double-click canvas or click + Brick.`)
 
     return (
         <main
-            className="raw-space-brick-shell"
+            className="raw-editor-shell raw-space-brick-shell"
             data-testid={isRoot ? 'root-brick-surface' : 'space-brick-surface'}
             data-space-id={spaceId || 'root'}
         >
-            {!isEmbed ? (
-                <header className="raw-brick-topbar" data-testid="brick-topbar">
-                    <nav className="raw-brick-crumb" aria-label="Brick depth">
-                        {isRoot ? (
-                            <span className="raw-brick-crumb-brand">di.iiii</span>
-                        ) : (
-                            <>
-                                <a
-                                    className="raw-brick-crumb-link raw-brick-crumb-brand"
-                                    href={buildSpacesPath()}
-                                    onClick={(event) => navigateInApp(event, buildSpacesPath())}
-                                >di.iiii</a>
-                                <span className="raw-brick-crumb-sep" aria-hidden="true">›</span>
-                                <span className="raw-brick-crumb-here">{label}</span>
-                            </>
-                        )}
-                        <span className="raw-brick-crumb-hint">
-                            drag to arrange · drag right dot to wire · double-click to dive in
-                        </span>
-                    </nav>
-                    <div className="raw-space-bar-actions">
-                        {canEdit ? (
-                            <button
-                                type="button"
-                                className="raw-space-bar-action is-accent"
-                                onClick={() => setCreateOpen((open) => !open)}
-                            >{createOpen ? 'Close' : '+ Brick'}</button>
-                        ) : null}
-                        {hasMovedPositions ? (
-                            <button
-                                type="button"
-                                className="raw-space-bar-action"
-                                onClick={handleResetLayout}
-                            >Reset layout</button>
-                        ) : null}
-                        {has3DView ? (
-                            <a
-                                className="raw-space-bar-action"
-                                href={view3DHref}
-                                onClick={(event) => navigateInApp(event, view3DHref)}
-                            >3D View</a>
-                        ) : null}
-                        {!isRoot && canEdit ? (
-                            <a
-                                className="raw-space-bar-action"
-                                href={scratchHref}
-                                onClick={(event) => navigateInApp(event, scratchHref)}
-                            >Scratch</a>
-                        ) : null}
-                        {isRoot ? (
-                            <a
-                                className="raw-space-bar-action"
-                                href="/spaces?view=list"
-                                onClick={(event) => navigateInApp(event, '/spaces?view=list')}
-                            >List</a>
-                        ) : (
-                            <a
-                                className="raw-space-bar-action"
-                                href="/light/"
-                            >Light Desk</a>
-                        )}
-                    </div>
-                </header>
-            ) : null}
+            {/* Exact same 40px SurfaceBar + 28px .raw-cell hairline chrome as RawEditor */}
+            <SurfaceBar
+                float
+                here={isRoot ? 'spaces' : 'raw'}
+                space={isRoot ? null : spaceId}
+                spaceLabel={isRoot ? null : label}
+                spaceAddress={isRoot ? null : address}
+                isLocalInstall={localInstall.isLocal}
+                hidden={isEmbed}
+                knownProjects={knownProjects}
+                latestProject={latestProjectId}
+            >
+                <span className="raw-bar-tools" data-testid="brick-topbar-tools">
+                    {canEdit ? (
+                        <button
+                            type="button"
+                            className={`raw-cell${createOpen ? ' is-active' : ''}`}
+                            onClick={() => setCreateOpen((open) => !open)}
+                        >{createOpen ? 'Close' : '+ Brick'}</button>
+                    ) : null}
+                    <span className="raw-cell raw-cell--count" aria-live="polite">
+                        {brickCards.length} {brickCards.length === 1 ? 'brick' : 'bricks'}
+                    </span>
+                    {hasMovedPositions ? (
+                        <button type="button" className="raw-cell" onClick={handleResetLayout}>Reset</button>
+                    ) : null}
+                    {has3DView ? (
+                        <button
+                            type="button"
+                            className="raw-cell"
+                            onClick={(event) => navigateInApp(event, view3DHref)}
+                        >3D</button>
+                    ) : null}
+                    {!isRoot && canEdit ? (
+                        <button
+                            type="button"
+                            className="raw-cell"
+                            onClick={(event) => navigateInApp(event, scratchHref)}
+                        >Scratch</button>
+                    ) : null}
+                    {isRoot ? (
+                        <button
+                            type="button"
+                            className="raw-cell"
+                            onClick={(event) => navigateInApp(event, '/spaces?view=list')}
+                        >List</button>
+                    ) : null}
+                </span>
+            </SurfaceBar>
 
             {createOpen && !isEmbed ? (
                 <div className="raw-brick-create-panel" role="dialog" aria-label="Add brick or loop">
@@ -463,13 +478,13 @@ export default function SpaceBrickSurface({
                             onChange={(e) => setNewBrickTitle(e.target.value)}
                             autoFocus
                         />
-                        <button type="submit" className="raw-space-bar-action is-accent" disabled={creating || !newBrickTitle.trim()}>
+                        <button type="submit" className="raw-cell is-active" disabled={creating || !newBrickTitle.trim()}>
                             {creating ? '…' : 'Create'}
                         </button>
                     </form>
                     {createError ? <div className="raw-brick-create-note">{createError}</div> : null}
 
-                    <div className="raw-brick-create-heading">Or Add Multi-Loop Portal</div>
+                    <div className="raw-brick-create-heading">Multi-Loop Portal</div>
                     <div className="raw-brick-loop-list">
                         {loopCandidates.map((cand) => (
                             <button
@@ -479,27 +494,36 @@ export default function SpaceBrickSurface({
                                 onClick={() => handleAddLoopBrick(cand)}
                             >
                                 <span>{cand.label}</span>
-                                <span style={{ opacity: 0.6 }}>{cand.category}</span>
+                                <span style={{ opacity: 0.55 }}>{cand.category}</span>
                             </button>
                         ))}
-                    </div>
-                    <div className="raw-brick-create-note">
-                        Every brick keeps the same skeleton. Wire its right port to any other brick.
                     </div>
                 </div>
             ) : null}
 
             <RawGraphSurface
                 key={scopeKey}
-                topInset={isEmbed ? 0 : 44}
-                bottomInset={selectedBrick ? 62 : 40}
+                topInset={isEmbed ? 0 : 40}
+                bottomInset={selectedBrick || selectedWire ? 44 : 0}
                 nodes={[]}
                 edges={[]}
                 brickCards={brickCards}
                 brickWires={brickWires}
                 selectedBrickId={selectedBrickId}
-                onSelectBrick={setSelectedBrickId}
-                onClearSelection={() => setSelectedBrickId(null)}
+                selectedBrickWireId={selectedWireId}
+                onSelectBrick={(id) => {
+                    setSelectedWireId(null)
+                    setSelectedBrickId(id)
+                }}
+                onSelectBrickWire={(wireId) => {
+                    setSelectedBrickId(null)
+                    setSelectedWireId(wireId)
+                }}
+                onClearSelection={() => {
+                    setSelectedBrickId(null)
+                    setSelectedWireId(null)
+                }}
+                onDoubleClick={canEdit ? () => setCreateOpen(true) : null}
                 onMoveBrick={handleMoveBrick}
                 onConnectBrick={handleConnectBrick}
                 onDeleteBrickWire={handleDeleteBrickWire}
@@ -515,12 +539,13 @@ export default function SpaceBrickSurface({
                 emptyHint={emptyHint}
             />
 
+            {/* Native joined .raw-cell strip — exact visual match to the zoom strip */}
             {selectedBrick && !isEmbed ? (
                 <div className="raw-brick-dock" role="toolbar" aria-label={`Lenses for ${selectedBrick.label}`}>
-                    <span className="raw-brick-dock-title">{selectedBrick.label}</span>
+                    <span className="raw-brick-dock-label">{selectedBrick.label}</span>
                     <button
                         type="button"
-                        className="raw-brick-dock-btn is-primary"
+                        className="raw-brick-dock-cell is-primary"
                         onClick={() => {
                             if (selectedBrick.primaryHref?.startsWith('/light')) {
                                 window.location.assign(selectedBrick.primaryHref)
@@ -534,7 +559,7 @@ export default function SpaceBrickSurface({
                         .map((door) => (
                             <a
                                 key={door.key}
-                                className="raw-brick-dock-btn"
+                                className="raw-brick-dock-cell"
                                 href={door.href}
                                 onClick={(event) => {
                                     if (door.clientSide) navigateInApp(event, door.href)
@@ -544,10 +569,21 @@ export default function SpaceBrickSurface({
                     {selectedBrick.isLoop ? (
                         <button
                             type="button"
-                            className="raw-brick-dock-btn is-danger"
+                            className="raw-brick-dock-cell is-danger"
                             onClick={() => handleRemoveLoopBrick(selectedBrick.id)}
-                        >Remove loop</button>
+                        >Remove</button>
                     ) : null}
+                </div>
+            ) : null}
+
+            {selectedWire && !selectedBrick && !isEmbed ? (
+                <div className="raw-brick-dock" role="toolbar" aria-label="Selected wire">
+                    <span className="raw-brick-dock-label">wire · {selectedWire.label || 'loop'}</span>
+                    <button
+                        type="button"
+                        className="raw-brick-dock-cell is-danger"
+                        onClick={() => handleDeleteBrickWire(selectedWire.id)}
+                    >Disconnect</button>
                 </div>
             ) : null}
         </main>

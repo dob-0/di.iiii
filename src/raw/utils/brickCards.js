@@ -9,21 +9,20 @@ import { makeWireId } from './brickWorkspaceStore.js'
 
 // LEVEL BRICKS, DRAWN NOT STORED.
 //
-// The same recursive di.iiii brick skeleton at every level:
-//   Level 0 (di.iiii root /spaces) -> Space bricks
-//   Level 1 (/{space})             -> Project / Show / Desk bricks + Loop bricks
-//   Level 2+ (inside a project)    -> Nodes & nested container bricks
+// One recursive di.iiii brick skeleton at every scale:
+//   Level 0 (di.iiii root /spaces) -> Space bricks (with fractal mini-maps)
+//   Level 1 (/{space})             -> Project / Show / Desk / Loop bricks
+//   Level 2+ (inside a brick)      -> Inner nodes & nested subgraphs
 //
-// Every brick carries: Identity, Live Insides preview, Input/Output Ports for
-// multi-loop wiring, and Lens doors (shown in the focused Lens Dock when
-// selected rather than stamped 4x on every idle card).
+// Uses the exact same visual grammar as RawEditor cards:
+//   header -> named in/out port row (7px square pins) -> visual insides
+//   (colour swatch strip, fractal mini-graph, native section lines) -> footer.
 
-export const BRICK_CARD_WIDTH = 286
-export const BRICK_CARD_HEIGHT = 168
-const COLUMN_GAP = 96
-const ROW_GAP = 42
+export const BRICK_CARD_WIDTH = 276
+export const BRICK_CARD_HEIGHT = 204
+const COLUMN_GAP = 108
+const ROW_GAP = 36
 
-// Distinct hues per brick role (aligned with di.iiii family tokens).
 export const SPACE_BRICK_COLOR = '#5ce1e6'
 export const SHOW_BRICK_COLOR = '#ff8a5c'
 export const DESK_BRICK_COLOR = '#67e8a5'
@@ -93,44 +92,169 @@ const classifyProjectBrick = (project) => {
     return { category: 'project', color: PROJECT_BRICK_COLOR }
 }
 
-const inferInsides = (project, extraInsides = null) => {
-    if (Array.isArray(extraInsides) && extraInsides.length > 0) {
-        return extraInsides.slice(0, 4)
-    }
-    const chips = []
-    const counts = project?.layers && typeof project.layers === 'object' ? project.layers : null
-    if (counts) {
-        const nodesCount = Number(counts.nodes) || 0
-        const wiresCount = Number(counts.wires ?? counts.edges) || 0
-        const thingsCount = Number(counts.things ?? counts.objects) || 0
-        if (nodesCount > 0) chips.push(`${nodesCount} ${nodesCount === 1 ? 'brick' : 'bricks'}`)
-        if (wiresCount > 0) chips.push(`${wiresCount} ${wiresCount === 1 ? 'wire' : 'wires'}`)
-        if (thingsCount > 0) chips.push(`${thingsCount} ${thingsCount === 1 ? '3D object' : '3D objects'}`)
-        if (Number(counts.lamps) > 0) chips.push(`${counts.lamps} fixtures`)
-        if (Number(counts.lightCues) > 0) chips.push(`${counts.lightCues} cues`)
-        if (counts.page) chips.push('live page')
-    }
+// Rich fractal visual insides (colour bars, mini-graphs, native section lines,
+// and semantic port labels) so every brick shows what is alive inside it.
+const enrichProjectVisuals = (project) => {
     const lower = `${project?.id || ''} ${project?.title || ''}`.toLowerCase()
+    const counts = project?.layers && typeof project.layers === 'object' ? project.layers : null
+    const nodesCount = Number(counts?.nodes) || 0
+    const wiresCount = Number(counts?.wires ?? counts?.edges) || 0
+
     if (lower.includes('bcco') || lower.includes('death bell')) {
-        chips.unshift('FÖRM · TØTAL', 'FENIM0RE · KAMAVOSIAN')
-    } else if (lower.includes('light desk')) {
-        chips.unshift('37 looks · 1 page', 'Art-Net U2–U5')
-    } else if (lower.includes('main stage') || lower.includes('33 fixture')) {
-        chips.unshift('15× BAR1240', '18× MovingBar43')
-    } else if (lower.includes('apc40')) {
-        chips.unshift('4 bridges · hw:3,0', '164 MIDI maps')
-    } else if (lower.includes('moodboard') || lower.includes('palette')) {
-        chips.unshift('max 2 colours', 'flash ≤ 4/s')
-    } else if (lower.includes('ponyo')) {
-        chips.unshift('WHITE + CYAN', 'no green · ≤3/s')
-    } else if (lower.includes('reika')) {
-        chips.unshift('185 looks', '1-call rollback')
+        return {
+            inPortLabel: 'palette',
+            outPortLabel: '37 cues',
+            isLive: true,
+            swatches: [
+                { color: '#22c7c7', label: 'FÖRM' },
+                { color: '#e89c28', label: 'TØTAL' },
+                { color: '#33d189', label: 'FENIM0RE' },
+                { color: '#e5484d', label: 'KAMAV.' }
+            ],
+            sections: [
+                { heading: 'SET ORDER · 23:00', text: 'FÖRM → TØTAL → FENIM0RE → KAMAVOSIAN' }
+            ],
+            miniGraph: null
+        }
     }
-    if (!chips.length) {
-        const mode = modeOf(project)
-        chips.push(mode === 'code' ? 'page brick' : 'inner canvas')
+    if (lower.includes('moodboard') || lower.includes('palette')) {
+        return {
+            inPortLabel: 'brief',
+            outPortLabel: 'palette',
+            isLive: false,
+            swatches: [
+                { color: '#33d189', label: 'POSTER' },
+                { color: '#22c7c7', label: 'TEAL' },
+                { color: '#e89c28', label: 'OCHRE' },
+                { color: '#e5484d', label: 'RED' }
+            ],
+            sections: [
+                { heading: 'GUARDRAILS', text: 'Max 2 colours · no red+blue · flash ≤ 4/s' }
+            ],
+            miniGraph: null
+        }
     }
-    return chips.slice(0, 4)
+    if (lower.includes('ponyo')) {
+        return {
+            inPortLabel: 'sync',
+            outPortLabel: 'studio',
+            isLive: true,
+            swatches: [
+                { color: '#eef3f7', label: 'WHITE' },
+                { color: '#4ae8ff', label: 'CYAN' }
+            ],
+            sections: [
+                { heading: 'EMILYA · STUDIO', text: 'BELLUIAN → YHII · no green · ≤ 3/s' }
+            ],
+            miniGraph: null
+        }
+    }
+    if (lower.includes('light desk')) {
+        return {
+            inPortLabel: 'cues / midi',
+            outPortLabel: 'Art-Net',
+            isLive: true,
+            swatches: null,
+            miniGraph: {
+                nodes: [
+                    { x: 10, y: 12, w: 38, h: 16, c: '#67e8a5' },
+                    { x: 64, y: 6, w: 46, h: 18, c: '#5ce1e6' },
+                    { x: 64, y: 30, w: 46, h: 16, c: '#e6b15c' },
+                    { x: 126, y: 16, w: 46, h: 18, c: '#ff8a5c' },
+                    { x: 188, y: 16, w: 44, h: 18, c: '#67e8a5' }
+                ],
+                edges: [[48, 20, 64, 15], [48, 20, 64, 38], [110, 15, 126, 25], [110, 38, 126, 25], [172, 25, 188, 25]]
+            },
+            sections: [
+                { heading: 'LIVE DESK · READ-ONLY', text: '37 looks · 1 page · 33 fixtures' }
+            ]
+        }
+    }
+    if (lower.includes('main stage') || lower.includes('33 fixture')) {
+        return {
+            inPortLabel: 'Art-Net',
+            outPortLabel: 'stage',
+            isLive: true,
+            swatches: null,
+            miniGraph: {
+                nodes: [
+                    { x: 12, y: 8, w: 68, h: 16, c: '#ff8a5c' },
+                    { x: 12, y: 30, w: 68, h: 16, c: '#ff8a5c' },
+                    { x: 112, y: 18, w: 72, h: 18, c: '#67e8a5' }
+                ],
+                edges: [[80, 16, 112, 27], [80, 38, 112, 27]]
+            },
+            sections: [
+                { heading: 'RIG · U2–U5 · NO LASER', text: '15× BAR1240 · 18× MovingBar43' }
+            ]
+        }
+    }
+    if (lower.includes('apc40')) {
+        return {
+            inPortLabel: 'hw:3,0',
+            outPortLabel: 'MIDI',
+            isLive: true,
+            swatches: null,
+            miniGraph: {
+                nodes: [
+                    { x: 12, y: 16, w: 62, h: 18, c: '#67e8a5' },
+                    { x: 102, y: 8, w: 54, h: 14, c: '#5ce1e6' },
+                    { x: 102, y: 28, w: 54, h: 14, c: '#5ce1e6' },
+                    { x: 182, y: 16, w: 50, h: 18, c: '#67e8a5' }
+                ],
+                edges: [[74, 25, 102, 15], [74, 25, 102, 35], [156, 15, 182, 25], [156, 35, 182, 25]]
+            },
+            sections: [
+                { heading: '4 BRIDGES ACTIVE', text: '37 pad slots · 164 maps · LEDs on' }
+            ]
+        }
+    }
+    if (lower.includes('reika')) {
+        return {
+            inPortLabel: 'archive',
+            outPortLabel: 'fallback',
+            isLive: false,
+            swatches: null,
+            miniGraph: {
+                nodes: [
+                    { x: 14, y: 16, w: 78, h: 18, c: '#c8a2ff' },
+                    { x: 122, y: 16, w: 78, h: 18, c: '#67e8a5' }
+                ],
+                edges: [[92, 25, 122, 25]]
+            },
+            sections: [
+                { heading: 'RULE A3 · UNTOUCHED', text: '185 looks · 4-place backup · 1-call undo' }
+            ]
+        }
+    }
+    // Generic project brick: still shows fractal mini-graph + native section lines!
+    const miniNodes = nodesCount > 0
+        ? Array.from({ length: Math.min(4, nodesCount) }, (_, i) => ({
+            x: 12 + i * 56,
+            y: i % 2 === 0 ? 10 : 24,
+            w: 42,
+            h: 16,
+            c: PROJECT_BRICK_COLOR
+        }))
+        : [{ x: 14, y: 16, w: 68, h: 18, c: PROJECT_BRICK_COLOR }]
+    const miniEdges = miniNodes.length > 1
+        ? miniNodes.slice(0, -1).map((n, i) => [n.x + n.w, n.y + n.h / 2, miniNodes[i + 1].x, miniNodes[i + 1].y + miniNodes[i + 1].h / 2])
+        : []
+    return {
+        inPortLabel: 'in',
+        outPortLabel: 'out',
+        isLive: false,
+        swatches: null,
+        miniGraph: { nodes: miniNodes, edges: miniEdges },
+        sections: [
+            {
+                heading: modeOf(project) === 'code' ? 'PAGE' : 'INSIDE',
+                text: nodesCount > 0
+                    ? `${nodesCount} ${nodesCount === 1 ? 'brick' : 'bricks'}${wiresCount > 0 ? ` · ${wiresCount} ${wiresCount === 1 ? 'wire' : 'wires'}` : ''}`
+                    : 'Double-click to open inner canvas'
+            }
+        ]
+    }
 }
 
 export const projectBrickSummary = (project) => {
@@ -152,9 +276,6 @@ export const projectBrickPrimaryHref = (project, { spaceId, canEdit = true } = {
     return buildRawProjectPath(project.id, spaceId)
 }
 
-// Multi-loop lenses for one project brick, ordered Nodes-first so the brick's
-// recursive inside sits first while Studio, Perform, and Projection stay one
-// click away in the focused Lens Dock.
 const LOOP_ORDER = ['raw', 'studio', 'perform', 'map', 'light']
 
 export const projectBrickDoors = (
@@ -194,26 +315,28 @@ export const projectBrickDoors = (
     return ordered
 }
 
+// Strict left-to-right 4-column flow with a clear corridor for APC40 -> Light Desk
+// so ZERO wires pass behind any card or loop backward.
 const flowSlotForProject = (project) => {
     const t = `${project?.id || ''} ${project?.title || ''}`.toLowerCase()
     if (t.includes('moodboard') || t.includes('palette')) return { x: 0, y: 0 }
-    if (t.includes('apc40')) return { x: 0, y: 214 }
-    if (t.includes('reika')) return { x: 0, y: 428 }
-    if (t.includes('bcco') || t.includes('death bell')) return { x: 416, y: 96 }
-    if (t.includes('light desk')) return { x: 416, y: 318 }
-    if (t.includes('ponyo') || t.includes('studio')) return { x: 832, y: 96 }
-    if (t.includes('main stage') || t.includes('33 fixture')) return { x: 832, y: 318 }
+    if (t.includes('apc40')) return { x: 0, y: 266 }
+    if (t.includes('reika')) return { x: 0, y: 500 }
+    if (t.includes('bcco') || t.includes('death bell')) return { x: 384, y: 32 }
+    if (t.includes('ponyo') || t.includes('studio')) return { x: 768, y: 0 }
+    if (t.includes('light desk')) return { x: 768, y: 266 }
+    if (t.includes('main stage') || t.includes('33 fixture')) return { x: 1152, y: 266 }
     return null
 }
 
 const flowSlotForSpace = (space) => {
     const t = `${space?.id || ''} ${space?.label || ''}`.toLowerCase()
     if (t.includes('hayfilm')) return { x: 0, y: 0 }
-    if (t.includes('reika')) return { x: 0, y: 220 }
-    if (t.includes('bcco') || t.includes('death bell')) return { x: 416, y: 0 }
-    if (t.includes('open')) return { x: 416, y: 220 }
-    if (t.includes('ponyo') || t.includes('studio')) return { x: 832, y: 0 }
-    if (t.includes('main')) return { x: 832, y: 220 }
+    if (t.includes('reika')) return { x: 0, y: 248 }
+    if (t.includes('bcco') || t.includes('death bell')) return { x: 396, y: 0 }
+    if (t.includes('open')) return { x: 396, y: 248 }
+    if (t.includes('ponyo') || t.includes('studio')) return { x: 792, y: 0 }
+    if (t.includes('main')) return { x: 792, y: 248 }
     return null
 }
 
@@ -227,15 +350,13 @@ export function buildProjectBrickCards(
         allTools = false,
         perRow = 3,
         positions = null,
-        insidesById = null,
-        statusById = null,
+        liveDeskSummary = null,
         now = Date.now()
     } = {}
 ) {
     if (!Array.isArray(projects) || !projects.length || !spaceId) return []
     const cols = Math.max(1, Math.min(perRow, projects.length))
-    const flowCount = projects.filter((p) => flowSlotForProject(p)).length
-    const useFlowLayout = flowCount >= 3
+    const useFlowLayout = projects.filter((p) => flowSlotForProject(p)).length >= 3
     let fallbackIdx = 0
     return projects.map((project, index) => {
         const col = index % cols
@@ -251,12 +372,19 @@ export function buildProjectBrickCards(
                 defaultY = flowPos.y
             } else {
                 defaultX = (fallbackIdx % 3) * (BRICK_CARD_WIDTH + COLUMN_GAP)
-                defaultY = 610 + Math.floor(fallbackIdx / 3) * (BRICK_CARD_HEIGHT + ROW_GAP)
+                defaultY = 670 + Math.floor(fallbackIdx / 3) * (BRICK_CARD_HEIGHT + ROW_GAP)
                 fallbackIdx += 1
             }
         }
         const { category, color } = classifyProjectBrick(project)
-        const isLive = category === 'desk' || category === 'show'
+        const visuals = enrichProjectVisuals(project)
+        const sections = [...(visuals.sections || [])]
+        if (liveDeskSummary && `${project.id} ${project.title}`.toLowerCase().includes('light desk')) {
+            const cueName = liveDeskSummary?.cues?.name || 'idle'
+            const looksN = liveDeskSummary?.looks ?? 37
+            const fixN = liveDeskSummary?.fixtures ?? 33
+            sections[0] = { heading: 'LIVE DESK · READ-ONLY', text: `${cueName} · ${looksN} looks · ${fixN} fix` }
+        }
         return {
             id,
             brickKind: category === 'page' ? 'page' : 'project',
@@ -266,9 +394,13 @@ export function buildProjectBrickCards(
             category,
             isDoor: Boolean(doorId && project.id === doorId),
             isPrivate: project.visibility === 'private',
+            isLive: visuals.isLive,
+            inPortLabel: visuals.inPortLabel,
+            outPortLabel: visuals.outPortLabel,
+            swatches: visuals.swatches,
+            miniGraph: visuals.miniGraph,
+            sections,
             summary: projectBrickSummary(project),
-            insides: inferInsides(project, insidesById?.get?.(project.id)),
-            status: statusById?.get?.(project.id) || (isLive ? { tone: 'live', text: 'LIVE' } : null),
             updatedLabel: formatRelativeUpdated(project.updatedAt, now),
             primaryHref: projectBrickPrimaryHref(project, { spaceId, canEdit }),
             doors: projectBrickDoors(project, { spaceId, isLocalInstall, canEdit, allTools }),
@@ -307,7 +439,7 @@ export function buildSpaceBrickCards(
                 defaultY = flowPos.y
             } else {
                 defaultX = (fallbackIdx % 3) * (BRICK_CARD_WIDTH + COLUMN_GAP)
-                defaultY = 440 + Math.floor(fallbackIdx / 3) * (BRICK_CARD_HEIGHT + ROW_GAP)
+                defaultY = 460 + Math.floor(fallbackIdx / 3) * (BRICK_CARD_HEIGHT + ROW_GAP)
                 fallbackIdx += 1
             }
         }
@@ -315,16 +447,63 @@ export function buildSpaceBrickCards(
         const label = spaceWordFor(space?.label, address)
         const projectCount = Number(space?.projectCount) || 0
         const text = `${space.id} ${label}`.toLowerCase()
-        const isShow = text.includes('bcco') || text.includes('hayfilm') || text.includes('reika')
+        const isHayfilm = text.includes('hayfilm')
+        const isShow = text.includes('bcco') || isHayfilm || text.includes('reika')
         const isStudio = text.includes('ponyo') || text.includes('studio')
         const familyColor = isShow ? SHOW_BRICK_COLOR : isStudio ? LOOP_BRICK_COLOR : SPACE_BRICK_COLOR
-        const insides = []
-        if (projectCount > 0) insides.push(`${projectCount} inner ${projectCount === 1 ? 'brick' : 'bricks'}`)
-        else insides.push('ready for bricks')
-        if (space.publishedProjectId) insides.push('3D door')
-        if (space.isPublic) insides.push('public')
-        else insides.push('private')
         const spaceHref = buildAppSpacePath(address)
+
+        // Fractal preview inside each root space brick!
+        let miniGraph = null
+        let swatches = null
+        if (isHayfilm) {
+            miniGraph = {
+                nodes: [
+                    { x: 8, y: 6, w: 34, h: 12, c: '#e6b15c' },
+                    { x: 8, y: 24, w: 34, h: 12, c: '#67e8a5' },
+                    { x: 8, y: 40, w: 34, h: 10, c: '#c8a2ff' },
+                    { x: 64, y: 16, w: 42, h: 16, c: '#ff8a5c' },
+                    { x: 128, y: 6, w: 38, h: 14, c: '#c8a2ff' },
+                    { x: 128, y: 28, w: 38, h: 14, c: '#67e8a5' },
+                    { x: 188, y: 28, w: 42, h: 14, c: '#ff8a5c' }
+                ],
+                edges: [
+                    [42, 12, 64, 24], [42, 45, 64, 24], [42, 30, 128, 35],
+                    [106, 24, 128, 13], [106, 24, 128, 35], [166, 35, 188, 35]
+                ]
+            }
+        } else if (text.includes('bcco')) {
+            swatches = [
+                { color: '#22c7c7', label: 'FÖRM' },
+                { color: '#e89c28', label: 'TØTAL' },
+                { color: '#33d189', label: 'FENIM0RE' },
+                { color: '#e5484d', label: 'KAMAV.' }
+            ]
+        } else if (isStudio) {
+            swatches = [
+                { color: '#eef3f7', label: 'WHITE' },
+                { color: '#4ae8ff', label: 'CYAN' }
+            ]
+        } else {
+            miniGraph = {
+                nodes: projectCount > 0
+                    ? Array.from({ length: Math.min(3, projectCount) }, (_, i) => ({
+                        x: 16 + i * 64, y: 18, w: 48, h: 16, c: familyColor
+                    }))
+                    : [{ x: 16, y: 18, w: 60, h: 16, c: familyColor }],
+                edges: projectCount > 1 ? [[64, 26, 80, 26]] : []
+            }
+        }
+
+        const sections = [
+            {
+                heading: isHayfilm ? 'MAIN EVENT HUB' : isStudio ? 'STUDIO STAGE' : isShow ? 'SHOW SPACE' : 'SPACE',
+                text: projectCount > 0
+                    ? `${projectCount} inner ${projectCount === 1 ? 'brick' : 'bricks'} · ${space.isPublic ? 'public' : 'private'}`
+                    : (isStudio ? 'Emilya · WHITE + CYAN · :8090' : (text.includes('reika') ? '185 looks · Rule A3 fallback' : `Ready · ${space.isPublic ? 'public' : 'private'}`))
+            }
+        ]
+
         return {
             id,
             brickKind: 'space',
@@ -332,14 +511,18 @@ export function buildSpaceBrickCards(
             projectId: space.id,
             spaceId: space.id,
             label,
-            category: isShow ? 'event space' : 'space',
+            category: isShow ? 'event' : 'space',
             isDoor: Boolean(space.publishedProjectId),
             isPrivate: !space.isPublic,
+            isLive: isShow || isStudio,
+            inPortLabel: 'in',
+            outPortLabel: isHayfilm ? 'event' : (text.includes('bcco') ? 'sync' : 'out'),
+            swatches,
+            miniGraph,
+            sections,
             summary: projectCount > 0
                 ? `${projectCount} ${projectCount === 1 ? 'brick' : 'bricks'} inside`
                 : 'Empty space brick',
-            insides,
-            status: isShow ? { tone: 'live', text: 'ACTIVE' } : null,
             updatedLabel: formatRelativeUpdated(space.lastTouchedAt || space.updatedAt, now),
             primaryHref: spaceHref,
             doors: [
@@ -367,11 +550,21 @@ export function buildLoopBrickCard(loop, { positions = null, index = 0 } = {}) {
         entityId: id,
         projectId: id,
         isLoop: true,
+        isLive: true,
         label: loop.label || 'Loop Brick',
         category: loop.category || 'loop',
+        inPortLabel: 'in',
+        outPortLabel: 'portal',
+        swatches: null,
+        miniGraph: {
+            nodes: [
+                { x: 16, y: 16, w: 62, h: 16, c: loop.familyColor || LOOP_BRICK_COLOR },
+                { x: 112, y: 16, w: 62, h: 16, c: '#5ce1e6' }
+            ],
+            edges: [[78, 24, 112, 24]]
+        },
+        sections: [{ heading: 'MULTI-LOOP PORTAL', text: loop.summary || 'Cross-level brick link' }],
         summary: loop.summary || 'Multi-loop reference',
-        insides: Array.isArray(loop.insides) && loop.insides.length ? loop.insides.slice(0, 4) : ['portal link'],
-        status: loop.status || { tone: 'ok', text: 'LOOP' },
         updatedLabel: loop.updatedLabel || 'linked',
         primaryHref: loop.targetHref || '/spaces',
         doors: [
@@ -385,21 +578,18 @@ export function buildLoopBrickCard(loop, { positions = null, index = 0 } = {}) {
     }
 }
 
-// Suggest clean initial wires on first open so related bricks immediately show
-// how the multi-loop graph connects (users can drag new wires or click to remove).
 export function inferDefaultBrickWires(cards = []) {
     if (!Array.isArray(cards) || cards.length < 2) return []
     const byText = (needle) => cards.find((c) => `${c.id} ${c.label}`.toLowerCase().includes(needle))
     const wires = []
-    const link = (a, b, label = '') => {
+    const link = (a, b, label = '', live = false) => {
         if (!a || !b || a.id === b.id) return
         const id = makeWireId(a.id, b.id)
         if (wires.some((w) => w.id === id)) return
-        wires.push({ id, fromId: a.id, toId: b.id, label })
+        wires.push({ id, fromId: a.id, toId: b.id, label, live })
     }
-    // Space level (Hayfilm show flow)
     const show = byText('bcco') || byText('death bell')
-    const mood = byText('moodboard') || byText('palette') || byText('manifesto')
+    const mood = byText('moodboard') || byText('palette')
     const desk = byText('light desk')
     const rig = byText('main stage') || byText('33 fixture') || byText('rig')
     const apc = byText('apc40')
@@ -407,13 +597,12 @@ export function inferDefaultBrickWires(cards = []) {
     const reika = byText('reika')
     const hayfilm = byText('hayfilm')
 
-    if (show && desk) link(show, desk, '37 cues')
-    if (mood && show) link(mood, show, 'palette')
-    if (apc && desk) link(apc, desk, 'MIDI')
-    if (desk && rig) link(desk, rig, 'Art-Net U2–U5')
-    if (show && studio) link(show, studio, 'sync')
-    if (reika && show) link(reika, show, 'fallback')
-    if (hayfilm && show && hayfilm.id !== show.id) link(hayfilm, show, 'event')
-    if (hayfilm && studio && hayfilm.id !== studio.id) link(hayfilm, studio, 'stage 2')
+    if (mood && show) link(mood, show, 'palette', false)
+    if (reika && show) link(reika, show, 'fallback', false)
+    if (show && studio) link(show, studio, 'sync', true)
+    if (show && desk) link(show, desk, '37 cues', true)
+    if (apc && desk) link(apc, desk, 'MIDI', true)
+    if (desk && rig) link(desk, rig, 'Art-Net U2–U5', true)
+    if (hayfilm && show && hayfilm.id !== show.id) link(hayfilm, show, 'event', true)
     return wires
 }

@@ -54,7 +54,7 @@ const SAMPLE_MEMBER_ROWS = [
     { id: 'proj-page', title: 'Manifesto', layers: { page: true, pageBytes: 4096 } }
 ]
 
-describe('SpaceBrickSurface — unified recursive di.iiii bricks on RawGraphSurface', () => {
+describe('SpaceBrickSurface — unified native di.iiii bricks & SurfaceBar parity', () => {
     beforeEach(() => {
         appNavigate.mockClear()
         listSpaceContents.mockResolvedValue(SAMPLE_PROJECTS)
@@ -68,7 +68,7 @@ describe('SpaceBrickSurface — unified recursive di.iiii bricks on RawGraphSurf
         vi.clearAllMocks()
     })
 
-    it('renders live project bricks with insides chips, ports, and a focused Lens Dock on selection', async () => {
+    it('renders native brick cards with port rows, fractal mini-maps, and a focused Lens Dock on selection', async () => {
         const { container } = render(
             <SpaceBrickSurface
                 spaceId="hayfilm"
@@ -80,7 +80,6 @@ describe('SpaceBrickSurface — unified recursive di.iiii bricks on RawGraphSurf
         const cards = container.querySelectorAll('.raw-graph-brick-card')
         expect(cards).toHaveLength(3)
 
-        // Enriched counts arrive from listProjects and render as inner brick chips
         await waitFor(() => {
             expect(screen.getByText(/12 nodes · 5 wires/)).toBeInTheDocument()
         })
@@ -88,11 +87,11 @@ describe('SpaceBrickSurface — unified recursive di.iiii bricks on RawGraphSurf
         const newCard = container.querySelector('[data-brick-id="proj-new"]')
         expect(within(newCard).getByText('Reel Latest')).toBeInTheDocument()
         expect(within(newCard).getByText('2m ago')).toBeInTheDocument()
-        expect(within(newCard).getByText('12 bricks')).toBeInTheDocument()
         expect(newCard.querySelector('[data-brick-port="in"]')).toBeInTheDocument()
         expect(newCard.querySelector('[data-brick-port="out"]')).toBeInTheDocument()
+        expect(newCard.querySelector('.raw-brick-minimap')).toBeInTheDocument()
 
-        // No 4-button spam on idle cards; focused Lens Dock appears ONLY when selected
+        // No button spam on idle cards; focused .raw-cell strip appears ONLY when selected
         expect(container.querySelector('.raw-brick-dock')).not.toBeInTheDocument()
         fireEvent.click(newCard)
 
@@ -102,11 +101,11 @@ describe('SpaceBrickSurface — unified recursive di.iiii bricks on RawGraphSurf
         expect(within(dock).getByRole('link', { name: 'Perform' }).getAttribute('href')).toBe('/hayfilm/perform/proj-new?from=raw')
         expect(within(dock).getByRole('link', { name: 'Projection' }).getAttribute('href')).toBe('/hayfilm/map/proj-new')
 
-        // Double-clicking a project brick dives inside it
+        // Double-clicking dives inside
         fireEvent.doubleClick(newCard)
         expect(appNavigate).toHaveBeenCalledWith('/hayfilm/raw/projects/proj-new')
 
-        // Clicking Studio lens in the focused dock navigates directly
+        // Clicking Studio lens navigates directly
         appNavigate.mockClear()
         fireEvent.click(within(dock).getByRole('link', { name: 'Studio' }))
         expect(appNavigate).toHaveBeenCalledWith('/hayfilm/studio/projects/proj-new')
@@ -118,7 +117,7 @@ describe('SpaceBrickSurface — unified recursive di.iiii bricks on RawGraphSurf
         expect(appNavigate).toHaveBeenCalledWith('/hayfilm/manifesto')
     })
 
-    it('renders a clean recursive breadcrumb bar with + Brick, 3D View, and Scratch', async () => {
+    it('shares the exact same SurfaceBar + .raw-bar-tools .raw-cell chrome as RawEditor', async () => {
         render(
             <SpaceBrickSurface
                 spaceId="hayfilm"
@@ -127,15 +126,16 @@ describe('SpaceBrickSurface — unified recursive di.iiii bricks on RawGraphSurf
             />
         )
 
-        const bar = screen.getByTestId('brick-topbar')
-        expect(within(bar).getByRole('link', { name: 'di.iiii' }).getAttribute('href')).toBe('/spaces')
-        expect(within(bar).getByText('Hayfilm')).toBeInTheDocument()
-        expect(within(bar).getByRole('button', { name: '+ Brick' })).toBeInTheDocument()
-        expect(within(bar).getByRole('link', { name: '3D View' }).getAttribute('href')).toBe('/hayfilm?view=3d')
-        expect(within(bar).getByRole('link', { name: 'Scratch' }).getAttribute('href')).toBe('/hayfilm/raw?scratch=1')
+        const bar = document.querySelector('.sbar')
+        expect(bar).toBeInTheDocument()
+        const tools = screen.getByTestId('brick-topbar-tools')
+        expect(within(tools).getByRole('button', { name: '+ Brick' })).toBeInTheDocument()
+        expect(within(tools).getByText('3 bricks')).toBeInTheDocument()
+        expect(within(tools).getByRole('button', { name: '3D' })).toBeInTheDocument()
+        expect(within(tools).getByRole('button', { name: 'Scratch' })).toBeInTheDocument()
     })
 
-    it('renders Level 0 di.iiii root space bricks on the exact same recursive canvas and allows adding multi-loop portals', async () => {
+    it('renders Level 0 di.iiii root space bricks on the exact same canvas & SurfaceBar and supports adding multi-loop portals', async () => {
         const { container } = render(
             <SpaceBrickSurface level="root" initialSpaces={SAMPLE_SPACES} />
         )
@@ -147,6 +147,7 @@ describe('SpaceBrickSurface — unified recursive di.iiii bricks on RawGraphSurf
         const hayfilmBrick = container.querySelector('[data-brick-id="hayfilm"]')
         expect(within(hayfilmBrick).getByText('Hayfilm')).toBeInTheDocument()
         expect(within(hayfilmBrick).getByText('7 bricks inside')).toBeInTheDocument()
+        expect(hayfilmBrick.querySelector('.raw-brick-minimap')).toBeInTheDocument()
 
         // Double-clicking a space brick dives straight into that space
         fireEvent.doubleClick(hayfilmBrick)
