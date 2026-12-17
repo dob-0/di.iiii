@@ -37,6 +37,7 @@ import TiltFeed from './TiltFeed.jsx'
 import { VISITOR_DEFAULTS } from '../../project/nodes/device.visitor/runtime.js'
 import MidiOutFeed from './MidiOutFeed.jsx'
 import BeatFeed from './BeatFeed.jsx'
+import LightMirrorFeed from './LightMirrorFeed.jsx'
 import { MeshInFeed, MeshOutFeed } from './MeshFeeds.jsx'
 import ButtonPanelWindow from './ButtonPanelWindow.jsx'
 import PadPanelWindow from './PadPanelWindow.jsx'
@@ -2997,6 +2998,15 @@ export default function RawEditor({
                             onTempo={handleBeatTempo}
                         />
                     ))}
+                {nodes
+                    .filter((node) => node.typeId === 'light.desk')
+                    .map((node) => (
+                        <LightMirrorFeed
+                            key={node.id}
+                            node={node}
+                            onLiveOutput={handleLiveOutputChange}
+                        />
+                    ))}
                 {/* One socket per Mesh In / Mesh Out — see MeshFeeds.jsx. An
                     empty Group meets in this project's own group. */}
                 {nodes
@@ -3495,6 +3505,7 @@ export default function RawEditor({
                     // would simply never grow a socket, silently, with every
                     // unit test still passing.
                     portScopeNodes={authoredNodes}
+                    portScopeEdges={document.edges}
                     onClearSelection={clearSelection}
                     fitSignal={fitSignal}
                     onEditMainValue={handleEditMainValue}
