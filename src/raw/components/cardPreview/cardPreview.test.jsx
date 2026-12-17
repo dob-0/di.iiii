@@ -9,6 +9,7 @@ import {
     HEADER_HEIGHT,
     PORT_ROW_HEIGHT,
     TOP_PICTURE_HEIGHT,
+    CARD_TOOL_SIZE,
     cardContentHeight,
     cardHeight
 } from '../../utils/cardGeometry.js'
@@ -58,6 +59,9 @@ describe('which cards carry a preview', () => {
 describe('card geometry with previews', () => {
     it('grows a previewed card by exactly one picture, and no other card at all', () => {
         for (const typeId of Object.keys(NODE_TYPES)) {
+            // A card whose body is a tool (the Calendar's month) has its own
+            // size (CARD_TOOL_SIZE) — it is not a legacy card that grew.
+            if (CARD_TOOL_SIZE[typeId]) continue
             const node = makeNode(typeId, { id: `n-${typeId}` })
             const grown = hasCardPreview(typeId) ? TOP_PICTURE_HEIGHT + 4 : 0
             // A List/Text card also grows by its content lines (2026-10-02),

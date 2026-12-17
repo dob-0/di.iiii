@@ -17,7 +17,13 @@ const COALESCIBLE_TYPES = new Set([
     'setMappingState', 'setMappingSurface', 'setMappingCue', 'setMappingVisual'
 ])
 
-const entrySignature = (ops) => {
+// `coalesce` (the caller's option): false = this edit is its own undo step
+// even when it lands within the window of a same-field edit (a calendar's
+// move and then its time are two gestures on one `events` value); a string =
+// only edits with the same string merge (typing in one event's title).
+// Absent: the signature alone decides, as before.
+const entrySignature = (ops, coalesce) => {
+    if (coalesce === false) return null
     const parts = []
     for (const op of ops) {
         if (!COALESCIBLE_TYPES.has(op?.type)) return null
@@ -33,7 +39,7 @@ const entrySignature = (ops) => {
         }
         parts.push(`${op.type}:${target}:${payload.component || ''}:${keys}`)
     }
-    return parts.join('|')
+    return typeof coalesce === 'string' ? `${parts.join('|')}#${coalesce}` : parts.join('|')
 }
 
 const stripOp = (op) => ({ type: op.type, payload: cloneValue(op.payload || {}) })
@@ -146,7 +152,7 @@ export function useOpHistory({ projectId, document, applyLocalOps, ignoreTypes =
             trackedDocRef.current = applyProjectOps(base, opsArray)
             setEdits((n) => n + 1)
             if (undoOps.length) {
-                const sig = entrySignature(opsArray)
+                const sig = entrySignature(opsArray, options.coalesce)
                 const now = Date.now()
                 const top = undoStackRef.current.at(-1)
                 if (sig && top?.sig === sig && now - top.at < COALESCE_WINDOW_MS) {

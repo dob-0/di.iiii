@@ -68,6 +68,32 @@ describe('useOpHistory', () => {
         expect(result.current.canUndo()).toBe(false)
     })
 
+    // A Calendar's gestures all write one `events` value (owner N10090): a move
+    // then a time edit 200 ms apart were ONE undo step, and undo took both.
+    it('coalesce: false keeps each edit its own step; a named gesture merges only with itself', () => {
+        const { result } = setup()
+        act(() => {
+            result.current.applyLocalOps(moveOp('box-1', [1, 0, 0]), { coalesce: false })
+            vi.advanceTimersByTime(100)
+            result.current.applyLocalOps(moveOp('box-1', [2, 0, 0]), { coalesce: false })
+            vi.advanceTimersByTime(100)
+            result.current.applyLocalOps(moveOp('box-1', [3, 0, 0]), { coalesce: 'typing-a' })
+            vi.advanceTimersByTime(100)
+            result.current.applyLocalOps(moveOp('box-1', [4, 0, 0]), { coalesce: 'typing-a' })
+            vi.advanceTimersByTime(100)
+            result.current.applyLocalOps(moveOp('box-1', [5, 0, 0]), { coalesce: 'typing-b' })
+        })
+        act(() => { result.current.undo() })
+        expect(applied.at(-1)).toEqual([moveOp('box-1', [4, 0, 0])])
+        act(() => { result.current.undo() })
+        expect(applied.at(-1)).toEqual([moveOp('box-1', [2, 0, 0])])
+        act(() => { result.current.undo() })
+        expect(applied.at(-1)).toEqual([moveOp('box-1', [1, 0, 0])])
+        act(() => { result.current.undo() })
+        expect(applied.at(-1)).toEqual([moveOp('box-1', [0, 0, 0])])
+        expect(result.current.canUndo()).toBe(false)
+    })
+
     it('redo replays the newest forward ops of a coalesced frame', () => {
         const { result } = setup()
         act(() => {

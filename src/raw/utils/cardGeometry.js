@@ -49,8 +49,16 @@ export const cardSizeOf = (node) => {
     const h = Number(size?.h)
     return Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0 ? { w, h } : null
 }
+// A card whose body is a tool (the Calendar's month) has a size of its own
+// before anyone resizes it, and a floor a resize cannot go under, so the tool
+// always has room to be used (owner N10090: edited on the card itself).
+export const CARD_TOOL_SIZE = {
+    'view.calendar': { w: 640, h: 620, minW: 460, minH: 480 },
+}
 export const cardWidth = (node) => {
     const size = cardSizeOf(node)
+    const tool = CARD_TOOL_SIZE[node?.typeId]
+    if (tool) return size ? Math.max(tool.minW, size.w) : tool.w
     return size ? Math.max(MIN_CARD_WIDTH, size.w) : CARD_WIDTH
 }
 // Header, ports, picture and foot: what a card can never be shorter than.
@@ -64,6 +72,8 @@ export const cardHeight = (node, scopeNodes = null) => {
     // A thing's card (objectCards.js) carries its own height: with a picture or without.
     if (node?.entityId && node.height) return node.height
     const size = cardSizeOf(node)
+    const tool = CARD_TOOL_SIZE[node?.typeId]
+    if (tool) return Math.max(cardMinHeight(node, scopeNodes), size ? Math.max(tool.minH, size.h) : tool.h)
     if (size) return Math.max(cardMinHeight(node, scopeNodes), size.h)
     return cardMinHeight(node, scopeNodes) + cardContentHeight(node)
 }
