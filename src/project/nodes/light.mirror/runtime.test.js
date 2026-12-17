@@ -98,4 +98,47 @@ describe('Real modular Light Desk + Fixture Decode nodes (N10194)', () => {
         expect(evaluateNodeOutput(decMov, 'dimmer', unwiredCtx)).toBe(0)
         expect(evaluateNodeOutput(decMov, 'color', unwiredCtx)).toBe('#000000')
     })
+
+    it('resolves live rig CardPreview payloads on light.desk and geom.geo lamp containers', async () => {
+        const { resolveCardPreview } = await import('../../../raw/components/cardPreview/resolvePreview.js')
+        setLightMirrorFrameForTest({
+            ok: true,
+            readOnly: true,
+            rev: 9,
+            show: 'bcco-death-bell-18-dec',
+            bpm: 138,
+            master: 255,
+            blackout: false,
+            lookId: 'm4-stress-test',
+            cueIndex: 39,
+            universes: { 4: makeMovingBarUniverse({ pan: 128, tilt: 128, dimmer: 255, r: 255, g: 140, b: 0 }) },
+        })
+        const desk = createNode('light.desk', { id: 'desk' })
+        const geo = createNode('geom.geo', { id: 'grp-r' })
+        const door = createNode('port.in', { id: 'in-dmx', parentId: 'grp-r', values: { label: 'DMX', portType: 'any', fallback: null } })
+        const dec = createNode('light.decode', { id: 'dec-1', parentId: 'grp-r', values: { profile: 'MovingBar43', universe: 4, address: 1 } })
+        const lamp = createNode('light.lamp', { id: 'lamp-1', parentId: 'grp-r' })
+        const all = [desk, geo, door, dec, lamp]
+        const wiredEdges = [
+            { id: 'e0', fromNodeId: 'desk', fromPort: 'dmx', toNodeId: 'grp-r', toPort: 'in-dmx' },
+            { id: 'e1', fromNodeId: 'in-dmx', fromPort: 'value', toNodeId: 'dec-1', toPort: 'dmx' },
+            { id: 'e2', fromNodeId: 'dec-1', fromPort: 'dimmer', toNodeId: 'lamp-1', toPort: 'dimmer' },
+            { id: 'e3', fromNodeId: 'dec-1', fromPort: 'color', toNodeId: 'lamp-1', toPort: 'color' },
+        ]
+
+        const deskPreview = resolveCardPreview(desk, { nodes: all, edges: wiredEdges, liveRev: 9 })
+        expect(deskPreview.payload.kind).toBe('rig')
+        expect(deskPreview.payload.mode).toBe('desk')
+
+        const geoPreview = resolveCardPreview(geo, { nodes: all, edges: wiredEdges, liveRev: 9 })
+        expect(geoPreview.payload.kind).toBe('rig')
+        expect(geoPreview.payload.mode).toBe('group')
+        expect(geoPreview.payload.fixtures[0].dimmer).toBe(1)
+        expect(geoPreview.payload.fixtures[0].color).toBe('#ff8c00')
+
+        // Unplugging the container DMX wire makes the Geo card preview go dark too
+        const unplugged = resolveCardPreview(geo, { nodes: all, edges: wiredEdges.slice(1), liveRev: 9 })
+        expect(unplugged.payload.fixtures[0].dimmer).toBe(0)
+        expect(unplugged.payload.fixtures[0].color).toBe('#000000')
+    })
 })

@@ -314,6 +314,9 @@ export default function RawGraphSurface({
     // of them and the feature would fail in total silence, with every unit test
     // still green. Optional and defaulted: Studio wraps this read-only.
     portScopeNodes = null,
+    // EVERY edge in the document, matching portScopeNodes, so CardPreview can
+    // evaluate wires that cross a container boundary (port.in -> inner nodes).
+    portScopeEdges = null,
     selectedNodeId = null,
     emptyHint = 'Cursor is material. Double-click to place nodes.',
     onExplainScope = null,
@@ -2347,7 +2350,7 @@ export default function RawGraphSurface({
                                         <CardPreview
                                             node={node}
                                             nodes={portScopeNodes || nodes}
-                                            edges={edges}
+                                            edges={portScopeEdges || edges}
                                             top={Math.max(inputs.length, outputs.length, 1) * PORT_ROW_HEIGHT + 4}
                                         />
                                     ) : null}

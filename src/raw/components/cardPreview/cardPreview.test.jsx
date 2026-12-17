@@ -36,15 +36,19 @@ describe('which cards carry a preview', () => {
         expect(previewed).toEqual([
             'geom.circle', 'geom.cone', 'geom.constructor', 'geom.cube', 'geom.cylinder',
             'geom.array', 'geom.geo', 'geom.line', 'geom.plane', 'geom.sphere', 'geom.torus',
-            'geom.transform', 'light.point', 'shape.merge', 'world.environment', 'world.light'
+            'geom.transform', 'light.decode', 'light.desk', 'light.lamp', 'light.point',
+            'shape.merge', 'world.environment', 'world.light'
         ].sort())
     })
 
-    it('sorts them into body, shape and light', () => {
+    it('sorts them into body, shape, light and rig', () => {
         expect(cardPreviewKind('geom.cube')).toBe('body')
         expect(cardPreviewKind('geom.geo')).toBe('shape')
         expect(cardPreviewKind('shape.merge')).toBe('shape')
         expect(cardPreviewKind('light.point')).toBe('light')
+        expect(cardPreviewKind('light.desk')).toBe('rig')
+        expect(cardPreviewKind('light.decode')).toBe('rig')
+        expect(cardPreviewKind('light.lamp')).toBe('rig')
         expect(cardPreviewKind('math.op')).toBe(null)
         expect(cardPreviewKind('media.audio')).toBe(null)
         expect(cardPreviewKind('nope.nothing')).toBe(null)

@@ -3505,6 +3505,7 @@ export default function RawEditor({
                     // would simply never grow a socket, silently, with every
                     // unit test still passing.
                     portScopeNodes={authoredNodes}
+                    portScopeEdges={document.edges}
                     onClearSelection={clearSelection}
                     fitSignal={fitSignal}
                     onEditMainValue={handleEditMainValue}
