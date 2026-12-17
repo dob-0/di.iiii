@@ -6,6 +6,8 @@ import { buildStudioHubPath, buildStudioProjectPath } from '../../studio/utils/s
 import { spaceAddressOf } from '../../utils/spaceAddress.js'
 import { spaceWordFor } from '../../utils/oneNamePerSpace.js'
 import { makeWireId } from './brickWorkspaceStore.js'
+import { buildSpaceFacePath } from '../../works/segments.js'
+import { getServerSpaceAssetUrl } from '../../services/serverSpaces.js'
 
 // LEVEL BRICKS, DRAWN NOT STORED.
 //
@@ -462,6 +464,10 @@ export function buildProjectBrickCards(
             sections,
             summary: projectBrickSummary(project),
             updatedLabel: formatRelativeUpdated(project.updatedAt, now),
+            // OUTPUT LENS: what this brick puts out — its own public page,
+            // drawn small by the same ?preview=1 thumbnail the old space cards use.
+            outputHref: publicHrefOf(spaceId, project),
+            outputCoverUrl: null,
             primaryHref: projectBrickPrimaryHref(project, { spaceId, canEdit }),
             doors: projectBrickDoors(project, { spaceId, isLocalInstall, canEdit, allTools }),
             familyColor: color,
@@ -584,6 +590,12 @@ export function buildSpaceBrickCards(
                 ? `${projectCount} ${projectCount === 1 ? 'brick' : 'bricks'} inside`
                 : 'Empty space brick',
             updatedLabel: formatRelativeUpdated(space.lastTouchedAt || space.updatedAt, now),
+            // OUTPUT LENS: the space's cover picture when it has one, else its
+            // own face page (the same two sources the old /spaces cards used).
+            outputHref: buildSpaceFacePath(space),
+            outputCoverUrl: space.previewImageAssetId
+                ? getServerSpaceAssetUrl(space.id, space.previewImageAssetId, { width: 480 })
+                : null,
             primaryHref: spaceHref,
             doors: [
                 { key: 'enter', label: 'Dive In', href: spaceHref, clientSide: true },

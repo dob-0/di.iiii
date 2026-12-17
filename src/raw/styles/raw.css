@@ -6428,3 +6428,66 @@ body:has(.mode-mark) .raw-graph-zoom-controls {
     color: var(--di-dim);
     line-height: 1.35;
 }
+
+/* ── Output lens on level bricks (BrickOutputBody) ─────────────────────────
+   The card shows what the brick puts out: a 16:9 picture on top, the name in
+   the room left below it, the in/out pins over the picture's top edge so
+   wiring still works exactly as in the Names lens. */
+.raw-graph-brick-card.is-output {
+    display: block;
+    padding: 0;
+    overflow: hidden;
+}
+
+.raw-graph-brick-card.is-output .raw-brick-output {
+    margin: 0;
+    width: 100%;
+    border: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.raw-graph-brick-card.is-output .raw-brick-output--empty {
+    aspect-ratio: 16 / 9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--di-bg, #000);
+    color: var(--di-text-muted, rgba(255, 255, 255, 0.5));
+    font-size: 12px;
+}
+
+.raw-graph-brick-card.is-output .raw-brick-port-row {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    border-bottom: 0;
+    background: linear-gradient(rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0));
+    z-index: 1;
+}
+
+.raw-brick-output-title {
+    display: flex;
+    align-items: center;
+    padding: 0 7px;
+    overflow: hidden;
+}
+
+.raw-brick-output-name {
+    display: block;
+    width: 100%;
+    font-weight: 700;
+    color: var(--di-text, #fff);
+    overflow-wrap: normal;
+}
+
+.raw-bar-lens {
+    display: inline-flex;
+}
+
+/* A page inside the picture can carry its own scroll bar (a code page scrolls
+   in a frame of its own, out of reach of the preview's no-scrollbar style).
+   Laying the frame out 24px wider puts that bar past the card's clipped edge. */
+.raw-graph-brick-card.is-output .raw-brick-output iframe {
+    width: 1048px !important;
+}

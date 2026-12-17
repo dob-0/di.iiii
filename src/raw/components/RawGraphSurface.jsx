@@ -27,6 +27,7 @@ import {
 import { isPictureType, pictureIdOf } from '../../project/tops/vjDeck.js'
 import TopThumbnail from './TopThumbnail.jsx'
 import CardPreview from './cardPreview/CardPreview.jsx'
+import BrickOutputBody from './BrickOutputBody.jsx'
 import { hasCardPreview } from './cardPreview/previewTypes.js'
 import { cardEmptyHint } from '../utils/cardEmptyHint.js'
 import { isTypingTarget, keyHint, matchesKeyId } from '../input/keymap.js'
@@ -309,6 +310,9 @@ export default function RawGraphSurface({
     onMoveBrick = null,
     onConnectBrick = null,
     onDeleteBrickWire = null,
+    // 'names' (the brick's name fills the card) or 'output' (the card shows
+    // what the brick puts out, BrickOutputBody). Defaulted: Studio passes none.
+    brickLens = 'names',
     // How many nodes each node contains, by node id. Optional and defaulted:
     // Studio wraps this component read-only and passes nothing, and must keep
     // rendering exactly as before.
@@ -2719,12 +2723,16 @@ export default function RawGraphSurface({
                         const brickFill = !showBrickBody ? fillTitleLayout(zoom, cardH - 4, card.label, cardW) : null
                         const t = brickFill || farTitleLayout(zoom, cardH)
                         const swatch = !showBrickBody && !brickFill
+                        const isOutput = brickLens === 'output'
+                        // Output lens: a 16:9 picture on top, the name below in what is left.
+                        const outputTitleRoom = cardH - Math.round(cardW * 9 / 16)
+                        const outT = isOutput ? fillTitleLayout(zoom, outputTitleRoom, card.label, cardW) : null
                         return (
                             <div
                                 key={card.id}
                                 data-brick-id={card.projectId}
                                 data-brick-card-id={card.id}
-                                className={`raw-graph-node-card raw-graph-brick-card is-lod-${tier}${isSelected ? ' is-selected' : ''}${isHeld ? ' is-held' : ''}${isWireTarget ? ' is-wire-target' : ''}${swatch ? ' is-swatch' : ''}`}
+                                className={`raw-graph-node-card raw-graph-brick-card is-lod-${tier}${isSelected ? ' is-selected' : ''}${isHeld ? ' is-held' : ''}${isWireTarget ? ' is-wire-target' : ''}${swatch && !isOutput ? ' is-swatch' : ''}${isOutput ? ' is-output' : ''}`}
                                 style={{
                                     position: 'absolute',
                                     left: card.graphX,
@@ -2778,7 +2786,7 @@ export default function RawGraphSurface({
                                     }
                                 }}
                             >
-                                <header className="raw-graph-node-header raw-brick-header">
+                                {isOutput ? null : (<header className="raw-graph-node-header raw-brick-header">
                                     {card.isLive && showBrickBody ? (
                                         <span className="raw-brick-live-dot" title="Active" aria-hidden="true">●</span>
                                     ) : null}
@@ -2794,8 +2802,9 @@ export default function RawGraphSurface({
                                             {card.isDoor ? '3D door' : card.category}
                                         </span>
                                     ) : null}
-                                </header>
-                                {showBrickPorts && onConnectBrick ? (
+                                </header>)}
+                                {isOutput ? <BrickOutputBody card={card} /> : null}
+                                {(showBrickPorts || isOutput) && onConnectBrick ? (
                                     <div className="raw-brick-port-row">
                                         <span
                                             className="raw-brick-port raw-brick-port--in"
@@ -2825,7 +2834,17 @@ export default function RawGraphSurface({
                                         />
                                     </div>
                                 ) : null}
-                                {showBrickBody ? (
+                                {isOutput ? (
+                                    <div className="raw-brick-output-title" style={{ height: outputTitleRoom }}>
+                                        {outT ? (
+                                            <span
+                                                className="raw-brick-output-name"
+                                                style={{ fontSize: `${outT.fontSize}px`, lineHeight: FILL_TITLE_LINE }}
+                                            >{card.label}</span>
+                                        ) : null}
+                                    </div>
+                                ) : null}
+                                {showBrickBody && !isOutput ? (
                                     <div className="raw-brick-body">
                                         {card.swatches?.length ? (
                                             <div className="raw-brick-swatches" aria-label={`Palette inside ${card.label}`}>

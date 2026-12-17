@@ -39,6 +39,15 @@ import {
     pushDiCoreWire
 } from '../utils/diCoreClient.js'
 
+const BRICK_LENS_KEY = 'dii:brick-lens'
+const readBrickLens = () => {
+    try {
+        const fromUrl = new URLSearchParams(window.location.search).get('lens')
+        if (fromUrl === 'output' || fromUrl === 'names') return fromUrl
+        return window.localStorage.getItem(BRICK_LENS_KEY) === 'output' ? 'output' : 'names'
+    } catch { return 'names' }
+}
+
 const ask = (read) => new Promise((resolve) => { resolve(read()) })
 
 export default function SpaceBrickSurface({
@@ -77,6 +86,14 @@ export default function SpaceBrickSurface({
     const [creating, setCreating] = useState(false)
     const [createError, setCreateError] = useState(null)
     const [coreSummary, setCoreSummary] = useState(null)
+    // Names (the brick's name fills the card) or Output (each card shows what
+    // it puts out, like the old /spaces cards). ?lens=output wins, then the
+    // last pick on this device.
+    const [brickLens, setBrickLens] = useState(() => readBrickLens())
+    const pickBrickLens = useCallback((lens) => {
+        setBrickLens(lens)
+        try { window.localStorage.setItem(BRICK_LENS_KEY, lens) } catch { /* blocked */ }
+    }, [])
 
     // Subscribe to parallel Rust `di-core` engine (read-only telemetry + server-backed graph).
     useEffect(() => {
@@ -479,6 +496,20 @@ export default function SpaceBrickSurface({
                             onClick={() => setCreateOpen((open) => !open)}
                         >{createOpen ? 'Close' : '+ Brick'}</button>
                     ) : null}
+                    <span className="raw-bar-lens" role="group" aria-label="What the cards show">
+                        <button
+                            type="button"
+                            className={`raw-cell${brickLens === 'names' ? ' is-active' : ''}`}
+                            aria-pressed={brickLens === 'names'}
+                            onClick={() => pickBrickLens('names')}
+                        >Names</button>
+                        <button
+                            type="button"
+                            className={`raw-cell${brickLens === 'output' ? ' is-active' : ''}`}
+                            aria-pressed={brickLens === 'output'}
+                            onClick={() => pickBrickLens('output')}
+                        >Output</button>
+                    </span>
                     <span className="raw-cell raw-cell--count" aria-live="polite">
                         {brickCards.length} {brickCards.length === 1 ? 'brick' : 'bricks'}
                     </span>
@@ -558,6 +589,7 @@ export default function SpaceBrickSurface({
 
             <RawGraphSurface
                 key={scopeKey}
+                brickLens={brickLens}
                 topInset={isEmbed ? 0 : 40}
                 bottomInset={selectedBrick || selectedWire ? 44 : 0}
                 nodes={[]}

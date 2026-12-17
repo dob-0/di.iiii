@@ -152,7 +152,9 @@ const PREVIEW_VIEWPORT_HEIGHT = 576
 // loop). The iframe only mounts while the card is near the viewport so
 // off-screen spaces cost nothing, and unmounts again when scrolled away to
 // free its WebGL context. Boots are queued through requestPreviewBoot above.
-function SpaceCardPreview({ doorPath, label, blurb }) {
+// `live` (the bricks' Output lens): always show the real output, never the
+// name-only still — that lens exists to show what each thing puts out.
+export function SpaceCardPreview({ doorPath, label, blurb, live = false }) {
     const hostRef = useRef(null)
     const frameRef = useRef(null)
     const [visible, setVisible] = useState(false)
@@ -170,7 +172,7 @@ function SpaceCardPreview({ doorPath, label, blurb }) {
     // Default: a calm still, no hidden app per card (see spaceCardMode.js).
     // The stored poster of the 'live' mode still wins when there is one.
     const [mode] = useState(() => spaceCardPreviewMode())
-    const stillOnly = mode !== 'live' && !poster
+    const stillOnly = !live && mode !== 'live' && !poster
 
     useEffect(() => {
         const node = hostRef.current
