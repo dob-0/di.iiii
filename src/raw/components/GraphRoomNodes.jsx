@@ -6,6 +6,8 @@ import { useLampTypeVersion } from '../../project/nodes/light.lamp/useLampTypeVe
 import SceneEntityErrorBoundary from '../../components/SceneEntityErrorBoundary.jsx'
 import {
     NodeVisual,
+    RoomShell,
+    DevSceneProbe,
     buildSpatialChildMap,
     isSpatialNode,
     pickAuthoredCameraNode,
@@ -63,10 +65,14 @@ export default function GraphRoomNodes({
             && node.id !== authoredCameraId),
         [document.nodes, scopeId, authoredCameraId]
     )
-    if (!standing.length) return null
+    // Standing inside a Room, its shell stays round you (as in Nodes' room).
+    const scopeRoom = scopeId ? (document.nodes || []).find((node) => node.id === scopeId && node.typeId === 'world.room') || null : null
+    if (!standing.length && !scopeRoom) return null
 
     return (
         <Suspense fallback={null}>
+            {import.meta.env.DEV ? <DevSceneProbe /> : null}
+            {scopeRoom ? <RoomShell room={scopeRoom.values?.room} /> : null}
             {standing.map((node) => (
                 <SceneEntityErrorBoundary key={node.id} resetKey={node.id}>
                     <NodeVisual

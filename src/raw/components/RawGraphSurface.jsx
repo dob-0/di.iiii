@@ -2431,7 +2431,7 @@ export default function RawGraphSurface({
                                                 ? { fontSize: `${farTitle.fontSize}px`, lineHeight: FAR_TITLE_LINE, ...(swatch ? { visibility: 'hidden' } : {}) }
                                                 : { fontSize: `${farTitle.fontSize}px`, ...(swatch ? { visibility: 'hidden' } : {}) }}
                                     >{getNodeCardTitle(node)}</span>
-                                    {onOpenInStudio && node.typeId === 'geom.geo' && tier !== 'block' ? (
+                                    {onOpenInStudio && (node.typeId === 'geom.geo' || node.typeId === 'world.room') && tier !== 'block' ? (
                                         // The header's own small glyph button (the ● toggle's
                                         // class), so the card keeps its exact geometry.
                                         <button

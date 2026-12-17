@@ -5032,6 +5032,8 @@
     cursor: pointer;
 }
 .raw-room-exit:hover { background: rgba(var(--di-cyan-rgb), 0.14); }
+/* Inside a node the strip under the bar (.raw-inside-bar, 28px) sits where the exit was: the exit goes under it. */
+.raw-world-fullscreen.is-inside .raw-room-exit { top: calc(28px + 14px + var(--di-space-2)); }
 .raw-room-exit:focus-visible { outline: 2px solid rgba(var(--di-cyan-rgb), 0.7); outline-offset: 2px; }
 
 /* The projector cable: /out is a room and nothing else. Fixed and black so a

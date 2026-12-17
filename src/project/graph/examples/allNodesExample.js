@@ -274,6 +274,7 @@ export function buildAllNodesExample({ parentId = null, workspaceTop = 64 } = {}
     // showing what a thing IS, and an empty geo is a footprint tile, which is
     // true but teaches less than a geo with something standing in it.
     add('geo', 'geom.geo', { label: 'Geo', col: 5, row: 7, values: { position: [-2.5, 0, 0] } })
+    add('room', 'world.room', { label: 'Room', col: 5, row: 8, values: { position: [2.5, 0, 0], room: { parts: [{ name: 'floor', box: [-1, 1, -1, 1, -1.02, -1], color: '#0b0d10' }] } } })
     // The authored eye, standing in the example Geo so the census shows it
     // carried by a container like anything else.
     add('camera', 'world.camera', { label: 'Camera', col: 5, row: 8, insideKey: 'geo', values: { position: [2, 1.4, 2] } })

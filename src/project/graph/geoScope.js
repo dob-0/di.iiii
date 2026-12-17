@@ -37,7 +37,10 @@ export const GEO_ADD_TYPES = Object.freeze({
 
 const isSpatial = (node) => getNodeType(node?.typeId)?.render === 'spatial-3d'
 
-export const isGeoNode = (node) => node?.typeId === GEO_TYPE_ID
+// A Room (world.room) is stood in the same way: Studio opens inside it, its lamps are
+// the things the gizmo and the inspector move and aim (his N10319 "open it in studio that i edit").
+export const ROOM_TYPE_ID = 'world.room'
+export const isGeoNode = (node) => node?.typeId === GEO_TYPE_ID || node?.typeId === ROOM_TYPE_ID
 
 // Every Geo in the project, in document order — the Geo switcher's list.
 export const listGeoNodes = (document) => (document?.nodes || []).filter(isGeoNode)
@@ -223,7 +226,10 @@ export const geoNodeInspectorSections = (node, { assetKinds = true } = {}) => {
     const transform = [
         ...axisFields('Position', 'position'),
         ...axisFields('Rotation', 'rotation', { step: 0.05 }),
-        ...axisFields('Scale', 'scale', { step: 0.05, min: 0.01 })
+        ...axisFields('Scale', 'scale', { step: 0.05, min: 0.01 }),
+        // A lamp's aim in the words a lighting person uses (pan / tilt from
+        // straight down), over the same rotation — the type's own spotAim fields.
+        ...(type.configInputs || []).filter((f) => f.type === 'spotAim').map((f) => ({ ...f, component: 'values' }))
     ]
     const ASSET_KIND = { 'geom.model': 'model', 'media.video': 'video', 'media.audio': 'audio' }
     const own = []

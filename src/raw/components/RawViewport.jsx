@@ -442,7 +442,7 @@ function RoomPart({ part }) {
 }
 // Dev only: hands a test the room's camera and scene, so a check can count
 // what the 3D view really shows (lamps in view), not what the page lays out.
-function DevSceneProbe() {
+export function DevSceneProbe() {
     const { camera, scene } = useThree()
     useEffect(() => {
         if (!import.meta.env.DEV || typeof window === 'undefined') return undefined

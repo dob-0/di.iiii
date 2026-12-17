@@ -3759,7 +3759,7 @@ export default function RawEditor({
                 not only Worlds: the room you are standing in IS the thing
                 being built, whatever kind of node owns it. */}
             {isWorldFullscreen && (
-                <div className="raw-world-fullscreen" style={{ top: `${chromeVisible ? workspaceTop : 0}px` }}>
+                <div className={`raw-world-fullscreen${navStack.length > 1 ? ' is-inside' : ''}`} style={{ top: `${chromeVisible ? workspaceTop : 0}px` }}>
                     {/* The way back, on the surface itself: zen has no topbar,
                         and a fullscreen room whose only exit lives in hidden
                         chrome is a trap (measured: ⤢ in zen stranded you until
