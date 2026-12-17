@@ -95,6 +95,7 @@ export const FAMILY_BY_TYPE = {
     'device.osc.in': 'bring-in',
     'device.dmx.in': 'bring-in',
     'light.desk': 'bring-in',
+    'light.apc40': 'bring-in',
     'source.ar': 'bring-in',
     'source.insta360': 'bring-in',
     'source.stereo': 'bring-in',
@@ -163,6 +164,7 @@ export const FAMILY_BY_TYPE = {
     'signal.timer': 'numbers',
     'signal.cue': 'numbers',
     'light.decode': 'numbers',
+    'light.cues': 'numbers',
     'signal.trigger': 'numbers',
     'signal.speed': 'numbers',
     'logic.toggle': 'numbers',
@@ -1195,6 +1197,7 @@ export const NODE_TYPES = {
         inputs: [],
         outputs: [
             { id: 'dmx',      type: 'any',     label: 'DMX'      },
+            { id: 'desk',     type: 'any',     label: 'Desk'     },
             { id: 'master',   type: 'number',  label: 'Master'   },
             { id: 'bpm',      type: 'number',  label: 'BPM'      },
             { id: 'blackout', type: 'boolean', label: 'Blackout' },
@@ -1264,6 +1267,69 @@ export const NODE_TYPES = {
             { id: 'universe', type: 'number', label: 'Universe', min: 1, max: 16, step: 1 },
             { id: 'address',  type: 'number', label: 'Address',  min: 1, max: 512, step: 1 },
         ],
+        render: 'hidden',
+    },
+
+    // Live read-only APC40 MIDI pad matrix & control map mirror: wired from
+    // Light Desk (`desk`) and optionally Web MIDI (`midi`). Unplugging `desk`
+    // drops offline immediately.
+    'light.apc40': {
+        id: 'light.apc40',
+        label: 'APC40 MIDI',
+        category: 'device',
+        runtime: 'any',
+        singleton: false,
+        keywords: ['midi', 'apc40', 'akai', 'pads', 'faders', 'knobs', 'controller', 'light', 'lighting', 'desk'],
+        inputs: [
+            { id: 'desk', type: 'any', label: 'Desk' },
+            { id: 'midi', type: 'any', label: 'MIDI In' },
+        ],
+        outputs: [
+            { id: 'pad',  type: 'number', label: 'Pad'  },
+            { id: 'page', type: 'number', label: 'Page' },
+            { id: 'look', type: 'string', label: 'Look' },
+            { id: 'maps', type: 'number', label: 'Maps' },
+        ],
+        defaultValues: {
+            page: 0,
+        },
+        configInputs: [
+            {
+                id: 'page',
+                type: 'number',
+                label: 'Page',
+                options: [
+                    { value: 0, label: 'Auto (active pad)' },
+                    { value: 1, label: 'Page 1 (pads 1–40)' },
+                    { value: 2, label: 'Page 2 (pads 41–56)' },
+                ],
+            },
+        ],
+        render: 'hidden',
+    },
+
+    // Live read-only Cue Stack & On-Air Layer mirror: wired from Light Desk
+    // (`desk`) and Beat (`beat`). Unplugging `desk` drops offline immediately.
+    'light.cues': {
+        id: 'light.cues',
+        label: 'Cue Stack',
+        category: 'signal',
+        runtime: 'any',
+        singleton: false,
+        keywords: ['cue', 'cues', 'stack', 'layer', 'onair', 'look', 'show', 'light', 'lighting', 'desk'],
+        inputs: [
+            { id: 'desk', type: 'any', label: 'Desk' },
+            { id: 'beat', type: 'any', label: 'Beat' },
+        ],
+        outputs: [
+            { id: 'index',    type: 'number', label: 'Cue #'    },
+            { id: 'count',    type: 'number', label: 'Total'    },
+            { id: 'name',     type: 'string', label: 'Cue'      },
+            { id: 'look',     type: 'string', label: 'Look'     },
+            { id: 'layer',    type: 'string', label: 'Layer'    },
+            { id: 'progress', type: 'number', label: 'Progress' },
+        ],
+        defaultValues: {},
         render: 'hidden',
     },
 

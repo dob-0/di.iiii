@@ -65,14 +65,21 @@ const decodePixelsRgbw = (arr, startOffset, pixelCount) => {
     }
 }
 
-export const computeDeskOutputs = (frame) => {
+export const computeDeskOutputs = (frame, deskOverview = null) => {
     const ok = Boolean(frame?.ok)
-    const rawMaster = ok && Number.isFinite(frame.master) ? frame.master : 0
+    const deskOk = Boolean(deskOverview?.ok)
+    const rawMaster = ok && Number.isFinite(frame.master)
+        ? frame.master
+        : (deskOk && Number.isFinite(deskOverview.summary?.master) ? deskOverview.summary.master : 0)
     const master = Math.round((Math.max(0, Math.min(255, rawMaster)) / 255) * 1000) / 1000
-    const blackout = ok ? Boolean(frame.blackout) : false
+    const blackout = ok ? Boolean(frame.blackout) : (deskOk ? Boolean(deskOverview.summary?.blackout) : false)
     const bpm = ok && Number.isFinite(frame.bpm) ? Number(frame.bpm) : 120
-    const look = ok ? String(frame.lookId || '') : ''
-    const cue = ok && Number.isFinite(frame.cueIndex) ? Number(frame.cueIndex) : 0
+    const look = ok && frame.lookId
+        ? String(frame.lookId)
+        : (deskOk ? String(deskOverview.onair?.lookId || '') : '')
+    const cue = ok && Number.isFinite(frame.cueIndex) && frame.cueIndex > 0
+        ? Number(frame.cueIndex)
+        : (deskOk && Number.isFinite(deskOverview.cues?.index) ? Number(deskOverview.cues.index) : 0)
     const dmx = ok
         ? {
             kind: 'dmx-bus',
@@ -82,7 +89,118 @@ export const computeDeskOutputs = (frame) => {
             rev: frame.rev || 0,
         }
         : null
-    return { dmx, master, bpm, blackout, look, cue }
+    const desk = deskOk
+        ? {
+            kind: 'desk-bus',
+            show: deskOverview.show || {},
+            summary: deskOverview.summary || {},
+            onair: {
+                ...(deskOverview.onair || {}),
+                lookId: look || deskOverview.onair?.lookId || '',
+                blackout,
+            },
+            layers: Array.isArray(deskOverview.layers) ? deskOverview.layers : [],
+            cues: deskOverview.cues || { list: [] },
+            midi: deskOverview.midi || { mapCount: 0, counts: {}, maps: [] },
+            pads: Array.isArray(deskOverview.pads) ? deskOverview.pads : [],
+            rev: (deskOverview.rev || 0) + (frame?.rev ? 0 : 0),
+        }
+        : null
+    return { dmx, desk, master, bpm, blackout, look, cue }
+}
+
+const OFFLINE_APC40 = Object.freeze({
+    connected: false,
+    pad: 0,
+    page: 1,
+    look: '',
+    maps: 0,
+    counts: {},
+    activePad: null,
+    pagePads: [],
+    totalPads: 0,
+    totalPages: 1,
+})
+
+// Pure wired APC40 MIDI & pad-matrix decoder. Strictly requires its wired `desk`
+// bus — unplugging `desk` immediately drops the APC40 view offline.
+export const decodeApc40FromDesk = (deskBus, { page = 0 } = {}) => {
+    if (!deskBus || typeof deskBus !== 'object' || deskBus.kind !== 'desk-bus') {
+        return { ...OFFLINE_APC40 }
+    }
+    const pads = Array.isArray(deskBus.pads) ? deskBus.pads : []
+    const onAirLookId = String(deskBus.onair?.lookId || '')
+    const activePad = pads.find((p) => p.id && p.id === onAirLookId) || null
+    const maxPage = pads.reduce((m, p) => Math.max(m, Number(p.page) || 0), 0)
+    const totalPages = maxPage + 1
+    const requested = Math.round(Number(page) || 0)
+    const pageZero = requested >= 1 && requested <= totalPages
+        ? requested - 1
+        : (activePad ? Number(activePad.page) || 0 : 0)
+    const pagePads = pads.filter((p) => (Number(p.page) || 0) === pageZero)
+    const maps = Number(deskBus.midi?.mapCount) || 0
+    const counts = deskBus.midi?.counts || {}
+    return {
+        connected: true,
+        pad: activePad ? (Number(activePad.pad) || 0) + 1 : 0,
+        page: pageZero + 1,
+        look: activePad ? String(activePad.name || activePad.id) : onAirLookId,
+        maps,
+        counts,
+        activePad,
+        pagePads,
+        totalPads: pads.length,
+        totalPages,
+    }
+}
+
+const OFFLINE_CUES = Object.freeze({
+    connected: false,
+    index: 0,
+    count: 0,
+    name: '',
+    look: '',
+    layer: '',
+    progress: 0,
+    running: false,
+    fading: false,
+    list: [],
+    layers: [],
+    fx: { mode: 'none', enabled: false },
+})
+
+// Pure wired Cue Stack + Layer decoder. Strictly requires its wired `desk` bus.
+export const decodeCuesFromDesk = (deskBus) => {
+    if (!deskBus || typeof deskBus !== 'object' || deskBus.kind !== 'desk-bus') {
+        return { ...OFFLINE_CUES }
+    }
+    const cues = deskBus.cues || {}
+    const list = Array.isArray(cues.list) ? cues.list : []
+    const layers = Array.isArray(deskBus.layers) ? deskBus.layers : []
+    const activeLayer = layers.find((l) => l.on) || layers[0] || null
+    const index = Number.isFinite(cues.index) ? Number(cues.index) : 0
+    const count = Number.isFinite(cues.n) ? Number(cues.n) : list.length
+    const activeCue = list[Math.max(0, index - 1)] || null
+    const name = String(cues.name || activeCue?.name || '')
+    const look = String(deskBus.onair?.lookId || activeLayer?.lookId || activeCue?.lookId || '')
+    const layer = activeLayer
+        ? `${activeLayer.id} · ${String(activeLayer.merge || 'ltp').toUpperCase()}`
+        : ''
+    const progress = clamp01(cues.progress ?? 0)
+    return {
+        connected: true,
+        index,
+        count,
+        name,
+        look,
+        layer,
+        progress,
+        running: Boolean(cues.running),
+        fading: Boolean(cues.fading),
+        list,
+        layers,
+        fx: deskBus.summary?.fx || { mode: 'none', enabled: false },
+    }
 }
 
 const DARK_FIXTURE = Object.freeze({

@@ -2,6 +2,7 @@ import { getNodeType } from '../../../project/nodeRegistry.js'
 import { createNodeGraphContext, evaluateNodeInputs, evaluateNodeOutput } from '../../../project/graph/nodeGraphRuntime.js'
 import { wearConstructorGeometry } from '../../../project/graph/constructorGeometry.js'
 import { isGeometryDescriptor } from '../../../project/graph/geometryDescriptor.js'
+import { decodeApc40FromDesk, decodeCuesFromDesk } from '../../../project/nodes/light.mirror/lightMirrorModel.js'
 import { cardPreviewKind } from './previewTypes.js'
 
 // What a card's preview draws, as plain data: the node's RESOLVED values (a
@@ -64,19 +65,49 @@ const resolveRigPayload = (node, allNodes, edges, liveRev = 0) => {
 
     if (node.typeId === 'light.desk') {
         const dmxFrame = evaluateNodeOutput(node, 'dmx', context)
+        const deskBus = evaluateNodeOutput(node, 'desk', context)
         const master = evaluateNodeOutput(node, 'master', context)
         const blackout = evaluateNodeOutput(node, 'blackout', context)
         const bpm = evaluateNodeOutput(node, 'bpm', context)
         const look = evaluateNodeOutput(node, 'look', context)
+        const cue = evaluateNodeOutput(node, 'cue', context)
         return {
             kind: 'rig',
             typeId: node.typeId,
             mode: 'desk',
             dmxFrame,
+            deskBus,
             master,
             blackout,
             bpm,
             look,
+            cue,
+            liveRev,
+        }
+    }
+
+    if (node.typeId === 'light.apc40') {
+        const inputs = evaluateNodeInputs(node, context)
+        const apc = decodeApc40FromDesk(inputs.desk, { page: node?.values?.page ?? 0 })
+        return {
+            kind: 'rig',
+            typeId: node.typeId,
+            mode: 'apc40',
+            apc,
+            midiInConnected: inputs.midi !== undefined && inputs.midi !== null,
+            liveRev,
+        }
+    }
+
+    if (node.typeId === 'light.cues') {
+        const inputs = evaluateNodeInputs(node, context)
+        const cues = decodeCuesFromDesk(inputs.desk)
+        return {
+            kind: 'rig',
+            typeId: node.typeId,
+            mode: 'cues',
+            cues,
+            beatPulse: Boolean(inputs.beat),
             liveRev,
         }
     }

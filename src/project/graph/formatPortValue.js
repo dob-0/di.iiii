@@ -79,6 +79,16 @@ export function formatPortValue(value, type = 'any') {
             empty: false,
         }
     }
+    if (value?.kind === 'desk-bus') {
+        const looks = Number(value.summary?.looks) || 0
+        const cues = Number(value.cues?.n) || 0
+        const maps = Number(value.midi?.mapCount) || 0
+        return {
+            text: `Desk · ${looks} looks · ${cues} cues · ${maps} MIDI`,
+            swatch: null,
+            empty: false,
+        }
+    }
 
     // Reached by a live output carrying a MediaStream, an AudioBuffer, a model
     // — things with no honest one-line reading. Saying so beats "[object

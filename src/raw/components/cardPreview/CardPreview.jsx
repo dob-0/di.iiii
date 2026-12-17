@@ -4,14 +4,15 @@ import { canPreview, registerCardPreview } from './cardPreviewHub.js'
 import { resolveCardPreview } from './resolvePreview.js'
 import { drawRigPreview } from './rigPreviewCanvas.js'
 import { cardEmptyHint } from '../../utils/cardEmptyHint.js'
-import { useLightMirrorFrame } from '../../../project/nodes/light.mirror/lightMirrorStore.js'
+import { useLightDeskOverview, useLightMirrorFrame } from '../../../project/nodes/light.mirror/lightMirrorStore.js'
 import './cardPreview.css'
 
-const RIG_PREVIEW_TYPES = new Set(['light.desk', 'light.decode', 'light.lamp'])
+const RIG_PREVIEW_TYPES = new Set(['light.desk', 'light.apc40', 'light.cues', 'light.decode', 'light.lamp'])
+const DESK_OVERVIEW_TYPES = new Set(['light.desk', 'light.apc40', 'light.cues'])
 
 // The live picture on the card of a node that makes something visible — the
 // cube itself, turning slowly, in its real size and colour, or live lighting
-// beams/stage plan for lighting rig nodes.
+// beams/APC40 matrix/cue stack/stage plan for lighting rig nodes.
 export default function CardPreview({ node, nodes, edges, top }) {
     const canvasRef = useRef(null)
     const handleRef = useRef(null)
@@ -25,9 +26,12 @@ export default function CardPreview({ node, nodes, edges, top }) {
         return false
     }, [node, nodes])
 
-    // Subscribe to live DMX frames ONLY for lighting nodes & rig containers.
+    const needsLiveDesk = Boolean(node && DESK_OVERVIEW_TYPES.has(node.typeId))
+
+    // Subscribe to live DMX / Desk frames ONLY for lighting nodes & rig containers.
     const liveFrame = useLightMirrorFrame(needsLiveRig)
-    const liveRev = needsLiveRig ? (liveFrame?.rev || 0) : 0
+    const liveDesk = useLightDeskOverview(needsLiveDesk)
+    const liveRev = (needsLiveRig ? (liveFrame?.rev || 0) : 0) + (needsLiveDesk ? (liveDesk?.rev || 0) * 100000 : 0)
 
     const resolved = useMemo(
         () => resolveCardPreview(node, { nodes, edges, liveRev }),

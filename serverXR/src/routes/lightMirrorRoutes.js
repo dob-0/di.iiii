@@ -1,17 +1,28 @@
 const http = require('http')
 const https = require('https')
 
-// Read-only visual DMX mirror proxy for the local lighting desk (N10194).
+// Read-only visual DMX + Desk mirror proxy for the local lighting desk (N10194).
 //
 // Hard safety invariants:
 //   1. GET only — never sends GO, load, hold, master, blackout, or any write.
-//   2. Whitelist ONLY /light/api/dmx (~5.4 KB) and /light/api/clock (129 B).
+//   2. Whitelist ONLY tiny read-only endpoints (~26 KB combined).
 //      NEVER calls /light/api/state (255 MB OOM trap) or /light/api/looks (74 MB).
 //   3. Loopback-only target host (127.0.0.1 / localhost / *.localhost).
-//   4. Fast in-memory cache (80 ms DMX, 500 ms clock) so multiple tabs or nodes
-//      smoothly animate the 3D rig (~12 fps) without stressing the live desk.
+//   4. Fast in-memory caches (80 ms DMX, 400–2000 ms desk/MIDI/cues) so multiple
+//      tabs or nodes animate smoothly without stressing the live desk.
 
-const ALLOWED_ENDPOINTS = Object.freeze(['dmx', 'clock'])
+const ALLOWED_ENDPOINTS = Object.freeze([
+  'dmx',
+  'clock',
+  'summary',
+  'onair',
+  'show',
+  'layers',
+  'cues',
+  'midi',
+  'midi/padorder'
+])
+const ALLOWED_SET = new Set(ALLOWED_ENDPOINTS)
 const ALLOWED_HOSTS = new Set(['127.0.0.1', 'localhost', 'diiii.localhost'])
 
 function isAllowedTargetBase(rawBase) {
@@ -97,11 +108,111 @@ function normalizeDmxFrame({ dmx, clock }, fetchedAt, rev) {
   }
 }
 
+function normalizeDeskSnapshot({ summary, onair, show, layers, cues, midi, padOrder }, fetchedAt, rev) {
+  const rawLayers = Array.isArray(layers?.layers) ? layers.layers : []
+  const normLayers = rawLayers.map((l) => ({
+    id: String(l?.id || ''),
+    name: String(l?.name || l?.id || ''),
+    lookId: String(l?.lookId || ''),
+    level: Number.isFinite(l?.level) ? Math.max(0, Math.min(1, Number(l.level))) : 0,
+    on: Boolean(l?.on),
+    merge: String(l?.merge || 'ltp'),
+    fadeMs: Number.isFinite(l?.fadeMs) ? Number(l.fadeMs) : 0,
+    firedBy: String(l?.firedBy || '')
+  }))
+
+  const rawCues = cues?.cues && typeof cues.cues === 'object' ? cues.cues : {}
+  const rawCueList = Array.isArray(rawCues.list) ? rawCues.list : []
+  const normCueList = rawCueList.map((c, idx) => ({
+    index: idx + 1,
+    id: String(c?.id || ''),
+    name: String(c?.name || `Cue ${idx + 1}`),
+    lookId: String(c?.lookId || ''),
+    hold: Number.isFinite(c?.hold) ? Number(c.hold) : 0,
+    fade: Number.isFinite(c?.fade) ? Number(c.fade) : 0
+  }))
+
+  const rawMaps = Array.isArray(midi?.midi?.maps) ? midi.midi.maps : []
+  const counts = {}
+  const normMaps = rawMaps.map((m) => {
+    const key = String(m?.key || '')
+    const prefix = key.split(':')[0] || 'other'
+    counts[prefix] = (counts[prefix] || 0) + 1
+    return {
+      key,
+      type: String(m?.type || ''),
+      ch: Number.isFinite(m?.ch) ? Number(m.ch) : 0,
+      num: Number.isFinite(m?.num) ? Number(m.num) : 0
+    }
+  })
+
+  const rawPads = Array.isArray(padOrder?.pads) ? padOrder.pads : []
+  const normPads = rawPads.map((p) => ({
+    slot: Number.isFinite(p?.slot) ? Number(p.slot) : 0,
+    page: Number.isFinite(p?.page) ? Number(p.page) : 0,
+    pad: Number.isFinite(p?.pad) ? Number(p.pad) : 0,
+    row: Number.isFinite(p?.row) ? Number(p.row) : 0,
+    column: Number.isFinite(p?.column) ? Number(p.column) : 0,
+    id: String(p?.id || ''),
+    name: String(p?.name || p?.id || ''),
+    brightness: Number.isFinite(p?.brightness) ? Number(p.brightness) : 0
+  }))
+
+  const onAirLookId = String(onair?.lookId || normLayers[0]?.lookId || '')
+  return {
+    ok: true,
+    readOnly: true,
+    rev,
+    fetchedAt,
+    show: {
+      space: String(show?.space || ''),
+      label: String(show?.label || show?.space || ''),
+      live: Boolean(show?.live)
+    },
+    summary: {
+      master: Number.isFinite(summary?.master) ? Math.max(0, Math.min(255, Number(summary.master))) : 0,
+      blackout: Boolean(summary?.blackout ?? onair?.blackout),
+      fixtures: Number.isFinite(summary?.fixtures) ? Number(summary.fixtures) : 0,
+      looks: Number.isFinite(summary?.looks) ? Number(summary.looks) : 0,
+      fx: summary?.fx || { mode: 'none', bpm: 120, depth: 0, enabled: false },
+      chase: summary?.chase || { enabled: false, index: 0, count: 0 },
+      universes: Array.isArray(summary?.universes) ? summary.universes : []
+    },
+    onair: {
+      lookId: onAirLookId,
+      layerId: String(onair?.layerId || normLayers[0]?.id || ''),
+      blackout: Boolean(onair?.blackout),
+      rev: Number.isFinite(onair?.rev) ? Number(onair.rev) : 0
+    },
+    layers: normLayers,
+    cues: {
+      project: String(rawCues.project || ''),
+      index: Number.isFinite(rawCues.index) ? Number(rawCues.index) + 1 : 0,
+      n: Number.isFinite(rawCues.n) ? Number(rawCues.n) : normCueList.length,
+      name: String(rawCues.name || ''),
+      running: Boolean(rawCues.running),
+      loop: Boolean(rawCues.loop),
+      autoplay: Boolean(rawCues.autoplay),
+      progress: Number.isFinite(rawCues.progress) ? Number(rawCues.progress) : 0,
+      fading: Boolean(rawCues.fading),
+      list: normCueList
+    },
+    midi: {
+      mapCount: normMaps.length,
+      counts,
+      maps: normMaps
+    },
+    pads: normPads
+  }
+}
+
 function registerLightMirrorRoutes(app, {
   targetBase = process.env.LIGHT_MIRROR_BASE || 'http://diiii.localhost',
   fetcher = fetchJson,
   dmxTtlMs = 80,
   clockTtlMs = 500,
+  deskTtlMs = 400,
+  midiTtlMs = 2000,
   nowFn = () => Date.now()
 } = {}) {
   if (!isAllowedTargetBase(targetBase)) {
@@ -109,25 +220,28 @@ function registerLightMirrorRoutes(app, {
   }
   const cleanBase = targetBase.replace(/\/+$/, '')
 
-  let dmxCache = { at: 0, data: null }
-  let clockCache = { at: 0, data: null }
-  let dmxInflight = null
-  let clockInflight = null
+  const caches = new Map()
+  const inflights = new Map()
   let rev = 0
+  let deskRev = 0
 
-  const readEndpoint = async (endpoint, cacheRef, ttlMs, getInflight, setInflight) => {
+  const readEndpoint = async (endpoint, ttlMs) => {
+    if (!ALLOWED_SET.has(endpoint)) {
+      throw new Error(`lightMirrorRoutes: endpoint "${endpoint}" is not whitelisted`)
+    }
     const now = nowFn()
-    if (cacheRef.data && now - cacheRef.at < ttlMs) return cacheRef.data
-    if (getInflight()) return getInflight()
+    const cached = caches.get(endpoint)
+    if (cached && now - cached.at < ttlMs) return cached.data
+    if (inflights.has(endpoint)) return inflights.get(endpoint)
     const p = fetcher(`${cleanBase}/light/api/${endpoint}`)
       .then((data) => {
-        cacheRef.data = data
-        cacheRef.at = nowFn()
+        caches.set(endpoint, { at: nowFn(), data })
         if (endpoint === 'dmx') rev += 1
+        if (endpoint === 'onair' || endpoint === 'cues' || endpoint === 'layers') deskRev += 1
         return data
       })
-      .finally(() => setInflight(null))
-    setInflight(p)
+      .finally(() => inflights.delete(endpoint))
+    inflights.set(endpoint, p)
     return p
   }
 
@@ -135,8 +249,8 @@ function registerLightMirrorRoutes(app, {
     res.set('Cache-Control', 'no-store')
     try {
       const [dmx, clock] = await Promise.all([
-        readEndpoint('dmx', dmxCache, dmxTtlMs, () => dmxInflight, (v) => { dmxInflight = v }),
-        readEndpoint('clock', clockCache, clockTtlMs, () => clockInflight, (v) => { clockInflight = v })
+        readEndpoint('dmx', dmxTtlMs),
+        readEndpoint('clock', clockTtlMs)
       ])
       res.json(normalizeDmxFrame({ dmx, clock }, nowFn(), rev))
     } catch (err) {
@@ -150,11 +264,36 @@ function registerLightMirrorRoutes(app, {
       })
     }
   })
+
+  app.get('/api/light-mirror/desk', async (req, res) => {
+    res.set('Cache-Control', 'no-store')
+    try {
+      const [summary, onair, show, layers, cues, midi, padOrder] = await Promise.all([
+        readEndpoint('summary', deskTtlMs),
+        readEndpoint('onair', deskTtlMs),
+        readEndpoint('show', midiTtlMs),
+        readEndpoint('layers', deskTtlMs),
+        readEndpoint('cues', Math.max(deskTtlMs, 800)),
+        readEndpoint('midi', midiTtlMs),
+        readEndpoint('midi/padorder', midiTtlMs)
+      ])
+      res.json(normalizeDeskSnapshot({ summary, onair, show, layers, cues, midi, padOrder }, nowFn(), deskRev))
+    } catch (err) {
+      res.status(200).json({
+        ok: false,
+        readOnly: true,
+        rev: deskRev,
+        fetchedAt: nowFn(),
+        error: err?.message || 'Light desk unreachable'
+      })
+    }
+  })
 }
 
 module.exports = {
   registerLightMirrorRoutes,
   normalizeDmxFrame,
+  normalizeDeskSnapshot,
   isAllowedTargetBase,
   ALLOWED_ENDPOINTS
 }

@@ -2104,12 +2104,12 @@ export default function RawGraphSurface({
                         const pictureKind = isPictureType(node.typeId) || hasCardPreview(node.typeId)
                         const pictureTop = Math.max(inputs.length, outputs.length, 1) * PORT_ROW_HEIGHT + 4
                         const bodyEmpty = !isEditing && !rowsShown && !portlessSummary
-                        // the name fills the band above the picture; when it cannot fit there whole,
-                        // the name comes first: it fills the card and the picture steps aside
-                        const bandTitle = bodyEmpty && pictureKind && tier !== 'block'
+                        // the name fills the band above the picture when zoomed out; at full
+                        // zoom the header title and port labels stay legible above the live picture
+                        const bandTitle = bodyEmpty && pictureKind && tier !== 'block' && tier !== 'full'
                             ? fillTitleLayout(zoom, HEADER_HEIGHT + pictureTop - 4, getNodeCardTitle(node), cardWidth(node))
                             : null
-                        const hasPicture = pictureKind && tier !== 'block' && (!bodyEmpty || Boolean(bandTitle) || !fillTitleLayout(zoom, h, getNodeCardTitle(node), cardWidth(node)))
+                        const hasPicture = pictureKind && tier !== 'block' && (tier === 'full' || !bodyEmpty || Boolean(bandTitle) || !fillTitleLayout(zoom, h, getNodeCardTitle(node), cardWidth(node)))
                         const fillTitle = bodyEmpty
                             ? (hasPicture ? bandTitle : fillTitleLayout(zoom, h, getNodeCardTitle(node), cardWidth(node)))
                             : null

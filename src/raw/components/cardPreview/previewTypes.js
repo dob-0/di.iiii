@@ -36,7 +36,7 @@ const NO_PREVIEW = new Set([
 ])
 
 const LIGHT_TYPES = new Set(['world.light', 'light.point', 'world.environment'])
-const RIG_TYPES = new Set(['light.desk', 'light.decode', 'light.lamp'])
+const RIG_TYPES = new Set(['light.desk', 'light.apc40', 'light.cues', 'light.decode', 'light.lamp'])
 // Spatial, but their room body is a placeholder (a floor tile, a wireframe
 // box) — the thing worth seeing is the shape they hold.
 const SHAPE_CARRIERS = new Set(['geom.geo', 'geom.constructor'])
