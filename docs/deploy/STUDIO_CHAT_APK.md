@@ -1,5 +1,12 @@
 # The studio chat as an installed app
 
+> **2026-12-17: the APK is now iiii.id, the whole di.** Same package (`xyz.distudio.chat`) and same key, so every
+> phone that has the chat app updates into it (owner N10015). It opens `https://diiii.xyz/` (start `/`, scope the
+> whole origin), shown name `iiii.id`, version 1.1.0 (code 5), target level 36. The web half below is unchanged:
+> the chat's manifest and worker stay scoped to `/chat`, and the APK needs neither, because a Trusted Web Activity
+> is verified by `assetlinks.json` for the whole origin. Offline for the whole di would need its own worker,
+> designed and reviewed on its own, never the chat one moved.
+
 `/chat` is an ordinary page. Two things turn it into something a phone installs:
 a web manifest, and — for people who want a file to send rather than a link to
 open — an Android APK that wraps the same address.
@@ -64,12 +71,14 @@ layout the modern SDK does not use, and refuses the path without it.
 ### Rebuild
 
 ```bash
-cd android-twa
-export JAVA_HOME=$HOME/android-sdk/jdk
-export BUBBLEWRAP_KEYSTORE_PASSWORD=$(cat ~/di-backups/keystores/dii-studio-chat.password)
-export BUBBLEWRAP_KEY_PASSWORD=$BUBBLEWRAP_KEYSTORE_PASSWORD
-npx @bubblewrap/cli build --skipPwaValidation
+android-twa/build.sh
 ```
+
+One command, no prompts: it regenerates the git-ignored Android project from `twa-manifest.json`
+(`bubblewrap update`, pinned 1.28.1), keeps the target level at 36 or more, builds, signs with the key
+(the password is read from its file inside the script, never printed or put on a command line), and prints the
+key fingerprint, package, version, target level and shown name of the result. The SDK now lives at
+`~/tools/android-sdk` (paths below are from 2026-09-10).
 
 Output: `app-release-signed.apk` (the file to hand out) and
 `app-release-bundle.aab` (only needed for a Play Store listing, which this is not).
@@ -113,10 +122,9 @@ retired.
 
 ### Traps
 
-- **The icons are fetched over HTTP at build time.** `iconUrl` and
-  `webManifestUrl` in `twa-manifest.json` point at a local server serving `dist/`
-  (`http://localhost:4010/...`) so a build does not depend on the artwork already
-  being deployed. `host` and `fullScopeUrl` are what decide where the app goes.
+- **The icons are fetched over HTTP at build time.** Since 1.1.0 `iconUrl` points at the deployed
+  `https://diiii.xyz/chat-app/icon-*.png` (no local server needed); `webManifestUrl` is gone, because the
+  chat's web manifest starts at `/chat` and is not the app's. `host` and `fullScopeUrl` are what decide where the app goes.
 - **The app is host-locked.** One APK opens one origin. A build for the dev tier is a
   different app from the build for the live site, and they cannot be swapped by
   changing a setting on the phone.
