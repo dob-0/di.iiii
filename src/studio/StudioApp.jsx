@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { lazy, Suspense, useMemo } from 'react'
 import useDocumentTitle from '../hooks/useDocumentTitle.js'
 import { pageTitle } from '../hooks/pageTitles.js'
 import StudioThemeProvider from './StudioThemeProvider.jsx'
@@ -15,6 +15,16 @@ import {
 } from './utils/studioRouting.js'
 import './styles/studio.css'
 
+const SpaceBrickSurface = lazy(() => import('../raw/components/SpaceBrickSurface.jsx'))
+
+const wantsListSpacesView = () => {
+    if (typeof window === 'undefined') return false
+    try {
+        return new URLSearchParams(window.location.search).get('view') === 'list'
+    } catch {
+        return false
+    }
+}
 
 export default function StudioApp({ initialRoute }) {
     const route = initialRoute
@@ -39,7 +49,12 @@ export default function StudioApp({ initialRoute }) {
             return <StudioHub spaceId={route.spaceId} />
         }
         if (route.page === STUDIO_PAGE_SPACES) {
-            return <SpaceHub />
+            if (wantsListSpacesView()) return <SpaceHub />
+            return (
+                <Suspense fallback={null}>
+                    <SpaceBrickSurface level="root" />
+                </Suspense>
+            )
         }
         return <StudioHub spaceId={DEFAULT_STUDIO_SPACE_ID} />
     }, [route.page, route.projectId, route.spaceId])

@@ -295,15 +295,17 @@ export default function RawGraphSurface({
     objectCards = [],
     selectedObjectId = null,
     onSelectObject = null,
-    // LEVEL BRICKS (src/raw/utils/brickCards.js): drawn, not stored project
-    // cards rendered on the exact same canvas and card skeleton as nodes, one
-    // level at a time by reference. Each brick carries selectable multi-loop
-    // openers (Nodes, Studio, Perform, Projection).
+    // LEVEL BRICKS (src/raw/utils/brickCards.js): drawn, not stored space,
+    // project, or loop bricks rendered on the exact same canvas and card
+    // skeleton as nodes, with real dragging, ports, and multi-loop wiring.
     brickCards = [],
+    brickWires = [],
     selectedBrickId = null,
     onSelectBrick = null,
     onEnterBrick = null,
-    onOpenBrickDoor = null,
+    onMoveBrick = null,
+    onConnectBrick = null,
+    onDeleteBrickWire = null,
     // How many nodes each node contains, by node id. Optional and defaulted:
     // Studio wraps this component read-only and passes nothing, and must keep
     // rendering exactly as before.
@@ -518,9 +520,31 @@ export default function RawGraphSurface({
     // follows, so a held card moving does not restart the effect every frame.
     const nodePropById = useMemo(() => new Map(nodesProp.map((node) => [node.id, node])), [nodesProp])
 
+    const [draggingBrickId, setDraggingBrickId] = useState(null)
+    const [brickDragPos, setBrickDragPos] = useState(null)
+    const brickDragStartRef = useRef(null)
+    const brickDragMovedRef = useRef(false)
+    const [pendingBrickWire, setPendingBrickWire] = useState(null)
+    const [hoveredBrickWireId, setHoveredBrickWireId] = useState(null)
+
+    const renderedBrickCards = useMemo(() => {
+        if (!brickDragPos) return brickCards
+        return brickCards.map((card) => (
+            card.id === brickDragPos.id
+                ? { ...card, graphX: brickDragPos.x, graphY: brickDragPos.y }
+                : card
+        ))
+    }, [brickCards, brickDragPos])
+
+    const brickById = useMemo(() => {
+        const map = new Map()
+        for (const card of renderedBrickCards) map.set(card.id, card)
+        return map
+    }, [renderedBrickCards])
+
     const cardsInView = useMemo(
-        () => (objectCards.length || brickCards.length ? [...nodes, ...objectCards, ...brickCards] : nodes),
-        [nodes, objectCards, brickCards]
+        () => (objectCards.length || renderedBrickCards.length ? [...nodes, ...objectCards, ...renderedBrickCards] : nodes),
+        [nodes, objectCards, renderedBrickCards]
     )
     const onLeaveScopeRef = useRef(onLeaveScope)
     useEffect(() => { onLeaveScopeRef.current = onLeaveScope }, [onLeaveScope])
@@ -1635,6 +1659,98 @@ export default function RawGraphSurface({
         }
     }, [isPanning])
 
+    useEffect(() => {
+        if (!draggingBrickId) return undefined
+        const move = (event) => {
+            const start = brickDragStartRef.current
+            if (!start) return
+            const dist = Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY)
+            if (dist > 4) brickDragMovedRef.current = true
+            const point = clientPointToGraphPoint(event.clientX, event.clientY)
+            const x = Math.round(point.x - start.offsetX)
+            const y = Math.round(point.y - start.offsetY)
+            start.last = { x, y }
+            setBrickDragPos({ id: draggingBrickId, x, y })
+        }
+        const up = () => {
+            const start = brickDragStartRef.current
+            const finalPos = start?.last
+            const moved = brickDragMovedRef.current
+            brickDragStartRef.current = null
+            setDraggingBrickId(null)
+            setBrickDragPos(null)
+            if (moved && finalPos) onMoveBrick?.(draggingBrickId, finalPos.x, finalPos.y)
+        }
+        window.addEventListener('pointermove', move)
+        window.addEventListener('pointerup', up)
+        window.addEventListener('pointercancel', up)
+        return () => {
+            window.removeEventListener('pointermove', move)
+            window.removeEventListener('pointerup', up)
+            window.removeEventListener('pointercancel', up)
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [draggingBrickId, onMoveBrick])
+
+    useEffect(() => {
+        if (!pendingBrickWire) return undefined
+        const move = (event) => {
+            const pt = clientPointToGraphPoint(event.clientX, event.clientY)
+            setPendingBrickWire((prev) => (prev ? { ...prev, cursorX: pt.x, cursorY: pt.y } : null))
+        }
+        const up = (event) => {
+            const fromId = pendingBrickWire.fromBrickId
+            const hit = typeof document !== 'undefined'
+                ? document.elementFromPoint(event.clientX, event.clientY)?.closest?.('[data-brick-card-id]')
+                : null
+            const toId = hit?.getAttribute?.('data-brick-card-id')
+            setPendingBrickWire(null)
+            if (toId && toId !== fromId) onConnectBrick?.(fromId, toId)
+        }
+        window.addEventListener('pointermove', move)
+        window.addEventListener('pointerup', up)
+        window.addEventListener('pointercancel', up)
+        return () => {
+            window.removeEventListener('pointermove', move)
+            window.removeEventListener('pointerup', up)
+            window.removeEventListener('pointercancel', up)
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [pendingBrickWire?.fromBrickId, onConnectBrick])
+
+    const computedBrickWires = useMemo(() => {
+        if (!brickWires.length || !brickById.size) return []
+        const out = []
+        for (const wire of brickWires) {
+            const fromCard = brickById.get(wire.fromId)
+            const toCard = brickById.get(wire.toId)
+            if (!fromCard || !toCard) continue
+            const fromW = fromCard.width || CARD_WIDTH
+            const fromH = fromCard.height || 152
+            const toH = toCard.height || 152
+            const from = { x: fromCard.graphX + fromW, y: fromCard.graphY + fromH / 2 }
+            const to = { x: toCard.graphX, y: toCard.graphY + toH / 2 }
+            out.push({
+                id: wire.id,
+                from,
+                to,
+                label: wire.label || '',
+                color: fromCard.familyColor || '#5ce1e6'
+            })
+        }
+        return out
+    }, [brickWires, brickById])
+
+    const pendingBrickFromPos = useMemo(() => {
+        if (!pendingBrickWire) return null
+        const card = brickById.get(pendingBrickWire.fromBrickId)
+        if (!card) return null
+        return {
+            x: card.graphX + (card.width || CARD_WIDTH),
+            y: card.graphY + (card.height || 152) / 2
+        }
+    }, [pendingBrickWire, brickById])
+
     const wires = useMemo(() => {
         const out = []
         for (const edge of edges) {
@@ -2037,6 +2153,80 @@ export default function RawGraphSurface({
                                 </g>
                             )
                         })}
+                        {computedBrickWires.map((wire) => {
+                            const isHovered = hoveredBrickWireId === wire.id
+                            const path = buildWirePath(wire.from, wire.to)
+                            const midX = (wire.from.x + wire.to.x) / 2
+                            const midY = (wire.from.y + wire.to.y) / 2
+                            return (
+                                <g key={wire.id}>
+                                    <path
+                                        data-brick-wire-id={wire.id}
+                                        d={path}
+                                        stroke="transparent"
+                                        strokeWidth={24}
+                                        fill="none"
+                                        style={{ pointerEvents: 'stroke', cursor: onDeleteBrickWire ? 'pointer' : 'default' }}
+                                        onPointerEnter={() => setHoveredBrickWireId(wire.id)}
+                                        onPointerLeave={() => setHoveredBrickWireId(null)}
+                                        onClick={(e) => {
+                                            e.stopPropagation()
+                                            onDeleteBrickWire?.(wire.id)
+                                        }}
+                                    >
+                                        <title>{onDeleteBrickWire ? `${wire.label ? `${wire.label} — ` : ''}Click to disconnect wire` : wire.label}</title>
+                                    </path>
+                                    <path
+                                        d={path}
+                                        stroke={isHovered ? '#ff6b6b' : wire.color}
+                                        strokeWidth={isHovered ? 3.5 : 2}
+                                        fill="none"
+                                        opacity={isHovered ? 0.98 : 0.72}
+                                        style={{ pointerEvents: 'none' }}
+                                    />
+                                    <circle
+                                        cx={wire.to.x - 2}
+                                        cy={wire.to.y}
+                                        r={3.5}
+                                        fill={isHovered ? '#ff6b6b' : wire.color}
+                                        style={{ pointerEvents: 'none' }}
+                                    />
+                                    {wire.label && tier === 'full' ? (
+                                        <g transform={`translate(${midX}, ${midY})`} style={{ pointerEvents: 'none' }}>
+                                            <rect
+                                                x={-(wire.label.length * 3.4 + 8)}
+                                                y={-9}
+                                                width={wire.label.length * 6.8 + 16}
+                                                height={18}
+                                                rx={2}
+                                                fill="#0b0d10"
+                                                fillOpacity={0.92}
+                                                stroke={isHovered ? '#ff6b6b' : wire.color}
+                                                strokeOpacity={0.45}
+                                                strokeWidth={1}
+                                            />
+                                            <text
+                                                x={0}
+                                                y={3.5}
+                                                textAnchor="middle"
+                                                fill={isHovered ? '#ff8b8b' : '#b8c4ce'}
+                                                fontSize={10}
+                                                fontFamily="var(--di-mono, monospace)"
+                                            >{wire.label}</text>
+                                        </g>
+                                    ) : null}
+                                </g>
+                            )
+                        })}
+                        {pendingBrickWire && pendingBrickFromPos ? (
+                            <path
+                                d={buildWirePath(pendingBrickFromPos, { x: pendingBrickWire.cursorX, y: pendingBrickWire.cursorY })}
+                                stroke={pendingBrickWire.color || '#5ce1e6'}
+                                strokeWidth={2.2}
+                                strokeDasharray="5 4"
+                                fill="none"
+                            />
+                        ) : null}
                         {pendingWire && pendingFromPos ? (
                             <path
                                 d={buildWirePath(pendingFromPos, { x: pendingWire.cursorX, y: pendingWire.cursorY })}
@@ -2504,11 +2694,14 @@ export default function RawGraphSurface({
                         </div>
                         )
                     })}
-                    {brickCards.map((card) => {
+                    {renderedBrickCards.map((card) => {
                         const cardW = card.width || CARD_WIDTH
                         const cardH = card.height || cardHeight(card, null)
-                        const isSelected = card.projectId === selectedBrickId
+                        const isSelected = card.projectId === selectedBrickId || card.id === selectedBrickId
+                        const isHeld = draggingBrickId === card.id
+                        const isWireTarget = Boolean(pendingBrickWire && pendingBrickWire.fromBrickId !== card.id)
                         const showBrickBody = tier === 'full'
+                        const showBrickPorts = tier === 'full' || tier === 'summary'
                         const brickFill = !showBrickBody ? fillTitleLayout(zoom, cardH - 4, card.label, cardW) : null
                         const t = brickFill || farTitleLayout(zoom, cardH)
                         const swatch = !showBrickBody && !brickFill
@@ -2516,21 +2709,46 @@ export default function RawGraphSurface({
                             <div
                                 key={card.id}
                                 data-brick-id={card.projectId}
-                                className={`raw-graph-node-card raw-graph-brick-card is-lod-${tier}${isSelected ? ' is-selected' : ''}${swatch ? ' is-swatch' : ''}`}
+                                data-brick-card-id={card.id}
+                                className={`raw-graph-node-card raw-graph-brick-card is-lod-${tier}${isSelected ? ' is-selected' : ''}${isHeld ? ' is-held' : ''}${isWireTarget ? ' is-wire-target' : ''}${swatch ? ' is-swatch' : ''}`}
                                 style={{
                                     position: 'absolute',
                                     left: card.graphX,
                                     top: card.graphY,
                                     width: cardW,
                                     height: cardH,
-                                    cursor: 'pointer',
+                                    cursor: isHeld ? 'grabbing' : (onMoveBrick ? 'grab' : 'pointer'),
                                     ...(card.familyColor ? { '--card-family': card.familyColor } : {})
                                 }}
                                 role="button"
                                 tabIndex={0}
                                 aria-label={`${card.label} — ${card.summary}${card.updatedLabel ? `, updated ${card.updatedLabel}` : ''}`}
-                                title={`${card.label} — double-click or press Enter to open inside`}
-                                onClick={() => onSelectBrick?.(card.projectId)}
+                                title={`${card.label} — drag to arrange, drag right port to wire, double-click to dive in`}
+                                onPointerDown={(event) => {
+                                    if (event.button !== 0) return
+                                    if (event.target?.closest?.('[data-brick-port]')) return
+                                    if (!onMoveBrick) return
+                                    event.stopPropagation()
+                                    const point = clientPointToGraphPoint(event.clientX, event.clientY)
+                                    brickDragMovedRef.current = false
+                                    brickDragStartRef.current = {
+                                        clientX: event.clientX,
+                                        clientY: event.clientY,
+                                        offsetX: point.x - card.graphX,
+                                        offsetY: point.y - card.graphY,
+                                        last: null
+                                    }
+                                    setIsPanning(false)
+                                    setDraggingBrickId(card.id)
+                                }}
+                                onClick={(event) => {
+                                    event.stopPropagation()
+                                    if (brickDragMovedRef.current) {
+                                        brickDragMovedRef.current = false
+                                        return
+                                    }
+                                    onSelectBrick?.(card.projectId)
+                                }}
                                 onDoubleClick={(event) => {
                                     event.stopPropagation()
                                     onEnterBrick?.(card)
@@ -2546,52 +2764,73 @@ export default function RawGraphSurface({
                                     }
                                 }}
                             >
-                                <header className="raw-graph-node-header">
+                                {showBrickPorts && onConnectBrick ? (
+                                    <>
+                                        <span
+                                            className="raw-brick-port raw-brick-port--in"
+                                            data-brick-port="in"
+                                            title="Input port — drop a wire here"
+                                            aria-hidden="true"
+                                        />
+                                        <span
+                                            className="raw-brick-port raw-brick-port--out"
+                                            data-brick-port="out"
+                                            title="Output port — drag to another brick to wire"
+                                            aria-label={`Wire from ${card.label}`}
+                                            onPointerDown={(event) => {
+                                                if (event.button !== 0) return
+                                                event.stopPropagation()
+                                                event.preventDefault()
+                                                const pt = clientPointToGraphPoint(event.clientX, event.clientY)
+                                                setPendingBrickWire({
+                                                    fromBrickId: card.id,
+                                                    cursorX: pt.x,
+                                                    cursorY: pt.y,
+                                                    color: card.familyColor || '#5ce1e6'
+                                                })
+                                            }}
+                                        />
+                                    </>
+                                ) : null}
+                                <header className="raw-graph-node-header raw-brick-header">
                                     <span className="raw-graph-node-icon" />
                                     <span
-                                        className={`raw-graph-node-label${!showBrickBody && t.far ? ' is-far' : ''}${t.fill ? ' is-fill' : ''}`}
+                                        className={`raw-graph-node-label raw-brick-label${!showBrickBody && t.far ? ' is-far' : ''}${t.fill ? ' is-fill' : ''}`}
                                         style={showBrickBody ? undefined : t.fill
                                             ? { fontSize: `${t.fontSize}px`, lineHeight: FILL_TITLE_LINE, WebkitLineClamp: t.lines }
                                             : { fontSize: `${t.fontSize}px`, ...(t.far ? { lineHeight: FAR_TITLE_LINE } : {}), ...(swatch ? { visibility: 'hidden' } : {}) }}
                                     >{card.label}</span>
                                     {showBrickBody ? (
-                                        <span className="raw-graph-node-category" style={{ color: card.familyColor }}>
-                                            {card.isDoor ? '3D door' : card.category}
+                                        <span className="raw-brick-header-right">
+                                            {card.status ? (
+                                                <span className={`raw-brick-status is-${card.status.tone || 'ok'}`}>
+                                                    {card.status.text}
+                                                </span>
+                                            ) : null}
+                                            <span className="raw-graph-node-category" style={{ color: card.familyColor }}>
+                                                {card.isDoor ? '3D door' : card.category}
+                                            </span>
                                         </span>
                                     ) : null}
                                 </header>
                                 {showBrickBody ? (
-                                    <div className="raw-brick-body" style={{ height: cardH - HEADER_HEIGHT }}>
+                                    <div className="raw-brick-body">
+                                        {card.insides?.length ? (
+                                            <div className="raw-brick-insides" aria-label={`Inside ${card.label}`}>
+                                                {card.insides.map((chip, idx) => (
+                                                    <span key={`${card.id}-in-${idx}`} className="raw-brick-inner-chip">
+                                                        <span className="raw-brick-inner-dot" />
+                                                        {chip}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        ) : null}
                                         <div className="raw-brick-meta">
                                             <span className="raw-brick-summary">{card.summary}</span>
                                             {card.updatedLabel ? (
                                                 <span className="raw-brick-updated">{card.updatedLabel}</span>
                                             ) : null}
                                         </div>
-                                        {card.doors?.length ? (
-                                            <div
-                                                className="raw-brick-doors"
-                                                role="group"
-                                                aria-label={`Open ${card.label} in`}
-                                                onClick={(event) => event.stopPropagation()}
-                                                onDoubleClick={(event) => event.stopPropagation()}
-                                            >
-                                                {card.doors.map((door) => (
-                                                    <a
-                                                        key={door.key}
-                                                        className={`raw-brick-door${door.key === 'raw' || door.key === 'open' ? ' is-primary' : ''}`}
-                                                        href={door.href}
-                                                        onPointerDown={(event) => event.stopPropagation()}
-                                                        onClick={(event) => {
-                                                            event.stopPropagation()
-                                                            if (door.clientSide && onOpenBrickDoor) {
-                                                                onOpenBrickDoor(event, door, card)
-                                                            }
-                                                        }}
-                                                    >{door.label}</a>
-                                                ))}
-                                            </div>
-                                        ) : null}
                                     </div>
                                 ) : null}
                             </div>

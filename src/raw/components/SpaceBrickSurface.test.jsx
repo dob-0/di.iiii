@@ -5,7 +5,10 @@ import { appNavigate } from '../../utils/appNavigate.js'
 
 const listSpaceContents = vi.fn()
 const listProjects = vi.fn()
+const createProject = vi.fn()
 const getServerSpace = vi.fn()
+const listServerSpaces = vi.fn()
+const createServerSpace = vi.fn()
 
 vi.mock('../../utils/appNavigate.js', () => ({
     appNavigate: vi.fn(),
@@ -14,11 +17,14 @@ vi.mock('../../utils/appNavigate.js', () => ({
 
 vi.mock('../../project/services/projectsApi.js', () => ({
     listSpaceContents: (...args) => listSpaceContents(...args),
-    listProjects: (...args) => listProjects(...args)
+    listProjects: (...args) => listProjects(...args),
+    createProject: (...args) => createProject(...args)
 }))
 
 vi.mock('../../services/serverSpaces.js', () => ({
     getServerSpace: (...args) => getServerSpace(...args),
+    listServerSpaces: (...args) => listServerSpaces(...args),
+    createServerSpace: (...args) => createServerSpace(...args),
     getServerConfig: () => Promise.resolve({ local: true, requireAuth: false })
 }))
 
@@ -31,6 +37,11 @@ vi.mock('../../hooks/useLocalInstall.js', () => ({
 }))
 
 const NOW = Date.now()
+const SAMPLE_SPACES = [
+    { id: 'hayfilm', slug: 'hayfilm', label: 'Hayfilm', projectCount: 7, isPublic: false, lastTouchedAt: NOW - 60_000 },
+    { id: 'reika', slug: 'reika', label: 'Reika', projectCount: 1, isPublic: false, lastTouchedAt: NOW - 3_600_000 }
+]
+
 const SAMPLE_PROJECTS = [
     { id: 'proj-old', slug: 'film-one', title: 'Film One', mode: 'scene', updatedAt: NOW - 7_200_000 },
     { id: 'proj-new', slug: 'reel-latest', title: 'Reel Latest', mode: 'scene', updatedAt: NOW - 120_000 },
@@ -43,20 +54,21 @@ const SAMPLE_MEMBER_ROWS = [
     { id: 'proj-page', title: 'Manifesto', layers: { page: true, pageBytes: 4096 } }
 ]
 
-describe('SpaceBrickSurface — drawn, not stored project bricks on RawGraphSurface', () => {
+describe('SpaceBrickSurface — unified recursive di.iiii bricks on RawGraphSurface', () => {
     beforeEach(() => {
         appNavigate.mockClear()
         listSpaceContents.mockResolvedValue(SAMPLE_PROJECTS)
         listProjects.mockResolvedValue(SAMPLE_MEMBER_ROWS)
         getServerSpace.mockResolvedValue({ id: 'hayfilm', slug: 'hayfilm', label: 'Hayfilm', publishedProjectId: null })
-        window.localStorage.removeItem('dii.lastProjectBySpace')
+        listServerSpaces.mockResolvedValue(SAMPLE_SPACES)
+        window.localStorage.clear()
     })
 
     afterEach(() => {
         vi.clearAllMocks()
     })
 
-    it('renders every project as a brick card with counts, updated time, and multi-loop openers', async () => {
+    it('renders live project bricks with insides chips, ports, and a focused Lens Dock on selection', async () => {
         const { container } = render(
             <SpaceBrickSurface
                 spaceId="hayfilm"
@@ -68,7 +80,7 @@ describe('SpaceBrickSurface — drawn, not stored project bricks on RawGraphSurf
         const cards = container.querySelectorAll('.raw-graph-brick-card')
         expect(cards).toHaveLength(3)
 
-        // Enriched counts arrive from listProjects
+        // Enriched counts arrive from listProjects and render as inner brick chips
         await waitFor(() => {
             expect(screen.getByText(/12 nodes · 5 wires/)).toBeInTheDocument()
         })
@@ -76,26 +88,27 @@ describe('SpaceBrickSurface — drawn, not stored project bricks on RawGraphSurf
         const newCard = container.querySelector('[data-brick-id="proj-new"]')
         expect(within(newCard).getByText('Reel Latest')).toBeInTheDocument()
         expect(within(newCard).getByText('2m ago')).toBeInTheDocument()
+        expect(within(newCard).getByText('12 bricks')).toBeInTheDocument()
+        expect(newCard.querySelector('[data-brick-port="in"]')).toBeInTheDocument()
+        expect(newCard.querySelector('[data-brick-port="out"]')).toBeInTheDocument()
 
-        // Multi-loop openers stay reachable in 1 click
-        const loopLinks = [...newCard.querySelectorAll('.raw-brick-door')].map((a) => ({
-            label: a.textContent,
-            href: a.getAttribute('href')
-        }))
-        expect(loopLinks).toEqual([
-            { label: 'Nodes', href: '/hayfilm/raw/projects/proj-new' },
-            { label: 'Studio', href: '/hayfilm/studio/projects/proj-new' },
-            { label: 'Perform', href: '/hayfilm/perform/proj-new?from=raw' },
-            { label: 'Projection', href: '/hayfilm/map/proj-new' }
-        ])
+        // No 4-button spam on idle cards; focused Lens Dock appears ONLY when selected
+        expect(container.querySelector('.raw-brick-dock')).not.toBeInTheDocument()
+        fireEvent.click(newCard)
 
-        // Double-clicking a project brick enters its inside (Nodes)
+        const dock = screen.getByRole('toolbar', { name: 'Lenses for Reel Latest' })
+        expect(within(dock).getByRole('button', { name: /Dive In/ })).toBeInTheDocument()
+        expect(within(dock).getByRole('link', { name: 'Studio' }).getAttribute('href')).toBe('/hayfilm/studio/projects/proj-new')
+        expect(within(dock).getByRole('link', { name: 'Perform' }).getAttribute('href')).toBe('/hayfilm/perform/proj-new?from=raw')
+        expect(within(dock).getByRole('link', { name: 'Projection' }).getAttribute('href')).toBe('/hayfilm/map/proj-new')
+
+        // Double-clicking a project brick dives inside it
         fireEvent.doubleClick(newCard)
         expect(appNavigate).toHaveBeenCalledWith('/hayfilm/raw/projects/proj-new')
 
-        // Clicking Studio loop opens Studio directly
+        // Clicking Studio lens in the focused dock navigates directly
         appNavigate.mockClear()
-        fireEvent.click(within(newCard).getByRole('link', { name: 'Studio' }))
+        fireEvent.click(within(dock).getByRole('link', { name: 'Studio' }))
         expect(appNavigate).toHaveBeenCalledWith('/hayfilm/studio/projects/proj-new')
 
         // Double-clicking a code/page brick opens its public page
@@ -105,7 +118,7 @@ describe('SpaceBrickSurface — drawn, not stored project bricks on RawGraphSurf
         expect(appNavigate).toHaveBeenCalledWith('/hayfilm/manifesto')
     })
 
-    it('routes the top-bar Nodes door to the most recent project and keeps scratch & 3D View explicit', async () => {
+    it('renders a clean recursive breadcrumb bar with + Brick, 3D View, and Scratch', async () => {
         render(
             <SpaceBrickSurface
                 spaceId="hayfilm"
@@ -114,18 +127,38 @@ describe('SpaceBrickSurface — drawn, not stored project bricks on RawGraphSurf
             />
         )
 
-        const bar = document.querySelector('.sbar')
-        const nodesLink = within(bar).getByRole('link', { name: 'Nodes' })
-        expect(nodesLink.getAttribute('href')).toBe('/hayfilm/raw/projects/proj-new')
-
-        const view3DLink = within(bar).getByRole('link', { name: '3D View' })
-        expect(view3DLink.getAttribute('href')).toBe('/hayfilm?view=3d')
-
-        const scratchLink = within(bar).getByRole('link', { name: '+ New scratch' })
-        expect(scratchLink.getAttribute('href')).toBe('/hayfilm/raw?scratch=1')
+        const bar = screen.getByTestId('brick-topbar')
+        expect(within(bar).getByRole('link', { name: 'di.iiii' }).getAttribute('href')).toBe('/spaces')
+        expect(within(bar).getByText('Hayfilm')).toBeInTheDocument()
+        expect(within(bar).getByRole('button', { name: '+ Brick' })).toBeInTheDocument()
+        expect(within(bar).getByRole('link', { name: '3D View' }).getAttribute('href')).toBe('/hayfilm?view=3d')
+        expect(within(bar).getByRole('link', { name: 'Scratch' }).getAttribute('href')).toBe('/hayfilm/raw?scratch=1')
     })
 
-    it('steps up to /spaces when pressing U (leave level) or zooming out past floor on the space canvas', async () => {
+    it('renders Level 0 di.iiii root space bricks on the exact same recursive canvas and allows adding multi-loop portals', async () => {
+        const { container } = render(
+            <SpaceBrickSurface level="root" initialSpaces={SAMPLE_SPACES} />
+        )
+
+        expect(screen.getByTestId('root-brick-surface')).toBeInTheDocument()
+        const cards = container.querySelectorAll('.raw-graph-brick-card')
+        expect(cards).toHaveLength(2)
+
+        const hayfilmBrick = container.querySelector('[data-brick-id="hayfilm"]')
+        expect(within(hayfilmBrick).getByText('Hayfilm')).toBeInTheDocument()
+        expect(within(hayfilmBrick).getByText('7 bricks inside')).toBeInTheDocument()
+
+        // Double-clicking a space brick dives straight into that space
+        fireEvent.doubleClick(hayfilmBrick)
+        expect(appNavigate).toHaveBeenCalledWith('/hayfilm')
+
+        // Opening + Brick lets the user add a multi-loop portal brick right onto the canvas
+        fireEvent.click(screen.getByRole('button', { name: '+ Brick' }))
+        fireEvent.click(screen.getByRole('button', { name: /Light Desk · Live/ }))
+        expect(container.querySelectorAll('.raw-graph-brick-card')).toHaveLength(3)
+    })
+
+    it('steps up to /spaces when pressing U (leave level) on the space canvas', async () => {
         render(
             <SpaceBrickSurface
                 spaceId="hayfilm"
