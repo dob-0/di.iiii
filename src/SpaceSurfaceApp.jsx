@@ -12,11 +12,22 @@ import { listSpaceContents } from './project/services/projectsApi.js'
 const App = lazyWithReload(() => import('./App.jsx'), 'app')
 const BlankNodeWorkspaceApp = lazyWithReload(() => import('./raw/BlankNodeWorkspaceApp.jsx'), 'raw-workspace')
 const EmptySpaceView = lazyWithReload(() => import('./components/EmptySpaceView.jsx'), 'empty-space-view')
-const SpaceContentsPage = lazyWithReload(() => import('./pages/SpaceContentsPage.jsx'), 'space-contents-page')
+const SpaceBrickSurface = lazyWithReload(() => import('./raw/components/SpaceBrickSurface.jsx'), 'space-brick-surface')
 const PublicProjectViewer = lazyWithReload(() => import('./project/components/PublicProjectViewer.jsx'), 'public-project-viewer')
 
 const DEFAULT_SPACE_ID = 'main'
 const SPACE_META_REFRESH_MS = 2000
+
+const readViewMode = (routeState) => {
+    if (routeState?.view === 'brick' || routeState?.view === '3d') return routeState.view
+    if (typeof window === 'undefined') return null
+    try {
+        const value = new URLSearchParams(window.location.search).get('view')
+        return value === 'brick' || value === '3d' ? value : null
+    } catch {
+        return null
+    }
+}
 
 export default function SpaceSurfaceApp({ routeState }) {
     const page = routeState?.page || null
@@ -94,10 +105,13 @@ export default function SpaceSurfaceApp({ routeState }) {
 
     const publishedProjectId = surfaceState.space?.publishedProjectId || null
     const routeProjectId = routeState?.projectId || null
-    // A space with no front door is not a scene: it opens what it holds (its only project, its list of projects, or
+    const viewMode = readViewMode(routeState)
+    const wantsBrickView = viewMode === 'brick' && !routeProjectId && page !== APP_PAGE_PREFERENCES
+    const wants3DView = viewMode === '3d' && !routeProjectId && page !== APP_PAGE_PREFERENCES
+    // A space with no front door is not a scene: it opens what it holds (its only project, its brick canvas, or
     // a plain empty-space view). Only asked when nothing else decides, and only once the space itself has answered.
     const needsContents = shouldResolvePublishedSurface && Boolean(surfaceState.space)
-        && !publishedProjectId && !routeProjectId
+        && (!publishedProjectId || wantsBrickView) && !routeProjectId
     const [contents, setContents] = useState({ spaceId: null, projects: null })
     useEffect(() => {
         if (!needsContents) return undefined
@@ -165,6 +179,22 @@ export default function SpaceSurfaceApp({ routeState }) {
         )
     }
 
+    if (shouldResolvePublishedSurface && wantsBrickView && surfaceState.space) {
+        return (
+            <Suspense fallback={<LoadingScreen label="Loading space" />}>
+                <SpaceBrickSurface
+                    key={`brick:${spaceId}`}
+                    spaceId={spaceId}
+                    space={surfaceState.space}
+                    spaceLabel={spaceLabel}
+                    spaceAddress={spaceAddress}
+                    publishedProjectId={publishedProjectId}
+                    initialProjects={contentsKnown ? contents.projects : null}
+                />
+            </Suspense>
+        )
+    }
+
     if (shouldResolvePublishedSurface && publishedProjectId) {
         return (
             <Suspense fallback={<LoadingScreen label="Loading space" />}>
@@ -190,6 +220,22 @@ export default function SpaceSurfaceApp({ routeState }) {
 
     if (contentsKnown) {
         const projects = contents.projects
+        if (wants3DView && projects.length >= 1) {
+            const firstScene = projects.find((p) => (p.mode || 'scene') !== 'code') || projects[0]
+            return (
+                <Suspense fallback={<LoadingScreen label="Loading space" />}>
+                    <PublicProjectViewer
+                        key={`${spaceId}:${firstScene.id}`}
+                        spaceId={spaceId}
+                        projectId={firstScene.id}
+                        spaceLabel={spaceLabel}
+                        spaceAddress={spaceAddress}
+                        spaceRecordId={surfaceState.space?.id}
+                        showBrickToggle
+                    />
+                </Suspense>
+            )
+        }
         if (projects.length === 1) {
             return (
                 <Suspense fallback={<LoadingScreen label="Loading space" />}>
@@ -205,7 +251,19 @@ export default function SpaceSurfaceApp({ routeState }) {
             )
         }
         if (projects.length > 1) {
-            return <Suspense fallback={<LoadingScreen label="Loading space" />}><SpaceContentsPage spaceId={spaceId} /></Suspense>
+            return (
+                <Suspense fallback={<LoadingScreen label="Loading space" />}>
+                    <SpaceBrickSurface
+                        key={`brick:${spaceId}`}
+                        spaceId={spaceId}
+                        space={surfaceState.space}
+                        spaceLabel={spaceLabel}
+                        spaceAddress={spaceAddress}
+                        publishedProjectId={publishedProjectId}
+                        initialProjects={projects}
+                    />
+                </Suspense>
+            )
         }
         return <Suspense fallback={<LoadingScreen label="Loading space" />}><EmptySpaceView spaceId={spaceId} title={spaceLabel} /></Suspense>
     }

@@ -15,9 +15,10 @@ vi.mock('./components/EmptySpaceView.jsx', () => ({
     }
 }))
 
-vi.mock('./pages/SpaceContentsPage.jsx', () => ({
-    default: function MockSpaceContentsPage({ spaceId }) {
-        return <div>space-contents-page:{spaceId}</div>
+vi.mock('./raw/components/SpaceBrickSurface.jsx', () => ({
+    default: function MockSpaceBrickSurface({ spaceId, initialProjects }) {
+        const count = Array.isArray(initialProjects) ? initialProjects.length : 'auto'
+        return <div>space-brick-surface:{spaceId}:{count}</div>
     }
 }))
 
@@ -122,11 +123,25 @@ describe('SpaceSurfaceApp', () => {
             expect(screen.queryByText('legacy-app')).toBeNull()
         })
 
-        it('lists its projects when it holds several', async () => {
+        it('opens the space brick canvas when it holds several projects', async () => {
             getServerSpace.mockResolvedValue(noDoor)
             listSpaceContents.mockResolvedValue([{ id: 'a' }, { id: 'b' }])
             render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'sample-hall' }} />)
-            expect(await screen.findByText('space-contents-page:sample-hall')).toBeInTheDocument()
+            expect(await screen.findByText('space-brick-surface:sample-hall:2')).toBeInTheDocument()
+        })
+
+        it('opens the space brick canvas explicitly when ?view=brick is set, even with a published 3D door', async () => {
+            getServerSpace.mockResolvedValue({ id: 'hayfilm', label: 'Hayfilm', publishedProjectId: 'door-3d' })
+            listSpaceContents.mockResolvedValue([{ id: 'door-3d' }, { id: 'film-1' }])
+            render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'hayfilm', view: 'brick' }} />)
+            expect(await screen.findByText('space-brick-surface:hayfilm:2')).toBeInTheDocument()
+        })
+
+        it('opens 3D View when ?view=3d is requested on a multi-project space', async () => {
+            getServerSpace.mockResolvedValue(noDoor)
+            listSpaceContents.mockResolvedValue([{ id: 'a' }, { id: 'b' }])
+            render(<SpaceSurfaceApp routeState={{ page: 'editor', spaceId: 'sample-hall', view: '3d' }} />)
+            expect(await screen.findByText(/public-project-viewer:sample-hall:a/)).toBeInTheDocument()
         })
 
         it('does not swap in the editor when a later poll of the space fails', async () => {

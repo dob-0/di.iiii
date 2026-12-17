@@ -92,6 +92,7 @@ import { buildAllNodesExample } from '../../project/graph/examples/allNodesExamp
 import { buildSceneExample } from '../../project/graph/examples/sceneExample.js'
 import { STUDIO_TYPE_ID, buildStudioInterior } from '../../project/graph/studioNode.js'
 import { buildStudioProjectPath, buildSpacesPath } from '../../studio/utils/studioRouting.js'
+import { buildAppSpacePath } from '../../utils/spaceRouting.js'
 import { buildStudioGeoPath } from '../../studio/utils/geoScopeAddress.js'
 import { buildWikiPath } from '../../utils/spaceRouting.js'
 
@@ -455,8 +456,19 @@ export default function RawEditor({
     // place any node type directly into, same as any node's interior. Node 0
     // is an ordinary node, not an auto-created/auto-entered singleton (product
     // decision 2026-07-17 — see nodeRegistry.js/projectSchema.js comments).
-    const scope = useNodeGraphScope({ nodes: authoredNodes })
-    const { navStack, currentScopeId, enterNode: scopeEnterNode, navigateToScope: scopeNavigateToScope, reset: scopeReset, goToRoot: scopeGoToRoot } = scope
+    const leaveProjectToSpace = useCallback(() => {
+        if (!projectId || !resolvedSpaceId) return
+        navigateToRawPath(buildAppSpacePath(spaceIdentity.spaceAddress || resolvedSpaceId))
+    }, [projectId, resolvedSpaceId, spaceIdentity.spaceAddress])
+
+    const scope = useNodeGraphScope({
+        nodes: authoredNodes,
+        syncUrl: Boolean(projectId),
+        handlePopState: true,
+        hasLoaded: isLocalWorkspace || state.hasLoaded,
+        onLeaveRoot: projectId ? leaveProjectToSpace : null
+    })
+    const { navStack, currentScopeId, enterNode: scopeEnterNode, navigateToScope: scopeNavigateToScope, leaveScope: scopeLeaveScope, reset: scopeReset, goToRoot: scopeGoToRoot } = scope
 
     // A shortcut can hand off a node to land inside via
     // sessionStorage (see rawEnterNodeHandoff.js for why this can't live in
@@ -683,8 +695,8 @@ export default function RawEditor({
         if (hasAnyWork) return
         setIsWorldFullscreen(false)
         setOutlinerOpen(false)
-        scopeReset()
-    }, [hasAnyWork, scopeReset, setOutlinerOpen])
+        if (isLocalWorkspace || state.hasLoaded) scopeReset()
+    }, [hasAnyWork, isLocalWorkspace, state.hasLoaded, scopeReset, setOutlinerOpen])
 
 
 
@@ -824,41 +836,14 @@ export default function RawEditor({
         scopeNavigateToScope(targetIndex)
     }, [scopeNavigateToScope, selectedNodeId, selectedEntity, clearSelection])
 
-    // Browser/hardware BACK pops one scope level. This is the only exit on a
-    // phone when a space hides the chrome (showChrome:false removes the back
-    // button and breadcrumb, and the Escape fallback needs a keyboard) —
-    // without it a chromeless scope is a dead end on touch.
-    const scopeDepthRef = useRef(0)
-    const navigateUpRef = useRef(() => {})
+    // Clear stale selection if browser Back/Forward pops the scope directly.
+    const prevScopeIdRef = useRef(currentScopeId)
     useEffect(() => {
-        scopeDepthRef.current = navStack.length
-        navigateUpRef.current = () => handleNavigateToScope(navStack.length - 2)
-    }, [navStack, handleNavigateToScope])
-    useEffect(() => {
-        if (typeof window === 'undefined') return undefined
-        const onPop = () => {
-            // Depth 1 IS the root ([null]) — the old `> 0` guard was always
-            // true, so Back at root navigated to stack index -1 and rendered
-            // a false-empty canvas that read as total data loss on a phone
-            // (the document was intact all along; measured on the phone).
-            if (scopeDepthRef.current > 1) {
-                navigateUpRef.current()
-                window.history.pushState({ rawScope: true }, '')
-            } else {
-                // At root, Back stays put: re-arm the guard entry so the app
-                // neither blanks nor silently exits mid-edit. Leaving is what
-                // ← Projects and the tab are for.
-                window.history.pushState({ rawScope: true }, '')
-            }
+        if (prevScopeIdRef.current !== currentScopeId) {
+            prevScopeIdRef.current = currentScopeId
+            if (selectedNodeId || selectedEntity) clearSelection()
         }
-        window.addEventListener('popstate', onPop)
-        return () => window.removeEventListener('popstate', onPop)
-    }, [])
-    useEffect(() => {
-        if (typeof window === 'undefined') return
-        // arm one history entry when entering the first scope level
-        if (navStack.length === 1) window.history.pushState({ rawScope: true }, '')
-    }, [navStack.length])
+    }, [currentScopeId, selectedNodeId, selectedEntity, clearSelection])
 
     const handleInspectorChange = (component, nextComponentValue) => {
         if (scopedSelectedNode) {
@@ -3528,7 +3513,9 @@ export default function RawEditor({
                     edges={graphCardEdges}
                     selectedNodeId={selectedNodeId}
                     onEnterNode={handleEnterNode}
-                    onLeaveScope={navStack.length > 1 ? () => handleNavigateToScope(navStack.length - 2) : null}
+                    onLeaveScope={navStack.length > 1
+                        ? () => handleNavigateToScope(navStack.length - 2)
+                        : (projectId ? scopeLeaveScope : null)}
                     onRenameNode={(nodeId) => {
                         selectNode(nodeId)
                         setRenameRequest((count) => count + 1)

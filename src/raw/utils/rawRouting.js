@@ -37,6 +37,8 @@ export const buildRawCanvasPath = (spaceId = null) => {
     return joinPath(prefix, spaceId, RAW_RESERVED_SEGMENT)
 }
 
+export const buildRawScratchPath = (spaceId = null) => `${buildRawCanvasPath(spaceId)}?scratch=1`
+
 export const buildRawProjectsPath = (spaceId = null) => {
     const prefix = getBasePrefix()
     if (!spaceId) {
@@ -82,10 +84,14 @@ export const getRawLocationState = (
         .replace(/\/+$/g, '')
     const segments = relative ? relative.split('/') : []
     let outScopeId = null
+    let isScratch = false
     try {
-        outScopeId = new URLSearchParams(resolvedLocation.search || '').get('scope') || null
+        const searchParams = new URLSearchParams(resolvedLocation.search || '')
+        outScopeId = searchParams.get('scope') || null
+        isScratch = searchParams.get('scratch') === '1'
     } catch {
         outScopeId = null
+        isScratch = false
     }
     const isLaneSegment = (segment) => segment === RAW_RESERVED_SEGMENT || segment === LEGACY_RAW_SEGMENT
     const isLegacyPath = segments[0] === LEGACY_RAW_SEGMENT || segments[1] === LEGACY_RAW_SEGMENT
@@ -142,7 +148,8 @@ export const getRawLocationState = (
             isLegacyPath,
             page: RAW_PAGE_CANVAS,
             projectId: null,
-            spaceId: segments[0]
+            spaceId: segments[0],
+            ...(isScratch ? { scratch: true } : {})
         }
     }
 
@@ -198,7 +205,8 @@ export const getRawLocationState = (
         page: RAW_PAGE_CANVAS,
         projectId: null,
         spaceId: defaultSpaceId,
-        isDefaultSpace: true
+        isDefaultSpace: true,
+        ...(isScratch ? { scratch: true } : {})
     }
 }
 

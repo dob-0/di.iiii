@@ -50,6 +50,7 @@ export const cardSizeOf = (node) => {
     return Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0 ? { w, h } : null
 }
 export const cardWidth = (node) => {
+    if (node?.brickKind && node.width) return node.width
     const size = cardSizeOf(node)
     return size ? Math.max(MIN_CARD_WIDTH, size.w) : CARD_WIDTH
 }
@@ -61,8 +62,8 @@ export const cardMinHeight = (node, scopeNodes = null) => {
 }
 
 export const cardHeight = (node, scopeNodes = null) => {
-    // A thing's card (objectCards.js) carries its own height: with a picture or without.
-    if (node?.entityId && node.height) return node.height
+    // A thing's card (objectCards.js) or level brick (brickCards.js) carries its own height.
+    if ((node?.entityId || node?.brickKind) && node.height) return node.height
     const size = cardSizeOf(node)
     if (size) return Math.max(cardMinHeight(node, scopeNodes), size.h)
     return cardMinHeight(node, scopeNodes) + cardContentHeight(node)

@@ -1,6 +1,12 @@
 import { act, renderHook } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import { isNodeInScope, useNodeGraphScope } from './useNodeGraphScope.js'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+    buildScopeStackForNode,
+    isNodeInScope,
+    readScopeIdFromSearch,
+    useNodeGraphScope,
+    writeScopeIdToSearch
+} from './useNodeGraphScope.js'
 
 const ROOT_TYPE = 'universe.node0'
 
@@ -133,5 +139,113 @@ describe('isNodeInScope — the one predicate selection visibility hangs off', (
     it('no node is in no scope', () => {
         expect(isNodeInScope(null, null)).toBe(false)
         expect(isNodeInScope(undefined, 'geo')).toBe(false)
+    })
+})
+
+describe('useNodeGraphScope URL persistence (?in={nodeId}) & up-level callback', () => {
+    afterEach(() => {
+        window.history.replaceState({}, '', '/')
+    })
+
+    it('reads and writes ?in={nodeId} while preserving sibling query params', () => {
+        expect(readScopeIdFromSearch('?in=geo-1')).toBe('geo-1')
+        expect(readScopeIdFromSearch('?view=brick&in=n2')).toBe('n2')
+        expect(readScopeIdFromSearch('')).toBeNull()
+        expect(writeScopeIdToSearch('?foo=1', 'geo-1')).toBe('?foo=1&in=geo-1')
+        expect(writeScopeIdToSearch('?foo=1&in=geo-1', null)).toBe('?foo=1')
+    })
+
+    it('reconstructs ancestor stacks from parentId and stops on cycles', () => {
+        const nodes = [
+            { id: 'a', parentId: null },
+            { id: 'b', parentId: 'a' },
+            { id: 'c', parentId: 'b' }
+        ]
+        expect(buildScopeStackForNode(nodes, 'c')).toEqual([null, 'a', 'b', 'c'])
+        expect(buildScopeStackForNode(nodes, 'missing')).toBeNull()
+
+        const cyclic = [
+            { id: 'x', parentId: 'y' },
+            { id: 'y', parentId: 'x' }
+        ]
+        expect(buildScopeStackForNode(cyclic, 'x')).toEqual([null, 'y', 'x'])
+    })
+
+    it('syncs enterNode / navigateToScope / popstate with ?in={nodeId}', () => {
+        window.history.replaceState({}, '', '/hayfilm/raw/projects/p1')
+        const nodes = [
+            { id: 'a', typeId: 'geom.geo', parentId: null },
+            { id: 'b', typeId: 'geom.geo', parentId: 'a' }
+        ]
+        const { result } = renderHook(() => useNodeGraphScope({ nodes, syncUrl: true }))
+
+        act(() => { result.current.enterNode('a') })
+        expect(window.location.search).toBe('?in=a')
+        expect(result.current.navStack).toEqual([null, 'a'])
+
+        act(() => { result.current.enterNode('b') })
+        expect(window.location.search).toBe('?in=b')
+        expect(result.current.navStack).toEqual([null, 'a', 'b'])
+
+        // Simulate browser Back changing URL to ?in=a and firing popstate
+        window.history.replaceState({}, '', '/hayfilm/raw/projects/p1?in=a')
+        act(() => { window.dispatchEvent(new PopStateEvent('popstate')) })
+        expect(result.current.navStack).toEqual([null, 'a'])
+        expect(result.current.currentScopeId).toBe('a')
+
+        // Browser Back again to root (no ?in=)
+        window.history.replaceState({}, '', '/hayfilm/raw/projects/p1')
+        act(() => { window.dispatchEvent(new PopStateEvent('popstate')) })
+        expect(result.current.navStack).toEqual([null])
+        expect(result.current.currentScopeId).toBeNull()
+    })
+
+    it('hydrates ?in={nodeId} across reload once project nodes finish loading', () => {
+        window.history.replaceState({}, '', '/hayfilm/raw/projects/p1?in=child')
+        const { result, rerender } = renderHook(
+            ({ nodes, hasLoaded }) => useNodeGraphScope({ nodes, syncUrl: true, hasLoaded }),
+            { initialProps: { nodes: [], hasLoaded: false } }
+        )
+        // Still loading — waits without stripping ?in=child
+        expect(window.location.search).toBe('?in=child')
+
+        rerender({
+            nodes: [
+                { id: 'parent', typeId: 'geom.geo', parentId: null },
+                { id: 'child', typeId: 'view.text', parentId: 'parent' }
+            ],
+            hasLoaded: true
+        })
+        expect(result.current.navStack).toEqual([null, 'parent', 'child'])
+        expect(result.current.currentScopeId).toBe('child')
+    })
+
+    it('falls back to root when ?in= points to a missing node after load', () => {
+        window.history.replaceState({}, '', '/hayfilm/raw/projects/p1?in=gone')
+        const { result } = renderHook(() => useNodeGraphScope({
+            nodes: [{ id: 'a', typeId: 'geom.cube' }],
+            syncUrl: true,
+            hasLoaded: true
+        }))
+        expect(result.current.navStack).toEqual([null])
+        expect(window.location.search).toBe('')
+    })
+
+    it('calls onLeaveRoot when leaveScope is invoked at root scope', () => {
+        const onLeaveRoot = vi.fn()
+        const nodes = [{ id: 'a', typeId: 'geom.geo' }]
+        const { result } = renderHook(() => useNodeGraphScope({ nodes, onLeaveRoot }))
+
+        act(() => { result.current.enterNode('a') })
+        expect(result.current.currentScopeId).toBe('a')
+
+        // Inside a node: leaveScope steps back to root without calling onLeaveRoot
+        act(() => { result.current.leaveScope() })
+        expect(result.current.currentScopeId).toBeNull()
+        expect(onLeaveRoot).not.toHaveBeenCalled()
+
+        // At root: leaveScope steps up to parent level (e.g. /{space})
+        act(() => { result.current.leaveScope() })
+        expect(onLeaveRoot).toHaveBeenCalledTimes(1)
     })
 })

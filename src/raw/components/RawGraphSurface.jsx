@@ -258,6 +258,15 @@ export default function RawGraphSurface({
     objectCards = [],
     selectedObjectId = null,
     onSelectObject = null,
+    // LEVEL BRICKS (src/raw/utils/brickCards.js): drawn, not stored project
+    // cards rendered on the exact same canvas and card skeleton as nodes, one
+    // level at a time by reference. Each brick carries selectable multi-loop
+    // openers (Nodes, Studio, Perform, Projection).
+    brickCards = [],
+    selectedBrickId = null,
+    onSelectBrick = null,
+    onEnterBrick = null,
+    onOpenBrickDoor = null,
     // How many nodes each node contains, by node id. Optional and defaulted:
     // Studio wraps this component read-only and passes nothing, and must keep
     // rendering exactly as before.
@@ -473,9 +482,12 @@ export default function RawGraphSurface({
     const nodePropById = useMemo(() => new Map(nodesProp.map((node) => [node.id, node])), [nodesProp])
 
     const cardsInView = useMemo(
-        () => (objectCards.length ? [...nodes, ...objectCards] : nodes),
-        [nodes, objectCards]
+        () => (objectCards.length || brickCards.length ? [...nodes, ...objectCards, ...brickCards] : nodes),
+        [nodes, objectCards, brickCards]
     )
+    const onLeaveScopeRef = useRef(onLeaveScope)
+    useEffect(() => { onLeaveScopeRef.current = onLeaveScope }, [onLeaveScope])
+    const zoomOutOverscrollRef = useRef({ sum: 0, lastAt: 0, cooldownUntil: 0 })
 
     const nodeById = useMemo(() => {
         const map = new Map()
@@ -535,6 +547,10 @@ export default function RawGraphSurface({
 
     const updateZoom = (nextZoom) => {
         const vp = viewportRef.current
+        if (nextZoom < GRAPH_MIN_ZOOM - 0.001 && vp.zoom <= GRAPH_MIN_ZOOM + 0.001 && onLeaveScopeRef.current) {
+            onLeaveScopeRef.current()
+            return
+        }
         const container = containerRef.current
         const rect = container?.getBoundingClientRect() || { width: 800, height: 600 }
         const cx = rect.width / 2
@@ -934,6 +950,26 @@ export default function RawGraphSurface({
             }
             if (!event.deltaY) return
             const magnitude = clamp(Math.abs(event.deltaY) * unit, 1, 120)
+            // Zooming out past the floor steps one level up (node -> parent ->
+            // space -> /spaces). Requires deliberate outward scroll past
+            // GRAPH_MIN_ZOOM with a cooldown so one gesture never double-fires.
+            if (event.deltaY > 0 && vp.zoom <= GRAPH_MIN_ZOOM + 0.001 && onLeaveScopeRef.current) {
+                const now = Date.now()
+                const tracker = zoomOutOverscrollRef.current
+                if (now >= tracker.cooldownUntil) {
+                    const nextSum = (now - tracker.lastAt < 600 ? tracker.sum : 0) + magnitude
+                    tracker.lastAt = now
+                    if (nextSum >= 160) {
+                        tracker.sum = 0
+                        tracker.cooldownUntil = now + 650
+                        onLeaveScopeRef.current()
+                    } else {
+                        tracker.sum = nextSum
+                    }
+                }
+                return
+            }
+            if (event.deltaY < 0) zoomOutOverscrollRef.current.sum = 0
             const factor = Math.exp((event.deltaY < 0 ? 1 : -1) * magnitude * 0.0016)
             const rect = container.getBoundingClientRect()
             const mx = event.clientX - rect.left
@@ -1573,9 +1609,10 @@ export default function RawGraphSurface({
         // …and the port menu, or a double-tap on an item opens the create
         // palette over the graph behind it.
         if (event.target?.closest?.('.raw-graph-port-menu')) return
-        // …and a thing's card: a double-tap on it is two selects, not a
+        // …and a thing's card or level brick: a double-tap on it is not a
         // request to place a node on top of it.
         if (event.target?.closest?.('.raw-graph-object-card')) return
+        if (event.target?.closest?.('.raw-graph-brick-card')) return
         const graphPoint = clientPointToGraphPoint(event.clientX, event.clientY)
         // Keep the whole card inside the part of the canvas you can SEE.
         // Double-tapping near an edge used to put the new card half off-screen,
@@ -2382,6 +2419,98 @@ export default function RawGraphSurface({
                             </div>
                         </div>
                     ))}
+                    {brickCards.map((card) => {
+                        const cardW = card.width || CARD_WIDTH
+                        const cardH = card.height || cardHeight(card, null)
+                        const isSelected = card.projectId === selectedBrickId
+                        return (
+                            <div
+                                key={card.id}
+                                data-brick-id={card.projectId}
+                                className={`raw-graph-node-card raw-graph-brick-card is-lod-${tier}${isSelected ? ' is-selected' : ''}`}
+                                style={{
+                                    position: 'absolute',
+                                    left: card.graphX,
+                                    top: card.graphY,
+                                    width: cardW,
+                                    height: cardH,
+                                    cursor: 'pointer',
+                                    ...(card.familyColor ? { '--card-family': card.familyColor } : {})
+                                }}
+                                role="button"
+                                tabIndex={0}
+                                aria-label={`${card.label} — ${card.summary}${card.updatedLabel ? `, updated ${card.updatedLabel}` : ''}`}
+                                title={`${card.label} — double-click or press Enter to open inside`}
+                                onClick={() => onSelectBrick?.(card.projectId)}
+                                onDoubleClick={(event) => {
+                                    event.stopPropagation()
+                                    onEnterBrick?.(card)
+                                }}
+                                onKeyDown={(event) => {
+                                    if (event.target !== event.currentTarget) return
+                                    if (event.key === 'Enter') {
+                                        event.preventDefault()
+                                        onEnterBrick?.(card)
+                                    } else if (event.key === ' ') {
+                                        event.preventDefault()
+                                        onSelectBrick?.(card.projectId)
+                                    }
+                                }}
+                            >
+                                <header className="raw-graph-node-header">
+                                    <span className="raw-graph-node-icon" />
+                                    {(() => {
+                                        const t = farTitleLayout(zoom, cardH)
+                                        return (
+                                            <span
+                                                className={`raw-graph-node-label${tier !== 'full' && t.far ? ' is-far' : ''}`}
+                                                style={tier === 'full' ? undefined : { fontSize: `${t.fontSize}px`, ...(t.far ? { lineHeight: FAR_TITLE_LINE } : {}) }}
+                                            >{card.label}</span>
+                                        )
+                                    })()}
+                                    {tier === 'full' ? (
+                                        <span className="raw-graph-node-category" style={{ color: card.familyColor }}>
+                                            {card.isDoor ? '3D door' : card.category}
+                                        </span>
+                                    ) : null}
+                                </header>
+                                {tier === 'full' || tier === 'summary' ? (
+                                    <div className="raw-brick-body" style={{ height: cardH - HEADER_HEIGHT }}>
+                                        <div className="raw-brick-meta">
+                                            <span className="raw-brick-summary">{card.summary}</span>
+                                            {card.updatedLabel ? (
+                                                <span className="raw-brick-updated">{card.updatedLabel}</span>
+                                            ) : null}
+                                        </div>
+                                        {tier === 'full' && card.doors?.length ? (
+                                            <div
+                                                className="raw-brick-doors"
+                                                role="group"
+                                                aria-label={`Open ${card.label} in`}
+                                                onClick={(event) => event.stopPropagation()}
+                                                onDoubleClick={(event) => event.stopPropagation()}
+                                            >
+                                                {card.doors.map((door) => (
+                                                    <a
+                                                        key={door.key}
+                                                        className={`raw-brick-door${door.key === 'raw' || door.key === 'open' ? ' is-primary' : ''}`}
+                                                        href={door.href}
+                                                        onPointerDown={(event) => event.stopPropagation()}
+                                                        onClick={(event) => {
+                                                            event.stopPropagation()
+                                                            if (door.clientSide && onOpenBrickDoor) {
+                                                                onOpenBrickDoor(event, door, card)
+                                                            }
+                                                        }}
+                                                    >{door.label}</a>
+                                                ))}
+                                            </div>
+                                        ) : null}
+                                    </div>
+                                ) : null}
+                            </div>
+                        )
+                    })}
                 </div>
                 {/* Outside .raw-graph-stage on purpose: the stage carries the
                     pan/zoom transform, and position:fixed inside a transformed

@@ -396,5 +396,13 @@ describe('SurfaceBar on a narrow window', () => {
             render(<SurfaceBar here="wiki" space="lab" project="p1" />)
             expect(hrefFor('Nodes')).toBe('/lab/raw/projects/p1')
         })
+        it('falls back to latestProject when no lastProject is remembered for this space', () => {
+            expect(nodes({ lastProject: null, latestProject: 'recent-1', knownProjects: ['recent-1', 'old-2'] }))
+                .toBe('/lab/raw/projects/recent-1')
+            expect(nodes({ lastProject: 'deleted', latestProject: 'recent-1', knownProjects: ['recent-1'] }))
+                .toBe('/lab/raw/projects/recent-1')
+            expect(nodes({ lastProject: 'alpha', latestProject: 'recent-1', knownProjects: ['alpha', 'recent-1'] }))
+                .toBe('/lab/raw/projects/alpha')
+        })
     })
 })

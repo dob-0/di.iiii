@@ -271,6 +271,9 @@ export const buildAppSpacePath = (spaceId) => {
     return hostRelative(`${prefix}/${spaceId}`.replace(/\/{2,}/g, '/'))
 }
 
+export const buildSpaceBrickPath = (spaceId) => `${buildAppSpacePath(spaceId)}?view=brick`
+export const buildSpace3DPath = (spaceId) => `${buildAppSpacePath(spaceId)}?view=3d`
+
 export const buildPublicProjectPath = (spaceId, projectId) => {
     const prefix = getAppBasePrefix()
     return hostRelative(`${prefix}/${spaceId}/p/${projectId}`.replace(/\/{2,}/g, '/'))
@@ -575,9 +578,12 @@ export const getAppLocationState = (locationLike = null) => {
                     ...(tail.length && !toolSegment ? { hasUnknownTail: true } : {})
                 }
             }
+            const viewParam = params.get('view')
+            const view = viewParam === 'brick' || viewParam === '3d' ? viewParam : null
             return {
                 page: APP_PAGE_EDITOR,
-                spaceId: segment
+                spaceId: segment,
+                ...(view ? { view } : {})
             }
         }
     }

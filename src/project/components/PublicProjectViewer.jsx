@@ -1,7 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MadeWithBadge from '../../components/MadeWithBadge.jsx'
 import SpaceContentsBadge from '../../components/SpaceContentsBadge.jsx'
-import SurfaceBar from '../../components/SurfaceBar.jsx'
+import SurfaceBar, { navigateInApp } from '../../components/SurfaceBar.jsx'
 import useDocumentTitle from '../../hooks/useDocumentTitle.js'
 import { spaceTabTitle } from '../../utils/oneNamePerSpace.js'
 import useLocalInstall from '../../hooks/useLocalInstall.js'
@@ -33,7 +33,7 @@ import {
 import { bundleCodeFiles } from '../../utils/codeFilesBundle.js'
 import { overlayButtonStyle, overlayCardStyle, quietPreviewFallbackStyle } from './publicViewerStyles.js'
 import { consumeArriveWalking } from '../../components/arriveWalking.js'
-import { buildAppSpacePath, buildSpaceContentsPath } from '../../utils/spaceRouting.js'
+import { buildAppSpacePath, buildSpaceBrickPath, buildSpaceContentsPath } from '../../utils/spaceRouting.js'
 import { isEmbedRequest, isFramedByOthers } from '../../utils/previewMode.js'
 import { hasRig } from '../../rigbuild/hasRigLamps.js'
 import RigVersionSwitch from '../../rigbuild/RigVersionSwitch.jsx'
@@ -94,7 +94,7 @@ const PAGE_SANDBOX = 'allow-scripts allow-forms allow-popups allow-popups-to-esc
 // only ever be a backstop, not a real "finished loading" signal.
 const CODE_PREVIEW_PAINT_TIMEOUT_MS = 10000
 
-export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '', spaceAddress = null, spaceRecordId = null, initialCameraView = null, showProjectSwitcher = false, showProjectInTitle = false }) {
+export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '', spaceAddress = null, spaceRecordId = null, initialCameraView = null, showProjectSwitcher = false, showProjectInTitle = false, showBrickToggle = false }) {
     const [state, setState] = useState({
         status: 'loading',
         document: null,
@@ -1021,14 +1021,22 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                 </>
             ) : null}
 
-            {localInstall.isLocal && !isPreview && !isEmbed ? (
+            {(localInstall.isLocal || showBrickToggle) && !isPreview && !isEmbed ? (
                 <SurfaceBar
                     float
                     space={resolvedRouteSpaceId}
                     spaceLabel={spaceLabel}
                     spaceAddress={spaceAddress || resolvedRouteSpaceId}
-                    isLocalInstall
-                />
+                    isLocalInstall={localInstall.isLocal}
+                >
+                    {!showProjectInTitle ? (
+                        <a
+                            className="sbar-link"
+                            href={buildSpaceBrickPath(spaceAddress || resolvedRouteSpaceId)}
+                            onClick={(event) => navigateInApp(event, buildSpaceBrickPath(spaceAddress || resolvedRouteSpaceId))}
+                        >Bricks</a>
+                    ) : null}
+                </SurfaceBar>
             ) : null}
 
             {showRigSteps ? (

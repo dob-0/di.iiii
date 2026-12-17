@@ -39,5 +39,5 @@ export default function RawApp({ initialRoute }) {
         )
     }
 
-    return <BlankNodeWorkspaceApp spaceId={route.spaceId || DEFAULT_RAW_SPACE_ID} />
+    return <BlankNodeWorkspaceApp spaceId={route.spaceId || DEFAULT_RAW_SPACE_ID} scratch={Boolean(route.scratch)} />
 }
