@@ -6510,3 +6510,21 @@ body:has(.mode-mark) .raw-graph-zoom-controls {
 .raw-graph-brick-card.is-output .raw-brick-output iframe {
     width: 1048px !important;
 }
+
+/* In a narrow window the centred card dock reached the zoom strip (now
+   longer by Names / Output): there it sits one row higher instead. */
+@media (max-width: 1100px) {
+    .raw-brick-dock {
+        bottom: calc(var(--raw-s-3) + 44px + var(--raw-cell) + var(--raw-s-2) + env(safe-area-inset-bottom));
+    }
+}
+
+/* The dock's name is never cut: a long one wraps onto a second line. */
+.raw-brick-dock-label {
+    white-space: normal;
+    text-overflow: clip;
+    overflow: visible;
+    max-width: 260px;
+    align-self: stretch;
+    line-height: 1.2;
+}
