@@ -4,6 +4,10 @@ import SurfaceBar, { navigateInApp } from '../../components/SurfaceBar.jsx'
 import RawGraphSurface from './RawGraphSurface.jsx'
 import useLocalInstall from '../../hooks/useLocalInstall.js'
 import useDocumentTitle from '../../hooks/useDocumentTitle.js'
+import { appNavigate } from '../../utils/appNavigate.js'
+import { listServerSpaces } from '../../services/serverSpaces.js'
+import { buildSpaceBrickPath } from '../../utils/spaceRouting.js'
+import { buildRawProjectPath } from '../utils/rawRouting.js'
 import {
     BRICK_CARD_HEIGHT,
     BRICK_CARD_WIDTH,
@@ -30,24 +34,24 @@ import {
     pushDiCoreWire
 } from '../utils/diCoreClient.js'
 
-const LIVE_HOST = 'http://diiii.localhost'
-
-const liveProjectUrl = (spaceId, project) => {
-    const isPage = Boolean(project?.layers?.page)
-    if (isPage) return `${LIVE_HOST}/${encodeURIComponent(spaceId)}/${encodeURIComponent(project.id)}`
-    return `${LIVE_HOST}/${encodeURIComponent(spaceId)}/raw/projects/${encodeURIComponent(project.id)}`
+const inAppProjectPath = (spaceId, project) => {
+    const isPage = Boolean(project?.layers?.page) && !Number(project?.layers?.nodes)
+    if (isPage) return `/${encodeURIComponent(spaceId)}/${encodeURIComponent(project.id)}`
+    return buildRawProjectPath(project.id, spaceId)
 }
 
-export default function DiNodeExplorer() {
+export default function DiNodeExplorer({ embedded = false } = {}) {
     const localInstall = useLocalInstall()
     const [diNode, setDiNode] = useState(null)
+    const [fallbackSpaces, setFallbackSpaces] = useState([])
     const [loading, setLoading] = useState(true)
-    // Recursive depth stack inside the REAL `di.iiii` node:
+    // Recursive depth inside the real `di.iiii` node — every dive stays INSIDE
+    // this dev copy so the upgraded UI/UX works seamlessly at every depth:
     //   'root'              -> THE single `di.iiii` brick itself
     //   'inside'            -> Inside `di.iiii` (Spaces, Hayfilm, Brain, APC40, Fleet, Live Desk, 33 Fixtures)
-    //   'spaces'            -> All 60 real spaces from installed `di`
+    //   'spaces'            -> All real spaces (filterable, double-click opens space bricks in-app!)
     //   'fleet'             -> Real fleet machines (aylmo, ponyo-1, di-work, di-server)
-    //   'space:<spaceId>'   -> Real projects inside ANY installed `di` space (e.g. 'space:hayfilm', 'space:atlas')
+    //   'space:<spaceId>'   -> Real projects inside a space (double-click opens real nodes/pages in-app!)
     const [view, setView] = useState('root')
     const [spaceProjectsCache, setSpaceProjectsCache] = useState(() => ({}))
     const [selectedBrickId, setSelectedBrickId] = useState(null)
@@ -57,25 +61,35 @@ export default function DiNodeExplorer() {
     const [workspace, setWorkspace] = useState(() => readBrickWorkspace(scopeKey))
 
     useDocumentTitle(
-        view === 'root'
-            ? 'di.iiii — Root Node'
-            : view === 'inside'
-                ? 'Inside di.iiii'
-                : view === 'spaces'
-                    ? 'di.iiii › Spaces'
-                    : view === 'fleet'
-                        ? 'di.iiii › Fleet'
-                        : `di.iiii › ${view.replace(/^space:/, '')}`
+        embedded
+            ? null
+            : (view === 'root'
+                ? 'di.iiii — Root Node'
+                : view === 'inside'
+                    ? 'Inside di.iiii'
+                    : view === 'spaces'
+                        ? 'di.iiii › Spaces'
+                        : view === 'fleet'
+                            ? 'di.iiii › Fleet'
+                            : `di.iiii › ${view.replace(/^space:/, '')}`)
     )
 
     useEffect(() => {
         let alive = true
         setLoading(true)
-        fetchDiNode().then((data) => {
+        Promise.all([
+            fetchDiNode().catch(() => null),
+            listServerSpaces().catch(() => [])
+        ]).then(([nodeData, spacesData]) => {
             if (!alive) return
-            setDiNode(data)
-            if (data?.hayfilmProjects) {
-                setSpaceProjectsCache((prev) => ({ ...prev, hayfilm: data.hayfilmProjects }))
+            if (nodeData) {
+                setDiNode(nodeData)
+                if (nodeData.hayfilmProjects) {
+                    setSpaceProjectsCache((prev) => ({ ...prev, hayfilm: nodeData.hayfilmProjects }))
+                }
+            }
+            if (Array.isArray(spacesData) && spacesData.length) {
+                setFallbackSpaces(spacesData)
             }
             setLoading(false)
         })
@@ -111,7 +125,6 @@ export default function DiNodeExplorer() {
         })
     }, [scopeKey])
 
-    // Lazy-load real projects when diving into any installed `di` space.
     useEffect(() => {
         if (!view.startsWith('space:')) return undefined
         const sid = view.slice('space:'.length)
@@ -135,6 +148,10 @@ export default function DiNodeExplorer() {
         })
     }, [scopeKey])
 
+    const realSpaces = useMemo(() => (
+        (diNode?.spaces?.length ? diNode.spaces : fallbackSpaces) || []
+    ), [diNode, fallbackSpaces])
+
     const { brickCards, defaultWires } = useMemo(() => {
         const pos = workspace.positions || {}
         const at = (id, x, y) => ({
@@ -143,8 +160,8 @@ export default function DiNodeExplorer() {
         })
         const rust = diNode?.rustCore
         const desk = diNode?.liveDesk
-        const spaceCount = diNode?.spaceCount ?? 0
-        const hfCount = diNode?.hayfilmProjectCount ?? 0
+        const spaceCount = realSpaces.length
+        const hfCount = diNode?.hayfilmProjectCount ?? 19
 
         // DEPTH 0: THE SINGLE `di.iiii` ROOT BRICK
         if (view === 'root') {
@@ -159,26 +176,35 @@ export default function DiNodeExplorer() {
                     isLive: true,
                     inPortLabel: 'MIDI · sensors · human',
                     outPortLabel: '3D · DMX · pages · sync',
-                    miniGraph: diNode?.rootMinimap || null,
+                    miniGraph: diNode?.rootMinimap || {
+                        nodes: [
+                            { x: 10, y: 6, w: 38, h: 12, c: '#5ce1e6' },
+                            { x: 10, y: 22, w: 38, h: 12, c: '#e6b15c' },
+                            { x: 10, y: 38, w: 38, h: 12, c: '#67e8a5' },
+                            { x: 74, y: 18, w: 46, h: 16, c: '#ff8a5c' },
+                            { x: 146, y: 8, w: 42, h: 14, c: '#c8a2ff' },
+                            { x: 146, y: 28, w: 42, h: 14, c: '#67e8a5' },
+                            { x: 204, y: 28, w: 32, h: 14, c: '#ff8a5c' }
+                        ],
+                        edges: [[48, 12, 74, 26], [48, 28, 74, 26], [48, 44, 146, 35], [120, 26, 146, 15], [120, 26, 146, 35], [188, 35, 204, 35]]
+                    },
                     swatches: null,
-                    sections: [
-                        {
-                            heading: rust ? `DI-CORE RUST · ${rust.rss_mib}M · ${rust.eval_p50_us}µs` : 'MAIN RECURSIVE BRICK',
-                            text: `${spaceCount} real spaces · ${desk?.looks ?? 41} looks · ${desk?.fixtures ?? 33} fixtures · 4 machines`
-                        }
-                    ],
+                    sections: [{
+                        heading: rust ? `DI-CORE RUST · ${rust.rss_mib}M · ${rust.eval_p50_us}µs` : 'MAIN RECURSIVE BRICK',
+                        text: `${spaceCount} real spaces · ${desk?.looks ?? 41} looks · ${desk?.fixtures ?? 33} fixtures · 4 machines`
+                    }],
                     summary: 'Double-click to open inside di.iiii',
                     updatedLabel: desk?.artnetOk ? 'Art-Net OK' : 'live',
                     enterView: 'inside',
-                    primaryHref: null,
                     doors: [
-                        { key: 'live-spaces', label: 'Installed di ↗', href: `${LIVE_HOST}/spaces`, external: true },
-                        { key: 'live-light', label: 'Light Desk ↗', href: `${LIVE_HOST}/light/`, external: true }
+                        { key: 'hayfilm', label: 'Hayfilm', href: '/hayfilm?view=brick', clientSide: true },
+                        { key: 'light', label: 'Light Desk', href: '/light/', clientSide: false },
+                        { key: 'list', label: 'Classic List', href: '/spaces?view=list', clientSide: true }
                     ],
                     familyColor: SPACE_BRICK_COLOR,
                     ...at(id, 0, 0),
-                    width: 344,
-                    height: 220
+                    width: 348,
+                    height: 224
                 }],
                 defaultWires: []
             }
@@ -196,11 +222,11 @@ export default function DiNodeExplorer() {
                     inPortLabel: 'root',
                     outPortLabel: 'spaces',
                     miniGraph: diNode?.spacesMinimap || null,
-                    sections: [{ heading: 'INSTALLED DI · READ-ONLY', text: 'Hayfilm · Atlas · Home · BCCO · Memory…' }],
+                    sections: [{ heading: 'YOUR REAL DI SPACES', text: 'Hayfilm · Atlas · Home · BCCO · Memory…' }],
                     summary: `${spaceCount} real spaces on aylmo`,
                     updatedLabel: 'live',
                     enterView: 'spaces',
-                    doors: [{ key: 'live', label: 'Open Installed ↗', href: `${LIVE_HOST}/spaces`, external: true }],
+                    doors: [{ key: 'list', label: 'Classic List', href: '/spaces?view=list', clientSide: true }],
                     familyColor: SPACE_BRICK_COLOR,
                     ...at('di:spaces', 0, 0),
                     width: BRICK_CARD_WIDTH,
@@ -224,8 +250,11 @@ export default function DiNodeExplorer() {
                     sections: [{ heading: 'ATLAS (17) · MEMORY (1)', text: 'Shared rules, handovers & show plans' }],
                     summary: 'Double-click to open Atlas bricks',
                     updatedLabel: 'synced',
-                    enterView: 'space:atlas',
-                    doors: [{ key: 'atlas', label: 'Atlas Live ↗', href: `${LIVE_HOST}/atlas`, external: true }],
+                    primaryHref: '/atlas?view=brick',
+                    doors: [
+                        { key: 'atlas', label: 'Open Atlas', href: '/atlas?view=brick', clientSide: true },
+                        { key: 'memory', label: 'Memory', href: '/memory?view=brick', clientSide: true }
+                    ],
                     familyColor: PROJECT_BRICK_COLOR,
                     ...at('di:brain', 0, 260),
                     width: BRICK_CARD_WIDTH,
@@ -249,10 +278,9 @@ export default function DiNodeExplorer() {
                         edges: [[74, 23, 102, 13], [74, 23, 102, 33], [156, 13, 182, 23], [156, 33, 182, 23]]
                     },
                     sections: [{ heading: '4 BRIDGES ACTIVE', text: '164 maps · 56 pad slots · LEDs active' }],
-                    summary: 'Hardware controller -> Light Desk',
+                    summary: 'Hardware controller → Light Desk',
                     updatedLabel: 'live',
-                    enterView: null,
-                    doors: [],
+                    doors: [{ key: 'light', label: 'Light Desk', href: '/light/', clientSide: false }],
                     familyColor: DESK_BRICK_COLOR,
                     ...at('di:apc40', 0, 510),
                     width: BRICK_CARD_WIDTH,
@@ -274,13 +302,14 @@ export default function DiNodeExplorer() {
                         { color: '#e5484d', label: 'KAMAV.' }
                     ],
                     sections: [{ heading: `${hfCount} REAL PROJECTS INSIDE`, text: '3D Room · Moodboard · Board · Run Sheet' }],
-                    summary: 'Double-click to dive into real Hayfilm',
+                    summary: 'Double-click to open real Hayfilm bricks',
                     updatedLabel: 'Fri 23:00',
-                    enterView: 'space:hayfilm',
+                    primaryHref: '/hayfilm?view=brick',
                     doors: [
-                        { key: 'mood', label: 'Moodboard ↗', href: `${LIVE_HOST}/hayfilm/hayfilm-moodboard-2026-12-18`, external: true },
-                        { key: '3d', label: '3D Room ↗', href: `${LIVE_HOST}/hayfilm/hayfilm-3d-room-2026-12-18`, external: true },
-                        { key: 'board', label: 'Show Board ↗', href: `${LIVE_HOST}/hayfilm/raw/projects/bcco-deathbell-2026-12-18`, external: true }
+                        { key: 'hayfilm', label: 'Hayfilm Bricks', href: '/hayfilm?view=brick', clientSide: true },
+                        { key: 'board', label: 'Show Board (Nodes)', href: '/hayfilm/raw/projects/bcco-deathbell-2026-12-18', clientSide: true },
+                        { key: 'mood', label: 'Moodboard', href: '/hayfilm/hayfilm-moodboard-2026-12-18', clientSide: true },
+                        { key: '3d', label: '3D Room', href: '/hayfilm/hayfilm-3d-room-2026-12-18', clientSide: true }
                     ],
                     familyColor: SHOW_BRICK_COLOR,
                     ...at('di:hayfilm', 388, 70),
@@ -331,11 +360,11 @@ export default function DiNodeExplorer() {
                         heading: rust ? `DI-CORE RUST · ${rust.rss_mib}M · ${rust.eval_p50_us}µs` : 'LIVE DESK',
                         text: `${desk?.activeCue || '01 C1 Sleep'} · ${desk?.looks ?? 41} looks · guard ${rust?.guardPassing ?? 40}/${rust?.guardTotal ?? 41}`
                     }],
-                    summary: 'bcco-death-bell-18-dec (read-only)',
+                    summary: 'bcco-death-bell-18-dec (live desk)',
                     updatedLabel: desk?.artnetOk ? 'Art-Net OK' : 'standby',
-                    enterView: null,
-                    primaryHref: `${LIVE_HOST}/light/`,
-                    doors: [{ key: 'light', label: 'Open Live Desk ↗', href: `${LIVE_HOST}/light/`, external: true }],
+                    primaryHref: '/light/',
+                    externalHref: true,
+                    doors: [{ key: 'light', label: 'Open Light Desk', href: '/light/', clientSide: false }],
                     familyColor: DESK_BRICK_COLOR,
                     ...at('di:desk', 776, 290),
                     width: BRICK_CARD_WIDTH,
@@ -360,9 +389,8 @@ export default function DiNodeExplorer() {
                     sections: [{ heading: 'U2,3,4,5 · DI-GUARD ACTIVE', text: '15× BAR1240 · 18× MovingBar43 · no laser' }],
                     summary: 'Real 3D room & fixture output',
                     updatedLabel: '44 Hz ready',
-                    enterView: null,
-                    primaryHref: `${LIVE_HOST}/hayfilm/hayfilm-3d-room-2026-12-18`,
-                    doors: [{ key: '3d', label: 'Open 3D Room ↗', href: `${LIVE_HOST}/hayfilm/hayfilm-3d-room-2026-12-18`, external: true }],
+                    primaryHref: '/hayfilm/hayfilm-3d-room-2026-12-18',
+                    doors: [{ key: '3d', label: 'Open 3D Room', href: '/hayfilm/hayfilm-3d-room-2026-12-18', clientSide: true }],
                     familyColor: SHOW_BRICK_COLOR,
                     ...at('di:rig', 1164, 290),
                     width: BRICK_CARD_WIDTH,
@@ -420,10 +448,10 @@ export default function DiNodeExplorer() {
             }
         }
 
-        // DEPTH 2: ALL 60 REAL SPACES FROM INSTALLED `di`
+        // DEPTH 2: ALL REAL SPACES — DOUBLE-CLICK OPENS THAT SPACE RIGHT INSIDE THIS DEV COPY!
         if (view === 'spaces') {
             const q = spaceQuery.trim().toLowerCase()
-            const list = (diNode?.spaces || []).filter((s) => {
+            const list = realSpaces.filter((s) => {
                 if (!q) return true
                 return `${s.id} ${s.label || ''}`.toLowerCase().includes(q)
             })
@@ -434,6 +462,8 @@ export default function DiNodeExplorer() {
                     const pc = Number(s.projectCount) || 0
                     const isFlag = s.id.includes('hayfilm') || s.id.includes('bcco') || s.id === 'reika'
                     const color = isFlag ? SHOW_BRICK_COLOR : (s.id === 'atlas' || s.id === 'memory') ? PROJECT_BRICK_COLOR : SPACE_BRICK_COLOR
+                    const routeSeg = s.slug || (s.id === 'hayfilm-research' ? 'hayfilm' : s.id)
+                    const href = buildSpaceBrickPath(routeSeg)
                     return {
                         id,
                         projectId: id,
@@ -451,8 +481,11 @@ export default function DiNodeExplorer() {
                         sections: [{ heading: s.id.toUpperCase(), text: `${pc} ${pc === 1 ? 'project' : 'projects'} · ${s.isPublic ? 'public' : 'private'}` }],
                         summary: `${pc} bricks inside`,
                         updatedLabel: formatRelativeUpdated(s.lastTouchedAt || s.updatedAt),
-                        enterView: `space:${s.id === 'hayfilm-research' ? 'hayfilm' : s.id}`,
-                        doors: [{ key: 'live', label: 'Open Installed ↗', href: `${LIVE_HOST}/${encodeURIComponent(s.id === 'hayfilm-research' ? 'hayfilm' : s.id)}`, external: true }],
+                        primaryHref: href,
+                        doors: [
+                            { key: 'open', label: 'Dive In ↵', href, clientSide: true },
+                            { key: 'studio', label: 'Studio', href: `/${encodeURIComponent(routeSeg)}/studio`, clientSide: true }
+                        ],
                         familyColor: color,
                         ...at(id, (idx % cols) * (BRICK_CARD_WIDTH + 48), Math.floor(idx / cols) * (BRICK_CARD_HEIGHT + 32)),
                         width: BRICK_CARD_WIDTH,
@@ -463,7 +496,7 @@ export default function DiNodeExplorer() {
             }
         }
 
-        // DEPTH 2: REAL PROJECTS INSIDE ANY INSTALLED `di` SPACE (e.g. `space:hayfilm`)
+        // DEPTH 2: REAL PROJECTS INSIDE A SPACE — STAYS IN THIS DEV COPY!
         if (view.startsWith('space:')) {
             const sid = view.slice('space:'.length)
             const projs = spaceProjectsCache[sid] || []
@@ -484,7 +517,7 @@ export default function DiNodeExplorer() {
                     : null
                 const nCount = Number(ly.nodes) || 0
                 const oCount = Number(ly.objects || ly.things) || 0
-                const liveHref = liveProjectUrl(sid, p)
+                const href = inAppProjectPath(sid, p)
                 return {
                     id,
                     projectId: id,
@@ -504,13 +537,12 @@ export default function DiNodeExplorer() {
                         heading: isPage ? `LIVE PAGE · ${Math.max(1, Math.round((ly.pageBytes || 0) / 1024))} KB` : (nCount ? `${nCount} REAL NODES` : 'PROJECT BRICK'),
                         text: p.id
                     }],
-                    summary: isPage ? 'Double-click to open live page' : 'Double-click to open live in di',
+                    summary: isPage ? 'Double-click to open page' : 'Double-click to open inside nodes',
                     updatedLabel: formatRelativeUpdated(p.updatedAt),
-                    primaryHref: liveHref,
-                    external: true,
+                    primaryHref: href,
                     doors: [
-                        { key: 'open', label: 'Open Live in di ↗', href: liveHref, external: true },
-                        { key: 'studio', label: 'Studio ↗', href: `${LIVE_HOST}/${encodeURIComponent(sid)}/studio/projects/${encodeURIComponent(p.id)}`, external: true }
+                        { key: 'open', label: 'Dive In ↵', href, clientSide: true },
+                        { key: 'studio', label: 'Studio', href: `/${encodeURIComponent(sid)}/studio/projects/${encodeURIComponent(p.id)}`, clientSide: true }
                     ],
                     familyColor: color,
                     ...at(id, (idx % cols) * (BRICK_CARD_WIDTH + 54), Math.floor(idx / cols) * (BRICK_CARD_HEIGHT + 34)),
@@ -522,7 +554,7 @@ export default function DiNodeExplorer() {
         }
 
         return { brickCards: [], defaultWires: [] }
-    }, [view, diNode, workspace.positions, spaceQuery, spaceProjectsCache])
+    }, [view, diNode, realSpaces, workspace.positions, spaceQuery, spaceProjectsCache])
 
     const brickWires = useMemo(() => {
         if (workspace.hasCustomWires) return workspace.wires || []
@@ -579,7 +611,11 @@ export default function DiNodeExplorer() {
             return
         }
         if (card.primaryHref) {
-            window.open(card.primaryHref, '_blank', 'noopener')
+            if (card.externalHref || card.primaryHref.startsWith('/light')) {
+                window.location.assign(card.primaryHref)
+            } else {
+                appNavigate(card.primaryHref)
+            }
         }
     }, [])
 
@@ -587,7 +623,10 @@ export default function DiNodeExplorer() {
     const hasMoved = Object.keys(workspace.positions || {}).length > 0
 
     return (
-        <main className="raw-editor-shell raw-space-brick-shell" data-testid="di-node-explorer">
+        <main
+            className={`raw-editor-shell raw-space-brick-shell${embedded ? ' is-embedded-home' : ''}`}
+            data-testid="di-node-explorer"
+        >
             <SurfaceBar
                 float
                 here="spaces"
@@ -616,7 +655,7 @@ export default function DiNodeExplorer() {
                             type="search"
                             className="raw-brick-create-input"
                             style={{ width: 150 }}
-                            placeholder="Filter 60 spaces…"
+                            placeholder={`Filter ${realSpaces.length} spaces…`}
                             value={spaceQuery}
                             onChange={(e) => setSpaceQuery(e.target.value)}
                         />
@@ -636,8 +675,8 @@ export default function DiNodeExplorer() {
                     <button
                         type="button"
                         className="raw-cell"
-                        onClick={(e) => navigateInApp(e, '/spaces')}
-                    >Scratch</button>
+                        onClick={(e) => navigateInApp(e, '/spaces?view=list')}
+                    >List</button>
                 </span>
             </SurfaceBar>
 
@@ -668,28 +707,31 @@ export default function DiNodeExplorer() {
                 onDeleteBrickWire={handleDeleteWire}
                 onEnterBrick={enterBrick}
                 onLeaveScope={view === 'root' ? null : stepUp}
-                emptyHint={loading ? 'Reading real di.iiii via Rust di-core…' : 'Start di-core on :4770 to read live installed di.'}
+                emptyHint={loading ? 'Loading real di.iiii bricks…' : 'No bricks at this level yet.'}
             />
 
             {selectedBrick ? (
                 <div className="raw-brick-dock" role="toolbar" aria-label={`Lenses for ${selectedBrick.label}`}>
                     <span className="raw-brick-dock-label">{selectedBrick.label}</span>
-                    {selectedBrick.enterView ? (
+                    {selectedBrick.enterView || selectedBrick.primaryHref ? (
                         <button
                             type="button"
                             className="raw-brick-dock-cell is-primary"
                             onClick={() => enterBrick(selectedBrick)}
                         >Dive In ↵</button>
                     ) : null}
-                    {(selectedBrick.doors || []).map((door) => (
-                        <a
-                            key={door.key}
-                            className={`raw-brick-dock-cell${!selectedBrick.enterView ? ' is-primary' : ''}`}
-                            href={door.href}
-                            target={door.external ? '_blank' : undefined}
-                            rel={door.external ? 'noopener noreferrer' : undefined}
-                        >{door.label}</a>
-                    ))}
+                    {(selectedBrick.doors || [])
+                        .filter((d) => d.href !== selectedBrick.primaryHref)
+                        .map((door) => (
+                            <a
+                                key={door.key}
+                                className="raw-brick-dock-cell"
+                                href={door.href}
+                                onClick={(event) => {
+                                    if (door.clientSide) navigateInApp(event, door.href)
+                                }}
+                            >{door.label}</a>
+                        ))}
                     {view !== 'root' ? (
                         <button type="button" className="raw-brick-dock-cell" onClick={stepUp}>↑ Up</button>
                     ) : null}

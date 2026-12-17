@@ -52,16 +52,16 @@ export default function StudioApp({ initialRoute }) {
         if (route.page === STUDIO_PAGE_SPACES) {
             const view = readSpacesView()
             if (view === 'list') return <SpaceHub />
-            if (view === 'di') {
+            if (view === 'spaces') {
                 return (
                     <Suspense fallback={null}>
-                        <DiNodeExplorer />
+                        <SpaceBrickSurface level="root" />
                     </Suspense>
                 )
             }
             return (
                 <Suspense fallback={null}>
-                    <SpaceBrickSurface level="root" />
+                    <DiNodeExplorer />
                 </Suspense>
             )
         }

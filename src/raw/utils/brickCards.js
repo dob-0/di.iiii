@@ -100,10 +100,65 @@ const enrichProjectVisuals = (project) => {
     const nodesCount = Number(counts?.nodes) || 0
     const wiresCount = Number(counts?.wires ?? counts?.edges) || 0
 
+    if (lower.includes('moodboard') || lower.includes('mood board') || lower.includes('palette')) {
+        return {
+            inPortLabel: 'brief',
+            outPortLabel: 'palette',
+            isLive: true,
+            swatches: [
+                { color: '#33d189', label: 'POSTER' },
+                { color: '#22c7c7', label: 'TEAL' },
+                { color: '#e89c28', label: 'OCHRE' },
+                { color: '#e5484d', label: 'RED' }
+            ],
+            sections: [
+                { heading: 'MOOD BOARD · GUARDRAILS', text: 'Max 2 colours · no red+blue · flash ≤ 4/s' }
+            ],
+            miniGraph: null
+        }
+    }
+    if (lower.includes('3d room') || lower.includes('3d-room')) {
+        return {
+            inPortLabel: 'Art-Net',
+            outPortLabel: '3D room',
+            isLive: true,
+            swatches: null,
+            miniGraph: {
+                nodes: [
+                    { x: 12, y: 8, w: 68, h: 16, c: '#ff8a5c' },
+                    { x: 12, y: 30, w: 68, h: 16, c: '#ff8a5c' },
+                    { x: 112, y: 18, w: 72, h: 18, c: '#67e8a5' }
+                ],
+                edges: [[80, 16, 112, 27], [80, 38, 112, 27]]
+            },
+            sections: [
+                { heading: '3D STAGE · 33 REAL LIGHTS', text: '15× BAR1240 · 18× MovingBar43 · live view' }
+            ]
+        }
+    }
+    if (lower.includes('run sheet') || lower.includes('run-sheet')) {
+        return {
+            inPortLabel: 'checks',
+            outPortLabel: 'ready',
+            isLive: true,
+            swatches: null,
+            miniGraph: {
+                nodes: [
+                    { x: 14, y: 16, w: 56, h: 16, c: '#67e8a5' },
+                    { x: 96, y: 16, w: 56, h: 16, c: '#5ce1e6' },
+                    { x: 178, y: 16, w: 52, h: 16, c: '#ff8a5c' }
+                ],
+                edges: [[70, 24, 96, 24], [152, 24, 178, 24]]
+            },
+            sections: [
+                { heading: 'PREFLIGHT · SAFE TO PACK', text: 'Setup 17:00 · READY 22:00 · Opens 23:00' }
+            ]
+        }
+    }
     if (lower.includes('bcco') || lower.includes('death bell')) {
         return {
             inPortLabel: 'palette',
-            outPortLabel: '37 cues',
+            outPortLabel: '41 looks',
             isLive: true,
             swatches: [
                 { color: '#22c7c7', label: 'FÖRM' },
@@ -113,23 +168,6 @@ const enrichProjectVisuals = (project) => {
             ],
             sections: [
                 { heading: 'SET ORDER · 23:00', text: 'FÖRM → TØTAL → FENIM0RE → KAMAVOSIAN' }
-            ],
-            miniGraph: null
-        }
-    }
-    if (lower.includes('moodboard') || lower.includes('palette')) {
-        return {
-            inPortLabel: 'brief',
-            outPortLabel: 'palette',
-            isLive: false,
-            swatches: [
-                { color: '#33d189', label: 'POSTER' },
-                { color: '#22c7c7', label: 'TEAL' },
-                { color: '#e89c28', label: 'OCHRE' },
-                { color: '#e5484d', label: 'RED' }
-            ],
-            sections: [
-                { heading: 'GUARDRAILS', text: 'Max 2 colours · no red+blue · flash ≤ 4/s' }
             ],
             miniGraph: null
         }
@@ -315,17 +353,20 @@ export const projectBrickDoors = (
     return ordered
 }
 
-// Strict left-to-right 4-column flow with a clear corridor for APC40 -> Light Desk
-// so ZERO wires pass behind any card or loop backward.
-const flowSlotForProject = (project) => {
+// Clean zero-overlap layout: when a space has > 8 real projects (like live
+// Hayfilm with 18+ projects), place every card in a crisp 4-column grid with
+// the BCCO show flow (Moodboard -> Show Board -> 3D Room -> Run Sheet) cleanly
+// ordered in Row 0 so ZERO cards ever stack or overlap.
+const flowSlotForProject = (project, totalCount) => {
+    if (totalCount > 8) return null
     const t = `${project?.id || ''} ${project?.title || ''}`.toLowerCase()
-    if (t.includes('moodboard') || t.includes('palette')) return { x: 0, y: 0 }
+    if (t.includes('moodboard') || t.includes('mood board') || t.includes('palette')) return { x: 0, y: 0 }
     if (t.includes('apc40')) return { x: 0, y: 266 }
     if (t.includes('reika')) return { x: 0, y: 500 }
-    if (t.includes('bcco') || t.includes('death bell')) return { x: 384, y: 32 }
+    if (t.includes('bcco-deathbell') || (t.includes('bcco') && !t.includes('run') && !t.includes('mood'))) return { x: 384, y: 32 }
     if (t.includes('ponyo') || t.includes('studio')) return { x: 768, y: 0 }
     if (t.includes('light desk')) return { x: 768, y: 266 }
-    if (t.includes('main stage') || t.includes('33 fixture')) return { x: 1152, y: 266 }
+    if (t.includes('main stage') || t.includes('33 fixture') || t.includes('3d-room')) return { x: 1152, y: 266 }
     return null
 }
 
@@ -355,16 +396,20 @@ export function buildProjectBrickCards(
     } = {}
 ) {
     if (!Array.isArray(projects) || !projects.length || !spaceId) return []
-    const cols = Math.max(1, Math.min(perRow, projects.length))
-    const useFlowLayout = projects.filter((p) => flowSlotForProject(p)).length >= 3
+    const cols = projects.length > 8 ? 4 : Math.max(1, Math.min(perRow, projects.length))
+    const colGap = projects.length > 8 ? 64 : COLUMN_GAP
+    const usedSlots = new Set()
+    const useFlowLayout = projects.length <= 8 && projects.filter((p) => flowSlotForProject(p, projects.length)).length >= 3
     let fallbackIdx = 0
     return projects.map((project, index) => {
         const col = index % cols
         const row = Math.floor(index / cols)
         const id = `project:${project.id}`
         const savedPos = positions?.[id]
-        const flowPos = useFlowLayout ? flowSlotForProject(project) : null
-        let defaultX = col * (BRICK_CARD_WIDTH + COLUMN_GAP)
+        const rawFlowPos = useFlowLayout ? flowSlotForProject(project, projects.length) : null
+        const flowKey = rawFlowPos ? `${rawFlowPos.x},${rawFlowPos.y}` : null
+        const flowPos = flowKey && !usedSlots.has(flowKey) ? (usedSlots.add(flowKey), rawFlowPos) : null
+        let defaultX = col * (BRICK_CARD_WIDTH + colGap)
         let defaultY = row * (BRICK_CARD_HEIGHT + ROW_GAP)
         if (useFlowLayout) {
             if (flowPos) {
@@ -392,7 +437,7 @@ export function buildProjectBrickCards(
                 heading: rss ? `DI-CORE RUST · ${rss}M · ${p50}µs` : 'LIVE DESK · READ-ONLY',
                 text: `${cueName} · ${looksN} looks · ${fixN} fix${tot ? ` · guard ${pass}/${tot}` : ''}`
             }
-        } else if (liveDeskSummary && (lowerTitle.includes('main stage') || lowerTitle.includes('33 fixture'))) {
+        } else if (liveDeskSummary && !lowerTitle.includes('reika') && (lowerTitle.includes('main stage') || lowerTitle.includes('33 fixture'))) {
             const unis = Array.isArray(liveDeskSummary?.universes) ? liveDeskSummary.universes.join(',') : '2–5'
             const fixN = liveDeskSummary?.fixtures ?? 33
             sections[0] = {
@@ -595,16 +640,22 @@ export function buildLoopBrickCard(loop, { positions = null, index = 0 } = {}) {
 
 export function inferDefaultBrickWires(cards = []) {
     if (!Array.isArray(cards) || cards.length < 2) return []
+    // On large real spaces (> 8 cards in a clean grid), only wire the core
+    // adjacent show bricks so long diagonal wires never cross over other cards.
     const byText = (needle) => cards.find((c) => `${c.id} ${c.label}`.toLowerCase().includes(needle))
     const wires = []
     const link = (a, b, label = '', live = false) => {
         if (!a || !b || a.id === b.id) return
+        if (cards.length > 8 && Math.abs(a.graphY - b.graphY) > 10) return
+        if (cards.length > 8 && b.graphX <= a.graphX) return
         const id = makeWireId(a.id, b.id)
         if (wires.some((w) => w.id === id)) return
         wires.push({ id, fromId: a.id, toId: b.id, label, live })
     }
-    const show = byText('bcco') || byText('death bell')
-    const mood = byText('moodboard') || byText('palette')
+    const show = byText('bcco-deathbell') || byText('bcco') || byText('death bell')
+    const mood = byText('moodboard') || byText('mood board') || byText('palette')
+    const room3d = byText('3d room') || byText('3d-room')
+    const runsheet = byText('run sheet') || byText('run-sheet')
     const desk = byText('light desk')
     const rig = byText('main stage') || byText('33 fixture') || byText('rig')
     const apc = byText('apc40')
@@ -612,12 +663,14 @@ export function inferDefaultBrickWires(cards = []) {
     const reika = byText('reika')
     const hayfilm = byText('hayfilm')
 
-    if (mood && show) link(mood, show, 'palette', false)
-    if (reika && show) link(reika, show, 'fallback', false)
-    if (show && studio) link(show, studio, 'sync', true)
-    if (show && desk) link(show, desk, '37 cues', true)
-    if (apc && desk) link(apc, desk, 'MIDI', true)
-    if (desk && rig) link(desk, rig, 'Art-Net U2–U5', true)
+    if (mood && show && mood.id !== show.id) link(mood, show, 'palette', true)
+    if (runsheet && show && runsheet.id !== show.id) link(runsheet, show, 'preflight', false)
+    if (show && room3d && show.id !== room3d.id) link(show, room3d, '33 lights', true)
+    if (reika && show && reika.id !== show.id) link(reika, show, 'fallback', false)
+    if (show && studio && show.id !== studio.id) link(show, studio, 'sync', true)
+    if (show && desk && show.id !== desk.id) link(show, desk, '41 looks', true)
+    if (apc && desk && apc.id !== desk.id) link(apc, desk, 'MIDI', true)
+    if (desk && rig && desk.id !== rig.id) link(desk, rig, 'Art-Net U2–U5', true)
     if (hayfilm && show && hayfilm.id !== show.id) link(hayfilm, show, 'event', true)
     return wires
 }

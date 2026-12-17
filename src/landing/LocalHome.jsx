@@ -1,5 +1,5 @@
 /* global __APP_VERSION__ */
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import './localHome.css'
 import SpaceHub from '../studio/components/SpaceHub.jsx'
 import JoinMachine from '../sync/JoinMachine.jsx'
@@ -7,29 +7,26 @@ import StudioThemeProvider from '../studio/StudioThemeProvider.jsx'
 import { listServerSpaces } from '../services/serverSpaces.js'
 import WifiPanel from './WifiPanel.jsx'
 
+const DiNodeExplorer = lazy(() => import('../raw/components/DiNodeExplorer.jsx'))
+
 // `#join` opens the Wifi panel straight away, so the address can
 // be handed to a screen (di-show http://diiii.localhost/#join) or a wiki link.
 const JOIN_HASH = '#join'
 
-/**
- * What `di up` opens on your own machine.
- *
- * It used to open the landing page — a tour of a hosted product, to somebody
- * who had just finished installing it, with their own spaces two clicks away
- * behind "Already have spaces?". The first question on a local install is not
- * "what is di.iiii", it is "what have I got and where do I go", and that is
- * the surface that already answers it.
- *
- * The tour is not deleted, only moved: /?tour=1 still shows it.
- *
- * No lane is declared primary here. Studio and Nodes are both doors on the same
- * bar, deliberately — MANIFESTO non-negotiable 6 says not to force that choice
- * before the unification that resolves it has landed.
- */
+const wantsListHome = () => {
+    if (typeof window === 'undefined') return false
+    try {
+        return new URLSearchParams(window.location.search).get('view') === 'list'
+    } catch {
+        return false
+    }
+}
+
 export default function LocalHome() {
     const [count, setCount] = useState(null)
     const [joining, setJoining] = useState(false)
     const [joinOpen, setJoinOpen] = useState(() => typeof window !== 'undefined' && window.location.hash === JOIN_HASH)
+    const listMode = wantsListHome()
 
     useEffect(() => {
         let alive = true
@@ -82,7 +79,13 @@ export default function LocalHome() {
                     <WifiPanel onClose={() => setJoinOpen(false)} />
                 </div>
             )}
-            <SpaceHub />
+            {listMode ? (
+                <SpaceHub />
+            ) : (
+                <Suspense fallback={<SpaceHub />}>
+                    <DiNodeExplorer embedded />
+                </Suspense>
+            )}
         </StudioThemeProvider>
     )
 }

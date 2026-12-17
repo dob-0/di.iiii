@@ -6013,6 +6013,13 @@ body:has(.mode-mark) .raw-graph-zoom-controls {
     background: var(--di-black);
 }
 
+.raw-space-brick-shell.is-embedded-home {
+    position: fixed;
+    inset: 0;
+    height: 100dvh;
+    z-index: 5;
+}
+
 .raw-editor-shell span.raw-cell--count {
     display: inline-flex;
     align-items: center;
