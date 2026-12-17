@@ -446,8 +446,11 @@ export function DevSceneProbe() {
     const { camera, scene } = useThree()
     useEffect(() => {
         if (!import.meta.env.DEV || typeof window === 'undefined') return undefined
-        window.__diRoomView = { camera, scene }
-        return () => { if (window.__diRoomView?.scene === scene) delete window.__diRoomView }
+        // Every canvas that draws a room registers: a page can hold more than one (a preview and the full view).
+        const views = (window.__diRoomViews = window.__diRoomViews || [])
+        const view = { camera, scene }
+        views.push(view)
+        return () => { const at = views.indexOf(view); if (at >= 0) views.splice(at, 1) }
     }, [camera, scene])
     return null
 }

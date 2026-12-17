@@ -162,6 +162,10 @@ export const rotationFromPanTilt = ({ pan, tilt } = {}) => {
     const p = finite(pan) * DEG_TO_RAD
     const t = clamp(finite(tilt), 0, 180) * DEG_TO_RAD
     const rz = -Math.asin(clamp(Math.sin(t) * Math.sin(p), -1, 1))
-    const rx = Math.atan2(Math.sin(t) * Math.cos(p), Math.cos(t))
+    // Float dust first: at tilt 90 / pan 90 both arguments are ~6e-17 and
+    // atan2 of two dusts is 45 degrees of roll — a long bar drawn slanted
+    // (seen 2026-12-18 on the Hayfilm side bars). Zero is zero.
+    const dust = (n) => (Math.abs(n) < 1e-12 ? 0 : n)
+    const rx = Math.atan2(dust(Math.sin(t) * Math.cos(p)), dust(Math.cos(t)))
     return [tidyRad(rx), 0, tidyRad(rz)]
 }
