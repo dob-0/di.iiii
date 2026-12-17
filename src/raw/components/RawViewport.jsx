@@ -421,7 +421,9 @@ const roomBox = (box) => {
         at: [(x0 + x1) / 2, (z0 + z1) / 2 + 1, -(y0 + y1) / 2]
     }
 }
-function RoomPart({ part }) {
+// A shell drawn round you (`pickable` false) never takes a click: the lamps
+// behind a wall, a pipe or the beam must stay pickable through it (his N10343).
+function RoomPart({ part, pickable = true }) {
     const { size: [sx, sy, sz], at } = roomBox(part.box)
     const opacity = Number.isFinite(Number(part.opacity)) ? Number(part.opacity) : 1
     const geometry = useMemo(() => new THREE.BoxGeometry(sx, sy, sz), [sx, sy, sz])
@@ -429,11 +431,11 @@ function RoomPart({ part }) {
     useEffect(() => () => { geometry.dispose(); edges?.dispose() }, [geometry, edges])
     return (
         <group position={at} name={part.name || 'part'}>
-            <mesh geometry={geometry}>
+            <mesh geometry={geometry} raycast={pickable ? undefined : NO_RAYCAST}>
                 <meshBasicMaterial color={part.color || '#10141a'} transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} />
             </mesh>
             {edges ? (
-                <lineSegments geometry={edges}>
+                <lineSegments geometry={edges} raycast={NO_RAYCAST}>
                     <lineBasicMaterial color={part.edge} />
                 </lineSegments>
             ) : null}
@@ -443,23 +445,23 @@ function RoomPart({ part }) {
 // Dev only: hands a test the room's camera and scene, so a check can count
 // what the 3D view really shows (lamps in view), not what the page lays out.
 export function DevSceneProbe() {
-    const { camera, scene } = useThree()
+    const { camera, scene, gl } = useThree()
     useEffect(() => {
         if (!import.meta.env.DEV || typeof window === 'undefined') return undefined
         // Every canvas that draws a room registers: a page can hold more than one (a preview and the full view).
         const views = (window.__diRoomViews = window.__diRoomViews || [])
-        const view = { camera, scene }
+        const view = { camera, scene, canvas: gl.domElement }
         views.push(view)
         return () => { const at = views.indexOf(view); if (at >= 0) views.splice(at, 1) }
-    }, [camera, scene])
+    }, [camera, scene, gl])
     return null
 }
 
-export function RoomShell({ room }) {
+export function RoomShell({ room, pickable = true }) {
     const parts = Array.isArray(room?.parts) ? room.parts.filter((p) => Array.isArray(p?.box) && p.box.length === 6) : []
     return (
         <group name="room-shell">
-            {parts.map((part, i) => <RoomPart key={`${part.name || 'part'}-${i}`} part={part} />)}
+            {parts.map((part, i) => <RoomPart key={`${part.name || 'part'}-${i}`} part={part} pickable={pickable} />)}
         </group>
     )
 }
@@ -1332,6 +1334,17 @@ function SceneContent({
                 <planeGeometry args={[400, 400]} />
                 <meshBasicMaterial transparent opacity={0} />
             </mesh>
+            {/* While a node is held, every ray must land somewhere: looking UP
+                at a lamp on a pipe, the pointer never crosses the floor, so the
+                floor alone never heard the move (his N10343: a lamp would not
+                move). The move itself is still worked out from the ray at the
+                object's own height (handleDragMove); this only hears it. */}
+            {interactive && draggingNodeId ? (
+                <mesh onPointerMove={handleDragMove} onPointerUp={handleDragEnd}>
+                    <sphereGeometry args={[300, 16, 12]} />
+                    <meshBasicMaterial transparent opacity={0} side={2} depthWrite={false} />
+                </mesh>
+            ) : null}
             <Suspense fallback={null}>
                 {/* Objects (document.entities) are ROOT-scope citizens: they
                     have no parent concept, so they stand in the top room and
@@ -1374,7 +1387,7 @@ function SceneContent({
                 {import.meta.env.DEV ? <DevSceneProbe /> : null}
                 {scopeRoom ? (
                     <SceneEntityErrorBoundary key="scope-room" resetKey={scopeRoom.id}>
-                        <RoomShell room={scopeRoom.values?.room} />
+                        <RoomShell room={scopeRoom.values?.room} pickable={false} />
                     </SceneEntityErrorBoundary>
                 ) : null}
                 {renderableNodes.filter((node) => node.id !== authoredCameraNode?.id).map((node) => (

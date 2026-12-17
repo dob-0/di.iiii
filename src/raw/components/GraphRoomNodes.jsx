@@ -72,7 +72,7 @@ export default function GraphRoomNodes({
     return (
         <Suspense fallback={null}>
             {import.meta.env.DEV ? <DevSceneProbe /> : null}
-            {scopeRoom ? <RoomShell room={scopeRoom.values?.room} /> : null}
+            {scopeRoom ? <RoomShell room={scopeRoom.values?.room} pickable={false} /> : null}
             {standing.map((node) => (
                 <SceneEntityErrorBoundary key={node.id} resetKey={node.id}>
                     <NodeVisual
