@@ -6026,6 +6026,11 @@ body:has(.mode-mark) .raw-graph-zoom-controls {
     white-space: nowrap;
 }
 
+.raw-editor-shell span.raw-cell--rust {
+    color: var(--di-success, #4ade80);
+    border-color: rgba(74, 222, 128, 0.35);
+}
+
 /* Brick card: exact same hairline frame & native port grammar as RawEditor. */
 .raw-graph-brick-card {
     overflow: visible;

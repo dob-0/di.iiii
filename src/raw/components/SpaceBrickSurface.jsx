@@ -31,6 +31,13 @@ import {
     readBrickWorkspace,
     writeBrickWorkspace
 } from '../utils/brickWorkspaceStore.js'
+import {
+    deleteDiCoreWire,
+    fetchDiCoreGraph,
+    fetchDiCoreSummary,
+    pushDiCoreMove,
+    pushDiCoreWire
+} from '../utils/diCoreClient.js'
 
 const ask = (read) => new Promise((resolve) => { resolve(read()) })
 
@@ -69,6 +76,39 @@ export default function SpaceBrickSurface({
     const [newBrickTitle, setNewBrickTitle] = useState('')
     const [creating, setCreating] = useState(false)
     const [createError, setCreateError] = useState(null)
+    const [coreSummary, setCoreSummary] = useState(null)
+
+    // Subscribe to parallel Rust `di-core` engine (read-only telemetry + server-backed graph).
+    useEffect(() => {
+        let alive = true
+        fetchDiCoreSummary().then((summary) => {
+            if (alive && summary?.engine) setCoreSummary(summary)
+        })
+        fetchDiCoreGraph(scopeKey).then((remote) => {
+            if (!alive || !remote) return
+            const hasPos = remote.positions && Object.keys(remote.positions).length > 0
+            if (!hasPos && !remote.has_custom_wires) return
+            setWorkspace((prev) => {
+                const merged = {
+                    ...prev,
+                    positions: hasPos ? { ...(prev.positions || {}), ...remote.positions } : prev.positions,
+                    hasCustomWires: remote.has_custom_wires ? true : prev.hasCustomWires,
+                    wires: remote.has_custom_wires
+                        ? (remote.wires || []).map((w) => ({
+                            id: w.id,
+                            fromId: w.from_id,
+                            toId: w.to_id,
+                            label: w.label,
+                            live: Boolean(w.live)
+                        }))
+                        : prev.wires
+                }
+                writeBrickWorkspace(scopeKey, merged)
+                return merged
+            })
+        })
+        return () => { alive = false }
+    }, [scopeKey])
 
     useEffect(() => {
         setWorkspace(readBrickWorkspace(scopeKey))
@@ -209,9 +249,10 @@ export default function SpaceBrickSurface({
             isLocalInstall: localInstall.isLocal,
             canEdit,
             allTools,
-            positions: workspace.positions
+            positions: workspace.positions,
+            liveDeskSummary: coreSummary
         })
-    }, [isRoot, allSpaces, enrichedProjects, spaceId, doorId, localInstall.isLocal, canEdit, allTools, workspace.positions])
+    }, [isRoot, allSpaces, enrichedProjects, spaceId, doorId, localInstall.isLocal, canEdit, allTools, workspace.positions, coreSummary])
 
     const loopBrickCards = useMemo(() => (
         (workspace.loops || []).map((loop, idx) => buildLoopBrickCard(loop, {
@@ -252,21 +293,24 @@ export default function SpaceBrickSurface({
             ...prev,
             positions: { ...(prev.positions || {}), [cardId]: { x, y } }
         }))
-    }, [persistWorkspace])
+        void pushDiCoreMove(scopeKey, cardId, x, y)
+    }, [persistWorkspace, scopeKey])
 
     const handleConnectBrick = useCallback((fromId, toId) => {
         if (!fromId || !toId || fromId === toId) return
         const wireId = makeWireId(fromId, toId)
+        const wireObj = { id: wireId, fromId, toId, label: 'loop', live: true }
         persistWorkspace((prev) => {
             const baseWires = prev.hasCustomWires ? (prev.wires || []) : inferDefaultBrickWires(brickCards)
             if (baseWires.some((w) => w.id === wireId)) return prev
             return {
                 ...prev,
                 hasCustomWires: true,
-                wires: [...baseWires, { id: wireId, fromId, toId, label: 'loop', live: true }]
+                wires: [...baseWires, wireObj]
             }
         })
-    }, [persistWorkspace, brickCards])
+        void pushDiCoreWire(scopeKey, wireObj)
+    }, [persistWorkspace, brickCards, scopeKey])
 
     const handleDeleteBrickWire = useCallback((wireId) => {
         persistWorkspace((prev) => {
@@ -278,7 +322,8 @@ export default function SpaceBrickSurface({
             }
         })
         setSelectedWireId(null)
-    }, [persistWorkspace, brickCards])
+        void deleteDiCoreWire(scopeKey, wireId)
+    }, [persistWorkspace, brickCards, scopeKey])
 
     const handleRemoveLoopBrick = useCallback((cardId) => {
         persistWorkspace((prev) => ({
@@ -437,6 +482,14 @@ export default function SpaceBrickSurface({
                     <span className="raw-cell raw-cell--count" aria-live="polite">
                         {brickCards.length} {brickCards.length === 1 ? 'brick' : 'bricks'}
                     </span>
+                    {coreSummary?.perf ? (
+                        <span
+                            className="raw-cell raw-cell--count raw-cell--rust"
+                            title={`di-core Rust engine · ${coreSummary.looks} looks · ${coreSummary.fixtures} fixtures · guard ${coreSummary.guard?.passing}/${coreSummary.guard?.total}`}
+                        >
+                            ● rust {coreSummary.perf.rss_mib}M · {coreSummary.perf.eval_p50_us}µs
+                        </span>
+                    ) : null}
                     {hasMovedPositions ? (
                         <button type="button" className="raw-cell" onClick={handleResetLayout}>Reset</button>
                     ) : null}

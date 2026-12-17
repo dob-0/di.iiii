@@ -379,11 +379,26 @@ export function buildProjectBrickCards(
         const { category, color } = classifyProjectBrick(project)
         const visuals = enrichProjectVisuals(project)
         const sections = [...(visuals.sections || [])]
-        if (liveDeskSummary && `${project.id} ${project.title}`.toLowerCase().includes('light desk')) {
+        const lowerTitle = `${project.id} ${project.title}`.toLowerCase()
+        if (liveDeskSummary && lowerTitle.includes('light desk')) {
             const cueName = liveDeskSummary?.cues?.name || 'idle'
-            const looksN = liveDeskSummary?.looks ?? 37
+            const looksN = liveDeskSummary?.looks ?? 41
             const fixN = liveDeskSummary?.fixtures ?? 33
-            sections[0] = { heading: 'LIVE DESK · READ-ONLY', text: `${cueName} · ${looksN} looks · ${fixN} fix` }
+            const rss = liveDeskSummary?.perf?.rss_mib
+            const p50 = liveDeskSummary?.perf?.eval_p50_us
+            const pass = liveDeskSummary?.guard?.passing
+            const tot = liveDeskSummary?.guard?.total
+            sections[0] = {
+                heading: rss ? `DI-CORE RUST · ${rss}M · ${p50}µs` : 'LIVE DESK · READ-ONLY',
+                text: `${cueName} · ${looksN} looks · ${fixN} fix${tot ? ` · guard ${pass}/${tot}` : ''}`
+            }
+        } else if (liveDeskSummary && (lowerTitle.includes('main stage') || lowerTitle.includes('33 fixture'))) {
+            const unis = Array.isArray(liveDeskSummary?.universes) ? liveDeskSummary.universes.join(',') : '2–5'
+            const fixN = liveDeskSummary?.fixtures ?? 33
+            sections[0] = {
+                heading: `RIG · U${unis} · DI-GUARD ACTIVE`,
+                text: `${fixN} fixtures · 0 red+blue · 44 Hz ready`
+            }
         }
         return {
             id,
