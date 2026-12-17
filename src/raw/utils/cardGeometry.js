@@ -44,7 +44,7 @@ export const cardPortRows = (node, scopeNodes = null) => {
 // port row readable: a card is never made smaller than its header and ports.
 export const MIN_CARD_WIDTH = 140
 export const CARD_TOOL_SIZE = {
-    'light.desk':   { w: 420, h: 460, minW: 340, minH: 410 },
+    'light.desk':   { w: 420, h: 520, minW: 340, minH: 480 },
     'light.apc40':  { w: 520, h: 460, minW: 420, minH: 390 },
     'light.cues':   { w: 400, h: 460, minW: 320, minH: 380 },
     'light.groups': { w: 390, h: 390, minW: 320, minH: 330 },
