@@ -75,6 +75,7 @@ export const computeDeskOutputs = (frame) => {
     const cue = ok && Number.isFinite(frame.cueIndex) ? Number(frame.cueIndex) : 0
     const dmx = ok
         ? {
+            kind: 'dmx-bus',
             universes: frame.universes || {},
             master: rawMaster,
             blackout,

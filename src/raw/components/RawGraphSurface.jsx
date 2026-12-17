@@ -2100,7 +2100,8 @@ export default function RawGraphSurface({
                         // a picture or a live preview stays on the card down to the block tier
                         const pictureKind = isPictureType(node.typeId) || hasCardPreview(node.typeId)
                         const pictureTop = Math.max(inputs.length, outputs.length, 1) * PORT_ROW_HEIGHT + 4
-                        const bodyEmpty = !isEditing && !rowsShown && !portlessSummary
+                        const hasVisiblePorts = tier === 'full' && (inputs.length > 0 || outputs.length > 0)
+                        const bodyEmpty = !isEditing && !rowsShown && !portlessSummary && !hasVisiblePorts
                         // the name fills the band above the picture; when it cannot fit there whole,
                         // the name comes first: it fills the card and the picture steps aside
                         const bandTitle = bodyEmpty && pictureKind && tier !== 'block'
