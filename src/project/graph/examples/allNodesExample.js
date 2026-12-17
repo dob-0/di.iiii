@@ -369,6 +369,10 @@ export function buildAllNodesExample({ parentId = null, workspaceTop = 64 } = {}
     add('topGlow', 'top.glow', { label: 'Glow', col: 12, row: 5 })
     add('monitor', 'stream.monitor', { label: 'Monitor', col: 7, row: 0 })
     add('machinesDesk', 'view.desk', { label: 'Desk', col: 7, row: 1 })
+    add('lightDesk', 'light.desk', { label: 'Light Desk', col: 13, row: 0 })
+    add('lightApc40', 'light.apc40', { label: 'APC40 Pads', col: 14, row: 0 })
+    add('lightCues', 'light.cues', { label: 'Cue Stack', col: 14, row: 2 })
+    add('lightGroups', 'light.groups', { label: 'Rig Groups', col: 14, row: 4 })
     // The VJ deck plays the camera as a clip on its bottom layer (in1).
     add('vjDeck', 'vj.deck', { label: 'VJ Deck', col: 10, row: 5 })
     add('mic', 'source.mic', { label: 'Microphone', col: 6, row: 1 })
@@ -593,7 +597,10 @@ export function buildAllNodesExample({ parentId = null, workspaceTop = 64 } = {}
         wire('str', 'out', 'studio', 'title'),
         // Work Status's summary feeds Agent Run's prompt — not its trigger,
         // so placing the example never launches a real process.
-        wire('workStatus', 'summary', 'agentRun', 'prompt')
+        wire('workStatus', 'summary', 'agentRun', 'prompt'),
+        wire('lightDesk', 'desk', 'lightApc40', 'desk'),
+        wire('lightDesk', 'desk', 'lightCues', 'desk'),
+        wire('lightDesk', 'desk', 'lightGroups', 'desk')
     ].filter(Boolean)
 
     return { nodes: [...made.values()], edges }

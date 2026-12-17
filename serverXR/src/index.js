@@ -72,6 +72,7 @@ const { registerOgRoutes, createShellSource } = require('./routes/ogRoutes')
 const { registerSitemapRoutes, createBuiltSitemapSource } = require('./routes/sitemapRoutes')
 const { loadWikiArticles } = require('./wikiIndex')
 const { registerStatusRoutes } = require('./routes/statusRoutes')
+const { registerLightMirrorRoutes } = require('./routes/lightMirrorRoutes')
 const { TRUST_PROXY } = require('./proxyTrust')
 const { registerWorkStatusRoutes } = require('./routes/workStatusRoutes')
 const { registerAgentRunRoutes } = require('./routes/agentRunRoutes')
@@ -2604,6 +2605,7 @@ registerStatusRoutes(router, {
 
 registerWorkStatusRoutes(router, {})
 registerAgentRunRoutes(router, {})
+registerLightMirrorRoutes(router)
 
 registerIntegrationRoutes(router)
 registerAiConnectionRoutes(router)

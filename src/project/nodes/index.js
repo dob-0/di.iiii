@@ -12,6 +12,10 @@ import { computeOutput as deviceDmxOut } from './device.dmx.out/runtime.js'
 import { computeOutput as deviceOscIn } from './device.osc.in/runtime.js'
 import { computeOutput as deviceOscOut } from './device.osc.out/runtime.js'
 import { computeOutput as lightLamp } from './light.lamp/runtime.js'
+import { computeOutput as lightDesk } from './light.desk/runtime.js'
+import { computeOutput as lightApc40 } from './light.apc40/runtime.js'
+import { computeOutput as lightCues } from './light.cues/runtime.js'
+import { computeOutput as lightGroups } from './light.groups/runtime.js'
 import { computeOutput as deviceLaserOut } from './device.laser.out/runtime.js'
 import { computeOutput as streamRecorder } from './stream.recorder/runtime.js'
 import { computeOutput as streamStill } from './stream.still/runtime.js'
@@ -97,6 +101,10 @@ export const NODE_RUNTIMES = new Map([
     ['device.osc.in', deviceOscIn],
     ['device.osc.out', deviceOscOut],
     ['light.lamp', lightLamp],
+    ['light.desk', lightDesk],
+    ['light.apc40', lightApc40],
+    ['light.cues', lightCues],
+    ['light.groups', lightGroups],
     ['device.laser.out', deviceLaserOut],
     ['laser.shape', laserShape],
     ['laser.trace', laserTrace],
