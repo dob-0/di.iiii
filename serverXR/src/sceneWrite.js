@@ -40,7 +40,7 @@ const fsp = require('node:fs/promises')
 const path = require('node:path')
 const { createKeyedLock } = require('./asyncLock')
 const { withDataFileLock, STALE_MS, RETRIES } = require('./dataFolderLock')
-const { writeJsonDurable, syncDir } = require('./jsonStore')
+const { replaceFile, writeJsonDurable, syncDir } = require('./jsonStore')
 
 const PENDING_RE = /^scene\.json\.v(\d+)\.pending$/
 
@@ -100,7 +100,7 @@ const createSceneWriter = ({
         done.push({ version, action: 'kept-unreadable', kept })
         continue
       }
-      await fsp.rename(file, scenePath)
+      await replaceFile(file, scenePath)
       await syncDir(spaceDir)
       done.push({ version, action: 'applied' })
     }
@@ -153,7 +153,7 @@ const createSceneWriter = ({
     }
     await step('afterCommit')
     const { spaceDir, scenePath } = getSpacePaths(spaceId)
-    await fsp.rename(staged, scenePath)
+    await replaceFile(staged, scenePath)
     await step('afterRename')
     await syncDir(spaceDir)
     if (committed.healed) log.warn?.(describeHealed(committed.healed))

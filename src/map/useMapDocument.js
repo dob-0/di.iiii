@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useOpHistory } from '../project/hooks/useOpHistory.js'
 import { useProjectStore } from '../project/state/projectStore.js'
 import { useProjectDocumentSync } from '../project/hooks/useProjectDocumentSync.js'
@@ -19,7 +19,7 @@ export { mapChannelName }
 export function useMapDocument(projectId, { role = 'desk' } = {}) {
     const store = useProjectStore()
     const { state } = store
-    const { applyLocalOps, syncState } = useProjectDocumentSync({
+    const { applyLocalOps, receiveCourierOps, syncState } = useProjectDocumentSync({
         projectId,
         store,
         clientIdPrefix: `map-${role}-client`,
@@ -44,7 +44,7 @@ export function useMapDocument(projectId, { role = 'desk' } = {}) {
         [surfaces]
     )
 
-    return { store, document, mapping, surfaces, surfaceById, syncState, applyOps, undo, redo, canUndo, canRedo, ...api }
+    return { store, document, mapping, surfaces, surfaceById, syncState, receiveCourierOps, applyOps, undo, redo, canUndo, canRedo, ...api }
 }
 
 // What the desk can DO to a mapping, over any document's op layer — the
@@ -159,16 +159,20 @@ export function useMapActions(applyOps, perform = applyOps) {
     return useMemo(() => ({ applyOps, ...api }), [applyOps, api])
 }
 
-// The output window's side of the courier: apply an edit the moment it is
-// heard rather than waiting for the server to hand the same op back.
-export function useMapChannelListener(projectId, store) {
+// The output window's side of the courier's channel: apply an edit the moment
+// it is heard rather than waiting for the server to hand the same op back. (The
+// courier's lane arrives on the project's own event stream, and takes the same
+// door: useProjectDocumentSync.js receiveCourierOps.)
+export function useMapChannelListener(projectId, receiveCourierOps) {
+    const receiveRef = useRef(receiveCourierOps)
+    useEffect(() => { receiveRef.current = receiveCourierOps })
     useEffect(() => {
-        if (!projectId || !store?.dispatch || typeof BroadcastChannel === 'undefined') return undefined
+        if (!projectId || typeof BroadcastChannel === 'undefined') return undefined
         const channel = new BroadcastChannel(mapChannelName(projectId))
         channel.onmessage = (event) => {
             const ops = event?.data?.kind === 'ops' ? event.data.ops : null
-            if (Array.isArray(ops) && ops.length) store.dispatch({ type: 'apply-ops', ops })
+            if (Array.isArray(ops) && ops.length) receiveRef.current?.(ops)
         }
         return () => channel.close()
-    }, [projectId, store])
+    }, [projectId])
 }

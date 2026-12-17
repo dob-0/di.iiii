@@ -1,6 +1,6 @@
 const path = require('node:path')
 const fsp = require('node:fs/promises')
-const { ensureDir, readJson, writeJson } = require('./jsonStore')
+const { ensureDir, readJson, replaceFile, writeJson } = require('./jsonStore')
 const { getDb } = require('./db')
 const { loadSharedModule } = require('./sharedRuntime')
 const { isValidAssetId } = require('./assetHash')
@@ -505,7 +505,7 @@ const stageProjectDocument = async (spacesDir, spaceId, projectId, document, ver
 
 const applyStagedDocument = async (spacesDir, spaceId, projectId, pendingPath) => {
   const { documentPath } = getProjectPaths(spacesDir, spaceId, projectId)
-  await fsp.rename(pendingPath, documentPath)
+  await replaceFile(pendingPath, documentPath)
 }
 
 const discardStagedDocument = async (pendingPath) => {
@@ -528,7 +528,7 @@ const recoverStagedDocuments = async (spacesDir, spaceId, projectId) => {
     const version = Number(match[1])
     const file = path.join(projectDir, name)
     if (version === current) {
-      await fsp.rename(file, documentPath)
+      await replaceFile(file, documentPath)
       done.push({ version, action: 'applied' })
     } else {
       await fsp.rm(file, { force: true })

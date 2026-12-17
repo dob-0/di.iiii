@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import MapTestPattern, { DEFAULT_TEST_PATTERN } from './mapTestPattern.jsx'
 import { startMotionGlow } from './motionGlow.js'
 import { startLiveAiRestyle } from './liveAiRestyle.js'
@@ -55,16 +55,17 @@ const BOOT_SLOT_TIMEOUT_MS = 15000
 // Kinds that take a moment before they have a picture. Everything else is
 // ready as soon as it mounts. `onReady` is how a crossfade (MapCrossfade.jsx)
 // knows when the next visual can start to come up over the last one.
-const LOADING_KINDS = new Set(['image', 'video', 'url', 'html', 'project'])
+const LOADING_KINDS = new Set(['image', 'video', 'url', 'html', 'project', 'ndi'])
 
 export default function MapSourceView({ surface, spaceId = '', live = true, network = null, assets = null, projectId = null, label = '', onReady = null }) {
+    const onTheWall = useContext(OnTheWall)
     const [width, height] = surface.resolution
     const kind = surface.source?.kind || 'test'
     const ref = surface.source?.ref || ''
     const readyRef = useRef(onReady)
     useEffect(() => { readyRef.current = onReady })
     const ready = useCallback(() => readyRef.current?.(), [])
-    const waits = LOADING_KINDS.has(kind) && Boolean(ref) && (live || kind === 'image' || kind === 'video')
+    const waits = LOADING_KINDS.has(kind) && Boolean(ref) && (live || kind === 'image' || kind === 'video' || kind === 'ndi')
     useEffect(() => {
         if (!waits) readyRef.current?.()
     }, [waits, kind, ref])
@@ -90,7 +91,7 @@ export default function MapSourceView({ surface, spaceId = '', live = true, netw
     }
 
     if (kind === 'ndi') {
-        return <MapNdiSource name={ref} label={label} width={width} height={height} />
+        return <MapNdiSource name={ref} label={label} width={width} height={height} onReady={ready} />
     }
 
     // Only the kinds that are MEANINGLESS without a reference fall back to a
@@ -119,7 +120,11 @@ export default function MapSourceView({ surface, spaceId = '', live = true, netw
     // choice away in the Pattern picker, at full brightness, because a person
     // aiming a projector needs it bright.
     // `url` with no address keeps the grid on purpose: an empty web address
-    // is still something to align geometry against, same as before.
+    // is still something to align geometry against, same as before. On the DESK:
+    // on the wall a web clip nobody has given an address yet stays dark.
+    if (!ref && kind === 'url' && onTheWall) {
+        return <MapSourcePlaceholder width={width} height={height} />
+    }
     if (kind === 'test' || (!ref && kind === 'url')) {
         return <MapTestPattern pattern={kind === 'test' ? (ref || DEFAULT_TEST_PATTERN) : 'grid'} width={width} height={height} label={label} />
     }
@@ -268,25 +273,60 @@ function MapStreamSource({ name, effect = null, label, width, height }) {
 // anything it does not know, so a 200 is not an answer — ndiLink.js checks the
 // content type, the same guard the lighting desk needed.
 //
-// NOTHING HERE EVER GOES WHITE. Until a frame has painted the surface shows
-// the dim placeholder every other unfinished source shows, and what it says is
-// the server's own sentence: the `how` from /ndi/api/summary when no runtime
-// is installed, and the receiver's own `detail` — which names the address it
-// dialled and whether the session was ever opened — when a source resolved and
-// then stayed silent.
+// What it says while there is no picture is for the DESK (MapSourcePlaceholder):
+// the server's own sentence — the `how` from /ndi/api/summary when no runtime is
+// installed, and the receiver's own `detail` when a source resolved and then
+// stayed silent. On the wall there is only black.
 const NDI_RECHECK_MS = 4000
 
-function MapNdiSource({ name, label, width, height }) {
+// THE <img> WAY, for an old-style surface with its own NDI source and for a
+// server without a receiver. A clip on the wall is drawn by the media rack
+// (ndiFeed.js), which reads the stream itself.
+//
+// ONE PICTURE = ONE <img>, AND IT LETS GO WHEN IT GOES. The stream never
+// finishes loading, and Chrome does not let go of it on its own: typing "ponyo"
+// into the source field re-pointed ONE <img> at "p", "po", "pon"… and left the
+// receiver holding four 1080p streams nobody showed (2026-12-11, the studio
+// desk). So a new address is a new element, and one on its way out is pointed
+// at a blank pixel, which is what makes Chrome close the connection. The
+// address is set in the effect, never as a JSX src: StrictMode mounts, cleans
+// up and mounts again, and a JSX src would stay on the blank pixel.
+const BLANK_PIXEL = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
+
+function NdiPicture({ src, className, onLoad, onError }) {
+    const element = useRef(null)
+    const gone = useRef(false)
+    useLayoutEffect(() => {
+        const img = element.current
+        gone.current = false
+        if (img) img.src = src
+        return () => {
+            gone.current = true
+            if (img) img.src = BLANK_PIXEL
+        }
+    }, [src])
+    return (
+        <img
+            ref={element}
+            className={className}
+            alt=""
+            draggable="false"
+            onError={() => { if (!gone.current) onError() }}
+            onLoad={() => { if (!gone.current) onLoad() }}
+        />
+    )
+}
+
+function MapNdiSource({ name, label, width, height, onReady = null }) {
     // A source that appears later — the sender started after the page, a
     // machine rebooted mid-show — comes back without a reload: the <img> is
     // remounted on the same schedule every brought-in file uses.
-    const { attempt, onError, onLoaded } = useRetryingMedia(`${name}|${width}`)
-    const [painted, setPainted] = useState(false)
+    const pictureKey = `${name}|${width}`
+    const { attempt, onError, onLoaded } = useRetryingMedia(pictureKey)
+    // Painted FOR a name and width: a new name is unpainted as it renders.
+    const [paintedFor, setPaintedFor] = useState('')
+    const painted = paintedFor === pictureKey
     const [link, setLink] = useState({ ready: false, detail: 'looking for it…' })
-
-    // A different source is a different question: stop claiming the last one's
-    // picture while the new one is still being found.
-    useEffect(() => { setPainted(false) }, [name])
 
     useEffect(() => {
         if (!name || painted) return undefined
@@ -313,14 +353,12 @@ function MapNdiSource({ name, label, width, height }) {
     return (
         <>
             {link.ready ? (
-                <img
-                    key={attempt}
+                <NdiPicture
+                    key={`${pictureKey}|${attempt}`}
                     className={painted ? 'map-source-media' : 'map-source-hidden-video'}
                     src={ndiStreamUrl({ name, maxWidth: width })}
-                    alt=""
-                    draggable="false"
-                    onError={() => { setPainted(false); onError() }}
-                    onLoad={() => { setPainted(true); onLoaded() }}
+                    onError={() => { setPaintedFor(''); onError() }}
+                    onLoad={() => { setPaintedFor(pictureKey); onLoaded(); onReady?.() }}
                 />
             ) : null}
             {painted ? null : <MapSourcePlaceholder label={label} detail={link.detail} width={width} height={height} />}
@@ -583,7 +621,17 @@ function MapPageSource({ src, isProject, label, width, height, sandbox = 'allow-
     )
 }
 
+// ON THE WALL THERE ARE NO WORDS (2026-12-11, Emily, with two photographs of a
+// projector saying "NDI looking for it…" across the whole screen: "we can't
+// have this on projector"). What a source says about itself — no file yet, the
+// camera was refused, an input is being looked for, a page is waiting to start —
+// is for the person at the desk, and the desk shows it. The output page puts
+// its stage in this context, and there every placeholder is simply dark.
+export const OnTheWall = createContext(false)
+
 export function MapSourcePlaceholder({ label = '', detail = '', width = 1280, height = 720 }) {
+    const onTheWall = useContext(OnTheWall)
+    if (onTheWall) return <div className="map-source-dark" style={{ width, height }} aria-hidden="true" />
     // Sized in SOURCE pixels, like the test patterns: a placeholder is drawn
     // into the surface's own box and then pinned, so a fixed CSS size would
     // shrink to nothing on a surface that lands small on the wall.

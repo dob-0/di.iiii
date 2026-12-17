@@ -14,7 +14,9 @@
 // A tempo change never jumps an LFO: the beat shown eases onto the new clock
 // over EASE_MS instead (bar.html does the same for its visuals).
 
-export const ENGINE_URL = 'http://127.0.0.1:4780'
+// A desk started for another show names its own engine at vite start
+// (VITE_DESK_ENGINE, e.g. the studio show's :4790); else the bar's.
+export const ENGINE_URL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_DESK_ENGINE) || 'http://127.0.0.1:4780'
 export const DEFAULT_BPM = 120
 const EASE_MS = 600
 // While the engine is down, look for it again this often. Each look is one

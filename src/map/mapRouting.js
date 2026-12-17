@@ -22,6 +22,27 @@ export const buildMapPath = (spaceId, projectId) =>
 export const buildMapOutputPath = (spaceId, projectId) =>
     joinPath(getBasePrefix(), spaceId, MAP_SEGMENT, projectId, MAP_OUTPUT_SEGMENT)
 
+// WHERE "Open output" OPENS THE WALL: on the other name for this machine.
+// Chrome gives a profile six HTTP/1.1 connections per host, and every page of
+// that host shares them. The desk holds its live-sync stream plus one MJPEG
+// stream per NDI picture (Preview AND Output monitor), the wall its own sync
+// stream plus its pictures. On the studio desk (2026-12-11) that filled all six:
+// the desk showed Resolume, and the wall window sat on "looking for it…"
+// because its requests queued behind the desk's streams. localhost and
+// 127.0.0.1 are the same server but two hosts to Chrome, so the wall opened
+// on the other one gets six of its own. The /out page keeps nothing in the
+// browser (no localStorage), so nothing is lost by the change of origin.
+// Any other host (an installed or hosted di.iiii by name) keeps the plain path.
+const LOOPBACK_TWIN = { localhost: '127.0.0.1', '127.0.0.1': 'localhost' }
+
+export const buildMapOutputWindowUrl = (spaceId, projectId, locationLike = null) => {
+    const path = buildMapOutputPath(spaceId, projectId)
+    const where = locationLike || (typeof window !== 'undefined' ? window.location : null)
+    const twin = where ? LOOPBACK_TWIN[where.hostname] : null
+    if (!twin) return path
+    return `${where.protocol}//${twin}${where.port ? `:${where.port}` : ''}${path}`
+}
+
 const EMPTY = { isMap: false, isOutput: false, projectId: null, spaceId: null }
 
 export const getMapLocationState = (locationLike = null) => {

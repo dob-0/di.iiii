@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { QuietDark, useQuietSurface } from './quietSurface.jsx'
 import './loadingScreen.css'
 
 // di.iiii's single loading indicator: the white arc on a faint ring (the look
@@ -45,11 +46,15 @@ export default function LoadingScreen({
 }) {
     const spoken = [label, detail].filter(Boolean).join(' — ')
     const [slow, setSlow] = useState(false)
+    const quiet = useQuietSurface()
 
     useEffect(() => {
         const timer = setTimeout(() => setSlow(true), slowAfterMs)
         return () => clearTimeout(timer)
     }, [slowAfterMs])
+
+    // A projector's picture never shows that it is loading (quietSurface.jsx).
+    if (quiet) return <QuietDark />
 
     const what = waitingFor || String(label).replace(/^loading\s+/i, '').toLowerCase() || 'the server'
     const slowLine = `still waiting for ${what === 'loading' ? 'the server' : what}…`

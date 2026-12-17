@@ -16,6 +16,7 @@ import {
 } from '../services/pendingOpsStore.js'
 import { generateId } from '../../shared/projectSchema.js'
 import { placeOps } from '../../shared/placement.js'
+import { isLoopbackPage } from '../../services/apiClient.js'
 
 // The one sentence the page shows while edits are not on the server
 // (decision 2026-10-02-local-hosting, H5). Both lanes render it as is
@@ -41,6 +42,17 @@ const MAX_SEEN_OPS = 2000
 // A failed op batch is retried automatically after this delay rather than
 // hot-looping against a persistent failure (e.g. the backend being down).
 const SYNC_RETRY_DELAY_MS = 4000
+// A server on this very machine (a show laptop, a `di` install) is back in
+// milliseconds, and four seconds is four seconds of a wall that does not
+// follow the desk: there the first retry comes at once and each next one waits
+// twice as long, up to the same four seconds.
+const LOCAL_FIRST_RETRY_MS = 120
+const retryDelayFor = (attempt) => (isLoopbackPage()
+    ? Math.min(SYNC_RETRY_DELAY_MS, LOCAL_FIRST_RETRY_MS * (2 ** Math.min(attempt, 10)))
+    : SYNC_RETRY_DELAY_MS)
+// How long an edit heard over the courier counts as "ahead of the op stream"
+// while the stream has not brought it (below, courierRef).
+const COURIER_KEEP_MS = 10000
 // A 409 (version conflict) catches up and resubmits immediately -- fine
 // against an isolated race, but with no cap a client that can never win a
 // sustained version race against a faster concurrent writer would retry
@@ -117,6 +129,14 @@ export function useProjectDocumentSync({
     const localClientIdRef = useRef(generateId(clientIdPrefix))
     const seenOpIdsRef = useRef(new Set())
     const seenOpOrderRef = useRef([])
+    const retryAttemptRef = useRef(0)
+    // Edits heard over the courier (src/map/mapCourier.js) that the op stream
+    // has not brought yet: opId → { op, at }, in the order they were heard.
+    // What this page shows = the server's document + these on top, the same
+    // rebase the desk does with its own unsent edits. Until 2026-12-11 the wall
+    // applied both copies as they came, so during a drag the slower one (the
+    // saved value, ~100 ms old) put the picture back for a moment each time.
+    const courierRef = useRef(new Map())
     // Read by callbacks that must not re-create themselves on every document
     // change (reloadDocument is an effect dependency).
     const stateRef = useRef(state)
@@ -225,6 +245,8 @@ export function useProjectDocumentSync({
         failureRef.current = null
         seenOpIdsRef.current = new Set()
         seenOpOrderRef.current = []
+        courierRef.current = new Map()
+        retryAttemptRef.current = 0
         isFlushingRef.current = false
         clearTimeout(retryTimerRef.current)
         if (flushThrottleTimerRef.current !== null) {
@@ -351,6 +373,32 @@ export function useProjectDocumentSync({
         clearTimeout(retryTimerRef.current)
     }, [projectId])
 
+    // What is still ahead of the op stream once `arrived` has come over it.
+    const courierOnTop = useCallback((arrived = []) => {
+        const ahead = courierRef.current
+        if (!ahead.size) return []
+        arrived.forEach((op) => ahead.delete(opIdOf(op)))
+        const oldest = Date.now() - COURIER_KEEP_MS
+        for (const [opId, entry] of ahead) if (entry.at < oldest) ahead.delete(opId)
+        return [...ahead.values()].map((entry) => entry.op)
+    }, [])
+
+    // An edit another window on this machine just made, before it is saved.
+    // Shown at once; the op stream brings it again and confirms it.
+    const receiveCourierOps = useCallback((ops = []) => {
+        // Nothing to put it on yet: the document that loads (or the op stream
+        // behind it) brings it.
+        if (!documentReadyRef.current) return
+        const fresh = (Array.isArray(ops) ? ops : []).filter((op) => {
+            const opId = opIdOf(op)
+            return opId && !seenOpIdsRef.current.has(opId) && !courierRef.current.has(opId)
+        })
+        if (!fresh.length) return
+        const at = Date.now()
+        fresh.forEach((op) => courierRef.current.set(op.opId, { op, at }))
+        dispatch?.({ type: 'apply-ops', ops: fresh })
+    }, [dispatch])
+
     const applyRemoteOps = useCallback((ops = [], version = null) => {
         const unseen = ops.filter((op) => {
             const opId = typeof op?.opId === 'string' ? op.opId : ''
@@ -372,15 +420,16 @@ export function useProjectDocumentSync({
             return
         }
         rememberSeenOps(unseen)
+        const onTop = courierOnTop(unseen)
         dispatch?.({
             type: 'apply-ops',
-            ops: unseen,
+            ops: onTop.length ? [...unseen, ...onTop] : unseen,
             version: nextVersion !== null ? nextVersion : undefined
         })
         if (nextVersion !== null) {
             versionRef.current = nextVersion
         }
-    }, [dispatch, rememberSeenOps])
+    }, [courierOnTop, dispatch, rememberSeenOps])
 
     // Takes the server's document wholesale, without the load-start/loading
     // flash of reloadDocument -- used when ops alone can no longer reconcile
@@ -398,12 +447,12 @@ export function useProjectDocumentSync({
         // locally were applied optimistically and would visually vanish if they
         // weren't put back on top (they are resubmitted, not lost). The batch
         // on the wire counts too: its echo is filtered as already seen.
-        const unacknowledged = [...inFlightRef.current, ...pendingQueueRef.current]
+        const unacknowledged = [...courierOnTop(), ...inFlightRef.current, ...pendingQueueRef.current]
         if (unacknowledged.length) {
             dispatch?.({ type: 'apply-ops', ops: unacknowledged })
         }
         markDocumentReady()
-    }, [dispatch, markDocumentReady, projectId])
+    }, [courierOnTop, dispatch, markDocumentReady, projectId])
 
     // Brings the client level with the server from `fromVersion`, either from
     // ops the caller already has (a 409 body) or by fetching the window.
@@ -488,7 +537,8 @@ export function useProjectDocumentSync({
         clearTimeout(retryTimerRef.current)
         retryTimerRef.current = setTimeout(() => {
             void flushQueueRef.current?.()
-        }, SYNC_RETRY_DELAY_MS)
+        }, retryDelayFor(retryAttemptRef.current))
+        retryAttemptRef.current += 1
     }, [])
 
     const flushQueue = useCallback(async () => {
@@ -530,6 +580,7 @@ export function useProjectDocumentSync({
                     // the server now has it).
                     if (projectIdRef.current !== projectId) return
                     consecutiveConflicts = 0
+                    retryAttemptRef.current = 0
                     inFlightRef.current = []
                     const appliedOps = Array.isArray(response?.ops) && response.ops.length ? response.ops : batch
                     rememberSeenOps(appliedOps)
@@ -708,6 +759,7 @@ export function useProjectDocumentSync({
             onProjectOp: ({ version, ops }) => {
                 applyRemoteOps(ops || [], Number(version))
             },
+            onCourierOps: ({ ops }) => receiveCourierOps(ops),
             onReady: async () => {
                 dispatch?.({ type: 'scene-stream-state', value: 'connected', error: null })
                 // The first load failed (the server was gone when the page
@@ -748,7 +800,7 @@ export function useProjectDocumentSync({
         return () => {
             syncService.disconnect()
         }
-    }, [applyRemoteOps, catchUp, dispatch, projectId, pushActivity, reloadDocument])
+    }, [applyRemoteOps, catchUp, dispatch, projectId, pushActivity, receiveCourierOps, reloadDocument])
 
     // While edits wait, leaving the page asks first (the browser's own
     // dialog). They are kept in this browser either way, but only at this
@@ -784,6 +836,8 @@ export function useProjectDocumentSync({
 
     return {
         applyLocalOps,
+        // For a page that hears edits over the courier (the mapping wall).
+        receiveCourierOps,
         replaceDocument,
         reloadDocument,
         // Exposed so a "sign in again" prompt can retry the queued edit
