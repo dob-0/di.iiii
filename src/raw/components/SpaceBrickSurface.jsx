@@ -278,10 +278,12 @@ export default function SpaceBrickSurface({
         }))
     ), [workspace.loops, workspace.positions, baseBrickCards.length])
 
-    const brickCards = useMemo(
-        () => [...baseBrickCards, ...loopBrickCards],
-        [baseBrickCards, loopBrickCards]
-    )
+    const brickCards = useMemo(() => {
+        const hidden = workspace.hiddenPreviews || {}
+        return [...baseBrickCards, ...loopBrickCards].map((card) => (
+            hidden[card.id] ? { ...card, previewHidden: true } : card
+        ))
+    }, [baseBrickCards, loopBrickCards, workspace.hiddenPreviews])
 
     const brickWires = useMemo(() => {
         if (workspace.hasCustomWires) return workspace.wires || []
@@ -657,6 +659,22 @@ export default function SpaceBrickSurface({
                                 }}
                             >{door.label}</a>
                         ))}
+                    {brickLens === 'output' ? (
+                        <button
+                            type="button"
+                            className="raw-brick-dock-cell"
+                            aria-pressed={Boolean(selectedBrick.previewHidden)}
+                            onClick={() => {
+                                const cardId = selectedBrick.id
+                                persistWorkspace((prev) => {
+                                    const nextHidden = { ...(prev.hiddenPreviews || {}) }
+                                    if (nextHidden[cardId]) delete nextHidden[cardId]
+                                    else nextHidden[cardId] = true
+                                    return { ...prev, hiddenPreviews: nextHidden }
+                                })
+                            }}
+                        >{selectedBrick.previewHidden ? 'Show preview' : 'Hide preview'}</button>
+                    ) : null}
                     {selectedBrick.isLoop ? (
                         <button
                             type="button"

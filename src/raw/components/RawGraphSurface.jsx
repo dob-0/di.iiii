@@ -2727,7 +2727,8 @@ export default function RawGraphSurface({
                         const brickFill = !showBrickBody ? fillTitleLayout(zoom, cardH - 4, card.label, cardW) : null
                         const t = brickFill || farTitleLayout(zoom, cardH)
                         const swatch = !showBrickBody && !brickFill
-                        const isOutput = brickLens === 'output'
+                        // A card whose preview he hid draws as in the Names lens.
+                        const isOutput = brickLens === 'output' && !card.previewHidden
                         // Output lens: a 16:9 picture on top, the name below in what is left.
                         const outputTitleRoom = cardH - Math.round(cardW * 9 / 16)
                         // Zoomed far out the name no longer fits below the picture:
