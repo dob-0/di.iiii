@@ -6443,7 +6443,7 @@ body:has(.mode-mark) .raw-graph-zoom-controls {
     margin: 0;
     width: 100%;
     border: 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid var(--di-line);
 }
 
 .raw-graph-brick-card.is-output .raw-brick-output--empty {
@@ -6451,9 +6451,9 @@ body:has(.mode-mark) .raw-graph-zoom-controls {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--di-bg, #000);
-    color: var(--di-text-muted, rgba(255, 255, 255, 0.5));
-    font-size: 12px;
+    background: var(--di-bg);
+    color: var(--di-dim);
+    font-size: var(--raw-text-meta);
 }
 
 .raw-graph-brick-card.is-output .raw-brick-port-row {
@@ -6462,14 +6462,14 @@ body:has(.mode-mark) .raw-graph-zoom-controls {
     left: 0;
     right: 0;
     border-bottom: 0;
-    background: linear-gradient(rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0));
+    background: linear-gradient(var(--di-scrim-strong), transparent);
     z-index: 1;
 }
 
 .raw-brick-output-title {
     display: flex;
     align-items: center;
-    padding: 0 7px;
+    padding: 0 var(--raw-s-2);
     overflow: hidden;
 }
 
@@ -6477,12 +6477,31 @@ body:has(.mode-mark) .raw-graph-zoom-controls {
     display: block;
     width: 100%;
     font-weight: 700;
-    color: var(--di-text, #fff);
+    color: var(--di-text);
     overflow-wrap: normal;
 }
 
-.raw-bar-lens {
-    display: inline-flex;
+/* Names / Output at the end of the zoom strip: a gap from Fit (another
+   question), the picked one drawn as selected — the only accent. */
+.raw-graph-zoom-controls button.raw-zoom-cell.raw-zoom-lens:first-of-type,
+.raw-graph-zoom-controls button.raw-zoom-fit + button.raw-zoom-lens {
+    margin-left: var(--raw-s-2);
+    border-left-width: 1px;
+}
+.raw-graph-zoom-controls button.raw-zoom-cell.raw-zoom-lens.is-active {
+    border-color: var(--di-cyan);
+    color: var(--di-cyan);
+    position: relative;
+}
+
+/* Zoomed far out: the name lies over the picture's foot. */
+.raw-brick-output-title.is-over {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: var(--raw-s-1) var(--raw-s-2);
+    background: linear-gradient(transparent, var(--di-scrim-strong) 28%);
 }
 
 /* A page inside the picture can carry its own scroll bar (a code page scrolls

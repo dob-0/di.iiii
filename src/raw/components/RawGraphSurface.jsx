@@ -313,6 +313,9 @@ export default function RawGraphSurface({
     // 'names' (the brick's name fills the card) or 'output' (the card shows
     // what the brick puts out, BrickOutputBody). Defaulted: Studio passes none.
     brickLens = 'names',
+    // Extra cells at the end of the zoom strip (the bricks' Names / Output
+    // switch: it says what the canvas shows, so it sits by the zoom).
+    zoomStripExtra = null,
     // How many nodes each node contains, by node id. Optional and defaulted:
     // Studio wraps this component read-only and passes nothing, and must keep
     // rendering exactly as before.
@@ -2096,6 +2099,7 @@ export default function RawGraphSurface({
                     selection is framed by the F key (the ◎ button went: one
                     strip, [−] [100%] [+] [Fit], audit §3.8). */}
                 <button type="button" className="raw-zoom-cell raw-zoom-fit" aria-label="Fit graph" title="Fit the whole graph (H)" onClick={() => fitGraph({ everything: true })}>Fit</button>
+                {zoomStripExtra}
             </div>
             {cardsInView.length === 0 ? (
                 // A blank workspace opens in ZEN, where there is NO topbar — so
@@ -2726,7 +2730,11 @@ export default function RawGraphSurface({
                         const isOutput = brickLens === 'output'
                         // Output lens: a 16:9 picture on top, the name below in what is left.
                         const outputTitleRoom = cardH - Math.round(cardW * 9 / 16)
-                        const outT = isOutput ? fillTitleLayout(zoom, outputTitleRoom, card.label, cardW) : null
+                        // Zoomed far out the name no longer fits below the picture:
+                        // it then lies over the picture's foot instead of going away.
+                        const outBelow = isOutput ? fillTitleLayout(zoom, outputTitleRoom, card.label, cardW) : null
+                        const outT = outBelow || (isOutput ? fillTitleLayout(zoom, cardH - 28, card.label, cardW) : null)
+                        const outOver = isOutput && !outBelow && Boolean(outT)
                         return (
                             <div
                                 key={card.id}
@@ -2835,7 +2843,10 @@ export default function RawGraphSurface({
                                     </div>
                                 ) : null}
                                 {isOutput ? (
-                                    <div className="raw-brick-output-title" style={{ height: outputTitleRoom }}>
+                                    <div
+                                        className={`raw-brick-output-title${outOver ? ' is-over' : ''}`}
+                                        style={outOver ? undefined : { height: outputTitleRoom }}
+                                    >
                                         {outT ? (
                                             <span
                                                 className="raw-brick-output-name"
