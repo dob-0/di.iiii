@@ -3,6 +3,13 @@
 **Check here before investigating any bug.** If a symptom matches a row, use the recorded fix instead of re-investigating.
 When you solve something that took >5 min to find, add a row here and update `CURRENT.md`'s Last commit line.
 
+## Nodes canvas: zoomed out, every card an empty black box with only its title (2026-12-17, N10089)
+
+Symptom: wheel back to about 45 % (the header tier) on any board, and every card is a full-size black box with only its name at the top: rows gone, pictures gone, ports gone. At 100 % and 70 % the same box was blank below the name for every kind with no rows (109 of 155 kinds). The zoom check passed: an empty body is not "cut text".
+Cause: the semantic-zoom tiers only removed things (ports, pictures, rows on narrow cards) and never put anything in their place; the earlier fix (#1437) covered rows, not kinds without rows.
+Fix (`fillTitleLayout`, `RawGraphSurface.jsx`): when a card's body would show nothing, its name grows to fill it like a sticky note (as big as fits, whole words, 8 to 36 px on screen); a picture or live preview stays down to the block tier with the name filling the band above it, and steps aside when the name cannot fit there; when no whole name fits, the card shows its family colour (`is-swatch`). Geometry and wires unchanged.
+Regression test: `src/raw/components/cardBodyNeverEmpty.test.jsx` — every kind at a zoom in every tier must show rows, a summary, a picture, the filling name or the family colour (fails with 109-154 empty cards per zoom without the fix). Browser check: `agent-reports-2026-12-17/node-audit/shot.mjs` counts `emptyBodies` per wheel step and exits 1 on any.
+
 ## Chats tab offered Yes / No for a question asked in words (2026-12-16, seen on his installed di)
 
 Symptom: right after the install, his Chats tab showed Yes / No under "Which part of a card feels most wrong to you: the colours, the frame, the small kind label, or where things sit inside it?"; a tap would have typed "Yes — to your question: Which part …".
