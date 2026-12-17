@@ -1,7 +1,8 @@
 # The studio chat as an installed app
 
-> **2026-12-17: the APK is now iiii.id, the whole di.** Same package (`xyz.distudio.chat`) and same key, so every
-> phone that has the chat app updates into it (owner N10015). It opens `https://diiii.xyz/` (start `/`, scope the
+> **2026-12-17: the APK is now iiii.id, the whole di.** Same package (`xyz.distudio.chat`) and same key, so on a
+> phone that has the chat app the new APK installs over it with no uninstall (owner N10015). Nothing updates by itself:
+> the file is handed out as before, each phone installs it. It opens `https://diiii.xyz/` (start `/`, scope the
 > whole origin), shown name `iiii.id`, version 1.1.0 (code 5), target level 36. The web half below is unchanged:
 > the chat's manifest and worker stay scoped to `/chat`, and the APK needs neither, because a Trusted Web Activity
 > is verified by `assetlinks.json` for the whole origin. Offline for the whole di would need its own worker,
