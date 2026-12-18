@@ -6539,6 +6539,7 @@ body:has(.mode-mark) .raw-graph-zoom-controls {
 .raw-graph-brick-card.is-name-only .raw-brick-output-title {
     align-items: flex-start;
     padding-top: var(--raw-s-1);
+}
 
 /* Saved views (BrickViewsMenu.jsx) at the end of the zoom strip: a gap from
    Names / Output, the same cell look; open, it is drawn as selected. */
