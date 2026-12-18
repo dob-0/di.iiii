@@ -110,7 +110,19 @@ if (cdpRefusal) {
             for (const k of Object.keys(process.env)) if (k.startsWith('DI_DESKTOP_')) delete process.env[k]
             for (const [k, v] of Object.entries(wish.env && typeof wish.env === 'object' ? wish.env : {})) if (k.startsWith('DI_DESKTOP_') && typeof v === 'string') process.env[k] = v
             if (typeof wish.cwd === 'string' && wish.cwd) { try { process.chdir(wish.cwd) } catch { /* its folder is gone: start from this one */ } }
-            app.relaunch({ execPath: wish.exe, args: wish.args })
+            // An AppImage (Linux): app.relaunch starts its helper from THIS app's
+            // mount, which goes away as this app ends, so a relaunch asked at the
+            // quit never came up (agent-screen run 2026-12-18: 0 of 2 starts).
+            // A small /bin/sh waiter, outside the mount and in its own session,
+            // waits for this process to end, then starts the new .AppImage.
+            if (process.platform === 'linux' && process.env.APPIMAGE) {
+                const env = { ...process.env }
+                for (const k of ['APPIMAGE', 'APPDIR', 'ARGV0', 'OWD']) delete env[k]
+                const waiter = require('node:child_process').spawn('/bin/sh', ['-c', 'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; shift; exec "$@"', 'di-relaunch', String(process.pid), wish.exe, ...wish.args], { detached: true, stdio: ['ignore', 'inherit', 'inherit'], env, cwd: process.cwd() })
+                waiter.unref()
+            } else {
+                app.relaunch({ execPath: wish.exe, args: wish.args })
+            }
             process.stderr.write('di.iiii: the new app starts as this one ends.\n')
         }
         // armed: at the quit that passes the guard (before-quit below), and again
