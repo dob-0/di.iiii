@@ -3,8 +3,6 @@
 // di, which permissions di gets. No Electron import, so it unit-tests in plain
 // Node. Everything the window may do is decided here, in one place.
 
-const crypto = require('node:crypto')
-
 // Public address: README.md ("live site: diiii.xyz"); dev tier: README.md
 // ("`dev` branch -> dev.diiii.xyz"); local: AGENTS.md ("diiii.localhost").
 const DI_ORIGINS = Object.freeze({
@@ -68,9 +66,10 @@ const resolveTarget = (argv = [], env = {}) => {
     if (!parsed) return { error: `That address is not a web address: ${String(raw).slice(0, 80)}` }
     const origin = parsed.origin
     const known = Object.entries(DI_ORIGINS).find(([, value]) => value === origin)
-    const channel = known
-        ? known[0]
-        : `custom-${crypto.createHash('sha1').update(origin).digest('hex').slice(0, 8)}`
+    // Every other address (a dev copy, <tree>.diiii.localhost, a test server)
+    // is the one test app: one profile, so there is one test app at a time
+    // and a new test start replaces it (takeoverOf below; owner 2026-12-18).
+    const channel = known ? known[0] : 'test'
     // A window trusts its own target and nothing else: prod does not trust dev
     // or local, dev and local are trusted only when that is the target. One
     // family more, and only on your own machine: a local di (diiii.localhost)
@@ -188,7 +187,56 @@ const refuseCdp = ({ argv = [], env = {}, isPackaged = false, platform = process
     return 'this build does not open a debugging port (DI_DESKTOP_CDP, --remote-debugging-port): another process of the same user could read the camera and microphone grant and the cookie key through it.'
 }
 
+// Which build this is: the stamp CI writes into src/build.json (the commit and
+// its time), else none (a start from the source tree). DI_DESKTOP_BUILD is a
+// test double: a JSON stamp, so a test can start an "older" and a "newer" one.
+const readBuild = ({ env = {}, file = '' } = {}) => {
+    const parse = (text) => {
+        try {
+            const b = JSON.parse(text)
+            return b && typeof b === 'object' && typeof b.time === 'string' && !Number.isNaN(Date.parse(b.time))
+                ? { commit: String(b.commit || ''), time: b.time }
+                : null
+        } catch { return null }
+    }
+    if (env.DI_DESKTOP_BUILD) return parse(env.DI_DESKTOP_BUILD)
+    if (!file) return null
+    try { return parse(require('node:fs').readFileSync(file, 'utf8')) } catch { return null }
+}
+
+const sameBuild = (a, b) => (!a && !b) || Boolean(a && b && a.commit === b.commit && a.time === b.time)
+
+// A second start of the same profile met the running app: does the new start
+// take its place (the running app quits and the new one starts with its own
+// address and tabs), or is it handed over as before (focus, a show, a window)?
+// Owner 2026-12-18: one main app that only updates, one test app that each new
+// test start replaces; old ones never stay open beside the new.
+//   main (prod, dev, local): only a NEWER build takes over; the same or an
+//     older one is handed over as before, so nothing new opens beside it.
+//   test: a new build, or another address, takes over.
+// Never while a live desk is locked or a show window is up (held): the running
+// app stays as it is and says so.
+const takeoverOf = ({ channel, mine = null, wish = {}, mineOrigin = '', held = false } = {}) => {
+    if (!wish || typeof wish.exe !== 'string' || !wish.exe || !Array.isArray(wish.args)) return { take: false, why: 'the new start is an older app that cannot take over' }
+    const theirs = wish.build && typeof wish.build === 'object' ? wish.build : null
+    let wants = false
+    let why = ''
+    if (channel === 'test') {
+        const otherOrigin = Boolean(wish.url) && originOf(wish.url) !== mineOrigin
+        if (!sameBuild(mine, theirs)) { wants = true; why = 'another build of the test app' }
+        else if (otherOrigin) { wants = true; why = 'another address in the test app' }
+    } else if (theirs && (!mine || Date.parse(theirs.time) > Date.parse(mine.time))) {
+        wants = true
+        why = 'a newer build of the main app'
+    }
+    if (!wants) return { take: false, why: 'the same app: handed to the running one' }
+    if (held) return { take: false, why: `${why} was not started: a live desk is locked or a show is up here; quit this one first` }
+    return { take: true, why }
+}
+
 module.exports = {
+    readBuild,
+    takeoverOf,
     refuseCdp,
     createAllowList,
     resolvePlain,

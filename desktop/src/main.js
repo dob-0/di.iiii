@@ -4,7 +4,7 @@ const path = require('node:path')
 const fs = require('node:fs')
 const electron = require('electron')
 const { app, BrowserWindow, Menu, session, shell, desktopCapturer, dialog, protocol, powerMonitor } = electron
-const { resolveTarget, resolveCdpPort, refuseCdp, resolvePlain, resolveShow, resolveFresh, isAllowedUrl } = require('./policy')
+const { resolveTarget, resolveCdpPort, refuseCdp, resolvePlain, resolveShow, resolveFresh, isAllowedUrl, readBuild, takeoverOf } = require('./policy')
 const { createPermissionHandlers, createDisplayMediaHandler, shareRoute, attachNavigationGuards, createExternalGate, mediaRefusedFor } = require('./handlers')
 const { buildMenuTemplate, mediaDialogDetail } = require('./menu')
 const { createMediaStore } = require('./mediaStore')
@@ -56,8 +56,8 @@ if (cdpRefusal) {
 } else if (showMode.error) {
     fail(showMode.error)
 } else {
-    // One profile per channel: prod, dev, local and each custom address keep
-    // their own sign-ins and storage.
+    // One profile per channel: prod, dev, local and the one test app (every
+    // other address) keep their own sign-ins and storage.
     const dataBase = process.env.DI_DESKTOP_DATA_DIR || app.getPath('appData')
     app.setPath('userData', path.join(dataBase, `di-desktop-${target.channel}`))
 
@@ -77,7 +77,13 @@ if (cdpRefusal) {
     // (review r3, 2026-12-06): --show opens the show window there, whether a
     // normal window is open or not; a normal start while only a show window
     // runs opens a normal di window beside it; else the open window comes forward.
-    const lock = app.requestSingleInstanceLock({ show: Boolean(showMode.show), screen: String(showMode.screen || ''), url: target.url, fresh, named: urlNamed })
+    // The wish also carries this start's build, its program (the .AppImage,
+    // not its mount, which goes when this start ends) and its arguments, so a
+    // newer main app or a new test app can take the running one's place
+    // (takeoverOf in policy.js; owner 2026-12-18).
+    const build = readBuild({ env: process.env, file: path.join(__dirname, 'build.json') })
+    const startArgs = process.argv.slice(1)
+    const lock = app.requestSingleInstanceLock({ show: Boolean(showMode.show), screen: String(showMode.screen || ''), url: target.url, fresh, named: urlNamed, build, exe: process.env.APPIMAGE || process.execPath, args: startArgs, urlFromEnv: !argv.some((a) => a === '--url' || a.startsWith('--url=') || a === '--dev' || a === '--local') })
     if (!lock) {
         app.quit()
     } else {
@@ -92,7 +98,23 @@ if (cdpRefusal) {
         app.on('second-instance', (event, otherArgv, workingDirectory, wish) => {
             // --plain has no show mode: said on stderr, the plain window comes forward
             if (plain && wish && wish.show === true) process.stderr.write('di.iiii: a --show start was not opened: this di.iiii runs with --plain (one page, no show mode). Quit it, then start --show again.\n')
-            if (openFromAnother && openFromAnother(wish && typeof wish === 'object' ? wish : {})) return
+            const asked = wish && typeof wish === 'object' ? wish : {}
+            // A newer main app, or a new test app, takes this one's place.
+            const held = Boolean(lockedWindow()) || diWindows.some((w) => !w.win.isDestroyed() && w.isShow())
+            const over = takeoverOf({ channel: target.channel, mine: build, wish: asked, mineOrigin: target.origin, held })
+            if (over.take) {
+                process.stderr.write(`di.iiii: ${over.why}: this one quits and the new one starts in its place.\n`)
+                // The new start's own address when it came by DI_DESKTOP_URL (the
+                // relaunch keeps this process's environment).
+                if (asked.urlFromEnv && asked.url) process.env.DI_DESKTOP_URL = asked.url
+                // and its own build stamp, never this one's test double
+                if (process.env.DI_DESKTOP_BUILD) process.env.DI_DESKTOP_BUILD = asked.build ? JSON.stringify(asked.build) : ''
+                app.relaunch({ execPath: asked.exe, args: asked.args })
+                endNow()
+                return
+            }
+            if (over.why.includes('was not started')) process.stderr.write(`di.iiii: ${over.why}.\n`)
+            if (openFromAnother && openFromAnother(asked)) return
             if (firstDi()) return firstDi().focus()
             if (!mainWindow) return
             if (mainWindow.isMinimized()) mainWindow.restore()

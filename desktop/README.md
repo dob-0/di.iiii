@@ -16,7 +16,13 @@ npm start -- --url http://127.0.0.1:5173   # any other address (or DI_DESKTOP_UR
 npm start -- --local --plain       # the plain window of before: one page, no toolbar (or DI_DESKTOP_PLAIN=1)
 ```
 
-Each address keeps its own profile (`di-desktop-prod`, `-dev`, `-local`, `-custom-<hash>` under the system's app data folder), so sign-ins never cross.
+Each kind of address keeps its own profile (`di-desktop-prod`, `-dev`, `-local`, `-test` under the system's app data folder), so sign-ins never cross. Every address that is not prod, dev or local (a dev copy `<tree>.diiii.localhost`, a test server) is the one **test app**.
+
+**One main app, one test app (2026-12-18).** A second start of a profile that runs never opens a second app beside it:
+- main (prod, dev, local): a **newer build** (CI stamp in `src/build.json`) takes the running app's place: it saves its windows and tabs, quits, and the new build starts with them. The same or an older build is handed to the running app as before (focus, a show window, a window).
+- test: a **new build or another address** takes the place of the running test app the same way; the same build at the same address is handed over.
+- never while a live desk is locked or a show window is up: the running app stays and says so on its stderr; quit it first.
+An app from before this change does not know the rule: quit it once, by hand, and from then on starts replace it.
 
 ## The di window (toolbar and tabs)
 

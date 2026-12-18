@@ -78,6 +78,12 @@ jobs:
           cache: 'npm'
           cache-dependency-path: desktop/package-lock.json
       - run: npm ci
+      # Which build this is (the commit and its time): a newer main app takes the
+      # running one's place, a new test app replaces the test app (src/policy.js
+      # takeoverOf, README "One main app, one test app").
+      - name: Build stamp
+        shell: bash
+        run: node -e "require('fs').writeFileSync('src/build.json', JSON.stringify({ commit: process.argv[1], time: process.argv[2] }) + '\n')" "$(git rev-parse HEAD)" "$(git log -1 --format=%cI)"
       - name: Build installers (unsigned)
         run: npm run ${{ matrix.script }}
         env:
