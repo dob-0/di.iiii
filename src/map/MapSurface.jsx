@@ -7,7 +7,7 @@ import { useMapDocument } from './useMapDocument.js'
 import useDeskClock from './useDeskClock.js'
 import { useProjectLayers } from '../project/useProjectLayers.js'
 import { toTopNetwork } from '../project/tops/useTopNetwork.js'
-import { buildMapOutputPath } from './mapRouting.js'
+import { buildMapOutputWindowUrl } from './mapRouting.js'
 import { listProjects, uploadProjectAsset } from '../project/services/projectsApi.js'
 import { transportWarning } from './transportCeiling.js'
 import { lightingDeskPath, probeLightingDesk } from './lightingLink.js'
@@ -24,6 +24,9 @@ import { MapAutopilot, MapDeck, MapEffectsBrowser, MapEffectsPanel, MapOutputMon
 import { MapSplit, useDeskSplits } from './MapSplit.jsx'
 import { paramSpecSignature, subscribeVisualParams } from './visualParams.js'
 import MapAdvancedOutput from './MapAdvancedOutput.jsx'
+import MapRackHost from './MapRackHost.jsx'
+import MapLayerStrip from './MapLayerStrip.jsx'
+import { BASE_LAYER_ID, addLayer, allLayersOf, extraLayersOf, layerOneValue, patchLayer, removeLayer } from './mapLayers.js'
 import { isScreenKind, presetScreens } from './wallScreens.js'
 import { generateId } from '../shared/projectSchema.js'
 import './mapSurface.css'
@@ -87,7 +90,7 @@ export default function MapSurface({ projectId, spaceId }) {
         store, document: doc, mapping, surfaces, syncState, applyOps,
         addSurface, updateSurface, deleteSurface, setOutput, upsertAsset,
         addCue, updateCue, deleteCue, reorderCues, fireCue,
-        addVisual, updateVisual, deleteVisual, reorderVisuals, play, setVisualThumb, setVisualParamSpec,
+        addVisual, updateVisual, deleteVisual, reorderVisuals, play, setLayers, setVisualThumb, setVisualParamSpec,
         undo, redo, canUndo, canRedo
     } = useMapDocument(projectId, { role: 'desk' })
     // The beat every LFO swings to: the mapping's tempo, or the bar show's.
@@ -156,6 +159,44 @@ export default function MapSurface({ projectId, spaceId }) {
     const cues = useMemo(() => mapping?.cues || [], [mapping])
     const visuals = useMemo(() => mapping?.visuals || [], [mapping])
     const playing = mapping?.playing || ''
+    // LAYERS (mapLayers.js): the selected layer is where a clicked clip, a
+    // number key or Play goes, as in Resolume. Layer 1 is `playing`.
+    const layers = useMemo(() => allLayersOf(mapping), [mapping])
+    const [selectedLayerId, setSelectedLayerId] = useState(BASE_LAYER_ID)
+    const selectedLayer = layers.find((layer) => layer.id === selectedLayerId) || layers[0]
+    const playOnLayer = useCallback((layerId, visualId) => {
+        if (layerId === BASE_LAYER_ID) { play(visualId); return }
+        setLayers({ layers: patchLayer(extraLayersOf(mapping), layerId, { playing: visualId || '' }) })
+    }, [play, setLayers, mapping])
+    const playSelected = useCallback((visualId) => playOnLayer(selectedLayer.id, visualId), [playOnLayer, selectedLayer.id])
+    const changeLayer = useCallback((layerId, patch) => {
+        if (layerId === BASE_LAYER_ID) {
+            const base = layers[0]
+            setLayers({ layer1: layerOneValue({ opacity: base.opacity, bypass: base.bypass, ...patch }) })
+            return
+        }
+        setLayers({ layers: patchLayer(extraLayersOf(mapping), layerId, patch) })
+    }, [layers, setLayers, mapping])
+    const addLayerOnTop = useCallback(() => {
+        const next = addLayer(extraLayersOf(mapping))
+        if (next.length === extraLayersOf(mapping).length) return
+        setLayers({ layers: next })
+        setSelectedLayerId(next[next.length - 1].id)
+    }, [mapping, setLayers])
+    const removeLayerById = useCallback((layerId) => {
+        setLayers({ layers: removeLayer(extraLayersOf(mapping), layerId) })
+        if (layerId === selectedLayerId) setSelectedLayerId(BASE_LAYER_ID)
+    }, [mapping, setLayers, selectedLayerId])
+    // Each clip's layer numbers, for the tiles; only once there is a Layer 2.
+    const layerBadges = useMemo(() => {
+        if (layers.length < 2) return null
+        const out = new Map()
+        layers.forEach((layer) => {
+            if (!layer.playing) return
+            out.set(layer.playing, [...(out.get(layer.playing) || []), layer.number])
+        })
+        return out
+    }, [layers])
     // Like Resolume, there is always an open clip once there are clips: the
     // one picked by name, else what is playing, else the first.
     const selectedVisual = visuals.find((visual) => visual.id === selectedVisualId)
@@ -332,8 +373,8 @@ export default function MapSurface({ projectId, spaceId }) {
             // keeps its cue keys exactly as they were.
             if (visuals.length && /^[0-9]$/.test(event.key)) {
                 const index = Number(event.key) - 1
-                if (index < 0) play('')
-                else if (visuals[index]) play(visuals[index].id)
+                if (index < 0) playSelected('')
+                else if (visuals[index]) playSelected(visuals[index].id)
                 event.preventDefault()
                 return
             }
@@ -347,7 +388,7 @@ export default function MapSurface({ projectId, spaceId }) {
         }
         window.addEventListener('keydown', onKeyDown)
         return () => window.removeEventListener('keydown', onKeyDown)
-    }, [cues, onFireCue, undo, redo, visuals, play, mappingOpen])
+    }, [cues, onFireCue, undo, redo, visuals, playSelected, mappingOpen])
 
     // --- screens and visuals ---------------------------------------------
 
@@ -430,7 +471,7 @@ export default function MapSurface({ projectId, spaceId }) {
     }, [surfaces, cues, visuals, applyOps])
 
     const openOutput = useCallback(() => {
-        window.open(buildMapOutputPath(spaceId, projectId), `di-map-out-${projectId}`, 'noopener')
+        window.open(buildMapOutputWindowUrl(spaceId, projectId), `di-map-out-${projectId}`, 'noopener')
     }, [spaceId, projectId])
 
     const referenceUrl = localReference || reference.url
@@ -447,9 +488,9 @@ export default function MapSurface({ projectId, spaceId }) {
     // The number keys only play, so a show played from the keyboard never
     // pulls the panel away from the clip being prepared.
     const playAndOpen = useCallback((visualId) => {
-        play(visualId)
+        playSelected(visualId)
         if (visualId) setSelectedVisualId(visualId)
-    }, [play])
+    }, [playSelected])
     const playingVisual = visuals.find((visual) => visual.id === playing) || null
 
     const browserPanel = <MapEffectsBrowser visual={selectedVisual} target={fxTab} onAdd={(type) => addEffect(fxTab, type)} />
@@ -457,11 +498,11 @@ export default function MapSurface({ projectId, spaceId }) {
         <MapPreviewMonitor
             mapping={mapping}
             visual={selectedVisual}
-            playing={playing}
+            playing={selectedLayer.playing}
             enabled={previewOn}
             onEnabled={setPreviewOn}
             stageProps={stageProps}
-            onPlay={play}
+            onPlay={playSelected}
             onDropEffect={(type) => { addEffect('clip', type); setFxTab('clip') }}
             onThumb={onThumb}
         />
@@ -494,7 +535,7 @@ export default function MapSurface({ projectId, spaceId }) {
     const clipsPanel = (
         <MapDeck
             visuals={visuals}
-            playing={playing}
+            playing={selectedLayer.playing}
             selectedVisualId={selectedVisual?.id || null}
             fade={mapping?.fade || 0}
             upload={upload}
@@ -507,6 +548,29 @@ export default function MapSurface({ projectId, spaceId }) {
             onReorder={reorderVisuals}
             onDropEffect={(visualId, type) => { addEffect('clip', type, visualId); setSelectedVisualId(visualId); setFxTab('clip') }}
             onDelete={(visualId) => { deleteVisual(visualId); if (visualId === selectedVisualId) setSelectedVisualId(null) }}
+            layerBadges={layerBadges}
+            layerStrip={(
+                <MapLayerStrip
+                    layers={layers}
+                    visuals={visuals}
+                    selectedLayerId={selectedLayer.id}
+                    onSelect={(layerId) => {
+                        // Selecting a layer also opens its clip, settings and
+                        // effects (Emily, 2026-12-18: "when I click L1 or L2 open
+                        // that clip's parameters"), as a clicked clip does.
+                        setSelectedLayerId(layerId)
+                        const clipId = layers.find((layer) => layer.id === layerId)?.playing
+                        if (clipId) { setSelectedVisualId(clipId); setFxTab('clip') }
+                    }}
+                    onPlay={(layerId, visualId) => {
+                        playOnLayer(layerId, visualId)
+                        if (visualId) { setSelectedVisualId(visualId); setFxTab('clip') }
+                    }}
+                    onChange={changeLayer}
+                    onAdd={addLayerOnTop}
+                    onRemove={removeLayerById}
+                />
+            )}
         />
     )
     const effectsPanel = (
@@ -514,23 +578,23 @@ export default function MapSurface({ projectId, spaceId }) {
             tab={fxTab}
             onTab={setFxTab}
             visual={selectedVisual}
-            playing={playing}
+            playing={selectedLayer.playing}
             compEffects={compEffects}
             onVisualChange={updateVisual}
             onCompEffects={(effects) => setOutput({ effects })}
             onTempo={(tempo) => setOutput({ tempo })}
             onAddEffect={(target, type) => addEffect(target, type)}
-            onPlay={play}
+            onPlay={playSelected}
             browser={browserPanel}
             sourceEditor={selectedVisual ? (
                 <MapVisualInspector
                     visual={selectedVisual}
-                    playing={playing}
+                    playing={selectedLayer.playing}
                     projectOptions={projectOptions}
                     upload={upload}
                     onUpdate={updateVisual}
                     onDelete={(visualId) => { deleteVisual(visualId); setSelectedVisualId(null) }}
-                    onPlay={play}
+                    onPlay={playSelected}
                     onClose={null}
                 />
             ) : null}
@@ -640,6 +704,7 @@ export default function MapSurface({ projectId, spaceId }) {
     )
 
     return (
+        <MapRackHost>
         <div className="map-desk map-desk-dock" role="region" aria-label="Projection desk" onDragOver={onDeskDragOver} onDrop={onDeskDrop}>
             <SurfaceBar
                 here="map"
@@ -770,6 +835,7 @@ export default function MapSurface({ projectId, spaceId }) {
                 />
             ) : null}
         </div>
+        </MapRackHost>
     )
 }
 

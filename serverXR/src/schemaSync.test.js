@@ -1024,6 +1024,45 @@ describe('the cue list\'s loop (mappingState.loop, the desk\'s cue runner)', () 
   })
 })
 
+describe('clip layers (mappingState.layers / layer1) agree on both mirrors', () => {
+  const visuals = [{ id: 'v1', name: 'v1', source: { kind: 'image', ref: '/a.png' } }]
+  const messy = {
+    visuals,
+    playing: 'v1',
+    layers: [
+      { id: 'a', playing: 'ghost', opacity: 7, blend: 'wobble' },
+      { id: 'a', playing: 'v1' },
+      { id: 'b', playing: 'v1', opacity: -1, blend: 'add', bypass: true },
+      { id: 'c', playing: 'v1', bypass: false },
+      { id: 'd', playing: 'v1' },
+      { id: 'e', playing: 'v1' }
+    ],
+    layer1: { opacity: 0.25, bypass: true }
+  }
+  it('normalise the same way, ESM and CJS', async () => {
+    const esm = await import('../../src/shared/projectSchema.js')
+    const fromEsm = esm.normalizeMappingState(messy)
+    const fromCjs = schema.normalizeMappingState(messy)
+    expect(fromCjs).toEqual(fromEsm)
+    expect(fromCjs.layers.map((l) => l.id)).toEqual(['a', 'b', 'c'])
+    expect(fromCjs.layer1).toEqual({ opacity: 0.25, bypass: true })
+  })
+  it('stay absent for a plain mapping on both, and { layer1: null } clears it on the server copy', async () => {
+    const esm = await import('../../src/shared/projectSchema.js')
+    for (const normalize of [esm.normalizeMappingState, schema.normalizeMappingState]) {
+      const plain = normalize({ visuals, playing: 'v1' })
+      expect('layers' in plain).toBe(false)
+      expect('layer1' in plain).toBe(false)
+    }
+    const written = applyProjectOps(normalizeProjectDocument({ mappingState: { visuals } }), [
+      { type: 'setMappingState', payload: { patch: { layer1: { opacity: 0 } } } }
+    ])
+    expect(written.mappingState.layer1).toEqual({ opacity: 0 })
+    const cleared = applyProjectOps(written, [{ type: 'setMappingState', payload: { patch: { layer1: null } } }])
+    expect('layer1' in cleared.mappingState).toBe(false)
+  })
+})
+
 describe('the show\'s clock (mappingState.showEpoch, hosted playback)', () => {
   it('survives a setMappingState op and a re-normalize on the server\'s copy; absent when unset or not a number', () => {
     const epoch = Date.UTC(2026, 8, 28, 20, 0, 0)

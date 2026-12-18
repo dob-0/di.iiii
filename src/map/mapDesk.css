@@ -374,6 +374,14 @@
 .map-fx-settings-head h3 { margin: 0; color: var(--ui-text-muted); font-size: var(--di-text-2); font-weight: 500; text-transform: uppercase; letter-spacing: 0.1em; }
 .map-fx-settings-grid { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px 8px; }
 .map-fx-settings-none { margin: 0; color: var(--ui-text-muted); font-size: var(--di-text-2); }
+/* the clip's own buttons (Kick, Build (hold), Drop…): big pads, the press shows at once */
+.map-fx-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; border: 1px solid var(--ui-divider); background: var(--ui-surface-raised); }
+.map-fx-key { flex: 1 1 96px; max-width: 180px; min-height: 40px; padding: 0 14px; border: 1px solid var(--ui-divider); border-radius: 4px; background: var(--ui-surface); color: var(--ui-text); font: inherit; font-size: var(--di-text-3); letter-spacing: 0.04em; cursor: pointer; touch-action: none; user-select: none; }
+.map-fx-key:hover { border-color: var(--ui-accent); }
+.map-fx-key:active, .map-fx-key.is-down { background: var(--ui-accent); border-color: var(--ui-accent); color: #000; }
+.map-fx-key.is-hold { border-style: dashed; }
+.map-fx-key.is-hold.is-down { border-style: solid; }
+.map-fx-keys-note { flex: 1 1 100%; color: var(--di-warning); font-size: var(--di-text-2); }
 .map-fx-row-toggle input[type='checkbox'] { margin: 0; accent-color: var(--ui-accent); }
 
 /* --- Preview is red, the wall is cyan ------------------------------------------
@@ -696,3 +704,50 @@
 .map-deck-tiles.is-small .map-clip-name { gap: 3px; padding: 2px 4px; font-size: var(--di-text-1); }
 .map-deck-tiles.is-small .map-clip-name kbd { padding: 0 2px; font-size: 7px; }
 .map-deck-tiles.is-small .map-clip-kind { font-size: var(--di-text-1); }
+
+/* --- layers (MapLayerStrip.jsx, mapLayers.js) ------------------------------
+   Resolume's layer column, one row per layer, the top row the top layer.
+   Cyan marks the selected layer: where a clicked clip plays. */
+.map-layers { display: flex; flex-direction: column; gap: 2px; flex: 0 0 auto; min-width: 0; }
+.map-layer {
+    display: grid;
+    grid-template-columns: 34px minmax(80px, 1fr) 24px 24px 96px minmax(70px, 160px) 28px 24px;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    height: 28px;
+    padding: 0 6px 0 0;
+    border: 1px solid var(--ui-divider);
+    border-left: 3px solid transparent;
+    background: var(--ui-surface-raised);
+    cursor: pointer;
+}
+.map-layer:hover { border-color: var(--ui-border-strong); }
+.map-layer.is-selected { border-left-color: var(--ui-accent); background: var(--ui-surface-highlight); }
+.map-layer.is-drop { outline: 2px dashed var(--ui-accent); outline-offset: -2px; }
+.map-layer-name {
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ui-text-muted);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    letter-spacing: 0.06em;
+    cursor: pointer;
+}
+.map-layer.is-selected .map-layer-name { color: var(--ui-accent); }
+.map-layer-clip { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--ui-text-primary); font-size: var(--di-text-2); }
+.map-layer-thumb { position: relative; flex: 0 0 auto; width: 36px; height: 20px; background: var(--di-black); overflow: hidden; }
+.map-layer-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-layer:not(.has-clip) .map-layer-label { color: var(--ui-text-muted); }
+.map-layer.is-bypassed .map-layer-clip { opacity: 0.35; }
+.map-layer .map-mini { width: 24px; height: 22px; padding: 0; text-align: center; }
+.map-layer-b.is-on { border-color: var(--ui-warning); color: var(--ui-warning); background: none; }
+.map-layer-blend { width: 100%; min-width: 0; height: 22px; font-size: var(--di-text-2); }
+.map-layer-blend.is-static { color: var(--ui-text-muted); font-size: var(--di-text-1); text-transform: uppercase; letter-spacing: 0.08em; }
+.map-layer-fader { width: 100%; min-width: 0; accent-color: var(--ui-accent); }
+.map-layer-level { color: var(--ui-text-muted); font-family: var(--di-mono); font-size: var(--di-text-1); text-align: right; }
+.map-layers-foot { display: flex; align-items: center; gap: var(--di-space-3); min-width: 0; padding-top: 2px; }
+.map-layers-add { width: auto; padding: 0 8px; }
+.map-layers-hint { min-width: 0; color: var(--ui-text-muted); font-size: var(--di-text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

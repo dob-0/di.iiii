@@ -45,6 +45,47 @@ export const subscribeVisualParams = (listener) => {
     return () => listeners.delete(listener)
 }
 
+// A CLIP'S OWN BUTTONS — Kick, Build (hold), Drop… (Emily, 2026-12-11, on the
+// dust clips: "buttons like in the html"). A setting is a value the desk keeps;
+// a button is a moment, so it is never saved on the visual:
+//
+//   page → desk  { type: 'di-visual-keys', keys: [ { key, label, hold } ] }
+//                hold: true = pressed while held (sends down, then up)
+//   desk → page  { type: 'di-visual-key', key, down, id }
+//
+// A press must reach every copy of the clip at the same moment, and the wall
+// (/out) and the NDI out run in other browsers, so the desk sends it two ways:
+// straight to its own copies (the rack), and to the show engine, which passes
+// it on to every page that follows it. `id` is one per press: a page that
+// hears the same press both ways acts once.
+const announcedKeys = new Map()
+const keyListeners = new Set()
+const keysSignature = (keys) => keys.map((k) => `${k.key}~${k.label}~${k.hold ? 1 : 0}`).join('|')
+
+export const normalizeVisualKeys = (keys) => (Array.isArray(keys) ? keys : [])
+    .filter((k) => k && typeof k.key === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(k.key))
+    .slice(0, 8)
+    .map((k) => ({ key: k.key, label: String(k.label || k.key).slice(0, 40), hold: k.hold === true }))
+
+export const announceVisualKeys = (ref, keys) => {
+    if (!ref) return
+    const list = normalizeVisualKeys(keys)
+    const signature = keysSignature(list)
+    if (announcedKeys.get(ref)?.signature === signature) return
+    announcedKeys.set(ref, { keys: list, signature })
+    keyListeners.forEach((listener) => listener(ref, list))
+}
+
+export const visualKeysFor = (ref) => announcedKeys.get(ref)?.keys || []
+
+export const subscribeVisualKeys = (listener) => {
+    keyListeners.add(listener)
+    return () => keyListeners.delete(listener)
+}
+
+let pressCount = 0
+export const newKeyPressId = () => `${Date.now().toString(36)}-${(pressCount++).toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+
 // A setting's value as the clip will use it: what was chosen, if it fits the
 // setting, else its default.
 export const paramValue = (entry, values) => {

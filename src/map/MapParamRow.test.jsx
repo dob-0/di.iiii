@@ -67,6 +67,20 @@ describe('ParamRow (thin slider + number box)', () => {
         expect(onChange).toHaveBeenLastCalledWith(1)
     })
 
+    // Emily, 2026-12-11: "when I double-click on the value it's not remembering it like default
+    // parameter" — the box (the value) ignored a double-click; only the line knew it.
+    it('a double-click on the number box is the default too, and the old text never comes back', () => {
+        const onChange = vi.fn()
+        const { getByLabelText } = render(<Harness spec={NUMBER} start={-2} onChange={onChange} />)
+        const box = getByLabelText('Swirl value')
+        fireEvent.focus(box)
+        fireEvent.doubleClick(box)
+        expect(onChange).toHaveBeenLastCalledWith(1)
+        fireEvent.blur(box)
+        expect(onChange).toHaveBeenLastCalledWith(1)
+        expect(box.value).toBe('1.00')
+    })
+
     it('a choice is a labelled radiogroup of tabs; on/off is a switch', () => {
         const onChange = vi.fn()
         const choice = { kind: 'choice', label: 'Cubes', default: 'story', options: [['story', 'Story'], ['together', 'Together']] }
