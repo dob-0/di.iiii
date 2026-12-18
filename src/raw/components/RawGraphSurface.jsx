@@ -394,7 +394,12 @@ export default function RawGraphSurface({
     onViewportChange = null,
     // Graph-space rectangles that count as content for fit-all, so a world
     // window parked away from the cards is framed too. [{ x, y, width, height }]
-    extraBounds = []
+    extraBounds = [],
+    // Optional handle for saved views (the brick canvas): filled with
+    // { getView, setView }. getView() -> { cx, cy, zoom }, the graph point in
+    // the middle of the visible band and the zoom; setView() puts that point
+    // back in the middle at that zoom, whatever the window's size now.
+    viewApiRef = null
 }) {
     const { requestDelete, deleteConfirm } = useDeleteConfirm()
     const containerRef = useRef(null)
@@ -628,6 +633,23 @@ export default function RawGraphSurface({
             if (frame !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame)
         }
     }, [onViewportChange, panX, panY, zoom])
+
+    if (viewApiRef) {
+        viewApiRef.current = {
+            getView: () => {
+                const box = visibleBox()
+                if (!box) return null
+                const vp = viewportRef.current
+                return { cx: (box.centerX - vp.panX) / vp.zoom, cy: (box.centerY - vp.panY) / vp.zoom, zoom: vp.zoom }
+            },
+            setView: ({ cx, cy, zoom: nextZoom }) => {
+                const box = visibleBox()
+                if (!box) return
+                const clamped = clamp(nextZoom, minZoomFnRef.current(), GRAPH_MAX_ZOOM)
+                applyViewport(box.centerX - cx * clamped, box.centerY - cy * clamped, clamped)
+            }
+        }
+    }
 
     const updateZoom = (nextZoom) => {
         const vp = viewportRef.current

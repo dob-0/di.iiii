@@ -1,7 +1,9 @@
 import '../styles/raw.css'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import SurfaceBar, { navigateInApp } from '../../components/SurfaceBar.jsx'
 import RawGraphSurface from './RawGraphSurface.jsx'
+import BrickViewsMenu from './BrickViewsMenu.jsx'
+import { activateView, deleteView, readBrickViews, renameView, saveView, writeBrickViews } from '../utils/brickViewsStore.js'
 import useAuthSession from '../../hooks/useAuthSession.js'
 import useLocalInstall from '../../hooks/useLocalInstall.js'
 import useDocumentTitle from '../../hooks/useDocumentTitle.js'
@@ -341,6 +343,41 @@ export default function SpaceBrickSurface({
         })
     }, [scopeKey])
 
+    // SAVED VIEWS (his N10341 + N10342): the way of looking — lens, hidden
+    // previews, card layout, the middle point and zoom — kept under a name per
+    // scope (brickViewsStore.js) and switched back to from the zoom strip.
+    const viewApiRef = useRef(null)
+    const [brickViews, setBrickViews] = useState(() => readBrickViews(scopeKey))
+    useEffect(() => { setBrickViews(readBrickViews(scopeKey)) }, [scopeKey])
+    const persistViews = useCallback((updater) => {
+        setBrickViews((prev) => {
+            const next = updater(prev)
+            if (next !== prev) writeBrickViews(scopeKey, next)
+            return next
+        })
+    }, [scopeKey])
+    const saveBrickView = useCallback((name) => {
+        persistViews((prev) => saveView(prev, {
+            name,
+            lens: brickLens,
+            hiddenPreviews: workspace.hiddenPreviews,
+            positions: workspace.positions,
+            viewport: viewApiRef.current?.getView?.() || null
+        }))
+    }, [persistViews, brickLens, workspace.hiddenPreviews, workspace.positions])
+    const switchBrickView = useCallback((id) => {
+        const view = brickViews.views.find((v) => v.id === id)
+        if (!view) return
+        pickBrickLens(view.lens)
+        persistWorkspace((prev) => ({ ...prev, positions: { ...view.positions }, hiddenPreviews: { ...view.hiddenPreviews } }))
+        persistViews((prev) => activateView(prev, id))
+        // After the cards have moved to the view's places, put its middle
+        // point back in the middle at its zoom.
+        if (view.viewport) {
+            requestAnimationFrame(() => requestAnimationFrame(() => viewApiRef.current?.setView?.(view.viewport)))
+        }
+    }, [brickViews.views, pickBrickLens, persistWorkspace, persistViews])
+
     const handleMoveBrick = useCallback((cardId, x, y) => {
         persistWorkspace((prev) => ({
             ...prev,
@@ -621,6 +658,17 @@ export default function SpaceBrickSurface({
             <RawGraphSurface
                 key={scopeKey}
                 brickLens={brickLens}
+                viewApiRef={viewApiRef}
+                zoomStripExtra={(
+                    <BrickViewsMenu
+                        views={brickViews.views}
+                        activeId={brickViews.activeId}
+                        onSave={saveBrickView}
+                        onSwitch={switchBrickView}
+                        onRename={(id, name) => persistViews((prev) => renameView(prev, id, name))}
+                        onDelete={(id) => persistViews((prev) => deleteView(prev, id))}
+                    />
+                )}
                 topInset={isEmbed ? 0 : 40}
                 bottomInset={selectedBrick || selectedWire ? 44 : 0}
                 nodes={[]}

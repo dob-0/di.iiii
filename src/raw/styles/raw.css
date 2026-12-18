@@ -6539,4 +6539,51 @@ body:has(.mode-mark) .raw-graph-zoom-controls {
 .raw-graph-brick-card.is-name-only .raw-brick-output-title {
     align-items: flex-start;
     padding-top: var(--raw-s-1);
+
+/* Saved views (BrickViewsMenu.jsx) at the end of the zoom strip: a gap from
+   Names / Output, the same cell look; open, it is drawn as selected. */
+.raw-graph-zoom-controls .raw-brick-views {
+    display: inline-flex;
+    margin-left: var(--raw-s-2);
+}
+.raw-graph-zoom-controls button.raw-zoom-cell.raw-zoom-views.is-active {
+    border-color: var(--di-cyan);
+    color: var(--di-cyan);
+}
+/* The strip sits behind the cards (z 0); while the menu is open the strip
+   comes forward so the menu is never under a card. */
+.raw-graph-zoom-controls:has(.raw-brick-views-menu) {
+    z-index: 30;
+}
+/* The strip is at the bottom: the menu opens upward, from the button's left. */
+.raw-brick-views .perform-menu.raw-brick-views-menu {
+    top: auto;
+    bottom: calc(100% + var(--di-space-1));
+    left: 0;
+    right: auto;
+    width: min(320px, calc(100vw - 24px));
+    max-height: min(420px, calc(100dvh - 160px));
+}
+.raw-brick-views-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+}
+.raw-brick-views-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.raw-brick-views-ok {
+    flex: 0 0 auto;
+    text-align: center;
+}
+/* On the brick canvas the strip holds the lens and the saved views, controls
+   that must stay in reach: it sits over the cards (the stage is z 1), where a
+   fitted card at the bottom left used to cover Output and Views. */
+.raw-space-brick-shell .raw-graph-zoom-controls {
+    z-index: 2;
+}
+.raw-brick-views-ok {
+    border-color: var(--di-line);
 }
