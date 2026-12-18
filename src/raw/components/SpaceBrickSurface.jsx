@@ -379,21 +379,11 @@ export default function SpaceBrickSurface({
     }, [brickViews.views, pickBrickLens, persistWorkspace, persistViews])
     // On opening, the view last switched to comes back where it was looking:
     // its lens, previews and layout are already the stored ones; its middle
-    // point and zoom are put back once the first fit (after the fonts) is done.
-    const restoredViewRef = useRef(null)
-    useEffect(() => {
-        if (restoredViewRef.current === scopeKey || !brickCards.length) return undefined
-        restoredViewRef.current = scopeKey
-        const active = brickViews.views.find((v) => v.id === brickViews.activeId)
-        if (!active?.viewport) return undefined
-        let alive = true
-        const ready = document.fonts?.ready || Promise.resolve()
-        ready.then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
-            if (alive) viewApiRef.current?.setView?.(active.viewport)
-        })))
-        return () => { alive = false }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [scopeKey, brickCards.length])
+    // point and zoom replace the first fit (RawGraphSurface initialView).
+    const openingView = useMemo(() => {
+        const stored = readBrickViews(scopeKey)
+        return stored.views.find((v) => v.id === stored.activeId)?.viewport || null
+    }, [scopeKey])
 
     const handleMoveBrick = useCallback((cardId, x, y) => {
         persistWorkspace((prev) => ({
@@ -676,6 +666,7 @@ export default function SpaceBrickSurface({
                 key={scopeKey}
                 brickLens={brickLens}
                 viewApiRef={viewApiRef}
+                initialView={openingView}
                 zoomStripExtra={(
                     <BrickViewsMenu
                         views={brickViews.views}

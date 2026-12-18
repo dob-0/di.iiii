@@ -399,7 +399,11 @@ export default function RawGraphSurface({
     // { getView, setView }. getView() -> { cx, cy, zoom }, the graph point in
     // the middle of the visible band and the zoom; setView() puts that point
     // back in the middle at that zoom, whatever the window's size now.
-    viewApiRef = null
+    viewApiRef = null,
+    // A saved view to open on instead of the first fit: { cx, cy, zoom }, the
+    // graph point for the middle of the visible band and the zoom. Read once
+    // per scope, at the moment the first fit would run.
+    initialView = null
 }) {
     const { requestDelete, deleteConfirm } = useDeleteConfirm()
     const containerRef = useRef(null)
@@ -843,7 +847,8 @@ export default function RawGraphSurface({
         // different zoom than the next load (audit B7: 141 / 115 / 105 / 105 %).
         // The fonts effect below runs this fit once they are in.
         if (document.fonts?.status === 'loading') return
-        fitGraph()
+        if (initialView) viewApiRef?.current?.setView?.(initialView)
+        else fitGraph()
         hasFitRef.current = scopeKey
         lastFitInsetsRef.current = insetKey
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -859,7 +864,8 @@ export default function RawGraphSurface({
             if (!alive || !cardsInView.length || !containerRef.current) return
             if (hasFitRef.current !== scopeKey) {
                 if (!scopeKey || !visibleBox()) return
-                fitGraphRef.current()
+                if (initialView) viewApiRef?.current?.setView?.(initialView)
+                else fitGraphRef.current()
                 hasFitRef.current = scopeKey
                 lastFitInsetsRef.current = insetKey
             } else if (isViewAtLastFit()) {
