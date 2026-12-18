@@ -898,6 +898,15 @@ export default function StudioEditor({ projectId, spaceId = DEFAULT_PROJECT_SPAC
             // Delete and Escape. Select-all, the clipboard, grouping and
             // duplicating are the object editor's, and stay with it.
             if (insideGeo) {
+                // L locks the picked thing, Alt+L unlocks all (his N10366): the
+                // same keys as for objects, the same batch as the padlocks.
+                const geoLock = lockFromKey(event)
+                if (geoLock) {
+                    event.preventDefault()
+                    if (geoLock === 'unlock-all') handleUnlockAllGeoChildren()
+                    else if (geoSelectedNode) handleSetGeoChildrenFlag([geoSelectedNode.id], 'locked', true)
+                    return
+                }
                 if (!meta && (key === 'Delete' || key === 'Backspace') && geoSelectedNode) {
                     event.preventDefault()
                     handleDeleteSelected()
@@ -1120,6 +1129,31 @@ export default function StudioEditor({ projectId, spaceId = DEFAULT_PROJECT_SPAC
         if (!Object.keys(patch).length) return
         applyLocalOps({ type: 'updateNode', payload: { nodeId, patch: { values: patch } } })
     }, [applyLocalOps])
+
+    // Hide and lock for what stands in a Geo or Room (his N10366): the same buttons,
+    // L key and padlocks as for objects, kept in the node's values. A locked or
+    // hidden node leaves the selection: it can no longer be clicked or moved.
+    const geoFlagOps = (ids, key, value) => ids
+        .map((id) => geoChildren.find((node) => node.id === id))
+        .filter((node) => node && (key === 'locked' ? (node.values?.locked === true) !== value : (node.values?.visible !== false) !== value))
+        .map((node) => ({ type: 'updateNode', payload: { nodeId: node.id, patch: { values: { [key]: value } } } }))
+    const handleSetGeoChildrenFlag = (ids, key, value) => {
+        const ops = geoFlagOps(ids, key, value)
+        if (!ops.length) return
+        const verb = key === 'locked' ? (value ? 'Locked' : 'Unlocked') : (value ? 'Showed' : 'Hid')
+        applyLocalOps(ops, { activityMessage: `${verb} ${ops.length} thing${ops.length === 1 ? '' : 's'}.` })
+        const leaves = key === 'locked' ? value : !value
+        if (leaves && ids.includes(geoSelectedId)) setGeoSelectedId(null)
+    }
+    const handleToggleGeoChildLocked = (nodeId) => {
+        const node = geoChildren.find((n) => n.id === nodeId)
+        if (node) handleSetGeoChildrenFlag([nodeId], 'locked', node.values?.locked !== true)
+    }
+    const handleToggleGeoChildVisible = (nodeId) => {
+        const node = geoChildren.find((n) => n.id === nodeId)
+        if (node) handleSetGeoChildrenFlag([nodeId], 'visible', node.values?.visible === false)
+    }
+    const handleUnlockAllGeoChildren = () => handleSetGeoChildrenFlag(geoChildren.filter((n) => n.values?.locked === true).map((n) => n.id), 'locked', false)
 
     const handleRenameGeoChild = (nodeId, name) => {
         const label = String(name || '').trim()
@@ -1534,11 +1568,11 @@ export default function StudioEditor({ projectId, spaceId = DEFAULT_PROJECT_SPAC
             onGroupSelected={insideGeo ? undefined : handleGroupSelected}
             onUngroup={insideGeo ? undefined : handleUngroup}
             onRenameEntity={insideGeo ? handleRenameGeoChild : handleRenameEntity}
-            onToggleEntityVisible={insideGeo ? undefined : handleToggleEntityVisible}
-            onToggleEntityLocked={insideGeo ? undefined : handleToggleEntityLocked}
-            onSetEntitiesLocked={insideGeo ? undefined : handleSetEntitiesLocked}
+            onToggleEntityVisible={insideGeo ? handleToggleGeoChildVisible : handleToggleEntityVisible}
+            onToggleEntityLocked={insideGeo ? handleToggleGeoChildLocked : handleToggleEntityLocked}
+            onSetEntitiesLocked={insideGeo ? (ids, locked) => handleSetGeoChildrenFlag(ids, 'locked', locked) : handleSetEntitiesLocked}
             onLockHall={insideGeo ? undefined : handleLockHall}
-            onUnlockAll={insideGeo ? undefined : handleUnlockAll}
+            onUnlockAll={insideGeo ? handleUnlockAllGeoChildren : handleUnlockAll}
             onSelectEntities={insideGeo ? undefined : (entityIds) => dispatch({ type: 'select-entities', entityIds })}
             onReparentEntity={insideGeo ? undefined : handleReparentEntity}
             onViewportDropFiles={importAssetFiles}

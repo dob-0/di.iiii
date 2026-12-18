@@ -102,14 +102,16 @@ export const geoPathLabel = (document, geoId) => {
 }
 
 // One row of Studio's Objects list for a node, in the shape that list already
-// reads (id, name, type, parentId). No visibility or lock: a node has neither,
-// and the list only draws those buttons when it is handed their handlers.
+// reads (id, name, type, parentId). Hide and lock live in the node's own values
+// (values.visible === false, values.locked === true: his N10366, "select lock"),
+// read the way the list reads an object's runtime; the list only draws those
+// buttons when it is handed their handlers (inside a Geo or Room, not the top room).
 export const geoChildRow = (node) => ({
     id: node.id,
     name: node.label || getNodeType(node.typeId)?.label || node.typeId,
     type: (getNodeType(node.typeId)?.label || node.typeId).toLowerCase(),
     parentId: null,
-    components: {}
+    components: { runtime: { locked: node.values?.locked === true, visible: node.values?.visible !== false } }
 })
 
 // The same row for a node standing in the top room: `nodeId`/`isGeo` tell the

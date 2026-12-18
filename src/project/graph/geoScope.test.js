@@ -86,6 +86,22 @@ describe('what stands in a Geo', () => {
         const row = geoChildRow(fixture().nodes.find((node) => node.id === 'cube-a'))
         expect(row).toMatchObject({ id: 'cube-a', name: 'Cube', type: 'cube', parentId: null })
     })
+
+    // his N10366 "select lock": the Objects list's padlock and eye read a node's own values
+    it('reads lock and hide from the node values, shown and unlocked by default', () => {
+        const cube = fixture().nodes.find((node) => node.id === 'cube-a')
+        expect(geoChildRow(cube).components.runtime).toEqual({ locked: false, visible: true })
+        const flagged = { ...cube, values: { ...cube.values, locked: true, visible: false } }
+        expect(geoChildRow(flagged).components.runtime).toEqual({ locked: true, visible: false })
+    })
+
+    it('a lock written as updateNode values is read back on the row and undone by the inverse', () => {
+        const doc = fixture()
+        const locked = applyProjectOps(doc, [{ type: 'updateNode', payload: { nodeId: 'cube-a', patch: { values: { locked: true } } } }])
+        expect(geoChildRow(locked.nodes.find((n) => n.id === 'cube-a')).components.runtime.locked).toBe(true)
+        const back = applyProjectOps(locked, [{ type: 'updateNode', payload: { nodeId: 'cube-a', patch: { values: { locked: false } } } }])
+        expect(geoChildRow(back.nodes.find((n) => n.id === 'cube-a')).components.runtime.locked).toBe(false)
+    })
 })
 
 describe('what stands in the top room as nodes (UX audit F026)', () => {

@@ -62,7 +62,9 @@ export default function GraphRoomNodes({
     const standing = useMemo(
         () => (document.nodes || []).filter((node) => isSpatialNode(node)
             && (node.parentId || null) === (scopeId || null)
-            && node.id !== authoredCameraId),
+            && node.id !== authoredCameraId
+            // hidden by hand (Studio's eye, his N10366): not drawn
+            && node.values?.visible !== false),
         [document.nodes, scopeId, authoredCameraId]
     )
     // Standing inside a Room, its shell stays round you (as in Nodes' room).
@@ -78,8 +80,9 @@ export default function GraphRoomNodes({
                     <NodeVisual
                         node={{ ...node, values: resolveSpatialValues(node, graphContext, document.nodes) }}
                         selected={node.id === selectedNodeId}
-                        onSelect={onSelectNode}
-                        onSelectNode={onSelectNode}
+                        // locked by hand (Studio's padlock, his N10366): seen, never picked
+                        onSelect={node.values?.locked === true ? null : onSelectNode}
+                        onSelectNode={node.values?.locked === true ? null : onSelectNode}
                         selectedNodeId={selectedNodeId}
                         childMap={childMap}
                         assetMap={assetMap}
