@@ -341,6 +341,8 @@ export default function RawGraphSurface({
     // EVERY edge in the document, matching portScopeNodes, so CardPreview can
     // evaluate wires that cross a container boundary (port.in -> inner nodes).
     portScopeEdges = null,
+    // real wires between two groups here, one per pair of cards (groupLinks.js)
+    groupLinks = null,
     // Live runtime output map (e.g. slider drag, MIDI) so CardPreview reflects
     // live drags immediately without waiting for pointerup.
     liveOutputs = null,
@@ -2186,6 +2188,24 @@ export default function RawGraphSurface({
                                         opacity={0.85}
                                         style={{ pointerEvents: 'none' }}
                                     />
+                                </g>
+                            )
+                        })}
+                        {(groupLinks || []).map((link) => {
+                            const a = nodeById.get(link.fromId)
+                            const b = nodeById.get(link.toId)
+                            if (!a || !b) return null
+                            const from = { x: a.graphX + cardWidth(a), y: a.graphY + HEADER_HEIGHT / 2 }
+                            const to = { x: b.graphX, y: b.graphY + HEADER_HEIGHT / 2 }
+                            const path = buildWirePath(from, to)
+                            const midX = (from.x + to.x) / 2
+                            const midY = (from.y + to.y) / 2
+                            return (
+                                <g key={link.id} data-group-link={link.id} data-wire-count={link.count}>
+                                    <path d={path} stroke="#9fb4c8" strokeWidth={2} strokeDasharray="7 5" fill="none" opacity={0.8} />
+                                    <text x={midX} y={midY - 6} fill="#c9d6e2" fontSize={13} textAnchor="middle" fontFamily="var(--di-mono, monospace)">
+                                        {`${link.count} ${link.count === 1 ? 'wire' : 'wires'} inside`}
+                                    </text>
                                 </g>
                             )
                         })}
