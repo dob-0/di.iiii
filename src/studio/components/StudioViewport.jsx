@@ -618,15 +618,29 @@ function StudioOrbit({ controlsRef, cameraView, onCameraChange, onRotateStart, e
     // wheel zoom for everyone. `mouseButtons.wheel` is already DOLLY by
     // default below; ctrlKey (trackpad pinch) also dollies, redundantly.
 
-    // Set initial position+target once the controls mount
-    useEffect(() => {
+    // Set the position+target when the controls mount, AND when the project's
+    // saved view arrives after that (the document loads after the first frame:
+    // the mount-only version always opened at the default, never at the
+    // project's own view — seen 2026-12-18, his N10343). Once the hand has
+    // moved the camera, the view is the hand's and nothing re-places it.
+    const handMovedCamera = useRef(false)
+    const placeKey = `${(cameraView?.position || []).join(',')}|${(cameraView?.target || []).join(',')}`
+    // Checked each frame, not in an effect: the controls may mount after the
+    // view arrived, and an effect that found no controls never ran again.
+    const placedKey = useRef(null)
+    // Studio draws on demand: ask for a frame when the view arrives, or the
+    // frame that places the camera may never come.
+    const invalidate = useThree((state) => state.invalidate)
+    useEffect(() => { invalidate() }, [placeKey, invalidate])
+    useFrame(() => {
         const cc = controlsRef.current
-        if (!cc || !cameraView) return
+        if (!cc || !cameraView || handMovedCamera.current || placedKey.current === placeKey) return
         const [px, py, pz] = cameraView.position || [0, 2.4, 6.5]
         const [tx, ty, tz] = cameraView.target || [0, 0.75, 0]
         cc.setLookAt(px, py, pz, tx, ty, tz, false)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [])
+        placedKey.current = placeKey
+        invalidate()
+    })
 
     // Track target FOV when the view changes
     useEffect(() => {
@@ -693,6 +707,7 @@ function StudioOrbit({ controlsRef, cameraView, onCameraChange, onRotateStart, e
             mouseButtons={bindings.mouseButtons}
             touches={bindings.touches}
             onControlEnd={() => {
+                handMovedCamera.current = true
                 const cc = controlsRef.current
                 if (!cc || !onCameraChange) return
                 onCameraChange({

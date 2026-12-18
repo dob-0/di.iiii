@@ -37,6 +37,7 @@ import TiltFeed from './TiltFeed.jsx'
 import { VISITOR_DEFAULTS } from '../../project/nodes/device.visitor/runtime.js'
 import MidiOutFeed from './MidiOutFeed.jsx'
 import BeatFeed from './BeatFeed.jsx'
+import LightMirrorFeed from './LightMirrorFeed.jsx'
 import { MeshInFeed, MeshOutFeed } from './MeshFeeds.jsx'
 import ButtonPanelWindow from './ButtonPanelWindow.jsx'
 import PadPanelWindow from './PadPanelWindow.jsx'
@@ -819,6 +820,10 @@ export default function RawEditor({
         // window the first time and the empty inside the second. A closed
         // window comes back through the palette (hiddenPanelNodes), not here.
         if (node.typeId === 'universe.world') setIsWorldFullscreen(true)
+        // A Room is entered by standing in it: its 3D, where its lamps are
+        // picked up and aimed by hand (his N10301/N10308). ‹ graph is the way
+        // back to its lamps' cards.
+        if (node.typeId === 'world.room') setIsWorldFullscreen(true)
         // Selection dies at the door. It used to survive every scope walk,
         // keeping a red Delete armed for a node no longer on screen — the
         // scope clamp above hides it, and this stops the stale id from
@@ -2997,6 +3002,15 @@ export default function RawEditor({
                             onTempo={handleBeatTempo}
                         />
                     ))}
+                {nodes
+                    .filter((node) => node.typeId === 'light.desk')
+                    .map((node) => (
+                        <LightMirrorFeed
+                            key={node.id}
+                            node={node}
+                            onLiveOutput={handleLiveOutputChange}
+                        />
+                    ))}
                 {/* One socket per Mesh In / Mesh Out — see MeshFeeds.jsx. An
                     empty Group meets in this project's own group. */}
                 {nodes
@@ -3495,6 +3509,7 @@ export default function RawEditor({
                     // would simply never grow a socket, silently, with every
                     // unit test still passing.
                     portScopeNodes={authoredNodes}
+                    portScopeEdges={document.edges}
                     onClearSelection={clearSelection}
                     fitSignal={fitSignal}
                     onEditMainValue={handleEditMainValue}
@@ -3744,7 +3759,7 @@ export default function RawEditor({
                 not only Worlds: the room you are standing in IS the thing
                 being built, whatever kind of node owns it. */}
             {isWorldFullscreen && (
-                <div className="raw-world-fullscreen" style={{ top: `${chromeVisible ? workspaceTop : 0}px` }}>
+                <div className={`raw-world-fullscreen${navStack.length > 1 ? ' is-inside' : ''}`} style={{ top: `${chromeVisible ? workspaceTop : 0}px` }}>
                     {/* The way back, on the surface itself: zen has no topbar,
                         and a fullscreen room whose only exit lives in hidden
                         chrome is a trap (measured: ⤢ in zen stranded you until

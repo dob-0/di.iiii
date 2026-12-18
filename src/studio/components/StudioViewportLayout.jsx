@@ -115,7 +115,15 @@ function ViewPane({ node, isRoot, onSplit, onClose, shared }) {
     // The perspective view opens on the project's saved view when one exists
     // (StudioOrbit applies cameraView once on mount); the preset is the
     // fallback. Ortho presets always use their fixed placements.
+    // The project's own saved view (a Room's desk view, his N10343) wins over the
+    // editor's camera state: that state starts at the default and the memo below
+    // ran once, so Studio always opened at the default even with a saved view.
+    const saved = shared.document?.worldState?.savedView
+    const savedKey = saved?.position && saved?.target ? `${saved.position.join(',')}|${saved.target.join(',')}|${saved.fov ?? ''}` : ''
     const cameraView = useMemo(() => {
+        if (viewKey === 'perspective' && savedKey) {
+            return { fov: saved.fov ?? view.fov, position: saved.position, target: saved.target }
+        }
         if (viewKey === 'perspective' && shared.initialCameraView?.position) {
             return { fov: view.fov, ...shared.initialCameraView }
         }
@@ -124,7 +132,8 @@ function ViewPane({ node, isRoot, onSplit, onClose, shared }) {
             target:   view.target,
             fov:      view.fov,
         }
-    }, [viewKey]) // eslint-disable-line react-hooks/exhaustive-deps
+    }, [viewKey, savedKey]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (import.meta.env?.DEV && typeof window !== 'undefined') window.__diStudioView = { savedKey, cameraView }
 
     return (
         <div className="svl-pane">

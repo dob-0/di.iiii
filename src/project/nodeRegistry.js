@@ -1,6 +1,7 @@
 import { generateId } from '../shared/projectSchema.js'
 import { TOP_TYPE_IDS, buildTopNodeTypes } from './tops/topOperators.js'
 import { VJ_DECK_TYPE, buildVjDeckNodeTypes } from './tops/vjDeck.js'
+import { PROFILE_OPTIONS } from './nodes/light.mirror/lightMirrorModel.js'
 
 // Palette provenance (SYSTEM rule 8: a quotation is named as one). Seven of the
 // port, category and family colours below quote the Dracula theme's palette —
@@ -93,6 +94,8 @@ export const FAMILY_BY_TYPE = {
     'device.mesh.in': 'bring-in',
     'device.osc.in': 'bring-in',
     'device.dmx.in': 'bring-in',
+    'light.desk': 'bring-in',
+    'light.apc40': 'bring-in',
     'source.ar': 'bring-in',
     'source.insta360': 'bring-in',
     'source.stereo': 'bring-in',
@@ -160,6 +163,8 @@ export const FAMILY_BY_TYPE = {
     'signal.flash': 'numbers',
     'signal.timer': 'numbers',
     'signal.cue': 'numbers',
+    'light.decode': 'numbers',
+    'light.cues': 'numbers',
     'signal.trigger': 'numbers',
     'signal.speed': 'numbers',
     'logic.toggle': 'numbers',
@@ -180,6 +185,7 @@ export const FAMILY_BY_TYPE = {
     'world.environment': 'room',
     'light.point': 'room',
     'light.lamp': 'room',
+    'world.room': 'room',
     'world.camera': 'room',
     'world.background': 'room',
     'world.grid': 'room',
@@ -1177,6 +1183,155 @@ export const NODE_TYPES = {
         outputs: [],
         defaultValues: {},
         render: 'panel-2d',
+    },
+
+    // Real read-only Light Desk DMX bus (owner N10194): reads live /light/api/dmx
+    // and /light/api/clock (never /api/state or /api/looks, never writes) and feeds
+    // real DMX frames into downstream Fixture Decode -> Lamp nodes.
+    'light.desk': {
+        id: 'light.desk',
+        label: 'Light Desk',
+        category: 'device',
+        runtime: 'web',
+        singleton: false,
+        keywords: ['light', 'lighting', 'desk', 'dmx', 'show', 'visual', 'bpm', 'master', 'blackout', 'live'],
+        inputs: [],
+        outputs: [
+            { id: 'dmx',      type: 'any',     label: 'DMX'      },
+            { id: 'desk',     type: 'any',     label: 'Desk'     },
+            { id: 'master',   type: 'number',  label: 'Master'   },
+            { id: 'bpm',      type: 'number',  label: 'BPM'      },
+            { id: 'blackout', type: 'boolean', label: 'Blackout' },
+            { id: 'look',     type: 'string',  label: 'Look'     },
+            { id: 'cue',      type: 'number',  label: 'Cue'      },
+        ],
+        defaultValues: {
+            source: 'local',
+            mode: 'visual',
+        },
+        configInputs: [
+            {
+                id: 'source',
+                type: 'string',
+                label: 'Desk',
+                options: [
+                    { value: 'local', label: 'This machine (live desk)' },
+                ],
+            },
+            {
+                id: 'mode',
+                type: 'string',
+                label: 'Mode',
+                options: [
+                    { value: 'visual', label: 'Visual only (no DMX out)' },
+                ],
+            },
+        ],
+        render: 'hidden',
+    },
+
+    // Real DMX fixture decoder: extracts live dimmer, colour, pan, tilt, strobe
+    // and zoom for one patched fixture from its wired `dmx` bus. Unplugging `dmx`
+    // drops the fixture to dark immediately (no hidden store bypass).
+    'light.decode': {
+        id: 'light.decode',
+        label: 'Fixture Decode',
+        category: 'signal',
+        runtime: 'any',
+        singleton: false,
+        keywords: ['dmx', 'fixture', 'decode', 'lamp', 'moving head', 'bar', 'dimmer', 'color', 'pan', 'tilt', 'strobe'],
+        inputs: [
+            { id: 'dmx',  type: 'any',    label: 'DMX'         },
+            { id: 'trim', type: 'number', label: 'Dimmer', default: 1 },
+        ],
+        outputs: [
+            { id: 'dimmer', type: 'number', label: 'Dimmer' },
+            { id: 'color',  type: 'color',  label: 'Colour' },
+            { id: 'pan',    type: 'number', label: 'Pan'    },
+            { id: 'tilt',   type: 'number', label: 'Tilt'   },
+            { id: 'strobe', type: 'number', label: 'Strobe' },
+            { id: 'zoom',   type: 'number', label: 'Zoom'   },
+        ],
+        defaultValues: {
+            profile: 'MovingBar43',
+            universe: 4,
+            address: 1,
+            trim: 1,
+        },
+        configInputs: [
+            {
+                id: 'profile',
+                type: 'string',
+                label: 'Profile',
+                options: PROFILE_OPTIONS,
+            },
+            { id: 'universe', type: 'number', label: 'Universe', min: 1, max: 16, step: 1 },
+            { id: 'address',  type: 'number', label: 'Address',  min: 1, max: 512, step: 1 },
+        ],
+        render: 'hidden',
+    },
+
+    // Live read-only APC40 MIDI pad matrix & control map mirror: wired from
+    // Light Desk (`desk`) and optionally Web MIDI (`midi`). Unplugging `desk`
+    // drops offline immediately.
+    'light.apc40': {
+        id: 'light.apc40',
+        label: 'APC40 MIDI',
+        category: 'device',
+        runtime: 'any',
+        singleton: false,
+        keywords: ['midi', 'apc40', 'akai', 'pads', 'faders', 'knobs', 'controller', 'light', 'lighting', 'desk'],
+        inputs: [
+            { id: 'desk', type: 'any', label: 'Desk' },
+            { id: 'midi', type: 'any', label: 'MIDI In' },
+        ],
+        outputs: [
+            { id: 'pad',  type: 'number', label: 'Pad'  },
+            { id: 'page', type: 'number', label: 'Page' },
+            { id: 'look', type: 'string', label: 'Look' },
+            { id: 'maps', type: 'number', label: 'Maps' },
+        ],
+        defaultValues: {
+            page: 0,
+        },
+        configInputs: [
+            {
+                id: 'page',
+                type: 'number',
+                label: 'Page',
+                options: [
+                    { value: 0, label: 'Auto (active pad)' },
+                    { value: 1, label: 'Page 1 (pads 1–40)' },
+                    { value: 2, label: 'Page 2 (pads 41–56)' },
+                ],
+            },
+        ],
+        render: 'hidden',
+    },
+
+    // Live read-only Cue Stack & On-Air Layer mirror: wired from Light Desk
+    // (`desk`) and Beat (`beat`). Unplugging `desk` drops offline immediately.
+    'light.cues': {
+        id: 'light.cues',
+        label: 'Cue Stack',
+        category: 'signal',
+        runtime: 'any',
+        singleton: false,
+        keywords: ['cue', 'cues', 'stack', 'layer', 'onair', 'look', 'show', 'light', 'lighting', 'desk'],
+        inputs: [
+            { id: 'desk', type: 'any', label: 'Desk' },
+            { id: 'beat', type: 'any', label: 'Beat' },
+        ],
+        outputs: [
+            { id: 'index',    type: 'number', label: 'Cue #'    },
+            { id: 'count',    type: 'number', label: 'Total'    },
+            { id: 'name',     type: 'string', label: 'Cue'      },
+            { id: 'look',     type: 'string', label: 'Look'     },
+            { id: 'layer',    type: 'string', label: 'Layer'    },
+            { id: 'progress', type: 'number', label: 'Progress' },
+        ],
+        defaultValues: {},
+        render: 'hidden',
     },
 
     'stream.monitor': {
@@ -3506,7 +3661,43 @@ export const NODE_TYPES = {
             { id: 'mode',     type: 'string', label: 'Mode' },
             { id: 'universe', type: 'number', label: 'Universe' },
             { id: 'address',  type: 'number', label: 'Address' },
+            // How the lamp HANGS, set by hand (his N10269/N10301: "fix the 3d"
+            // himself): its rest aim, as the Studio's spot aim — pan round the
+            // vertical, tilt from straight down (0) to straight up (180) — over
+            // the node's own rotation, the same one the room turns it by.
+            { id: 'aimPan',   path: ['rotation'], type: 'spotAim', axis: 'pan',  label: 'Hangs: pan',  min: -180, max: 180, step: 1, unit: '°' },
+            { id: 'aimTilt',  path: ['rotation'], type: 'spotAim', axis: 'tilt', label: 'Hangs: tilt', min: 0,    max: 180, step: 1, unit: '°' },
+            // A lamp the fixture library has no file for (a venue's own bar)
+            // still draws at its real size: Body (W × H × D, metres) and its
+            // Cells, light sources spread along the long side, each a beam that
+            // reaches Throw metres. Empty = the type's own body, one spot.
+            { id: 'bodySize', type: 'vec3',   label: 'Body (m)' },
+            { id: 'cells',    type: 'number', label: 'Cells' },
+            { id: 'beamDeg',  type: 'number', label: 'Beam (°)' },
+            { id: 'throw',    type: 'number', label: 'Throw (m)' },
         ],
+        render: 'spatial-3d',
+    },
+
+    // A ROOM: a real venue's shell (walls, beam, curtain, pipes) drawn from
+    // data, and the place its lamps stand in — Space > Show > Room > lamps,
+    // the recursive brick of the di-core blueprint. Every part is a named box
+    // in `room.parts` (room frame metres, x right, y to the stage, z up, floor
+    // z = -1), so a fact fixed in the venue's data is fixed in the room.
+    'world.room': {
+        id: 'world.room',
+        label: 'Room',
+        category: 'world',
+        runtime: 'any',
+        singleton: false,
+        keywords: ['room', 'venue', 'stage', 'hall', 'walls', 'place', 'rig', 'world'],
+        inputs: [
+            { id: 'position', type: 'vec3', label: 'Position', default: [0, 0, 0] },
+            { id: 'rotation', type: 'vec3', label: 'Rotation', default: [0, 0, 0] },
+            { id: 'scale',    type: 'vec3', label: 'Scale',    default: [1, 1, 1] },
+        ],
+        outputs: [],
+        defaultValues: { room: { parts: [] } },
         render: 'spatial-3d',
     },
 
@@ -3745,6 +3936,7 @@ export const CONTAINER_TYPE_IDS = new Set([
     'universe.space',
     'universe.desk.3d',
     'geom.geo',
+    'world.room',
     'universe.node0',
     'studio',
     'node.null',

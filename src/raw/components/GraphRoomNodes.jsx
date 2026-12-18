@@ -6,6 +6,8 @@ import { useLampTypeVersion } from '../../project/nodes/light.lamp/useLampTypeVe
 import SceneEntityErrorBoundary from '../../components/SceneEntityErrorBoundary.jsx'
 import {
     NodeVisual,
+    RoomShell,
+    DevSceneProbe,
     buildSpatialChildMap,
     isSpatialNode,
     pickAuthoredCameraNode,
@@ -60,20 +62,27 @@ export default function GraphRoomNodes({
     const standing = useMemo(
         () => (document.nodes || []).filter((node) => isSpatialNode(node)
             && (node.parentId || null) === (scopeId || null)
-            && node.id !== authoredCameraId),
+            && node.id !== authoredCameraId
+            // hidden by hand (Studio's eye, his N10366): not drawn
+            && node.values?.visible !== false),
         [document.nodes, scopeId, authoredCameraId]
     )
-    if (!standing.length) return null
+    // Standing inside a Room, its shell stays round you (as in Nodes' room).
+    const scopeRoom = scopeId ? (document.nodes || []).find((node) => node.id === scopeId && node.typeId === 'world.room') || null : null
+    if (!standing.length && !scopeRoom) return null
 
     return (
         <Suspense fallback={null}>
+            {import.meta.env.DEV ? <DevSceneProbe /> : null}
+            {scopeRoom ? <RoomShell room={scopeRoom.values?.room} pickable={false} /> : null}
             {standing.map((node) => (
                 <SceneEntityErrorBoundary key={node.id} resetKey={node.id}>
                     <NodeVisual
                         node={{ ...node, values: resolveSpatialValues(node, graphContext, document.nodes) }}
                         selected={node.id === selectedNodeId}
-                        onSelect={onSelectNode}
-                        onSelectNode={onSelectNode}
+                        // locked by hand (Studio's padlock, his N10366): seen, never picked
+                        onSelect={node.values?.locked === true ? null : onSelectNode}
+                        onSelectNode={node.values?.locked === true ? null : onSelectNode}
                         selectedNodeId={selectedNodeId}
                         childMap={childMap}
                         assetMap={assetMap}

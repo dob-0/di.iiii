@@ -337,6 +337,9 @@ export default function RawGraphSurface({
     // of them and the feature would fail in total silence, with every unit test
     // still green. Optional and defaulted: Studio wraps this read-only.
     portScopeNodes = null,
+    // EVERY edge in the document, matching portScopeNodes, so CardPreview can
+    // evaluate wires that cross a container boundary (port.in -> inner nodes).
+    portScopeEdges = null,
     selectedNodeId = null,
     emptyHint = 'Cursor is material. Double-click to place nodes.',
     onExplainScope = null,
@@ -2349,12 +2352,12 @@ export default function RawGraphSurface({
                         const pictureKind = isPictureType(node.typeId) || hasCardPreview(node.typeId)
                         const pictureTop = Math.max(inputs.length, outputs.length, 1) * PORT_ROW_HEIGHT + 4
                         const bodyEmpty = !isEditing && !rowsShown && !portlessSummary
-                        // the name fills the band above the picture; when it cannot fit there whole,
-                        // the name comes first: it fills the card and the picture steps aside
-                        const bandTitle = bodyEmpty && pictureKind && tier !== 'block'
+                        // the name fills the band above the picture when zoomed out; at full
+                        // zoom the header title and port labels stay legible above the live picture
+                        const bandTitle = bodyEmpty && pictureKind && tier !== 'block' && tier !== 'full'
                             ? fillTitleLayout(zoom, HEADER_HEIGHT + pictureTop - 4, getNodeCardTitle(node), cardWidth(node))
                             : null
-                        const hasPicture = pictureKind && tier !== 'block' && (!bodyEmpty || Boolean(bandTitle) || !fillTitleLayout(zoom, h, getNodeCardTitle(node), cardWidth(node)))
+                        const hasPicture = pictureKind && tier !== 'block' && (tier === 'full' || !bodyEmpty || Boolean(bandTitle) || !fillTitleLayout(zoom, h, getNodeCardTitle(node), cardWidth(node)))
                         const fillTitle = bodyEmpty
                             ? (hasPicture ? bandTitle : fillTitleLayout(zoom, h, getNodeCardTitle(node), cardWidth(node)))
                             : null
@@ -2472,7 +2475,7 @@ export default function RawGraphSurface({
                                                 ? { fontSize: `${farTitle.fontSize}px`, lineHeight: FAR_TITLE_LINE, ...(swatch ? { visibility: 'hidden' } : {}) }
                                                 : { fontSize: `${farTitle.fontSize}px`, ...(swatch ? { visibility: 'hidden' } : {}) }}
                                     >{getNodeCardTitle(node)}</span>
-                                    {onOpenInStudio && node.typeId === 'geom.geo' && tier !== 'block' ? (
+                                    {onOpenInStudio && (node.typeId === 'geom.geo' || node.typeId === 'world.room') && tier !== 'block' ? (
                                         // The header's own small glyph button (the ● toggle's
                                         // class), so the card keeps its exact geometry.
                                         <button
@@ -2595,7 +2598,7 @@ export default function RawGraphSurface({
                                         <CardPreview
                                             node={node}
                                             nodes={portScopeNodes || nodes}
-                                            edges={edges}
+                                            edges={portScopeEdges || edges}
                                             top={Math.max(inputs.length, outputs.length, 1) * PORT_ROW_HEIGHT + 4}
                                         />
                                     ) : null}

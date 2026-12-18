@@ -1,5 +1,6 @@
 import { createContext, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
+import * as THREE from 'three'
 import Canvas from '../../components/GuardedCanvas.jsx'
 import { ContactShadows, Grid, Html, OrbitControls, useTexture } from '@react-three/drei'
 import BoxObject from '../../objectComponents/BoxObject.jsx'
@@ -346,6 +347,125 @@ function GeoFootprint() {
     )
 }
 
+// A beam in the air for one cell: a cone, apex at the cell, opening down its
+// local -Y, unit length (scaled by the throw), brightest at the lamp and
+// fading out — added light, so beams that cross get brighter, as in haze.
+const CELL_BEAM_VERTEX = 'varying float v; void main(){ v = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }'
+const CELL_BEAM_FRAGMENT = 'uniform vec3 c; uniform float o; varying float v; void main(){ gl_FragColor = vec4(c * o * pow(v, 1.6), 1.0); }'
+
+// A lamp the fixture library has no file for, drawn at the size the venue's
+// data gives (values.bodySize, metres W x H x D) with its cells spread along
+// its long side: a moving bar's 7 heads, a pixel bar's 12. Pan and Tilt turn
+// it as they turn a typed lamp; Dimmer and Colour light its beams. No scene
+// light is added: 33 real spot lights cost every material in the room a pass
+// each, and the beams are what the room is read by.
+function CellLampBody({ values, look, cells }) {
+    const [w, h, d] = values.bodySize.map((v) => Math.max(0.02, Number(v) || 0.02))
+    const alongX = w >= d
+    const length = (alongX ? w : d) * 0.92
+    const throwM = Math.max(0.2, Number(values.throw) || 4)
+    const half = Math.max(0.5, Number(values.beamDeg) || 6) / 2 * Math.PI / 180
+    const dimmer = Math.max(0, Math.min(1, Number(values.dimmer ?? 1)))
+    const beamGeometry = useMemo(() => {
+        const g = new THREE.ConeGeometry(Math.tan(half), 1, 14, 1, true)
+        g.translate(0, -0.5, 0)
+        return g
+    }, [half])
+    const beamMaterial = useMemo(() => new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        uniforms: { c: { value: new THREE.Color(look.color) }, o: { value: 0.5 } },
+        vertexShader: CELL_BEAM_VERTEX,
+        fragmentShader: CELL_BEAM_FRAGMENT
+    // One material for the lamp's life; its colour and level change in place (the effect below).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }), [])
+    useEffect(() => {
+        beamMaterial.uniforms.c.value.set(look.color)
+        beamMaterial.uniforms.o.value = 0.5 * dimmer
+    }, [beamMaterial, look.color, dimmer])
+    useEffect(() => () => { beamGeometry.dispose() }, [beamGeometry])
+    useEffect(() => () => { beamMaterial.dispose() }, [beamMaterial])
+    const offsets = Array.from({ length: cells }, (_, i) => (cells === 1 ? 0 : (i / (cells - 1) - 0.5) * length))
+    return (
+        <group name="lamp-cells" rotation={[0, look.pan, 0]}>
+            <group rotation={[look.tilt, 0, 0]}>
+                <mesh position={[0, h / 2, 0]}>
+                    <boxGeometry args={[w, h, d]} />
+                    <meshStandardMaterial color="#2b3340" roughness={0.6} metalness={0.3} />
+                </mesh>
+                {offsets.map((at, i) => (
+                    <group key={i} position={alongX ? [at, -0.005, 0] : [0, -0.005, at]}>
+                        <mesh rotation={[Math.PI / 2, 0, 0]}>
+                            <circleGeometry args={[Math.min(alongX ? d : w, length / cells) * 0.4, 16]} />
+                            <meshBasicMaterial color={look.color} side={2} />
+                        </mesh>
+                        <mesh geometry={beamGeometry} material={beamMaterial} scale={[throwM, throwM, throwM]} />
+                    </group>
+                ))}
+            </group>
+        </group>
+    )
+}
+
+// A room's shell: every part a named box from the venue's data (room frame:
+// x right, y to the stage, z up, floor z = -1; drawn as x, z + 1, -y), so the
+// room is only what its facts say. A see-through part (opacity < 1) does not
+// hide what stands behind it; a part with an edge colour draws its outline.
+const roomBox = (box) => {
+    const [x0, x1, y0, y1, z0, z1] = box.map((v) => Number(v) || 0)
+    return {
+        size: [Math.max(0.01, x1 - x0), Math.max(0.01, z1 - z0), Math.max(0.01, y1 - y0)],
+        at: [(x0 + x1) / 2, (z0 + z1) / 2 + 1, -(y0 + y1) / 2]
+    }
+}
+// A shell drawn round you (`pickable` false) never takes a click: the lamps
+// behind a wall, a pipe or the beam must stay pickable through it (his N10343).
+function RoomPart({ part, pickable = true }) {
+    const { size: [sx, sy, sz], at } = roomBox(part.box)
+    const opacity = Number.isFinite(Number(part.opacity)) ? Number(part.opacity) : 1
+    const geometry = useMemo(() => new THREE.BoxGeometry(sx, sy, sz), [sx, sy, sz])
+    const edges = useMemo(() => (part.edge ? new THREE.EdgesGeometry(geometry) : null), [geometry, part.edge])
+    useEffect(() => () => { geometry.dispose(); edges?.dispose() }, [geometry, edges])
+    return (
+        <group position={at} name={part.name || 'part'}>
+            <mesh geometry={geometry} raycast={pickable ? undefined : NO_RAYCAST}>
+                <meshBasicMaterial color={part.color || '#10141a'} transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} />
+            </mesh>
+            {edges ? (
+                <lineSegments geometry={edges} raycast={NO_RAYCAST}>
+                    <lineBasicMaterial color={part.edge} />
+                </lineSegments>
+            ) : null}
+        </group>
+    )
+}
+// Dev only: hands a test the room's camera and scene, so a check can count
+// what the 3D view really shows (lamps in view), not what the page lays out.
+export function DevSceneProbe() {
+    const { camera, scene, gl } = useThree()
+    useEffect(() => {
+        if (!import.meta.env.DEV || typeof window === 'undefined') return undefined
+        // Every canvas that draws a room registers: a page can hold more than one (a preview and the full view).
+        const views = (window.__diRoomViews = window.__diRoomViews || [])
+        const view = { camera, scene, canvas: gl.domElement }
+        views.push(view)
+        return () => { const at = views.indexOf(view); if (at >= 0) views.splice(at, 1) }
+    }, [camera, scene, gl])
+    return null
+}
+
+export function RoomShell({ room, pickable = true }) {
+    const parts = Array.isArray(room?.parts) ? room.parts.filter((p) => Array.isArray(p?.box) && p.box.length === 6) : []
+    return (
+        <group name="room-shell">
+            {parts.map((part, i) => <RoomPart key={`${part.name || 'part'}-${i}`} part={part} pickable={pickable} />)}
+        </group>
+    )
+}
+
 // A stage lamp's body. Its type's file loads on demand (lampType.js), so the body re-renders when it arrives;
 // until then it draws as an untyped lamp, as before a type is named.
 function LampBody({ values }) {
@@ -359,6 +479,10 @@ function LampBody({ values }) {
     }, [values.type])
     const type = lampTypeOf(values.type)
     const look = lampPicture(type, lampModeOf(type, values.mode), values)
+    const cells = Math.round(Number(values.cells) || 0)
+    if (cells >= 1 && Array.isArray(values.bodySize) && values.bodySize.length === 3) {
+        return <CellLampBody values={values} look={look} cells={cells} />
+    }
     const [w, d, h] = look.size
     return (
         <group rotation={[0, look.pan, 0]}>
@@ -628,6 +752,9 @@ export function renderNodeBody(node, values, assetMap = null) {
                     </mesh>
                 </group>
             )
+        case 'world.room':
+            // A venue: its shell from data; its lamps stand inside it (childMap).
+            return <RoomShell room={values.room} />
         case 'light.lamp': {
             // A stage lamp: its body (the type's published size), turned by
             // Pan about Y and Tilt about X, and Studio's own spot with a beam
@@ -896,9 +1023,13 @@ function SceneContent({
     const renderableNodes = useMemo(
         () => (document.nodes || []).filter((node) => isSpatialNode(node) && inScope(node)
             && !sceneObjectSources.has(node.id)
-            && !(ambience && String(node.typeId || '').startsWith('world.'))),
+            && !(ambience && node.typeId !== 'world.room' && String(node.typeId || '').startsWith('world.'))),
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [document.nodes, scopeId, ambience, sceneObjectSources]
+    )
+    const scopeRoom = useMemo(
+        () => (scopeId ? (document.nodes || []).find((node) => node.id === scopeId && node.typeId === 'world.room') || null : null),
+        [document.nodes, scopeId]
     )
     // Everything standing inside a container — see buildSpatialChildMap above.
     const childMap = useMemo(() => buildSpatialChildMap(document.nodes, graphContext), [document.nodes, graphContext])
@@ -1203,6 +1334,17 @@ function SceneContent({
                 <planeGeometry args={[400, 400]} />
                 <meshBasicMaterial transparent opacity={0} />
             </mesh>
+            {/* While a node is held, every ray must land somewhere: looking UP
+                at a lamp on a pipe, the pointer never crosses the floor, so the
+                floor alone never heard the move (his N10343: a lamp would not
+                move). The move itself is still worked out from the ray at the
+                object's own height (handleDragMove); this only hears it. */}
+            {interactive && draggingNodeId ? (
+                <mesh onPointerMove={handleDragMove} onPointerUp={handleDragEnd}>
+                    <sphereGeometry args={[300, 16, 12]} />
+                    <meshBasicMaterial transparent opacity={0} side={2} depthWrite={false} />
+                </mesh>
+            ) : null}
             <Suspense fallback={null}>
                 {/* Objects (document.entities) are ROOT-scope citizens: they
                     have no parent concept, so they stand in the top room and
@@ -1240,6 +1382,14 @@ function SceneContent({
                 {/* Boundaried like entities are: a node can now load an
                     arbitrary file off someone's disk, and a corrupt mesh must
                     cost that one node, not the whole scene. */}
+                {/* Inside a Room you stand IN it: its shell stays round you
+                    while its lamps are the things you pick up and aim. */}
+                {import.meta.env.DEV ? <DevSceneProbe /> : null}
+                {scopeRoom ? (
+                    <SceneEntityErrorBoundary key="scope-room" resetKey={scopeRoom.id}>
+                        <RoomShell room={scopeRoom.values?.room} pickable={false} />
+                    </SceneEntityErrorBoundary>
+                ) : null}
                 {renderableNodes.filter((node) => node.id !== authoredCameraNode?.id).map((node) => (
                     <SceneEntityErrorBoundary key={node.id} resetKey={node.id}>
                         <NodeVisual

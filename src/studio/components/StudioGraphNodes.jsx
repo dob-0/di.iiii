@@ -165,7 +165,8 @@ export default function StudioGraphNodes({
                 <SelectedNodeChrome
                     object={selectedObject}
                     label={selectedNode.label}
-                    gizmoActive={editMode === 'edit' && gizmoVisible}
+                    // a locked node picked from Objects shows its outline, never a gizmo: the lock stops moves (N10382 review)
+                    gizmoActive={editMode === 'edit' && gizmoVisible && selectedNode.values?.locked !== true}
                     gizmoMode={gizmoMode}
                     gizmoAxis={gizmoAxis}
                     orbitRef={orbitRef}
