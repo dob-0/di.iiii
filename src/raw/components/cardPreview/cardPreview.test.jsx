@@ -37,7 +37,7 @@ describe('which cards carry a preview', () => {
             'geom.circle', 'geom.cone', 'geom.constructor', 'geom.cube', 'geom.cylinder',
             'geom.array', 'geom.geo', 'geom.line', 'geom.plane', 'geom.sphere', 'geom.torus',
             'geom.transform', 'light.apc40', 'light.cues', 'light.decode', 'light.desk', 'light.lamp', 'light.point',
-            'shape.merge', 'view.image', 'world.environment', 'world.light', 'world.room'
+            'shape.merge', 'signal.beat', 'view.image', 'view.slider', 'world.environment', 'world.light', 'world.room'
         ].sort())
     })
 
@@ -52,6 +52,10 @@ describe('which cards carry a preview', () => {
         expect(cardPreviewKind('light.decode')).toBe('rig')
         expect(cardPreviewKind('light.lamp')).toBe('rig')
         expect(cardPreviewKind('view.image')).toBe('image')
+        // owner N10532: the room, the beat and the fader show themselves too
+        expect(cardPreviewKind('world.room')).toBe('rig')
+        expect(cardPreviewKind('signal.beat')).toBe('rig')
+        expect(cardPreviewKind('view.slider')).toBe('rig')
         expect(cardPreviewKind('value.color')).toBe(null)
         expect(cardPreviewKind('math.op')).toBe(null)
         expect(cardPreviewKind('media.audio')).toBe(null)
