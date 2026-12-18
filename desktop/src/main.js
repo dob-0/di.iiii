@@ -4,7 +4,7 @@ const path = require('node:path')
 const fs = require('node:fs')
 const electron = require('electron')
 const { app, BrowserWindow, Menu, session, shell, desktopCapturer, dialog, protocol, powerMonitor } = electron
-const { resolveTarget, resolveCdpPort, refuseCdp, resolvePlain, resolveShow, resolveFresh, isAllowedUrl } = require('./policy')
+const { resolveTarget, resolveCdpPort, refuseCdp, resolvePlain, resolveShow, resolveFresh, isAllowedUrl, readBuild, takeoverOf } = require('./policy')
 const { createPermissionHandlers, createDisplayMediaHandler, shareRoute, attachNavigationGuards, createExternalGate, mediaRefusedFor } = require('./handlers')
 const { buildMenuTemplate, mediaDialogDetail } = require('./menu')
 const { createMediaStore } = require('./mediaStore')
@@ -56,8 +56,8 @@ if (cdpRefusal) {
 } else if (showMode.error) {
     fail(showMode.error)
 } else {
-    // One profile per channel: prod, dev, local and each custom address keep
-    // their own sign-ins and storage.
+    // One profile per channel: prod, dev, local and the one test app (every
+    // other address) keep their own sign-ins and storage.
     const dataBase = process.env.DI_DESKTOP_DATA_DIR || app.getPath('appData')
     app.setPath('userData', path.join(dataBase, `di-desktop-${target.channel}`))
 
@@ -77,7 +77,15 @@ if (cdpRefusal) {
     // (review r3, 2026-12-06): --show opens the show window there, whether a
     // normal window is open or not; a normal start while only a show window
     // runs opens a normal di window beside it; else the open window comes forward.
-    const lock = app.requestSingleInstanceLock({ show: Boolean(showMode.show), screen: String(showMode.screen || ''), url: target.url, fresh, named: urlNamed })
+    // The wish also carries this start's build, its program (the .AppImage,
+    // not its mount, which goes when this start ends) and its arguments, so a
+    // newer main app or a new test app can take the running one's place
+    // (takeoverOf in policy.js; owner 2026-12-18).
+    const build = readBuild({ env: process.env, file: path.join(__dirname, 'build.json') })
+    const startArgs = process.argv.slice(1)
+    const CARRIED = (k) => k.startsWith('DI_DESKTOP_') || k === 'DISPLAY' || k === 'WAYLAND_DISPLAY'
+    const startEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => CARRIED(k)))
+    const lock = app.requestSingleInstanceLock({ show: Boolean(showMode.show), screen: String(showMode.screen || ''), url: target.url, fresh, named: urlNamed || Boolean(target.copy), build, exe: process.env.APPIMAGE || process.execPath, args: startArgs, env: startEnv, cwd: process.cwd() })
     if (!lock) {
         app.quit()
     } else {
@@ -89,10 +97,60 @@ if (cdpRefusal) {
         const firstDi = () => diWindows.find((w) => !w.isShow()) || diWindows[0] || null
         // set once the di windows are up: the wish of a second start (see the lock)
         let openFromAnother = null
+        // a takeover under way: later starts wait for the new app (app.relaunch
+        // twice would start two); a newer main build armed for this one's quit
+        let takingOver = false
+        let armed = null
+        let relaunched = false
+        let shuttingDown = false
+        // Start the new start's own program, arguments, folder and di settings,
+        // never this process's (app.relaunch keeps this process's environment).
+        const relaunchAs = (wish) => {
+            if (relaunched) return
+            relaunched = true
+            // its program is gone (a cleaned folder): nothing to start, this app just ends
+            if (!fs.existsSync(wish.exe)) { process.stderr.write(`di.iiii: the new app was not started: ${wish.exe} is gone.\n`); return }
+            for (const k of Object.keys(process.env)) if (CARRIED(k)) delete process.env[k]
+            for (const [k, v] of Object.entries(wish.env && typeof wish.env === 'object' ? wish.env : {})) if (CARRIED(k) && typeof v === 'string') process.env[k] = v
+            if (typeof wish.cwd === 'string' && wish.cwd) { try { process.chdir(wish.cwd) } catch { /* its folder is gone: start from this one */ } }
+            // An AppImage (Linux): app.relaunch starts its helper from THIS app's
+            // mount, which goes away as this app ends, so a relaunch asked at the
+            // quit never came up (agent-screen run 2026-12-18: 0 of 2 starts).
+            // A small /bin/sh waiter, outside the mount and in its own session,
+            // waits for this process to end, then starts the new .AppImage.
+            if (process.platform === 'linux' && process.env.APPIMAGE) {
+                const env = { ...process.env }
+                for (const k of ['APPIMAGE', 'APPDIR', 'ARGV0', 'OWD']) delete env[k]
+                const waiter = require('node:child_process').spawn('/bin/sh', ['-c', 'n=0; while [ -e "/proc/$1" ] && ! grep -q "^State:[[:space:]]*Z" "/proc/$1/status" 2>/dev/null; do n=$((n+1)); [ $n -gt 300 ] && exit 1; sleep 0.2; done; shift; exec "$@"', 'di-relaunch', String(process.pid), wish.exe, ...wish.args], { detached: true, stdio: ['ignore', 'inherit', 'inherit'], env, cwd: process.cwd() })
+                waiter.unref()
+            } else {
+                app.relaunch({ execPath: wish.exe, args: wish.args })
+            }
+            process.stderr.write('di.iiii: the new app starts as this one ends.\n')
+        }
+        // armed: at the quit that passes the guard (before-quit below), and again
+        // at will-quit for a quit that skips before-quit; relaunchAs runs once
+        const startArmed = () => { if (armed && !shuttingDown) relaunchAs({ exe: armed.exe, args: startArgs, env: { ...Object.fromEntries(Object.entries(startEnv).filter(([k]) => k !== 'DI_DESKTOP_BUILD')), ...(armed.env && armed.env.DI_DESKTOP_BUILD ? { DI_DESKTOP_BUILD: armed.env.DI_DESKTOP_BUILD } : {}) }, cwd: process.cwd() }) }
+        app.on('will-quit', startArmed)
         app.on('second-instance', (event, otherArgv, workingDirectory, wish) => {
             // --plain has no show mode: said on stderr, the plain window comes forward
             if (plain && wish && wish.show === true) process.stderr.write('di.iiii: a --show start was not opened: this di.iiii runs with --plain (one page, no show mode). Quit it, then start --show again.\n')
-            if (openFromAnother && openFromAnother(wish && typeof wish === 'object' ? wish : {})) return
+            const asked = wish && typeof wish === 'object' ? wish : {}
+            // A new test app takes this one's place; a newer main app is armed
+            // for when this one quits (takeoverOf in policy.js).
+            if (takingOver) return
+            const held = Boolean(lockedWindow()) || diWindows.some((w) => !w.win.isDestroyed() && w.isShow())
+            const over = takeoverOf({ channel: target.channel, mine: build, wish: asked, mineOrigin: target.origin, held })
+            if (over.take) {
+                takingOver = true
+                process.stderr.write(`di.iiii: ${over.why}: this one quits and the new one starts in its place.\n`)
+                relaunchAs(asked)
+                endNow()
+                return
+            }
+            if (over.arm && (!armed || Date.parse(asked.build.time) > Date.parse(armed.build.time))) armed = asked
+            if (over.arm || over.why.includes('was not')) process.stderr.write(`di.iiii: ${over.why}.\n`)
+            if (openFromAnother && openFromAnother(asked)) return
             if (firstDi()) return firstDi().focus()
             if (!mainWindow) return
             if (mainWindow.isMinimized()) mainWindow.restore()
@@ -176,6 +234,7 @@ if (cdpRefusal) {
                 return
             }
             if (keeper) keeper.final()
+            startArmed()
         })
         const endNow = () => {
             guard.letGo()
@@ -396,11 +455,11 @@ if (cdpRefusal) {
                     makeWindow({ tabs: w.tabs, active: w.active, bounds: placed.bounds, fullScreen: w.fullScreen, folded: w.folded, maximized: w.maximized })
                 }
                 // an address given on the command line (with a path) opens too, if it is not there yet
-                if (named && new URL(home).pathname !== '/' && !saved.windows.some((w) => w.tabs.some((t) => t.url === home))) firstDi().openTab(home)
+                if (named && (new URL(home).pathname !== '/' || new URL(home).origin !== target.origin) && !saved.windows.some((w) => w.tabs.some((t) => t.url === home))) firstDi().openTab(home)
             }
 
             if (showMode.show) openShow(showMode.screen, target.url)
-            else openNormal({ clean: fresh, url: target.url, named: urlNamed })
+            else openNormal({ clean: fresh, url: target.url, named: urlNamed || Boolean(target.copy) })
 
             // Another start of the same profile (see the lock above).
             openFromAnother = (wish) => {
@@ -409,8 +468,16 @@ if (cdpRefusal) {
                     return true
                 }
                 const normal = diWindows.find((w) => !w.win.isDestroyed() && !w.isShow())
+                const busy = Boolean(lockedWindow()) || diWindows.some((w) => !w.win.isDestroyed() && w.isShow())
                 if (normal) {
-                    normal.focus()
+                    // an address named by the start (a dev copy, a page): its tab, once
+                    const url = safeUrl(wish.url)
+                    if (wish.named === true && (new URL(url).pathname !== '/' || new URL(url).origin !== target.origin)) {
+                        const there = diWindows.find((w) => !w.win.isDestroyed() && !w.isShow() && w.snapshot().tabs.some((t) => t.url === url))
+                        if (!there) normal.openTab(url, { activate: !busy })
+                    }
+                    // a locked live desk or a show: the tab waits behind, nothing is raised
+                    if (!busy) normal.focus()
                     return true
                 }
                 openNormal({ clean: wish.fresh === true, url: wish.url, named: wish.named === true })
@@ -427,7 +494,7 @@ if (cdpRefusal) {
 
         app.whenReady().then(() => {
             // Linux and macOS: the system is shutting down or logging out.
-            powerMonitor.on('shutdown', endNow)
+            powerMonitor.on('shutdown', () => { shuttingDown = true; endNow() })
             protocol.handle(OFFLINE_SCHEME, (request) => {
                 const { status, type, body } = serveOffline(request.url, (name) => fs.readFileSync(path.join(__dirname, name)))
                 return new Response(body, { status, headers: { 'content-type': type } })
