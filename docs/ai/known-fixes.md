@@ -2210,3 +2210,10 @@ Guard: `serverXR/src/lighting/ui/studioPortUi.test.js` "Setup opens with the lib
 **Cause:** `serverXR/src/chatTerm.js` closed a `%begin` block at the first line matching `%end|%error`, and `capture-pane` output inside the block is the chat's raw text.
 **Fix:** a block closes only at the `%end`/`%error` carrying its own `%begin`'s command number (man tmux, CONTROL MODE).
 Guard: `serverXR/src/chatTerm.test.js` "a chat line that looks like a reply end does not shift the replies" (red on the old parser).
+
+### 2026-12-18 — Every new di app opened beside the old one and nothing updated
+
+**Symptom:** on the laptop two di desktop apps ran at once (started 19:35 and 20:40 from two builds), and 11 `di-desktop-custom-<hash>` profiles had piled up; a newer build started while one ran never showed.
+**Cause:** `desktop/src/policy.js` gave each address its own profile, so each dev copy was one more app; and the single-instance lock handed a second start of the same profile to the OLD running app.
+**Fix:** one show app and one test app. A dev copy opens as a tab in the local di (behind a locked desk, nothing raised); `--test` is the one test app, replaced by a new build or address; a newer MERGED build (CI stamp `src/build.json`, ref dev/main) is armed and starts when the show app quits. On an AppImage the restart is a `/bin/sh` waiter, because `app.relaunch`'s helper runs from the old app's mount, which goes as it ends (0 of 2 restarts came up).
+Guard: `desktop/test/policy.check.js` "one show app …", "takeover: the main app is never restarted …", "takeover: each new test start replaces the test app …".
