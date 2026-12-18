@@ -1072,6 +1072,8 @@ export default function StudioEditor({ projectId, spaceId = DEFAULT_PROJECT_SPAC
         if (insideGeo) {
             if (!geoSelectedNode || component !== 'values') return
             const patch = nodeValuesPatch(geoSelectedNode, nextValue)
+            // a locked thing keeps its place, turn and size; colour and the rest stay editable (as an object's)
+            if (geoSelectedNode.values?.locked === true) for (const key of ['position', 'rotation', 'scale']) delete patch[key]
             if (Object.keys(patch).length) {
                 applyLocalOps({ type: 'updateNode', payload: { nodeId: geoSelectedNode.id, patch: { values: patch } } })
             }
@@ -1124,7 +1126,8 @@ export default function StudioEditor({ projectId, spaceId = DEFAULT_PROJECT_SPAC
     useEffect(() => { geoChildrenRef.current = geoChildren }, [geoChildren])
     const handleNodeTransformCommit = useCallback((nodeId, transform) => {
         const node = geoChildrenRef.current.find((candidate) => candidate.id === nodeId)
-        if (!node) return
+        // locked: never moved, turned or sized, whatever path asked (N10382 review)
+        if (!node || node.values?.locked === true) return
         const patch = nodeTransformPatch(node, transform)
         if (!Object.keys(patch).length) return
         applyLocalOps({ type: 'updateNode', payload: { nodeId, patch: { values: patch } } })
