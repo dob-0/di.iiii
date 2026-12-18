@@ -111,8 +111,12 @@ if (cdpRefusal) {
             for (const [k, v] of Object.entries(wish.env && typeof wish.env === 'object' ? wish.env : {})) if (k.startsWith('DI_DESKTOP_') && typeof v === 'string') process.env[k] = v
             if (typeof wish.cwd === 'string' && wish.cwd) { try { process.chdir(wish.cwd) } catch { /* its folder is gone: start from this one */ } }
             app.relaunch({ execPath: wish.exe, args: wish.args })
+            process.stderr.write('di.iiii: the new app starts as this one ends.\n')
         }
-        app.on('will-quit', () => { if (armed && !shuttingDown) relaunchAs(armed) })
+        // armed: at the quit that passes the guard (before-quit below), and again
+        // at will-quit for a quit that skips before-quit; relaunchAs runs once
+        const startArmed = () => { if (armed && !shuttingDown) relaunchAs(armed) }
+        app.on('will-quit', startArmed)
         app.on('second-instance', (event, otherArgv, workingDirectory, wish) => {
             // --plain has no show mode: said on stderr, the plain window comes forward
             if (plain && wish && wish.show === true) process.stderr.write('di.iiii: a --show start was not opened: this di.iiii runs with --plain (one page, no show mode). Quit it, then start --show again.\n')
@@ -215,6 +219,7 @@ if (cdpRefusal) {
                 return
             }
             if (keeper) keeper.final()
+            startArmed()
         })
         const endNow = () => {
             guard.letGo()
