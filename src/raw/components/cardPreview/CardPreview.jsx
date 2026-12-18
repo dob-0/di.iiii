@@ -20,7 +20,7 @@ const loadPicture = (url, onReady) => {
         entry = { img, ready: false, waiting: new Set() }
         pictureCache.set(url, entry)
         img.onload = () => { entry.ready = true; entry.waiting.forEach((fn) => fn()); entry.waiting.clear() }
-        img.onerror = () => { entry.waiting.clear() }
+        img.onerror = () => { entry.waiting.clear(); pictureCache.delete(url) }
         img.src = url
     }
     if (entry.ready) return entry.img
@@ -34,6 +34,9 @@ const DESK_OVERVIEW_TYPES = new Set(['light.desk', 'light.apc40', 'light.cues'])
 // beams/APC40 matrix/cue stack/stage plan for lighting rig nodes.
 export default function CardPreview({ node, nodes, edges, top, zoom = 1, liveOutputs = null, assetMap = null }) {
     const [pictureTick, setPictureTick] = useState(0)
+    // A Beat card steps through its four beats at its own tempo (the face
+    // must not stand still on one beat and look live; reviewer, N10532).
+    const [beatNow, setBeatNow] = useState(0)
     const canvasRef = useRef(null)
     const handleRef = useRef(null)
     const lastRigDrawKeyRef = useRef('')
@@ -74,6 +77,13 @@ export default function CardPreview({ node, nodes, edges, top, zoom = 1, liveOut
         [node, nodes, edges, liveKey, liveOutputs]
     )
     const isRig = resolved?.payload?.kind === 'rig'
+    const beatBpm = resolved?.payload?.mode === 'beat' ? Number(resolved.payload.bpm) || 0 : 0
+    useEffect(() => {
+        if (!beatBpm || !canPreview()) return undefined
+        const ms = Math.max(120, Math.round(60000 / beatBpm))
+        const timer = setInterval(() => setBeatNow(Math.floor(Date.now() / ms) % 4), ms)
+        return () => clearInterval(timer)
+    }, [beatBpm])
 
     // Quantized HiDPI + zoom backing-store multiplier for 2D rig canvases so text
     // and hairlines stay razor-sharp even when zoomed in 3×–5× on a HiDPI screen.
@@ -90,7 +100,7 @@ export default function CardPreview({ node, nodes, edges, top, zoom = 1, liveOut
     // deduplicated by fingerprint + backingScale so static frames don't redraw).
     useEffect(() => {
         if (!isRig || !canPreview()) return
-        const drawKey = `${resolved.fingerprint}@${backingScale}#${pictureTick}`
+        const drawKey = `${resolved.fingerprint}@${backingScale}#${pictureTick}:${beatBpm ? beatNow : ''}`
         if (lastRigDrawKeyRef.current === drawKey) return
         const ctx = canvasRef.current?.getContext?.('2d')
         if (!ctx) return
@@ -99,8 +109,9 @@ export default function CardPreview({ node, nodes, edges, top, zoom = 1, liveOut
             const url = (assetMap?.get?.(assetId)?.url || '').trim()
             return url ? loadPicture(url, () => setPictureTick((t) => t + 1)) : null
         }
-        drawRigPreview(ctx, resolved.payload, { image })
-    }, [isRig, resolved, backingScale, pictureTick, assetMap])
+        const payload = beatBpm ? { ...resolved.payload, beat: beatNow } : resolved.payload
+        drawRigPreview(ctx, payload, { image })
+    }, [isRig, resolved, backingScale, pictureTick, assetMap, beatBpm, beatNow])
 
     // Shared offscreen WebGL renderer for 3D geometry / body / studio light cards.
     useEffect(() => {

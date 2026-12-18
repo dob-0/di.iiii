@@ -267,13 +267,16 @@ const resolveRigPayload = (node, allNodes, edges, liveKey = '', liveOutputs = nu
         }
         // No light inside: the group shows what it holds, small: its pictures,
         // colours and look cards (owner N10532, a mood board you can see).
+        // Image cards first (a poster is the group's cover), then look pictures.
         const pictures = []
+        const lookPictures = []
         const swatches = []
         for (const child of children) {
             if (child.typeId === 'view.image' && (child.values?.src || child.assetRef)) pictures.push(child.values?.src || child.assetRef)
-            else if (child.typeId === 'view.text' && child.values?.picture) pictures.push(child.values.picture)
+            else if (child.typeId === 'view.text' && child.values?.picture) lookPictures.push(child.values.picture)
             else if (child.typeId === 'value.color' && typeof child.values?.value === 'string') swatches.push(child.values.value)
         }
+        pictures.push(...lookPictures)
         if (!pictures.length && !swatches.length) return null
         return {
             kind: 'rig',

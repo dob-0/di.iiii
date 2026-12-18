@@ -368,9 +368,10 @@ function drawFaderPreview(ctx, payload) {
     ctx.fillText(val, W - ctx.measureText(val).width - 8, H - 13)
 }
 
-// What a group holds, small: up to 12 pictures in a grid (cover, never
-// stretched), then its colours as a strip. A picture still loading is a dark
-// tile; options.image(assetId) hands back a loaded picture or null.
+// What a group holds: ONE picture, its first (the cover, never stretched;
+// a grid of all of them read as a collage, N10535), its colours as a strip,
+// and how much is inside. options.image(assetId) hands back a loaded picture
+// or null while it loads (a dark box until then).
 function drawMosaicPreview(ctx, payload, options) {
     const pictures = payload.pictures || []
     const swatches = payload.swatches || []
@@ -379,23 +380,14 @@ function drawMosaicPreview(ctx, payload, options) {
     const areaH = H - footH - stripH - (stripH ? 2 : 0)
     const n = pictures.length
     if (n) {
-        const cols = n <= 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4
-        const rows = Math.ceil(n / cols)
-        const gap = 2
-        const cw = (W - gap * (cols - 1)) / cols
-        const ch = (areaH - gap * (rows - 1)) / rows
-        for (let i = 0; i < n; i += 1) {
-            const x = (i % cols) * (cw + gap)
-            const y = Math.floor(i / cols) * (ch + gap)
-            const img = options?.image?.(pictures[i]) || null
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.06)'
-            ctx.fillRect(x, y, cw, ch)
-            if (img && img.naturalWidth && img.naturalHeight) {
-                const scale = Math.max(cw / img.naturalWidth, ch / img.naturalHeight)
-                const sw = cw / scale
-                const sh = ch / scale
-                ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, x, y, cw, ch)
-            }
+        const img = options?.image?.(pictures[0]) || null
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.06)'
+        ctx.fillRect(0, 0, W, areaH)
+        if (img && img.naturalWidth && img.naturalHeight) {
+            const scale = Math.max(W / img.naturalWidth, areaH / img.naturalHeight)
+            const sw = W / scale
+            const sh = areaH / scale
+            ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, 0, 0, W, areaH)
         }
     }
     if (swatches.length) {

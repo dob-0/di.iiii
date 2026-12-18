@@ -35,7 +35,7 @@ describe('faces of the BCCO nodes', () => {
         ]
         const out = resolveCardPreview(group, { nodes: [group, ...inside] })
         expect(out.payload.mode).toBe('mosaic')
-        expect(out.payload.pictures).toEqual(['a1', 'a2'])
+        expect(out.payload.pictures).toEqual(['a1', 'a2']) // image cards first, then look pictures
         expect(out.payload.swatches).toEqual(['#4df9ff'])
         expect(out.payload.counts).toEqual({ pictures: 2, colours: 1, inside: 4 })
     })
