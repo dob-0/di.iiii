@@ -419,11 +419,13 @@ check('recalling a scene keeps the operator\'s tempo', async () => {
   await POST('/api/fx', { mode: 'pulse', bpm: 100, depth: 200 });
   const scene = (await POST('/api/scenes/save', { name: 'Tempo look', fadeMs: 0 })).body.scene;
   assert.strictEqual(scene.fx.bpm, 100, 'the scene may store a bpm (harmless)');
-  await POST('/api/fx', { bpm: 174 });                       // Tap tempo mid-show
+  const beatOne = 1797500000123;                             // where a tap / clock link put beat one
+  await POST('/api/fx', { bpm: 174, epoch: beatOne });       // Tap tempo mid-show
   await POST('/api/scenes/recall', { id: scene.id, fadeMs: 0 });
   const st = (await GET('/api/state')).body;
   assert.strictEqual(st.fx.mode, 'pulse', 'the scene brought its effect');
   assert.strictEqual(st.fx.bpm, 174, 'but the tapped tempo survived the recall');
+  assert.strictEqual(st.fx.epoch, beatOne, 'and so did where the beat is (the scene saved epoch 0)');
   await POST('/api/fx', { mode: 'none', enabled: false, depth: 255, bpm: 120 });
   await POST('/api/scenes/remove', { id: scene.id });
 });

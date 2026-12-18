@@ -89,6 +89,7 @@ export const FAMILY_BY_TYPE = {
     'media.audio': 'bring-in',
     'source.webcam': 'bring-in',
     'source.mic': 'bring-in',
+    'source.sound': 'bring-in',
     'device.midi.in': 'bring-in',
     'device.mesh.in': 'bring-in',
     'device.osc.in': 'bring-in',
@@ -206,6 +207,8 @@ export const FAMILY_BY_TYPE = {
     'device.dmx.out': 'send-out',
     'device.laser.out': 'send-out',
     'device.midi.out': 'send-out',
+    'device.light.desk': 'send-out',
+    'device.map.clip': 'send-out',
     'device.mesh.out': 'send-out',
     'device.osc.out': 'send-out',
     'stream.output': 'send-out',
@@ -585,6 +588,40 @@ export const NODE_TYPES = {
         // denial and no-microphone-present are normal outcomes that need a
         // visible surface, not a blank node.
         render: 'panel-2d',
+    },
+
+    // The show engine's ears (Hayfilm 2026-12-18): the studio engine already
+    // listens to the room's mic and finds the beat, the bass and the drops;
+    // this node hears them read-only over its stream (SoundFeed). Bass is the
+    // bass between Lowest and 1 (rises on a kick, falls over ¼ s; 1 while no
+    // sound is heard, so nothing it drives goes dark on a dead mic). Look
+    // counts 1..Looks and moves on at each drop. Sound goes to a Clip node,
+    // which makes the screen itself follow the bass.
+    'source.sound': {
+        id: 'source.sound',
+        label: 'Sound',
+        category: 'source',
+        runtime: 'web',
+        singleton: false,
+        keywords: ['sound', 'audio', 'music', 'mic', 'listen', 'analyse', 'analysis', 'bass', 'kick', 'beat', 'drop', 'bpm', 'engine', 'show'],
+        inputs: [],
+        outputs: [
+            { id: 'bass',   type: 'number', label: 'Bass'   },
+            { id: 'look',   type: 'number', label: 'Look'   },
+            { id: 'drops',  type: 'number', label: 'Drops'  },
+            { id: 'bpm',    type: 'number', label: 'BPM'    },
+            { id: 'sound',  type: 'any',    label: 'Sound'  },
+            { id: 'status', type: 'string', label: 'Status' },
+        ],
+        configInputs: [
+            { id: 'looks',  type: 'number', label: 'Looks' },
+            { id: 'lowest', type: 'number', label: 'Lowest' },
+        ],
+        defaultValues: {
+            looks: 8,
+            lowest: 0.4,
+        },
+        render: 'hidden',
     },
 
     'work.status': {
@@ -1009,6 +1046,90 @@ export const NODE_TYPES = {
         ],
         defaultValues: {
             channel: 1,
+        },
+        render: 'hidden',
+    },
+
+    // The lighting desk (/light) as wires (2026-12-17, the Hayfilm studio: one
+    // node graph playing the screen and the light together). Always on, no
+    // window (LightDeskFeed.jsx), and it sends only what CHANGES after it
+    // starts: opening the graph never overrides the desk's live levels.
+    // Scene is a number: the Nth scene of the Container (or of the whole desk
+    // when no container is named); a new number recalls it, Go recalls it
+    // again. Group 1–4 are the desk's group faders named in Groups. Master and
+    // the groups never flash faster than Flash Limit (WCAG's three, at most).
+    'device.light.desk': {
+        id: 'device.light.desk',
+        label: 'Light Desk',
+        category: 'device',
+        runtime: 'web',
+        singleton: false,
+        keywords: ['light', 'lighting', 'desk', 'scene', 'recall', 'container', 'master', 'group', 'fader', 'submaster', 'blackout', 'dmx', 'rig'],
+        inputs: [
+            { id: 'scene',    type: 'number', label: 'Scene',    default: 0 },
+            { id: 'go',       type: 'any',    label: 'Go' },
+            { id: 'master',   type: 'number', label: 'Master',   default: 1 },
+            { id: 'group1',   type: 'number', label: 'Group 1',  default: 1 },
+            { id: 'group2',   type: 'number', label: 'Group 2',  default: 1 },
+            { id: 'group3',   type: 'number', label: 'Group 3',  default: 1 },
+            { id: 'group4',   type: 'number', label: 'Group 4',  default: 1 },
+            { id: 'blackout', type: 'any',    label: 'Blackout' },
+        ],
+        outputs: [
+            { id: 'scene',  type: 'string', label: 'Scene' },
+            { id: 'status', type: 'string', label: 'Status' },
+        ],
+        configInputs: [
+            { id: 'container',  type: 'string', label: 'Container' },
+            { id: 'groups',     type: 'string', label: 'Groups' },
+            { id: 'flashLimit', type: 'number', label: 'Flash Limit' },
+        ],
+        defaultValues: {
+            container: '',
+            groups: 'Bulbs, Beams, LED, Strobe',
+            flashLimit: 3,
+        },
+        render: 'hidden',
+    },
+
+    // The project's mapping desk clips as wires (2026-12-17, beside Light Desk):
+    // Clip is the Nth clip of the desk (0 = black); a new number plays it, Go
+    // plays it again. Setting A–D (0..1) drive the settings named in Settings
+    // (a setting's label or key, e.g. "Pattern, Colours, Lit, Level") of that
+    // clip, across its range or its choices. Always on (ClipFeed.jsx), sends
+    // only changes, and like Light Desk never flashes faster than Flash Limit.
+    'device.map.clip': {
+        id: 'device.map.clip',
+        label: 'Clip',
+        category: 'device',
+        runtime: 'web',
+        singleton: false,
+        keywords: ['clip', 'mapping', 'map', 'projection', 'visual', 'play', 'deck', 'setting', 'screen', 'wall'],
+        inputs: [
+            { id: 'clip',     type: 'number', label: 'Clip',      default: 0 },
+            { id: 'go',       type: 'any',    label: 'Go' },
+            { id: 'settingA', type: 'number', label: 'Setting A', default: 0 },
+            { id: 'settingB', type: 'number', label: 'Setting B', default: 0 },
+            { id: 'settingC', type: 'number', label: 'Setting C', default: 0 },
+            { id: 'settingD', type: 'number', label: 'Setting D', default: 0 },
+            // A Sound node's Sound: every clip's opacity follows the bass, in
+            // the page that draws (paramLfo.js wave 'sound'), never through
+            // the document 30 times a second.
+            { id: 'sound',    type: 'any',    label: 'Sound' },
+            // Held: the screen is black; let go: the clip comes back.
+            { id: 'blackout', type: 'any',    label: 'Blackout' },
+        ],
+        outputs: [
+            { id: 'clip',   type: 'string', label: 'Clip' },
+            { id: 'status', type: 'string', label: 'Status' },
+        ],
+        configInputs: [
+            { id: 'settings',   type: 'string', label: 'Settings' },
+            { id: 'flashLimit', type: 'number', label: 'Flash Limit' },
+        ],
+        defaultValues: {
+            settings: '',
+            flashLimit: 3,
         },
         render: 'hidden',
     },

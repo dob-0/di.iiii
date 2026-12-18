@@ -2083,6 +2083,25 @@ export const WIKI_ARTICLES = [
         updated: '2026-10-13'
     },
     {
+        id: 'light-desk-and-clip-nodes',
+        category: 'Editing',
+        title: 'Sound, Light Desk and Clip: one graph plays the screen and the light',
+        summary: 'Let the music pick the look for the lighting desk and the mapping desk at once, make the screen and a light group follow the bass, and never flash faster than three times a second.',
+        body: [
+            'Two nodes put a show\'s two desks on the same wires. Light Desk speaks to the lighting desk at /light on your own machine; Clip speaks to this project\'s mapping desk (Projection). Wire one Slider into both and one hand picks the screen\'s clip and the lights\' scene together.',
+            'Neither node sends anything when the graph opens. A graph opened in the middle of a show reads the desks and leaves them as they are; only a wire or a hand that moves afterwards is sent.',
+            'LIGHT DESK. Scene is a number: the Nth scene of the Container you name in the card (in the order the desk shows it), or of the whole desk when Container is empty. A new number recalls that scene; Go recalls it again. Master and Group 1–4 run from 0 to 1; the groups are the desk\'s group faders named, in order, in Groups (Bulbs, Beams, LED, Strobe unless you change it). Blackout is a state: on while its wire is true, off when it falls. The node writes no single channel, so the desk\'s own rules about its rig stay the desk\'s.',
+            'CLIP. Clip is a number: the Nth clip of the mapping desk, and 0 is black. A new number plays it; Go plays it again. Setting A–D run from 0 to 1 and move the settings you name in Settings — a setting\'s label as the desk shows it, such as Level — on that clip, or on the clip playing when Clip is 0: a number setting across its range, a choice across its choices, a switch at one half.',
+            'Three flashes a second at most. A scene or a clip changes at most once every 340 ms, the latest one winning, so a Slider dragged across ten looks never strobes the stage through them. Master, the groups and the settings go through the same rule as the Flash Guard: a change that would make the fourth flash inside one second is held until the second allows it. Flash Limit in the card can make it stricter, never looser.',
+            'SOUND. Sound listens to the show engine on your own machine — the studio engine that already hears the mic and finds the tempo, the bass and the drops — and only listens: it never changes the engine. Bass is the bass between Lowest (0.4 unless you change it) and 1: up at once on a kick, down over a quarter of a second. While no sound comes, Bass is 1, so nothing it drives goes dark. Look counts from 1 to Looks and moves on at every drop, round to 1 after the last; it starts on the look this browser last played, and only once the engine is heard. Wire Look into Clip\'s Clip and Light Desk\'s Scene, Bass into a group, and the music picks the look and pumps the light.',
+            'Sound\'s own Sound output goes into Clip\'s Sound: every clip\'s opacity then follows the bass, from Lowest up to the clip\'s own opacity. The page that draws the screen hears the engine itself and moves the picture on every frame, so it lands with the kick; the project is written once, not thirty times a second. The same Sound shows as a wave on any setting\'s LFO on the mapping desk. Take the wire out and the clips stop following.',
+            'Blackout on Clip works like Blackout on Light Desk: black while the wire is true. A look that changes while it is held waits; when it falls, the look plays, or the clip that was playing before.',
+            'Status says what each node did last: the scene or clip it chose, a name the desk does not have, the tempo and look Sound hears, or that the light desk or the engine is not answering — both exist only on your own machine.'
+        ],
+        tags: ['raw', 'nodes', 'light', 'lighting desk', 'scene', 'container', 'mapping', 'projection', 'clip', 'performance', 'flash', 'sound', 'audio', 'music', 'bass', 'drop', 'blackout'],
+        updated: '2026-12-18'
+    },
+    {
         id: 'osc-dmx-in-nodes',
         category: 'Editing',
         title: 'OSC In, OSC Out and DMX In: talk to the other show machines',

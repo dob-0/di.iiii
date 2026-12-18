@@ -36,6 +36,10 @@ import VisitorFeed from './VisitorFeed.jsx'
 import TiltFeed from './TiltFeed.jsx'
 import { VISITOR_DEFAULTS } from '../../project/nodes/device.visitor/runtime.js'
 import MidiOutFeed from './MidiOutFeed.jsx'
+import LightDeskFeed from './LightDeskFeed.jsx'
+import ClipFeed from './ClipFeed.jsx'
+import SoundFeed from './SoundFeed.jsx'
+import { useMapOpCourier } from '../../map/mapCourier.js'
 import BeatFeed from './BeatFeed.jsx'
 import { MeshInFeed, MeshOutFeed } from './MeshFeeds.jsx'
 import ButtonPanelWindow from './ButtonPanelWindow.jsx'
@@ -2011,6 +2015,9 @@ export default function RawEditor({
     // A Cue node a person presses fires its cues the way the Perform window does.
     // Not from a preview card (a picture on someone else's page acts on nothing).
     useCueNodeFiring({ document, context: graphContext, applyOps: applySharedOps, enabled: !isPreview })
+    // A Clip node plays the mapping desk the way its own clip grid does: the op
+    // goes to the document and, on this machine, straight to an open /map output.
+    const applyMapOps = useMapOpCourier(projectId, applySharedOps)
 
     // The sheet's own context, built from the SAME three inputs as the one the
     // room draws with — evaluation is pure, so same document + same clock +
@@ -2997,6 +3004,41 @@ export default function RawEditor({
                             node={node}
                             inputs={evaluateNodeInputs(node, graphContext)}
                             onStatus={handleMidiOutStatus}
+                        />
+                    ))}
+                {/* Light Desk and Clip: the graph's hands on the lighting desk and
+                    the mapping desk. Not from a preview card (a picture on someone
+                    else's page must not move a room). */}
+                {!isPreview && nodes
+                    .filter((node) => node.typeId === 'device.light.desk')
+                    .map((node) => (
+                        <LightDeskFeed
+                            key={node.id}
+                            node={node}
+                            inputs={evaluateNodeInputs(node, graphContext)}
+                            onLiveOutput={handleLiveOutputChange}
+                        />
+                    ))}
+                {/* Sound: the show engine's ears, read-only. */}
+                {!isPreview && nodes
+                    .filter((node) => node.typeId === 'source.sound')
+                    .map((node) => (
+                        <SoundFeed
+                            key={node.id}
+                            node={node}
+                            onLiveOutput={handleLiveOutputChange}
+                        />
+                    ))}
+                {!isPreview && nodes
+                    .filter((node) => node.typeId === 'device.map.clip')
+                    .map((node) => (
+                        <ClipFeed
+                            key={node.id}
+                            node={node}
+                            inputs={evaluateNodeInputs(node, graphContext)}
+                            mappingState={document.mappingState}
+                            applyOps={applyMapOps}
+                            onLiveOutput={handleLiveOutputChange}
                         />
                     ))}
                 {nodes

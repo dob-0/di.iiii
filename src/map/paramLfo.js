@@ -8,7 +8,9 @@
 //   lfo = { [settingKey]: { on, wave, beats, depth } }
 //
 //   wave   sine · tri · saw · square · random — every one is at its TOP on
-//          beat one of its round, so a hit lands on the one
+//          beat one of its round, so a hit lands on the one. sound follows
+//          the show engine's bass instead of the beat (deskSound.js): top on
+//          a kick, `beats` unused
 //   beats  how long one round is, in beats (¼ … 64)
 //   depth  how far it swings, as a part of the whole slider (0 … 1)
 //
@@ -24,13 +26,15 @@
 // effect spec marks them `rate: true`. Choices, colours and switches stay put.
 
 import { paramValue } from './visualParams.js'
+import { soundLevel } from './deskSound.js'
 
 export const LFO_WAVES = [
     ['sine', 'Sine'],
     ['tri', 'Triangle'],
     ['saw', 'Saw'],
     ['square', 'Square'],
-    ['random', 'Random']
+    ['random', 'Random'],
+    ['sound', 'Sound']
 ]
 export const LFO_BEATS = [0.25, 0.5, 1, 2, 4, 8, 16, 32, 64]
 export const LFO_DEFAULT = Object.freeze({ on: true, wave: 'sine', beats: 4, depth: 0.5 })
@@ -88,6 +92,7 @@ export const lfoWave = (wave, beat, beats, key = '') => {
         case 'saw': return 1 - phase
         case 'square': return phase < 0.5 ? 1 : 0
         case 'random': return hash(Math.floor(round) + seedOf(key))
+        case 'sound': return soundLevel()
         default: return 0.5 + (0.5 * Math.cos(phase * TAU))
     }
 }

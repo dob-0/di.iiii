@@ -14,6 +14,8 @@
 // A tempo change never jumps an LFO: the beat shown eases onto the new clock
 // over EASE_MS instead (bar.html does the same for its visuals).
 
+import { hearSound } from './deskSound.js'
+
 // A desk started for another show names its own engine at vite start
 // (VITE_DESK_ENGINE, e.g. the studio show's :4790); else the bar's.
 export const ENGINE_URL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_DESK_ENGINE) || 'http://127.0.0.1:4780'
@@ -123,6 +125,7 @@ export const forgetTaps = () => { taps = [] }
 // the pad) nor 'desk' (the laser desk there).
 
 const FALL_BACK_MS = 5000
+const BASS = /"bass":(-?[0-9.]+(?:e-?[0-9]+)?)/
 
 // phraseZero is the beat of bar 1 ("Bar 1" on the pad, or by ear). Beats are
 // counted from it, so an LFO restarts on the one.
@@ -216,6 +219,13 @@ const listen = () => {
     }
     source.onmessage = (event) => {
         const data = String(event.data || '')
+        // The bass, for a setting that follows the sound (deskSound.js): read
+        // off the line without parsing it, 30 times a second.
+        if (data.startsWith('{"type":"audio"')) {
+            const bass = BASS.exec(data)
+            if (bass) hearSound(Number(bass[1]))
+            return
+        }
         const kind = data.startsWith('{"type":"clock"') ? 'clock'
             : data.startsWith('{"type":"hello"') ? 'hello'
                 : data.startsWith('{"type":"state"') ? 'state' : ''

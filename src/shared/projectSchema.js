@@ -1775,7 +1775,8 @@ const MAPPING_EFFECT_TYPE = /^[a-zA-Z][a-zA-Z0-9]{0,31}$/
 const MAPPING_EFFECT_PARAM = /^[a-zA-Z][a-zA-Z0-9]{0,23}$/
 // A beat-synced wobble on a setting: { [paramKey]: { on, wave, beats, depth } }. The client
 // runs it; the schema stores and bounds it. Empty = absent everywhere it is carried.
-export const MAPPING_LFO_WAVES = ['sine', 'tri', 'saw', 'square', 'random']
+// 'sound' follows the show engine's bass instead of the beat (src/map/deskSound.js, 2026-12-18).
+export const MAPPING_LFO_WAVES = ['sine', 'tri', 'saw', 'square', 'random', 'sound']
 export const normalizeMappingLfo = (raw, keyPattern, limit) => {
   const out = {}
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
