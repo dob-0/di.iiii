@@ -377,13 +377,6 @@ export default function SpaceBrickSurface({
             requestAnimationFrame(() => requestAnimationFrame(() => viewApiRef.current?.setView?.(view.viewport)))
         }
     }, [brickViews.views, pickBrickLens, persistWorkspace, persistViews])
-    // On opening, the view last switched to comes back where it was looking:
-    // its lens, previews and layout are already the stored ones; its middle
-    // point and zoom replace the first fit (RawGraphSurface initialView).
-    const openingView = useMemo(() => {
-        const stored = readBrickViews(scopeKey)
-        return stored.views.find((v) => v.id === stored.activeId)?.viewport || null
-    }, [scopeKey])
 
     const handleMoveBrick = useCallback((cardId, x, y) => {
         persistWorkspace((prev) => ({
@@ -666,7 +659,6 @@ export default function SpaceBrickSurface({
                 key={scopeKey}
                 brickLens={brickLens}
                 viewApiRef={viewApiRef}
-                initialView={openingView}
                 zoomStripExtra={(
                     <BrickViewsMenu
                         views={brickViews.views}

@@ -14,6 +14,9 @@ export default function BrickViewsMenu({ views = [], activeId = null, onSave, on
     const [open, setOpen] = useState(false)
     const [draft, setDraft] = useState('')
     const [renaming, setRenaming] = useState(null) // { id, name }
+    // Delete takes two taps: × turns into "Delete?" and only that deletes.
+    const [confirming, setConfirming] = useState(null)
+    const menuRef = useRef(null)
     const anchor = useRef(null)
     const renameInput = useRef(null)
     // The rename field takes the keys as soon as it opens.
@@ -23,9 +26,10 @@ export default function BrickViewsMenu({ views = [], activeId = null, onSave, on
         const close = (refocus) => {
             setOpen(false)
             setRenaming(null)
+            setConfirming(null)
             if (refocus) anchor.current?.querySelector('button')?.focus()
         }
-        const onKey = (event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true) } }
+        const onKey = (event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); close(true) } }
         const onDown = (event) => { if (anchor.current && !anchor.current.contains(event.target)) close(false) }
         window.addEventListener('keydown', onKey, true)
         window.addEventListener('pointerdown', onDown)
@@ -33,6 +37,15 @@ export default function BrickViewsMenu({ views = [], activeId = null, onSave, on
             window.removeEventListener('keydown', onKey, true)
             window.removeEventListener('pointerdown', onDown)
         }
+    }, [open])
+    // The canvas zooms on the wheel anywhere on it (a native listener that
+    // prevents the default); over the menu the wheel scrolls the list instead.
+    useEffect(() => {
+        const menu = menuRef.current
+        if (!open || !menu) return undefined
+        const keep = (event) => event.stopPropagation()
+        menu.addEventListener('wheel', keep, { passive: true })
+        return () => menu.removeEventListener('wheel', keep)
     }, [open])
     const save = (event) => {
         event.preventDefault()
@@ -56,7 +69,7 @@ export default function BrickViewsMenu({ views = [], activeId = null, onSave, on
                 onClick={() => setOpen((value) => !value)}
             >Views{views.length ? ` · ${views.length}` : ''}</button>
             {open ? (
-                <div className="perform-menu raw-brick-views-menu" role="menu" aria-label="Saved views">
+                <div ref={menuRef} className="perform-menu raw-brick-views-menu" role="dialog" aria-label="Saved views">
                     <div className="perform-menu-group">
                         {views.length ? views.map((view) => (
                             renaming?.id === view.id ? (
@@ -92,10 +105,12 @@ export default function BrickViewsMenu({ views = [], activeId = null, onSave, on
                                     <button
                                         type="button"
                                         className="perform-menu-remove"
-                                        aria-label={`Delete ${view.name}`}
-                                        title="Delete"
-                                        onClick={() => onDelete?.(view.id)}
-                                    >×</button>
+                                        aria-label={confirming === view.id ? `Yes, delete ${view.name}` : `Delete ${view.name}`}
+                                        title={confirming === view.id ? 'Tap again to delete' : 'Delete'}
+                                        onClick={() => {
+                                            if (confirming === view.id) { onDelete?.(view.id); setConfirming(null) } else setConfirming(view.id)
+                                        }}
+                                    >{confirming === view.id ? 'Delete?' : '×'}</button>
                                 </div>
                             )
                         )) : <p className="perform-menu-empty">No saved views yet.</p>}

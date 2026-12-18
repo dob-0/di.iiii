@@ -6551,11 +6551,6 @@ body:has(.mode-mark) .raw-graph-zoom-controls {
     border-color: var(--di-cyan);
     color: var(--di-cyan);
 }
-/* The strip sits behind the cards (z 0); while the menu is open the strip
-   comes forward so the menu is never under a card. */
-.raw-graph-zoom-controls:has(.raw-brick-views-menu) {
-    z-index: 30;
-}
 /* The strip is at the bottom: the menu opens upward, from the button's left. */
 .raw-brick-views .perform-menu.raw-brick-views-menu {
     top: auto;
@@ -6584,6 +6579,11 @@ body:has(.mode-mark) .raw-graph-zoom-controls {
    fitted card at the bottom left used to cover Output and Views. */
 .raw-space-brick-shell .raw-graph-zoom-controls {
     z-index: 2;
+}
+/* While the views menu is open the strip comes further forward, so the menu
+   is never under a card or a dock. */
+.raw-space-brick-shell .raw-graph-zoom-controls:has(.raw-brick-views-menu) {
+    z-index: 30;
 }
 .raw-brick-views-ok {
     border-color: var(--di-line);

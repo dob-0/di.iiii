@@ -399,11 +399,7 @@ export default function RawGraphSurface({
     // { getView, setView }. getView() -> { cx, cy, zoom }, the graph point in
     // the middle of the visible band and the zoom; setView() puts that point
     // back in the middle at that zoom, whatever the window's size now.
-    viewApiRef = null,
-    // A saved view to open on instead of the first fit: { cx, cy, zoom }, the
-    // graph point for the middle of the visible band and the zoom. Read once
-    // per scope, at the moment the first fit would run.
-    initialView = null
+    viewApiRef = null
 }) {
     const { requestDelete, deleteConfirm } = useDeleteConfirm()
     const containerRef = useRef(null)
@@ -640,17 +636,20 @@ export default function RawGraphSurface({
 
     if (viewApiRef) {
         viewApiRef.current = {
+            // The middle of the surface itself, not of the free band: the dock
+            // of a selected card takes a band off the bottom, and a view saved
+            // with a card selected must land the same with none selected.
             getView: () => {
-                const box = visibleBox()
-                if (!box) return null
+                const rect = containerRef.current?.getBoundingClientRect?.()
+                if (!rect?.width || !rect?.height) return null
                 const vp = viewportRef.current
-                return { cx: (box.centerX - vp.panX) / vp.zoom, cy: (box.centerY - vp.panY) / vp.zoom, zoom: vp.zoom }
+                return { cx: (rect.width / 2 - vp.panX) / vp.zoom, cy: (rect.height / 2 - vp.panY) / vp.zoom, zoom: vp.zoom }
             },
             setView: ({ cx, cy, zoom: nextZoom }) => {
-                const box = visibleBox()
-                if (!box) return
+                const rect = containerRef.current?.getBoundingClientRect?.()
+                if (!rect?.width || !rect?.height) return
                 const clamped = clamp(nextZoom, minZoomFnRef.current(), GRAPH_MAX_ZOOM)
-                applyViewport(box.centerX - cx * clamped, box.centerY - cy * clamped, clamped)
+                applyViewport(rect.width / 2 - cx * clamped, rect.height / 2 - cy * clamped, clamped)
             }
         }
     }
@@ -847,8 +846,7 @@ export default function RawGraphSurface({
         // different zoom than the next load (audit B7: 141 / 115 / 105 / 105 %).
         // The fonts effect below runs this fit once they are in.
         if (document.fonts?.status === 'loading') return
-        if (initialView) viewApiRef?.current?.setView?.(initialView)
-        else fitGraph()
+        fitGraph()
         hasFitRef.current = scopeKey
         lastFitInsetsRef.current = insetKey
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -864,8 +862,7 @@ export default function RawGraphSurface({
             if (!alive || !cardsInView.length || !containerRef.current) return
             if (hasFitRef.current !== scopeKey) {
                 if (!scopeKey || !visibleBox()) return
-                if (initialView) viewApiRef?.current?.setView?.(initialView)
-                else fitGraphRef.current()
+                fitGraphRef.current()
                 hasFitRef.current = scopeKey
                 lastFitInsetsRef.current = insetKey
             } else if (isViewAtLastFit()) {
