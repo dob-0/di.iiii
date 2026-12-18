@@ -36,3 +36,10 @@ describe('a Browser card never loads the live desk', () => {
         expect(isLiveDeskUrl('https://example.com')).toBe(false)
     })
 })
+
+describe('the real-desk card waits for its go', () => {
+    it('the live desk url counts as live, whatever the card says; the card decides with liveDeskAllowed', () => {
+        expect(isLiveDeskUrl('http://diiii.localhost/light/#touch')).toBe(true)
+        expect(isLiveDeskUrl('about:blank')).toBe(false)
+    })
+})

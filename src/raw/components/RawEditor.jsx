@@ -218,7 +218,9 @@ export const isLiveDeskUrl = (raw) => {
 function BrowserPanelWindow({ node }) {
     const title = node.values?.title || node.label
     const url = node.values?.url || 'https://example.com'
-    if (isLiveDeskUrl(url)) {
+    // One card may be let through, and only after the show lead's go and his typed yes (12-18 N10729):
+    // values.liveDeskAllowed is set by the board script at that moment, never by a person's edit here.
+    if (isLiveDeskUrl(url) && node.values?.liveDeskAllowed !== true) {
         return (
             <div className="raw-browser-panel-window">
                 <div className="raw-browser-panel-bar"><strong>{title}</strong><span>{url}</span></div>
