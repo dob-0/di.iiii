@@ -77,7 +77,7 @@ const resolveTarget = (argv = [], env = {}) => {
     //   a dev copy, <tree>.diiii.localhost, without --test: his main local di,
     //     where it opens as a tab (the local di trusts its copies), never an app
     //     of its own beside it.
-    if (resolveTest(argv, env)) return { url: parsed.href, origin, channel: 'test', allowed: createAllowList(origin), test: true }
+    if (resolveTest(argv, env)) return { url: parsed.href, origin, channel: 'test', allowed: createAllowList(origin, { copies: !resolvePlain(argv, env) }), test: true }
     if (!known && !resolvePlain(argv, env) && localCopyName(origin, DI_ORIGINS.local) !== null) {
         return { url: parsed.href, origin: DI_ORIGINS.local, channel: 'local', allowed: createAllowList(DI_ORIGINS.local), copy: true }
     }
@@ -201,19 +201,21 @@ const refuseCdp = ({ argv = [], env = {}, isPackaged = false, platform = process
     return 'this build does not open a debugging port (DI_DESKTOP_CDP, --remote-debugging-port): another process of the same user could read the camera and microphone grant and the cookie key through it.'
 }
 
-// Which build this is: the stamp CI writes into src/build.json (the commit and
-// its time), else none (a start from the source tree). DI_DESKTOP_BUILD is a
+// Which build this is: the stamp CI writes into src/build.json (the commit, its
+// time and the branch it was built from), else none (a start from the source tree). DI_DESKTOP_BUILD is a
 // test double: a JSON stamp, so a test can start an "older" and a "newer" one.
 const readBuild = ({ env = {}, file = '' } = {}) => {
     const parse = (text) => {
         try {
             const b = JSON.parse(text)
             return b && typeof b === 'object' && typeof b.time === 'string' && !Number.isNaN(Date.parse(b.time))
-                ? { commit: String(b.commit || ''), time: b.time }
+                ? { commit: String(b.commit || ''), time: b.time, ref: String(b.ref || '') }
                 : null
         } catch { return null }
     }
-    if (env.DI_DESKTOP_BUILD) return parse(env.DI_DESKTOP_BUILD)
+    // the test double counts only with a scratch profile (DI_DESKTOP_DATA_DIR),
+    // so a stamp typed once can never change which build his own app takes
+    if (env.DI_DESKTOP_BUILD && env.DI_DESKTOP_DATA_DIR) return parse(env.DI_DESKTOP_BUILD)
     if (!file) return null
     try { return parse(require('node:fs').readFileSync(file, 'utf8')) } catch { return null }
 }
@@ -240,7 +242,11 @@ const takeoverOf = ({ channel, mine = null, wish = {}, mineOrigin = '', held = f
         if (held) return { ...none, why: `${why} was not started: a live desk is locked or a show is up in the test app; quit it first` }
         return { take: true, arm: false, why }
     }
-    if (theirs && (!mine || Date.parse(theirs.time) > Date.parse(mine.time))) return { take: false, arm: true, why: 'a newer build of the main app: it starts when this one quits' }
+    // Only a MERGED build (built from dev or main) may become the show app; a
+    // pull request's build is for the test app (--test).
+    const merged = theirs && (theirs.ref === 'dev' || theirs.ref === 'main')
+    if (theirs && !merged && (!mine || Date.parse(theirs.time) > Date.parse(mine.time))) return { ...none, why: 'a newer build that is not merged (not from dev or main) was not armed for the show app; start it with --test' }
+    if (merged && (!mine || Date.parse(theirs.time) > Date.parse(mine.time))) return { take: false, arm: true, why: 'a newer build of the main app: it starts when this one quits' }
     return { ...none, why: 'the same or an older main app: handed to the running one' }
 }
 

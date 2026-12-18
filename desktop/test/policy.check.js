@@ -116,15 +116,16 @@ test('build stamp: CI file, test double, none', () => {
     const path = require('node:path')
     const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'di-build-')), 'build.json')
     fs.writeFileSync(f, JSON.stringify({ commit: 'abc', time: '2026-12-18T20:00:00Z' }))
-    assert.deepEqual(p.readBuild({ env: {}, file: f }), { commit: 'abc', time: '2026-12-18T20:00:00Z' })
-    assert.deepEqual(p.readBuild({ env: { DI_DESKTOP_BUILD: '{"commit":"x","time":"2026-12-19T00:00:00Z"}' }, file: f }).commit, 'x')
+    assert.deepEqual(p.readBuild({ env: {}, file: f }), { commit: 'abc', time: '2026-12-18T20:00:00Z', ref: '' })
+    assert.deepEqual(p.readBuild({ env: { DI_DESKTOP_BUILD: '{"commit":"x","time":"2026-12-19T00:00:00Z"}', DI_DESKTOP_DATA_DIR: '/tmp/x' }, file: f }).commit, 'x')
+    assert.equal(p.readBuild({ env: { DI_DESKTOP_BUILD: '{"commit":"x","time":"2099-01-01T00:00:00Z"}' }, file: f }).commit, 'abc', 'the double needs a scratch profile')
     assert.equal(p.readBuild({ env: {}, file: f + '.none' }), null)
-    assert.equal(p.readBuild({ env: { DI_DESKTOP_BUILD: '{"time":"not a time"}' } }), null)
+    assert.equal(p.readBuild({ env: { DI_DESKTOP_BUILD: '{"time":"not a time"}', DI_DESKTOP_DATA_DIR: '/tmp/x' } }), null)
 })
 
 test('takeover: the main app is never restarted; a newer build is armed for its quit', () => {
     const old = { commit: 'a', time: '2026-12-18T19:00:00Z' }
-    const neu = { commit: 'b', time: '2026-12-18T20:00:00Z' }
+    const neu = { commit: 'b', time: '2026-12-18T20:00:00Z', ref: 'dev' }
     const wish = (build, url = 'http://diiii.localhost/') => ({ build, url, exe: '/x/di.AppImage', args: ['--local'] })
     const o = 'http://diiii.localhost'
     const r = (mine, w, held = false) => { const x = p.takeoverOf({ channel: 'local', mine, wish: w, mineOrigin: o, held }); return [x.take, x.arm] }
@@ -135,6 +136,9 @@ test('takeover: the main app is never restarted; a newer build is armed for its 
     assert.deepEqual(r(null, wish(neu)), [false, true], 'a stamped build beats one from the source tree')
     assert.deepEqual(r(old, wish(null)), [false, false])
     assert.deepEqual(r(old, { url: o }), [false, false], 'an older app as the new start: handed over')
+    // a pull request's build never becomes the show app
+    assert.deepEqual(r(old, wish({ commit: 'c', time: '2026-12-18T21:00:00Z', ref: 'fix/x' })), [false, false])
+    assert.match(p.takeoverOf({ channel: 'local', mine: old, wish: wish({ commit: 'c', time: '2026-12-18T21:00:00Z', ref: 'fix/x' }), mineOrigin: o }).why, /--test/)
 })
 
 test('takeover: each new test start replaces the test app; the same one again is handed over', () => {

@@ -83,7 +83,8 @@ if (cdpRefusal) {
     // (takeoverOf in policy.js; owner 2026-12-18).
     const build = readBuild({ env: process.env, file: path.join(__dirname, 'build.json') })
     const startArgs = process.argv.slice(1)
-    const startEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith('DI_DESKTOP_')))
+    const CARRIED = (k) => k.startsWith('DI_DESKTOP_') || k === 'DISPLAY' || k === 'WAYLAND_DISPLAY'
+    const startEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => CARRIED(k)))
     const lock = app.requestSingleInstanceLock({ show: Boolean(showMode.show), screen: String(showMode.screen || ''), url: target.url, fresh, named: urlNamed || Boolean(target.copy), build, exe: process.env.APPIMAGE || process.execPath, args: startArgs, env: startEnv, cwd: process.cwd() })
     if (!lock) {
         app.quit()
@@ -107,8 +108,10 @@ if (cdpRefusal) {
         const relaunchAs = (wish) => {
             if (relaunched) return
             relaunched = true
-            for (const k of Object.keys(process.env)) if (k.startsWith('DI_DESKTOP_')) delete process.env[k]
-            for (const [k, v] of Object.entries(wish.env && typeof wish.env === 'object' ? wish.env : {})) if (k.startsWith('DI_DESKTOP_') && typeof v === 'string') process.env[k] = v
+            // its program is gone (a cleaned folder): nothing to start, this app just ends
+            if (!fs.existsSync(wish.exe)) { process.stderr.write(`di.iiii: the new app was not started: ${wish.exe} is gone.\n`); return }
+            for (const k of Object.keys(process.env)) if (CARRIED(k)) delete process.env[k]
+            for (const [k, v] of Object.entries(wish.env && typeof wish.env === 'object' ? wish.env : {})) if (CARRIED(k) && typeof v === 'string') process.env[k] = v
             if (typeof wish.cwd === 'string' && wish.cwd) { try { process.chdir(wish.cwd) } catch { /* its folder is gone: start from this one */ } }
             // An AppImage (Linux): app.relaunch starts its helper from THIS app's
             // mount, which goes away as this app ends, so a relaunch asked at the
@@ -118,7 +121,7 @@ if (cdpRefusal) {
             if (process.platform === 'linux' && process.env.APPIMAGE) {
                 const env = { ...process.env }
                 for (const k of ['APPIMAGE', 'APPDIR', 'ARGV0', 'OWD']) delete env[k]
-                const waiter = require('node:child_process').spawn('/bin/sh', ['-c', 'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; shift; exec "$@"', 'di-relaunch', String(process.pid), wish.exe, ...wish.args], { detached: true, stdio: ['ignore', 'inherit', 'inherit'], env, cwd: process.cwd() })
+                const waiter = require('node:child_process').spawn('/bin/sh', ['-c', 'n=0; while [ -e "/proc/$1" ] && ! grep -q "^State:[[:space:]]*Z" "/proc/$1/status" 2>/dev/null; do n=$((n+1)); [ $n -gt 300 ] && exit 1; sleep 0.2; done; shift; exec "$@"', 'di-relaunch', String(process.pid), wish.exe, ...wish.args], { detached: true, stdio: ['ignore', 'inherit', 'inherit'], env, cwd: process.cwd() })
                 waiter.unref()
             } else {
                 app.relaunch({ execPath: wish.exe, args: wish.args })
@@ -127,7 +130,7 @@ if (cdpRefusal) {
         }
         // armed: at the quit that passes the guard (before-quit below), and again
         // at will-quit for a quit that skips before-quit; relaunchAs runs once
-        const startArmed = () => { if (armed && !shuttingDown) relaunchAs(armed) }
+        const startArmed = () => { if (armed && !shuttingDown) relaunchAs({ exe: armed.exe, args: startArgs, env: { ...Object.fromEntries(Object.entries(startEnv).filter(([k]) => k !== 'DI_DESKTOP_BUILD')), ...(armed.env && armed.env.DI_DESKTOP_BUILD ? { DI_DESKTOP_BUILD: armed.env.DI_DESKTOP_BUILD } : {}) }, cwd: process.cwd() }) }
         app.on('will-quit', startArmed)
         app.on('second-instance', (event, otherArgv, workingDirectory, wish) => {
             // --plain has no show mode: said on stderr, the plain window comes forward
@@ -146,7 +149,7 @@ if (cdpRefusal) {
                 return
             }
             if (over.arm && (!armed || Date.parse(asked.build.time) > Date.parse(armed.build.time))) armed = asked
-            if (over.arm || over.why.includes('was not started')) process.stderr.write(`di.iiii: ${over.why}.\n`)
+            if (over.arm || over.why.includes('not')) process.stderr.write(`di.iiii: ${over.why}.\n`)
             if (openFromAnother && openFromAnother(asked)) return
             if (firstDi()) return firstDi().focus()
             if (!mainWindow) return
@@ -465,14 +468,16 @@ if (cdpRefusal) {
                     return true
                 }
                 const normal = diWindows.find((w) => !w.win.isDestroyed() && !w.isShow())
+                const busy = Boolean(lockedWindow()) || diWindows.some((w) => !w.win.isDestroyed() && w.isShow())
                 if (normal) {
                     // an address named by the start (a dev copy, a page): its tab, once
                     const url = safeUrl(wish.url)
                     if (wish.named === true && (new URL(url).pathname !== '/' || new URL(url).origin !== target.origin)) {
                         const there = diWindows.find((w) => !w.win.isDestroyed() && !w.isShow() && w.snapshot().tabs.some((t) => t.url === url))
-                        if (!there) normal.openTab(url)
+                        if (!there) normal.openTab(url, { activate: !busy })
                     }
-                    normal.focus()
+                    // a locked live desk or a show: the tab waits behind, nothing is raised
+                    if (!busy) normal.focus()
                     return true
                 }
                 openNormal({ clean: wish.fresh === true, url: wish.url, named: wish.named === true })
