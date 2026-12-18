@@ -35,7 +35,7 @@ import { fixtureColour } from './fixtureColour.js'
 // opened (a proxy that will not stream, an old desk without the route) falls back to the
 // 10 Hz poll, and a desk that stops answering is "gone" exactly as before.
 
-export const DMX_POLL_MS = 100 // 10 Hz — the fallback poll, the rate the desk's own stage view reads at
+export const DMX_POLL_MS = 2000 // show night 12-18: 100 -> 2000 (his N10711); was 10 Hz — the fallback poll, the rate the desk's own stage view reads at
 export const PATCH_POLL_MS = 5000 // fixtures + profiles: slow, so a re-patch shows up
 export const REPROBE_MS = 30000 // a desk that went away is asked again no faster than this
 const LOST_AFTER_FAILS = 5 // consecutive dropped DMX reads before the desk counts as gone

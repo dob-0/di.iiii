@@ -7,8 +7,8 @@ import { useEffect, useSyncExternalStore } from 'react'
 // Deduplicates identical server revisions & repeated offline errors so idle ticks
 // cause ZERO React re-renders.
 
-const DMX_POLL_MS = 100
-const DESK_POLL_MS = 800
+const DMX_POLL_MS = 2000 // show night 12-18: 100 -> 2000 so the look-only test copy barely reads the live desk (his N10711)
+const DESK_POLL_MS = 4000 // show night 12-18: 800 -> 4000 (his N10711)
 const FETCH_TIMEOUT_MS = 2500
 
 let currentFrame = null
