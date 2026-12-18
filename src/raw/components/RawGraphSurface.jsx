@@ -2203,7 +2203,7 @@ export default function RawGraphSurface({
                             return (
                                 <g key={link.id} data-group-link={link.id} data-wire-count={link.count}>
                                     <path d={path} stroke="#9fb4c8" strokeWidth={2} strokeDasharray="7 5" fill="none" opacity={0.8} />
-                                    <text x={midX} y={midY - 6} fill="#c9d6e2" fontSize={13} textAnchor="middle" fontFamily="var(--di-mono, monospace)">
+                                    <text x={midX} y={midY - 6} fill="#c9d6e2" fontSize={Math.min(36, 13 / Math.max(zoom, 0.3))} textAnchor="middle" fontFamily="var(--di-mono, monospace)">
                                         {`${link.count} ${link.count === 1 ? 'wire' : 'wires'} inside`}
                                     </text>
                                 </g>
