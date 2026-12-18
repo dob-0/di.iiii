@@ -8,7 +8,7 @@ const desk = (index) => ({
     onair: { lookId: ['a', 'b', 'c'][index - 1] },
     layers: [{ id: 'l1', lookId: ['a', 'b', 'c'][index - 1], firedBy: 'cue' }],
 })
-const cues = { id: 'n-cues', typeId: 'light.cues', values: { cuePorts: [{ index: 1, label: '1 · A' }, { index: 2, label: '2 · B' }, { index: 0, label: 'bad' }] } }
+const cues = { id: 'n-cues', typeId: 'light.cues', values: { cuePorts: [{ index: 1, label: '1 · A', lookId: 'a' }, { index: 2, label: '2 · B', lookId: 'b' }, { index: 0, label: 'bad' }] } }
 
 describe('a port per cue on the Cue Stack', () => {
     it('grows one boolean output per listed cue, after the fixed six, and skips a bad index', () => {
@@ -28,9 +28,13 @@ describe('a port per cue on the Cue Stack', () => {
         expect(at(2, 'cue:2')).toBe(true)
         expect(at(2, 'cue:1')).toBe(false)
         expect(computeOutput(cues, 'cue:1', { input: () => null, context: { outputCache: new Map() } })).toBe(false)
-        // standing by on cue 2, not running: nothing is on air, so no port lights
-        const standby = { ...desk(2), cues: { ...desk(2).cues, running: false } }
-        expect(computeOutput(cues, 'cue:2', { input: () => standby, context: { outputCache: new Map() } })).toBe(false)
+        // a look fired by hand (APC40 pad) while the stack is stopped still lights its cue's port
+        const byHand = { ...desk(2), cues: { ...desk(2).cues, running: false }, layers: [{ id: 'l1', lookId: 'b', firedBy: 'manual' }] }
+        expect(computeOutput(cues, 'cue:2', { input: () => byHand, context: { outputCache: new Map() } })).toBe(true)
+        // the show lead reorders the stack: the port follows the look, not the position
+        const reordered = { ...desk(1), cues: { ...desk(1).cues, index: 1, list: [{ name: 'B', lookId: 'b' }, { name: 'A', lookId: 'a' }] }, onair: { lookId: 'b' }, layers: [{ id: 'l1', lookId: 'b', firedBy: 'cue' }] }
+        expect(computeOutput(cues, 'cue:2', { input: () => reordered, context: { outputCache: new Map() } })).toBe(true)
+        expect(computeOutput(cues, 'cue:1', { input: () => reordered, context: { outputCache: new Map() } })).toBe(false)
         expect(computeOutput(cues, 'nope', { input: () => desk(1) })).toBeUndefined()
     })
 })

@@ -15,6 +15,11 @@ export const computeOutput = (node, portId, { input, context } = {}) => {
         decoded = decodeCuesFromDesk(desk)
         context?.outputCache?.set?.(cacheKey, decoded)
     }
-    if (cuePort) return Number(decoded.activeIndex) === Number(cuePort[1])
+    // On air = this cue's LOOK is the one the desk shows now, by look id: stable when cues are
+    // reordered, and true for a look fired by hand (APC40) too, not only by the running stack.
+    if (cuePort) {
+        const port = (Array.isArray(node.values?.cuePorts) ? node.values.cuePorts : []).find((c) => String(c?.index) === cuePort[1])
+        return Boolean(port?.lookId && decoded.connected && decoded.look === String(port.lookId))
+    }
     return decoded[portId]
 }
