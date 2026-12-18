@@ -90,7 +90,7 @@ describe('card geometry with previews', () => {
         expect(paths.some((d) => d?.startsWith(outOfCube))).toBe(true)
     })
 
-    it('puts the preview below the last port row, only on previewed cards, only at port tiers', () => {
+    it('puts the preview below the last port row, only on previewed cards, unmounted at block tier', () => {
         const cube = makeNode('geom.cube', { id: 'k' })
         const op = makeNode('math.op', { id: 'm', graphX: 400 })
         const full = render(<RawGraphSurface nodes={[cube, op]} edges={[]} initialZoom={1} />)
@@ -101,7 +101,7 @@ describe('card geometry with previews', () => {
         expect(previews[0].getAttribute('data-preview-kind')).toBe('body')
         full.unmount()
 
-        const far = render(<RawGraphSurface nodes={[cube, op]} edges={[]} initialZoom={0.25} />)
+        const far = render(<RawGraphSurface nodes={[cube, op]} edges={[]} initialZoom={0.12} />)
         expect(far.container.querySelectorAll('.raw-card-preview').length).toBe(0)
         far.unmount()
     })

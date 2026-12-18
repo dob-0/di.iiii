@@ -484,12 +484,14 @@ function LampBody({ values }) {
         return <CellLampBody values={values} look={look} cells={cells} />
     }
     const [w, d, h] = look.size
+    const rawStrobe = Number(values.strobe ?? 0)
+    const strobeHz = Number.isFinite(rawStrobe) && rawStrobe > 0.01 ? 1 + Math.min(1, rawStrobe) * 19 : 0
     return (
         <group rotation={[0, look.pan, 0]}>
             <group rotation={[look.tilt, 0, 0]}>
                 <mesh position={[0, h / 2 - 0.02, 0]}>
                     <boxGeometry args={[w, h, d]} />
-                    <meshStandardMaterial color="#2b2b30" roughness={0.6} metalness={0.3} />
+                    <meshStandardMaterial color="#3a3f4a" roughness={0.48} metalness={0.4} />
                 </mesh>
                 <mesh position={[0, -0.015, 0]} rotation={[Math.PI / 2, 0, 0]}>
                     <circleGeometry args={[Math.min(w, d) * 0.35, 24]} />
@@ -501,7 +503,7 @@ function LampBody({ values }) {
                         intensity={look.intensity}
                         angle={look.angle}
                         penumbra={0.2}
-                        beam={{ visible: true }}
+                        beam={{ visible: true, strobeHz }}
                         fitted={look.fitted}
                     />
                 </group>
@@ -884,8 +886,9 @@ export function NodeVisual({
         scale[1] * safeNodeScale,
         scale[2] * safeNodeScale
     ]
-    const body = renderNodeBody(node, values, assetMap)
     const children = childMap?.get(node.id) || []
+    const suppressFootprint = node.typeId === 'geom.geo' && children.some((c) => c?.typeId === 'light.lamp')
+    const body = suppressFootprint ? null : renderNodeBody(node, values, assetMap)
     // A container with no body of its own is still a place. Returning null on
     // an empty body used to be right; now it would swallow everything standing
     // inside it.

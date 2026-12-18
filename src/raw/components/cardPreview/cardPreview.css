@@ -4,6 +4,9 @@
 .raw-card-preview {
     position: absolute;
     left: 8px;
+    width: 184px;
+    height: 104px;
+    display: block;
     box-sizing: border-box;
     background: #000;
     border: 1px solid rgba(255, 255, 255, 0.08);

@@ -3510,6 +3510,7 @@ export default function RawEditor({
                     // unit test still passing.
                     portScopeNodes={authoredNodes}
                     portScopeEdges={document.edges}
+                    liveOutputs={liveOutputs}
                     onClearSelection={clearSelection}
                     fitSignal={fitSignal}
                     onEditMainValue={handleEditMainValue}

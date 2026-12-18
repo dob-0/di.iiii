@@ -15,7 +15,10 @@ import { cardPreviewKind } from './previewTypes.js'
 const contextsByNodes = new WeakMap()
 const EMPTY_EDGES = []
 
-export const previewGraphContext = (nodes, edges) => {
+// Share ONE NodeGraphContext (and its outputCache) across every CardPreview in
+// the same (nodes, edges, cacheKey, liveOutputs) tick so 30+ lamp cards inside
+// a truss evaluate the upstream light.desk & port.in doorways ONCE per tick.
+export const previewGraphContext = (nodes, edges, cacheKey = '', liveOutputs = null) => {
     const nodeKey = Array.isArray(nodes) ? nodes : []
     const edgeKey = Array.isArray(edges) ? edges : EMPTY_EDGES
     let byEdges = contextsByNodes.get(nodeKey)
@@ -23,17 +26,22 @@ export const previewGraphContext = (nodes, edges) => {
         byEdges = new WeakMap()
         contextsByNodes.set(nodeKey, byEdges)
     }
-    let context = byEdges.get(edgeKey)
-    if (!context) {
-        context = createNodeGraphContext({ nodes: nodeKey, edges: edgeKey }, { now: 0 })
-        byEdges.set(edgeKey, context)
+    const existing = byEdges.get(edgeKey)
+    if (existing && existing.cacheKey === cacheKey && existing.liveOutputs === liveOutputs) {
+        return existing.context
     }
+    const context = createNodeGraphContext(
+        { nodes: nodeKey, edges: edgeKey },
+        { now: 0, ...(liveOutputs ? { liveOutputs } : {}) }
+    )
+    byEdges.set(edgeKey, { cacheKey, liveOutputs, context })
     return context
 }
 
 export const previewFingerprint = (payload) => JSON.stringify(payload, (key, value) => {
     if (value && typeof value === 'object' && value.isTexture) return `texture:${value.uuid}`
     if (typeof value === 'function') return undefined
+    if (key === 'liveRev' || key === 'liveKey') return undefined
     return value
 })
 
@@ -54,14 +62,23 @@ const lampReadingOf = (lampNode, context) => {
         tilt: Number(vals.tilt ?? 0.5),
         strobe: Number(vals.strobe ?? 0),
         zoom: Number(vals.zoom ?? 0.4),
+        universe: Number(lampNode?.values?.universe || 0),
     }
 }
 
-const resolveRigPayload = (node, allNodes, edges, liveRev = 0) => {
-    // Use a fresh context per live DMX revision so live DMX frames propagate cleanly through wires.
-    const context = liveRev > 0
-        ? createNodeGraphContext({ nodes: allNodes, edges }, { now: 0 })
-        : previewGraphContext(allNodes, edges)
+// Compact rig-point summary for light.desk canvas & fast fingerprinting.
+const summarizeDeskPoints = (dmxFrame, allNodes) => {
+    if (!dmxFrame || !dmxFrame.universes) return null
+    // Count active universes so fingerprint stays tiny & exact when DMX changes.
+    const decNodes = allNodes.filter((n) => n?.typeId === 'light.decode')
+    return {
+        hasGraphRig: decNodes.length > 0,
+        dmxRev: dmxFrame.rev || 0,
+    }
+}
+
+const resolveRigPayload = (node, allNodes, edges, liveKey = '', liveOutputs = null) => {
+    const context = previewGraphContext(allNodes, edges, String(liveKey || ''), liveOutputs)
 
     if (node.typeId === 'light.desk') {
         const dmxFrame = evaluateNodeOutput(node, 'dmx', context)
@@ -71,44 +88,96 @@ const resolveRigPayload = (node, allNodes, edges, liveRev = 0) => {
         const bpm = evaluateNodeOutput(node, 'bpm', context)
         const look = evaluateNodeOutput(node, 'look', context)
         const cue = evaluateNodeOutput(node, 'cue', context)
+        const output = deskBus?.summary?.output || null
+        const fx = deskBus?.summary?.fx || null
         return {
             kind: 'rig',
             typeId: node.typeId,
             mode: 'desk',
             dmxFrame,
-            deskBus,
+            deskMeta: summarizeDeskPoints(dmxFrame, allNodes),
+            outputEnabled: Boolean(output?.enabled),
+            outputConnected: Boolean(output?.connected),
+            fxEnabled: Boolean(fx?.enabled),
+            fxMode: String(fx?.mode || ''),
             master,
             blackout,
             bpm,
             look,
             cue,
-            liveRev,
         }
     }
 
     if (node.typeId === 'light.apc40') {
         const inputs = evaluateNodeInputs(node, context)
-        const apc = decodeApc40FromDesk(inputs.desk, { page: node?.values?.page ?? 0 })
+        const apc = decodeApc40FromDesk(inputs.desk, {
+            page: node?.values?.page ?? 0,
+            midiTrigger: inputs.midi,
+        })
         return {
             kind: 'rig',
             typeId: node.typeId,
             mode: 'apc40',
-            apc,
-            midiInConnected: inputs.midi !== undefined && inputs.midi !== null,
-            liveRev,
+            apc: {
+                connected: apc.connected,
+                pad: apc.pad,
+                page: apc.page,
+                totalPages: apc.totalPages,
+                look: apc.look,
+                maps: apc.maps,
+                midiActive: apc.midiActive,
+                counts: {
+                    kn: Number(apc.counts?.kn) || 0,
+                    grp: Number(apc.counts?.grp) || 0,
+                    hit: Number(apc.counts?.hit) || 0,
+                },
+                activePad: apc.activePad ? { id: apc.activePad.id, slot: apc.activePad.slot } : null,
+                activeLookId: apc.activeLookId,
+                pagePads: apc.pagePads.map((p) => ({
+                    row: p.row,
+                    column: p.column,
+                    id: p.id,
+                    slot: p.slot,
+                    brightness: p.brightness,
+                })),
+                blackout: apc.blackout,
+            },
         }
     }
 
     if (node.typeId === 'light.cues') {
         const inputs = evaluateNodeInputs(node, context)
         const cues = decodeCuesFromDesk(inputs.desk)
+        const list = Array.isArray(cues.list) ? cues.list : []
+        const curIdx = Math.max(0, (cues.standbyIndex || 1) - 1)
+        const start = Math.max(0, Math.min(Math.max(0, list.length - 4), curIdx - 1))
+        const rows = list.slice(start, start + 4).map((c) => ({
+            index: c.index,
+            name: c.name,
+            lookId: c.lookId,
+            fade: c.fade,
+        }))
         return {
             kind: 'rig',
             typeId: node.typeId,
             mode: 'cues',
-            cues,
-            beatPulse: Boolean(inputs.beat),
-            liveRev,
+            cues: {
+                connected: cues.connected,
+                index: cues.index,
+                activeIndex: cues.activeIndex,
+                standbyIndex: cues.standbyIndex,
+                count: cues.count,
+                look: cues.look,
+                layer: cues.layer,
+                status: cues.status,
+                progress: cues.progress,
+                running: cues.running,
+                fading: cues.fading,
+                fxEnabled: Boolean(cues.fx?.enabled),
+                fxMode: String(cues.fx?.mode || ''),
+                chaseEnabled: Boolean(cues.chase?.enabled),
+                rows,
+            },
         }
     }
 
@@ -125,7 +194,6 @@ const resolveRigPayload = (node, allNodes, edges, liveRev = 0) => {
                 strobe: Number(evaluateNodeOutput(node, 'strobe', context) ?? 0),
                 zoom: Number(evaluateNodeOutput(node, 'zoom', context) ?? 0.4),
             },
-            liveRev,
         }
     }
 
@@ -135,7 +203,6 @@ const resolveRigPayload = (node, allNodes, edges, liveRev = 0) => {
             typeId: node.typeId,
             mode: 'lamp',
             fixture: lampReadingOf(node, context),
-            liveRev,
         }
     }
 
@@ -143,12 +210,16 @@ const resolveRigPayload = (node, allNodes, edges, liveRev = 0) => {
     if (node.typeId === 'geom.geo') {
         const childLamps = allNodes.filter((other) => other?.parentId === node.id && other.typeId === 'light.lamp')
         if (!childLamps.length) return null
+        const universes = [...new Set(childLamps.map((l) => Number(l?.values?.universe || 0)).filter(Boolean))]
+            .sort((a, b) => a - b)
+            .map((u) => `U${u}`)
+            .join('-')
         return {
             kind: 'rig',
             typeId: node.typeId,
             mode: 'group',
+            universes,
             fixtures: childLamps.map((lamp) => lampReadingOf(lamp, context)),
-            liveRev,
         }
     }
 
@@ -156,13 +227,14 @@ const resolveRigPayload = (node, allNodes, edges, liveRev = 0) => {
 }
 
 /**
- * @param node    the card's node
- * @param nodes   EVERY node the surface knows (portScopeNodes when given)
- * @param edges   the wires the surface knows
- * @param liveRev live DMX frame revision (0 when static/offline)
+ * @param node        the card's node
+ * @param nodes       EVERY node the surface knows (portScopeNodes when given)
+ * @param edges       the wires the surface knows
+ * @param liveRev     live revision/sync key (string or number)
+ * @param liveOutputs optional liveOutputs Map from RawEditor (so slider drag updates live!)
  * @returns { payload, fingerprint, spin } or null for a type with no preview
  */
-export const resolveCardPreview = (node, { nodes = [], edges = [], liveRev = 0 } = {}) => {
+export const resolveCardPreview = (node, { nodes = [], edges = [], liveRev = '', liveOutputs = null } = {}) => {
     const kind = cardPreviewKind(node?.typeId)
     if (!kind) return null
     const allNodes = Array.isArray(nodes) && nodes.some((other) => other?.id === node.id)
@@ -171,9 +243,13 @@ export const resolveCardPreview = (node, { nodes = [], edges = [], liveRev = 0 }
 
     if (kind === 'rig') {
         try {
-            const payload = resolveRigPayload(node, allNodes, edges, liveRev)
+            const payload = resolveRigPayload(node, allNodes, edges, liveRev, liveOutputs)
             if (!payload) return null
-            return { payload, fingerprint: previewFingerprint(payload), spin: false }
+            // Exclude raw 512-byte DMX universe arrays from JSON.stringify; deskMeta.dmxRev tracks changes cleanly.
+            const fpTarget = payload.mode === 'desk'
+                ? { ...payload, dmxFrame: payload.dmxFrame ? { ok: true, rev: payload.dmxFrame.rev, blackout: payload.dmxFrame.blackout } : null }
+                : payload
+            return { payload, fingerprint: previewFingerprint(fpTarget), spin: false }
         } catch {
             return {
                 payload: { kind: 'rig', typeId: node.typeId, mode: 'lamp', fixture: { dimmer: 0, color: '#000000' } },
@@ -183,10 +259,10 @@ export const resolveCardPreview = (node, { nodes = [], edges = [], liveRev = 0 }
         }
     }
 
-    let values = {}
+    let values
     let descriptor = null
     try {
-        const context = previewGraphContext(allNodes, edges)
+        const context = previewGraphContext(allNodes, edges, '', liveOutputs)
         values = evaluateNodeInputs(node, context)
         if (kind === 'shape') descriptor = shapeOf(node, allNodes, context)
     } catch {
@@ -197,7 +273,7 @@ export const resolveCardPreview = (node, { nodes = [], edges = [], liveRev = 0 }
     // A Geo container holding stage lamps (and no mesh shapes) previews its live lamps!
     if (kind === 'shape' && !descriptor && node.typeId === 'geom.geo') {
         try {
-            const rigPayload = resolveRigPayload(node, allNodes, edges, liveRev)
+            const rigPayload = resolveRigPayload(node, allNodes, edges, liveRev, liveOutputs)
             if (rigPayload) {
                 return { payload: rigPayload, fingerprint: previewFingerprint(rigPayload), spin: false }
             }

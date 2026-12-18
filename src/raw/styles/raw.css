@@ -2758,7 +2758,7 @@
        dropped on; below is-held (20), which is the card in the hand. */
     z-index: 10;
     border-color: var(--di-cyan);
-    box-shadow: 0 0 0 1px var(--di-cyan), 0 0 18px rgba(var(--di-cyan-rgb), 0.15);
+    box-shadow: 0 0 0 1px var(--di-cyan);
 }
 
 /* di.i hollow-square icon — the brand node motif, now in the node's own family
@@ -2961,6 +2961,9 @@
 .raw-graph-node-header:has(.raw-graph-node-label.is-fill) .raw-graph-node-icon { visibility: hidden }
 .raw-graph-node-card.is-swatch {
     background: color-mix(in srgb, var(--card-family) 40%, var(--di-black));
+}
+.raw-graph-node-card.is-lod-full.is-swatch {
+    background: color-mix(in srgb, var(--card-family) 4%, var(--di-black));
 }
 .raw-graph-node-card.is-lod-header .raw-graph-node-label,
 .raw-graph-node-card.is-lod-summary .raw-graph-node-label {

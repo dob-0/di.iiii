@@ -1286,10 +1286,11 @@ export const NODE_TYPES = {
             { id: 'midi', type: 'any', label: 'MIDI In' },
         ],
         outputs: [
-            { id: 'pad',  type: 'number', label: 'Pad'  },
-            { id: 'page', type: 'number', label: 'Page' },
-            { id: 'look', type: 'string', label: 'Look' },
-            { id: 'maps', type: 'number', label: 'Maps' },
+            { id: 'pad',        type: 'number',  label: 'Pad'      },
+            { id: 'page',       type: 'number',  label: 'Page'     },
+            { id: 'look',       type: 'string',  label: 'Look'     },
+            { id: 'maps',       type: 'number',  label: 'Maps'     },
+            { id: 'midiActive', type: 'boolean', label: 'MIDI Act' },
         ],
         defaultValues: {
             page: 0,
@@ -1310,7 +1311,7 @@ export const NODE_TYPES = {
     },
 
     // Live read-only Cue Stack & On-Air Layer mirror: wired from Light Desk
-    // (`desk`) and Beat (`beat`). Unplugging `desk` drops offline immediately.
+    // (`desk`). Unplugging `desk` drops offline immediately.
     'light.cues': {
         id: 'light.cues',
         label: 'Cue Stack',
@@ -1320,7 +1321,6 @@ export const NODE_TYPES = {
         keywords: ['cue', 'cues', 'stack', 'layer', 'onair', 'look', 'show', 'light', 'lighting', 'desk'],
         inputs: [
             { id: 'desk', type: 'any', label: 'Desk' },
-            { id: 'beat', type: 'any', label: 'Beat' },
         ],
         outputs: [
             { id: 'index',    type: 'number', label: 'Cue #'    },

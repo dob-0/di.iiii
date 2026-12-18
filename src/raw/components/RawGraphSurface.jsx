@@ -340,6 +340,9 @@ export default function RawGraphSurface({
     // EVERY edge in the document, matching portScopeNodes, so CardPreview can
     // evaluate wires that cross a container boundary (port.in -> inner nodes).
     portScopeEdges = null,
+    // Live runtime output map (e.g. slider drag, MIDI) so CardPreview reflects
+    // live drags immediately without waiting for pointerup.
+    liveOutputs = null,
     selectedNodeId = null,
     emptyHint = 'Cursor is material. Double-click to place nodes.',
     onExplainScope = null,
@@ -2333,14 +2336,18 @@ export default function RawGraphSurface({
                             ? fillTitleLayout(zoom, HEADER_HEIGHT + pictureTop - 4, getNodeCardTitle(node), cardWidth(node))
                             : null
                         const hasPicture = pictureKind && tier !== 'block' && (tier === 'full' || !bodyEmpty || Boolean(bandTitle) || !fillTitleLayout(zoom, h, getNodeCardTitle(node), cardWidth(node)))
-                        const fillTitle = bodyEmpty
+                        // At full zoom, cards with visible ports keep their clean header title
+                        // and subtle family wash (is-swatch) instead of crashing a 36px fill
+                        // title across port rows; zoomed-out tiers still use fillTitle / swatch.
+                        const fullZoomPortCard = tier === 'full' && bodyEmpty && !hasPicture && (inputs.length > 0 || outputs.length > 0)
+                        const fillTitle = bodyEmpty && !fullZoomPortCard
                             ? (hasPicture ? bandTitle : fillTitleLayout(zoom, h, getNodeCardTitle(node), cardWidth(node)))
                             : null
                         const farTitle = fillTitle && fillTitle.fontSize >= nearTitle.fontSize ? fillTitle : nearTitle
                         const titleStyled = tier !== 'full' || Boolean(farTitle.fill)
                         // nothing in the body and the name cannot fill it: the card shows
                         // its family's colour, like a far-off sticky note, never a black box
-                        const swatch = bodyEmpty && !hasPicture && !farTitle.fill
+                        const swatch = fullZoomPortCard || (bodyEmpty && !hasPicture && !farTitle.fill)
                         return (
                             <div
                                 key={node.id}
@@ -2447,8 +2454,8 @@ export default function RawGraphSurface({
                                         style={!titleStyled ? undefined : farTitle.fill
                                             ? { fontSize: `${farTitle.fontSize}px`, lineHeight: FILL_TITLE_LINE, WebkitLineClamp: farTitle.lines }
                                             : farTitle.far
-                                                ? { fontSize: `${farTitle.fontSize}px`, lineHeight: FAR_TITLE_LINE, ...(swatch ? { visibility: 'hidden' } : {}) }
-                                                : { fontSize: `${farTitle.fontSize}px`, ...(swatch ? { visibility: 'hidden' } : {}) }}
+                                                ? { fontSize: `${farTitle.fontSize}px`, lineHeight: FAR_TITLE_LINE, ...(swatch && tier !== 'full' ? { visibility: 'hidden' } : {}) }
+                                                : { fontSize: `${farTitle.fontSize}px`, ...(swatch && tier !== 'full' ? { visibility: 'hidden' } : {}) }}
                                     >{getNodeCardTitle(node)}</span>
                                     {onOpenInStudio && (node.typeId === 'geom.geo' || node.typeId === 'world.room') && tier !== 'block' ? (
                                         // The header's own small glyph button (the ● toggle's
@@ -2567,7 +2574,7 @@ export default function RawGraphSurface({
                                     ) : null}
                                     {/* The cube itself, on the Cube's card — the same slot and
                                         size as a picture operator's picture, below the ports, so
-                                        no port or wire moves. Unmounted below the port tier,
+                                        no port or wire moves. Unmounted at the block tier,
                                         which is what keeps a zoomed-out desk free. */}
                                     {hasPicture && hasCardPreview(node.typeId) ? (
                                         <CardPreview
@@ -2575,6 +2582,8 @@ export default function RawGraphSurface({
                                             nodes={portScopeNodes || nodes}
                                             edges={portScopeEdges || edges}
                                             top={Math.max(inputs.length, outputs.length, 1) * PORT_ROW_HEIGHT + 4}
+                                            zoom={zoom}
+                                            liveOutputs={liveOutputs}
                                         />
                                     ) : null}
                                     {tier === 'header' ? (

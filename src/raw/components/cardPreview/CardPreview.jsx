@@ -13,39 +13,70 @@ const DESK_OVERVIEW_TYPES = new Set(['light.desk', 'light.apc40', 'light.cues'])
 // The live picture on the card of a node that makes something visible — the
 // cube itself, turning slowly, in its real size and colour, or live lighting
 // beams/APC40 matrix/cue stack/stage plan for lighting rig nodes.
-export default function CardPreview({ node, nodes, edges, top }) {
+export default function CardPreview({ node, nodes, edges, top, zoom = 1, liveOutputs = null }) {
     const canvasRef = useRef(null)
     const handleRef = useRef(null)
+    const lastRigDrawKeyRef = useRef('')
+
+    // Only subscribe to live /api/light-mirror/* polling when a light.desk node
+    // actually exists in the graph (so standalone light.lamp nodes never boot /light).
+    const hasLightDesk = useMemo(
+        () => Array.isArray(nodes) && nodes.some((other) => other?.typeId === 'light.desk'),
+        [nodes]
+    )
 
     const needsLiveRig = useMemo(() => {
-        if (!node) return false
+        if (!node || !hasLightDesk) return false
         if (RIG_PREVIEW_TYPES.has(node.typeId)) return true
         if (node.typeId === 'geom.geo' && Array.isArray(nodes)) {
             return nodes.some((other) => other?.parentId === node.id && other.typeId === 'light.lamp')
         }
         return false
-    }, [node, nodes])
+    }, [node, nodes, hasLightDesk])
 
-    const needsLiveDesk = Boolean(node && DESK_OVERVIEW_TYPES.has(node.typeId))
+    const needsLiveDesk = Boolean(hasLightDesk && node && DESK_OVERVIEW_TYPES.has(node.typeId))
 
     // Subscribe to live DMX / Desk frames ONLY for lighting nodes & rig containers.
     const liveFrame = useLightMirrorFrame(needsLiveRig)
     const liveDesk = useLightDeskOverview(needsLiveDesk)
-    const liveRev = (needsLiveRig ? (liveFrame?.rev || 0) : 0) + (needsLiveDesk ? (liveDesk?.rev || 0) * 100000 : 0)
+
+    // Collision-free composite key capturing BOTH `ok` status and server `rev` so
+    // an offline disconnect immediately drops stale beams to OFFLINE/DARK.
+    const liveKey = useMemo(() => {
+        if (!needsLiveRig && !needsLiveDesk) return ''
+        const fKey = needsLiveRig ? `${liveFrame?.ok ? 1 : 0}:${liveFrame?.rev || 0}` : ''
+        const dKey = needsLiveDesk ? `${liveDesk?.ok ? 1 : 0}:${liveDesk?.rev || 0}` : ''
+        return `${fKey}|${dKey}`
+    }, [needsLiveRig, needsLiveDesk, liveFrame?.ok, liveFrame?.rev, liveDesk?.ok, liveDesk?.rev])
 
     const resolved = useMemo(
-        () => resolveCardPreview(node, { nodes, edges, liveRev }),
-        [node, nodes, edges, liveRev]
+        () => resolveCardPreview(node, { nodes, edges, liveRev: liveKey, liveOutputs }),
+        [node, nodes, edges, liveKey, liveOutputs]
     )
     const isRig = resolved?.payload?.kind === 'rig'
 
-    // Native 2D canvas draw for live lighting rig previews (zero WebGL overhead).
+    // Quantized HiDPI + zoom backing-store multiplier for 2D rig canvases so text
+    // and hairlines stay razor-sharp even when zoomed in 3×–5× on a HiDPI screen.
+    const dpr = typeof window !== 'undefined' && Number.isFinite(window.devicePixelRatio)
+        ? window.devicePixelRatio
+        : 1
+    const backingScale = isRig
+        ? Math.min(6, Math.max(2, Math.ceil(dpr * Math.max(1, Number(zoom) || 1))))
+        : 1
+    const pixelW = TOP_PICTURE_WIDTH * backingScale
+    const pixelH = TOP_PICTURE_HEIGHT * backingScale
+
+    // Native 2D canvas draw for live lighting rig previews (zero WebGL overhead,
+    // deduplicated by fingerprint + backingScale so static frames don't redraw).
     useEffect(() => {
         if (!isRig || !canPreview()) return
+        const drawKey = `${resolved.fingerprint}@${backingScale}`
+        if (lastRigDrawKeyRef.current === drawKey) return
         const ctx = canvasRef.current?.getContext?.('2d')
         if (!ctx) return
+        lastRigDrawKeyRef.current = drawKey
         drawRigPreview(ctx, resolved.payload)
-    }, [isRig, resolved])
+    }, [isRig, resolved, backingScale])
 
     // Shared offscreen WebGL renderer for 3D geometry / body / studio light cards.
     useEffect(() => {
@@ -76,9 +107,9 @@ export default function CardPreview({ node, nodes, edges, top }) {
             <canvas
                 ref={canvasRef}
                 className="raw-card-preview"
-                width={TOP_PICTURE_WIDTH}
-                height={TOP_PICTURE_HEIGHT}
-                style={{ top }}
+                width={pixelW}
+                height={pixelH}
+                style={{ top, width: TOP_PICTURE_WIDTH, height: TOP_PICTURE_HEIGHT }}
                 data-preview-kind={resolved?.payload?.kind || undefined}
                 aria-hidden="true"
             />
