@@ -4,8 +4,15 @@ name: Desktop app
 # systems. On a pull request that touches desktop/: tests on Ubuntu (under a
 # virtual display) and the three installers as workflow artifacts. On a
 # published release (or by hand): the same installers attached to the release.
+# On a push to dev or main (a merge): the installers of the merged build, the
+# ones a show app may update to (src/policy.js takeoverOf: only dev or main).
 
 on:
+  push:
+    branches: [dev, main]
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop-app.yml'
   pull_request:
     paths:
       - 'desktop/**'
@@ -83,8 +90,11 @@ jobs:
       # takeoverOf, README "One main app, one test app").
       - name: Build stamp
         shell: bash
+        env:
+          # a release is stamped with the branch it was cut from, not its tag
+          RELEASE_BRANCH: ${{ github.event.release.target_commitish }}
         run: |
-          node -e "require('fs').writeFileSync('src/build.json', JSON.stringify({ commit: process.argv[1], time: process.argv[2], ref: process.argv[3] }) + '\\n')" "$(git rev-parse HEAD)" "$(git log -1 --format=%cI)" "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          node -e "require('fs').writeFileSync('src/build.json', JSON.stringify({ commit: process.argv[1], time: process.argv[2], ref: process.argv[3] }) + '\\n')" "$(git rev-parse HEAD)" "$(git log -1 --format=%cI)" "${RELEASE_BRANCH:-${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}}"
           cat src/build.json
       - name: Build installers (unsigned)
         run: npm run ${{ matrix.script }}

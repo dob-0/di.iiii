@@ -149,7 +149,7 @@ if (cdpRefusal) {
                 return
             }
             if (over.arm && (!armed || Date.parse(asked.build.time) > Date.parse(armed.build.time))) armed = asked
-            if (over.arm || over.why.includes('not')) process.stderr.write(`di.iiii: ${over.why}.\n`)
+            if (over.arm || over.why.includes('was not')) process.stderr.write(`di.iiii: ${over.why}.\n`)
             if (openFromAnother && openFromAnother(asked)) return
             if (firstDi()) return firstDi().focus()
             if (!mainWindow) return
