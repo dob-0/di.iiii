@@ -1330,6 +1330,12 @@ export const NODE_TYPES = {
             { id: 'layer',    type: 'string', label: 'Layer'    },
             { id: 'progress', type: 'number', label: 'Progress' },
         ],
+        // One read-only port per cue in values.cuePorts ([{ index, label }]):
+        // true while that cue is the one on air. It only marks; nothing here
+        // ever sends to the desk.
+        instanceOutputs: (node) => (Array.isArray(node.values?.cuePorts) ? node.values.cuePorts : [])
+            .filter((cue) => Number.isInteger(cue?.index) && cue.index > 0)
+            .map((cue) => ({ id: `cue:${cue.index}`, type: 'boolean', label: String(cue.label || `Cue ${cue.index}`) })),
         defaultValues: {},
         render: 'hidden',
     },
@@ -1965,6 +1971,12 @@ export const NODE_TYPES = {
         inputs: [
             { id: 'content', type: 'string', label: 'Content', default: 'Hello' },
         ],
+        // A look card (values.cueInput true) grows one more input, 'On air',
+        // that a Cue Stack's port for its cue wires into. Plain notes keep the
+        // one row they always had.
+        instanceInputs: (node) => (node.values?.cueInput === true
+            ? [{ id: 'cue', type: 'boolean', label: 'On air', default: false }]
+            : []),
         // What it says, so a note can feed a Scene's title, a Plane, another
         // Text. Owner 2026-10-02: "a Text has an OUT we can connect to
         // something" (docs/raw/2026-10-02-nodes-audit.md).
@@ -4023,6 +4035,22 @@ const doorwaysInside = (node, scopeNodes, typeId) => {
     return doors.length ? doors.map(doorwaySocket) : null
 }
 
+// Ports a kind grows from one node's OWN values (a Cue Stack's port per cue, a
+// Text card's 'cue' input when it is a look card). Cached per values object, so
+// the hot path hands back the same array until the values change.
+const instanceInputsCache = new WeakMap()
+const instanceOutputsCache = new WeakMap()
+const withInstancePorts = (node, declared, grow, cache) => {
+    const values = node?.values
+    if (typeof grow !== 'function' || !values || typeof values !== 'object') return declared
+    const hit = cache.get(values)
+    if (hit && hit.declared === declared) return hit.ports
+    const extra = grow(node) || []
+    const ports = extra.length ? [...declared, ...extra] : declared
+    cache.set(values, { declared, ports })
+    return ports
+}
+
 export const getNodeInputs = (node, scopeNodes = null) => {
     const type = getNodeType(node?.typeId)
     if (!type) return []
@@ -4034,7 +4062,8 @@ export const getNodeInputs = (node, scopeNodes = null) => {
     // node is set to; the ids never do, so a wire lands in the same place
     // whatever the menu says. Each operation's array is built once at module
     // load, so this stays a lookup on a hot path.
-    const declared = getNodeOperation(node)?.inputs || type.inputs || []
+    const base = getNodeOperation(node)?.inputs || type.inputs || []
+    const declared = withInstancePorts(node, base, type.instanceInputs, instanceInputsCache)
     const promoted = doorwaysInside(node, scopeNodes, DOORWAY_IN_TYPE_ID)
     // Guarded, not spread unconditionally: an unguarded `[...declared]` turns a
     // shared reference into a fresh array on every call, on a hot path, with
@@ -4047,7 +4076,7 @@ export const getNodeOutputs = (node, scopeNodes = null) => {
     const type = getNodeType(node?.typeId)
     if (!type) return []
     if (type.isNull) return (node.values?.portDefs || []).filter(p => p.dir === 'out')
-    const declared = type.outputs || []
+    const declared = withInstancePorts(node, type.outputs || [], type.instanceOutputs, instanceOutputsCache)
     const promoted = doorwaysInside(node, scopeNodes, DOORWAY_OUT_TYPE_ID)
     return promoted ? [...declared, ...promoted] : declared
 }
