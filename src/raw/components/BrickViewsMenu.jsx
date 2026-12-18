@@ -15,6 +15,9 @@ export default function BrickViewsMenu({ views = [], activeId = null, onSave, on
     const [draft, setDraft] = useState('')
     const [renaming, setRenaming] = useState(null) // { id, name }
     const anchor = useRef(null)
+    const renameInput = useRef(null)
+    // The rename field takes the keys as soon as it opens.
+    useEffect(() => { if (renaming) renameInput.current?.select() }, [renaming?.id])
     useEffect(() => {
         if (!open) return undefined
         const close = (refocus) => {
@@ -59,7 +62,7 @@ export default function BrickViewsMenu({ views = [], activeId = null, onSave, on
                             renaming?.id === view.id ? (
                                 <form key={view.id} className="perform-save" onSubmit={commitRename}>
                                     <input
-                                        autoFocus
+                                        ref={renameInput}
                                         aria-label={`New name for ${view.name}`}
                                         value={renaming.name}
                                         maxLength={VIEW_NAME_MAX}
