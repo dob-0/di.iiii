@@ -218,7 +218,11 @@ function BrowserPanelWindow({ node }) {
             <iframe
                 title={title}
                 src={url}
-                sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals"
+                // A card may let the page keep ITS OWN origin (values.ownOrigin), so a page that reads
+                // its own server (the desk copy, show night 12-18) works; it is another origin than
+                // this one, so it still cannot reach this page. MIDI and the like stay off by name.
+                sandbox={`allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals${node.values?.ownOrigin === true ? ' allow-same-origin' : ''}`}
+                allow="midi 'none'; camera 'none'; microphone 'none'; usb 'none'; serial 'none'; hid 'none'"
             />
         </div>
     )
