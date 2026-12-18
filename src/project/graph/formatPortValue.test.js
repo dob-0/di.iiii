@@ -64,9 +64,25 @@ describe('formatPortValue', () => {
     })
 })
 
-describe('formatPortValue laser frames', () => {
+describe('formatPortValue laser & lighting buses', () => {
     it('reads a laser frame object by its type, never as "something this sheet cannot read"', async () => {
         const { formatPortValue } = await import('./formatPortValue.js')
         expect(formatPortValue({ paths: [] }, 'laser').text).toBe('laser paths')
+    })
+
+    it('reads dmx-bus and desk-bus cleanly in Inspector', () => {
+        expect(formatPortValue({
+            kind: 'dmx-bus',
+            universes: { 4: [0], 2: [0], 5: [0] },
+            master: 255,
+            blackout: false,
+        }, 'any').text).toBe('DMX U2·U4·U5 · M255')
+
+        expect(formatPortValue({
+            kind: 'desk-bus',
+            summary: { looks: 41 },
+            cues: { n: 37 },
+            midi: { mapCount: 164 },
+        }, 'any').text).toBe('Desk · 41 looks · 37 cues · 164 MIDI')
     })
 })

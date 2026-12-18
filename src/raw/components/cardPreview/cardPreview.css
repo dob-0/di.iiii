@@ -4,6 +4,9 @@
 .raw-card-preview {
     position: absolute;
     left: 8px;
+    width: 184px;
+    height: 104px;
+    display: block;
     box-sizing: border-box;
     background: #000;
     border: 1px solid rgba(255, 255, 255, 0.08);
@@ -26,4 +29,39 @@
     font-size: 11px;
     line-height: 1.4;
     pointer-events: none;
+}
+
+/* A flat card face (CardFace.jsx): an Image card's picture, a Colour card's
+   colour. Same box as .raw-card-preview. */
+.raw-card-face {
+    position: absolute;
+    left: 8px;
+    display: block;
+    box-sizing: border-box;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    pointer-events: none;
+}
+.raw-card-face--image {
+    object-fit: contain;
+    background: #000;
+}
+.raw-card-face--swatch {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+}
+.raw-card-face--swatch.is-empty {
+    color: rgba(255, 255, 255, 0.62);
+    font-family: var(--di-mono, monospace);
+    font-size: 11px;
+    padding: 0 6px;
+}
+.raw-card-face-value {
+    margin: 0 4px;
+    padding: 1px 5px;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    font-family: var(--di-mono, monospace);
+    font-size: 11px;
+    line-height: 1.4;
 }

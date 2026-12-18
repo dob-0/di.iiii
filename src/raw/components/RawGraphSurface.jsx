@@ -27,8 +27,9 @@ import {
 import { isPictureType, pictureIdOf } from '../../project/tops/vjDeck.js'
 import TopThumbnail from './TopThumbnail.jsx'
 import CardPreview from './cardPreview/CardPreview.jsx'
+import CardFace from './cardPreview/CardFace.jsx'
 import BrickOutputBody from './BrickOutputBody.jsx'
-import { hasCardPreview } from './cardPreview/previewTypes.js'
+import { cardFaceKind, hasCardPreview } from './cardPreview/previewTypes.js'
 import { cardEmptyHint } from '../utils/cardEmptyHint.js'
 import { isTypingTarget, keyHint, matchesKeyId } from '../input/keymap.js'
 import ContextMenu from './ContextMenu.jsx'
@@ -340,6 +341,13 @@ export default function RawGraphSurface({
     // EVERY edge in the document, matching portScopeNodes, so CardPreview can
     // evaluate wires that cross a container boundary (port.in -> inner nodes).
     portScopeEdges = null,
+    // real wires between two groups here, one per pair of cards (groupLinks.js)
+    groupLinks = null,
+    // Live runtime output map (e.g. slider drag, MIDI) so CardPreview reflects
+    // live drags immediately without waiting for pointerup.
+    liveOutputs = null,
+    // document.assets by id, so an Image card can show its picture (CardFace).
+    assetMap = null,
     selectedNodeId = null,
     emptyHint = 'Cursor is material. Double-click to place nodes.',
     onExplainScope = null,
@@ -2208,6 +2216,24 @@ export default function RawGraphSurface({
                                 </g>
                             )
                         })}
+                        {(groupLinks || []).map((link) => {
+                            const a = nodeById.get(link.fromId)
+                            const b = nodeById.get(link.toId)
+                            if (!a || !b) return null
+                            const from = { x: a.graphX + cardWidth(a), y: a.graphY + HEADER_HEIGHT / 2 }
+                            const to = { x: b.graphX, y: b.graphY + HEADER_HEIGHT / 2 }
+                            const path = buildWirePath(from, to)
+                            const midX = (from.x + to.x) / 2
+                            const midY = (from.y + to.y) / 2
+                            return (
+                                <g key={link.id} data-group-link={link.id} data-wire-count={link.count}>
+                                    <path d={path} stroke="#9fb4c8" strokeWidth={2} strokeDasharray="7 5" fill="none" opacity={0.8} />
+                                    <text x={midX} y={midY - 6} fill="#c9d6e2" fontSize={Math.min(36, 13 / Math.max(zoom, 0.3))} textAnchor="middle" fontFamily="var(--di-mono, monospace)">
+                                        {`${link.count} ${link.count === 1 ? 'wire' : 'wires'} inside`}
+                                    </text>
+                                </g>
+                            )
+                        })}
                         {computedBrickWires.map((wire) => {
                             const isSelectedWire = selectedBrickWireId === wire.id
                             const isHovered = hoveredBrickWireId === wire.id
@@ -2351,21 +2377,27 @@ export default function RawGraphSurface({
                         // a picture or a live preview stays on the card down to the block tier
                         const pictureKind = isPictureType(node.typeId) || hasCardPreview(node.typeId)
                         const pictureTop = Math.max(inputs.length, outputs.length, 1) * PORT_ROW_HEIGHT + 4
-                        const bodyEmpty = !isEditing && !rowsShown && !portlessSummary
+                        // a Colour card's band (CardFace) is its body: no name drawn over it
+                        const swatchFace = cardFaceKind(node.typeId) === 'swatch' && tier !== 'block'
+                        const bodyEmpty = !isEditing && !rowsShown && !portlessSummary && !swatchFace
                         // the name fills the band above the picture when zoomed out; at full
                         // zoom the header title and port labels stay legible above the live picture
                         const bandTitle = bodyEmpty && pictureKind && tier !== 'block' && tier !== 'full'
                             ? fillTitleLayout(zoom, HEADER_HEIGHT + pictureTop - 4, getNodeCardTitle(node), cardWidth(node))
                             : null
                         const hasPicture = pictureKind && tier !== 'block' && (tier === 'full' || !bodyEmpty || Boolean(bandTitle) || !fillTitleLayout(zoom, h, getNodeCardTitle(node), cardWidth(node)))
-                        const fillTitle = bodyEmpty
+                        // At full zoom, cards with visible ports keep their clean header title
+                        // and subtle family wash (is-swatch) instead of crashing a 36px fill
+                        // title across port rows; zoomed-out tiers still use fillTitle / swatch.
+                        const fullZoomPortCard = tier === 'full' && bodyEmpty && !hasPicture && (inputs.length > 0 || outputs.length > 0)
+                        const fillTitle = bodyEmpty && !fullZoomPortCard
                             ? (hasPicture ? bandTitle : fillTitleLayout(zoom, h, getNodeCardTitle(node), cardWidth(node)))
                             : null
                         const farTitle = fillTitle && fillTitle.fontSize >= nearTitle.fontSize ? fillTitle : nearTitle
                         const titleStyled = tier !== 'full' || Boolean(farTitle.fill)
                         // nothing in the body and the name cannot fill it: the card shows
                         // its family's colour, like a far-off sticky note, never a black box
-                        const swatch = bodyEmpty && !hasPicture && !farTitle.fill
+                        const swatch = fullZoomPortCard || (bodyEmpty && !hasPicture && !farTitle.fill)
                         return (
                             <div
                                 key={node.id}
@@ -2472,8 +2504,8 @@ export default function RawGraphSurface({
                                         style={!titleStyled ? undefined : farTitle.fill
                                             ? { fontSize: `${farTitle.fontSize}px`, lineHeight: FILL_TITLE_LINE, WebkitLineClamp: farTitle.lines }
                                             : farTitle.far
-                                                ? { fontSize: `${farTitle.fontSize}px`, lineHeight: FAR_TITLE_LINE, ...(swatch ? { visibility: 'hidden' } : {}) }
-                                                : { fontSize: `${farTitle.fontSize}px`, ...(swatch ? { visibility: 'hidden' } : {}) }}
+                                                ? { fontSize: `${farTitle.fontSize}px`, lineHeight: FAR_TITLE_LINE, ...(swatch && tier !== 'full' ? { visibility: 'hidden' } : {}) }
+                                                : { fontSize: `${farTitle.fontSize}px`, ...(swatch && tier !== 'full' ? { visibility: 'hidden' } : {}) }}
                                     >{getNodeCardTitle(node)}</span>
                                     {onOpenInStudio && (node.typeId === 'geom.geo' || node.typeId === 'world.room') && tier !== 'block' ? (
                                         // The header's own small glyph button (the ● toggle's
@@ -2592,14 +2624,35 @@ export default function RawGraphSurface({
                                     ) : null}
                                     {/* The cube itself, on the Cube's card — the same slot and
                                         size as a picture operator's picture, below the ports, so
-                                        no port or wire moves. Unmounted below the port tier,
+                                        no port or wire moves. Unmounted at the block tier,
                                         which is what keeps a zoomed-out desk free. */}
-                                    {hasPicture && hasCardPreview(node.typeId) ? (
+                                    {hasPicture && cardFaceKind(node.typeId) === 'image' ? (
+                                        <CardFace
+                                            node={node}
+                                            top={Math.max(inputs.length, outputs.length, 1) * PORT_ROW_HEIGHT + 4}
+                                            width={cardWidth(node) - 16}
+                                            height={Math.max(TOP_PICTURE_HEIGHT, baseH - HEADER_HEIGHT - Math.max(inputs.length, outputs.length, 1) * PORT_ROW_HEIGHT - 12)}
+                                            assetMap={assetMap}
+                                            liveOutputs={liveOutputs}
+                                        />
+                                    ) : null}
+                                    {swatchFace ? (
+                                        <CardFace
+                                            node={node}
+                                            top={3}
+                                            width={Math.max(24, cardWidth(node) - 16 - 72)}
+                                            height={PORT_ROW_HEIGHT - 6}
+                                            liveOutputs={liveOutputs}
+                                        />
+                                    ) : null}
+                                    {hasPicture && hasCardPreview(node.typeId) && !cardFaceKind(node.typeId) ? (
                                         <CardPreview
                                             node={node}
                                             nodes={portScopeNodes || nodes}
                                             edges={portScopeEdges || edges}
                                             top={Math.max(inputs.length, outputs.length, 1) * PORT_ROW_HEIGHT + 4}
+                                            zoom={zoom}
+                                            liveOutputs={liveOutputs}
                                         />
                                     ) : null}
                                     {tier === 'header' ? (

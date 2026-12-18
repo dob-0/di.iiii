@@ -1,4 +1,5 @@
 import { nextRaiseOf } from '../utils/cardOrder.js'
+import { buildGroupLinks } from '../utils/groupLinks.js'
 import { Fragment, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import PropertyInspector from './PropertyInspector.jsx'
 import { useCueNodeFiring } from './useCueNodeFiring.js'
@@ -578,6 +579,11 @@ export default function RawEditor({
         const cardIds = new Set(graphCardNodes.map((node) => node.id))
         return (document.edges || []).filter((edge) => cardIds.has(edge.fromNodeId) && cardIds.has(edge.toNodeId))
     }, [document.edges, graphCardNodes])
+    // real wires between two groups on this canvas, drawn once per pair with their count
+    const graphGroupLinks = useMemo(
+        () => buildGroupLinks(document.edges || [], authoredNodes, new Set(graphCardNodes.map((node) => node.id))),
+        [document.edges, authoredNodes, graphCardNodes]
+    )
     // Every thing in the room, as a card below the nodes and a row in the
     // outliner — grouped things under their group (objectCards.js). Things
     // stand in the top room only, so they are drawn and counted there alone.
@@ -3510,6 +3516,8 @@ export default function RawEditor({
                     // unit test still passing.
                     portScopeNodes={authoredNodes}
                     portScopeEdges={document.edges}
+                    liveOutputs={liveOutputs}
+                    assetMap={assetMap}
                     onClearSelection={clearSelection}
                     fitSignal={fitSignal}
                     onEditMainValue={handleEditMainValue}
@@ -3526,6 +3534,7 @@ export default function RawEditor({
                     onMakeScene={currentScopeId === null && nodes.length === 0 && entities.length === 0 ? handleCreateSceneExample : null}
                     emptyHint={scopeEmptyHint}
                     edges={graphCardEdges}
+                    groupLinks={graphGroupLinks}
                     selectedNodeId={selectedNodeId}
                     onEnterNode={handleEnterNode}
                     onLeaveScope={navStack.length > 1

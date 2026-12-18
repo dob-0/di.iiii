@@ -37,7 +37,7 @@ describe('which cards carry a preview', () => {
             'geom.circle', 'geom.cone', 'geom.constructor', 'geom.cube', 'geom.cylinder',
             'geom.array', 'geom.geo', 'geom.line', 'geom.plane', 'geom.sphere', 'geom.torus',
             'geom.transform', 'light.apc40', 'light.cues', 'light.decode', 'light.desk', 'light.lamp', 'light.point',
-            'shape.merge', 'world.environment', 'world.light'
+            'shape.merge', 'view.image', 'world.environment', 'world.light', 'world.room'
         ].sort())
     })
 
@@ -51,6 +51,8 @@ describe('which cards carry a preview', () => {
         expect(cardPreviewKind('light.cues')).toBe('rig')
         expect(cardPreviewKind('light.decode')).toBe('rig')
         expect(cardPreviewKind('light.lamp')).toBe('rig')
+        expect(cardPreviewKind('view.image')).toBe('image')
+        expect(cardPreviewKind('value.color')).toBe(null)
         expect(cardPreviewKind('math.op')).toBe(null)
         expect(cardPreviewKind('media.audio')).toBe(null)
         expect(cardPreviewKind('nope.nothing')).toBe(null)
@@ -90,7 +92,7 @@ describe('card geometry with previews', () => {
         expect(paths.some((d) => d?.startsWith(outOfCube))).toBe(true)
     })
 
-    it('puts the preview below the last port row, only on previewed cards, only at port tiers', () => {
+    it('puts the preview below the last port row, only on previewed cards, unmounted at block tier', () => {
         const cube = makeNode('geom.cube', { id: 'k' })
         const op = makeNode('math.op', { id: 'm', graphX: 400 })
         const full = render(<RawGraphSurface nodes={[cube, op]} edges={[]} initialZoom={1} />)
@@ -101,7 +103,7 @@ describe('card geometry with previews', () => {
         expect(previews[0].getAttribute('data-preview-kind')).toBe('body')
         full.unmount()
 
-        const far = render(<RawGraphSurface nodes={[cube, op]} edges={[]} initialZoom={0.25} />)
+        const far = render(<RawGraphSurface nodes={[cube, op]} edges={[]} initialZoom={0.12} />)
         expect(far.container.querySelectorAll('.raw-card-preview').length).toBe(0)
         far.unmount()
     })
