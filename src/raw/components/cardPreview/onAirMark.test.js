@@ -25,3 +25,14 @@ describe('on air marks', () => {
         expect(deskOnAirLine(null, nodes)).toBe('')
     })
 })
+
+import { isLiveDeskUrl } from '../RawEditor.jsx'
+describe('a Browser card never loads the live desk', () => {
+    it('refuses the live desk addresses and lets the desk copy through', () => {
+        expect(isLiveDeskUrl('http://diiii.localhost/light/')).toBe(true)
+        expect(isLiveDeskUrl('http://127.0.0.1:4791/')).toBe(true)
+        expect(isLiveDeskUrl('/light/api/state')).toBe(true)
+        expect(isLiveDeskUrl('http://desk-view.diiii.localhost/#control')).toBe(false)
+        expect(isLiveDeskUrl('https://example.com')).toBe(false)
+    })
+})

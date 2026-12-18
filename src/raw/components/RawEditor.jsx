@@ -206,9 +206,26 @@ const buildWindowStateFromNode = (node, index = 0, graphContext = null, windowFr
     }
 }
 
+// The LIVE light desk is never loaded in a card (show night 12-18: its first load is the whole
+// show state inside the process that sends Art-Net). The offline desk copy has its own address.
+export const isLiveDeskUrl = (raw) => {
+    try {
+        const u = new URL(String(raw || ''), 'http://x.invalid')
+        return u.hostname === 'diiii.localhost' || u.hostname === 'local.thedi.studio' || u.port === '4791' || u.pathname.startsWith('/light')
+    } catch { return false }
+}
+
 function BrowserPanelWindow({ node }) {
     const title = node.values?.title || node.label
     const url = node.values?.url || 'https://example.com'
+    if (isLiveDeskUrl(url)) {
+        return (
+            <div className="raw-browser-panel-window">
+                <div className="raw-browser-panel-bar"><strong>{title}</strong><span>{url}</span></div>
+                <p className="raw-browser-panel-refused">The live light desk does not open in a card. Open the desk copy instead.</p>
+            </div>
+        )
+    }
     return (
         <div className="raw-browser-panel-window">
             <div className="raw-browser-panel-bar">
