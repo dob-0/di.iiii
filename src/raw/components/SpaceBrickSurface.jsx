@@ -535,6 +535,15 @@ export default function SpaceBrickSurface({
                     <span className="raw-cell raw-cell--count" aria-live="polite">
                         {brickCards.length} {brickCards.length === 1 ? 'brick' : 'bricks'}
                     </span>
+                    {/* One button: each card shows its picture (what it puts out) or
+                        only its name. Owner N10464: one top-bar button to hide and show. */}
+                    <button
+                        type="button"
+                        className={`raw-cell${brickLens === 'output' ? ' is-active' : ''}`}
+                        aria-pressed={brickLens === 'output'}
+                        title={brickLens === 'output' ? 'Hide the previews: each card shows its name' : 'Show the previews: each card shows what it puts out'}
+                        onClick={() => pickBrickLens(brickLens === 'output' ? 'names' : 'output')}
+                    >Previews</button>
                     {coreSummary?.perf ? (
                         <button
                             type="button"
@@ -612,24 +621,6 @@ export default function SpaceBrickSurface({
             <RawGraphSurface
                 key={scopeKey}
                 brickLens={brickLens}
-                zoomStripExtra={(
-                    <>
-                        <button
-                            type="button"
-                            className={`raw-zoom-cell raw-zoom-lens${brickLens === 'names' ? ' is-active' : ''}`}
-                            aria-pressed={brickLens === 'names'}
-                            title="Each card shows its name"
-                            onClick={() => pickBrickLens('names')}
-                        >Names</button>
-                        <button
-                            type="button"
-                            className={`raw-zoom-cell raw-zoom-lens${brickLens === 'output' ? ' is-active' : ''}`}
-                            aria-pressed={brickLens === 'output'}
-                            title="Each card shows what it puts out"
-                            onClick={() => pickBrickLens('output')}
-                        >Output</button>
-                    </>
-                )}
                 topInset={isEmbed ? 0 : 40}
                 bottomInset={selectedBrick || selectedWire ? 44 : 0}
                 nodes={[]}
