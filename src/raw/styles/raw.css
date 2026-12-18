@@ -6596,6 +6596,6 @@ body:has(.mode-mark) .raw-graph-zoom-controls {
 
 /* ON AIR (his N10723, show night 12-18): the look card the desk plays now, and its name on the Light Desk card */
 .raw-graph-node-card.is-on-air { outline: 4px solid #ff3b30; outline-offset: 2px; box-shadow: 0 0 0 10px rgba(255, 59, 48, 0.28); }
-.raw-card-on-air { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 4; pointer-events: none; padding: 2px 10px;
+.raw-card-on-air { position: absolute; left: 0; bottom: calc(100% + var(--raw-card-header-h, 44px) + 10px); z-index: 4; pointer-events: none; padding: 2px 10px;
   border-radius: 4px; background: #ff3b30; color: #fff; font-weight: 800; font-size: 18px; line-height: 26px; white-space: nowrap; }
 .raw-card-on-air.is-desk { font-size: 30px; line-height: 38px; white-space: normal; width: max-content; max-width: 720px; }
