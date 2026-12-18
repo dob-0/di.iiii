@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
 import MapTestPattern, { DEFAULT_TEST_PATTERN } from './mapTestPattern.jsx'
 import { resolveMapSourceRef } from './MapSourceView.jsx'
-import { announceVisualParams } from './visualParams.js'
+import { announceVisualKeys, announceVisualParams } from './visualParams.js'
 
 // THE MEDIA RACK — every source the stage's slices draw from, once.
 //
@@ -199,6 +199,11 @@ export function createMediaRack({ onDispose = null } = {}) {
                     entry.paramSpec = data.params
                     announceVisualParams(ref, data.params)
                 }
+                if (data?.type === 'di-visual-keys' && Array.isArray(data.keys)) announceVisualKeys(ref, data.keys)
+            }
+            entry.ref = ref
+            entry.sendKey = (message) => {
+                try { iframe.contentWindow?.postMessage({ type: 'di-visual-key', ...message }, '*') } catch { /* gone */ }
             }
             window.addEventListener('message', onMessage)
             entry.sendParams = () => {
@@ -282,6 +287,10 @@ export function createMediaRack({ onDispose = null } = {}) {
             entry.paramsJson = json
             entry.params = values || {}
             entry.sendParams?.()
+        },
+        // A clip's button (visualParams.js, di-visual-keys) to every copy of that clip's page in this rack.
+        sendKey(ref, message) {
+            entries.forEach((entry) => { if (entry.ref === ref) entry.sendKey?.(message) })
         },
         status: (key) => entries.get(key)?.status || 'starting',
         subscribe(key, listener) {

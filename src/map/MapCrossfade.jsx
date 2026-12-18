@@ -77,7 +77,7 @@ export default function MapCrossfade({ item, fade = 0, renderItem }) {
                 transitionDuration: `${Math.max(0, fade)}s`
             }}
         >
-            {renderItem(layer.item, () => reveal(layer.id))}
+            {renderItem(layer.item, () => reveal(layer.id), layer.phase)}
         </div>
     ))
 }
