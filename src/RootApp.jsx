@@ -17,6 +17,7 @@ import ModeMark from './components/ModeMark.jsx'
 import TreeChip from './components/TreeChip.jsx'
 import LaneDefaultSpace from './components/LaneDefaultSpace.jsx'
 import AppErrorBoundary, { RouteErrorBoundary } from './components/AppErrorBoundary.jsx'
+import { QuietSurface, WallErrorBoundary } from './components/quietSurface.jsx'
 import RouteSurfaceFallback from './components/RouteSurfaceFallback.jsx'
 import SpaceSurfaceApp from './SpaceSurfaceApp.jsx'
 import useDocumentTitle from './hooks/useDocumentTitle.js'
@@ -617,17 +618,31 @@ function AppRouter() {
     //
     // No account chip on the output: it is a projector's picture, and a
     // floating button would be projected onto the wall along with the work.
+    // And nothing a page says about itself either: no loading ring, no "can't
+    // reach the server", no error card (src/components/quietSurface.jsx). The
+    // wall is its picture or black, and it mends itself.
+    if (isMapLocation(mapState) && mapState.isOutput) {
+        return (
+            <QuietSurface.Provider value>
+                <WallErrorBoundary>
+                    <ProtectedSurface requiredSpaceId={mapState.spaceId} outOfScopeBehavior={OUT_OF_SCOPE_EXPLAIN} showAccountButton={false}>
+                        <Suspense fallback={<RouteSurfaceFallback label="Loading" detail="" />}>
+                            <MapOutput projectId={mapState.projectId} spaceId={mapState.spaceId} />
+                        </Suspense>
+                    </ProtectedSurface>
+                </WallErrorBoundary>
+            </QuietSurface.Provider>
+        )
+    }
+
     if (isMapLocation(mapState)) {
         return (
             <ProtectedSurface
                 requiredSpaceId={mapState.spaceId}
                 outOfScopeBehavior={OUT_OF_SCOPE_EXPLAIN}
-                showAccountButton={!mapState.isOutput}
             >
                 <Suspense fallback={<RouteSurfaceFallback label="Loading" detail="" />}>
-                    {mapState.isOutput
-                        ? <MapOutput projectId={mapState.projectId} spaceId={mapState.spaceId} />
-                        : <MapSurface projectId={mapState.projectId} spaceId={mapState.spaceId} />}
+                    <MapSurface projectId={mapState.projectId} spaceId={mapState.spaceId} />
                 </Suspense>
             </ProtectedSurface>
         )

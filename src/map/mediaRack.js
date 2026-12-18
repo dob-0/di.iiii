@@ -3,6 +3,8 @@ import { createElement } from 'react'
 import MapTestPattern, { DEFAULT_TEST_PATTERN } from './mapTestPattern.jsx'
 import { resolveMapSourceRef } from './MapSourceView.jsx'
 import { announceVisualParams } from './visualParams.js'
+import { createNdiFeed } from './ndiFeed.js'
+import { ndiStreamUrl } from './ndiLink.js'
 
 // THE MEDIA RACK — every source the stage's slices draw from, once.
 //
@@ -28,6 +30,15 @@ const NO_FRAMES_MS = 6000
 // Chrome's WebGL context limit; audit 11-12). The oldest unused one goes
 // first. Pictures, videos and cameras are cheap and keep the plain timer.
 export const MAX_IDLE_PAGES = 2
+// A live picture from another program is kept much longer than a page: finding
+// the sender and opening the receiver again is the wait a person sees ("I'm
+// changing between screens and need to wait for NDI to come back", 12-11),
+// and a resting feed costs two decodes a second. At most two wait like that.
+const NDI_KEEP_MS = 60000
+export const MAX_IDLE_FEEDS = 2
+// The width asked of the receiver. Every page asks for the same one, so one
+// receiver serves them all (the server keys receivers by name and width).
+const NDI_WIDTH = 1920
 
 // Which rack entry a source needs. A colour needs none; a page and a test card
 // are laid out at a size, so the size is part of what they are.
@@ -44,12 +55,14 @@ export const rackKeyFor = (source, frame) => {
             return `test|${source.ref || DEFAULT_TEST_PATTERN}|${size}`
         case 'html':
             return source.ref ? `html|${source.ref}|${size}` : null
+        case 'ndi':
+            return source.ref ? `ndi|${source.ref}` : null
         default:
             return null
     }
 }
 
-export function createMediaRack({ onDispose = null } = {}) {
+export function createMediaRack({ onDispose = null, ndiFps = 0 } = {}) {
     const entries = new Map()
     const statusListeners = new Set()
     let statusVersion = 0
@@ -90,8 +103,15 @@ export function createMediaRack({ onDispose = null } = {}) {
             const image = new Image()
             image.crossOrigin = 'anonymous'
             image.onload = () => markReady(entry)
+            // Comes back on its own, like the video above: a picture asked for
+            // while the server restarted stayed missing until a reload.
+            image.onerror = () => {
+                clearTimeout(entry.retry)
+                entry.retry = setTimeout(() => { image.src = resolveMapSourceRef(ref) }, 2000)
+            }
             image.src = resolveMapSourceRef(ref)
             entry.element = image
+            entry.dispose = () => { clearTimeout(entry.retry); image.onerror = null }
         } else if (kind === 'camera') {
             const video = document.createElement('video')
             Object.assign(video, { muted: true, autoplay: true, playsInline: true })
@@ -116,6 +136,31 @@ export function createMediaRack({ onDispose = null } = {}) {
             image.onerror = () => URL.revokeObjectURL(url)
             image.src = url
             entry.element = image
+        } else if (kind === 'ndi') {
+            // A live picture from Resolume, TouchDesigner, OBS… (ndiFeed.js).
+            // Its frames are bitmaps, like a relayed page's. A feed that drops
+            // keeps the last one, so the wall holds its picture.
+            const feed = createNdiFeed({
+                url: ndiStreamUrl({ name: ref, maxWidth: Math.max(NDI_WIDTH, Math.round(frame?.width || 0)), fps: ndiFps }),
+                onFrame: (bitmap) => {
+                    if (entry.bitmap && entry.bitmap !== bitmap) entry.bitmap.close?.()
+                    entry.bitmap = bitmap
+                    markReady(entry)
+                },
+                onState: (state) => {
+                    entry.signal = state
+                    if (state === 'none') entry.status = 'none'
+                    // No picture is coming. What shows it now keeps its last
+                    // frame (the texture stays), but a clip played from now on
+                    // waits for a live one, so the wall keeps the clip before it
+                    // rather than a frozen frame of a sender that is gone.
+                    if (state === 'quiet' || state === 'lost') entry.ready = false
+                    statusChanged()
+                }
+            })
+            entry.signal = feed.state
+            entry.rest = feed.rest
+            entry.dispose = () => { feed.stop(); entry.bitmap?.close?.(); entry.bitmap = null }
         } else if (kind === 'html') {
             // The visual's page, hidden but alive, handing its frames over the
             // frame relay (serverXR/src/frameRelay.js).
@@ -241,6 +286,7 @@ export function createMediaRack({ onDispose = null } = {}) {
             clearTimeout(entry.keep)
             entry.keep = null
             entry.refs += 1
+            entry.rest?.(false)
             return entry
         },
         release(key) {
@@ -258,15 +304,17 @@ export function createMediaRack({ onDispose = null } = {}) {
             }
             clearTimeout(entry.keep)
             entry.idleAt = Date.now()
+            entry.rest?.(true)
             entry.keep = setTimeout(() => {
                 if (entry.refs > 0) return
                 drop(key, entry)
-            }, KEEP_MS)
-            if (entry.kind === 'html') {
+            }, entry.kind === 'ndi' ? NDI_KEEP_MS : KEEP_MS)
+            const idleLimit = { html: MAX_IDLE_PAGES, ndi: MAX_IDLE_FEEDS }[entry.kind]
+            if (idleLimit !== undefined) {
                 const idle = [...entries.entries()]
-                    .filter(([, other]) => other.kind === 'html' && other.refs === 0 && other.keep)
+                    .filter(([, other]) => other.kind === entry.kind && other.refs === 0 && other.keep)
                     .sort(([, a], [, b]) => a.idleAt - b.idleAt)
-                while (idle.length > MAX_IDLE_PAGES) {
+                while (idle.length > idleLimit) {
                     const [oldKey, oldest] = idle.shift()
                     drop(oldKey, oldest)
                 }
@@ -284,6 +332,8 @@ export function createMediaRack({ onDispose = null } = {}) {
             entry.sendParams?.()
         },
         status: (key) => entries.get(key)?.status || 'starting',
+        // What a live picture's feed says (ndiFeed.js onState), or null.
+        signal: (key) => entries.get(key)?.signal || null,
         subscribe(key, listener) {
             const entry = entries.get(key)
             if (!entry) return () => {}

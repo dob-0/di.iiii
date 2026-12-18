@@ -692,6 +692,10 @@
 
 /* Small tiles: badges move to the bottom and shrink, the name gets tighter. */
 .map-deck-tiles.is-small .map-clip-badge { top: auto; bottom: 2px; right: 2px; padding: 0 3px; font-size: 7px; letter-spacing: 0.04em; }
+/* What the wall cannot say (MapDeskDock.jsx ClipNote): under the picture's top
+   edge on the left, so LIVE keeps its corner. Desk only. */
+.map-clip-badge.is-warn,
+.map-deck-tiles.is-small .map-clip-badge.is-warn { top: 3px; bottom: auto; left: 3px; right: auto; background: var(--ui-warning); color: var(--di-black); }
 .map-deck-tiles.is-small .map-clip-fx { padding: 0 3px; font-size: 7px; }
 .map-deck-tiles.is-small .map-clip-name { gap: 3px; padding: 2px 4px; font-size: var(--di-text-1); }
 .map-deck-tiles.is-small .map-clip-name kbd { padding: 0 2px; font-size: 7px; }

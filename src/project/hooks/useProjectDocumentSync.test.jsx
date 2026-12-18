@@ -753,4 +753,54 @@ describe('useProjectDocumentSync', () => {
         const sent = submitProjectOpsMock.mock.calls[0][2][0]
         expect(sent.payload.patch.position).toEqual(expected)
     })
+
+    // THE WALL (2026-12-11, the studio desk): it hears each edit twice, ahead
+    // over the courier and again when it is saved. Applied as they came, the
+    // saved copy of an OLDER value put the picture back for a moment on every
+    // step of a drag, and one lost courier message could leave it there.
+    describe('edits heard over the courier', () => {
+        const fade = (opId, value, version) => ({ opId, type: 'setMappingState', payload: { patch: { fade: value } }, ...(version ? { version } : {}) })
+        const open = async () => {
+            getProjectDocumentMock.mockResolvedValue({ version: 1, document: { projectMeta: { id: 'wall' }, mappingState: { fade: 0 } } })
+            listProjectOpsMock.mockResolvedValue({ ops: [], latestVersion: 1 })
+            const hook = renderHook(() => {
+                const store = useProjectStore()
+                return { store, sync: useProjectDocumentSync({ projectId: 'wall', store }) }
+            })
+            await waitFor(() => expect(hook.result.current.store.state.hasLoaded).toBe(true))
+            const stream = connectMock.mock.calls.at(-1)[0]
+            const value = () => hook.result.current.store.state.document.mappingState.fade
+            return { ...hook, stream, value }
+        }
+
+        it('shows them at once, and an older saved value never comes back over a newer one', async () => {
+            const { stream, value } = await open()
+            act(() => stream.onCourierOps({ ops: [fade('a', 1)] }))
+            expect(value()).toBe(1)
+            act(() => stream.onCourierOps({ ops: [fade('b', 2)] }))
+            act(() => stream.onCourierOps({ ops: [fade('c', 3)] }))
+            act(() => stream.onProjectOp({ version: 2, ops: [fade('a', 1, 2)] }))
+            expect(value()).toBe(3)
+            act(() => stream.onProjectOp({ version: 4, ops: [fade('b', 2, 3), fade('c', 3, 4)] }))
+            expect(value()).toBe(3)
+        })
+
+        it('ends on the saved order when the courier missed some of them', async () => {
+            const { stream, value } = await open()
+            act(() => stream.onCourierOps({ ops: [fade('b', 2)] })) // 'a' was never couriered
+            act(() => stream.onProjectOp({ version: 2, ops: [fade('a', 1, 2)] }))
+            expect(value()).toBe(2)
+            act(() => stream.onProjectOp({ version: 3, ops: [fade('b', 2, 3)] }))
+            expect(value()).toBe(2)
+            act(() => stream.onProjectOp({ version: 4, ops: [fade('d', 9, 4)] })) // another desk, later
+            expect(value()).toBe(9)
+        })
+
+        it('does not show an edit again when the courier brings it late', async () => {
+            const { stream, value } = await open()
+            act(() => stream.onProjectOp({ version: 3, ops: [fade('a', 1, 2), fade('b', 2, 3)] }))
+            act(() => stream.onCourierOps({ ops: [fade('a', 1)] }))
+            expect(value()).toBe(2)
+        })
+    })
 })

@@ -8,7 +8,8 @@
 //   hello     every few seconds: "a page of mine is here, doing <role>"
 //   peers     every page on every linked machine, with that machine's name
 //   send      a message to one page, on whichever machine it is
-//   listen    a long-poll that hands over each message addressed to this page
+//   listen    a long-poll that hands over each message addressed to this page,
+//             held open ONLY while something here listens (onMessage)
 //
 // Only signalling travels this way — offers, answers, candidates, "I want that
 // picture". The pictures themselves go browser to browser (picturePeers.js).
@@ -42,6 +43,7 @@ export const createMachineLink = ({ spaceId, role = 'runner' }) => {
     const projects = new Map()
     const capture = canCapture()
     let stopped = false
+    let listening = false
     let helloTimer = null
     let controller = null
 
@@ -63,7 +65,17 @@ export const createMachineLink = ({ spaceId, role = 'runner' }) => {
         }
     }
 
+    // Started by the first onMessage. A browser gives every page of one address
+    // six HTTP/1.1 connections between them, and this one never comes back: the
+    // mapping desk and its wall held one each for messages neither of them
+    // reads (only picturePeers.js does, and only with picture operators in the
+    // project), and with their live-sync streams and the NDI pictures that was
+    // all six. Saves then waited 2–12 s for a free one (2026-12-11, measured).
+    // Nothing is lost by starting late: the server keeps a page's messages
+    // until it collects them.
     const listen = async () => {
+        if (listening) return
+        listening = true
         while (!stopped) {
             controller = new AbortController()
             try {
@@ -97,7 +109,7 @@ export const createMachineLink = ({ spaceId, role = 'runner' }) => {
         }
     }
 
-    hello().then(() => { if (!stopped) listen() })
+    hello()
     helloTimer = setInterval(hello, HELLO_EVERY_MS)
 
     return {
@@ -105,7 +117,7 @@ export const createMachineLink = ({ spaceId, role = 'runner' }) => {
         get machine() { return machine },
         get peers() { return peers },
         send: (to, payload) => sendWithRetry(to, payload),
-        onMessage: (listener) => { listeners.add(listener); return () => listeners.delete(listener) },
+        onMessage: (listener) => { listeners.add(listener); if (!stopped) listen(); return () => listeners.delete(listener) },
         onPeers: (listener) => { peerListeners.add(listener); listener(peers, machine); return () => peerListeners.delete(listener) },
         /** What this machine has; told to the others on the next hello, which is now. */
         setDevices: (next) => { devices = Array.isArray(next) ? next : []; hello() },

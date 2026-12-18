@@ -30,10 +30,14 @@ export const ndiApiUrl = (rest = '') => {
 // The picture itself: multipart/x-mixed-replace, straight into an <img>.
 // `w` caps what the server encodes — the corner-pin scales the result, so a
 // surface that lands small on the wall need not cost a 1080p JPEG per frame.
-export const ndiStreamUrl = ({ name = '', maxWidth = 0 } = {}) => {
+// `fps` caps how many frames this page is sent: the desk's small monitors are
+// smooth at 30 while the wall takes every one the sender makes.
+export const ndiStreamUrl = ({ name = '', maxWidth = 0, fps = 0 } = {}) => {
     const query = new URLSearchParams({ name })
     const width = Math.round(Number(maxWidth) || 0)
     if (width >= 16 && width <= 4096) query.set('w', String(width))
+    const rate = Math.round(Number(fps) || 0)
+    if (rate >= 1 && rate <= 60) query.set('fps', String(rate))
     return ndiApiUrl(`in.mjpg?${query.toString()}`)
 }
 
