@@ -27,6 +27,8 @@ import {
 import { isPictureType, pictureIdOf } from '../../project/tops/vjDeck.js'
 import TopThumbnail from './TopThumbnail.jsx'
 import CardPreview from './cardPreview/CardPreview.jsx'
+import { deskOnAirLine, isOnAirCard, onAirLookIdOf } from './cardPreview/onAirMark.js'
+import { useLightDeskOverview } from '../../project/nodes/light.mirror/lightMirrorStore.js'
 import CardFace from './cardPreview/CardFace.jsx'
 import BrickOutputBody from './BrickOutputBody.jsx'
 import { cardFaceKind, hasCardPreview, nodeFaceKind } from './cardPreview/previewTypes.js'
@@ -412,6 +414,13 @@ export default function RawGraphSurface({
     // back in the middle at that zoom, whatever the window's size now.
     viewApiRef = null
 }) {
+    // ON AIR (his N10723): the desk overview the Light Desk card already polls (read only, shared
+    // poll, no new desk read) marks the look card on air and prints its name on the Light Desk card.
+    const onAirNodes = portScopeNodes || nodesProp
+    const wantsOnAir = useMemo(() => (onAirNodes || []).some((n) => n?.typeId === 'light.desk' || n?.values?.lookId), [onAirNodes])
+    const onAirDesk = useLightDeskOverview(wantsOnAir)
+    const onAirLookId = wantsOnAir ? onAirLookIdOf(onAirDesk) : ''
+    const onAirLine = wantsOnAir ? deskOnAirLine(onAirDesk, onAirNodes) : ''
     const { requestDelete, deleteConfirm } = useDeleteConfirm()
     const containerRef = useRef(null)
     const [pendingWire, setPendingWire] = useState(null)
@@ -2401,7 +2410,7 @@ export default function RawGraphSurface({
                         return (
                             <div
                                 key={node.id}
-                                className={`raw-graph-node-card is-lod-${tier}${isSelected ? ' is-selected' : ''}${draggingNodeId === node.id ? ' is-held' : ''}${swatch ? ' is-swatch' : ''}`}
+                                className={`raw-graph-node-card is-lod-${tier}${isSelected ? ' is-selected' : ''}${draggingNodeId === node.id ? ' is-held' : ''}${swatch ? ' is-swatch' : ''}${isOnAirCard(node, onAirLookId) ? ' is-on-air' : ''}`}
                                 data-card-id={node.id}
                                 style={{
                                     position: 'absolute',
@@ -2601,6 +2610,8 @@ export default function RawGraphSurface({
                                             }}
                                         />
                                     ) : null}
+                                    {isOnAirCard(node, onAirLookId) ? <span className="raw-card-on-air">ON AIR</span> : null}
+                                    {node.typeId === 'light.desk' && onAirLine ? <span className="raw-card-on-air is-desk">{onAirLine}</span> : null}
                                     {tier === 'full' && !isEditing && getNodeCardLines(node) ? (
                                         <CardContentLines
                                             content={cardContentLayout(node)}
