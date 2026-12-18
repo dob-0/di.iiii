@@ -12,6 +12,7 @@ import { SharedRackContext } from './MapRackHost.jsx'
 import MapFxDom from './MapFxDom.jsx'
 import { effectChain } from './visualEffects.js'
 import { clipMotion, clipParams } from './paramLfo.js'
+import { baseLayerOf, extraLayersOf, layerBlendCss, layersInUse } from './mapLayers.js'
 
 // Every surface, pinned, at a given pixel size. The desk and the output route
 // both render exactly this — the desk at whatever size its frame ended up,
@@ -153,21 +154,22 @@ export default function MapStage({
     }, [mapping, width, height, soloSurfaceId, wallWidth, wallHeight])
 
     const wallFrame = { width: wallWidth, height: wallHeight }
-    const wallMeshed = meshable(playing?.source, wallFrame)
 
     // The shared iframe layer, for a wall visual the mesh cannot draw: every
     // visible unwarped wall screen, one copy, painted where the first of them
-    // sits in the list.
-    const shared = useMemo(() => {
-        if (wallMeshed) return null
-        const members = surfaces.filter((entry) => entry.screen?.shared && !entry.hidden && entry.transform)
-        if (!members.length) return null
+    // sits in the list. Per layer: each layer's clip decides for itself.
+    const sharedMembers = useMemo(
+        () => surfaces.filter((entry) => entry.screen?.shared && !entry.hidden && entry.transform),
+        [surfaces]
+    )
+    const sharedFor = (wallMeshed) => {
+        if (wallMeshed || !sharedMembers.length) return null
         return {
-            firstId: members[0].surface.id,
-            clipPath: rectsToClipPath(members.map((entry) => entry.screen.input), wallWidth, wallHeight),
+            firstId: sharedMembers[0].surface.id,
+            clipPath: rectsToClipPath(sharedMembers.map((entry) => entry.screen.input), wallWidth, wallHeight),
             transform: cornerPinTransform(wallWidth, wallHeight, [[0, 0], [width, 0], [width, height], [0, height]])
         }
-    }, [surfaces, wallWidth, wallHeight, width, height, wallMeshed])
+    }
 
     const colourFilters = useMemo(() => surfaces
         .filter((entry) => !entry.hidden)
@@ -220,132 +222,166 @@ export default function MapStage({
     }
 
     let allPlain = true
-    const surfaceNodes = surfaces.map(({ surface, hidden, transform, corners, warped, screen }, order) => {
-        // A quad collapsed onto itself has no transform to give. The
-        // surface is dropped for that frame rather than drawn wrong —
-        // a corner dragged onto its neighbour must not take the whole
-        // wall down with it.
-        if (hidden || !transform) return null
+    // One pass draws every screen with one layer's clip on the wall screens.
+    // Layer 1 (`playing`) also draws the screens that play their own clip and
+    // the old-style surfaces; the layers above it only draw wall screens.
+    const renderPass = (wallItem, base, passIndex) => {
+        const wallMeshed = meshable(wallItem?.visual?.source, wallFrame)
+        const shared = sharedFor(wallMeshed)
+        return surfaces.map(({ surface, hidden, transform, corners, warped, screen }, surfaceIndex) => {
+            // A quad collapsed onto itself has no transform to give. The
+            // surface is dropped for that frame rather than drawn wrong —
+            // a corner dragged onto its neighbour must not take the whole
+            // wall down with it.
+            if (hidden || !transform) return null
 
-        const kind = surface.source.kind
-        const own = kind === 'visual' ? (visualById.get(surface.source.ref) || null) : null
-        const item = kind === 'wall' ? wallItem : (own ? { key: visualKey(own, 'screen'), visual: own } : null)
-        const frame = kind === 'wall'
-            ? wallFrame
-            : { width: screen ? screen.boxWidth : surface.resolution[0], height: screen ? screen.boxHeight : surface.resolution[1] }
-        const showing = screen ? item?.visual?.source : surface.source
-        // Screens always go through the mesh when they can — bent or
-        // not — so a point edit never swaps the drawing. An old-style
-        // surface keeps its corner-pin until it is actually bent.
-        const meshed = screen ? meshable(showing, frame) : (warped && meshable(showing, frame))
+            const kind = surface.source.kind
+            if (!base && kind !== 'wall') return null
+            const order = (passIndex * surfaces.length) + surfaceIndex
+            const own = kind === 'visual' ? (visualById.get(surface.source.ref) || null) : null
+            const item = kind === 'wall' ? wallItem : (own ? { key: visualKey(own, 'screen'), visual: own } : null)
+            const frame = kind === 'wall'
+                ? wallFrame
+                : { width: screen ? screen.boxWidth : surface.resolution[0], height: screen ? screen.boxHeight : surface.resolution[1] }
+            const showing = screen ? item?.visual?.source : surface.source
+            // Screens always go through the mesh when they can — bent or
+            // not — so a point edit never swaps the drawing. An old-style
+            // surface keeps its corner-pin until it is actually bent.
+            const meshed = screen ? meshable(showing, frame) : (warped && meshable(showing, frame))
 
-        if (!meshed) allPlain = false
+            if (!meshed) allPlain = false
 
-        if (screen?.shared && !meshed) {
-            if (surface.id !== shared?.firstId) return null
+            if (screen?.shared && !meshed) {
+                if (surface.id !== shared?.firstId) return null
+                return (
+                    <div
+                        key="wall-shared"
+                        className="map-stage-surface map-stage-wall"
+                        data-surface-id="wall"
+                        style={{ width: wallWidth, height: wallHeight, transform: shared.transform, clipPath: shared.clipPath }}
+                    >
+                        <MapCrossfade item={wallItem} fade={fade} renderItem={(entry, onReady) => renderWallPicture(entry, onReady, { input: [0, 0, 1, 1], boxWidth: wallWidth, boxHeight: wallHeight })} />
+                    </div>
+                )
+            }
+
+            const look = {
+                opacity: surface.opacity,
+                // The fade lives on the mapping, not on a timer in
+                // this component: the desk preview and the wall
+                // read the same number out of the same document,
+                // so one cue cannot fade at two speeds.
+                transitionDuration: `${fade}s`,
+                filter: sliceFilter(surface, filterIdFor(surface.id)),
+                mixBlendMode: surface.isKey ? 'multiply' : (surface.blend === 'add' ? 'plus-lighter' : surface.blend)
+            }
+            if (!plainLook(surface, look)) allPlain = false
+
+            if (meshed) {
+                const input = kind === 'wall' ? screen.input : [0, 0, 1, 1]
+                const rotation = kind === 'wall' ? (surface.inputRotation || 0) : 0
+                const scope = kind === 'wall' ? 'wall' : 'screen'
+                const renderMesh = (source, onReady, visual = null, phase = 'shown') => (
+                    <MapMeshLayer
+                        order={order}
+                        phase={phase}
+                        effects={chainFor(visual, scope)}
+                        opacity={visual ? (visual.opacity ?? 1) : 1}
+                        fxKey={visual ? `${stageKey}|${rackKeyFor(source, frame)}|${visual.id}|${scope}` : ''}
+                        fxScale={fxScale}
+                        params={visual ? (clipParts.get(visual.id)?.params ?? null) : null}
+                        motion={motionFor(visual)}
+                        corners={corners}
+                        warp={surface.warp}
+                        source={source}
+                        frame={frame}
+                        input={input}
+                        rotation={rotation}
+                        flip={surface.flip}
+                        blackBg={surface.blackBg !== false}
+                        softEdge={surface.softEdge}
+                        stageWidth={width}
+                        stageHeight={height}
+                        onReady={onReady}
+                    />
+                )
+                return (
+                    <div key={surface.id} className="map-stage-mesh" data-surface-id={surface.id} style={{ ...look, width, height }}>
+                        {screen
+                            ? <MapCrossfade item={item} fade={fade} renderItem={(entry, onReady, phase) => renderMesh(entry.visual.source, onReady, entry.visual, phase)} />
+                            : renderMesh(surface.source, null)}
+                    </div>
+                )
+            }
+
+            const style = {
+                ...look,
+                width: screen ? screen.boxWidth : surface.resolution[0],
+                height: screen ? screen.boxHeight : surface.resolution[1],
+                transform,
+                clipPath: maskToClipPath(surface.mask),
+                background: surface.blackBg === false ? 'transparent' : undefined,
+                ...maskStyle(surface.softEdge)
+            }
+
+            let content
+            if (screen && kind === 'wall') {
+                content = <MapCrossfade item={wallItem} fade={fade} renderItem={(entry, onReady) => renderWallPicture(entry, onReady, screen, surface.inputRotation || 0)} />
+            } else if (screen) {
+                // One visual on this screen alone, fitted to it.
+                content = (
+                    <MapCrossfade
+                        item={item}
+                        fade={fade}
+                        renderItem={(entry, onReady) => (
+                            <MapFxDom effects={chainFor(entry.visual, 'screen')} opacity={entry.visual.opacity ?? 1} motion={motionFor(entry.visual)}>
+                                <MapSourceView
+                                    surface={{ resolution: [screen.boxWidth, screen.boxHeight], source: entry.visual.source, name: entry.visual.name, effect: null }}
+                                    {...sourceProps}
+                                    label={entry.visual.name}
+                                    onReady={onReady}
+                                />
+                            </MapFxDom>
+                        )}
+                    />
+                )
+            } else {
+                content = <MapSourceView surface={surface} {...sourceProps} label={surface.name || surface.id} />
+            }
+
+            const flip = flipTransform(surface.flip)
             return (
-                <div
-                    key="wall-shared"
-                    className="map-stage-surface map-stage-wall"
-                    data-surface-id="wall"
-                    style={{ width: wallWidth, height: wallHeight, transform: shared.transform, clipPath: shared.clipPath }}
-                >
-                    <MapCrossfade item={wallItem} fade={fade} renderItem={(entry, onReady) => renderWallPicture(entry, onReady, { input: [0, 0, 1, 1], boxWidth: wallWidth, boxHeight: wallHeight })} />
+                <div key={surface.id} className="map-stage-surface" data-surface-id={surface.id} style={style}>
+                    {flip ? <div className="map-stage-flip" style={{ transform: flip }}>{content}</div> : content}
                 </div>
             )
-        }
+        })
+    }
 
-        const look = {
-            opacity: surface.opacity,
-            // The fade lives on the mapping, not on a timer in
-            // this component: the desk preview and the wall
-            // read the same number out of the same document,
-            // so one cue cannot fade at two speeds.
-            transitionDuration: `${fade}s`,
-            filter: sliceFilter(surface, filterIdFor(surface.id)),
-            mixBlendMode: surface.isKey ? 'multiply' : (surface.blend === 'add' ? 'plus-lighter' : surface.blend)
-        }
-        if (!plainLook(surface, look)) allPlain = false
-
-        if (meshed) {
-            const input = kind === 'wall' ? screen.input : [0, 0, 1, 1]
-            const rotation = kind === 'wall' ? (surface.inputRotation || 0) : 0
-            const scope = kind === 'wall' ? 'wall' : 'screen'
-            const renderMesh = (source, onReady, visual = null, phase = 'shown') => (
-                <MapMeshLayer
-                    order={order}
-                    phase={phase}
-                    effects={chainFor(visual, scope)}
-                    opacity={visual ? (visual.opacity ?? 1) : 1}
-                    fxKey={visual ? `${stageKey}|${rackKeyFor(source, frame)}|${visual.id}|${scope}` : ''}
-                    fxScale={fxScale}
-                    params={visual ? (clipParts.get(visual.id)?.params ?? null) : null}
-                    motion={motionFor(visual)}
-                    corners={corners}
-                    warp={surface.warp}
-                    source={source}
-                    frame={frame}
-                    input={input}
-                    rotation={rotation}
-                    flip={surface.flip}
-                    blackBg={surface.blackBg !== false}
-                    softEdge={surface.softEdge}
-                    stageWidth={width}
-                    stageHeight={height}
-                    onReady={onReady}
-                />
-            )
-            return (
-                <div key={surface.id} className="map-stage-mesh" data-surface-id={surface.id} style={{ ...look, width, height }}>
-                    {screen
-                        ? <MapCrossfade item={item} fade={fade} renderItem={(entry, onReady, phase) => renderMesh(entry.visual.source, onReady, entry.visual, phase)} />
-                        : renderMesh(surface.source, null)}
-                </div>
-            )
-        }
-
-        const style = {
-            ...look,
-            width: screen ? screen.boxWidth : surface.resolution[0],
-            height: screen ? screen.boxHeight : surface.resolution[1],
-            transform,
-            clipPath: maskToClipPath(surface.mask),
-            background: surface.blackBg === false ? 'transparent' : undefined,
-            ...maskStyle(surface.softEdge)
-        }
-
-        let content
-        if (screen && kind === 'wall') {
-            content = <MapCrossfade item={wallItem} fade={fade} renderItem={(entry, onReady) => renderWallPicture(entry, onReady, screen, surface.inputRotation || 0)} />
-        } else if (screen) {
-            // One visual on this screen alone, fitted to it.
-            content = (
-                <MapCrossfade
-                    item={item}
-                    fade={fade}
-                    renderItem={(entry, onReady) => (
-                        <MapFxDom effects={chainFor(entry.visual, 'screen')} opacity={entry.visual.opacity ?? 1} motion={motionFor(entry.visual)}>
-                            <MapSourceView
-                                surface={{ resolution: [screen.boxWidth, screen.boxHeight], source: entry.visual.source, name: entry.visual.name, effect: null }}
-                                {...sourceProps}
-                                label={entry.visual.name}
-                                onReady={onReady}
-                            />
-                        </MapFxDom>
-                    )}
-                />
-            )
-        } else {
-            content = <MapSourceView surface={surface} {...sourceProps} label={surface.name || surface.id} />
-        }
-
-        const flip = flipTransform(surface.flip)
-        return (
-            <div key={surface.id} className="map-stage-surface" data-surface-id={surface.id} style={style}>
-                {flip ? <div className="map-stage-flip" style={{ transform: flip }}>{content}</div> : content}
+    // LAYERS (mapLayers.js): Layer 1 is `playing`, drawn as it always was,
+    // inside its own pass. Each layer above it is one more pass of the wall
+    // screens with its own clip, its fader as the pass's opacity and its blend
+    // as the pass's mix-blend-mode, so it mixes over everything under it. A
+    // bypassed layer stays mounted at 0, so B brings it back on the same frame.
+    const layered = layersInUse(mapping)
+    const baseLayer = baseLayerOf(mapping)
+    const surfaceNodes = renderPass(wallItem, true, 0)
+    const layerNodes = extraLayersOf(mapping)
+        .map((layer) => ({ layer, visual: visualById.get(layer.playing) || null }))
+        .filter((entry) => entry.visual)
+        .map(({ layer, visual }, index) => (
+            <div
+                key={`layer-${layer.id}`}
+                className="map-stage-pass is-layer"
+                data-layer-id={layer.id}
+                style={{ opacity: layer.bypass ? 0 : layer.opacity, mixBlendMode: layerBlendCss(layer.blend) }}
+            >
+                {renderPass({ key: visualKey(visual, 'wall'), visual }, false, index + 1)}
             </div>
-        )
-    })
+        ))
+    // Layers mix through CSS (opacity, mix-blend-mode), which the one-canvas
+    // painter cannot do: each slice draws its own canvas then.
+    if (layered) allPlain = false
     useLayoutEffect(() => { batch.setEligible(allPlain) })
 
     return (
@@ -353,7 +389,7 @@ export default function MapStage({
             <StageBatchContext.Provider value={batch}>
             <div
                 className={`map-stage ${className}`.trim()}
-                style={{ width, height, background: mapping?.background || '#000000' }}
+                style={{ width, height, background: mapping?.background || '#000000', ...(layered ? { isolation: 'isolate' } : {}) }}
             >
                 {/* The rack's hidden relay pages live here: inside the stage,
                     scaled to it, so the browser keeps animating them. */}
@@ -373,7 +409,14 @@ export default function MapStage({
                         </defs>
                     </svg>
                 ) : null}
-                {surfaceNodes}
+                <div
+                    className="map-stage-pass"
+                    data-layer-id="layer-1"
+                    style={layered ? { opacity: baseLayer.bypass ? 0 : baseLayer.opacity } : undefined}
+                >
+                    {surfaceNodes}
+                </div>
+                {layerNodes}
                 <canvas ref={stageCanvasRef} className="map-stage-canvas" style={{ width, height }} aria-hidden="true" />
             </div>
             </StageBatchContext.Provider>

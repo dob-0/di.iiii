@@ -135,6 +135,9 @@ export function useMapActions(applyOps, perform = applyOps) {
         },
         reorderVisuals: (visualIds) => applyOps({ type: 'reorderMappingVisuals', payload: { visualIds } }),
         play: (visualId) => perform({ type: 'setMappingState', payload: { patch: { playing: visualId || '' } } }),
+        // The layers over Layer 1 and Layer 1's own fader (mapLayers.js): played
+        // like a clip, so they never go onto the undo history either.
+        setLayers: (patch) => perform({ type: 'setMappingState', payload: { patch } }),
         // A clip's thumbnail is captured by the desk on its own (MapDeskDock
         // Preview), not made by a person: like playing, it never goes onto the
         // undo history, so Ctrl+Z never takes a picture off a tile.

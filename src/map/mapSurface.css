@@ -601,3 +601,8 @@ a.map-action { display: inline-flex; align-items: center; text-decoration: none;
 /* The desk's shared rack (MapRackHost.jsx) sits outside every stage. */
 .map-relay-rack-shared { position: fixed; z-index: 0; }
 .map-relay-source { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
+
+/* One layer's pass of the screens (MapStage.jsx, mapLayers.js): the same box
+   as the stage, so every surface inside keeps its stage coordinates. */
+.map-stage-pass { position: absolute; inset: 0; }
+.map-stage-pass.is-layer { pointer-events: none; transition: opacity 0.06s linear; }

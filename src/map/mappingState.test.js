@@ -416,6 +416,60 @@ describe('the show\'s clock — mappingState.showEpoch', () => {
     })
 })
 
+describe('clip layers — mappingState.layers and layer1', () => {
+    const visuals = [{ id: 'v1', name: 'v1', source: { kind: 'image', ref: '/a.png' } }, { id: 'v2', name: 'v2', source: { kind: 'image', ref: '/b.png' } }]
+    const norm = (extra) => normalizeMappingState({ visuals, ...extra })
+
+    it('older documents normalise byte-identically: no layers or layer1 keys', () => {
+        const state = norm({ playing: 'v1' })
+        expect('layers' in state).toBe(false)
+        expect('layer1' in state).toBe(false)
+        expect('layers' in normalizeMappingState({})).toBe(false)
+        expect('layers' in norm({ layers: [] })).toBe(false)
+        expect('layer1' in norm({ layer1: { opacity: 1, bypass: false } })).toBe(false)
+        expect(JSON.stringify(normalizeMappingState(state))).toBe(JSON.stringify(state))
+    })
+
+    it('keeps at most 3 layers, drops empty and duplicate ids', () => {
+        const layer = (id) => ({ id, playing: 'v1', opacity: 1, blend: 'add' })
+        expect(norm({ layers: [layer('a'), layer('b'), layer('c'), layer('d')] }).layers.map((l) => l.id)).toEqual(['a', 'b', 'c'])
+        expect(norm({ layers: [layer('a'), layer('a'), layer(''), layer('  '), null, layer('b')] }).layers.map((l) => l.id)).toEqual(['a', 'b'])
+    })
+
+    it('clears a playing that names no visual, clamps opacity, resets unknown blend, keeps bypass only when true', () => {
+        const [first, second, third] = norm({
+            layers: [
+                { id: 'a', playing: 'ghost', opacity: 7, blend: 'wobble' },
+                { id: 'b', playing: 'v2', opacity: -1, blend: 'difference', bypass: true },
+                { id: 'c', playing: 'v1', bypass: false }
+            ]
+        }).layers
+        expect(first).toEqual({ id: 'a', playing: '', opacity: 1, blend: 'screen' })
+        expect(second).toEqual({ id: 'b', playing: 'v2', opacity: 0, blend: 'difference', bypass: true })
+        expect(third).toEqual({ id: 'c', playing: 'v1', opacity: 1, blend: 'screen' })
+        expect('bypass' in third).toBe(false)
+    })
+
+    it('layer1 appears only when opacity < 1 or bypass is true', () => {
+        expect(norm({ layer1: { opacity: 0 } }).layer1).toEqual({ opacity: 0 })
+        expect(norm({ layer1: { opacity: 0.5, bypass: true } }).layer1).toEqual({ opacity: 0.5, bypass: true })
+        expect(norm({ layer1: { bypass: true } }).layer1).toEqual({ bypass: true })
+        expect(norm({ layer1: { opacity: 3 } }).layer1).toBeUndefined()
+    })
+
+    it('setMappingState applies a layers patch, and { layer1: null } removes a previous { opacity: 0 }', () => {
+        let doc = normalizeProjectDocument({ mappingState: { visuals } })
+        doc = applyProjectOps(doc, [{ type: 'setMappingState', payload: { patch: { layers: [{ id: 'a', playing: 'v2', opacity: 0.5, blend: 'add' }], layer1: { opacity: 0 } } } }])
+        expect(doc.mappingState.layers).toEqual([{ id: 'a', playing: 'v2', opacity: 0.5, blend: 'add' }])
+        expect(doc.mappingState.layer1).toEqual({ opacity: 0 })
+        doc = applyProjectOps(doc, [{ type: 'setMappingState', payload: { patch: { layer1: null } } }])
+        expect('layer1' in doc.mappingState).toBe(false)
+        expect(doc.mappingState.layers).toHaveLength(1)
+        doc = applyProjectOps(doc, [{ type: 'setMappingState', payload: { patch: { layers: [] } } }])
+        expect('layers' in doc.mappingState).toBe(false)
+    })
+})
+
 describe('the visuals bank', () => {
     const visualDoc = (extra = {}) => normalizeProjectDocument({ mappingState: extra })
     const create = (doc, visual, index) => applyProjectOps(doc, [{ type: 'createMappingVisual', payload: { visual, index } }])

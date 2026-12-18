@@ -60,7 +60,7 @@ const carriesVisual = (event) => Array.from(event.dataTransfer?.types || []).inc
 
 // --- the deck ---------------------------------------------------------------
 
-function ClipThumb({ visual }) {
+export function ClipThumb({ visual }) {
     const { kind, ref } = visual.source
     // A captured picture of the clip (Preview takes one by itself), else the
     // file itself where it is a picture, else its kind.
@@ -86,7 +86,10 @@ const readClipSize = () => {
 
 export function MapDeck({
     visuals, playing, selectedVisualId, fade, upload, addChoices, fileAccept,
-    onPlay, onSelect, onAdd, onFade, onReorder, onDropEffect, onDelete
+    onPlay, onSelect, onAdd, onFade, onReorder, onDropEffect, onDelete,
+    // Layers (MapLayerStrip.jsx): the strip itself, and each clip's layer numbers.
+    // `playing` is then the SELECTED layer's clip.
+    layerStrip = null, layerBadges = null
 }) {
     const fileRef = useRef(null)
     const [dragId, setDragId] = useState(null)
@@ -113,7 +116,7 @@ export function MapDeck({
     // wall mid-set (audit 11-12). Any other clip, and the × button, go at once.
     const armed = useRef({ id: null, at: -Infinity })
     const removeByKey = (visual, at) => {
-        if (visual.id === playing && (armed.current.id !== visual.id || at - armed.current.at > 3000)) {
+        if ((visual.id === playing || layerBadges?.has(visual.id)) && (armed.current.id !== visual.id || at - armed.current.at > 3000)) {
             armed.current = { id: visual.id, at }
             setNotice(`“${clipName(visual)}” is on the wall. Press Delete again to remove it.`)
             return
@@ -159,9 +162,10 @@ export function MapDeck({
                         onDoubleClick={() => setSize(CLIP_SIZE.start)} />
                 </label>
                 <span className={`map-deck-notice${upload.tone === 'error' ? ' is-error' : ''}`} role="status">
-                    {shownNotice || 'Picture = play · name = preview · drag to move · × to remove · keys 1–9, 0 = black'}
+                    {shownNotice || (layerBadges ? 'Picture = play on the selected layer · name = preview · drag onto a layer · keys 1–9, 0 = clear the layer' : 'Picture = play · name = preview · drag to move · × to remove · keys 1–9, 0 = black')}
                 </span>
             </div>
+            {layerStrip}
             <div className={`map-deck-tiles${size < 96 ? ' is-small' : ''}`} role="list" style={{ '--map-clip-size': `${size}px` }}>
                 <div role="listitem" className={`map-clip map-clip-black${playing ? '' : ' is-playing'}`}>
                     <button type="button" className="map-clip-play" onClick={() => onPlay('')} title="Nothing on the wall (key 0)">
@@ -181,7 +185,7 @@ export function MapDeck({
                             role="listitem"
                             className={[
                                 'map-clip',
-                                visual.id === playing ? 'is-playing' : '',
+                                visual.id === playing || layerBadges?.has(visual.id) ? 'is-playing' : '',
                                 visual.id === selectedVisualId ? 'is-selected' : '',
                                 visual.id === dragId ? 'is-dragging' : '',
                                 visual.id === effectOver ? 'is-effect-target' : '',
@@ -232,8 +236,10 @@ export function MapDeck({
                                 <span className="map-clip-thumb">
                                     <ClipThumb visual={visual} />
                                     {effectCount ? <span className="map-clip-fx" title={`${effectCount} effect${effectCount === 1 ? '' : 's'}`}>fx {effectCount}</span> : null}
-                                    {visual.id === playing ? <span className="map-clip-badge is-live">LIVE</span> : null}
-                                    {visual.id === selectedVisualId && visual.id !== playing ? <span className="map-clip-badge">PREVIEW</span> : null}
+                                    {layerBadges?.has(visual.id)
+                                        ? <span className="map-clip-badge is-live">{layerBadges.get(visual.id).map((number) => `L${number}`).join(' ')}</span>
+                                        : (visual.id === playing ? <span className="map-clip-badge is-live">LIVE</span> : null)}
+                                    {visual.id === selectedVisualId && visual.id !== playing && !layerBadges?.has(visual.id) ? <span className="map-clip-badge">PREVIEW</span> : null}
                                 </span>
                             </button>
                             <button type="button" className="map-clip-delete" onClick={() => remove(visual)}

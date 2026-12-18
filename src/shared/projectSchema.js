@@ -2171,6 +2171,42 @@ const normalizeLightPool = (pool) => {
   if (b && vec(b.min) && vec(b.max)) out.bounds = { min: vec(b.min), max: vec(b.max) }
   return Object.keys(out).length ? out : null
 }
+// Clip layers over Layer 1 (src/map/mapLayers.js; mirrored in shared/projectSchema.cjs).
+// `layers` = the layers ABOVE `playing`, bottom to top, at most 3; `layer1` = Layer 1's
+// own fader and bypass. Both written only when used: older documents stay byte-identical.
+const MAPPING_LAYER_BLENDS = ['screen', 'add', 'lighten', 'normal', 'multiply', 'difference']
+const normalizeMappingLayers = (layers, visuals) => {
+    if (!Array.isArray(layers)) return []
+    const known = new Set(visuals.map((visual) => visual.id))
+    const seen = new Set()
+    const out = []
+    for (const layer of layers) {
+        if (out.length >= 3) break
+        if (!layer || typeof layer !== 'object' || Array.isArray(layer)) continue
+        const id = ensureString(layer.id, '').trim()
+        if (!id || seen.has(id)) continue
+        seen.add(id)
+        const playing = ensureString(layer.playing, '')
+        const opacity = Number(layer.opacity)
+        out.push({
+            id,
+            playing: known.has(playing) ? playing : '',
+            opacity: Number.isFinite(opacity) ? Math.max(0, Math.min(1, opacity)) : 1,
+            blend: MAPPING_LAYER_BLENDS.includes(layer.blend) ? layer.blend : 'screen',
+            ...(layer.bypass === true ? { bypass: true } : {})
+        })
+    }
+    return out
+}
+const normalizeMappingLayerOne = (layer) => {
+    if (!layer || typeof layer !== 'object' || Array.isArray(layer)) return null
+    const out = {}
+    const opacity = Number(layer.opacity)
+    if (Number.isFinite(opacity) && opacity < 1) out.opacity = Math.max(0, opacity)
+    if (layer.bypass === true) out.bypass = true
+    return Object.keys(out).length ? out : null
+}
+
 export const normalizeMappingState = (mapping = {}) => {
     const source = mapping && typeof mapping === 'object' ? mapping : {}
     const output = source.output && typeof source.output === 'object' ? source.output : {}
@@ -2211,6 +2247,8 @@ export const normalizeMappingState = (mapping = {}) => {
         effects: normalizeMappingEffects(source.effects),
         // A playing id that names no visual is cleared rather than left to point at nothing.
         playing: visuals.some((visual) => visual.id === playing) ? playing : '',
+        ...(normalizeMappingLayers(source.layers, visuals).length ? { layers: normalizeMappingLayers(source.layers, visuals) } : {}),
+        ...(normalizeMappingLayerOne(source.layer1) ? { layer1: normalizeMappingLayerOne(source.layer1) } : {}),
         reference: normalizeMappingReference(source.reference),
         grid: Math.max(0, Math.min(200, Math.round(ensureNumber(source.grid, defaultMappingState.grid)))),
         fade: Math.max(0, Math.min(30, ensureNumber(source.fade, defaultMappingState.fade))),
