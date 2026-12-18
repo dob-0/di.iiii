@@ -42,16 +42,22 @@
     pointer-events: none;
 }
 .raw-card-face--image {
-    object-fit: cover;
+    object-fit: contain;
     background: #000;
 }
 .raw-card-face--swatch {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: flex-start;
 }
+.raw-card-face--swatch.is-empty {
+    color: rgba(255, 255, 255, 0.62);
+    font-family: var(--di-mono, monospace);
+    font-size: 11px;
+    padding: 0 6px;
+}
 .raw-card-face-value {
-    margin: 6px;
+    margin: 0 4px;
     padding: 1px 5px;
     background: rgba(0, 0, 0, 0.55);
     color: #fff;

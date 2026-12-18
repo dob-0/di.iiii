@@ -1,4 +1,4 @@
-import { getNodeInputs } from '../../project/nodeRegistry.js'
+import { getNodeInputs, getNodeType } from '../../project/nodeRegistry.js'
 import { isPictureType } from '../../project/tops/vjDeck.js'
 import { cardPreviewKind } from '../components/cardPreview/previewTypes.js'
 
@@ -21,7 +21,20 @@ export const cardEmptyHint = (node, { edges = [], hasShape = false, scopeNodes =
         return `Wire a picture into ${pictureInputs[0].label}`
     }
     if (cardPreviewKind(node.typeId) !== 'shape' || hasShape) return null
-    if (PLACE_INSIDE.has(node.typeId)) return 'Place shapes inside ›'
+    if (PLACE_INSIDE.has(node.typeId)) {
+        // A group that already holds things that are not shapes (decoders, notes,
+        // pictures) says what it holds, never "place shapes inside" (N10462 map).
+        const inside = (Array.isArray(scopeNodes) ? scopeNodes : [])
+            .filter((other) => other?.parentId === node.id && !String(other.typeId).startsWith('port.'))
+        if (!inside.length) return 'Place shapes inside ›'
+        const counts = new Map()
+        for (const other of inside) {
+            const label = getNodeType(other.typeId)?.label || other.typeId
+            counts.set(label, (counts.get(label) || 0) + 1)
+        }
+        const parts = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([label, n]) => `${n} ${label}`)
+        return `${parts.join(' · ')}${counts.size > 2 ? ' …' : ''} inside ›`
+    }
     const shapeInputs = getNodeInputs(node, scopeNodes).filter((port) => port.type === 'geometry')
     // Wired but nothing arriving yet is not "wire a shape" — the person already
     // did; the box stays quiet rather than tell them something false.

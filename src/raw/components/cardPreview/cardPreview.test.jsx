@@ -37,7 +37,7 @@ describe('which cards carry a preview', () => {
             'geom.circle', 'geom.cone', 'geom.constructor', 'geom.cube', 'geom.cylinder',
             'geom.array', 'geom.geo', 'geom.line', 'geom.plane', 'geom.sphere', 'geom.torus',
             'geom.transform', 'light.apc40', 'light.cues', 'light.decode', 'light.desk', 'light.lamp', 'light.point',
-            'shape.merge', 'value.color', 'view.image', 'world.environment', 'world.light', 'world.room'
+            'shape.merge', 'view.image', 'world.environment', 'world.light', 'world.room'
         ].sort())
     })
 
@@ -52,7 +52,7 @@ describe('which cards carry a preview', () => {
         expect(cardPreviewKind('light.decode')).toBe('rig')
         expect(cardPreviewKind('light.lamp')).toBe('rig')
         expect(cardPreviewKind('view.image')).toBe('image')
-        expect(cardPreviewKind('value.color')).toBe('swatch')
+        expect(cardPreviewKind('value.color')).toBe(null)
         expect(cardPreviewKind('math.op')).toBe(null)
         expect(cardPreviewKind('media.audio')).toBe(null)
         expect(cardPreviewKind('nope.nothing')).toBe(null)

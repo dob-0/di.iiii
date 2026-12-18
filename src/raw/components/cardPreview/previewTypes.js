@@ -44,7 +44,10 @@ const SHAPE_CARRIERS = new Set(['geom.geo', 'geom.constructor'])
 // A flat face, not a render: the picture an Image card holds and the colour a
 // Colour card holds, drawn straight on the card (CardFace.jsx). Before this the
 // two cards had an empty body and the name was drawn huge over the port label.
+// The picture grows the card like a preview; the colour is a band in the card's
+// own port row, so a palette laid out at the card's plain height never overlaps.
 const FACE_TYPES = { 'view.image': 'image', 'value.color': 'swatch' }
+const GROWING_FACES = new Set(['image'])
 export const cardFaceKind = (typeId) => FACE_TYPES[typeId] || null
 
 const kindCache = new Map()
@@ -54,7 +57,7 @@ export const cardPreviewKind = (typeId) => {
     if (kindCache.has(typeId)) return kindCache.get(typeId)
     const type = getNodeType(typeId)
     let kind = null
-    if (type && FACE_TYPES[typeId]) kind = FACE_TYPES[typeId]
+    if (type && FACE_TYPES[typeId]) kind = GROWING_FACES.has(FACE_TYPES[typeId]) ? FACE_TYPES[typeId] : null
     else if (type && !NO_PREVIEW.has(typeId)) {
         if (RIG_TYPES.has(typeId)) kind = 'rig'
         else if (LIGHT_TYPES.has(typeId)) kind = 'light'

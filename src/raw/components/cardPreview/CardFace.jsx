@@ -22,12 +22,12 @@ export const cardFaceImageUrl = (node, assetMap = null) => {
     return (asset?.url || '').trim() || null
 }
 
-export default function CardFace({ node, top, assetMap = null, liveOutputs = null }) {
+export default function CardFace({ node, top, width = TOP_PICTURE_WIDTH, height = TOP_PICTURE_HEIGHT, assetMap = null, liveOutputs = null }) {
     const kind = cardFaceKind(node?.typeId)
-    const box = { top, width: TOP_PICTURE_WIDTH, height: TOP_PICTURE_HEIGHT }
+    const box = { top, width, height }
     if (kind === 'swatch') {
         const colour = cardFaceColour(node, liveOutputs)
-        if (!colour) return <span className="raw-card-empty-hint" style={box}>No colour set</span>
+        if (!colour) return <span className="raw-card-face raw-card-face--swatch is-empty" style={box} data-face="swatch">no colour</span>
         return (
             <span className="raw-card-face raw-card-face--swatch" style={{ ...box, background: colour }} data-face="swatch">
                 <span className="raw-card-face-value">{colour}</span>
@@ -37,6 +37,7 @@ export default function CardFace({ node, top, assetMap = null, liveOutputs = nul
     if (kind === 'image') {
         const url = cardFaceImageUrl(node, assetMap)
         if (!url) return <span className="raw-card-empty-hint" style={box}>No picture yet</span>
+        // contain, never crop: a poster or a stage plot is read whole
         return (
             <img className="raw-card-face raw-card-face--image" style={box} src={url} alt="" loading="lazy" decoding="async" draggable={false} data-face="image" />
         )

@@ -2332,7 +2332,9 @@ export default function RawGraphSurface({
                         // a picture or a live preview stays on the card down to the block tier
                         const pictureKind = isPictureType(node.typeId) || hasCardPreview(node.typeId)
                         const pictureTop = Math.max(inputs.length, outputs.length, 1) * PORT_ROW_HEIGHT + 4
-                        const bodyEmpty = !isEditing && !rowsShown && !portlessSummary
+                        // a Colour card's band (CardFace) is its body: no name drawn over it
+                        const swatchFace = cardFaceKind(node.typeId) === 'swatch' && tier !== 'block'
+                        const bodyEmpty = !isEditing && !rowsShown && !portlessSummary && !swatchFace
                         // the name fills the band above the picture when zoomed out; at full
                         // zoom the header title and port labels stay legible above the live picture
                         const bandTitle = bodyEmpty && pictureKind && tier !== 'block' && tier !== 'full'
@@ -2579,11 +2581,22 @@ export default function RawGraphSurface({
                                         size as a picture operator's picture, below the ports, so
                                         no port or wire moves. Unmounted at the block tier,
                                         which is what keeps a zoomed-out desk free. */}
-                                    {hasPicture && cardFaceKind(node.typeId) ? (
+                                    {hasPicture && cardFaceKind(node.typeId) === 'image' ? (
                                         <CardFace
                                             node={node}
                                             top={Math.max(inputs.length, outputs.length, 1) * PORT_ROW_HEIGHT + 4}
+                                            width={cardWidth(node) - 16}
+                                            height={Math.max(TOP_PICTURE_HEIGHT, baseH - HEADER_HEIGHT - Math.max(inputs.length, outputs.length, 1) * PORT_ROW_HEIGHT - 12)}
                                             assetMap={assetMap}
+                                            liveOutputs={liveOutputs}
+                                        />
+                                    ) : null}
+                                    {swatchFace ? (
+                                        <CardFace
+                                            node={node}
+                                            top={3}
+                                            width={Math.max(24, cardWidth(node) - 16 - 72)}
+                                            height={PORT_ROW_HEIGHT - 6}
                                             liveOutputs={liveOutputs}
                                         />
                                     ) : null}
