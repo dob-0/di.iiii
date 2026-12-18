@@ -25,15 +25,15 @@ test('--url (both spellings) and DI_DESKTOP_URL give a custom channel, flags bea
 })
 
 test('one show app: a dev copy opens in the main local di; --test is the one test app', () => {
-    const c = p.resolveTarget(['--url', 'http://bcco-one.diiii.localhost/space/x'], {})
-    assert.deepEqual([c.channel, c.origin, c.url, c.copy], ['local', 'http://diiii.localhost', 'http://bcco-one.diiii.localhost/space/x', true])
+    const c = p.resolveTarget(['--url', 'http://copy-a.diiii.localhost/space/x'], {})
+    assert.deepEqual([c.channel, c.origin, c.url, c.copy], ['local', 'http://diiii.localhost', 'http://copy-a.diiii.localhost/space/x', true])
     assert.ok(p.isAllowedUrl(c.url, c.allowed), 'the copy is trusted in the main app')
     assert.equal(p.resolveTarget(['--url', 'http://two.diiii.localhost/'], {}).channel, 'local')
-    const t1 = p.resolveTarget(['--test', '--url', 'http://bcco-one.diiii.localhost/'], {})
+    const t1 = p.resolveTarget(['--test', '--url', 'http://copy-a.diiii.localhost/'], {})
     const t2 = p.resolveTarget(['--url', 'http://127.0.0.1:5173/'], { DI_DESKTOP_TEST: '1' })
-    assert.deepEqual([t1.channel, t2.channel, t1.origin], ['test', 'test', 'http://bcco-one.diiii.localhost'])
+    assert.deepEqual([t1.channel, t2.channel, t1.origin], ['test', 'test', 'http://copy-a.diiii.localhost'])
     // plain mode trusts no copies: a copy stays an app of its own there
-    assert.match(p.resolveTarget(['--plain', '--url', 'http://bcco-one.diiii.localhost/'], {}).channel, /^custom-/)
+    assert.match(p.resolveTarget(['--plain', '--url', 'http://copy-a.diiii.localhost/'], {}).channel, /^custom-/)
 })
 
 test('bad or conflicting input is an error, never a silent pick', () => {

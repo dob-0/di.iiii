@@ -2,7 +2,7 @@
 
 Owner: many di apps open; a new build does not update the running one and the old ones never close.
 
-Found (aylmo, checked before 21:08): two di-desktop apps at once (their start times 19:35:14 and 20:40:58 from ps, separate AppImage mounts); 11 `di-desktop-custom-<hash>` profiles, one per dev address. Cause: one profile per address = one app per dev copy; and a second start of a running profile is handed to the OLD app, so a newer build never runs.
+Found (the laptop, checked before 21:08): two di-desktop apps at once (their start times 19:35:14 and 20:40:58 from ps, separate AppImage mounts); 11 `di-desktop-custom-<hash>` profiles, one per dev address. Cause: one profile per address = one app per dev copy; and a second start of a running profile is handed to the OLD app, so a newer build never runs.
 
 Change (desktop/src/policy.js `takeoverOf`, `readBuild`; desktop/src/main.js second-instance):
 - every address that is not prod/dev/local is the one test app, profile `di-desktop-test`;
