@@ -8,6 +8,15 @@ export const PREVIEW_ENTER_EXHIBITION_KIND = 'enter-exhibition'
 // CODE_PREVIEW_PAINT_TIMEOUT_MS for why this exists and why "the DOM never
 // changes again" is not itself proof of anything either way.
 export const PREVIEW_PAINT_CONFIRMED_KIND = 'preview-paint-confirmed'
+// Sent once by a ?preview=1 page after it has loaded: how much of its first
+// screen is picture (canvas, video, image, svg, background picture) rather than
+// text. A text page (a run sheet, notes) has nothing to show as a thumbnail, so
+// the card keeps its name instead (owner N10409). { kind, visual, ratio }
+// Only the first screen counts, as that is what the thumbnail shows: a page
+// whose pictures start below it reads as text.
+export const PREVIEW_CONTENT_KIND = 'preview-content'
+// At least this share of the first screen must be picture to count as visual.
+export const PREVIEW_VISUAL_MIN_RATIO = 0.2
 
 export const PREVIEW_ISSUE_CODES = {
     storageUnavailable: 'storage_unavailable',
@@ -37,6 +46,8 @@ const buildBootstrapScript = (pageQuery, pageOrigin, pageHash = '', bridgeSecret
     const MESSAGE_TYPE = ${JSON.stringify(PREVIEW_HOST_MESSAGE_TYPE)};
     const ENTER_EXHIBITION_KIND = ${JSON.stringify(PREVIEW_ENTER_EXHIBITION_KIND)};
     const PAINT_CONFIRMED_KIND = ${JSON.stringify(PREVIEW_PAINT_CONFIRMED_KIND)};
+    const CONTENT_KIND = ${JSON.stringify(PREVIEW_CONTENT_KIND)};
+    const VISUAL_MIN_RATIO = ${JSON.stringify(PREVIEW_VISUAL_MIN_RATIO)};
     const ISSUE_CODES = ${JSON.stringify(PREVIEW_ISSUE_CODES)};
     const issueState = new Set();
 
@@ -124,6 +135,64 @@ const buildBootstrapScript = (pageQuery, pageOrigin, pageHash = '', bridgeSecret
         } else {
             watchForLife();
         }
+        // Picture or text? Measured once the page and its pictures have
+        // loaded (plus a short settle for a script that draws late): the
+        // on-screen area of drawn things, clipped to the first screen,
+        // against the screen. Nested pictures can count twice; capped at 1.
+        const measureContent = () => {
+            try {
+                const vw = window.innerWidth || 1;
+                const vh = window.innerHeight || 1;
+                let area = 0;
+                const add = (el) => {
+                    const b = el.getBoundingClientRect();
+                    const w = Math.max(0, Math.min(b.right, vw) - Math.max(b.left, 0));
+                    const h = Math.max(0, Math.min(b.bottom, vh) - Math.max(b.top, 0));
+                    if (w >= 48 && h >= 48) area += w * h;
+                };
+                document.querySelectorAll('canvas,video,img,svg,iframe,object,embed').forEach(add);
+                const all = [document.documentElement, document.body, ...(document.body ? document.body.querySelectorAll('*') : [])];
+                for (const el of all) {
+                    if (!el) continue;
+                    const bg = getComputedStyle(el).backgroundImage;
+                    if (bg && bg.indexOf('url(') !== -1) add(el);
+                }
+                const ratio = Math.min(1, area / (vw * vh));
+                // A page that draws (canvas, video) anywhere is never called
+                // text: it may still be loading what it draws.
+                const draws = Boolean(document.querySelector('canvas,video'));
+                return { visual: draws || ratio >= VISUAL_MIN_RATIO, ratio };
+            } catch {
+                return null;
+            }
+        };
+        const reportContent = (reading) => {
+            try {
+                window.parent?.postMessage({
+                    source: MESSAGE_TYPE,
+                    type: MESSAGE_TYPE,
+                    kind: CONTENT_KIND,
+                    visual: reading.visual,
+                    ratio: reading.ratio
+                }, '*');
+            } catch {
+                // Cross-context messaging failed: the card keeps its preview.
+            }
+        };
+        // Two readings, at load + 1.5 s and + 6 s: a page that fetches or
+        // imports what it shows after 'load' gets a second chance. Text only
+        // when both say text; measuring failed = say nothing (preview stays).
+        const afterLoad = () => setTimeout(() => {
+            const first = measureContent();
+            if (!first) return;
+            if (first.visual) { reportContent(first); return; }
+            setTimeout(() => {
+                const second = measureContent();
+                if (second) reportContent(second);
+            }, 4500);
+        }, 1500);
+        if (document.readyState === 'complete') afterLoad();
+        else window.addEventListener('load', afterLoad, { once: true });
     }
 
     window.diiEnterExhibition = () => {

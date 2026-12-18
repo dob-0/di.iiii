@@ -28,13 +28,14 @@ import {
     buildPresentationPreviewDocument,
     PREVIEW_ENTER_EXHIBITION_KIND,
     PREVIEW_HOST_MESSAGE_TYPE,
+    PREVIEW_CONTENT_KIND,
     PREVIEW_PAINT_CONFIRMED_KIND
 } from '../../utils/presentationPreviewDocument.js'
 import { bundleCodeFiles } from '../../utils/codeFilesBundle.js'
 import { overlayButtonStyle, overlayCardStyle, quietPreviewFallbackStyle } from './publicViewerStyles.js'
 import { consumeArriveWalking } from '../../components/arriveWalking.js'
 import { buildAppSpacePath, buildSpaceBrickPath, buildSpaceContentsPath } from '../../utils/spaceRouting.js'
-import { isEmbedRequest, isFramedByOthers } from '../../utils/previewMode.js'
+import { isEmbedRequest, isFramedByOthers, signalPreviewText } from '../../utils/previewMode.js'
 import { hasRig } from '../../rigbuild/hasRigLamps.js'
 import RigVersionSwitch from '../../rigbuild/RigVersionSwitch.jsx'
 import SceneBar, { EditInStudio, barButtonStyle, studioHref } from '../../rigbuild/SceneBar.jsx'
@@ -340,7 +341,8 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
     // Work in the node lane. The renderer that can show it is not the one walk
     // mode uses — see the Walk / Fly control below. Only a graph that draws in the room counts (graphRoom.js): a VJ
     // Deck alone is not a node room, and hid the Fly button on MOXIR v2-11.
-    const hasGraph = useGraphMakesRoom(document?.nodes) === true
+    const graphRoom = useGraphMakesRoom(document?.nodes)
+    const hasGraph = graphRoom === true
     // What walk mode would actually have to show. `entities` is always an array
     // after normalization, so presence proves nothing — length does. Explicitly
     // hidden entities are dropped with their whole subtree by LiveProjectScene,
@@ -353,6 +355,15 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
     // view where a Walk / Fly button means nothing: there is no room, only a
     // page in an iframe.
     const isSpatialEntry = entryView === 'scene' || entryView === 'fixed-camera'
+    // A card thumbnail of a room with nothing in it (no shown entity, and no
+    // node that draws a room) is an empty floor: tell the card's host, which
+    // may keep the card's name instead (brick Output lens, owner N10409).
+    // Waits for graphRoom to be known (null while the node registry loads).
+    const emptyRoomPreview = isPreview && state.status === 'ready' && isSpatialEntry
+        && graphRoom === false && !hasWalkableEntities
+    useEffect(() => {
+        if (emptyRoomPreview) signalPreviewText('', 0)
+    }, [emptyRoomPreview])
     // The one gate walk mode has: shared by the Walk / Fly button and the
     // arrive-walking effect below.
     const walkGateOpen = isSpatialEntry && (!hasGraph || hasWalkableEntities) && !isPreview && !isEmbed
@@ -519,12 +530,18 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                 setCodePreviewStalled(false)
                 return
             }
+            if (event.data?.kind === PREVIEW_CONTENT_KIND) {
+                // A thumbnail of a text page: tell the card's host, which
+                // may keep the card's name instead (brick Output lens).
+                if (isPreview && event.data.visual === false) signalPreviewText('', Number(event.data.ratio) || 0)
+                return
+            }
             if (event.data?.kind !== PREVIEW_ENTER_EXHIBITION_KIND) return
             setViewMode('scene')
         }
         window.addEventListener('message', handleMessage)
         return () => window.removeEventListener('message', handleMessage)
-    }, [showCodeView])
+    }, [showCodeView, isPreview])
 
     useEffect(() => {
         if (!projectId) return undefined

@@ -6430,3 +6430,115 @@ body:has(.mode-mark) .raw-graph-zoom-controls {
     color: var(--di-dim);
     line-height: 1.35;
 }
+
+/* ── Output lens on level bricks (BrickOutputBody) ─────────────────────────
+   The card shows what the brick puts out: a 16:9 picture on top, the name in
+   the room left below it, the in/out pins over the picture's top edge so
+   wiring still works exactly as in the Names lens. */
+.raw-graph-brick-card.is-output {
+    display: block;
+    padding: 0;
+    overflow: hidden;
+}
+
+.raw-graph-brick-card.is-output .raw-brick-output {
+    margin: 0;
+    width: 100%;
+    border: 0;
+    border-bottom: 1px solid var(--di-line);
+}
+
+.raw-graph-brick-card.is-output .raw-brick-output--empty {
+    aspect-ratio: 16 / 9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--di-bg);
+    color: var(--di-dim);
+    font-size: var(--raw-text-meta);
+}
+
+.raw-graph-brick-card.is-output .raw-brick-port-row {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    border-bottom: 0;
+    background: linear-gradient(var(--di-scrim-strong), transparent);
+    z-index: 1;
+}
+
+.raw-brick-output-title {
+    display: flex;
+    align-items: center;
+    padding: 0 var(--raw-s-2);
+    overflow: hidden;
+}
+
+.raw-brick-output-name {
+    display: block;
+    width: 100%;
+    font-weight: 700;
+    color: var(--di-text);
+    overflow-wrap: normal;
+}
+
+/* Names / Output at the end of the zoom strip: a gap from Fit (another
+   question), the picked one drawn as selected — the only accent. */
+.raw-graph-zoom-controls button.raw-zoom-cell.raw-zoom-lens:first-of-type,
+.raw-graph-zoom-controls button.raw-zoom-fit + button.raw-zoom-lens {
+    margin-left: var(--raw-s-2);
+    border-left-width: 1px;
+}
+.raw-graph-zoom-controls button.raw-zoom-cell.raw-zoom-lens.is-active {
+    border-color: var(--di-cyan);
+    color: var(--di-cyan);
+    position: relative;
+}
+
+/* Zoomed far out: the name lies over the picture's foot. */
+.raw-brick-output-title.is-over {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: var(--raw-s-1) var(--raw-s-2);
+    background: linear-gradient(transparent, var(--di-scrim-strong) 28%);
+}
+
+/* A page inside the picture can carry its own scroll bar (a code page scrolls
+   in a frame of its own, out of reach of the preview's no-scrollbar style).
+   Laying the frame out 24px wider puts that bar past the card's clipped edge. */
+.raw-graph-brick-card.is-output .raw-brick-output iframe {
+    width: 1048px !important;
+}
+
+/* In a narrow window the centred card dock reached the zoom strip (now
+   longer by Names / Output): there it sits one row higher instead. */
+@media (max-width: 1100px) {
+    .raw-brick-dock {
+        bottom: calc(var(--raw-s-3) + 44px + var(--raw-cell) + var(--raw-s-2) + env(safe-area-inset-bottom));
+    }
+}
+
+/* The dock's name is never cut: a long one wraps onto a second line. */
+.raw-brick-dock-label {
+    white-space: normal;
+    text-overflow: clip;
+    overflow: visible;
+    max-width: 260px;
+    align-self: stretch;
+    line-height: 1.2;
+}
+
+/* Output lens, a card with nothing to picture (owner N10409): the port row
+   stays in the flow on top, the name fills the card below it. */
+.raw-graph-brick-card.is-name-only .raw-brick-port-row {
+    position: relative;
+    background: none;
+    border-bottom: 1px solid var(--di-line);
+}
+.raw-graph-brick-card.is-name-only .raw-brick-output-title {
+    align-items: flex-start;
+    padding-top: var(--raw-s-1);
+}

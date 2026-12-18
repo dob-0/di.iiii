@@ -27,6 +27,7 @@ import {
 import { isPictureType, pictureIdOf } from '../../project/tops/vjDeck.js'
 import TopThumbnail from './TopThumbnail.jsx'
 import CardPreview from './cardPreview/CardPreview.jsx'
+import BrickOutputBody from './BrickOutputBody.jsx'
 import { hasCardPreview } from './cardPreview/previewTypes.js'
 import { cardEmptyHint } from '../utils/cardEmptyHint.js'
 import { isTypingTarget, keyHint, matchesKeyId } from '../input/keymap.js'
@@ -110,6 +111,17 @@ export const farTitleLayout = (zoom, cardH) => {
 const FILL_TITLE_MAX_SCREEN_PX = 36
 const FILL_TITLE_MIN_SCREEN_PX = 8
 const FILL_TITLE_LINE = 1.05
+// The brick port row's height (raw.css .raw-brick-port-row).
+const BRICK_PORT_ROW_H = 24
+// The Output name band's padding (raw.css .raw-brick-output-title: --raw-s-2
+// each side; --raw-s-1 on top of a name-only card). fillTitleLayout takes 14
+// off the width it is given, so it is handed the band's inner width + 14.
+const OUTPUT_BAND_PAD_X = 16
+const NAME_BAND_PAD_TOP = 4
+// A big bold last line's glyph box reaches a little past its 1.05 line;
+// keep that share of the room spare so it never passes the card's foot.
+const NAME_GLYPH_SPARE = 0.06
+const bandTitleW = (cardW) => cardW - OUTPUT_BAND_PAD_X + 14
 const TITLE_FONT = (px) => `700 ${px}px Inter, "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`
 // how many lines `title` takes at `px` (graph units) in a box `width` wide; measured
 // 4% narrower than drawn, so it wraps early rather than late
@@ -309,6 +321,12 @@ export default function RawGraphSurface({
     onMoveBrick = null,
     onConnectBrick = null,
     onDeleteBrickWire = null,
+    // 'names' (the brick's name fills the card) or 'output' (the card shows
+    // what the brick puts out, BrickOutputBody). Defaulted: Studio passes none.
+    brickLens = 'names',
+    // Extra cells at the end of the zoom strip (the bricks' Names / Output
+    // switch: it says what the canvas shows, so it sits by the zoom).
+    zoomStripExtra = null,
     // How many nodes each node contains, by node id. Optional and defaulted:
     // Studio wraps this component read-only and passes nothing, and must keep
     // rendering exactly as before.
@@ -2095,6 +2113,7 @@ export default function RawGraphSurface({
                     selection is framed by the F key (the ◎ button went: one
                     strip, [−] [100%] [+] [Fit], audit §3.8). */}
                 <button type="button" className="raw-zoom-cell raw-zoom-fit" aria-label="Fit graph" title="Fit the whole graph (H)" onClick={() => fitGraph({ everything: true })}>Fit</button>
+                {zoomStripExtra}
             </div>
             {cardsInView.length === 0 ? (
                 // A blank workspace opens in ZEN, where there is NO topbar — so
@@ -2717,17 +2736,35 @@ export default function RawGraphSurface({
                         const isSelected = card.projectId === selectedBrickId || card.id === selectedBrickId
                         const isHeld = draggingBrickId === card.id
                         const isWireTarget = Boolean(pendingBrickWire && pendingBrickWire.fromBrickId !== card.id)
-                        const showBrickBody = tier === 'full'
+                        // Output lens, a card with no picture (nothing in it, a text page,
+                        // an empty room, or one he hid): its name fills the card, as zoomed
+                        // out, never the Names lens's inner body (owner N10409).
+                        const outputNameOnly = brickLens === 'output' && (card.previewHidden || card.outputNone)
+                        const showBrickBody = tier === 'full' && !outputNameOnly
                         const showBrickPorts = tier === 'full' || tier === 'summary'
                         const brickFill = !showBrickBody ? fillTitleLayout(zoom, cardH - 4, card.label, cardW) : null
                         const t = brickFill || farTitleLayout(zoom, cardH)
                         const swatch = !showBrickBody && !brickFill
+                        // A card whose preview he hid draws as in the Names lens.
+                        const isOutput = brickLens === 'output' && !card.previewHidden && !card.outputNone
+                        // Output lens: a 16:9 picture on top, the name below in what is left.
+                        const outputTitleRoom = cardH - Math.round(cardW * 9 / 16)
+                        // Zoomed far out the name no longer fits below the picture:
+                        // it then lies over the picture's foot instead of going away.
+                        const outBelow = isOutput ? fillTitleLayout(zoom, outputTitleRoom, card.label, bandTitleW(cardW)) : null
+                        const outT = outBelow || (isOutput ? fillTitleLayout(zoom, Math.round(cardH * 0.45), card.label, bandTitleW(cardW)) : null)
+                        const outOver = isOutput && !outBelow && Boolean(outT)
+                        // A no-picture card in Output: the port row on top, the name filling
+                        // the rest below it (never over the port labels).
+                        const nameCard = outputNameOnly
+                        const nameRoom = cardH - (onConnectBrick ? BRICK_PORT_ROW_H : 0)
+                        const nameT = nameCard ? (fillTitleLayout(zoom, nameRoom - NAME_BAND_PAD_TOP - Math.round(nameRoom * NAME_GLYPH_SPARE), card.label, bandTitleW(cardW)) || farTitleLayout(zoom, nameRoom)) : null
                         return (
                             <div
                                 key={card.id}
                                 data-brick-id={card.projectId}
                                 data-brick-card-id={card.id}
-                                className={`raw-graph-node-card raw-graph-brick-card is-lod-${tier}${isSelected ? ' is-selected' : ''}${isHeld ? ' is-held' : ''}${isWireTarget ? ' is-wire-target' : ''}${swatch ? ' is-swatch' : ''}`}
+                                className={`raw-graph-node-card raw-graph-brick-card is-lod-${tier}${isSelected ? ' is-selected' : ''}${isHeld ? ' is-held' : ''}${isWireTarget ? ' is-wire-target' : ''}${swatch && !isOutput && !nameCard ? ' is-swatch' : ''}${isOutput || nameCard ? ' is-output' : ''}${nameCard ? ' is-name-only' : ''}`}
                                 style={{
                                     position: 'absolute',
                                     left: card.graphX,
@@ -2781,7 +2818,7 @@ export default function RawGraphSurface({
                                     }
                                 }}
                             >
-                                <header className="raw-graph-node-header raw-brick-header">
+                                {isOutput || nameCard ? null : (<header className="raw-graph-node-header raw-brick-header">
                                     {card.isLive && showBrickBody ? (
                                         <span className="raw-brick-live-dot" title="Active" aria-hidden="true">●</span>
                                     ) : null}
@@ -2797,8 +2834,9 @@ export default function RawGraphSurface({
                                             {card.isDoor ? '3D door' : card.category}
                                         </span>
                                     ) : null}
-                                </header>
-                                {showBrickPorts && onConnectBrick ? (
+                                </header>)}
+                                {isOutput ? <BrickOutputBody card={card} /> : null}
+                                {(showBrickPorts || isOutput || nameCard) && onConnectBrick ? (
                                     <div className="raw-brick-port-row">
                                         <span
                                             className="raw-brick-port raw-brick-port--in"
@@ -2828,7 +2866,28 @@ export default function RawGraphSurface({
                                         />
                                     </div>
                                 ) : null}
-                                {showBrickBody ? (
+                                {isOutput ? (
+                                    <div
+                                        className={`raw-brick-output-title${outOver ? ' is-over' : ''}`}
+                                        style={outOver ? undefined : { height: outputTitleRoom }}
+                                    >
+                                        {outT ? (
+                                            <span
+                                                className="raw-brick-output-name"
+                                                style={{ fontSize: `${outT.fontSize}px`, lineHeight: FILL_TITLE_LINE }}
+                                            >{card.label}</span>
+                                        ) : null}
+                                    </div>
+                                ) : null}
+                                {nameCard ? (
+                                    <div className="raw-brick-output-title" style={{ height: nameRoom }}>
+                                        <span
+                                            className="raw-brick-output-name"
+                                            style={{ fontSize: `${nameT.fontSize}px`, lineHeight: FILL_TITLE_LINE }}
+                                        >{card.label}</span>
+                                    </div>
+                                ) : null}
+                                {showBrickBody && !isOutput ? (
                                     <div className="raw-brick-body">
                                         {card.swatches?.length ? (
                                             <div className="raw-brick-swatches" aria-label={`Palette inside ${card.label}`}>

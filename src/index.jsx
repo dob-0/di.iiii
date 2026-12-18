@@ -5,7 +5,7 @@ import RootApp from './RootApp.jsx'
 import { ensureRuntimeConsole } from './services/runtimeConsole.js'
 import { suppressNativeDrag } from './utils/suppressNativeDrag.js'
 import { trackEvent } from './utils/track.js'
-import { watchPreviewPaint } from './utils/previewMode.js'
+import { isPreviewRequest, watchPreviewPaint } from './utils/previewMode.js'
 import { getInitialSpaceIdFromLocation, getPlatformRedirect } from './utils/spaceRouting.js'
 import { resolveHostSpace } from './utils/hostSpace.js'
 import { installPreloadRecovery } from './utils/preloadRecovery.js'
@@ -36,6 +36,15 @@ const boot = async () => {
     try {
         watchPreviewPaint({ spaceId: getInitialSpaceIdFromLocation() })
     } catch { /* a thumbnail that cannot report must still render */ }
+    // A thumbnail is a picture, never scrolled: its scroll bars drew a white
+    // stripe down the right edge of every card that showed a page.
+    try {
+        if (isPreviewRequest(window.location.search)) {
+            const style = document.createElement('style')
+            style.textContent = '*{scrollbar-width:none !important}*::-webkit-scrollbar{display:none !important}'
+            document.head.appendChild(style)
+        }
+    } catch { /* cosmetic only */ }
 
     // One anonymous 'view' per page load (no SPA route tracking on purpose).
     // The 'signup' marker must be read HERE: AuthReturnNotice strips ?auth=ok in

@@ -46,7 +46,7 @@ import {
     ARRANGE_MODES, FILTER_MODES, applyView, countStates, filterSpaces, isArchived, normalizeArrange, normalizeFilter, spaceState,
 } from '../utils/spaceArrange.js'
 import { lightingDeskPath, probeLightingDesk } from '../../map/lightingLink.js'
-import { PREVIEW_POSTER_MESSAGE, PREVIEW_READY_MESSAGE, PREVIEW_STUB_MESSAGE } from '../../utils/previewMode.js'
+import { PREVIEW_POSTER_MESSAGE, PREVIEW_READY_MESSAGE, PREVIEW_STUB_MESSAGE, PREVIEW_TEXT_MESSAGE } from '../../utils/previewMode.js'
 import '../styles/studio-space-hub.css'
 import { SPACE_BLURB_MAX } from '../utils/spaceBlurb.js'
 import LoadingScreen from '../../components/LoadingScreen.jsx'
@@ -152,7 +152,9 @@ const PREVIEW_VIEWPORT_HEIGHT = 576
 // loop). The iframe only mounts while the card is near the viewport so
 // off-screen spaces cost nothing, and unmounts again when scrolled away to
 // free its WebGL context. Boots are queued through requestPreviewBoot above.
-function SpaceCardPreview({ doorPath, label, blurb }) {
+// `live` (the bricks' Output lens): always show the real output, never the
+// name-only still — that lens exists to show what each thing puts out.
+export function SpaceCardPreview({ doorPath, label, blurb, live = false, onNoVisual = null }) {
     const hostRef = useRef(null)
     const frameRef = useRef(null)
     const [visible, setVisible] = useState(false)
@@ -167,10 +169,12 @@ function SpaceCardPreview({ doorPath, label, blurb }) {
     const [hovered, setHovered] = useState(false)
     const [hoverPainted, setHoverPainted] = useState(false)
     const releaseRef = useRef(null)
+    const onNoVisualRef = useRef(onNoVisual)
+    useEffect(() => { onNoVisualRef.current = onNoVisual }, [onNoVisual])
     // Default: a calm still, no hidden app per card (see spaceCardMode.js).
     // The stored poster of the 'live' mode still wins when there is one.
     const [mode] = useState(() => spaceCardPreviewMode())
-    const stillOnly = mode !== 'live' && !poster
+    const stillOnly = !live && mode !== 'live' && !poster
 
     useEffect(() => {
         const node = hostRef.current
@@ -221,6 +225,12 @@ function SpaceCardPreview({ doorPath, label, blurb }) {
         const onMessage = (event) => {
             if (event.origin !== window.location.origin) return
             const type = event.data?.type
+            if (type === PREVIEW_TEXT_MESSAGE) {
+                // The page is text, not a picture. Only a host that asked
+                // (onNoVisual) acts on it; the slot is freed by ready/poster.
+                if (event.source === frameRef.current?.contentWindow) onNoVisualRef.current?.(doorPath)
+                return
+            }
             if (type !== PREVIEW_READY_MESSAGE && type !== PREVIEW_STUB_MESSAGE && type !== PREVIEW_POSTER_MESSAGE) return
             if (event.source !== frameRef.current?.contentWindow) return
             if (type === PREVIEW_STUB_MESSAGE) setStub(true)

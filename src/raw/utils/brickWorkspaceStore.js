@@ -8,6 +8,8 @@ const emptyWorkspace = () => ({
     positions: {},
     wires: [],
     loops: [],
+    // Cards whose output picture is hidden in the Output lens (card id -> true).
+    hiddenPreviews: {},
     hasCustomWires: false
 })
 
@@ -21,6 +23,7 @@ export const readBrickWorkspace = (scopeKey) => {
             positions: parsed?.positions && typeof parsed.positions === 'object' ? parsed.positions : {},
             wires: Array.isArray(parsed?.wires) ? parsed.wires : [],
             loops: Array.isArray(parsed?.loops) ? parsed.loops : [],
+            hiddenPreviews: parsed?.hiddenPreviews && typeof parsed.hiddenPreviews === 'object' ? parsed.hiddenPreviews : {},
             hasCustomWires: Boolean(parsed?.hasCustomWires)
         }
     } catch {
@@ -35,6 +38,7 @@ export const writeBrickWorkspace = (scopeKey, state) => {
             positions: state?.positions || {},
             wires: Array.isArray(state?.wires) ? state.wires : [],
             loops: Array.isArray(state?.loops) ? state.loops : [],
+            hiddenPreviews: state?.hiddenPreviews && typeof state.hiddenPreviews === 'object' ? state.hiddenPreviews : {},
             hasCustomWires: Boolean(state?.hasCustomWires)
         }))
     } catch {
