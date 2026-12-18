@@ -40,6 +40,19 @@ import {
 } from '../utils/diCoreClient.js'
 
 const BRICK_LENS_KEY = 'dii:brick-lens'
+const TEXT_OUTPUTS_KEY = 'dii:brick-text-outputs'
+const readTextOutputs = () => {
+    try {
+        const raw = window.sessionStorage?.getItem(TEXT_OUTPUTS_KEY)
+        const parsed = raw ? JSON.parse(raw) : null
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+    } catch {
+        return {}
+    }
+}
+const writeTextOutputs = (value) => {
+    try { window.sessionStorage?.setItem(TEXT_OUTPUTS_KEY, JSON.stringify(value)) } catch { /* storage off: kept for this view only */ }
+}
 const readBrickLens = () => {
     try {
         const fromUrl = new URLSearchParams(window.location.search).get('lens')
@@ -81,6 +94,14 @@ export default function SpaceBrickSurface({
     const [selectedBrickId, setSelectedBrickId] = useState(null)
     const [selectedWireId, setSelectedWireId] = useState(null)
     const [workspace, setWorkspace] = useState(() => readBrickWorkspace(scopeKey))
+    // Output lens: pages measured as text, not pictures (dii:preview-text),
+    // by their output address. Kept for the tab, so a reload does not boot
+    // a text page again only to hear the same answer.
+    const [textOutputs, setTextOutputs] = useState(readTextOutputs)
+    const markTextOutput = useCallback((key) => {
+        setTextOutputs((prev) => (!key || prev[key] ? prev : { ...prev, [key]: true }))
+    }, [])
+    useEffect(() => { writeTextOutputs(textOutputs) }, [textOutputs])
     const [createOpen, setCreateOpen] = useState(false)
     const [newBrickTitle, setNewBrickTitle] = useState('')
     const [creating, setCreating] = useState(false)
@@ -280,10 +301,23 @@ export default function SpaceBrickSurface({
 
     const brickCards = useMemo(() => {
         const hidden = workspace.hiddenPreviews || {}
-        return [...baseBrickCards, ...loopBrickCards].map((card) => (
-            hidden[card.id] ? { ...card, previewHidden: true } : card
-        ))
-    }, [baseBrickCards, loopBrickCards, workspace.hiddenPreviews])
+        return [...baseBrickCards, ...loopBrickCards].map((card) => {
+            // Nothing to picture (an empty or nodes-only scene, or a page
+            // measured as text): the card keeps its name in Output too.
+            const textKey = card.outputHref ? `${card.outputHref}@${card.outputStamp || 0}` : ''
+            const measuredText = Boolean(textKey && !card.outputCoverUrl && textOutputs[textKey])
+            // false = he pressed Show preview on a card measured as text.
+            const forced = hidden[card.id] === false
+            return {
+                ...card,
+                previewHidden: hidden[card.id] === true,
+                previewForced: forced,
+                outputNone: !forced && (card.outputKind === 'none' || measuredText),
+                outputMeasuredText: measuredText,
+                onNoVisual: () => markTextOutput(textKey)
+            }
+        })
+    }, [baseBrickCards, loopBrickCards, workspace.hiddenPreviews, textOutputs, markTextOutput])
 
     const brickWires = useMemo(() => {
         if (workspace.hasCustomWires) return workspace.wires || []
@@ -659,21 +693,25 @@ export default function SpaceBrickSurface({
                                 }}
                             >{door.label}</a>
                         ))}
-                    {brickLens === 'output' ? (
+                    {brickLens === 'output' && selectedBrick.outputKind !== 'none' ? (
                         <button
                             type="button"
                             className="raw-brick-dock-cell"
-                            aria-pressed={Boolean(selectedBrick.previewHidden)}
+                            aria-pressed={Boolean(selectedBrick.previewHidden || selectedBrick.outputNone)}
                             onClick={() => {
                                 const cardId = selectedBrick.id
+                                // Hidden by him -> shown; measured as text -> shown anyway
+                                // (false); shown anyway -> back to the measure; shown -> hidden.
+                                const { previewHidden, outputNone, previewForced } = selectedBrick
                                 persistWorkspace((prev) => {
                                     const nextHidden = { ...(prev.hiddenPreviews || {}) }
-                                    if (nextHidden[cardId]) delete nextHidden[cardId]
+                                    if (previewHidden || previewForced) delete nextHidden[cardId]
+                                    else if (outputNone) nextHidden[cardId] = false
                                     else nextHidden[cardId] = true
                                     return { ...prev, hiddenPreviews: nextHidden }
                                 })
                             }}
-                        >{selectedBrick.previewHidden ? 'Show preview' : 'Hide preview'}</button>
+                        >{selectedBrick.previewHidden || selectedBrick.outputNone ? 'Show preview' : 'Hide preview'}</button>
                     ) : null}
                     {selectedBrick.isLoop ? (
                         <button

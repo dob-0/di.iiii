@@ -67,6 +67,12 @@ export const PREVIEW_STUB_MESSAGE = 'dii:preview-stub'
 // N. Same method as any many-previews grid: a picture per card, live only
 // where the pointer is.
 export const PREVIEW_POSTER_MESSAGE = 'dii:preview-poster'
+
+// The message a preview iframe posts when its page turned out to be text, not
+// a picture (measured inside the page, see presentationPreviewDocument.js's
+// PREVIEW_CONTENT_KIND). A host that shows only pictures (the brick canvas's
+// Output lens) keeps the card's name instead; others may ignore it.
+export const PREVIEW_TEXT_MESSAGE = 'dii:preview-text'
 const POSTER_WIDTH = 512
 const POSTER_HEIGHT = 288
 const POSTER_QUALITY = 0.72
@@ -157,6 +163,10 @@ const postToPreviewHost = (type, spaceId, extra = null) => {
 
 export function signalPreviewReady(spaceId = '') {
     return postToPreviewHost(PREVIEW_READY_MESSAGE, spaceId)
+}
+
+export function signalPreviewText(spaceId = '', ratio = 0) {
+    return postToPreviewHost(PREVIEW_TEXT_MESSAGE, spaceId, { ratio })
 }
 
 export function signalPreviewStub(spaceId = '') {

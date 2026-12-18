@@ -23,7 +23,7 @@ export default function BrickOutputBody({ card }) {
     }
     return (
         <div className="raw-brick-output ssh-card-preview" aria-hidden="true">
-            <SpaceCardPreview doorPath={card.outputHref} label={card.label} live />
+            <SpaceCardPreview doorPath={card.outputHref} label={card.label} live onNoVisual={card.onNoVisual} />
         </div>
     )
 }

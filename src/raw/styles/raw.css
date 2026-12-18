@@ -6528,3 +6528,15 @@ body:has(.mode-mark) .raw-graph-zoom-controls {
     align-self: stretch;
     line-height: 1.2;
 }
+
+/* Output lens, a card with nothing to picture (owner N10409): the port row
+   stays in the flow on top, the name fills the card below it. */
+.raw-graph-brick-card.is-name-only .raw-brick-port-row {
+    position: relative;
+    background: none;
+    border-bottom: 1px solid var(--di-line);
+}
+.raw-graph-brick-card.is-name-only .raw-brick-output-title {
+    align-items: flex-start;
+    padding-top: var(--raw-s-1);
+}

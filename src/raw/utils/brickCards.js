@@ -297,6 +297,24 @@ const enrichProjectVisuals = (project) => {
     }
 }
 
+// What a project can put on its card in the Output lens, read from the
+// layer counts the projects list already carries (src/project/layers.js):
+//   'none'    — nothing at all in it: the card keeps its name and no preview
+//               is booted (owner N10409: no empty floor)
+//   'measure' — something is in it; whether it LOOKS like anything is told by
+//               the preview itself (an empty room: PublicProjectViewer; a text
+//               page: presentationPreviewDocument.js), and the card keeps its
+//               name when it does not
+//   'unknown' — no counts (an older server, or not signed in): as 'measure'
+export const projectOutputKind = (project) => {
+    const counts = project?.layers && typeof project.layers === 'object' ? project.layers : null
+    if (!counts) return 'unknown'
+    if (counts.page) return 'measure'
+    const n = (key) => Number(counts[key]) || 0
+    const keys = ['things', 'images', 'videos', 'surfaces', 'nodes', 'wires', 'files']
+    return keys.some((key) => n(key) > 0) ? 'measure' : 'none'
+}
+
 export const projectBrickSummary = (project) => {
     const counts = project?.layers && typeof project.layers === 'object' ? project.layers : null
     if (counts) {
@@ -468,6 +486,9 @@ export function buildProjectBrickCards(
             // drawn small by the same ?preview=1 thumbnail the old space cards use.
             outputHref: publicHrefOf(spaceId, project),
             outputCoverUrl: null,
+            outputKind: projectOutputKind(project),
+            // A page measured as text is measured again once the project changes.
+            outputStamp: Number(project.updatedAt) || 0,
             primaryHref: projectBrickPrimaryHref(project, { spaceId, canEdit }),
             doors: projectBrickDoors(project, { spaceId, isLocalInstall, canEdit, allTools }),
             familyColor: color,
