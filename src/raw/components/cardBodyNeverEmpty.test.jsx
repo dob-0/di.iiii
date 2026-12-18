@@ -26,6 +26,8 @@ const bodyShows = (card) => {
     if ([...card.querySelectorAll('.raw-graph-node-content-line')].some((l) => l.textContent.trim())) shows.push('rows')
     if (card.querySelector('.raw-graph-node-summary')?.textContent.trim()) shows.push('summary')
     if (card.querySelector('canvas')) shows.push('picture')
+    // an Image card's picture or a Colour card's colour (CardFace.jsx), or its one muted line
+    if (card.querySelector('.raw-card-face, .raw-card-empty-hint')?.textContent?.trim?.() || card.querySelector('.raw-card-face')) shows.push('face')
     if (card.querySelector('.raw-graph-node-edit')) shows.push('editor')
     return shows
 }

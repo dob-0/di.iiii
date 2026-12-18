@@ -68,7 +68,7 @@ describe('SpaceBrickSurface — unified native di.iiii bricks & SurfaceBar parit
         vi.clearAllMocks()
     })
 
-    it('renders native brick cards with port rows, fractal mini-maps, and a focused Lens Dock on selection', async () => {
+    it('renders native brick cards with port rows, real counts only, and a focused Lens Dock on selection', async () => {
         const { container } = render(
             <SpaceBrickSurface
                 spaceId="hayfilm"
@@ -89,7 +89,8 @@ describe('SpaceBrickSurface — unified native di.iiii bricks & SurfaceBar parit
         expect(within(newCard).getByText('2m ago')).toBeInTheDocument()
         expect(newCard.querySelector('[data-brick-port="in"]')).toBeInTheDocument()
         expect(newCard.querySelector('[data-brick-port="out"]')).toBeInTheDocument()
-        expect(newCard.querySelector('.raw-brick-minimap')).toBeInTheDocument()
+        // no drawn mini-map: it was made up (N10462); the card says only its real counts
+        expect(newCard.querySelector('.raw-brick-minimap')).toBeNull()
 
         // No button spam on idle cards; focused .raw-cell strip appears ONLY when selected
         expect(container.querySelector('.raw-brick-dock')).not.toBeInTheDocument()
@@ -147,7 +148,7 @@ describe('SpaceBrickSurface — unified native di.iiii bricks & SurfaceBar parit
         const hayfilmBrick = container.querySelector('[data-brick-id="hayfilm"]')
         expect(within(hayfilmBrick).getByText('Hayfilm')).toBeInTheDocument()
         expect(within(hayfilmBrick).getByText('7 bricks inside')).toBeInTheDocument()
-        expect(hayfilmBrick.querySelector('.raw-brick-minimap')).toBeInTheDocument()
+        expect(hayfilmBrick.querySelector('.raw-brick-minimap')).toBeNull()
 
         // Double-clicking a space brick dives straight into that space
         fireEvent.doubleClick(hayfilmBrick)

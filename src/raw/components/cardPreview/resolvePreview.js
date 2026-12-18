@@ -236,7 +236,7 @@ const resolveRigPayload = (node, allNodes, edges, liveKey = '', liveOutputs = nu
  */
 export const resolveCardPreview = (node, { nodes = [], edges = [], liveRev = '', liveOutputs = null } = {}) => {
     const kind = cardPreviewKind(node?.typeId)
-    if (!kind) return null
+    if (!kind || kind === 'image' || kind === 'swatch') return null
     const allNodes = Array.isArray(nodes) && nodes.some((other) => other?.id === node.id)
         ? nodes
         : [...(Array.isArray(nodes) ? nodes : []), node]

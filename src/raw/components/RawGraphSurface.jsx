@@ -27,8 +27,9 @@ import {
 import { isPictureType, pictureIdOf } from '../../project/tops/vjDeck.js'
 import TopThumbnail from './TopThumbnail.jsx'
 import CardPreview from './cardPreview/CardPreview.jsx'
+import CardFace from './cardPreview/CardFace.jsx'
 import BrickOutputBody from './BrickOutputBody.jsx'
-import { hasCardPreview } from './cardPreview/previewTypes.js'
+import { cardFaceKind, hasCardPreview } from './cardPreview/previewTypes.js'
 import { cardEmptyHint } from '../utils/cardEmptyHint.js'
 import { isTypingTarget, keyHint, matchesKeyId } from '../input/keymap.js'
 import ContextMenu from './ContextMenu.jsx'
@@ -343,6 +344,8 @@ export default function RawGraphSurface({
     // Live runtime output map (e.g. slider drag, MIDI) so CardPreview reflects
     // live drags immediately without waiting for pointerup.
     liveOutputs = null,
+    // document.assets by id, so an Image card can show its picture (CardFace).
+    assetMap = null,
     selectedNodeId = null,
     emptyHint = 'Cursor is material. Double-click to place nodes.',
     onExplainScope = null,
@@ -2576,7 +2579,15 @@ export default function RawGraphSurface({
                                         size as a picture operator's picture, below the ports, so
                                         no port or wire moves. Unmounted at the block tier,
                                         which is what keeps a zoomed-out desk free. */}
-                                    {hasPicture && hasCardPreview(node.typeId) ? (
+                                    {hasPicture && cardFaceKind(node.typeId) ? (
+                                        <CardFace
+                                            node={node}
+                                            top={Math.max(inputs.length, outputs.length, 1) * PORT_ROW_HEIGHT + 4}
+                                            assetMap={assetMap}
+                                            liveOutputs={liveOutputs}
+                                        />
+                                    ) : null}
+                                    {hasPicture && hasCardPreview(node.typeId) && !cardFaceKind(node.typeId) ? (
                                         <CardPreview
                                             node={node}
                                             nodes={portScopeNodes || nodes}

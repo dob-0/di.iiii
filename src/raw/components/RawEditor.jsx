@@ -3511,6 +3511,7 @@ export default function RawEditor({
                     portScopeNodes={authoredNodes}
                     portScopeEdges={document.edges}
                     liveOutputs={liveOutputs}
+                    assetMap={assetMap}
                     onClearSelection={clearSelection}
                     fitSignal={fitSignal}
                     onEditMainValue={handleEditMainValue}

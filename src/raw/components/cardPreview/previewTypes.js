@@ -41,6 +41,12 @@ const RIG_TYPES = new Set(['light.desk', 'light.apc40', 'light.cues', 'light.dec
 // box) — the thing worth seeing is the shape they hold.
 const SHAPE_CARRIERS = new Set(['geom.geo', 'geom.constructor'])
 
+// A flat face, not a render: the picture an Image card holds and the colour a
+// Colour card holds, drawn straight on the card (CardFace.jsx). Before this the
+// two cards had an empty body and the name was drawn huge over the port label.
+const FACE_TYPES = { 'view.image': 'image', 'value.color': 'swatch' }
+export const cardFaceKind = (typeId) => FACE_TYPES[typeId] || null
+
 const kindCache = new Map()
 
 export const cardPreviewKind = (typeId) => {
@@ -48,7 +54,8 @@ export const cardPreviewKind = (typeId) => {
     if (kindCache.has(typeId)) return kindCache.get(typeId)
     const type = getNodeType(typeId)
     let kind = null
-    if (type && !NO_PREVIEW.has(typeId)) {
+    if (type && FACE_TYPES[typeId]) kind = FACE_TYPES[typeId]
+    else if (type && !NO_PREVIEW.has(typeId)) {
         if (RIG_TYPES.has(typeId)) kind = 'rig'
         else if (LIGHT_TYPES.has(typeId)) kind = 'light'
         else if (SHAPE_CARRIERS.has(typeId)) kind = 'shape'
