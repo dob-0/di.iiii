@@ -207,19 +207,81 @@ const resolveRigPayload = (node, allNodes, edges, liveKey = '', liveOutputs = nu
     }
 
     // geom.geo container holding child light.lamp fixtures -> live group rig preview!
-    if (node.typeId === 'geom.geo') {
-        const childLamps = allNodes.filter((other) => other?.parentId === node.id && other.typeId === 'light.lamp')
-        if (!childLamps.length) return null
-        const universes = [...new Set(childLamps.map((l) => Number(l?.values?.universe || 0)).filter(Boolean))]
-            .sort((a, b) => a - b)
-            .map((u) => `U${u}`)
-            .join('-')
+    if (node.typeId === 'signal.beat') {
+        const read = (port) => { try { return evaluateNodeOutput(node, port, context) } catch { return undefined } }
+        const bpm = Number(read('bpm'))
+        const beat = Number(read('beat'))
         return {
             kind: 'rig',
             typeId: node.typeId,
-            mode: 'group',
-            universes,
-            fixtures: childLamps.map((lamp) => lampReadingOf(lamp, context)),
+            mode: 'beat',
+            bpm: Number.isFinite(bpm) && bpm > 0 ? Math.round(bpm) : Number(node?.values?.bpm) || 120,
+            beat: Number.isFinite(beat) ? Math.max(0, Math.floor(beat)) % 4 : 0,
+        }
+    }
+
+    if (node.typeId === 'view.slider') {
+        const vals = evaluateNodeInputs(node, context)
+        const min = Number.isFinite(Number(vals.min)) ? Number(vals.min) : 0
+        const max = Number.isFinite(Number(vals.max)) && Number(vals.max) !== min ? Number(vals.max) : min + 1
+        let value = Number(liveOutputs?.get?.(`${node.id}:value`))
+        if (!Number.isFinite(value)) { try { value = Number(evaluateNodeOutput(node, 'value', context)) } catch { value = NaN } }
+        if (!Number.isFinite(value)) value = Number(node?.values?.value)
+        if (!Number.isFinite(value)) value = min
+        return {
+            kind: 'rig',
+            typeId: node.typeId,
+            mode: 'fader',
+            value,
+            level: Math.min(1, Math.max(0, (value - min) / (max - min))),
+        }
+    }
+
+    if (node.typeId === 'geom.geo' || node.typeId === 'world.room') {
+        // The lamps a group or a room holds, and the fixture decoders (the
+        // full map wires each fixture through a Decode: same reading, live).
+        const children = allNodes.filter((other) => other?.parentId === node.id)
+        const fixtures = []
+        const universeSet = new Set()
+        for (const child of children) {
+            if (child.typeId === 'light.lamp') {
+                fixtures.push(lampReadingOf(child, context))
+            } else if (child.typeId === 'light.decode') {
+                const out = (port, fallback) => { try { return evaluateNodeOutput(child, port, context) ?? fallback } catch { return fallback } }
+                fixtures.push({
+                    dimmer: Number(out('dimmer', 0)), color: String(out('color', '#000000') || '#000000'),
+                    pan: Number(out('pan', 0.5)), tilt: Number(out('tilt', 0.5)),
+                    strobe: Number(out('strobe', 0)), zoom: Number(out('zoom', 0.4)),
+                })
+            } else continue
+            if (Number(child?.values?.universe)) universeSet.add(Number(child.values.universe))
+        }
+        if (fixtures.length) {
+            return {
+                kind: 'rig',
+                typeId: node.typeId,
+                mode: 'group',
+                universes: [...universeSet].sort((a, b) => a - b).map((u) => `U${u}`).join('-'),
+                fixtures,
+            }
+        }
+        // No light inside: the group shows what it holds, small: its pictures,
+        // colours and look cards (owner N10532, a mood board you can see).
+        const pictures = []
+        const swatches = []
+        for (const child of children) {
+            if (child.typeId === 'view.image' && (child.values?.src || child.assetRef)) pictures.push(child.values?.src || child.assetRef)
+            else if (child.typeId === 'view.text' && child.values?.picture) pictures.push(child.values.picture)
+            else if (child.typeId === 'value.color' && typeof child.values?.value === 'string') swatches.push(child.values.value)
+        }
+        if (!pictures.length && !swatches.length) return null
+        return {
+            kind: 'rig',
+            typeId: node.typeId,
+            mode: 'mosaic',
+            pictures: pictures.slice(0, 12),
+            swatches: swatches.slice(0, 12),
+            counts: { pictures: pictures.length, colours: swatches.length, inside: children.length },
         }
     }
 

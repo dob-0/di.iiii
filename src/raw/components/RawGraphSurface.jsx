@@ -29,7 +29,7 @@ import TopThumbnail from './TopThumbnail.jsx'
 import CardPreview from './cardPreview/CardPreview.jsx'
 import CardFace from './cardPreview/CardFace.jsx'
 import BrickOutputBody from './BrickOutputBody.jsx'
-import { cardFaceKind, hasCardPreview } from './cardPreview/previewTypes.js'
+import { cardFaceKind, hasCardPreview, nodeFaceKind } from './cardPreview/previewTypes.js'
 import { cardEmptyHint } from '../utils/cardEmptyHint.js'
 import { isTypingTarget, keyHint, matchesKeyId } from '../input/keymap.js'
 import ContextMenu from './ContextMenu.jsx'
@@ -2365,7 +2365,7 @@ export default function RawGraphSurface({
                         // Under LOD_SUMMARY the ports and the picture are not drawn: the rows
                         // start right under the title (a far title reaches below the header).
                         const summaryBelow = cardPortRows(node, portScopeNodes) * PORT_ROW_HEIGHT
-                            + (hasCardPicture(node.typeId) ? TOP_PICTURE_HEIGHT + 4 : 0)
+                            + (hasCardPicture(node) ? TOP_PICTURE_HEIGHT + 4 : 0)
                         const summaryTop = tier === 'summary' ? summaryBelow : nearTitle.overflow
                         const summaryRoom = cardHeight(node, portScopeNodes) - cardMinHeight(node, portScopeNodes) + summaryBelow - summaryTop
                         const summaryContent = rowsWanted && tier !== 'full' ? getNodeCardLines(node, { unlimited: true }) : null
@@ -2375,7 +2375,7 @@ export default function RawGraphSurface({
                             : Boolean(summaryContent && summaryPreviewLayout(summaryContent, LEGIBLE_SCREEN_PX / (CARD_BODY_FONT_PX * zoom), summaryRoom)?.lines?.length)
                         const portlessSummary = showPorts && !inputs.length && !outputs.length && Boolean(getNodeCardSummary(node)) && !cardLines
                         // a picture or a live preview stays on the card down to the block tier
-                        const pictureKind = isPictureType(node.typeId) || hasCardPreview(node.typeId)
+                        const pictureKind = hasCardPicture(node)
                         const pictureTop = Math.max(inputs.length, outputs.length, 1) * PORT_ROW_HEIGHT + 4
                         // a Colour card's band (CardFace) is its body: no name drawn over it
                         const swatchFace = cardFaceKind(node.typeId) === 'swatch' && tier !== 'block'
@@ -2578,7 +2578,7 @@ export default function RawGraphSurface({
                                             data-main-field={mainField.key}
                                             style={{
                                                 top: cardPortRows(node, portScopeNodes) * PORT_ROW_HEIGHT
-                                                    + (hasCardPicture(node.typeId) ? TOP_PICTURE_HEIGHT + 4 : 0),
+                                                    + (hasCardPicture(node) ? TOP_PICTURE_HEIGHT + 4 : 0),
                                                 height: editBoxHeight || undefined
                                             }}
                                             value={mainText}
@@ -2605,7 +2605,7 @@ export default function RawGraphSurface({
                                         <CardContentLines
                                             content={cardContentLayout(node)}
                                             top={cardPortRows(node, portScopeNodes) * PORT_ROW_HEIGHT
-                                                + (hasCardPicture(node.typeId) ? TOP_PICTURE_HEIGHT + 4 : 0)}
+                                                + (hasCardPicture(node) ? TOP_PICTURE_HEIGHT + 4 : 0)}
                                         />
                                     ) : null}
                                     {hasPicture && isPictureType(node.typeId) ? (
@@ -2626,12 +2626,13 @@ export default function RawGraphSurface({
                                         size as a picture operator's picture, below the ports, so
                                         no port or wire moves. Unmounted at the block tier,
                                         which is what keeps a zoomed-out desk free. */}
-                                    {hasPicture && cardFaceKind(node.typeId) === 'image' ? (
+                                    {hasPicture && nodeFaceKind(node) === 'image' ? (
                                         <CardFace
                                             node={node}
                                             top={Math.max(inputs.length, outputs.length, 1) * PORT_ROW_HEIGHT + 4}
                                             width={cardWidth(node) - 16}
-                                            height={Math.max(TOP_PICTURE_HEIGHT, baseH - HEADER_HEIGHT - Math.max(inputs.length, outputs.length, 1) * PORT_ROW_HEIGHT - 12)}
+                                            // a Text card's picture keeps the picture slot: its text runs below
+                                            height={node.typeId === 'view.text' ? TOP_PICTURE_HEIGHT : Math.max(TOP_PICTURE_HEIGHT, baseH - HEADER_HEIGHT - Math.max(inputs.length, outputs.length, 1) * PORT_ROW_HEIGHT - 12)}
                                             assetMap={assetMap}
                                             liveOutputs={liveOutputs}
                                         />
@@ -2645,7 +2646,7 @@ export default function RawGraphSurface({
                                             liveOutputs={liveOutputs}
                                         />
                                     ) : null}
-                                    {hasPicture && hasCardPreview(node.typeId) && !cardFaceKind(node.typeId) ? (
+                                    {hasPicture && hasCardPreview(node.typeId) && !nodeFaceKind(node) ? (
                                         <CardPreview
                                             node={node}
                                             nodes={portScopeNodes || nodes}
@@ -2653,6 +2654,7 @@ export default function RawGraphSurface({
                                             top={Math.max(inputs.length, outputs.length, 1) * PORT_ROW_HEIGHT + 4}
                                             zoom={zoom}
                                             liveOutputs={liveOutputs}
+                                            assetMap={assetMap}
                                         />
                                     ) : null}
                                     {tier === 'header' ? (

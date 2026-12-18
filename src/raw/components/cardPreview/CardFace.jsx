@@ -1,5 +1,5 @@
 import { TOP_PICTURE_HEIGHT, TOP_PICTURE_WIDTH } from '../../utils/cardGeometry.js'
-import { cardFaceKind } from './previewTypes.js'
+import { nodeFaceKind } from './previewTypes.js'
 import './cardPreview.css'
 
 // The face of a card whose node HOLDS something flat: an Image card shows its
@@ -16,14 +16,14 @@ export const cardFaceColour = (node, liveOutputs = null) => {
 }
 
 export const cardFaceImageUrl = (node, assetMap = null) => {
-    const id = node?.values?.src || node?.assetRef || null
+    const id = node?.values?.src || node?.assetRef || node?.values?.picture || null
     if (!id) return null
     const asset = assetMap?.get?.(id)
     return (asset?.url || '').trim() || null
 }
 
 export default function CardFace({ node, top, width = TOP_PICTURE_WIDTH, height = TOP_PICTURE_HEIGHT, assetMap = null, liveOutputs = null }) {
-    const kind = cardFaceKind(node?.typeId)
+    const kind = nodeFaceKind(node)
     const box = { top, width, height }
     if (kind === 'swatch') {
         const colour = cardFaceColour(node, liveOutputs)

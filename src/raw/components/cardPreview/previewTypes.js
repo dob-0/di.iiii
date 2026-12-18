@@ -36,7 +36,10 @@ const NO_PREVIEW = new Set([
 ])
 
 const LIGHT_TYPES = new Set(['world.light', 'light.point', 'world.environment'])
-const RIG_TYPES = new Set(['light.desk', 'light.apc40', 'light.cues', 'light.decode', 'light.lamp'])
+// 2D faces drawn by rigPreviewCanvas.js. A room and a beat and a fader join
+// the light parts (owner N10532: "there no preview that i can see they as
+// nodes"): the room shows its lamps, the beat its four beats, the fader its level.
+const RIG_TYPES = new Set(['light.desk', 'light.apc40', 'light.cues', 'light.decode', 'light.lamp', 'world.room', 'signal.beat', 'view.slider'])
 // Spatial, but their room body is a placeholder (a floor tile, a wireframe
 // box) — the thing worth seeing is the shape they hold.
 const SHAPE_CARRIERS = new Set(['geom.geo', 'geom.constructor'])
@@ -49,6 +52,15 @@ const SHAPE_CARRIERS = new Set(['geom.geo', 'geom.constructor'])
 const FACE_TYPES = { 'view.image': 'image', 'value.color': 'swatch' }
 const GROWING_FACES = new Set(['image'])
 export const cardFaceKind = (typeId) => FACE_TYPES[typeId] || null
+
+// The face of ONE node: a Text card that holds a picture (values.picture, an
+// asset id — a look card carries its look drawn on the room photo) shows it
+// like an Image card, above its text. A text card without one keeps its text.
+export const nodeFaceKind = (node) => {
+    if (!node) return null
+    if (node.typeId === 'view.text' && typeof node.values?.picture === 'string' && node.values.picture) return 'image'
+    return cardFaceKind(node.typeId)
+}
 
 const kindCache = new Map()
 

@@ -1,6 +1,6 @@
 import { getNodeCardLines, getNodeInputs, getNodeOutputs } from '../../project/nodeRegistry.js'
 import { isPictureType } from '../../project/tops/vjDeck.js'
-import { hasCardPreview } from '../components/cardPreview/previewTypes.js'
+import { hasCardPreview, nodeFaceKind } from '../components/cardPreview/previewTypes.js'
 import { countWrappedLines } from './textWrap.js'
 
 // A graph card's box, in graph units. Shared between the surface that draws
@@ -22,7 +22,15 @@ const TOP_PICTURE_GAP = 4
 // output (a VJ deck's is its master), or the live preview of a node that makes something visible (a cube,
 // a light — see cardPreview/previewTypes.js). One size for both, so every
 // picture on the desk lines up; grown BELOW the ports for the same reason.
-export const hasCardPicture = (typeId) => isPictureType(typeId) || hasCardPreview(typeId)
+// Takes a type id or the node itself; only a node can say it holds a picture
+// of its own (a Text card with values.picture, previewTypes.nodeFaceKind).
+export const hasCardPicture = (typeIdOrNode) => {
+    if (typeIdOrNode && typeof typeIdOrNode === 'object') {
+        const typeId = typeIdOrNode.typeId
+        return isPictureType(typeId) || hasCardPreview(typeId) || nodeFaceKind(typeIdOrNode) === 'image'
+    }
+    return isPictureType(typeIdOrNode) || hasCardPreview(typeIdOrNode)
+}
 
 // scopeNodes is threaded through every geometry helper because a container's
 // ports are DERIVED from the doorway nodes inside it — see getNodeInputs. Miss
@@ -57,7 +65,7 @@ export const cardWidth = (node) => {
 // Header, ports, picture and foot: what a card can never be shorter than.
 export const cardMinHeight = (node, scopeNodes = null) => {
     const rows = cardPortRows(node, scopeNodes)
-    const picture = hasCardPicture(node?.typeId) ? TOP_PICTURE_HEIGHT + TOP_PICTURE_GAP : 0
+    const picture = hasCardPicture(node) ? TOP_PICTURE_HEIGHT + TOP_PICTURE_GAP : 0
     return HEADER_HEIGHT + rows * PORT_ROW_HEIGHT + picture + CARD_FOOT
 }
 

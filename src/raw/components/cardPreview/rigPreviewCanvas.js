@@ -322,7 +322,103 @@ const drawCuesPreview = (ctx, payload) => {
     ctx.fillRect(6, H - 6, Math.round((W - 12) * clamp01(isCueLive ? cues.progress : (isManual ? 1 : 0))), 3)
 }
 
-export function drawRigPreview(ctx, payload) {
+// The four beats of a Beat node, the one now lit, and its tempo.
+function drawBeatPreview(ctx, payload) {
+    const gap = 6
+    const size = Math.min(30, Math.floor((W - 24 - gap * 3) / 4))
+    const x0 = Math.round((W - (size * 4 + gap * 3)) / 2)
+    const y0 = 22
+    for (let i = 0; i < 4; i += 1) {
+        const on = i === payload.beat
+        ctx.fillStyle = on ? AMBER : 'rgba(255, 255, 255, 0.08)'
+        ctx.fillRect(x0 + i * (size + gap), y0, size, size)
+        ctx.strokeStyle = on ? AMBER : 'rgba(255, 255, 255, 0.22)'
+        ctx.lineWidth = 1
+        ctx.strokeRect(x0 + i * (size + gap) + 0.5, y0 + 0.5, size - 1, size - 1)
+    }
+    ctx.font = MONO_SM
+    ctx.textBaseline = 'top'
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.82)'
+    ctx.fillText(`${payload.bpm} BPM`, 8, H - 13)
+    const beatTxt = `BEAT ${payload.beat + 1}/4`
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'
+    ctx.fillText(beatTxt, W - ctx.measureText(beatTxt).width - 8, H - 13)
+}
+
+// A fader at its level: the track, the filled part, the cap, the value.
+function drawFaderPreview(ctx, payload) {
+    const level = clamp01(payload.level)
+    const trackX = Math.round(W / 2) - 5
+    const top = 10
+    const bottom = H - 20
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)'
+    ctx.fillRect(trackX, top, 10, bottom - top)
+    const fillTop = Math.round(bottom - (bottom - top) * level)
+    ctx.fillStyle = 'rgba(255, 179, 71, 0.55)'
+    ctx.fillRect(trackX, fillTop, 10, bottom - fillTop)
+    ctx.fillStyle = '#e8edf2'
+    ctx.fillRect(trackX - 9, fillTop - 2, 28, 4)
+    ctx.font = MONO_SM
+    ctx.textBaseline = 'top'
+    const pct = `${Math.round(level * 100)}%`
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.82)'
+    ctx.fillText(pct, 8, H - 13)
+    const val = Number.isFinite(payload.value) ? String(Math.round(payload.value * 100) / 100) : ''
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'
+    ctx.fillText(val, W - ctx.measureText(val).width - 8, H - 13)
+}
+
+// What a group holds, small: up to 12 pictures in a grid (cover, never
+// stretched), then its colours as a strip. A picture still loading is a dark
+// tile; options.image(assetId) hands back a loaded picture or null.
+function drawMosaicPreview(ctx, payload, options) {
+    const pictures = payload.pictures || []
+    const swatches = payload.swatches || []
+    const stripH = swatches.length ? 10 : 0
+    const footH = 14
+    const areaH = H - footH - stripH - (stripH ? 2 : 0)
+    const n = pictures.length
+    if (n) {
+        const cols = n <= 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4
+        const rows = Math.ceil(n / cols)
+        const gap = 2
+        const cw = (W - gap * (cols - 1)) / cols
+        const ch = (areaH - gap * (rows - 1)) / rows
+        for (let i = 0; i < n; i += 1) {
+            const x = (i % cols) * (cw + gap)
+            const y = Math.floor(i / cols) * (ch + gap)
+            const img = options?.image?.(pictures[i]) || null
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.06)'
+            ctx.fillRect(x, y, cw, ch)
+            if (img && img.naturalWidth && img.naturalHeight) {
+                const scale = Math.max(cw / img.naturalWidth, ch / img.naturalHeight)
+                const sw = cw / scale
+                const sh = ch / scale
+                ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, x, y, cw, ch)
+            }
+        }
+    }
+    if (swatches.length) {
+        const y = n ? areaH + 2 : Math.round((H - footH) / 2 - 10)
+        const h = n ? stripH : 20
+        const sw = W / swatches.length
+        swatches.forEach((colour, i) => {
+            ctx.fillStyle = colour
+            ctx.fillRect(Math.floor(i * sw), y, Math.ceil(sw), h)
+        })
+    }
+    const c = payload.counts || {}
+    ctx.font = MONO_SM
+    ctx.textBaseline = 'top'
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.82)'
+    const left = [c.pictures ? `${c.pictures} PICTURES` : '', c.colours ? `${c.colours} COLOURS` : ''].filter(Boolean).join(' · ')
+    ctx.fillText(left, 4, H - 11)
+    const right = `${c.inside || 0} INSIDE`
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'
+    ctx.fillText(right, W - ctx.measureText(right).width - 4, H - 11)
+}
+
+export function drawRigPreview(ctx, payload, options = {}) {
     if (!ctx || !payload) return
     // Scale logical 184×104 coordinates cleanly to the HiDPI/zoom backing buffer.
     const sx = ctx.canvas.width / W
@@ -344,6 +440,21 @@ export function drawRigPreview(ctx, payload) {
     }
     if (payload.mode === 'cues') {
         drawCuesPreview(ctx, payload)
+        ctx.restore()
+        return
+    }
+    if (payload.mode === 'beat') {
+        drawBeatPreview(ctx, payload)
+        ctx.restore()
+        return
+    }
+    if (payload.mode === 'fader') {
+        drawFaderPreview(ctx, payload)
+        ctx.restore()
+        return
+    }
+    if (payload.mode === 'mosaic') {
+        drawMosaicPreview(ctx, payload, options)
         ctx.restore()
         return
     }

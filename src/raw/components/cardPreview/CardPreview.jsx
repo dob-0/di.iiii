@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { TOP_PICTURE_HEIGHT, TOP_PICTURE_WIDTH } from '../../utils/cardGeometry.js'
 import { canPreview, registerCardPreview } from './cardPreviewHub.js'
 import { resolveCardPreview } from './resolvePreview.js'
@@ -7,13 +7,33 @@ import { cardEmptyHint } from '../../utils/cardEmptyHint.js'
 import { useLightDeskOverview, useLightMirrorFrame } from '../../../project/nodes/light.mirror/lightMirrorStore.js'
 import './cardPreview.css'
 
-const RIG_PREVIEW_TYPES = new Set(['light.desk', 'light.apc40', 'light.cues', 'light.decode', 'light.lamp'])
+const RIG_PREVIEW_TYPES = new Set(['light.desk', 'light.apc40', 'light.cues', 'light.decode', 'light.lamp', 'world.room'])
+const FIXTURE_TYPES = new Set(['light.lamp', 'light.decode'])
+
+// Pictures a group's face shows (resolvePreview 'mosaic'), loaded once per
+// address for every card on the page; a card asks again when one arrives.
+const pictureCache = new Map()
+const loadPicture = (url, onReady) => {
+    let entry = pictureCache.get(url)
+    if (!entry) {
+        const img = new Image()
+        entry = { img, ready: false, waiting: new Set() }
+        pictureCache.set(url, entry)
+        img.onload = () => { entry.ready = true; entry.waiting.forEach((fn) => fn()); entry.waiting.clear() }
+        img.onerror = () => { entry.waiting.clear() }
+        img.src = url
+    }
+    if (entry.ready) return entry.img
+    entry.waiting.add(onReady)
+    return null
+}
 const DESK_OVERVIEW_TYPES = new Set(['light.desk', 'light.apc40', 'light.cues'])
 
 // The live picture on the card of a node that makes something visible — the
 // cube itself, turning slowly, in its real size and colour, or live lighting
 // beams/APC40 matrix/cue stack/stage plan for lighting rig nodes.
-export default function CardPreview({ node, nodes, edges, top, zoom = 1, liveOutputs = null }) {
+export default function CardPreview({ node, nodes, edges, top, zoom = 1, liveOutputs = null, assetMap = null }) {
+    const [pictureTick, setPictureTick] = useState(0)
     const canvasRef = useRef(null)
     const handleRef = useRef(null)
     const lastRigDrawKeyRef = useRef('')
@@ -29,7 +49,7 @@ export default function CardPreview({ node, nodes, edges, top, zoom = 1, liveOut
         if (!node || !hasLightDesk) return false
         if (RIG_PREVIEW_TYPES.has(node.typeId)) return true
         if (node.typeId === 'geom.geo' && Array.isArray(nodes)) {
-            return nodes.some((other) => other?.parentId === node.id && other.typeId === 'light.lamp')
+            return nodes.some((other) => other?.parentId === node.id && FIXTURE_TYPES.has(other.typeId))
         }
         return false
     }, [node, nodes, hasLightDesk])
@@ -70,13 +90,17 @@ export default function CardPreview({ node, nodes, edges, top, zoom = 1, liveOut
     // deduplicated by fingerprint + backingScale so static frames don't redraw).
     useEffect(() => {
         if (!isRig || !canPreview()) return
-        const drawKey = `${resolved.fingerprint}@${backingScale}`
+        const drawKey = `${resolved.fingerprint}@${backingScale}#${pictureTick}`
         if (lastRigDrawKeyRef.current === drawKey) return
         const ctx = canvasRef.current?.getContext?.('2d')
         if (!ctx) return
         lastRigDrawKeyRef.current = drawKey
-        drawRigPreview(ctx, resolved.payload)
-    }, [isRig, resolved, backingScale])
+        const image = (assetId) => {
+            const url = (assetMap?.get?.(assetId)?.url || '').trim()
+            return url ? loadPicture(url, () => setPictureTick((t) => t + 1)) : null
+        }
+        drawRigPreview(ctx, resolved.payload, { image })
+    }, [isRig, resolved, backingScale, pictureTick, assetMap])
 
     // Shared offscreen WebGL renderer for 3D geometry / body / studio light cards.
     useEffect(() => {
