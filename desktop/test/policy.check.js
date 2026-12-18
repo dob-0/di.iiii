@@ -14,16 +14,26 @@ test('--dev and --local pick their addresses and channels', () => {
     assert.deepEqual([p.resolveTarget(['--local'], {}).origin, p.resolveTarget(['--local'], {}).channel], ['http://diiii.localhost', 'local'])
 })
 
-test('--url (both spellings) and DI_DESKTOP_URL give the one test channel, flags beat env', () => {
+test('--url (both spellings) and DI_DESKTOP_URL give a custom channel, flags beat env', () => {
     const a = p.resolveTarget(['--url', 'http://127.0.0.1:5173/x'], {})
     const b = p.resolveTarget(['--url=http://127.0.0.1:5173/y'], {})
-    assert.equal(a.channel, 'test')
-    // two dev copies are the same test app, not two
-    assert.equal(p.resolveTarget(['--url', 'http://a.diiii.localhost/'], {}).channel, p.resolveTarget(['--url', 'http://b.diiii.localhost/'], {}).channel)
+    assert.match(a.channel, /^custom-[0-9a-f]{8}$/)
     assert.equal(a.channel, b.channel)
     assert.equal(p.resolveTarget([], { DI_DESKTOP_URL: 'http://127.0.0.1:5173' }).channel, a.channel)
     assert.equal(p.resolveTarget(['--dev'], { DI_DESKTOP_URL: 'http://127.0.0.1:5173' }).channel, 'dev')
     assert.equal(p.resolveTarget(['--url', 'https://diiii.xyz/wiki'], {}).channel, 'prod')
+})
+
+test('one show app: a dev copy opens in the main local di; --test is the one test app', () => {
+    const c = p.resolveTarget(['--url', 'http://bcco-one.diiii.localhost/space/x'], {})
+    assert.deepEqual([c.channel, c.origin, c.url, c.copy], ['local', 'http://diiii.localhost', 'http://bcco-one.diiii.localhost/space/x', true])
+    assert.ok(p.isAllowedUrl(c.url, c.allowed), 'the copy is trusted in the main app')
+    assert.equal(p.resolveTarget(['--url', 'http://two.diiii.localhost/'], {}).channel, 'local')
+    const t1 = p.resolveTarget(['--test', '--url', 'http://bcco-one.diiii.localhost/'], {})
+    const t2 = p.resolveTarget(['--url', 'http://127.0.0.1:5173/'], { DI_DESKTOP_TEST: '1' })
+    assert.deepEqual([t1.channel, t2.channel, t1.origin], ['test', 'test', 'http://bcco-one.diiii.localhost'])
+    // plain mode trusts no copies: a copy stays an app of its own there
+    assert.match(p.resolveTarget(['--plain', '--url', 'http://bcco-one.diiii.localhost/'], {}).channel, /^custom-/)
 })
 
 test('bad or conflicting input is an error, never a silent pick', () => {
@@ -112,31 +122,29 @@ test('build stamp: CI file, test double, none', () => {
     assert.equal(p.readBuild({ env: { DI_DESKTOP_BUILD: '{"time":"not a time"}' } }), null)
 })
 
-test('takeover: a newer main app replaces the running one; the same or older is handed over', () => {
+test('takeover: the main app is never restarted; a newer build is armed for its quit', () => {
     const old = { commit: 'a', time: '2026-12-18T19:00:00Z' }
     const neu = { commit: 'b', time: '2026-12-18T20:00:00Z' }
     const wish = (build, url = 'http://diiii.localhost/') => ({ build, url, exe: '/x/di.AppImage', args: ['--local'] })
     const o = 'http://diiii.localhost'
-    assert.equal(p.takeoverOf({ channel: 'local', mine: old, wish: wish(neu), mineOrigin: o }).take, true)
-    assert.equal(p.takeoverOf({ channel: 'local', mine: neu, wish: wish(old), mineOrigin: o }).take, false)
-    assert.equal(p.takeoverOf({ channel: 'local', mine: neu, wish: wish(neu), mineOrigin: o }).take, false)
-    assert.equal(p.takeoverOf({ channel: 'local', mine: null, wish: wish(neu), mineOrigin: o }).take, true, 'a stamped build beats one from the source tree')
-    assert.equal(p.takeoverOf({ channel: 'local', mine: old, wish: wish(null), mineOrigin: o }).take, false)
-    // a live desk or a show: never replaced, said so
-    const held = p.takeoverOf({ channel: 'local', mine: old, wish: wish(neu), mineOrigin: o, held: true })
-    assert.equal(held.take, false)
-    assert.match(held.why, /was not started/)
-    // an older app as the new start (no exe in its wish): handed over as before
-    assert.equal(p.takeoverOf({ channel: 'local', mine: old, wish: { url: o }, mineOrigin: o }).take, false)
+    const r = (mine, w, held = false) => { const x = p.takeoverOf({ channel: 'local', mine, wish: w, mineOrigin: o, held }); return [x.take, x.arm] }
+    assert.deepEqual(r(old, wish(neu)), [false, true], 'newer: armed, not restarted')
+    assert.deepEqual(r(old, wish(neu), true), [false, true], 'held or not, the main app runs on')
+    assert.deepEqual(r(neu, wish(old)), [false, false])
+    assert.deepEqual(r(neu, wish(neu)), [false, false])
+    assert.deepEqual(r(null, wish(neu)), [false, true], 'a stamped build beats one from the source tree')
+    assert.deepEqual(r(old, wish(null)), [false, false])
+    assert.deepEqual(r(old, { url: o }), [false, false], 'an older app as the new start: handed over')
 })
 
 test('takeover: each new test start replaces the test app; the same one again is handed over', () => {
     const b = { commit: 'a', time: '2026-12-18T19:00:00Z' }
-    const w = (build, url) => ({ build, url, exe: '/x/di.AppImage', args: ['--url', url] })
+    const w = (build, url) => ({ build, url, exe: '/x/di.AppImage', args: ['--test', '--url', url] })
     const o = 'http://one.diiii.localhost'
-    assert.equal(p.takeoverOf({ channel: 'test', mine: b, wish: w(b, 'http://two.diiii.localhost/'), mineOrigin: o }).take, true, 'another address')
-    assert.equal(p.takeoverOf({ channel: 'test', mine: b, wish: w({ commit: 'c', time: '2026-12-18T18:00:00Z' }, o + '/'), mineOrigin: o }).take, true, 'another build, even an older one')
-    assert.equal(p.takeoverOf({ channel: 'test', mine: b, wish: w(b, o + '/space/x'), mineOrigin: o }).take, false, 'same build, same address')
-    assert.equal(p.takeoverOf({ channel: 'test', mine: null, wish: w(null, o + '/'), mineOrigin: o }).take, false, 'two starts from the source tree')
-    assert.equal(p.takeoverOf({ channel: 'test', mine: b, wish: w(b, 'http://two.diiii.localhost/'), mineOrigin: o, held: true }).take, false)
+    const t = (wish, held = false, mine = b) => p.takeoverOf({ channel: 'test', mine, wish, mineOrigin: o, held }).take
+    assert.equal(t(w(b, 'http://two.diiii.localhost/')), true, 'another address')
+    assert.equal(t(w({ commit: 'c', time: '2026-12-18T18:00:00Z' }, o + '/')), true, 'another build, even an older one')
+    assert.equal(t(w(b, o + '/space/x')), false, 'same build, same address')
+    assert.equal(t(w(null, o + '/'), false, null), false, 'two starts from the source tree')
+    assert.equal(t(w(b, 'http://two.diiii.localhost/'), true), false, 'a locked desk or a show in the test app holds it')
 })

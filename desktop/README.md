@@ -16,13 +16,14 @@ npm start -- --url http://127.0.0.1:5173   # any other address (or DI_DESKTOP_UR
 npm start -- --local --plain       # the plain window of before: one page, no toolbar (or DI_DESKTOP_PLAIN=1)
 ```
 
-Each kind of address keeps its own profile (`di-desktop-prod`, `-dev`, `-local`, `-test` under the system's app data folder), so sign-ins never cross. Every address that is not prod, dev or local (a dev copy `<tree>.diiii.localhost`, a test server) is the one **test app**.
+Each kind of address keeps its own profile (`di-desktop-prod`, `-dev`, `-local`, `-test`, `-custom-<hash>` under the system's app data folder), so sign-ins never cross.
 
-**One main app, one test app (2026-12-18).** A second start of a profile that runs never opens a second app beside it:
-- main (prod, dev, local): a **newer build** (CI stamp in `src/build.json`) takes the running app's place: it saves its windows and tabs, quits, and the new build starts with them. The same or an older build is handed to the running app as before (focus, a show window, a window).
-- test: a **new build or another address** takes the place of the running test app the same way; the same build at the same address is handed over.
-- never while a live desk is locked or a show window is up: the running app stays and says so on its stderr; quit it first.
-An app from before this change does not know the rule: quit it once, by hand, and from then on starts replace it.
+**One show app, one test app (owner 2026-12-18).** A start never opens a second app beside the one that runs:
+- **show (main) app**: the local di. A dev copy, `--url http://<tree>.diiii.localhost/...`, opens there as a **tab**, not as an app of its own.
+  A **newer build** (CI stamp `src/build.json`) never restarts it under your hands: it is armed, and when this app quits (Ctrl+Q, closing it, a kill signal; not a shut down) the newer build starts in its place with the same windows and tabs.
+- **test app**: `--test` (or `DI_DESKTOP_TEST=1`), any address. A **new build or another address** takes its place at once (the running test app saves, quits, and the new start runs with its own arguments, folder and `DI_DESKTOP_*` settings); the same build at the same address is handed over. Never while a live desk is locked or a show is up in the test app.
+- an app from before this change does not know the rule: quit it once by hand.
+Old `di-desktop-custom-<hash>` profiles of dev copies stay on disk unused.
 
 ## The di window (toolbar and tabs)
 

@@ -3,6 +3,8 @@
 // di, which permissions di gets. No Electron import, so it unit-tests in plain
 // Node. Everything the window may do is decided here, in one place.
 
+const crypto = require('node:crypto')
+
 // Public address: README.md ("live site: diiii.xyz"); dev tier: README.md
 // ("`dev` branch -> dev.diiii.xyz"); local: AGENTS.md ("diiii.localhost").
 const DI_ORIGINS = Object.freeze({
@@ -47,6 +49,9 @@ const readFlag = (argv, name) => {
     return { present: true, value: argv[index + 1] }
 }
 
+// --test or DI_DESKTOP_TEST=1: the one test app (owner 2026-12-18).
+const resolveTest = (argv = [], env = {}) => argv.includes('--test') || env.DI_DESKTOP_TEST === '1'
+
 // Precedence: one of --url / --dev / --local, else DI_DESKTOP_URL, else prod.
 // Two of the three flags together is an error, never a silent pick.
 const resolveTarget = (argv = [], env = {}) => {
@@ -66,10 +71,19 @@ const resolveTarget = (argv = [], env = {}) => {
     if (!parsed) return { error: `That address is not a web address: ${String(raw).slice(0, 80)}` }
     const origin = parsed.origin
     const known = Object.entries(DI_ORIGINS).find(([, value]) => value === origin)
-    // Every other address (a dev copy, <tree>.diiii.localhost, a test server)
-    // is the one test app: one profile, so there is one test app at a time
-    // and a new test start replaces it (takeoverOf below; owner 2026-12-18).
-    const channel = known ? known[0] : 'test'
+    // Owner 2026-12-18: one show (main) app and one test app.
+    //   --test (or DI_DESKTOP_TEST=1): the one test app, whatever its address;
+    //     a new test start replaces it (takeoverOf below).
+    //   a dev copy, <tree>.diiii.localhost, without --test: his main local di,
+    //     where it opens as a tab (the local di trusts its copies), never an app
+    //     of its own beside it.
+    if (resolveTest(argv, env)) return { url: parsed.href, origin, channel: 'test', allowed: createAllowList(origin), test: true }
+    if (!known && !resolvePlain(argv, env) && localCopyName(origin, DI_ORIGINS.local) !== null) {
+        return { url: parsed.href, origin: DI_ORIGINS.local, channel: 'local', allowed: createAllowList(DI_ORIGINS.local), copy: true }
+    }
+    const channel = known
+        ? known[0]
+        : `custom-${crypto.createHash('sha1').update(origin).digest('hex').slice(0, 8)}`
     // A window trusts its own target and nothing else: prod does not trust dev
     // or local, dev and local are trusted only when that is the target. One
     // family more, and only on your own machine: a local di (diiii.localhost)
@@ -206,37 +220,34 @@ const readBuild = ({ env = {}, file = '' } = {}) => {
 
 const sameBuild = (a, b) => (!a && !b) || Boolean(a && b && a.commit === b.commit && a.time === b.time)
 
-// A second start of the same profile met the running app: does the new start
-// take its place (the running app quits and the new one starts with its own
-// address and tabs), or is it handed over as before (focus, a show, a window)?
-// Owner 2026-12-18: one main app that only updates, one test app that each new
-// test start replaces; old ones never stay open beside the new.
-//   main (prod, dev, local): only a NEWER build takes over; the same or an
-//     older one is handed over as before, so nothing new opens beside it.
-//   test: a new build, or another address, takes over.
-// Never while a live desk is locked or a show window is up (held): the running
-// app stays as it is and says so.
+// A second start of the same profile met the running app. Owner 2026-12-18:
+// one show (main) app and one test app; old ones never stay open beside the new.
+//   test: a new build, or another address, takes the test app's place now
+//     (take): the running test app quits and the new start runs instead.
+//   main (prod, dev, local): never restarted under his hands (rule: do not
+//     disturb what he uses). A NEWER build is armed (arm): the running app
+//     goes on, and when it quits the newer build starts in its place. The new
+//     start's address opens there as a tab now, as before.
+// A test app is never replaced while a live desk is locked or a show is up.
 const takeoverOf = ({ channel, mine = null, wish = {}, mineOrigin = '', held = false } = {}) => {
-    if (!wish || typeof wish.exe !== 'string' || !wish.exe || !Array.isArray(wish.args)) return { take: false, why: 'the new start is an older app that cannot take over' }
+    const none = { take: false, arm: false }
+    if (!wish || typeof wish.exe !== 'string' || !wish.exe || !Array.isArray(wish.args)) return { ...none, why: 'the new start is an older app that cannot take over' }
     const theirs = wish.build && typeof wish.build === 'object' ? wish.build : null
-    let wants = false
-    let why = ''
     if (channel === 'test') {
         const otherOrigin = Boolean(wish.url) && originOf(wish.url) !== mineOrigin
-        if (!sameBuild(mine, theirs)) { wants = true; why = 'another build of the test app' }
-        else if (otherOrigin) { wants = true; why = 'another address in the test app' }
-    } else if (theirs && (!mine || Date.parse(theirs.time) > Date.parse(mine.time))) {
-        wants = true
-        why = 'a newer build of the main app'
+        const why = !sameBuild(mine, theirs) ? 'another build of the test app' : otherOrigin ? 'another address in the test app' : ''
+        if (!why) return { ...none, why: 'the same test app: handed to the running one' }
+        if (held) return { ...none, why: `${why} was not started: a live desk is locked or a show is up in the test app; quit it first` }
+        return { take: true, arm: false, why }
     }
-    if (!wants) return { take: false, why: 'the same app: handed to the running one' }
-    if (held) return { take: false, why: `${why} was not started: a live desk is locked or a show is up here; quit this one first` }
-    return { take: true, why }
+    if (theirs && (!mine || Date.parse(theirs.time) > Date.parse(mine.time))) return { take: false, arm: true, why: 'a newer build of the main app: it starts when this one quits' }
+    return { ...none, why: 'the same or an older main app: handed to the running one' }
 }
 
 module.exports = {
     readBuild,
     takeoverOf,
+    resolveTest,
     refuseCdp,
     createAllowList,
     resolvePlain,

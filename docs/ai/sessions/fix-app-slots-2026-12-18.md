@@ -12,3 +12,9 @@ Change (desktop/src/policy.js `takeoverOf`, `readBuild`; desktop/src/main.js sec
 Old `di-desktop-custom-*` profiles are left on disk (deleting is the owner's).
 
 Tests: `node --test test/policy.check.js` 13/13. Agent-screen run of the CI AppImage: see the PR.
+
+### Round 2 (after the fresh review said no)
+Review must-fix: main/test by address put his dev-copy apps in the test slot; parallel starts could open two; old env carried. Now:
+- test app only by `--test` / `DI_DESKTOP_TEST=1`; a dev copy without it opens as a tab in the main local di;
+- main never restarted: a newer build is armed for its quit (will-quit -> app.relaunch, not on shut down);
+- one takeover at a time (`takingOver`, `relaunched`); the new start's argv, cwd and DI_DESKTOP_* are used.
