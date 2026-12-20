@@ -16,7 +16,14 @@ npm start -- --url http://127.0.0.1:5173   # any other address (or DI_DESKTOP_UR
 npm start -- --local --plain       # the plain window of before: one page, no toolbar (or DI_DESKTOP_PLAIN=1)
 ```
 
-Each address keeps its own profile (`di-desktop-prod`, `-dev`, `-local`, `-custom-<hash>` under the system's app data folder), so sign-ins never cross.
+Each kind of address keeps its own profile (`di-desktop-prod`, `-dev`, `-local`, `-test`, `-custom-<hash>` under the system's app data folder), so sign-ins never cross.
+
+**One show app, one test app (owner 2026-12-18).** A start never opens a second app beside the one that runs:
+- **show (main) app**: the local di. A dev copy, `--url http://<tree>.diiii.localhost/...`, opens there as a **tab**, not as an app of its own; while a live desk is locked or a show is up the tab opens behind and nothing is raised.
+  A **newer merged build** (CI stamp `src/build.json` from `dev` or `main`) never restarts it under your hands: it is armed, and when this app quits (Ctrl+Q, closing it) the newer program starts in its place with this app's own arguments, so the same windows and tabs. A pull request's build is never armed: start it with `--test`. If the armed program is gone at the quit, nothing starts.
+- **test app**: `--test` (or `DI_DESKTOP_TEST=1`), any address. A **new build or another address** takes its place at once (the running test app saves, quits, and the new start runs with its own arguments, folder and `DI_DESKTOP_*` settings); the same build at the same address is handed over. Never while a live desk is locked or a show is up in the test app.
+- an app from before this change does not know the rule: quit it once by hand.
+Old `di-desktop-custom-<hash>` profiles of dev copies stay on disk unused.
 
 ## The di window (toolbar and tabs)
 
