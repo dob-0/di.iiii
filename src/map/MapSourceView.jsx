@@ -3,7 +3,7 @@ import MapTestPattern, { DEFAULT_TEST_PATTERN } from './mapTestPattern.jsx'
 import { startMotionGlow } from './motionGlow.js'
 import { startLiveAiRestyle } from './liveAiRestyle.js'
 import { resolveAlias } from '../project/tops/vjDeck.js'
-import { openSharedCamera } from '../project/tops/cameraPool.js'
+import { openSharedCamera, withFullHd } from '../project/tops/cameraPool.js'
 import { useTopNetwork } from '../project/tops/useTopNetwork.js'
 import { buildPublicProjectPath } from '../utils/spaceRouting.js'
 import { createPreviewBootQueue } from '../utils/previewBootQueue.js'
@@ -239,7 +239,7 @@ function MapStreamSource({ name, effect = null, label, width, height }) {
                 // per mount; a retry must never open a camera as a side effect.
                 if (!probed && !devices.some((device) => device.kind === 'videoinput' && device.label)) {
                     probed = true
-                    const probe = await media.getUserMedia({ video: true, audio: false })
+                    const probe = await media.getUserMedia({ video: withFullHd(true), audio: false })
                     probe.getTracks().forEach((track) => track.stop())
                     devices = await media.enumerateDevices()
                 }

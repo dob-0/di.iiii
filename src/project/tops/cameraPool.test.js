@@ -65,6 +65,11 @@ describe('one camera, one reader per page', () => {
         expect(media.getUserMedia.mock.calls[1][0].video.frameRate).toEqual({ ideal: 30 })
         expect(media.getUserMedia.mock.calls[1][0].video.width).toEqual({ ideal: 1920 })
     })
+    it('full HD means 1920x1080 at 60', () => {
+        expect(FULL_HD_VIDEO).toEqual({ width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } })
+        expect(withFullHd({ deviceId: 'card', width: { ideal: 1280 } }).width).toEqual({ ideal: 1280 })
+        expect(withFullHd({ deviceId: 'card' }).deviceId).toBe('card')
+    })
     it('full HD for "any camera" and nothing when no video is asked', () => {
         expect(withFullHd(true)).toEqual(FULL_HD_VIDEO)
         expect(withFullHd(false)).toBe(false)
