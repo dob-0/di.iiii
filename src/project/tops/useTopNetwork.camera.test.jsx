@@ -98,7 +98,7 @@ describe('a Camera In opening its device', () => {
         const { id, doc } = cameraDoc({ device: 'other-profile-id', deviceLabel: 'Phone' })
         renderHook(() => useTopNetwork({ network: toTopNetwork(doc) }))
         await flush()
-        expect(opened[0]).toEqual({ video: true, audio: false })
+        expect(opened[0]).toEqual({ video: { ...FULL_HD_VIDEO }, audio: false })
         expect(opened.at(-1)).toEqual({ video: { ...FULL_HD_VIDEO, deviceId: { exact: 'p9' } }, audio: false })
         expect(opened).toHaveLength(2) // the one permission probe, then the named device: the default is never kept
         expect(engine.setVideo).toHaveBeenCalledWith(id, expect.anything())
