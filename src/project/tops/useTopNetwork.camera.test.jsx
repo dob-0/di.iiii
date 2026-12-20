@@ -15,6 +15,7 @@ vi.mock('./pictureOut.js', () => ({ createPictureOut: vi.fn(() => ({ pump: vi.fn
 
 import { toTopNetwork, useTopNetwork } from './useTopNetwork.js'
 import { readTopReport } from './topReports.js'
+import { FULL_HD_VIDEO } from './cameraPool.js'
 
 const track = () => ({ label: 'T', stop: vi.fn(), getCapabilities: () => ({}), getSettings: () => ({}) })
 const fakeStream = () => { const t = track(); return { getTracks: () => [t], getVideoTracks: () => [t] } }
@@ -98,7 +99,7 @@ describe('a Camera In opening its device', () => {
         renderHook(() => useTopNetwork({ network: toTopNetwork(doc) }))
         await flush()
         expect(opened[0]).toEqual({ video: true, audio: false })
-        expect(opened.at(-1)).toEqual({ video: { deviceId: { exact: 'p9' } }, audio: false })
+        expect(opened.at(-1)).toEqual({ video: { ...FULL_HD_VIDEO, deviceId: { exact: 'p9' } }, audio: false })
         expect(opened).toHaveLength(2) // the one permission probe, then the named device: the default is never kept
         expect(engine.setVideo).toHaveBeenCalledWith(id, expect.anything())
     })
@@ -114,7 +115,7 @@ describe('a Camera In opening its device', () => {
         devices = [...devices, { kind: 'videoinput', deviceId: 'p2', label: 'Phone' }]
         await act(async () => { listeners.devicechange() })
         await flush()
-        expect(opened).toEqual([{ video: { deviceId: { exact: 'p2' } }, audio: false }])
+        expect(opened).toEqual([{ video: { ...FULL_HD_VIDEO, deviceId: { exact: 'p2' } }, audio: false }])
         expect(readTopReport(id).camera.blocked).toBe(false)
     })
 
@@ -124,7 +125,7 @@ describe('a Camera In opening its device', () => {
         const { id, doc } = cameraDoc({})
         renderHook(() => useTopNetwork({ network: toTopNetwork(doc) }))
         await flush()
-        expect(opened).toEqual([{ video: true, audio: false }])
+        expect(opened).toEqual([{ video: { ...FULL_HD_VIDEO }, audio: false }])
         expect(engine.setVideo).toHaveBeenCalledWith(id, expect.anything())
     })
 
@@ -153,7 +154,7 @@ describe('a Camera In opening its device', () => {
         rerender({ nodes: [one, two] })
         await flush()
         expect(getUserMedia).toHaveBeenCalledTimes(2) // only the new one opened
-        expect(opened.at(-1)).toEqual({ video: { deviceId: { exact: 'w1' } }, audio: false })
+        expect(opened.at(-1)).toEqual({ video: { ...FULL_HD_VIDEO, deviceId: { exact: 'w1' } }, audio: false })
         expect(firstTrack.stop).not.toHaveBeenCalled()
         const secondTrack = streams[1].getTracks()[0]
         rerender({ nodes: [one] })

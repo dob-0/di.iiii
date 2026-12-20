@@ -8,6 +8,7 @@ vi.mock('../services/apiClient.js', async (importOriginal) => ({
 
 import MapSourceView from './MapSourceView.jsx'
 import { normalizeMappingSurface } from '../shared/projectSchema.js'
+import { FULL_HD_VIDEO } from '../project/tops/cameraPool.js'
 
 // 2026-11-10 (owner row N3522): a camera/stream track that ended left the
 // output black until a reload. These pin the self re-open and its limits.
@@ -252,10 +253,10 @@ describe('a stream surface (found by name) whose input drops out of the device l
         const { container } = render(<MapSourceView surface={streamSurface} />)
         await flush()
         await flush()
-        expect(getUserMedia).toHaveBeenLastCalledWith({ video: { deviceId: { exact: 'd1' } }, audio: false })
+        expect(getUserMedia).toHaveBeenLastCalledWith({ video: { ...FULL_HD_VIDEO, deviceId: { exact: 'd1' } }, audio: false })
         act(() => { first.track.dispatchEvent(new Event('ended')) })
         await tick(10000)
-        expect(getUserMedia).toHaveBeenLastCalledWith({ video: { deviceId: { exact: 'd2' } }, audio: false })
+        expect(getUserMedia).toHaveBeenLastCalledWith({ video: { ...FULL_HD_VIDEO, deviceId: { exact: 'd2' } }, audio: false })
         expect(container.querySelector('video').srcObject).toBe(second.stream)
     })
 

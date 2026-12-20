@@ -17,6 +17,21 @@
 
 const pool = new Map() // key → { master: Promise<MediaStream>, refs: number }
 
+// Full HD by default (owner 2026-12-20, N10869/N10870: "make input in full quality", "the capture card can be changed to
+// full hd"). Asking a camera for nothing gets the browser's default of 640x480 at 30 fps, even from a capture card that
+// gives 1920x1080 at 60. These are IDEAL values: a camera that cannot do them gives its nearest, never an error.
+// Whatever the caller asks for itself wins over them. The browser opens a device in ONE format, so every opener asks
+// the same through here.
+export const FULL_HD_VIDEO = Object.freeze({ width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } })
+export const withFullHd = (video) => {
+    if (video === false || video === undefined || video === null) return video
+    return { ...FULL_HD_VIDEO, ...(video && typeof video === 'object' ? video : {}) }
+}
+const fullHdConstraints = (constraints) =>
+    constraints && typeof constraints === 'object' && constraints.video
+        ? { ...constraints, video: withFullHd(constraints.video) }
+        : constraints
+
 const keyOf = (constraints) => {
     const video = constraints?.video
     const exact = video && typeof video === 'object' ? video.deviceId?.exact || video.deviceId : null
@@ -30,7 +45,7 @@ export const openSharedCamera = async (media, constraints) => {
     if (entry?.dead) { pool.delete(key); entry = null }
     if (!entry) {
         entry = { master: null, refs: 0 }
-        entry.master = media.getUserMedia(constraints).catch((error) => {
+        entry.master = media.getUserMedia(fullHdConstraints(constraints)).catch((error) => {
             if (pool.get(key) === entry) pool.delete(key)
             throw error
         })

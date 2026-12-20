@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { cameraPoolSize, openSharedCamera } from './cameraPool.js'
+import { cameraPoolSize, FULL_HD_VIDEO, openSharedCamera, withFullHd } from './cameraPool.js'
 
 const fakeMedia = () => {
     const opened = []
@@ -56,5 +56,17 @@ describe('one camera, one reader per page', () => {
         // another viewer still holding the dead clone stopping it must not stop the new capture
         first.getTracks().forEach((t) => t.stop())
         expect(opened[1].track.stopped).toBe(false)
+    })
+    it('asks the device for full HD, and the caller still wins', async () => {
+        const media = fakeMedia()
+        await openSharedCamera(media, dev('card'))
+        expect(media.getUserMedia.mock.calls[0][0].video).toEqual({ ...FULL_HD_VIDEO, deviceId: { exact: 'card' } })
+        await openSharedCamera(media, { video: { deviceId: { exact: 'card2' }, frameRate: { ideal: 30 } }, audio: false })
+        expect(media.getUserMedia.mock.calls[1][0].video.frameRate).toEqual({ ideal: 30 })
+        expect(media.getUserMedia.mock.calls[1][0].video.width).toEqual({ ideal: 1920 })
+    })
+    it('full HD for "any camera" and nothing when no video is asked', () => {
+        expect(withFullHd(true)).toEqual(FULL_HD_VIDEO)
+        expect(withFullHd(false)).toBe(false)
     })
 })
