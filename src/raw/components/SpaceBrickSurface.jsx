@@ -41,6 +41,9 @@ import {
     pushDiCoreWire
 } from '../utils/diCoreClient.js'
 
+// A loop brick's id: its key plus the time it was made (outside the component, so render stays pure).
+const newLoopId = (key) => `loop:${key}:${Date.now().toString(36)}`
+
 const BRICK_LENS_KEY = 'dii:brick-lens'
 const TEXT_OUTPUTS_KEY = 'dii:brick-text-outputs'
 const readTextOutputs = () => {
@@ -106,6 +109,9 @@ export default function SpaceBrickSurface({
     useEffect(() => { writeTextOutputs(textOutputs) }, [textOutputs])
     const [createOpen, setCreateOpen] = useState(false)
     const [newBrickTitle, setNewBrickTitle] = useState('')
+    // The name field takes focus when the panel opens (an effect, not autoFocus: jsx-a11y).
+    const newBrickInputRef = useRef(null)
+    useEffect(() => { if (createOpen) newBrickInputRef.current?.focus() }, [createOpen])
     const [creating, setCreating] = useState(false)
     const [createError, setCreateError] = useState(null)
     const [coreSummary, setCoreSummary] = useState(null)
@@ -477,7 +483,7 @@ export default function SpaceBrickSurface({
     }
 
     const handleAddLoopBrick = (loopSpec) => {
-        const id = `loop:${loopSpec.key}:${Date.now().toString(36)}`
+        const id = newLoopId(loopSpec.key)
         persistWorkspace((prev) => ({
             ...prev,
             loops: [...(prev.loops || []), { ...loopSpec, id }]
@@ -630,7 +636,7 @@ export default function SpaceBrickSurface({
                             placeholder={isRoot ? 'Space name…' : 'Brick name…'}
                             value={newBrickTitle}
                             onChange={(e) => setNewBrickTitle(e.target.value)}
-                            autoFocus
+                            ref={newBrickInputRef}
                         />
                         <button type="submit" className="raw-cell is-active" disabled={creating || !newBrickTitle.trim()}>
                             {creating ? '…' : 'Create'}
