@@ -83,6 +83,8 @@ const createPermissionHandlers = (allowed, { mediaStore = null, askMedia = null,
             if (permission !== 'media') return isPermissionGranted(permission, requestingOrigin, di ? allowed : NONE)
             const origin = originOf((details && details.securityOrigin) || requestingOrigin)
             if (!mediaStore || !origin) return false
+            // a frame inside a page of another site: no stored yes is shown to it
+            if (embedding && embedding !== origin) return false
             if (refused(refuse, webContents, 'check')) return false
             const type = details && details.mediaType
             const kinds = type === 'video' || type === 'audio' ? [MEDIA_KIND[type]] : ['camera', 'microphone']

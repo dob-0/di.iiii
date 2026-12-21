@@ -4,7 +4,7 @@ const path = require('node:path')
 const fs = require('node:fs')
 const electron = require('electron')
 const { app, BrowserWindow, Menu, session, shell, desktopCapturer, dialog, protocol, powerMonitor } = electron
-const { resolveTarget, resolveCdpPort, refuseCdp, resolvePlain, resolveShow, resolveFresh, isAllowedUrl, readBuild, takeoverOf, parseWebUrl } = require('./policy')
+const { resolveTarget, resolveCdpPort, refuseCdp, resolvePlain, resolveShow, resolveFresh, isAllowedUrl, readBuild, takeoverOf, parseWebUrl, isWebUrl } = require('./policy')
 // The tabs of last time: any web page a normal di window had open (it is a full browser).
 const WEB_ALLOWED = Object.freeze({ size: Infinity, copies: null, has: (origin) => typeof origin === 'string' && parseWebUrl(origin)?.origin === origin })
 const { createPermissionHandlers, createDisplayMediaHandler, shareRoute, attachNavigationGuards, createExternalGate, mediaRefusedFor } = require('./handlers')
@@ -195,7 +195,9 @@ if (cdpRefusal) {
                 if (!child || !child.webContents) return
                 webDecided.add(child.webContents)
                 const url = details && details.url
-                if (webOkFor(contents) && !(details && details.frameName) && !isAllowedUrl(url, target.allowed)) webContentsOk.add(child.webContents)
+                // by the address, not the name: sign-in libraries name their popups too
+                // (MSAL, Auth0, Firebase); a di address or about:blank (an output) stays di
+                if (webOkFor(contents) && isWebUrl(url) && !isAllowedUrl(url, target.allowed)) webContentsOk.add(child.webContents)
             })
         })
 

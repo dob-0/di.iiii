@@ -55,6 +55,12 @@ test('full browser: other sites open inside; outputs and the locked desk stay on
             const popup = await popupSeen
             assert.equal(await urlOf(popup, (u) => u === `${B}/done`), `${B}/done`, 'the popup followed both redirects inside the app')
             // 3. a named di output: a link to another site is stopped, the output stays
+            // a NAMED sign-in popup (MSAL, Auth0 and Firebase name theirs) follows its redirects too
+            await run.page.evaluate((u) => { const k = document.createElement('button'); k.id = 'popn'; k.textContent = 'sign in (named)'; k.onclick = () => window.open(u, 'auth0:authorize:popup', 'width=420,height=360'); document.body.appendChild(k) }, `${B}/r1?named`)
+            const namedSeen = run.app.waitForEvent('window', { timeout: 15000 })
+            await run.page.click('#popn')
+            const named = await namedSeen
+            assert.equal(await urlOf(named, (u) => u.startsWith(`${B}/done`)), `${B}/done`, 'the named popup followed both redirects inside the app')
             // a script with no click opens no popup of another site
             const before = run.app.windows().length
             await run.page.evaluate((u) => { window.open(u, '', 'width=420,height=360') }, `${B}/scripted`)
