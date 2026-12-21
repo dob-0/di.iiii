@@ -19,8 +19,8 @@
 //   window, see-through outside the list, the page does not move;
 // - show mode (--show): full screen, no bar, no reveal, locked.
 
-const { createTabs, addressFromInput, keyAction, showAllows } = require('./tabs')
-const { isAllowedUrl, canOpenExternal } = require('./policy')
+const { createTabs, addressFromInput, searchUrlFor, keyAction, showAllows } = require('./tabs')
+const { isAllowedUrl, canOpenExternal, isWebUrl } = require('./policy')
 const { createCrashRetry, CRASH_DELAYS_MS } = require('./crashRetry')
 const path = require('node:path')
 const { stepZoom, zoomLabel } = require('./zoom')
@@ -305,9 +305,10 @@ const createDiWindow = ({
     const navigate = (text) => {
         const id = model.activeId()
         const view = views.get(id)
-        const url = addressFromInput(text, target.origin)
+        // words that are not an address are a search (owner 2026-12-21: a full browser)
+        const url = addressFromInput(text, target.origin) || (show ? null : searchUrlFor(text))
         if (!url || !view) return
-        if (isAllowedUrl(url, target.allowed)) {
+        if (isAllowedUrl(url, target.allowed) || (!show && isWebUrl(url))) {
             if (!model.allows('navigate', id)) return
             pending.delete(id)
             view.webContents.loadURL(url)
@@ -388,7 +389,7 @@ const createDiWindow = ({
         })
         listen('did-fail-load', (event, code, description, failed, isMainFrame) => {
             // -3 is a load that was cancelled by a newer one.
-            if (isMainFrame && code !== -3) showOffline(contents, isAllowedUrl(failed, target.allowed) ? failed : target.url, code)
+            if (isMainFrame && code !== -3) showOffline(contents, isAllowedUrl(failed, target.allowed) || (!show && isWebUrl(failed)) ? failed : target.url, code)
         })
         listen('before-input-event', onPageKey)
         // Ctrl+wheel (and a pinch) on a page that does not use it itself

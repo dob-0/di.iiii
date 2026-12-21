@@ -2,7 +2,7 @@
 // Handlers that wire the policy into Electron. Electron objects come in as
 // arguments, so the tests can pass fakes.
 
-const { isAllowedUrl, isPermissionGranted, canOpenExternal, originOf } = require('./policy')
+const { isAllowedUrl, isPermissionGranted, canOpenExternal, originOf, isWebUrl, ASKED_ON_WEB } = require('./policy')
 const { keyAction } = require('./tabs')
 
 // 'media' is camera and microphone (screen share has its own handler below).
@@ -46,18 +46,31 @@ const createPermissionHandlers = (allowed, { mediaStore = null, askMedia = null,
     return {
         request: (webContents, permission, callback, details) => {
             const requesting = (details && details.requestingUrl) || webContents.getURL()
-            if (permission !== 'media') return callback(isPermissionGranted(permission, requesting, allowed))
             const origin = originOf(requesting)
+            // MIDI on a site that is not di: one question, like the camera (owner 2026-12-21, no limit)
+            const webKind = ASKED_ON_WEB[permission]
+            if (webKind && origin && !allowed.has(origin)) {
+                if (refused(refuse, webContents, 'request') || !mediaStore || !askMedia) return callback(false)
+                return answer(origin, [webKind], webContents).then(callback, () => callback(false))
+            }
+            if (permission !== 'media') return callback(isPermissionGranted(permission, requesting, allowed))
             const kinds = mediaKinds(details && details.mediaTypes)
             if (refused(refuse, webContents, 'request')) return callback(false)
-            if (!mediaStore || !askMedia || !kinds || !isAllowedUrl(requesting, allowed)) return callback(false)
+            // camera and microphone: di and any other web site ask the same question, naming the site
+            if (!mediaStore || !askMedia || !kinds || !origin) return callback(false)
             // Whatever goes wrong, the request gets an answer.
             return answer(origin, kinds, webContents).then(callback, () => callback(false))
         },
         check: (webContents, permission, requestingOrigin, details) => {
+            const webKind = ASKED_ON_WEB[permission]
+            const asking = originOf(requestingOrigin)
+            if (webKind && asking && !allowed.has(asking)) {
+                if (!mediaStore || refused(refuse, webContents, 'check')) return false
+                return mediaStore.get(asking, webKind) === true
+            }
             if (permission !== 'media') return isPermissionGranted(permission, requestingOrigin, allowed)
             const origin = originOf((details && details.securityOrigin) || requestingOrigin)
-            if (!mediaStore || !origin || !allowed.has(origin)) return false
+            if (!mediaStore || !origin) return false
             if (refused(refuse, webContents, 'check')) return false
             const type = details && details.mediaType
             const kinds = type === 'video' || type === 'audio' ? [MEDIA_KIND[type]] : ['camera', 'microphone']
@@ -72,8 +85,10 @@ const createPermissionHandlers = (allowed, { mediaStore = null, askMedia = null,
 // `route(request)`: 'ask' = a normal window asked; anything else ('refuse':
 // a show screen asked, or the window that asked cannot be told) is refused
 // with no question. A route that throws refuses.
-const createDisplayMediaHandler = ({ allowed, getSources, choose, route = () => 'ask' }) => async (request, callback) => {
-    if (!isAllowedUrl(request.securityOrigin, allowed)) return callback(null)
+// Any web site may ask (owner 2026-12-21, no limit); `allowed` is kept for the
+// --plain window, which stays on di only.
+const createDisplayMediaHandler = ({ allowed, web = false, getSources, choose, route = () => 'ask' }) => async (request, callback) => {
+    if (!isAllowedUrl(request.securityOrigin, allowed) && !(web && isWebUrl(request.securityOrigin))) return callback(null)
     let way
     try { way = route(request) } catch { way = 'refuse' }
     if (way !== 'ask') return callback(null)
@@ -183,8 +198,13 @@ const closeKeyFor = (child, isMac = process.platform === 'darwin') => (event, in
     if (!child.isDestroyed()) child.close()
 }
 
-const attachNavigationGuards = (webContents, { allowed, openExternal, now, log, openTab = null }) => {
+// `webOk()`, when it says true, lets this webContents open any web page inside
+// (a tab of a normal di window, or a window a page there opened): the app is a
+// full browser (owner 2026-12-21). A show window, the toolbar, --plain and any
+// webContents not known keep the di-only rule above (webOk false).
+const attachNavigationGuards = (webContents, { allowed, openExternal, now, log, openTab = null, webOk = () => false }) => {
     const gate = createExternalGate({ openExternal, now, log })
+    const openWeb = () => { try { return webOk() === true } catch { return false } }
     // a pop-out (a name or size features, below) is its own window: no menu row there either. Ctrl+W closes an
     // unnamed one; a NAMED window is an output (projector, perform screen) and a stray key never closes it
     // mid-show: it closes from the page that opened it (review of #1426).
@@ -199,13 +219,14 @@ const attachNavigationGuards = (webContents, { allowed, openExternal, now, log, 
     const guard = (details) => {
         if (!details.isMainFrame) return
         if (isAllowedUrl(details.url, allowed)) return
+        if (isWebUrl(details.url) && openWeb()) return
         details.preventDefault()
         if (canOpenExternal(details.url)) gate.open(details.url)
     }
     webContents.on('will-navigate', guard)
     webContents.on('will-redirect', guard)
     webContents.setWindowOpenHandler(({ url, disposition, frameName, features }) => {
-        if (isAllowedUrl(url, allowed)) {
+        if (isAllowedUrl(url, allowed) || (isWebUrl(url) && openWeb())) {
             // Only a plain new tab (opensAsTab) becomes a tab. Pop-outs and
             // outputs (a name, size features, a popup) stay their own window, as
             // before, so they can go to a projector or a second screen.

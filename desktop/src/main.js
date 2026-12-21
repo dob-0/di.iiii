@@ -4,7 +4,9 @@ const path = require('node:path')
 const fs = require('node:fs')
 const electron = require('electron')
 const { app, BrowserWindow, Menu, session, shell, desktopCapturer, dialog, protocol, powerMonitor } = electron
-const { resolveTarget, resolveCdpPort, refuseCdp, resolvePlain, resolveShow, resolveFresh, isAllowedUrl, readBuild, takeoverOf } = require('./policy')
+const { resolveTarget, resolveCdpPort, refuseCdp, resolvePlain, resolveShow, resolveFresh, isAllowedUrl, readBuild, takeoverOf, parseWebUrl } = require('./policy')
+// The tabs of last time: any web page a normal di window had open (it is a full browser).
+const WEB_ALLOWED = Object.freeze({ size: Infinity, copies: null, has: (origin) => typeof origin === 'string' && parseWebUrl(origin)?.origin === origin })
 const { createPermissionHandlers, createDisplayMediaHandler, shareRoute, attachNavigationGuards, createExternalGate, mediaRefusedFor } = require('./handlers')
 const { buildMenuTemplate, mediaDialogDetail } = require('./menu')
 const { createMediaStore } = require('./mediaStore')
@@ -159,12 +161,26 @@ if (cdpRefusal) {
 
         // Every webContents gets the guard: the plain window, each tab, the toolbar.
         // In the di window a di address opened as a new window becomes a tab.
+        // Any web page opens inside (owner 2026-12-21: "full ... not have any
+        // limit"): a tab of a normal di window, and a window a page there opened
+        // (a sign-in popup), inherit it. A show window, the toolbar, --plain and
+        // a webContents the app does not know stay on di only.
+        const webContentsOk = new WeakSet()
+        const webOkFor = (contents) => {
+            if (plain) return false
+            const owner = diWindows.find((w) => w.owns(contents))
+            if (owner) return contents !== owner.toolbar && !owner.isShow()
+            return webContentsOk.has(contents)
+        }
         app.on('web-contents-created', (event, contents) => {
             const openTab = (url) => {
                 const owner = diWindows.find((w) => w.owns(contents)) || firstDi()
                 if (owner) owner.openTab(url)
             }
-            attachNavigationGuards(contents, { allowed: target.allowed, openExternal, openTab: plain ? null : openTab })
+            attachNavigationGuards(contents, { allowed: target.allowed, openExternal, openTab: plain ? null : openTab, webOk: () => webOkFor(contents) })
+            contents.on('did-create-window', (child) => {
+                if (child && child.webContents && webOkFor(contents)) webContentsOk.add(child.webContents)
+            })
         })
 
         const showOffline = (win, code) => {
@@ -294,7 +310,7 @@ if (cdpRefusal) {
             const { response } = await dialog.showMessageBox(parent, {
                 type: 'question',
                 title: 'di.iiii',
-                message: `${origin} wants to use your ${kinds.join(' and ')}.`,
+                message: `${origin} wants to use your ${kinds.map((k) => (k === 'midi' ? 'MIDI devices' : k)).join(' and ')}.`,
                 detail: mediaDialogDetail(process.platform === 'darwin', { drawn: !plain }),
                 buttons: ['Allow', 'Do not allow'],
                 cancelId: 1,
@@ -445,7 +461,7 @@ if (cdpRefusal) {
             const openNormal = ({ clean, url, named }) => {
                 normalSeen = true
                 const home = safeUrl(url)
-                const saved = clean ? { windows: [] } : readSession(sessionFile, target.allowed)
+                const saved = clean ? { windows: [] } : readSession(sessionFile, WEB_ALLOWED)
                 if (!saved.windows.length) {
                     makeWindow({ bounds: placeWindow({ bounds: { x: 0, y: 0, width: 1440, height: 900 } }, screens.all(), screens.primary()).bounds, tabs: [{ url: home }] })
                     return
@@ -510,6 +526,7 @@ if (cdpRefusal) {
             ses.setDisplayMediaRequestHandler(
                 createDisplayMediaHandler({
                     allowed: target.allowed,
+                    web: !plain,
                     getSources: (options) => desktopCapturer.getSources(options),
                     choose: chooseSource,
                     route: routeShare
