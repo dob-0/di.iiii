@@ -78,3 +78,11 @@ describe('the Light Desk card draws only what the project holds', async () => {
         expect(texts.some((t) => t.startsWith('128 BPM'))).toBe(true)
     })
 })
+
+describe('the Fixture Decode inspector', () => {
+    it('offers Unpatched first, so a new card shows its true state and every fixture can be picked', () => {
+        const profile = NODE_TYPES['light.decode'].configInputs.find((f) => f.id === 'profile')
+        expect(profile.options[0]).toEqual({ value: '', label: 'Unpatched' })
+        expect(profile.options.length).toBeGreaterThan(1)
+    })
+})
