@@ -73,10 +73,13 @@ test('full browser: other sites open inside; outputs and the locked desk stay on
         const run = await S.launch(`${A}/light/`)
         try {
             await urlOf(run.page, (u) => u === `${A}/light/`)
-            await run.page.evaluate((u) => { const l = document.createElement('a'); l.href = u; l.id = 'go'; l.textContent = 'go'; document.body.appendChild(l) }, `${B}/away`)
-            await run.page.click('#go')
+            // the desk takes the pointer (a locked desk), so the link is followed from the page itself
+            await run.page.evaluate((u) => { const l = document.createElement('a'); l.href = u; l.textContent = 'go'; document.body.appendChild(l); l.click() }, `${B}/away`)
             await S.sleep(1500)
             assert.equal(run.page.url(), `${A}/light/`, 'the desk stays')
+            await run.page.evaluate((u) => { location.href = u }, `${B}/away2`).catch(() => {})
+            await S.sleep(1500)
+            assert.equal(run.page.url(), `${A}/light/`, 'and a script cannot take it away either')
         } finally {
             await S.closeApp(run.app)
         }
