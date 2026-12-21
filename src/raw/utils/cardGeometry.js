@@ -55,10 +55,10 @@ export const cardSizeOf = (node) => {
 export const CARD_TOOL_SIZE = {
     'view.calendar': { w: 640, h: 620, minW: 560, minH: 480 },
     // SKETCH: the Google cards (GoogleCard.jsx)
-    'google.account': { w: 320, h: 300, minW: 280, minH: 240 },
-    'google.mail': { w: 700, h: 520, minW: 520, minH: 420 },
-    'google.drive': { w: 380, h: 360, minW: 300, minH: 300 },
-    'google.docs': { w: 300, h: 330, minW: 300, minH: 300 },
+    'google.account': { w: 280, h: 300, minW: 260, minH: 240 },
+    'google.mail': { w: 540, h: 640, minW: 480, minH: 420 },
+    'google.drive': { w: 410, h: 360, minW: 300, minH: 300 },
+    'google.docs': { w: 410, h: 360, minW: 300, minH: 300 },
 }
 export const cardWidth = (node) => {
     const size = cardSizeOf(node)
