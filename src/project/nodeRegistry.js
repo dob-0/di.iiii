@@ -131,6 +131,11 @@ export const FAMILY_BY_TYPE = {
     'view.list': 'make',
     // owner N9880 "calendar is calendar", N10087 "make it real in node"
     'view.calendar': 'make',
+    // SKETCH owner N10982 "no only mail at all google": Google as cards
+    'google.account': 'bring-in',
+    'google.mail': 'bring-in',
+    'google.drive': 'bring-in',
+    'google.docs': 'bring-in',
     // Create sits with the things it makes, not with the panels it looks like.
     'view.library': 'make',
     'view.image': 'make',
@@ -306,6 +311,12 @@ export const getNodeCardLines = (node, { unlimited = false } = {}) => {
         if (!coming.length) return { lines: [{ kind: 'line', text: 'No events coming' }], more: 0 }
         const rows = coming.slice(0, max - 1).map((e) => ({ kind: 'row', text: eventShortLine(e) }))
         return { lines: [{ kind: 'group', text: 'Coming' }, ...rows], more: coming.length - rows.length }
+    }
+    if (String(node.typeId).startsWith('google.')) {
+        const v = node.values || {}
+        if (node.typeId === 'google.account') return { lines: [{ kind: 'line', text: v.email || 'Google account' }, { kind: 'row', text: v.signedIn ? 'Signed in' : 'Not signed in yet' }], more: 0 }
+        const rows = (v.threads || v.files || []).slice(0, 8).map((r) => ({ kind: 'row', text: r.subject || r.name }))
+        return { lines: rows.length ? rows : [{ kind: 'line', text: 'Nothing yet' }], more: 0 }
     }
     if (node.typeId === 'view.text') {
         const max = unlimited ? Infinity : CARD_CONTENT_MAX_LINES['view.text']
@@ -1940,13 +1951,55 @@ export const NODE_TYPES = {
         runtime: 'any',
         singleton: false,
         keywords: ['calendar', 'date', 'day', 'month', 'week', 'event', 'deadline', 'plan', 'schedule'],
-        inputs: [],
+        // SKETCH: a Google account's calendar comes in on this wire.
+        inputs: [{ id: 'account', type: 'string', label: 'Google' }],
         outputs: [
             { id: 'events', type: 'string', label: 'Events' },
             { id: 'next',   type: 'string', label: 'Next' },
         ],
         defaultValues: { layers: [], events: [] },
         defaultFrame: { width: 640, height: 620 },
+        render: 'panel-2d',
+    },
+
+    // SKETCH (owner N10982, N10983): Google inside di. One account card per
+    // Google account; its wires bring that account's Mail, Drive, Docs and
+    // Calendar into the cards below. Drawn from values only in this sketch.
+    'google.account': {
+        id: 'google.account', label: 'Google', category: 'view', runtime: 'any', singleton: false,
+        keywords: ['google', 'account', 'gmail', 'drive', 'docs', 'calendar', 'sign in'],
+        inputs: [],
+        outputs: [
+            { id: 'mail', type: 'string', label: 'Mail' },
+            { id: 'files', type: 'string', label: 'Drive' },
+            { id: 'docs', type: 'string', label: 'Docs' },
+            { id: 'calendar', type: 'string', label: 'Calendar' },
+        ],
+        defaultValues: { email: '', signedIn: false },
+        render: 'panel-2d',
+    },
+    'google.mail': {
+        id: 'google.mail', label: 'Mail', category: 'view', runtime: 'any', singleton: false,
+        keywords: ['mail', 'gmail', 'inbox', 'email', 'draft', 'google'],
+        inputs: [{ id: 'account1', type: 'string', label: 'Account' }, { id: 'account2', type: 'string', label: 'Account' }],
+        outputs: [{ id: 'thread', type: 'string', label: 'Open mail' }, { id: 'attachment', type: 'string', label: 'Attachment' }],
+        defaultValues: { threads: [] },
+        render: 'panel-2d',
+    },
+    'google.drive': {
+        id: 'google.drive', label: 'Drive', category: 'view', runtime: 'any', singleton: false,
+        keywords: ['drive', 'files', 'google', 'folder', 'pdf'],
+        inputs: [{ id: 'account', type: 'string', label: 'Account' }],
+        outputs: [{ id: 'file', type: 'string', label: 'File' }],
+        defaultValues: { files: [] },
+        render: 'panel-2d',
+    },
+    'google.docs': {
+        id: 'google.docs', label: 'Docs', category: 'view', runtime: 'any', singleton: false,
+        keywords: ['docs', 'document', 'google', 'write', 'text'],
+        inputs: [{ id: 'account', type: 'string', label: 'Account' }],
+        outputs: [{ id: 'text', type: 'string', label: 'Text' }],
+        defaultValues: { files: [] },
         render: 'panel-2d',
     },
 

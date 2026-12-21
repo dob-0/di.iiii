@@ -1,0 +1,88 @@
+/* SKETCH: the Google cards' bodies (GoogleCard.jsx). The Calendar card's look
+   (calendarCard.css): Inter for words, the mono for small labels, square
+   corners, no glow, cyan only on what is picked. Graph units: they scale with
+   the canvas zoom like the rest of the card. */
+.gg-card-body {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    padding-top: var(--di-space-2, 8px);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+    pointer-events: none;
+    display: flex;
+}
+.gg {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: rgba(255, 255, 255, 0.86);
+    font-size: 13px;
+    line-height: 18px;
+}
+.gg-muted { color: var(--di-text-muted); }
+.gg-small { font-size: 12px; line-height: 16px; }
+.gg-dot { display: inline-block; flex: none; width: 8px; height: 8px; margin-right: 6px; }
+.gg-account { display: flex; align-items: center; font-size: 14px; font-weight: 600; min-width: 0; }
+.gg-email { min-width: 0; overflow-wrap: anywhere; }
+.gg-scopes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.gg-ok { color: var(--di-cyan); margin-right: 6px; font-family: var(--di-mono); }
+.gg-btn {
+    align-self: flex-start;
+    font: inherit;
+    font-size: 12px;
+    line-height: 18px;
+    padding: 2px 8px;
+    color: var(--di-text);
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 0;
+}
+.gg-btn.is-add { color: var(--di-cyan); border-color: var(--di-cyan-border); }
+.gg-bar { display: flex; align-items: center; gap: 10px; min-height: 26px; }
+.gg-search {
+    flex: 1;
+    min-width: 0;
+    padding: 3px 8px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: var(--di-text-muted);
+}
+.gg-tabs { flex: none; font-family: var(--di-mono); font-size: 11px; color: var(--di-text-muted); }
+.gg-tabs b { color: var(--di-cyan); font-weight: 400; }
+.gg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.gg-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 8px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    font-family: var(--di-mono);
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.8);
+}
+.gg-chip.is-on { color: var(--di-cyan); border-color: var(--di-cyan-border); }
+.gg-chip.is-off { color: var(--di-text-muted); border-style: dashed; }
+.gg-rows { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 1px; background: rgba(255, 255, 255, 0.06); }
+.gg-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 26px;
+    padding: 4px 6px 4px 0;
+    background: var(--di-black);
+}
+.gg-row.is-open { outline: 1px solid var(--di-cyan-border); outline-offset: -1px; }
+.gg-bar-mark { flex: none; align-self: stretch; width: 3px; }
+.gg-from { flex: none; width: 116px; overflow-wrap: break-word; color: rgba(255, 255, 255, 0.7); }
+.gg-row.is-unread .gg-from, .gg-row.is-unread .gg-subject { color: var(--di-text); font-weight: 600; }
+.gg-subject { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.gg-kind { flex: none; width: 44px; font-family: var(--di-mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--di-text-muted); }
+.gg-when { flex: none; font-family: var(--di-mono); font-size: 11px; color: var(--di-text-muted); }
+.gg-open { display: flex; flex-direction: column; gap: 6px; padding: 8px 0 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.gg-open-head { font-weight: 600; overflow-wrap: break-word; }
+.gg-open-text { color: rgba(255, 255, 255, 0.72); overflow-wrap: break-word; }
+.gg-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }

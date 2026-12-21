@@ -33,6 +33,7 @@ import ContextMenu from './ContextMenu.jsx'
 import { useLongPress } from '../utils/useLongPress.js'
 import { openingView } from '../utils/openingView.js'
 import CalendarCard from './CalendarCard.jsx'
+import GoogleCard from './GoogleCard.jsx'
 import {
     arePortsCompatible,
     getNodeCardLines,
@@ -2221,7 +2222,15 @@ export default function RawGraphSurface({
                                             />
                                         </div>
                                     ) : null}
-                                    {tier === 'full' && !isEditing && node.typeId !== 'view.calendar' && getNodeCardLines(node) ? (
+                                    {tier === 'full' && String(node.typeId).startsWith('google.') ? (
+                                        <div
+                                            className="gg-card-body"
+                                            style={{ top: cardPortRows(node, portScopeNodes) * PORT_ROW_HEIGHT }}
+                                        >
+                                            <GoogleCard node={node} />
+                                        </div>
+                                    ) : null}
+                                    {tier === 'full' && !isEditing && node.typeId !== 'view.calendar' && !String(node.typeId).startsWith('google.') && getNodeCardLines(node) ? (
                                         <CardContentLines
                                             content={cardContentLayout(node)}
                                             top={cardPortRows(node, portScopeNodes) * PORT_ROW_HEIGHT

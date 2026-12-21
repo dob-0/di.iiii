@@ -227,7 +227,7 @@ function BrowserPanelWindow({ node }) {
 // only if it is the one there.
 const REGION_LABELS = { settings: 'Settings', help: 'Help', chat: 'Chat', outliner: 'Outliner', reading: 'Reading' }
 
-const WINDOWLESS = new Set(['view.list', 'view.text', 'view.calendar'])
+const WINDOWLESS = new Set(['view.list', 'view.text', 'view.calendar', 'google.account', 'google.mail', 'google.drive', 'google.docs'])
 
 const regionUpdate = (id, value) => (current) => {
     const next = typeof value === 'function' ? value(current === id) : value
