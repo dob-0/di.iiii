@@ -1252,10 +1252,9 @@ export const NODE_TYPES = {
             { id: 'strobe', type: 'number', label: 'Strobe' },
             { id: 'zoom',   type: 'number', label: 'Zoom'   },
         ],
+        // Unpatched until a person picks the fixture, universe and address (audit 12-21:
+        // the old default was one venue's patch, MovingBar43 on universe 4).
         defaultValues: {
-            profile: 'MovingBar43',
-            universe: 4,
-            address: 1,
             trim: 1,
         },
         configInputs: [

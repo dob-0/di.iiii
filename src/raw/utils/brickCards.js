@@ -387,20 +387,15 @@ export function buildLoopBrickCard(loop, { positions = null, index = 0 } = {}) {
         entityId: id,
         projectId: id,
         isLoop: true,
-        isLive: true,
+        // a link to another place, not a live feed: no live dot, no drawn graph (audit 12-21)
+        isLive: false,
         label: loop.label || 'Loop Brick',
         category: loop.category || 'loop',
         inPortLabel: 'in',
         outPortLabel: 'portal',
         swatches: null,
-        miniGraph: {
-            nodes: [
-                { x: 16, y: 16, w: 62, h: 16, c: loop.familyColor || LOOP_BRICK_COLOR },
-                { x: 112, y: 16, w: 62, h: 16, c: '#5ce1e6' }
-            ],
-            edges: [[78, 24, 112, 24]]
-        },
-        sections: [{ heading: 'MULTI-LOOP PORTAL', text: loop.summary || 'Cross-level brick link' }],
+        miniGraph: null,
+        sections: loop.summary ? [{ heading: 'LINK', text: loop.summary }] : [],
         summary: loop.summary || 'Multi-loop reference',
         updatedLabel: loop.updatedLabel || 'linked',
         primaryHref: loop.targetHref || '/spaces',

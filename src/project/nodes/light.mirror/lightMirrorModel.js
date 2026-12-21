@@ -122,7 +122,7 @@ export const computeDeskOutputs = (frame, deskOverview = null) => {
     const blackout = ok ? Boolean(frame.blackout) : (deskOk ? Boolean(deskOverview.summary?.blackout) : false)
     const bpm = ok && Number.isFinite(frame.bpm)
         ? Number(frame.bpm)
-        : (deskOk && Number.isFinite(deskOverview.summary?.fx?.bpm) ? Number(deskOverview.summary.fx.bpm) : 120)
+        : (deskOk && Number.isFinite(deskOverview.summary?.fx?.bpm) ? Number(deskOverview.summary.fx.bpm) : null)
     // Prefer authoritative onair.lookId from deskOverview when available.
     const look = deskOk && deskOverview.onair?.lookId
         ? String(deskOverview.onair.lookId)

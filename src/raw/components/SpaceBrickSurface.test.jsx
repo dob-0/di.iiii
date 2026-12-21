@@ -156,7 +156,7 @@ describe('SpaceBrickSurface — unified native di.iiii bricks & SurfaceBar parit
 
         // Opening + Brick lets the user add a multi-loop portal brick right onto the canvas
         fireEvent.click(screen.getByRole('button', { name: '+ Brick' }))
-        fireEvent.click(screen.getByRole('button', { name: /Light Desk · Live/ }))
+        fireEvent.click(screen.getByRole('button', { name: /^Light Desk/ }))
         expect(container.querySelectorAll('.raw-graph-brick-card')).toHaveLength(3)
     })
 

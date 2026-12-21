@@ -76,7 +76,8 @@ export default function SpaceBrickSurface({
     spaceAddress: spaceAddressProp = null,
     publishedProjectId: publishedProjectIdProp = null,
     initialProjects = null,
-    initialSpaces = null
+    initialSpaces = null,
+    embedded = false // the local home: drawn over its page, the one bar (as the explorer was)
 }) {
     const isRoot = level === 'root' || !spaceId
     const scopeKey = isRoot ? 'root:spaces' : `space:${spaceId}`
@@ -395,7 +396,8 @@ export default function SpaceBrickSurface({
     const handleConnectBrick = useCallback((fromId, toId) => {
         if (!fromId || !toId || fromId === toId) return
         const wireId = makeWireId(fromId, toId)
-        const wireObj = { id: wireId, fromId, toId, label: 'loop', live: true }
+        // a hand-drawn wire between bricks carries nothing yet: never drawn as live
+        const wireObj = { id: wireId, fromId, toId, label: 'loop', live: false }
         persistWorkspace((prev) => {
             const baseWires = prev.hasCustomWires ? (prev.wires || []) : inferDefaultBrickWires(brickCards)
             if (baseWires.some((w) => w.id === wireId)) return prev
@@ -510,7 +512,7 @@ export default function SpaceBrickSurface({
         }
         out.push({
             key: 'light-desk',
-            label: 'Light Desk · Live',
+            label: 'Light Desk',
             category: 'desk loop',
             summary: 'Lighting desk lens',
             targetHref: '/light/',
@@ -551,7 +553,7 @@ export default function SpaceBrickSurface({
 
     return (
         <main
-            className="raw-editor-shell raw-space-brick-shell"
+            className={`raw-editor-shell raw-space-brick-shell${embedded ? ' is-embedded-home' : ''}`}
             data-testid={isRoot ? 'root-brick-surface' : 'space-brick-surface'}
             data-space-id={spaceId || 'root'}
         >

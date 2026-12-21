@@ -13,12 +13,15 @@ export const computeOutput = (node, portId, { input, context } = {}) => {
     if (!decoded) {
         const dmxFrame = input('dmx')
         const trim = input('trim')
-        decoded = decodeFixtureFromDmx(dmxFrame, {
-            profile: node.values?.profile || 'MovingBar43',
-            universe: node.values?.universe ?? 4,
-            address: node.values?.address ?? 1,
-            trim: trim === undefined ? 1 : trim,
-        })
+        const patched = Boolean(node.values?.profile) && Number(node.values?.universe) > 0 && Number(node.values?.address) > 0
+        decoded = patched
+            ? decodeFixtureFromDmx(dmxFrame, {
+                profile: node.values.profile,
+                universe: node.values.universe,
+                address: node.values.address,
+                trim: trim === undefined ? 1 : trim,
+            })
+            : decodeFixtureFromDmx(null) // not patched yet: dark, never a guessed fixture
         context?.outputCache?.set?.(cacheKey, decoded)
     }
     return decoded[portId]

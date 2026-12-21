@@ -77,6 +77,14 @@ const summarizeDeskPoints = (dmxFrame, allNodes) => {
     }
 }
 
+// The lamps the desk card draws: this project's own patched Fixture Decode nodes, in patch order
+// (universe, then address). Never a fixed rig from one venue (audit 12-21, N10948).
+export const deskRigPoints = (allNodes) => (allNodes || [])
+    .filter((n) => n?.typeId === 'light.decode'
+        && n.values?.profile && Number(n.values?.universe) > 0 && Number(n.values?.address) > 0)
+    .map((n) => ({ profile: String(n.values.profile), universe: Number(n.values.universe), address: Number(n.values.address) }))
+    .sort((a, b) => (a.universe - b.universe) || (a.address - b.address))
+
 const resolveRigPayload = (node, allNodes, edges, liveKey = '', liveOutputs = null) => {
     const context = previewGraphContext(allNodes, edges, String(liveKey || ''), liveOutputs)
 
@@ -96,6 +104,7 @@ const resolveRigPayload = (node, allNodes, edges, liveKey = '', liveOutputs = nu
             mode: 'desk',
             dmxFrame,
             deskMeta: summarizeDeskPoints(dmxFrame, allNodes),
+            rigPoints: deskRigPoints(allNodes),
             outputEnabled: Boolean(output?.enabled),
             outputConnected: Boolean(output?.connected),
             fxEnabled: Boolean(fx?.enabled),
@@ -215,7 +224,8 @@ const resolveRigPayload = (node, allNodes, edges, liveKey = '', liveOutputs = nu
             kind: 'rig',
             typeId: node.typeId,
             mode: 'beat',
-            bpm: Number.isFinite(bpm) && bpm > 0 ? Math.round(bpm) : Number(node?.values?.bpm) || 120,
+            // no tempo read and none set: null, drawn as a dash, never an invented 120
+            bpm: Number.isFinite(bpm) && bpm > 0 ? Math.round(bpm) : (Number(node?.values?.bpm) > 0 ? Number(node.values.bpm) : null),
             beat: Number.isFinite(beat) ? Math.max(0, Math.floor(beat)) % 4 : 0,
         }
     }

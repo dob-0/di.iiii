@@ -39,26 +39,20 @@ const fitText = (str, maxChars) => {
     return `${s.slice(0, Math.max(1, maxChars - 1))}…`
 }
 
-// Inset Hayfilm Main Room 33-fixture U-rig coordinates cleanly inside the stage frame
-// (15 Back Arc BAR1240PIX57 on U2/U3, 9 Right Truss MovingBar43 on U4, 9 Left Truss MovingBar43 on U5).
-const DESK_RIG_POINTS = [
-    ...Array.from({ length: 8 }, (_, i) => ({
-        profile: 'BAR1240PIX57', universe: 2, address: 1 + i * 57,
-        x: 34 + (i / 14) * 116, y: i < 3 ? 34 - i * 4 : 25,
-    })),
-    ...Array.from({ length: 7 }, (_, i) => ({
-        profile: 'BAR1240PIX57', universe: 3, address: 1 + i * 57,
-        x: 34 + ((i + 8) / 14) * 116, y: i > 3 ? 25 + (i - 3) * 4 : 25,
-    })),
-    ...Array.from({ length: 9 }, (_, i) => ({
-        profile: 'MovingBar43', universe: 5, address: 1 + i * 43,
-        x: 20, y: 36 + (i / 8) * 38,
-    })),
-    ...Array.from({ length: 9 }, (_, i) => ({
-        profile: 'MovingBar43', universe: 4, address: 1 + i * 43,
-        x: 164, y: 36 + (i / 8) * 38,
-    })),
-]
+// The desk card draws the project's own lamps (payload.rigPoints, from its patched Fixture Decode
+// nodes), laid out in patch order: no venue's rig or truss is drawn (audit 12-21, N10948).
+const deskCellsLayout = (count) => {
+    if (!count) return []
+    const left = 14, top = 22, width = W - 28, height = 54
+    const cols = Math.max(1, Math.min(count, Math.ceil(Math.sqrt(count * (width / height)))))
+    const rows = Math.ceil(count / cols)
+    const dx = cols > 1 ? width / (cols - 1) : 0
+    const dy = rows > 1 ? height / (rows - 1) : 0
+    return Array.from({ length: count }, (_, i) => ({
+        x: cols > 1 ? left + (i % cols) * dx : W / 2,
+        y: rows > 1 ? top + Math.floor(i / cols) * dy : top + height / 2,
+    }))
+}
 
 const drawBeam = (ctx, x, y, floorY, { dimmer = 0, color = '#000000', pan = 0.5, tilt = 0.5, strobe = 0, zoom = 0.4 }, widthScale = 1) => {
     const dim = clamp01(dimmer)
@@ -101,7 +95,7 @@ const drawDeskPreview = (ctx, payload) => {
     const frame = payload.dmxFrame
     const master = clamp01(payload.master ?? 0)
     const blackout = Boolean(payload.blackout)
-    const bpm = Number.isFinite(payload.bpm) ? Math.round(payload.bpm) : 120
+    const bpm = Number.isFinite(payload.bpm) ? Math.round(payload.bpm) : null
     const look = fitText(payload.look || 'no look', 17)
 
     // Top telemetry strip
@@ -114,7 +108,7 @@ const drawDeskPreview = (ctx, payload) => {
     ctx.fillText(statusTxt, 6, 4)
 
     ctx.fillStyle = 'rgba(255, 255, 255, 0.76)'
-    const rightMeta = `${bpm} BPM · M${Math.round(master * 100)}%`
+    const rightMeta = `${bpm === null ? '—' : bpm} BPM · M${Math.round(master * 100)}%`
     ctx.fillText(rightMeta, W - ctx.measureText(rightMeta).width - 6, 4)
 
     // Inset stage frame & subtle U-truss rails (crisp 0.5px aligned hairlines)
@@ -122,24 +116,24 @@ const drawDeskPreview = (ctx, payload) => {
     ctx.lineWidth = 1
     ctx.strokeRect(8.5, 16.5, W - 17, 65)
 
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)'
-    ctx.beginPath()
-    ctx.moveTo(20.5, 74)
-    ctx.lineTo(20.5, 36)
-    ctx.lineTo(34, 25.5)
-    ctx.lineTo(150, 25.5)
-    ctx.lineTo(164.5, 36)
-    ctx.lineTo(164.5, 74)
-    ctx.stroke()
 
     // Crisp square-cornered fixture cells (zero circular glow blobs — di Rule 2 & 4)
     let litCount = 0
-    for (const pt of DESK_RIG_POINTS) {
+    const points = Array.isArray(payload.rigPoints) ? payload.rigPoints : []
+    const cells = deskCellsLayout(points.length)
+    if (!points.length) {
+        ctx.font = MONO_SM
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)'
+        const none = 'no lamps patched here'
+        ctx.fillText(none, (W - ctx.measureText(none).width) / 2, 44)
+    }
+    for (let i = 0; i < points.length; i += 1) {
+        const pt = points[i]
         const state = frame && frame.universes ? decodeFixtureFromDmx(frame, pt) : { dimmer: 0, color: '#000000' }
         const rgb = parseHexRgb(state.color)
         const dim = clamp01(state.dimmer)
-        const x = Math.round(pt.x)
-        const y = Math.round(pt.y)
+        const x = Math.round(cells[i].x)
+        const y = Math.round(cells[i].y)
         if (dim > 0.01) {
             litCount += 1
             // Subtle outer 1px square intensity bracket + bright core cell
@@ -157,7 +151,7 @@ const drawDeskPreview = (ctx, payload) => {
     ctx.font = MONO_SM
     ctx.fillStyle = 'rgba(255, 255, 255, 0.82)'
     ctx.fillText(look, 8, H - 17)
-    const countTxt = `${litCount}/33 LIT`
+    const countTxt = `${litCount}/${points.length} LIT`
     ctx.fillStyle = litCount > 0 ? AMBER : 'rgba(255, 255, 255, 0.42)'
     ctx.fillText(countTxt, W - ctx.measureText(countTxt).width - 8, H - 17)
 
@@ -339,7 +333,7 @@ function drawBeatPreview(ctx, payload) {
     ctx.font = MONO_SM
     ctx.textBaseline = 'top'
     ctx.fillStyle = 'rgba(255, 255, 255, 0.82)'
-    ctx.fillText(`${payload.bpm} BPM`, 8, H - 13)
+    ctx.fillText(`${Number.isFinite(payload.bpm) ? payload.bpm : '—'} BPM`, 8, H - 13)
     const beatTxt = `BEAT ${payload.beat + 1}/4`
     ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'
     ctx.fillText(beatTxt, W - ctx.measureText(beatTxt).width - 8, H - 13)

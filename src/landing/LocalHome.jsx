@@ -7,18 +7,21 @@ import StudioThemeProvider from '../studio/StudioThemeProvider.jsx'
 import { listServerSpaces } from '../services/serverSpaces.js'
 import WifiPanel from './WifiPanel.jsx'
 
+// The default is the real brick surface (every card from this di's own spaces). The hand-typed
+// explorer (DiNodeExplorer) is kept behind ?view=di only: its cards were made up (audit 12-21, N10948).
+const SpaceBrickSurface = lazy(() => import('../raw/components/SpaceBrickSurface.jsx'))
 const DiNodeExplorer = lazy(() => import('../raw/components/DiNodeExplorer.jsx'))
 
 // `#join` opens the Wifi panel straight away, so the address can
 // be handed to a screen (di-show http://diiii.localhost/#join) or a wiki link.
 const JOIN_HASH = '#join'
 
-const wantsListHome = () => {
-    if (typeof window === 'undefined') return false
+const homeView = () => {
+    if (typeof window === 'undefined') return 'bricks'
     try {
-        return new URLSearchParams(window.location.search).get('view') === 'list'
+        return new URLSearchParams(window.location.search).get('view') || 'bricks'
     } catch {
-        return false
+        return 'bricks'
     }
 }
 
@@ -26,7 +29,7 @@ export default function LocalHome() {
     const [count, setCount] = useState(null)
     const [joining, setJoining] = useState(false)
     const [joinOpen, setJoinOpen] = useState(() => typeof window !== 'undefined' && window.location.hash === JOIN_HASH)
-    const listMode = wantsListHome()
+    const view = homeView()
 
     useEffect(() => {
         let alive = true
@@ -79,11 +82,15 @@ export default function LocalHome() {
                     <WifiPanel onClose={() => setJoinOpen(false)} />
                 </div>
             )}
-            {listMode ? (
+            {view === 'list' ? (
                 <SpaceHub />
-            ) : (
+            ) : view === 'di' ? (
                 <Suspense fallback={<SpaceHub />}>
                     <DiNodeExplorer embedded />
+                </Suspense>
+            ) : (
+                <Suspense fallback={<SpaceHub />}>
+                    <SpaceBrickSurface level="root" embedded />
                 </Suspense>
             )}
         </StudioThemeProvider>
