@@ -27,6 +27,22 @@ const GRANTED_PERMISSIONS = Object.freeze([
     'clipboard-sanitized-write'
 ])
 
+// Every other web site (owner 2026-12-21: "build the di app to full that we
+// not have any limit on it"). In a normal di window any http/https page opens
+// inside, as in any browser; it gets only what a browser tab gets with no
+// question: full screen, pointer lock, copying text out. Camera, microphone
+// and MIDI are asked (handlers.js), screen share always asks. A show window,
+// the toolbar and the --plain window stay on di only.
+const WEB_PERMISSIONS = Object.freeze([
+    'fullscreen',
+    'pointerLock',
+    'clipboard-sanitized-write'
+])
+// MIDI on a site that is not di: asked once per site, kept like the camera
+// answer. System messages (sysex) are their own question: they can change a
+// device's settings and firmware (Chrome asks for them apart too).
+const ASKED_ON_WEB = Object.freeze({ midi: 'midi', midiSysex: 'midiSysex' })
+
 const EXTERNAL_PROTOCOLS = Object.freeze(['http:', 'https:', 'mailto:'])
 
 const parseWebUrl = (value) => {
@@ -160,9 +176,15 @@ const isAllowedUrl = (value, allowed) => {
     return origin !== null && allowed.has(origin)
 }
 
+// Any http/https address with no user:password in it: a page a di window may open.
+const isWebUrl = (value) => parseWebUrl(value) !== null
+
 // `requesting` is a URL or an origin; an empty, file: or opaque origin is a no.
-const isPermissionGranted = (permission, requesting, allowed) =>
-    GRANTED_PERMISSIONS.includes(permission) && isAllowedUrl(requesting, allowed)
+// di gets its own list; any other web site the browser-tab list.
+const isPermissionGranted = (permission, requesting, allowed) => {
+    if (isAllowedUrl(requesting, allowed)) return GRANTED_PERMISSIONS.includes(permission)
+    return WEB_PERMISSIONS.includes(permission) && isWebUrl(requesting)
+}
 
 const canOpenExternal = (value) => {
     try {
@@ -263,6 +285,9 @@ module.exports = {
     parseWebUrl,
     DI_ORIGINS,
     GRANTED_PERMISSIONS,
+    WEB_PERMISSIONS,
+    ASKED_ON_WEB,
+    isWebUrl,
     resolveTarget,
     originOf,
     isAllowedUrl,

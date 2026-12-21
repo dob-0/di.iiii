@@ -152,3 +152,13 @@ test('takeover: each new test start replaces the test app; the same one again is
     assert.equal(t(w(null, o + '/'), false, null), false, 'two starts from the source tree')
     assert.equal(t(w(b, 'http://two.diiii.localhost/'), true), false, 'a locked desk or a show in the test app holds it')
 })
+
+test('full browser: any http/https page is a web page; a password in the address, file: and javascript: are not', () => {
+    const p = require('../src/policy')
+    assert.equal(p.isWebUrl('https://mail.google.com/mail/u/0/'), true)
+    assert.equal(p.isWebUrl('http://example.org'), true)
+    for (const bad of ['file:///etc/passwd', 'javascript:alert(1)', 'https://u:p@example.org/', 'di-offline://x', '', null]) assert.equal(p.isWebUrl(bad), false, String(bad))
+    assert.equal(p.isPermissionGranted('fullscreen', 'https://example.org/', p.resolveTarget([], {}).allowed), true)
+    assert.equal(p.isPermissionGranted('midi', 'https://example.org/', p.resolveTarget([], {}).allowed), false)
+    assert.equal(p.isPermissionGranted('notifications', 'https://diiii.xyz/', p.resolveTarget([], {}).allowed), false)
+})

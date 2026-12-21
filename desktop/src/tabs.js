@@ -68,6 +68,16 @@ const addressFromInput = (text, mainOrigin) => {
     return parseWebUrl(`${local ? 'http' : 'https'}://${raw}`)?.href || null
 }
 
+// Words typed in the address field that are not an address: a web search, as
+// in every browser (owner 2026-12-21, a full browser). Google, the search most
+// people know; at most 2000 characters.
+const SEARCH_URL = 'https://www.google.com/search?q='
+const searchUrlFor = (text) => {
+    const words = String(text || '').trim()
+    if (!words || words.length > 2000) return null
+    return `${SEARCH_URL}${encodeURIComponent(words)}`
+}
+
 // Keys of the window. Electron's before-input-event `input` (key, control, meta,
 // alt, shift, type). Returns the action, or null for a key the page keeps.
 // Ctrl+Shift+B (Cmd+Shift+B on macOS) folds the toolbar: browsers use it for
@@ -266,4 +276,4 @@ const createTabs = ({ mainOrigin, homeUrl }) => {
     return api
 }
 
-module.exports = { createTabs, copyName, isLiveDesk, tabTitle, addressParts, addressFromInput, keyAction, LOCKED_REFUSES, SHOW_REFUSES, showAllows, COPY_TAG, COPY_DATA, COPY_SCRATCH }
+module.exports = { createTabs, copyName, isLiveDesk, tabTitle, addressParts, addressFromInput, searchUrlFor, SEARCH_URL, keyAction, LOCKED_REFUSES, SHOW_REFUSES, showAllows, COPY_TAG, COPY_DATA, COPY_SCRATCH }
