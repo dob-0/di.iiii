@@ -49,10 +49,17 @@ test('full browser: other sites open inside; outputs and the locked desk stay on
         try {
             // 2. the popup first, while the tab is still on di
             const popupSeen = run.app.waitForEvent('window', { timeout: 15000 })
-            await run.page.evaluate((u) => { window.open(u, '', 'width=420,height=360') }, `${B}/r1`)
+            // a person's click opens it (another site's popup needs a click or key)
+            await run.page.evaluate((u) => { const k = document.createElement('button'); k.id = 'pop'; k.textContent = 'sign in'; k.onclick = () => window.open(u, '', 'width=420,height=360'); document.body.appendChild(k) }, `${B}/r1`)
+            await run.page.click('#pop')
             const popup = await popupSeen
             assert.equal(await urlOf(popup, (u) => u === `${B}/done`), `${B}/done`, 'the popup followed both redirects inside the app')
             // 3. a named di output: a link to another site is stopped, the output stays
+            // a script with no click opens no popup of another site
+            const before = run.app.windows().length
+            await run.page.evaluate((u) => { window.open(u, '', 'width=420,height=360') }, `${B}/scripted`)
+            await S.sleep(1500)
+            assert.equal(run.app.windows().length, before, 'a scripted popup of another site with no click: not opened')
             const outSeen = run.app.waitForEvent('window', { timeout: 15000 })
             await run.page.evaluate((u) => { window.open(u, 'projector', 'width=420,height=360') }, `${A}/out`)
             const out = await outSeen
