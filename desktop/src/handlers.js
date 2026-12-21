@@ -24,6 +24,9 @@ const refused = (refuse, webContents, why) => {
     try { return Boolean(refuse(webContents, why)) } catch { return true }
 }
 
+// No origin is di: a di page framed by another site gets what any site gets.
+const NONE = Object.freeze({ size: 0, copies: null, has: () => false })
+
 const createPermissionHandlers = (allowed, { mediaStore = null, askMedia = null, refuse = () => false } = {}) => {
     // One line per origin: a request waits for the one before it, then asks only
     // for the kinds still unanswered, in ONE dialog that names all of them. So
@@ -47,13 +50,17 @@ const createPermissionHandlers = (allowed, { mediaStore = null, askMedia = null,
         request: (webContents, permission, callback, details) => {
             const requesting = (details && details.requestingUrl) || webContents.getURL()
             const origin = originOf(requesting)
+            // di's own powers only when the top page is di too: a di page framed
+            // by another site is that site's (review of the full browser)
+            const top = webContents && typeof webContents.getURL === 'function' ? webContents.getURL() : ''
+            const di = Boolean(origin) && allowed.has(origin) && (!top || isAllowedUrl(top, allowed))
             // MIDI on a site that is not di: one question, like the camera (owner 2026-12-21, no limit)
             const webKind = ASKED_ON_WEB[permission]
-            if (webKind && origin && !allowed.has(origin)) {
+            if (webKind && origin && !di) {
                 if (refused(refuse, webContents, 'request') || !mediaStore || !askMedia) return callback(false)
                 return answer(origin, [webKind], webContents).then(callback, () => callback(false))
             }
-            if (permission !== 'media') return callback(isPermissionGranted(permission, requesting, allowed))
+            if (permission !== 'media') return callback(di ? isPermissionGranted(permission, requesting, allowed) : isPermissionGranted(permission, requesting, NONE))
             const kinds = mediaKinds(details && details.mediaTypes)
             if (refused(refuse, webContents, 'request')) return callback(false)
             // camera and microphone: di and any other web site ask the same question, naming the site
@@ -64,11 +71,13 @@ const createPermissionHandlers = (allowed, { mediaStore = null, askMedia = null,
         check: (webContents, permission, requestingOrigin, details) => {
             const webKind = ASKED_ON_WEB[permission]
             const asking = originOf(requestingOrigin)
-            if (webKind && asking && !allowed.has(asking)) {
+            const embedding = details && details.embeddingOrigin ? originOf(details.embeddingOrigin) : null
+            const di = Boolean(asking) && allowed.has(asking) && (!embedding || allowed.has(embedding))
+            if (webKind && asking && !di) {
                 if (!mediaStore || refused(refuse, webContents, 'check')) return false
                 return mediaStore.get(asking, webKind) === true
             }
-            if (permission !== 'media') return isPermissionGranted(permission, requestingOrigin, allowed)
+            if (permission !== 'media') return isPermissionGranted(permission, requestingOrigin, di ? allowed : NONE)
             const origin = originOf((details && details.securityOrigin) || requestingOrigin)
             if (!mediaStore || !origin) return false
             if (refused(refuse, webContents, 'check')) return false

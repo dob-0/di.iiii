@@ -613,6 +613,8 @@ const createDiWindow = ({
         model,
         snapshot,
         owns: (contents) => [...views.values()].some((v) => v.webContents === contents) || contents === toolbar.webContents,
+        // a locked live desk tab never leaves di by a link or a redirect (review of the full browser, rule A9)
+        lockedFor: (contents) => [...views.entries()].some(([id, v]) => v.webContents === contents && model.isLocked(id)),
         isShow: () => show,
         askInCorner,
         isFullScreen: () => appFull,

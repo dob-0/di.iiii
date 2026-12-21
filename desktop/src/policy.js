@@ -38,8 +38,10 @@ const WEB_PERMISSIONS = Object.freeze([
     'pointerLock',
     'clipboard-sanitized-write'
 ])
-// MIDI on a site that is not di: asked once per site, kept like the camera answer.
-const ASKED_ON_WEB = Object.freeze({ midi: 'midi', midiSysex: 'midi' })
+// MIDI on a site that is not di: asked once per site, kept like the camera
+// answer. System messages (sysex) are their own question: they can change a
+// device's settings and firmware (Chrome asks for them apart too).
+const ASKED_ON_WEB = Object.freeze({ midi: 'midi', midiSysex: 'midiSysex' })
 
 const EXTERNAL_PROTOCOLS = Object.freeze(['http:', 'https:', 'mailto:'])
 

@@ -7,7 +7,7 @@ const nodeFs = require('node:fs')
 const path = require('node:path')
 
 // midi: asked only of a site that is not di (di gets MIDI with no question)
-const KINDS = Object.freeze(['camera', 'microphone', 'midi'])
+const KINDS = Object.freeze(['camera', 'microphone', 'midi', 'midiSysex'])
 
 const createMediaStore = ({ file, fs = nodeFs }) => {
     let data = null

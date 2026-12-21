@@ -165,21 +165,37 @@ if (cdpRefusal) {
         // limit"): a tab of a normal di window, and a window a page there opened
         // (a sign-in popup), inherit it. A show window, the toolbar, --plain and
         // a webContents the app does not know stay on di only.
+        // A window opened from such a tab: decided at did-create-window by the
+        // address it opened (a di address = a di output such as a projector or
+        // perform screen: di only; any other site = a sign-in popup: the web).
+        // Before that event (the popup's first hops may come first), the opener
+        // decides, through contents.opener (review of the full browser).
         const webContentsOk = new WeakSet()
-        const webOkFor = (contents) => {
-            if (plain) return false
+        const webDecided = new WeakSet()
+        const openerOf = (contents) => {
+            try { return contents.opener ? electron.webContents.fromFrame(contents.opener) || null : null } catch { return null }
+        }
+        const webOkFor = (contents, depth = 0) => {
+            if (plain || !contents || depth > 8) return false
             const owner = diWindows.find((w) => w.owns(contents))
-            if (owner) return contents !== owner.toolbar && !owner.isShow()
-            return webContentsOk.has(contents)
+            if (owner) return contents !== owner.toolbar && !owner.isShow() && !owner.lockedFor(contents)
+            if (webDecided.has(contents)) return webContentsOk.has(contents)
+            const opener = openerOf(contents)
+            return Boolean(opener && opener !== contents && webOkFor(opener, depth + 1))
         }
         app.on('web-contents-created', (event, contents) => {
             const openTab = (url) => {
                 const owner = diWindows.find((w) => w.owns(contents)) || firstDi()
+                // never another site as a tab of a show window (firstDi can be one)
+                if (owner && owner.isShow() && !isAllowedUrl(url, target.allowed)) return
                 if (owner) owner.openTab(url)
             }
             attachNavigationGuards(contents, { allowed: target.allowed, openExternal, openTab: plain ? null : openTab, webOk: () => webOkFor(contents) })
-            contents.on('did-create-window', (child) => {
-                if (child && child.webContents && webOkFor(contents)) webContentsOk.add(child.webContents)
+            contents.on('did-create-window', (child, details = {}) => {
+                if (!child || !child.webContents) return
+                webDecided.add(child.webContents)
+                const url = details && details.url
+                if (webOkFor(contents) && !(details && details.frameName) && !isAllowedUrl(url, target.allowed)) webContentsOk.add(child.webContents)
             })
         })
 
@@ -310,7 +326,7 @@ if (cdpRefusal) {
             const { response } = await dialog.showMessageBox(parent, {
                 type: 'question',
                 title: 'di.iiii',
-                message: `${origin} wants to use your ${kinds.map((k) => (k === 'midi' ? 'MIDI devices' : k)).join(' and ')}.`,
+                message: `${origin} wants to use your ${kinds.map((k) => ({ midi: 'MIDI devices', midiSysex: 'MIDI devices with system messages (they can change a device\'s settings and firmware)' }[k] || k)).join(' and ')}.`,
                 detail: mediaDialogDetail(process.platform === 'darwin', { drawn: !plain }),
                 buttons: ['Allow', 'Do not allow'],
                 cancelId: 1,
