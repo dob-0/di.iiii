@@ -388,3 +388,13 @@ test('scratch copy: the tag says "dev copy · SCRATCH data, thrown away" when th
     const mine = m.open(`${LOCAL}/spaces`)
     assert.equal(m.setCopyMode(mine, 'scratch'), false, 'your di is never a copy')
 })
+
+// Owner 2026-12-21 (N11015): a full browser, so words in the address field search.
+test('address field: words that are not an address become a web search; an address stays an address', () => {
+    assert.equal(t.addressFromInput('weather yerevan', LOCAL), null)
+    assert.equal(t.searchUrlFor('weather yerevan'), 'https://www.google.com/search?q=weather%20yerevan')
+    assert.equal(t.searchUrlFor('a&b=c#d'), 'https://www.google.com/search?q=a%26b%3Dc%23d')
+    assert.equal(t.searchUrlFor('   '), null)
+    assert.equal(t.searchUrlFor('x'.repeat(2001)), null)
+    assert.equal(t.addressFromInput('mail.google.com', LOCAL), 'https://mail.google.com/')
+})

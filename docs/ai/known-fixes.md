@@ -2217,3 +2217,10 @@ Guard: `serverXR/src/chatTerm.test.js` "a chat line that looks like a reply end 
 **Cause:** `desktop/src/policy.js` gave each address its own profile, so each dev copy was one more app; and the single-instance lock handed a second start of the same profile to the OLD running app.
 **Fix:** one show app and one test app. A dev copy opens as a tab in the local di (behind a locked desk, nothing raised); `--test` is the one test app, replaced by a new build or address; a newer MERGED build (CI stamp `src/build.json`, ref dev/main) is armed and starts when the show app quits. On an AppImage the restart is a `/bin/sh` waiter, because `app.relaunch`'s helper runs from the old app's mount, which goes as it ends (0 of 2 restarts came up).
 Guard: `desktop/test/policy.check.js` "one show app …", "takeover: the main app is never restarted …", "takeover: each new test start replaces the test app …".
+
+### 2026-12-21 — Gmail and Google Docs opened black in the di app
+
+**Symptom:** a di app window at `mail.google.com` (and the Google Docs window) showed only a black page, no sign-in (owner's picture, N10965).
+**Cause:** the window trusted only its own starting address (`desktop/src/handlers.js` `attachNavigationGuards`); Gmail's redirect to `accounts.google.com` was stopped (`will-redirect` preventDefault) and the page was left empty, its target sent to the system browser.
+**Fix:** the di app is a full browser (owner N11015): in a normal di window any http/https page, redirect, new tab and popup stays inside; a show window, the toolbar and `--plain` keep the di-only rule. Other sites get the browser-tab permissions, and are asked for camera, microphone and MIDI. The user agent is not changed, so Google's own refusal of in-app sign-in, if it comes, is shown by Google, not hidden.
+Guard: `desktop/test/handlers.check.js` "full browser: a tab that may open the web keeps any http/https page inside …" (red on the old guard), "full browser: webOk false or throwing keeps the di-only rule …".

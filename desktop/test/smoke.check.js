@@ -128,29 +128,18 @@ test('app on a fixture page and on an unreachable address', async (t) => {
             assert.ok(landed, 'the redirected subframe loaded its target')
             assert.deepEqual(readLog(externalLog), [], 'a subframe redirect sent nothing to the system browser')
 
-            // The system browser opens for a person, not for a script.
-            await page.click('#ext')
-            assert.ok(await waitFor(() => readLog(externalLog).includes(`http://localhost:${port}/ext`)), 'new-window link reached the system browser stub')
+            // A full browser (owner 2026-12-21, N11015): another site opens inside,
+            // for a person, not for a script (a popup blocker). The old rule, to
+            // the system browser, is checked in the --plain window below.
+            const tabsBefore = tabPages(app).length
             await page.evaluate((p) => { for (let i = 0; i < 3; i++) window.open(`http://localhost:${p}/script${i}`) }, port)
             await page.waitForTimeout(1500)
-            assert.deepEqual(readLog(externalLog), [`http://localhost:${port}/ext`], 'three scripted window.open calls with no input opened 0')
-            await page.click('#popup')
-            assert.ok(await waitFor(() => readLog(externalLog).includes(`http://localhost:${port}/popup`)), 'a click then one window.open opened 1')
-            // A code page is a sandboxed iframe in its own process: a click on its link counts; a script's window.open does not, not even after a made-up press.
-            const code = await waitFor(() => page.frames().find((f) => f.url() === 'about:srcdoc'))
-            assert.ok(code, 'the code page loaded')
-            await page.waitForTimeout(2500)
-            await code.evaluate((p) => { document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return new Promise((done) => setTimeout(() => { window.open(`http://localhost:${p}/inside-script`); done() }, 300)) }, port)
-            await page.waitForTimeout(500)
-            assert.equal(readLog(externalLog).some((u) => u.endsWith('/inside-script')), false, 'a made-up press inside a code page opened 0')
-            await code.click('#in')
-            assert.ok(await waitFor(() => readLog(externalLog).includes(`http://localhost:${port}/inside`)), 'a link clicked inside a code page reached the stub')
-            await page.waitForTimeout(1200)
-            await page.click('#go', { noWaitAfter: true })
-            assert.ok(await waitFor(() => readLog(externalLog).includes(`http://localhost:${port}/nav`)), 'navigation away after a click reached the stub')
-            assert.equal(readLog(externalLog).length, 4, 'exactly the four opens a person made')
-            assert.equal(page.url(), allowedUrl, 'the window stayed on the allowed address')
-            assert.equal(tabPages(app).length, 1, 'no extra window or tab opened')
+            assert.equal(tabPages(app).length, tabsBefore, 'three scripted window.open calls with no input opened 0')
+            await page.click('#ext')
+            assert.ok(await waitFor(() => tabPages(app).some((w) => w.url() === `http://localhost:${port}/ext`)), 'a new-window link to another site opened inside, as a tab')
+            assert.deepEqual(readLog(externalLog), [], 'nothing went to the system browser')
+            assert.equal(page.url(), allowedUrl, 'the first tab stayed on its address')
+            assert.equal(tabPages(app).length, tabsBefore + 1, 'one tab more, no other window or tab')
             assert.equal(await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().length), 1, 'one window')
             // the toolbar page has no Node either, and only its two functions
             assert.equal(await main.bar.evaluate(() => typeof require), 'undefined')
@@ -175,9 +164,33 @@ test('app on a fixture page and on an unreachable address', async (t) => {
         })
         await t.test('--plain gives the plain window of before: one BrowserWindow, no toolbar, its menu row', async (tt) => {
             plainRun = await launch(allowedUrl, {}, ['--plain'])
-            const { app, page } = plainRun
+            const { app, page, externalLog } = plainRun
             await page.waitForLoadState('load')
             assert.equal(await page.title(), 'fixture page')
+            // --plain keeps the di-only rule: another site goes to the system browser.
+            // The system browser opens for a person, not for a script.
+            await page.click('#ext')
+            assert.ok(await waitFor(() => readLog(externalLog).includes(`http://localhost:${port}/ext`)), 'new-window link reached the system browser stub')
+            await page.evaluate((p) => { for (let i = 0; i < 3; i++) window.open(`http://localhost:${p}/script${i}`) }, port)
+            await page.waitForTimeout(1500)
+            assert.deepEqual(readLog(externalLog), [`http://localhost:${port}/ext`], 'three scripted window.open calls with no input opened 0')
+            await page.click('#popup')
+            assert.ok(await waitFor(() => readLog(externalLog).includes(`http://localhost:${port}/popup`)), 'a click then one window.open opened 1')
+            // A code page is a sandboxed iframe in its own process: a click on its link counts; a script's window.open does not, not even after a made-up press.
+            const code = await waitFor(() => page.frames().find((f) => f.url() === 'about:srcdoc'))
+            assert.ok(code, 'the code page loaded')
+            await page.waitForTimeout(2500)
+            await code.evaluate((p) => { document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return new Promise((done) => setTimeout(() => { window.open(`http://localhost:${p}/inside-script`); done() }, 300)) }, port)
+            await page.waitForTimeout(500)
+            assert.equal(readLog(externalLog).some((u) => u.endsWith('/inside-script')), false, 'a made-up press inside a code page opened 0')
+            await code.click('#in')
+            assert.ok(await waitFor(() => readLog(externalLog).includes(`http://localhost:${port}/inside`)), 'a link clicked inside a code page reached the stub')
+            await page.waitForTimeout(1200)
+            await page.click('#go', { noWaitAfter: true })
+            assert.ok(await waitFor(() => readLog(externalLog).includes(`http://localhost:${port}/nav`)), 'navigation away after a click reached the stub')
+            assert.equal(readLog(externalLog).length, 4, 'exactly the four opens a person made')
+            assert.equal(page.url(), allowedUrl, 'the plain window stayed on the allowed address')
+            assert.equal(tabPages(app).length, 1, 'no extra window opened')
             assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), 1)
             assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getTitle()), 'di.iiii')
             assert.equal(app.windows().some((w) => w.url() === TOOLBAR), false, 'no toolbar page')
@@ -269,11 +282,13 @@ test('app on a fixture page and on an unreachable address', async (t) => {
             assert.equal(await kept.evaluate((n) => n.isConnected), true, 'a redraw keeps the tab node')
             await kept.dispose()
 
-            // An address that is not di goes to the system browser (the stub), not into a tab.
+            // An address that is not di opens in the open tab (a full browser, N11015), never in the system browser.
             await activate('Spaces')
-            await go('https://example.com/elsewhere')
-            assert.ok(await waitFor(() => readLog(di.externalLog).includes('https://example.com/elsewhere')), 'outside address reached the system browser stub')
-            assert.equal(await bar.locator('.tab.on .t').textContent(), 'Spaces')
+            await go('http://elsewhere.example/t/Elsewhere')
+            assert.ok(await waitFor(async () => (await bar.locator('.tab.on .t').textContent()) === 'Elsewhere'), 'the outside address loads in the open tab')
+            assert.equal(readLog(di.externalLog).includes('http://elsewhere.example/t/Elsewhere'), false, 'not sent to the system browser')
+            await go('/spaces')
+            assert.ok(await waitFor(async () => (await bar.locator('.tab.on .t').textContent()) === 'Spaces'), 'back on Spaces')
 
             // The live desk: locked. Reload, back, close, quit and keys do nothing.
             await activate('Light')
