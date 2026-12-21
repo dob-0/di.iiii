@@ -490,10 +490,12 @@ test('full browser: screen share from another site is asked when web is on, refu
 
 test('full browser: a di page framed by another site gets only what any site gets (MIDI asked, no free sysex)', async () => {
     const m = mediaSetup()
-    const framed = (perm) => new Promise((r) => m.handlers.request({ getURL: () => 'https://other.example.org/' }, perm, r, { requestingUrl: 'https://diiii.xyz/frame' }))
-    assert.equal(await framed('midiSysex'), true)
-    assert.deepEqual(m.asked, ['https://diiii.xyz midiSysex'], 'asked, not granted silently')
-    assert.equal(m.handlers.check(null, 'midi', 'https://diiii.xyz', { embeddingOrigin: 'https://other.example.org' }), false, 'no stored MIDI yes for the framed di page')
+    const framed = (perm, top = 'https://other.example.org/', url = 'https://diiii.xyz/frame') => new Promise((r) => m.handlers.request({ getURL: () => top }, perm, r, { requestingUrl: url }))
+    assert.equal(await framed('midiSysex'), false, 'refused: not granted silently, and a frame of another origin asks nothing')
+    assert.equal(await framed('midi', 'https://diiii.xyz/', 'https://other.example.org/frame'), false, 'another site framed in di: refused, no question')
+    assert.equal(await new Promise((r) => m.handlers.request({ getURL: () => 'https://other.example.org/' }, 'media', r, { requestingUrl: 'https://third.example.org/f', mediaTypes: ['video'] })), false, 'a framed site gets no camera question')
+    assert.deepEqual(m.asked, [], 'nothing was asked')
+    assert.equal(m.handlers.check(null, 'midi', 'https://diiii.xyz', { embeddingOrigin: 'https://other.example.org' }), false, 'no MIDI for the framed di page')
     assert.equal(m.handlers.check(null, 'midi', 'https://diiii.xyz', { embeddingOrigin: 'https://diiii.xyz' }), true, 'di in di keeps MIDI')
     assert.equal(m.handlers.check(null, 'midi', 'https://diiii.xyz'), true)
     fs.rmSync(m.dir, { recursive: true, force: true })

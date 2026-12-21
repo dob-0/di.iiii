@@ -54,17 +54,20 @@ const createPermissionHandlers = (allowed, { mediaStore = null, askMedia = null,
             // by another site is that site's (review of the full browser)
             const top = webContents && typeof webContents.getURL === 'function' ? webContents.getURL() : ''
             const di = Boolean(origin) && allowed.has(origin) && (!top || isAllowedUrl(top, allowed))
+            // another site's frame inside a page (di's or any) asks nothing: refused, as
+            // Chromium's own default for camera and MIDI in a frame of another origin
+            const framed = Boolean(top) && originOf(top) !== origin
             // MIDI on a site that is not di: one question, like the camera (owner 2026-12-21, no limit)
             const webKind = ASKED_ON_WEB[permission]
             if (webKind && origin && !di) {
-                if (refused(refuse, webContents, 'request') || !mediaStore || !askMedia) return callback(false)
+                if (framed || refused(refuse, webContents, 'request') || !mediaStore || !askMedia) return callback(false)
                 return answer(origin, [webKind], webContents).then(callback, () => callback(false))
             }
             if (permission !== 'media') return callback(di ? isPermissionGranted(permission, requesting, allowed) : isPermissionGranted(permission, requesting, NONE))
             const kinds = mediaKinds(details && details.mediaTypes)
             if (refused(refuse, webContents, 'request')) return callback(false)
             // camera and microphone: di and any other web site ask the same question, naming the site
-            if (!mediaStore || !askMedia || !kinds || !origin) return callback(false)
+            if (!mediaStore || !askMedia || !kinds || !origin || (!di && framed)) return callback(false)
             // Whatever goes wrong, the request gets an answer.
             return answer(origin, kinds, webContents).then(callback, () => callback(false))
         },
@@ -74,7 +77,7 @@ const createPermissionHandlers = (allowed, { mediaStore = null, askMedia = null,
             const embedding = details && details.embeddingOrigin ? originOf(details.embeddingOrigin) : null
             const di = Boolean(asking) && allowed.has(asking) && (!embedding || allowed.has(embedding))
             if (webKind && asking && !di) {
-                if (!mediaStore || refused(refuse, webContents, 'check')) return false
+                if (!mediaStore || (embedding && embedding !== asking) || refused(refuse, webContents, 'check')) return false
                 return mediaStore.get(asking, webKind) === true
             }
             if (permission !== 'media') return isPermissionGranted(permission, requestingOrigin, di ? allowed : NONE)

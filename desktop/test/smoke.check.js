@@ -284,9 +284,9 @@ test('app on a fixture page and on an unreachable address', async (t) => {
 
             // An address that is not di opens in the open tab (a full browser, N11015), never in the system browser.
             await activate('Spaces')
-            await go('https://example.com/elsewhere')
-            assert.ok(await waitFor(async () => (await bar.locator('.tab.on .t').textContent()) !== 'Spaces'), 'the outside address loads in the open tab')
-            assert.equal(readLog(di.externalLog).includes('https://example.com/elsewhere'), false, 'not sent to the system browser')
+            await go('http://elsewhere.example/t/Elsewhere')
+            assert.ok(await waitFor(async () => (await bar.locator('.tab.on .t').textContent()) === 'Elsewhere'), 'the outside address loads in the open tab')
+            assert.equal(readLog(di.externalLog).includes('http://elsewhere.example/t/Elsewhere'), false, 'not sent to the system browser')
             await go('/spaces')
             assert.ok(await waitFor(async () => (await bar.locator('.tab.on .t').textContent()) === 'Spaces'), 'back on Spaces')
 
