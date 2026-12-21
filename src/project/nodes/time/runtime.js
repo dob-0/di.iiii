@@ -9,7 +9,9 @@ const TAU = Math.PI * 2
 export const computeOutput = (node, portId, { input, asNumber, context }) => {
     const seconds = asNumber(context?.now, 0) / 1000
     if (portId === 'elapsed') return seconds
-    const bpm = Math.max(1, asNumber(input('bpm'), 120))
+    // no tempo given (unwired, or a desk that sends none): the clock's own 120, never 1 BPM
+    const given = asNumber(input('bpm'), 0)
+    const bpm = given > 0 ? given : 120
     const beats = seconds * (bpm / 60)
     if (portId === 'sin') return Math.sin(beats * TAU)
     if (portId === 'cos') return Math.cos(beats * TAU)

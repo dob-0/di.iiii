@@ -221,3 +221,26 @@
         overflow-wrap: anywhere;
     }
 }
+
+/* The home is the bar above, then the bricks filling the rest of the window (12-21): the bricks
+   never cover the bar, so Wifi, Join and "What is di.iiii?" stay reachable. */
+.lh-home {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+}
+.lh-home-stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    /* the bricks' own bar is position: fixed; a transform makes this stage its frame,
+       so that bar sits under the home bar instead of over it */
+    transform: translateZ(0);
+}
+.lh-home-stage .raw-space-brick-shell.is-embedded-home {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    min-height: 0; /* the editor shell asks for a full window; here the stage is the window */
+}

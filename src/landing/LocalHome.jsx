@@ -30,6 +30,8 @@ export default function LocalHome() {
     const [joining, setJoining] = useState(false)
     const [joinOpen, setJoinOpen] = useState(() => typeof window !== 'undefined' && window.location.hash === JOIN_HASH)
     const view = homeView()
+    // only the bricks fill the window under the bar; the list scrolls as a page, the explorer draws over all
+    const bricksHome = view !== 'list' && view !== 'di'
 
     useEffect(() => {
         let alive = true
@@ -41,6 +43,7 @@ export default function LocalHome() {
 
     return (
         <StudioThemeProvider>
+            <div className={bricksHome ? 'lh-home' : undefined}>
             <div className="lh-bar">
                 <span><strong>di.iiii</strong> v{__APP_VERSION__}</span>
                 <span className="lh-sep">·</span>
@@ -89,10 +92,13 @@ export default function LocalHome() {
                     <DiNodeExplorer embedded />
                 </Suspense>
             ) : (
-                <Suspense fallback={<SpaceHub />}>
-                    <SpaceBrickSurface level="root" embedded />
-                </Suspense>
+                <div className="lh-home-stage">
+                    <Suspense fallback={<SpaceHub />}>
+                        <SpaceBrickSurface level="root" embedded />
+                    </Suspense>
+                </div>
             )}
+            </div>
         </StudioThemeProvider>
     )
 }

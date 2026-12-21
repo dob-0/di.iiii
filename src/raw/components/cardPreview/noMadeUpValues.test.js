@@ -37,3 +37,44 @@ describe('an unpatched Fixture Decode stays dark', () => {
         expect(computeOutput(patched, 'dimmer', { input, context: {} })).toBeGreaterThan(0)
     })
 })
+
+// A 2D context that records the words drawn and the lamp cells filled.
+const recordingCtx = () => {
+    const texts = []
+    const rects = []
+    const ctx = new Proxy({ canvas: { width: 184, height: 104 } }, {
+        get(target, key) {
+            if (key in target) return target[key]
+            if (key === 'fillText') return (t) => texts.push(String(t))
+            if (key === 'fillRect') return (...a) => rects.push(a)
+            if (key === 'measureText') return (t) => ({ width: String(t).length * 6 })
+            return () => {}
+        },
+        set(target, key, value) { target[key] = value; return true },
+    })
+    return { ctx, texts, rects }
+}
+
+describe('the Light Desk card draws only what the project holds', async () => {
+    const { drawRigPreview } = await import('./rigPreviewCanvas.js')
+    it('an empty project: no lamps drawn, 0/0, no invented tempo', () => {
+        const { ctx, texts } = recordingCtx()
+        drawRigPreview(ctx, { kind: 'rig', mode: 'desk', dmxFrame: null, rigPoints: [], master: 0, bpm: null })
+        expect(texts).toContain('no Fixture Decode patched')
+        expect(texts).toContain('0/0 LIT')
+        expect(texts.some((t) => t.includes('120'))).toBe(false)
+        expect(texts.some((t) => t.startsWith('— BPM'))).toBe(true)
+        expect(texts.some((t) => t.includes('/33'))).toBe(false)
+    })
+    it('two patched lamps, one lit: 1/2 LIT', () => {
+        const u = new Array(512).fill(0); for (let i = 0; i < 43; i++) u[i] = 255
+        const { ctx, texts } = recordingCtx()
+        drawRigPreview(ctx, {
+            kind: 'rig', mode: 'desk', master: 1, bpm: 128,
+            dmxFrame: { universes: { 4: u } },
+            rigPoints: [{ profile: 'MovingBar43', universe: 4, address: 1 }, { profile: 'MovingBar43', universe: 4, address: 200 }],
+        })
+        expect(texts).toContain('1/2 LIT')
+        expect(texts.some((t) => t.startsWith('128 BPM'))).toBe(true)
+    })
+})

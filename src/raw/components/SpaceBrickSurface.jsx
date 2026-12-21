@@ -328,10 +328,13 @@ export default function SpaceBrickSurface({
         })
     }, [baseBrickCards, loopBrickCards, workspace.hiddenPreviews, textOutputs, markTextOutput])
 
+    // A wire between bricks is a drawn link, it carries no signal: never drawn live, also one saved
+    // as live before the audit (12-21) in this browser or in di-core.
     const brickWires = useMemo(() => {
-        if (workspace.hasCustomWires) return workspace.wires || []
+        const notLive = (w) => ({ ...w, live: false })
+        if (workspace.hasCustomWires) return (workspace.wires || []).map(notLive)
         const inferred = inferDefaultBrickWires(brickCards)
-        return [...inferred, ...(workspace.wires || [])]
+        return [...inferred, ...(workspace.wires || [])].map(notLive)
     }, [workspace.hasCustomWires, workspace.wires, brickCards])
 
     const selectedBrick = useMemo(() => (
@@ -589,16 +592,6 @@ export default function SpaceBrickSurface({
                         title={brickLens === 'output' ? 'Hide the previews: each card shows its name' : 'Show the previews: each card shows what it puts out'}
                         onClick={() => pickBrickLens(brickLens === 'output' ? 'names' : 'output')}
                     >Previews</button>
-                    {coreSummary?.perf ? (
-                        <button
-                            type="button"
-                            className="raw-cell raw-cell--rust"
-                            title="Open the real live di.iiii root node (read-only from installed di + Rust di-core)"
-                            onClick={(event) => navigateInApp(event, '/spaces?view=di')}
-                        >
-                            ● di.iiii · {coreSummary.perf.rss_mib}M · {coreSummary.perf.eval_p50_us}µs
-                        </button>
-                    ) : null}
                     {hasMovedPositions ? (
                         <button type="button" className="raw-cell" onClick={handleResetLayout}>Reset</button>
                     ) : null}

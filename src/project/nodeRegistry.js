@@ -1262,7 +1262,8 @@ export const NODE_TYPES = {
                 id: 'profile',
                 type: 'string',
                 label: 'Profile',
-                options: PROFILE_OPTIONS,
+                // first choice is the true state of a new card: nothing patched (review 12-21)
+                options: [{ value: '', label: 'Unpatched' }, ...PROFILE_OPTIONS],
             },
             { id: 'universe', type: 'number', label: 'Universe', min: 1, max: 16, step: 1 },
             { id: 'address',  type: 'number', label: 'Address',  min: 1, max: 512, step: 1 },

@@ -124,7 +124,7 @@ const drawDeskPreview = (ctx, payload) => {
     if (!points.length) {
         ctx.font = MONO_SM
         ctx.fillStyle = 'rgba(255, 255, 255, 0.45)'
-        const none = 'no lamps patched here'
+        const none = 'no Fixture Decode patched'
         ctx.fillText(none, (W - ctx.measureText(none).width) / 2, 44)
     }
     for (let i = 0; i < points.length; i += 1) {
