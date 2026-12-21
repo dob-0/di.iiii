@@ -145,6 +145,13 @@ const createExternalGate = ({ openExternal, now = Date.now, log = (line) => proc
     }
     return {
         noteInput: (input) => { if (input && GESTURE_INPUTS.has(input.type)) lastInput = now() },
+        // A new window or tab of another site inside the app: like a browser's
+        // popup blocker, only for a person's click or key, one per press.
+        take: () => {
+            if (now() - lastInput > INPUT_WINDOW_MS) return false
+            lastInput = -Infinity
+            return true
+        },
         open: (url) => {
             const t = now()
             if (t - lastInput > INPUT_WINDOW_MS) return refuse(url, 'no recent click or key')
@@ -235,7 +242,12 @@ const attachNavigationGuards = (webContents, { allowed, openExternal, now, log, 
     webContents.on('will-navigate', guard)
     webContents.on('will-redirect', guard)
     webContents.setWindowOpenHandler(({ url, disposition, frameName, features }) => {
-        if (isAllowedUrl(url, allowed) || (isWebUrl(url) && openWeb())) {
+        const di = isAllowedUrl(url, allowed)
+        if (!di && isWebUrl(url) && openWeb() && !gate.take()) {
+            if (log) log(`di.iiii: a window of ${originOf(url)} was not opened (no click or key: a popup blocker)`)
+            return { action: 'deny' }
+        }
+        if (di || (isWebUrl(url) && openWeb())) {
             // Only a plain new tab (opensAsTab) becomes a tab. Pop-outs and
             // outputs (a name, size features, a popup) stay their own window, as
             // before, so they can go to a projector or a second screen.
