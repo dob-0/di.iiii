@@ -1,6 +1,6 @@
 ---
 name: release
-description: Get a change live on di.iiii — dev tier deploy, dev to main promotion, hotfix straight to main, the Mac prod path, the land-job check after every landing, rollback, and a show machine's install, hot swap and restore through the release gate (record, show-live freeze, drill). Use when a PR is merged and must be live, when promoting dev to main, or when a deploy is red or silent.
+description: Get a change live on di.iiii — dev tier deploy, dev to main promotion, hotfix by its own PR to main, the Mac prod path, the land-job check after every landing, rollback, and a show machine's install, hot swap and restore through the release gate (record, show-live freeze, drill). Use when a PR is merged and must be live, when promoting dev to main, or when a deploy is red or silent.
 ---
 
 # release

@@ -46,9 +46,7 @@ end-to-end runs — GitHub secrets/variables are set (`VPS_HOST`, `VPS_SSH_USER`
 `VPS_DEPLOY_PATH`, `VPS_DEV_DEPLOY_PATH`, `REGISTRY_USER`, `VPS_BASE_URL`,
 `VPS_DEV_BASE_URL`). Both workflows `git checkout <deployed-sha> -- <tracked compose/Caddy
 files>` before restarting the stack, so config drift on the host is caught automatically, not
-just image updates. There is still no `release.json`/git-commit stamp anywhere in the build, so
-`/api/health` can't confirm what's running purely from that endpoint — cross-check with `gh run
-list --workflow=deploy-vps.yml` and the run's `head_sha` if in doubt.
+just image updates. The build stamps the deployed commit into `/serverXR/api/health` (`release.gitCommit`); check there what runs.
 
 ### Frontend + Backend (VPS, Docker Compose)
 
