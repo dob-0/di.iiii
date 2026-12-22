@@ -6,7 +6,7 @@
  * names, cyan only for what is live, picked or focused. Tokens from src/styles/base.css.
  */
 .tv-host { position: fixed; inset: 0; container-type: inline-size; }
-.tv-phones { position: fixed; inset: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 430px)); justify-content: center; gap: 1px; background: var(--di-front-rule); }
+.tv-phones { position: fixed; inset: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 376px)); justify-content: center; gap: 24px; background: var(--di-black); }
 .tv-phones .tv-host { position: relative; inset: auto; min-height: 0; }
 .tv {
     height: 100%; box-sizing: border-box; overflow-y: auto; background: var(--di-black); color: var(--di-ink);
@@ -83,11 +83,11 @@
 
 /* touchpad and keyboard */
 .tv-pad {
-    min-height: 170px; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    min-height: 130px; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
     background: var(--di-surface); border: 1px solid var(--di-front-dim); touch-action: none;
 }
 .tv-pad-line { font-size: 15px; color: var(--di-front-sub); }
-.tv-type { height: auto; min-height: 170px; flex: 1; padding: 14px; resize: none; line-height: 1.5; }
+.tv-type { height: auto; min-height: 130px; flex: 1; padding: 14px; resize: none; line-height: 1.5; }
 
 /* three modes under the thumb */
 .tv-nav {
