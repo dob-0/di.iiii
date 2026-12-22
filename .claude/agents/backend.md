@@ -1,7 +1,7 @@
 ---
 name: backend
 description: Backend/API Engineer — serverXR, auth, SQLite, API routes, realtime. Use for anything that persists, authenticates, or routes on the server.
-model: sonnet
+model: inherit
 tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 

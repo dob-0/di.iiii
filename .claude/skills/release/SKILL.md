@@ -1,6 +1,6 @@
 ---
 name: release
-description: Get a change live on di.iiii — dev tier deploy, dev to main promotion, hotfix straight to main, the Mac prod path, the land-job check after every landing, rollback, and a show machine's install, hot swap and restore through the release gate (record, show-live freeze, drill). Use when a PR is merged and must be live, when promoting dev to main, or when a deploy is red or silent.
+description: Get a change live on di.iiii — dev tier deploy, dev to main promotion, hotfix by its own PR to main, the Mac prod path, the land-job check after every landing, rollback, and a show machine's install, hot swap and restore through the release gate (record, show-live freeze, drill). Use when a PR is merged and must be live, when promoting dev to main, or when a deploy is red or silent.
 ---
 
 # release
@@ -33,7 +33,7 @@ The dev workflow's `land` job folds `docs/ai/sessions/*.md` into `PROGRESS.md` a
 `tools/standby-deploy.sh status|logs|restart|upgrade prod` of the di-atlas repo (V: header read; only on a machine with di-atlas and access to the Mac; a teammate without it asks the keeper to run this step), health check and automatic rollback in the script. `upgrade prod SHA=<full main sha>` deploys a chosen commit; `FORCE=1` redoes the same sha. Check the pull-deployer runs: `standby-deploy.sh deployer status` (V in header; its live output UNVERIFIED). A green workflow run alone does not mean live.
 Rehearse first on test-pi where it can run; for a Mac service change use `mac-safe-change` (rule "Rehearse on test-pi, then the Mac").
 
-## 5. Hotfix straight to main
+## 5. Hotfix: its own PR to main
 Measured trap (2026-09-30, three red deploys): the docs gate fails on a note in `docs/ai/sessions/` (must be empty on main) and on a stale `CURRENT.md` (copy dev's). Fold the note with `foldNotesIntoProgress` from `scripts/session-land-lib.mjs` (V: file exists) in the hotfix PR. Reproduce on a NAMED branch, never a detached checkout (detached HEAD hides the empty-on-main rule). Check that main's `deploy-vps.yml` has the `DEPLOY_TARGET` switch (V: present on dev's copy; main's copy UNVERIFIED, it was missing on 2026-09-30). Then step 4 with the hotfix sha. Owed: exempt hotfix branches from the note rule (named, not done here).
 
 ## 6. Rollback
