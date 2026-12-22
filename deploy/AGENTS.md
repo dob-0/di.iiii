@@ -13,8 +13,8 @@ Short routing guide for AI agents working in `deploy/`.
 - [docs/deploy/LIVE_DEPLOY.md](../docs/deploy/LIVE_DEPLOY.md) is the current deploy truth.
 - [deploy-vps.yml](../.github/workflows/deploy-vps.yml) (`main`) and
   [deploy-vps-dev.yml](../.github/workflows/deploy-vps-dev.yml) (`dev`) build the `dii-server`/`dii-client` images and push them to GHCR.
-- The repository variable `DEPLOY_TARGET` decides what happens next. `mac` (set 2026-09-27): no SSH, the standby host pulls
-  the build itself. `vps`: SSH into the VPS and Docker Compose restart, as in
+- The repository variable `DEPLOY_TARGET` decides what happens next. `mac` (set 2026-09-27): no SSH, the standby host
+  fetches the commit and builds it itself, without Docker (`scripts/standby/build-runtime.sh`). `vps`: SSH into the VPS and Docker Compose restart, as in
   [docs/deploy/VPS_DOCKER_DEPLOY.md](../docs/deploy/VPS_DOCKER_DEPLOY.md). Read it live before you rely on it: `gh variable list`.
 - cPanel (`publish-cpanel-prebuilt-v2.yml`, `cpanel-staging`/`cpanel-production`) is untouched and
   remains the documented fallback until its hosting term expires.

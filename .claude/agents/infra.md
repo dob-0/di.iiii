@@ -28,7 +28,7 @@ cd serverXR && docker build .
 - Never push to `dev` or `main`: work reaches both only through a pull request; a release to `main` is the owner's word
 
 **Current deploy:** a merge to `dev` runs `deploy-vps-dev.yml` → the dev tier; a merge to `main` runs `deploy-vps.yml` → prod.
-Which host takes it is the repository variable `DEPLOY_TARGET` (`mac` = the standby host pulls the build, no SSH; `vps` = SSH to the VPS).
+Which host takes it is the repository variable `DEPLOY_TARGET` (`mac` = the standby host fetches the commit and builds it itself, no SSH, no Docker; `vps` = SSH to the VPS).
 Read it live (`gh variable list`) and see `docs/deploy/LIVE_DEPLOY.md`; cPanel is retired as a default path.
 
 ## Done criteria

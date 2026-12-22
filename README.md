@@ -188,7 +188,7 @@ Deploys start when a pull request is merged; nobody pushes straight to `dev` or 
 - merged into `dev` → the dev tier (dev.diiii.xyz), `.github/workflows/deploy-vps-dev.yml`
 - merged into `main` → production, `.github/workflows/deploy-vps.yml`
 
-GitHub Actions build the images; the variable `DEPLOY_TARGET` decides which host takes them, see
+GitHub Actions build and check; the variable `DEPLOY_TARGET` decides which host serves the result, see
 [docs/deploy/LIVE_DEPLOY.md](docs/deploy/LIVE_DEPLOY.md).
 
 Both wired up and verified end-to-end (2026-07-16): GitHub secrets/variables are set, both

@@ -296,10 +296,10 @@ If `git status` shows unstaged edits you didn't make, assume another agent is mi
 1. Stop starting new subtasks.
 2. Finish or revert the current file-level edit so the tree is coherent.
 3. Commit WIP on your own branch with a clear `wip:` message — never on `dev`.
-4. Update CURRENT.md's Open section with exact resume state: what's done, what's next, which files are mid-flight.
-Resume the next window from CURRENT.md, not from memory.
+4. Write the exact resume state in your branch's session note (`docs/ai/sessions/<branch>.md`): what's done, what's next, which files are mid-flight.
+Resume the next window from that note, not from memory.
 
-**Files:** `CURRENT.md` (Open section = resume state), `docs/ai/roles/model-routing.md` (cheapest-adequate-model routing).
+**Files:** `docs/ai/sessions/` (resume state), `docs/ai/roles/model-routing.md` (cheapest-adequate-model routing).
 
 ### Valuable perks and conventions get codified the same session they appear — never left only in chat
 

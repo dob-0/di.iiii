@@ -30,7 +30,7 @@ The right branch path was used, the host was checked, and the page was looked at
 
 ## Validation
 - Before: `npm run lint && npm run build && npm run test -- --run && npm run test:server-contracts`
-- After: `npm run smoke`, then open the page and look.
+- After: `npm run smoke -- --base-url https://dev.diiii.xyz` (production: `https://diiii.xyz`), then open the page and look.
 
 ## Completion Checks
 - Nothing was pushed straight to `dev` or `main`.

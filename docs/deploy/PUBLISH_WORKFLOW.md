@@ -80,9 +80,9 @@ The ZIP flow is for project packages, not arbitrary web app bundles. Imported as
 
 Use this when the change requires runtime code, component behavior, or platform-level updates.
 
-1. Implement and validate locally on the `dev` branch.
-2. Promote via `npm run deploy:dev` (push `dev`; deploys the dev tier).
+1. Implement and validate locally on your own branch from `dev`.
+2. Open a pull request into `dev`; the merge deploys the dev tier.
 3. Verify on `https://dev.diiii.xyz`.
-4. Promote via `npm run deploy:production`.
+4. Open a pull request from `dev` to `main`; it is merged on the owner's word.
 
 The correct path for long-term, multi-file, versioned behavior. Prefer branch-based deploys over ad-hoc host edits for reliability and rollback.
