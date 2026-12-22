@@ -56,9 +56,7 @@ npm run dev
 
 ### To update the dev tier (once the one-time VPS setup is done)
 
-```bash
-git push origin dev
-```
+Merge a pull request into `dev`; never push to it directly.
 
 Wait for the `Deploy VPS Dev` GitHub Action (the dev tier's workflow) to finish, then verify:
 
@@ -69,10 +67,10 @@ node scripts/smoke-check.mjs --base-url https://dev.diiii.xyz
 
 ### To update production
 
-Merge the verified `dev` into `main` and push:
+Bring the verified `dev` to `main` by a pull request, never by a direct push. It is merged on the owner's word:
 
 ```bash
-git checkout main && git merge dev --no-edit && git push origin main && git checkout dev
+gh pr create --base main --head dev --title "promote dev to main"
 ```
 
 Wait for the `Deploy VPS (GHCR + SSH)` GitHub Action to finish. Where it goes from there
@@ -90,7 +88,7 @@ Resolve any merge conflicts between `dev` and `main` before shipping.
 
 ## Emergency Hotfix Path
 
-When production needs an urgent fix, start from `main`, then bring the same
+When production needs an urgent fix, branch from `main`, open a pull request to `main`, then bring the same
 commit back into `dev` so the branches do not drift apart.
 
 ## Public Surfaces

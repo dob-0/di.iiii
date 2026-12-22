@@ -254,7 +254,7 @@ Primary path — Docker on the VPS, behind Caddy; full detail in
 [docs/deploy/VPS_DOCKER_DEPLOY.md](../docs/deploy/VPS_DOCKER_DEPLOY.md) and
 [docs/deploy/LIVE_DEPLOY.md](../docs/deploy/LIVE_DEPLOY.md):
 
-- `git push origin dev` deploys to the dev tier (https://dev.diiii.xyz), `git push origin main` deploys to VPS production
+- a pull request merged into `dev` deploys to the dev tier (https://dev.diiii.xyz), one merged into `main` deploys to production
 - built from `serverXR/Dockerfile` (`node:22-alpine`), run via `docker-compose.yml` + `docker-compose.prod.yml`
 - application root inside the image: `/app`; startup: `node src/index.js`; mount: `/serverXR`
 

@@ -8,17 +8,14 @@ Short routing guide for AI agents working in `deploy/`.
 - cPanel env examples and release templates
 - checked-in deploy contracts that explain how artifacts should be staged and applied
 
-## VPS Docker Deploy (current production path, live since 2026-07-15)
+## Current deploy path
 
 - [docs/deploy/LIVE_DEPLOY.md](../docs/deploy/LIVE_DEPLOY.md) is the current deploy truth.
-  [docs/deploy/VPS_DOCKER_DEPLOY.md](../docs/deploy/VPS_DOCKER_DEPLOY.md) documents the GHCR + SSH
-  deploy path: [.github/workflows/deploy-vps.yml](../.github/workflows/deploy-vps.yml) /
-  [deploy-vps-dev.yml](../.github/workflows/deploy-vps-dev.yml) build/push
-  `dii-server`/`dii-client` images to GHCR on push to `main`/`dev`, then SSH into the VPS to
-  `docker compose -f docker-compose.yml -f docker-compose.prod.yml pull && up -d`.
-- Required secrets/variables are configured on both prod and the dev tier (dev.diiii.xyz; GitHub
-  environment `dev`) as of 2026-07-16 — this is
-  the live path, not a future/additive one.
+- [deploy-vps.yml](../.github/workflows/deploy-vps.yml) (`main`) and
+  [deploy-vps-dev.yml](../.github/workflows/deploy-vps-dev.yml) (`dev`) build the `dii-server`/`dii-client` images and push them to GHCR.
+- The repository variable `DEPLOY_TARGET` decides what happens next. `mac` (set 2026-09-27): no SSH, the standby host pulls
+  the build itself. `vps`: SSH into the VPS and Docker Compose restart, as in
+  [docs/deploy/VPS_DOCKER_DEPLOY.md](../docs/deploy/VPS_DOCKER_DEPLOY.md). Read it live before you rely on it: `gh variable list`.
 - cPanel (`publish-cpanel-prebuilt-v2.yml`, `cpanel-staging`/`cpanel-production`) is untouched and
   remains the documented fallback until its hosting term expires.
 

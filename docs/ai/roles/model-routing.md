@@ -17,9 +17,9 @@ stack rather than the most. Cheap now means Haiku, not free.
 | 3 — Expensive | Claude Opus / Fable | High | Only: architecture decisions, non-negotiable reviews, security audits, cross-system refactors, full audits |
 
 The main Claude Code session is **not pinned** in `.claude/settings.json` — it uses whatever the
-user set as their default (`/model`). Per-task tiering happens through the subagents in
-`.claude/agents/` (ux/qa → haiku, backend/viewport/nodes → sonnet, schema/security → opus) and
-this table.
+user set as their default (`/model`). The subagents in `.claude/agents/` follow that same model
+(`model: inherit`); schema, security and silent-failure-hunter stay on Opus. The owner runs Opus for
+all work: right first, then fewer rounds. The tables here are for a contributor on a small plan.
 
 ---
 
@@ -84,7 +84,7 @@ Each role must stay within this tool-call budget. If you exceed it, stop and sum
 The biggest token burn is agents loading everything at session start. The correct startup is:
 
 1. Read `AGENTS.md` — one file, always (loaded automatically)
-2. Read `PROGRESS.md` — one file, always
+2. `CURRENT.md` is printed for you; `grep` `PROGRESS.md` for your area, never read it whole
 3. Read the nearest scoped `AGENTS.md` for the area you will edit — one file
 4. Read your role card — one file
 5. **Stop. Execute the task. Read more only if blocked.**

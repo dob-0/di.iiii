@@ -1,7 +1,7 @@
 ---
 name: infra
 description: Infrastructure Engineer — deploy pipeline, Docker, GitHub Actions, scripts, CI. Use for build, deploy, and automation work.
-model: sonnet
+model: inherit
 effort: low
 tools: Read, Grep, Glob, Edit, Write, Bash
 ---
@@ -25,12 +25,11 @@ cd serverXR && docker build .
 
 **Deploy rules:**
 - Never commit secrets or `.env` files
-- Never push to `main` automatically without a manual approval step
-- Branch flow: `dev → main` (routine), `main` direct (emergency hotfix only)
+- Never push to `dev` or `main`: work reaches both only through a pull request; a release to `main` is the owner's word
 
-**Current deploy:** push `dev` → `deploy-vps-dev.yml` → the dev tier, dev.diiii.xyz; push `main` →
-`deploy-vps.yml` → prod, diiii.xyz (GHCR build + SSH into the Hetzner VPS, Docker Compose restart).
-cPanel is legacy/fallback only — see `docs/deploy/LIVE_DEPLOY.md` for current deploy truth.
+**Current deploy:** a merge to `dev` runs `deploy-vps-dev.yml` → the dev tier; a merge to `main` runs `deploy-vps.yml` → prod.
+Which host takes it is the repository variable `DEPLOY_TARGET` (`mac` = the standby host pulls the build, no SSH; `vps` = SSH to the VPS).
+Read it live (`gh variable list`) and see `docs/deploy/LIVE_DEPLOY.md`; cPanel is retired as a default path.
 
 ## Done criteria
 
