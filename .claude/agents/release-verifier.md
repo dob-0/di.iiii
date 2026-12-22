@@ -1,7 +1,7 @@
 ---
 name: release-verifier
 description: Post-deploy truth check — confirms the right build is actually live on the right host and that the real surfaces still work. Use immediately after any push to dev or main.
-model: sonnet
+model: inherit
 tools: Read, Grep, Glob, Bash
 ---
 

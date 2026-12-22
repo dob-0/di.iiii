@@ -5,7 +5,8 @@ This is the shortest practical runbook for normal future work.
 If you only remember one thing, remember this:
 
 - `dev` = active development → deploys to the dev tier, `https://dev.diiii.xyz`
-- `main` = production → deploys to the Hetzner VPS (Docker/Caddy)
+- `main` = production → the host that `DEPLOY_TARGET` names (`mac` since 2026-09-27, `vps` = Hetzner, Docker/Caddy)
+- both change only through a merged pull request, never a direct push
 - normal promotion path: local → dev → prod (`dev -> main`)
 - the dev tier is a deploy target, not a branch: workflow `deploy-vps-dev.yml`,
   GitHub environment `dev`, `docker-compose.dev.yml`, `/opt/di.iiii-dev`
@@ -16,7 +17,9 @@ Production DNS was cut over from cPanel to the Hetzner VPS on 2026-07-15
 (manual deploy); the automated pipeline below was wired up and verified
 end-to-end (both environments, real runs) on 2026-07-16.
 
-- push `dev` → [deploy-vps-dev.yml](../../.github/workflows/deploy-vps-dev.yml)
+The steps below are the `DEPLOY_TARGET=vps` route; with `mac` the same workflows run without SSH.
+
+- a merge to `dev` → [deploy-vps-dev.yml](../../.github/workflows/deploy-vps-dev.yml)
   builds images, pushes to GHCR, SSHes into the VPS, restarts the dev-tier
   Compose project (`docker-compose.dev.yml`) — small, isolated, shares
   the box with production but not its resources or secrets; served at
@@ -28,7 +31,7 @@ end-to-end (both environments, real runs) on 2026-07-16.
   `release.gitCommit` reads one commit behind `dev`'s tip after a merge. If the
   job warns that branch protection rejected its push, the dev tier deployed anyway;
   only the bookkeeping commit is missing — `npm run land` by hand still does it
-- push `main` → [deploy-vps.yml](../../.github/workflows/deploy-vps.yml) does
+- a merge to `main` → [deploy-vps.yml](../../.github/workflows/deploy-vps.yml) does
   the same for the production Compose project
 - both workflows `git checkout <deployed-sha> -- <tracked compose/Caddy
   files>` before restarting, so config drift on the host gets caught
@@ -49,16 +52,14 @@ Use `main` as a starting point only for an emergency production hotfix.
 Typical start-of-session commands:
 
 ```bash
-git switch dev
-git pull --ff-only origin dev
-npm run dev
+git fetch origin
+git switch -c <kind>/<job> origin/dev
+npm run dev      # on the owner's machines: di-dev up <tree>, see AGENTS.md
 ```
 
 ### To update the dev tier (once the one-time VPS setup is done)
 
-```bash
-git push origin dev
-```
+Merge a pull request into `dev`; never push to it directly.
 
 Wait for the `Deploy VPS Dev` GitHub Action (the dev tier's workflow) to finish, then verify:
 
@@ -69,10 +70,10 @@ node scripts/smoke-check.mjs --base-url https://dev.diiii.xyz
 
 ### To update production
 
-Merge the verified `dev` into `main` and push:
+Bring the verified `dev` to `main` by a pull request, never by a direct push. It is merged on the owner's word:
 
 ```bash
-git checkout main && git merge dev --no-edit && git push origin main && git checkout dev
+gh pr create --base main --head dev --title "promote dev to main"
 ```
 
 Wait for the `Deploy VPS (GHCR + SSH)` GitHub Action to finish. Where it goes from there
@@ -90,7 +91,7 @@ Resolve any merge conflicts between `dev` and `main` before shipping.
 
 ## Emergency Hotfix Path
 
-When production needs an urgent fix, start from `main`, then bring the same
+When production needs an urgent fix, branch from `main`, open a pull request to `main`, then bring the same
 commit back into `dev` so the branches do not drift apart.
 
 ## Public Surfaces

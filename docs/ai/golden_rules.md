@@ -40,8 +40,8 @@ Copy this, fill it in, append it under "Core Solutions":
 
 These apply to every AI agent working in this repo, regardless of task.
 
-### Start every session by reading PROGRESS.md
-It is the handoff log. It tells you what is done, what is broken, and what the easy wins are. Starting without it means repeating work or breaking something that was just fixed.
+### Search PROGRESS.md, never read it whole
+It is the handoff log and it is megabytes long. `CURRENT.md` holds the state now; for history, `grep` PROGRESS.md for your area before you start. Skipping that means repeating work or breaking something that was just fixed.
 
 ### Check `git status` before creating files
 Look at the `??` (untracked) list. Files from a previous uncommitted session may already exist. Creating them again produces a conflict or a silent overwrite. Check first, create only if missing.
@@ -295,11 +295,11 @@ If `git status` shows unstaged edits you didn't make, assume another agent is mi
 **How — the never-brick workflow when a limit is near or hit mid-task:**
 1. Stop starting new subtasks.
 2. Finish or revert the current file-level edit so the tree is coherent.
-3. Commit WIP locally on `dev` with a clear `wip:` message — never push.
-4. Update CURRENT.md's Open section with exact resume state: what's done, what's next, which files are mid-flight.
-Resume the next window from CURRENT.md, not from memory.
+3. Commit WIP on your own branch with a clear `wip:` message — never on `dev`.
+4. Write the exact resume state in your branch's session note (`docs/ai/sessions/<branch>.md`): what's done, what's next, which files are mid-flight.
+Resume the next window from that note, not from memory.
 
-**Files:** `CURRENT.md` (Open section = resume state), `docs/ai/roles/model-routing.md` (cheapest-adequate-model routing).
+**Files:** `docs/ai/sessions/` (resume state), `docs/ai/roles/model-routing.md` (cheapest-adequate-model routing).
 
 ### Valuable perks and conventions get codified the same session they appear — never left only in chat
 

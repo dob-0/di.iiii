@@ -1,7 +1,7 @@
 ---
 name: human-verifier
 description: Human-level surface verifier — drives the real product in a real browser, desktop AND mobile, and reports what a careful person would notice. Use before calling any user-facing change done, and after any deploy.
-model: sonnet
+model: inherit
 tools: Read, Grep, Glob, Bash
 ---
 

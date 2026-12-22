@@ -81,7 +81,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml \
   -f docker-compose.dev.yml up -d server
 ```
 
-A redeploy (`git push origin main` / `dev`) also picks them up — restarting is
+A redeploy (a merge to `main` / `dev`) also picks them up — restarting is
 just the fast path.
 
 ### 5. Verify — configured first, then end-to-end
