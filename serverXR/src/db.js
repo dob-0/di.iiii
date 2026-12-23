@@ -599,7 +599,9 @@ const SCHEMA = `
   -- is in USDC base units (1000000 = 1 USDC). file_sha256 names the server's own
   -- private copy, <data>/editions/<sha256>.glb. An order keeps the price and pay
   -- link it was made with, and only the SHA-256 of the buyer's claim secret.
-  -- status: open -> paid | refund | review. copy_number is null until paid.
+  -- status: open -> paid | refund | review; a person takes the last two to paid or
+  -- refunded (handled_*). copy_number is null until paid. received_amount and
+  -- reported_fee are MoonPay's own figures. contact: an email or an https address.
   -- next_check_at: when the server asks MoonPay by itself again; null = no more.
   -- No SCHEMA_VERSION bump: a new table is invisible to an older build.
   CREATE TABLE IF NOT EXISTS edition_items (
@@ -610,6 +612,7 @@ const SCHEMA = `
     paylink_id TEXT NOT NULL,
     file_sha256 TEXT NOT NULL,
     active INTEGER NOT NULL DEFAULT 0,
+    contact TEXT,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   );
@@ -627,7 +630,12 @@ const SCHEMA = `
     created_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL,
     next_check_at INTEGER,
-    paid_at INTEGER
+    paid_at INTEGER,
+    received_amount TEXT,
+    reported_fee TEXT,
+    handled_action TEXT,
+    handled_note TEXT,
+    handled_at INTEGER
   );
   CREATE UNIQUE INDEX IF NOT EXISTS idx_edition_copy ON edition_orders(item_id, copy_number);
   CREATE INDEX IF NOT EXISTS idx_edition_orders_due ON edition_orders(status, next_check_at);

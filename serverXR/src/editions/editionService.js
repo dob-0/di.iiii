@@ -12,7 +12,7 @@ const path = require('node:path')
 const fsp = require('node:fs/promises')
 const { hashFileSha256 } = require('../assetHash')
 const { readGlbHead, stampGlbHead } = require('./glbStamp')
-const { readCharge } = require('./moonpayClient')
+const { readCharge, readPaylink } = require('./moonpayClient')
 const store = require('./editionStore')
 
 const ORDER_TTL_MS = 30 * 60_000
@@ -66,6 +66,23 @@ const createEditionService = ({ dataDir, client = null, logger, askGapMs = ASK_G
     }
   }
 
+  // Before something goes on sale: can its pay link take this price? One question,
+  // and no answer is a refusal, not a guess.
+  const checkPaylink = async (item) => {
+    if (!client) return
+    let wrong
+    try {
+      wrong = readPaylink(await client.getPaylink(item.paylinkId), item)
+    } catch (error) {
+      if (error.code !== 'MOONPAY') throw error
+      logger.warn(`[editions] pay link of ${item.id} not checked: ${error.message}`)
+      if ([400, 404].includes(error.upstreamStatus)) throw httpError(400, 'MoonPay does not know this pay link. Nothing was saved.', 'bad_paylink')
+      throw httpError(502, 'MoonPay did not answer, so the pay link could not be checked. Nothing was saved. Try again in a minute.', 'paylink_unchecked')
+    }
+    if (!wrong) throw httpError(502, 'MoonPay answered, but its answer does not show the price, the currency and the redirect of this pay link. Nothing was saved.', 'paylink_unchecked')
+    if (wrong.length) throw httpError(400, `This pay link does not fit: ${wrong.join('; ')}. Nothing was saved. Put it right at MoonPay Commerce, or change the edition.`, 'bad_paylink')
+  }
+
   const startOrder = async ({ itemId, receiptUrlOf }) => {
     if (!client) throw httpError(503, 'Editions are off on this server: it has no MoonPay keys.', 'editions_off')
     const item = store.getItem(itemId)
@@ -88,7 +105,7 @@ const createEditionService = ({ dataDir, client = null, logger, askGapMs = ASK_G
     return { receiptUrl: `${receiptUrl}#${claim}` }
   }
 
-  const nextAsk = new Map() // order id -> not before this time
+  const nextAsk = new Map() // order id -> { at: not before this time, unsure: the last question got no answer }
   const asking = new Map() // order id -> the question already on its way
 
   // An order the server let go of stays let go: only its buyer makes it ask again.
@@ -101,13 +118,22 @@ const createEditionService = ({ dataDir, client = null, logger, askGapMs = ASK_G
     }
   }
 
+  let capSaidAt = 0
+  const sayCap = (error) => {
+    if (Date.now() - capSaidAt < MINUTE) return
+    capSaidAt = Date.now()
+    logger.warn(`[editions] ${error.message}. The open orders are checked later`)
+  }
+
   const askMoonpay = async (order) => {
     let gap = askGapMs
+    let unsure = false
     try {
       const charge = await client.getCharge(order.chargeToken)
       const answer = readCharge(charge, { token: order.chargeToken, paylinkId: order.paylinkId, priceUsdc: order.priceUsdc })
+      const payment = { orderId: order.id, txSignature: answer.signature, received: answer.received, fee: answer.fee }
       if (answer.result === 'paid') {
-        const done = store.finishOrder({ orderId: order.id, txSignature: answer.signature })
+        const done = store.finishOrder(payment)
         if (done.changed && done.order.status === 'refund') {
           logger.error(`[editions] REFUND NEEDED: order ${order.id} paid for "${order.itemId}" after the last copy was taken. Transaction ${answer.signature}`)
         } else if (done.changed) {
@@ -117,7 +143,7 @@ const createEditionService = ({ dataDir, client = null, logger, askGapMs = ASK_G
       }
       if (answer.result === 'mismatch') {
         gap = ASK_GAP_SLOW_MS
-        const marked = store.markForReview({ orderId: order.id, txSignature: answer.signature })
+        const marked = store.markForReview(payment)
         if (marked.changed) logger.error(`[editions] PAYMENT TO CHECK: order ${order.id} for "${order.itemId}" does not match (${answer.wrong.join(', ')}). Transaction ${answer.signature || 'unknown'}`)
         return marked.order
       }
@@ -125,23 +151,28 @@ const createEditionService = ({ dataDir, client = null, logger, askGapMs = ASK_G
       planCheck(order, { answered: true, pending: answer.pending })
       return order
     } catch (error) {
+      if (error.code !== 'MOONPAY') { gap = Math.max(gap, ASK_GAP_SLOW_MS / 2); throw error }
+      unsure = true
+      // Not asked at all: the order stays as due as it was, so the timer comes back to it.
+      if (error.overCap) { sayCap(error); return { ...order, unsure } }
       gap = Math.max(gap, ASK_GAP_SLOW_MS / 2)
-      if (error.code !== 'MOONPAY') throw error
       logger.warn(`[editions] order ${order.id} not checked: ${error.message}`)
       planCheck(order, { answered: false })
-      return order
+      return { ...order, unsure }
     } finally {
       const now = Date.now()
-      if (nextAsk.size > 2000) for (const [id, at] of nextAsk) if (at < now) nextAsk.delete(id)
-      nextAsk.set(order.id, now + gap)
+      if (nextAsk.size > 2000) for (const [id, next] of nextAsk) if (next.at < now) nextAsk.delete(id)
+      nextAsk.set(order.id, { at: now + gap, unsure })
     }
   }
 
-  // The order as it stands, asking MoonPay first when that is due.
+  // The order as it stands, asking MoonPay first when that is due. `unsure` on it:
+  // MoonPay could not be asked, so "not paid" is not known either.
   const refresh = async (order) => {
-    if (!client || order.status === 'paid' || order.status === 'refund') return order
+    if (!client || (order.status !== 'open' && order.status !== 'review')) return order
     if (asking.has(order.id)) return asking.get(order.id)
-    if (Date.now() < (nextAsk.get(order.id) || 0)) return order
+    const next = nextAsk.get(order.id)
+    if (next && Date.now() < next.at) return next.unsure ? { ...order, unsure: true } : order
     const question = askMoonpay(order).finally(() => asking.delete(order.id))
     asking.set(order.id, question)
     return question
@@ -179,7 +210,8 @@ const createEditionService = ({ dataDir, client = null, logger, askGapMs = ASK_G
       copyNumber: order.copyNumber,
       priceUsdc: order.priceUsdc,
       expiresAt: order.expiresAt,
-      ...(state === 'waiting' ? { payUrl: order.payUrl } : {})
+      ...(state === 'waiting' ? { payUrl: order.payUrl } : {}),
+      ...(item.contact && state !== 'waiting' && state !== 'paid' ? { contact: item.contact } : {})
     }
   }
 
@@ -198,7 +230,7 @@ const createEditionService = ({ dataDir, client = null, logger, askGapMs = ASK_G
     }
   }
 
-  return { on: !!client, checkOpenOrders, describe, keepPrivateCopy, prepareFile, refresh, startOrder, stop }
+  return { on: !!client, checkOpenOrders, checkPaylink, describe, keepPrivateCopy, prepareFile, refresh, startOrder, stop }
 }
 
 module.exports = { createEditionService, httpError, nextCheckAt }

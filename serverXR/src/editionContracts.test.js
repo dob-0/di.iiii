@@ -28,6 +28,8 @@ const PAYLINK = 'paylink0000000000000001'
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
+const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite')
+
 const makeGlb = (gltf, bin = Buffer.from([1, 2, 3, 4, 5, 6, 7, 8])) => {
     const text = JSON.stringify(gltf)
     const json = Buffer.from(text.padEnd(text.length + ((4 - (Buffer.byteLength(text) % 4)) % 4), ' '))
@@ -72,6 +74,7 @@ const boot = async ({ dataRoot, env = {}, port = null } = {}) => {
         MOONPAY_COMMERCE_KEYS_FILE: '',
         // The server's own checks stay out of the tests that are not about them.
         EDITIONS_CHECK_MS: '3600000',
+        EDITIONS_MOONPAY_PER_MINUTE: '100000',
         ...env
     } })
     return {
@@ -140,6 +143,16 @@ const buy = async (itemId) => {
 const status = (order, options = {}) => call('GET', `/api/editions/orders/${order.orderId}`, { claim: order.claim, ...options })
 const download = (order, options = {}) => call('POST', `/api/editions/orders/${order.orderId}/file`, { claim: order.claim, ...options })
 
+// Read and changed beside the server, so that no receipt route is asked.
+const inDb = (run) => {
+    const db = new DatabaseSync(path.join(server.dataRoot, 'di.db'))
+    try { db.exec('PRAGMA busy_timeout = 5000'); return run(db) } finally { db.close() }
+}
+const rowOf = (order) => inDb((db) => db.prepare('SELECT * FROM edition_orders WHERE id = ?').get(order.orderId))
+const accept = (order, token = ADMIN) => call('POST', `/api/admin/editions/orders/${order.orderId}/accept`, { token })
+const refunded = (order, note = 'sent back, tx 123', token = ADMIN) => call('POST', `/api/admin/editions/orders/${order.orderId}/refunded`, { token, body: { note } })
+const toHandle = async () => (await call('GET', '/api/admin/editions', { token: ADMIN })).json.toHandle.map((order) => order.id)
+
 beforeAll(async () => {
     moonpay = await startPretendMoonpay({ publicKey: PUBLIC_KEY, secretKey: SECRET_KEY })
     server = await boot()
@@ -154,6 +167,7 @@ beforeEach(() => {
     caller = `10.0.0.${(Number(caller.split('.').pop()) + 1)}`
     moonpay.state.down = false
     moonpay.state.holdMs = 0
+    moonpay.state.paylink = {}
 })
 
 afterAll(async () => {
@@ -258,13 +272,15 @@ describe('buying a copy', () => {
         expect((await download(winner)).status).toBe(200)
         expect((await download(loser)).status).toBe(402)
         expect(server.logs()).toContain(`REFUND NEEDED: order ${loser.orderId}`)
-        const { toHandle } = (await call('GET', '/api/admin/editions', { token: ADMIN })).json
-        expect(toHandle).toContainEqual(expect.objectContaining({ id: loser.orderId, status: 'refund', txSignature: `sig-${loser.token}` }))
+        const { json } = await call('GET', '/api/admin/editions', { token: ADMIN })
+        expect(json.toHandle).toContainEqual(expect.objectContaining({ id: loser.orderId, status: 'refund', txSignature: `sig-${loser.token}` }))
         expect((await call('POST', `/api/editions/${item}/orders`)).json.code).toBe('sold_out')
     })
 
     it.each([
-        ['a wrong amount', { amount: '1' }],
+        ['half the price', { amount: '2500000' }],
+        ['one unit under 95 %', { amount: '4749999' }],
+        ['an amount that is not a whole number', { amount: '5000000.5' }],
         ['a wrong currency', { symbol: 'BONK' }],
         ['a wrong currency size', { decimals: 18 }],
         ['a wrong pay link', { paylinkId: 'paylink9999999999999999' }],
@@ -279,6 +295,28 @@ describe('buying a copy', () => {
         expect(server.logs()).toContain(`PAYMENT TO CHECK: order ${order.orderId}`)
     })
 
+    it.each([
+        ['less 2 % fee, the standard', {}, '4900000', '100000'],
+        ['less 1 %, as in a sample of theirs', { paid: 5000000, amount: '4950000' }, '4950000', '100000'],
+        ['the exact price', { amount: '5000000' }, '5000000', '100000'],
+        ['one unit over', { amount: '5000001' }, '5000001', '100000'],
+        ['95 % to the unit', { amount: '4750000' }, '4750000', '100000']
+    ])('%s is paid, and what arrived is kept with the order', async (_name, change, received, fee) => {
+        const order = await buy(await newItem())
+        moonpay.pay(order.token, change)
+        expect((await status(order)).json).toMatchObject({ state: 'paid', copyNumber: 1 })
+        expect(rowOf(order)).toMatchObject({ received_amount: received, reported_fee: fee })
+    })
+
+    it('counts in whole units, also for the smallest and the largest price', () => {
+        const { readCharge } = createRequire(import.meta.url)('./editions/moonpayClient.js')
+        const read = (priceUsdc, amount) => readCharge({ token: 't', paylink: { id: 'p' }, paylinkTx: { fee: 'x', meta: {
+            amount, transactionStatus: 'SUCCESS', transactionSignature: 's', currency: { symbol: 'USDC', decimals: 6 }
+        } } }, { token: 't', paylinkId: 'p', priceUsdc }).result
+        expect([read(1, '1'), read(1, '0'), read(20000, 19800), read(20000, '19000'), read(20000, '18999')]).toEqual(['paid', 'mismatch', 'paid', 'paid', 'mismatch'])
+        expect([read(1e12, '950000000000'), read(1e12, '949999999999'), read(20000, undefined), read(20000, '-5')]).toEqual(['paid', 'mismatch', 'mismatch', 'mismatch'])
+    })
+
     it.each(['INITIATED', 'PENDING', 'FAILED', 'CANCELED'])('a %s payment is still waiting', async (state) => {
         const order = await buy(await newItem())
         moonpay.pay(order.token, { status: state })
@@ -288,6 +326,7 @@ describe('buying a copy', () => {
     it('a price change after the order was made does not spoil the payment', async () => {
         const item = await newItem()
         const order = await buy(item)
+        moonpay.state.paylink = { price: '9000000' }
         expect((await putItem(item, { priceUsdc: 9000000 })).status).toBe(200)
         moonpay.pay(order.token)
         expect((await status(order)).json.state).toBe('paid')
@@ -300,6 +339,9 @@ describe('buying a copy', () => {
         const refused = await call('POST', `/api/editions/${item}/orders`)
         expect([refused.status, refused.json.code]).toEqual([502, 'payment_unavailable'])
         expect((await status(order)).json.state).toBe('waiting')
+        // Nobody knows whether it is paid, so it does not say "not paid".
+        const file = await download(order)
+        expect([file.status, file.json.code]).toEqual([503, 'payment_unknown'])
     })
 
     it('however often it is polled, one order asks MoonPay once per gap', async () => {
@@ -307,6 +349,158 @@ describe('buying a copy', () => {
         const before = moonpay.state.asked
         for (let i = 0; i < 8; i += 1) await status(order)
         expect(moonpay.state.asked - before).toBe(1)
+    })
+})
+
+describe('an order that waits for a person', () => {
+    const inReview = async (item) => {
+        const order = await buy(item)
+        moonpay.pay(order.token, { amount: '2500000' })
+        expect((await status(order)).json.state).toBe('review')
+        return order
+    }
+
+    it('accepted: the next number, the file, off the list, written down with its time, once', async () => {
+        const item = await newItem()
+        const first = await buy(item)
+        moonpay.pay(first.token)
+        await status(first)
+        const order = await inReview(item)
+        expect(await toHandle()).toContain(order.orderId)
+        const done = await accept(order)
+        expect(done.status).toBe(200)
+        expect(done.json.order).toMatchObject({ status: 'paid', copyNumber: 2, handledAction: 'accepted', receivedAmount: '2500000' })
+        expect(Math.abs(done.json.order.handledAt - Date.now())).toBeLessThan(10_000)
+        expect(done.bytes.toString()).not.toMatch(/claim|chargeToken|payUrl/i)
+        expect((await status(order)).json).toMatchObject({ state: 'paid', copyNumber: 2 })
+        expect((await download(order)).status).toBe(200)
+        expect(await toHandle()).not.toContain(order.orderId)
+        const again = [await accept(order), await refunded(order)]
+        expect(again.map((answer) => [answer.status, answer.json.code])).toEqual([[409, 'not_waiting'], [409, 'not_waiting']])
+        expect(rowOf(order)).toMatchObject({ status: 'paid', copy_number: 2, handled_action: 'accepted', handled_note: null })
+    })
+
+    it('two accepts at the same moment give one number', async () => {
+        const order = await inReview(await newItem())
+        const codes = (await Promise.all([accept(order), accept(order), refunded(order)])).map((answer) => answer.status).sort()
+        expect(codes).toEqual([200, 409, 409])
+    })
+
+    it('sold out stays sold out: accept is refused, close as refunded works, for both states', async () => {
+        const item = await newItem({ editionSize: 1 })
+        const review = await inReview(item)
+        const [winner, late] = [await buy(item), await buy(item)]
+        for (const order of [winner, late]) { moonpay.pay(order.token); await status(order) }
+        for (const order of [review, late]) {
+            const refused = await accept(order)
+            expect([refused.status, refused.json.code]).toEqual([409, 'sold_out'])
+            expect(await toHandle()).toContain(order.orderId)
+            expect(rowOf(order).handled_at).toBeNull()
+            expect((await refunded(order, ' ')).json.code).toBe('bad_note')
+            expect((await refunded(order, 'x'.repeat(301))).json.code).toBe('bad_note')
+            const closed = await refunded(order)
+            expect(closed.json.order).toMatchObject({ status: 'refunded', copyNumber: null, handledAction: 'refunded', handledNote: 'sent back, tx 123', handledAt: expect.any(Number) })
+            expect((await status(order)).json).toMatchObject({ state: 'refunded', copyNumber: null })
+            expect((await status(order)).bytes.toString()).not.toContain('tx 123')
+            expect((await download(order)).status).toBe(402)
+            expect(await toHandle()).not.toContain(order.orderId)
+            expect((await refunded(order)).json.code).toBe('not_waiting')
+            expect((await accept(order)).json.code).toBe('not_waiting')
+        }
+    })
+
+    it('closed while a question about it is on its way: it stays closed', async () => {
+        const order = await inReview(await newItem())
+        // The payment reads as right by now, and the answer is slow.
+        moonpay.pay(order.token)
+        inDb((db) => db.prepare("UPDATE edition_orders SET status = 'open' WHERE id = ?").run(order.orderId))
+        const { dataRoot } = server
+        await server.stop()
+        server = await boot({ dataRoot })
+        moonpay.state.holdMs = 1500
+        const asking = status(order)
+        await wait(500)
+        inDb((db) => db.prepare("UPDATE edition_orders SET status = 'review' WHERE id = ?").run(order.orderId))
+        expect((await refunded(order)).status).toBe(200)
+        expect((await asking).json).toMatchObject({ state: 'refunded', copyNumber: null })
+        const before = moonpay.state.asked
+        expect((await status(order)).json.state).toBe('refunded')
+        expect(moonpay.state.asked).toBe(before)
+    })
+
+    it('an open, a paid and an unknown order are refused, and only an admin may', async () => {
+        const item = await newItem()
+        const [open, paid] = [await buy(item), await buy(item)]
+        moonpay.pay(paid.token)
+        await status(paid)
+        for (const order of [open, paid]) expect([(await accept(order)).json.code, (await refunded(order)).json.code]).toEqual(['not_waiting', 'not_waiting'])
+        expect((await accept({ orderId: 'ffffffffffffffffffffffff' })).status).toBe(404)
+        const order = await inReview(item)
+        for (const [token, expected] of [[null, 401], [EDITOR, 403]]) {
+            expect((await accept(order, token)).status).toBe(expected)
+            expect((await refunded(order, 'x', token)).status).toBe(expected)
+        }
+        expect(rowOf(order).status).toBe('review')
+    })
+
+    it('the contact is told only where something went wrong', async () => {
+        const item = await newItem({ contact: 'shop@example.com' })
+        const [waiting, review] = [await buy(item), await inReview(item)]
+        expect((await status(waiting)).json.contact).toBeUndefined()
+        expect((await status(review)).json.contact).toBe('shop@example.com')
+        await refunded(review)
+        expect((await status(review)).json.contact).toBe('shop@example.com')
+        inDb((db) => db.prepare('UPDATE edition_orders SET expires_at = 1 WHERE id = ?').run(waiting.orderId))
+        expect((await status(waiting)).json).toMatchObject({ state: 'expired', contact: 'shop@example.com' })
+    })
+})
+
+describe('at most so many calls to MoonPay a minute', () => {
+    it('orders, receipts, the timer and an admin share one count; over it nothing is asked and nothing is lost', async () => {
+        const item = await newItem()
+        const { dataRoot } = server
+        await server.stop()
+        server = await boot({ dataRoot, env: { EDITIONS_MOONPAY_PER_MINUTE: '3', EDITIONS_CHECK_MS: '100' } })
+        try {
+            const order = await buy(item) // 1
+            expect((await status(order)).json.state).toBe('waiting') // 2
+            expect((await putItem(item)).status).toBe(200) // 3
+            moonpay.pay(order.token)
+            const before = moonpay.state.requests.length
+            await wait(4100) // past the gap between two questions about one order
+            inDb((db) => db.prepare('UPDATE edition_orders SET next_check_at = 1 WHERE id = ?').run(order.orderId))
+            await vi.waitFor(() => expect(server.logs()).toContain('not asked: 3 calls to MoonPay in this minute already'), { timeout: 5000 })
+            expect((await status(order)).json.state).toBe('waiting')
+            expect((await download(order)).json.code).toBe('payment_unknown')
+            expect((await putItem(item)).json.code).toBe('paylink_unchecked')
+            expect((await call('POST', `/api/editions/${item}/orders`)).json.code).toBe('payment_unavailable')
+            expect(moonpay.state.requests).toHaveLength(before)
+            // Still due, so the timer has it as soon as there is room.
+            expect(rowOf(order)).toMatchObject({ status: 'open', next_check_at: 1 })
+            await server.stop()
+            server = await boot({ dataRoot, env: { EDITIONS_CHECK_MS: '100' } })
+            await vi.waitFor(() => expect(rowOf(order)).toMatchObject({ status: 'paid', copy_number: 1 }), { timeout: 8000 })
+        } finally {
+            await server.stop()
+            server = await boot({ dataRoot })
+        }
+    }, 60_000)
+
+    it('is 60 unless said otherwise, and there is room again a minute later', async () => {
+        const { createMoonpayClient } = createRequire(import.meta.url)('./editions/moonpayClient.js')
+        const client = createMoonpayClient({ keys: { publicKey: PUBLIC_KEY, secretKey: SECRET_KEY }, baseUrl: moonpay.base })
+        const clock = vi.spyOn(Date, 'now')
+        try {
+            clock.mockReturnValue(1_000_000)
+            for (let i = 0; i < 60; i += 1) await client.getPaylink(PAYLINK)
+            await expect(client.getPaylink(PAYLINK)).rejects.toMatchObject({ overCap: true })
+            clock.mockReturnValue(1_059_999)
+            await expect(client.getCharge('any-charge')).rejects.toMatchObject({ overCap: true })
+            clock.mockReturnValue(1_060_000)
+            expect((await client.getPaylink(PAYLINK)).id).toBe(PAYLINK)
+        } finally {
+            clock.mockRestore()
+        }
     })
 })
 
@@ -319,7 +513,6 @@ describe('across a restart, and with time gone by', () => {
         const { dataRoot } = server
         await server.stop()
         moonpay.pay(paidLate.token)
-        const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite')
         const db = new DatabaseSync(path.join(dataRoot, 'di.db'))
         db.prepare('UPDATE edition_orders SET expires_at = ?').run(Date.now() - 1000)
         db.close()
@@ -366,13 +559,6 @@ describe('across a restart, and with time gone by', () => {
 })
 
 describe('nobody comes back to the receipt', () => {
-    const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite')
-    // Read and changed beside the server, so that no receipt route is asked.
-    const inDb = (run) => {
-        const db = new DatabaseSync(path.join(server.dataRoot, 'di.db'))
-        try { db.exec('PRAGMA busy_timeout = 5000'); return run(db) } finally { db.close() }
-    }
-    const rowOf = (order) => inDb((db) => db.prepare('SELECT * FROM edition_orders WHERE id = ?').get(order.orderId))
     const makeDue = (order, expiresAt = null) => inDb((db) => db.prepare('UPDATE edition_orders SET next_check_at = 1, expires_at = COALESCE(?, expires_at) WHERE id = ?').run(expiresAt, order.orderId))
     const askedAbout = (order) => moonpay.state.askedFor.filter((asked) => asked === order.token).length
 
@@ -502,11 +688,50 @@ describe('what is for sale', () => {
         expect((await putItem(item, { active: false })).status).toBe(200)
     })
 
+    const usdc = { symbol: 'USDC', decimals: 6 }
+    const features = { canChangePrice: false, shouldRedirectOnSuccess: true }
+    it.each([
+        ['another price', { price: '4000000' }, 400, 'it costs 4 USDC and this edition 5 USDC'],
+        ['another currency', { pricingCurrency: { symbol: 'EUR', decimals: 2 } }, 400, 'priced in EUR'],
+        ['another currency paid out', { recipients: [{ currency: usdc }, { currency: { symbol: 'SOL', decimals: 9 } }] }, 400, 'pays out in SOL'],
+        ['a price the buyer may change', { features: { ...features, canChangePrice: true } }, 400, 'price is not fixed'],
+        ['no redirect', { features: { ...features, shouldRedirectOnSuccess: false } }, 400, 'redirect after payment is switched off'],
+        ['an unknown pay link', { status: 404 }, 400, 'does not know this pay link'],
+        ['an answer without the features', { features: undefined }, 502, 'does not show'],
+        ['no answer', { status: 500 }, 502, 'did not answer']
+    ])('with keys, %s refuses the sale and saves nothing', async (_name, paylink, expected, words) => {
+        const item = await newItem({ active: false })
+        const before = moonpay.state.requests.length
+        moonpay.state.paylink = paylink
+        const refused = await putItem(item, { active: true, title: 'Changed' })
+        expect(refused.status).toBe(expected)
+        expect(refused.json.error).toContain(words)
+        expect(refused.json.error).toContain('Nothing was saved')
+        const asked = moonpay.state.requests.slice(before)
+        expect(asked).toHaveLength(1)
+        for (const key of [PUBLIC_KEY, SECRET_KEY]) expect(asked[0]).not.toContain(key)
+        const { items } = (await call('GET', '/api/admin/editions', { token: ADMIN })).json
+        expect(items.find((one) => one.id === item)).toMatchObject({ active: false, title: 'Test Cube' })
+        // Off sale it takes no money: that can always be saved.
+        expect((await putItem(item, { active: false })).status).toBe(200)
+        expect(moonpay.state.requests).toHaveLength(before + 1)
+    })
+
+    it('the contact is an email or an https address, or none', async () => {
+        const item = await newItem({ active: false })
+        const contactOf = async (contact) => { const answer = await putItem(item, { contact }); return answer.status === 200 ? answer.json.item.contact : answer.json.code }
+        expect(await contactOf('shop@example.com')).toBe('shop@example.com')
+        expect((await putItem(item, { title: 'Other' })).json.item.contact).toBe('shop@example.com')
+        expect(await contactOf('https://example.com/help')).toBe('https://example.com/help')
+        for (const bad of ['http://example.com', 'javascript:alert(1)', 'https://a:b@example.com', 'shop@example', 'a@b.c?bcc=d@e.f', 'call me', `https://example.com/${'x'.repeat(200)}`]) expect(await contactOf(bad), bad).toBe('bad_item')
+        expect(await contactOf('')).toBeNull()
+    })
+
     it('refuses what is not a whole GLB, and leaves nothing behind', async () => {
         const folder = path.join(server.dataRoot, 'editions')
         const before = await readdir(folder)
         const broken = await upload(Buffer.concat([GLB, Buffer.from('tail')]), 'broken.glb')
-        const refused = await putItem('broken-one', { title: 'x', priceUsdc: 1, editionSize: 1, paylinkId: PAYLINK, projectId: project, assetId: broken.id || broken.asset?.id || broken.assetId })
+        const refused = await putItem('broken-one', { title: 'x', priceUsdc: 5000000, editionSize: 1, paylinkId: PAYLINK, projectId: project, assetId: broken.id || broken.asset?.id || broken.assetId })
         expect([refused.status, refused.json.code]).toEqual([400, 'bad_glb'])
         expect(await readdir(folder)).toEqual(before)
     })
@@ -578,6 +803,18 @@ describe('the keys', () => {
         try {
             const refused = await call('POST', '/api/editions/anything/orders', { base: off.url })
             expect([refused.status, refused.json.code]).toEqual([503, 'editions_off'])
+            // And an edition can be made ready there, with nobody to ask about its pay link.
+            const space = await call('POST', '/api/spaces', { token: ADMIN, base: off.url, body: { label: 'Shop', slug: 'shop' } })
+            expect(space.status).toBe(201)
+            const made = await call('POST', '/api/spaces/shop/projects', { token: ADMIN, base: off.url, body: { title: 'Models' } })
+            const form = new FormData()
+            form.append('asset', new Blob([GLB]), 'figure.glb')
+            const there = made.json?.project?.id || made.json?.id
+            const put = await (await fetch(`${off.url}/api/projects/${there}/assets`, { method: 'POST', headers: { Authorization: `Bearer ${ADMIN}` }, body: form })).json()
+            const before = moonpay.state.requests.length
+            const saved = await call('PUT', '/api/admin/editions/ready', { token: ADMIN, base: off.url, body: { title: 'x', priceUsdc: 1, editionSize: 1, paylinkId: PAYLINK, projectId: there, assetId: put.id || put.asset?.id || put.assetId, active: true } })
+            expect(saved.status).toBe(201)
+            expect(moonpay.state.requests).toHaveLength(before)
             expect(off.logs()).toContain('[editions] off: no MoonPay Commerce keys')
         } finally {
             await off.stop()

@@ -212,10 +212,11 @@ Behavior rules:
 | `MAX_UPLOAD_MB` | Max asset upload size in MB. | `100` |
 | `MIN_FREE_DISK_MB` | Free-disk floor below which POST/PUT/PATCH get a `507` instead of writing toward ENOSPC (`0` disables). | `512` |
 | `DI_ACCESS_LOG` | `1` (or `all`) writes a request-log line for every answer. Unset, only answers with status 400 and up, and requests that got no answer, get one (`src/accessLog.js`). | errors only |
-| `MOONPAY_COMMERCE_PUBLIC_KEY`, `MOONPAY_COMMERCE_SECRET_KEY` | Keys for editions (numbered copies sold by card, `src/editions/`). Without them the feature is off and answers `503`. | _none_ |
+| `MOONPAY_COMMERCE_PUBLIC_KEY`, `MOONPAY_COMMERCE_SECRET_KEY` | Keys for editions (numbered copies, `src/editions/`). The buyer pays on MoonPay's page; a card is one of the ways there only if the MoonPay account has it. Without the keys the feature is off and answers `503`. | _none_ |
 | `MOONPAY_COMMERCE_KEYS_FILE` | Path of a private JSON file `{"public","secret"}`, read when the two above are not both set. | _none_ |
 | `MOONPAY_COMMERCE_API_URL` | Another address for the MoonPay Commerce API; https, or loopback for tests. | `https://api.hel.io` |
 | `EDITIONS_CHECK_MS` | How often the server looks for edition orders whose payment is due a check (at most 5 per look; each order less often as it gets older). | `15000` |
+| `EDITIONS_MOONPAY_PER_MINUTE` | The most calls to MoonPay in one minute, for orders, receipts, the checks above and saving an edition together. Over it nothing is asked and an order keeps its last known state. | `60` |
 | `SITE_ORIGIN` | Public origin used in the receipt address of an edition order (and the sitemap). Unset, the request's own host is used. | _none_ |
 | `SHARED_ROOT` | Override for shared schema loading. Use this when the dev tier and production keep separate shared folders outside the repo. | repo-local `shared/` fallback |
 

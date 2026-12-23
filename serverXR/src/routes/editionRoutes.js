@@ -1,9 +1,10 @@
-// Editions: a digital file sold in numbered copies, paid by card at MoonPay
+// Editions: a digital file sold in numbered copies, paid at MoonPay
 // Commerce (editions/editionService.js). Two halves, registered apart:
 //
 //   registerEditionRoutes       the buyer's side. No account, so it sits before
 //                               the /api auth gates; the claim secret is the key.
-//   registerEditionAdminRoutes  what is for sale. After the gates, admin only.
+//   registerEditionAdminRoutes  what is for sale, and the orders a person must
+//                               end. After the gates, admin only.
 //
 // The claim travels in a header or a form body, never in an address: addresses
 // end up in logs, in browser history that syncs, and in Referer.
@@ -73,6 +74,7 @@ function registerEditionRoutes(router, { service, siteOrigin = '', orderLimiter,
       const found = store.openOrder(req.params.orderId, claimOf(req))
       if (!found) return res.status(404).json(NOT_FOUND)
       const order = await service.refresh(found)
+      if (order.unsure) return res.status(503).json({ error: 'The payment cannot be checked right now. Try again in a minute.', code: 'payment_unknown' })
       if (order.status !== 'paid') return res.status(402).json({ error: 'This order is not paid.', code: 'not_paid' })
       const file = await service.prepareFile(order)
       res.setHeader('Content-Type', 'model/gltf-binary')
@@ -95,6 +97,20 @@ const wholeNumber = (value, min, max) => {
   return Number.isSafeInteger(number) && number >= min && number <= max ? number : null
 }
 
+// An email or an https address, as the buyer's page will link to it; '' for none, null when it is neither.
+const readContact = (value) => {
+  const text = String(value ?? '').trim()
+  if (!text) return ''
+  if (text.length > 200) return null
+  if (/^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(text)) return text
+  try {
+    const url = new URL(text)
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null
+  } catch {
+    return null
+  }
+}
+
 // The new item from what was sent over what was there. Throws a 400 that names the field.
 const readItem = (id, body, before) => {
   const pick = (name) => (body[name] === undefined ? before?.[name] : body[name])
@@ -110,10 +126,12 @@ const readItem = (id, body, before) => {
   if (!/^[A-Za-z0-9-]{8,80}$/.test(paylinkId)) refuse('paylinkId: the id of the pay link at MoonPay Commerce.')
   const active = pick('active') ?? false
   if (typeof active !== 'boolean') refuse('active: true or false.')
-  return { id, title, priceUsdc, editionSize, paylinkId, active }
+  const contact = readContact(pick('contact'))
+  if (contact === null) refuse('contact: an email address or an https address, or empty for none.')
+  return { id, title, priceUsdc, editionSize, paylinkId, active, contact }
 }
 
-function registerEditionAdminRoutes(router, { service, requireAdminAlways, resolveProjectContext, getProjectPaths, spacesDir }) {
+function registerEditionAdminRoutes(router, { service, requireAdminAlways, resolveProjectContext, getProjectPaths, spacesDir, logger }) {
   // The bytes of a project asset, found the way the asset route finds them.
   const assetFile = async (projectId, assetId) => {
     const missing = httpError(404, 'There is no such asset in that project.', 'asset_not_found')
@@ -128,6 +146,9 @@ function registerEditionAdminRoutes(router, { service, requireAdminAlways, resol
     throw missing
   }
 
+  // Never the claim's hash or the payment page: an admin needs neither.
+  const orderView = ({ id, itemId, status, copyNumber, priceUsdc, receivedAmount, reportedFee, txSignature, createdAt, handledAction, handledNote, handledAt }) =>
+    ({ id, itemId, status, copyNumber, priceUsdc, receivedAmount, reportedFee, txSignature, createdAt, handledAction, handledNote, handledAt })
   const adminView = (item) => ({ ...item, sold: store.countSold(item.id) })
 
   router.get('/api/admin/editions', requireAdminAlways, (_req, res, next) => {
@@ -135,7 +156,7 @@ function registerEditionAdminRoutes(router, { service, requireAdminAlways, resol
       res.json({
         on: service.on,
         items: store.listItems().map(adminView),
-        toHandle: store.listOrdersToHandle().map(({ id, itemId, status, priceUsdc, txSignature, createdAt }) => ({ id, itemId, status, priceUsdc, txSignature, createdAt }))
+        toHandle: store.listOrdersToHandle().map(orderView)
       })
     } catch (error) {
       next(error)
@@ -147,6 +168,8 @@ function registerEditionAdminRoutes(router, { service, requireAdminAlways, resol
       const body = req.body && typeof req.body === 'object' ? req.body : {}
       const before = store.getItem(req.params.itemId)
       const item = readItem(req.params.itemId, body, before)
+      // Off sale it takes no money, and stopping a sale must work also while MoonPay is silent.
+      if (item.active) await service.checkPaylink(item)
       let fileSha256 = before?.fileSha256
       if (body.projectId !== undefined || body.assetId !== undefined) {
         fileSha256 = await service.keepPrivateCopy(await assetFile(String(body.projectId || ''), String(body.assetId || '')))
@@ -162,6 +185,25 @@ function registerEditionAdminRoutes(router, { service, requireAdminAlways, resol
       answerError(res, next, error)
     }
   })
+
+  // The two ways out for an order that waits for a person (`toHandle` above).
+  const endOrder = (end) => (req, res, next) => {
+    try {
+      const order = end(req.params.orderId, req.body)
+      logger.info(`[editions] order ${order.id} ${order.handledAction} by an admin${order.copyNumber ? `: "${order.itemId}" copy ${order.copyNumber}` : ''}`)
+      res.json({ order: orderView(order) })
+    } catch (error) {
+      answerError(res, next, error)
+    }
+  }
+
+  router.post('/api/admin/editions/orders/:orderId/accept', requireAdminAlways, endOrder((orderId) => store.acceptOrder({ orderId })))
+
+  router.post('/api/admin/editions/orders/:orderId/refunded', requireAdminAlways, endOrder((orderId, body) => {
+    const note = typeof body?.note === 'string' ? body.note.trim() : ''
+    if (!note || note.length > 300) throw httpError(400, 'note: 1 to 300 characters, for example the transaction that gave the money back.', 'bad_note')
+    return store.closeAsRefunded({ orderId, note })
+  }))
 }
 
 module.exports = { registerEditionAdminRoutes, registerEditionRoutes }

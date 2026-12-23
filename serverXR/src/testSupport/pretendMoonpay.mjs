@@ -1,13 +1,14 @@
-// A pretend MoonPay Commerce on loopback, for the editions tests: the two calls
+// A pretend MoonPay Commerce on loopback, for the editions tests: the calls
 // the server makes, answering in the documented shape
 // (https://dev.commerce.moonpay.com/reference/charge/retrieve-by-api-key.md).
-// `pay(token, change)` makes a charge paid; `state.down` makes it fail.
+// `pay(token, change)` makes a charge paid, less a 2 % fee unless `amount` says what
+// arrived; `state.down` makes it fail; `state.paylink` changes what a pay link says.
 import http from 'node:http'
 import { randomUUID } from 'node:crypto'
 
 export const startPretendMoonpay = async ({ publicKey, secretKey }) => {
     const charges = new Map()
-    const state = { down: false, created: [], asked: 0, askedFor: [], requests: [], holdMs: 0 }
+    const state = { down: false, created: [], asked: 0, askedFor: [], requests: [], holdMs: 0, paylink: {} }
     const server = http.createServer((req, res) => {
         let raw = ''
         req.on('data', (chunk) => { raw += chunk })
@@ -17,6 +18,13 @@ export const startPretendMoonpay = async ({ publicKey, secretKey }) => {
             const answer = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)) }
             // The refusals repeat the key on purpose: the server must not pass them on.
             if (state.down) return answer(500, { message: `broken for ${url.searchParams.get('apiKey')}` })
+            if (/^\/v1\/paylink\/[^/]+\/public$/.test(url.pathname)) {
+                if (!req.headers.origin) return answer(403, { message: 'Origin required' })
+                const usdc = { symbol: 'USDC', decimals: 6 }
+                const { status = 200, ...change } = state.paylink
+                return answer(status, { id: url.pathname.split('/')[3], price: '5000000', dynamic: false, pricingCurrency: usdc, currency: usdc, recipients: [{ currency: usdc }],
+                    features: { canChangePrice: false, shouldRedirectOnSuccess: true }, ...change })
+            }
             if (url.searchParams.get('apiKey') !== publicKey || req.headers.authorization !== `Bearer ${secretKey}`) {
                 return answer(401, { message: `Api key or token is invalid: ${req.headers.authorization}`, code: 401 })
             }
@@ -38,12 +46,13 @@ export const startPretendMoonpay = async ({ publicKey, secretKey }) => {
     return {
         base,
         state,
-        pay: (token, { amount = '5000000', status = 'SUCCESS', symbol = 'USDC', decimals = 6, paylinkId, quantity = 1, transactionType = 'PAYLINK' } = {}) => {
+        pay: (token, { paid = 5000000, amount = String(paid - paid * 0.02), status = 'SUCCESS', symbol = 'USDC', decimals = 6, paylinkId, quantity = 1, transactionType = 'PAYLINK' } = {}) => {
             const charge = charges.get(token)
             charge.paylinkTx = {
                 id: `tx-${token}`,
                 paylinkId: paylinkId || charge.paylink.id,
                 quantity,
+                fee: String(paid * 0.02),
                 meta: { amount, totalAmount: amount, transactionSignature: `sig-${token}`, transactionStatus: status, transactionType, currency: { symbol, decimals } }
             }
         },

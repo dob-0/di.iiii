@@ -2496,14 +2496,14 @@ registerInscriptionRoutes(router, {
   tunnelBotUsername: process.env.TUNNEL_BOT_USERNAME || 'diiii111bot'
 })
 
-// Editions: numbered digital copies, paid by card at MoonPay Commerce. The buyer
+// Editions: numbered digital copies, paid at MoonPay Commerce. The buyer
 // has no account, so this half sits ahead of the gates below; the admin half is
 // registered after them. No keys = the feature is off and answers so.
 const moonpayKeys = loadMoonpayKeys(process.env, logger)
 const editionService = createEditionService({
   dataDir: config.directories.dataDir,
   client: moonpayKeys
-    ? createMoonpayClient({ keys: moonpayKeys, baseUrl: process.env.MOONPAY_COMMERCE_API_URL || MOONPAY_API_URL })
+    ? createMoonpayClient({ keys: moonpayKeys, baseUrl: process.env.MOONPAY_COMMERCE_API_URL || MOONPAY_API_URL, perMinute: Number(process.env.EDITIONS_MOONPAY_PER_MINUTE) || undefined })
     : null,
   logger
 })
@@ -2689,6 +2689,7 @@ registerEstateRoutes(router, {
 
 registerEditionAdminRoutes(router, {
   service: editionService,
+  logger,
   requireAdminAlways,
   resolveProjectContext,
   getProjectPaths,

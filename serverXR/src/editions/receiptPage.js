@@ -35,6 +35,7 @@ form{margin:0}
 .go{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 32px;border:1px solid #4df9ff;
 background:#4df9ff;color:#000;font:600 18px/1.2 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-decoration:none;cursor:pointer}
 .go.quiet{background:#000;color:#4df9ff}
+#contact{overflow-wrap:anywhere;text-align:center;padding:8px 32px}
 .go:hover{background:#000;color:#4df9ff}
 .go.quiet:hover{background:#4df9ff;color:#000}
 .go:focus-visible{outline:2px solid #fff;outline-offset:3px}
@@ -65,6 +66,13 @@ const SCRIPT = `
     if (view.payUrl) $('pay').href = view.payUrl
     $('file').hidden = !view.file
     $('copy').hidden = !view.copy
+    // The server lets only an email or an https address through.
+    $('contact').hidden = !view.contact
+    if (view.contact) {
+      var isPage = view.contact.indexOf('https://') === 0
+      $('contact').href = isPage ? view.contact : 'mailto:' + view.contact
+      $('contact').textContent = isPage ? 'Contact the seller' : 'Write to ' + view.contact
+    }
     document.title = view.name + ' \\u2014 ' + view.label
   }
   var priceOf = function (units) {
@@ -72,6 +80,8 @@ const SCRIPT = `
     var cents = parts[1].replace(/0+$/, '')
     return parts[0] + (cents ? '.' + (cents + '0').slice(0, Math.max(2, cents.length)) : '') + ' USDC'
   }
+  // Nobody is promised here unless there is somebody to reach.
+  var KEEP = 'Keep your receipt link and order number.'
   var views = {
     waiting: function (o) {
       var view = { label: wentToPay ? 'Waiting for payment' : 'Ready to pay', name: o.title, price: priceOf(o.priceUsdc), payUrl: o.payUrl, copy: !kept }
@@ -83,12 +93,14 @@ const SCRIPT = `
     },
     paid: function (o) { return { label: 'Paid', name: o.title + ', ' + o.copyNumber + ' of ' + o.editionSize, file: true, copy: true,
       text: 'This copy is yours, and the file carries its number. Save your receipt link: it gives you the file again, on any device. Keep it to yourself, since whoever has the link has the file.' } },
-    expired: function (o) { return { label: 'Payment page closed', name: o.title, bad: true, copy: true,
-      text: 'The time to pay ran out. If you did not pay, nothing was taken: go back to the shop and start again. If you did pay, save your receipt link: your file appears here as soon as the payment is found.' } },
-    refund: function (o) { return { label: 'Sold out', name: o.title, bad: true, copy: true,
-      text: 'Your payment arrived after the last copy was taken, so there is no file for you. A person will refund you. Keep the order number at the bottom of this page.' } },
-    review: function (o) { return { label: 'Payment being checked', name: o.title, bad: true, copy: true,
-      text: 'A payment arrived, but it does not match this order, so a person has to look at it. Save your receipt link and the order number at the bottom of this page.' } }
+    expired: function (o) { return { label: 'Payment page closed', name: o.title, bad: true, copy: true, contact: o.contact,
+      text: 'The time to pay ran out. If you did not pay, nothing was taken: go back to the shop and start again. If you did pay, do not pay again: this page keeps looking for the payment. ' + KEEP } },
+    refund: function (o) { return { label: 'Sold out', name: o.title, bad: true, copy: true, contact: o.contact,
+      text: 'Your payment arrived after the last copy was taken, so there is no file for you. ' + (o.contact ? 'A person will refund you. If you write to them, give the order number at the bottom of this page. ' : '') + KEEP } },
+    review: function (o) { return { label: o.contact ? 'Payment being checked' : 'Payment does not match', name: o.title, bad: true, copy: true, contact: o.contact,
+      text: 'A payment arrived, but it does not match this order, so there is no file yet. ' + (o.contact ? 'A person has to look at it. If you write to them, give the order number at the bottom of this page. ' : '') + KEEP } },
+    refunded: function (o) { return { label: 'Refunded', name: o.title, bad: true, copy: true, contact: o.contact,
+      text: 'Your payment for this order was given back, so there is no file. ' + KEEP } }
   }
   var missing = { label: 'Receipt', name: 'Open the address you started from', bad: true,
     text: 'Use the browser you started in, or the whole receipt link, including everything after the # sign.' }
@@ -128,7 +140,7 @@ const SCRIPT = `
         show(views[order.state](order))
         if (order.state === 'paid' && kept && location.hash) history.replaceState(null, '', location.pathname)
         if (order.state === 'waiting') setTimeout(ask, wentToPay ? 4000 : 15000)
-        else if (order.state === 'expired' || order.state === 'review') setTimeout(ask, 30000)
+        else if (order.state !== 'paid' && order.state !== 'refunded') setTimeout(ask, 30000)
       })
     }).catch(function () {
       $('note').className = 'retry'
@@ -172,7 +184,8 @@ const RECEIPT_HTML = `<!doctype html>
 <p id="text"></p>
 <div id="acts"><a id="pay" class="go" rel="noreferrer" hidden>Go to payment</a>
 <form id="file" method="post" hidden><input id="claim" type="hidden" name="claim"><button class="go">Download the file</button></form>
-<button id="copy" type="button" class="go quiet" hidden>Copy my receipt link</button></div>
+<button id="copy" type="button" class="go quiet" hidden>Copy my receipt link</button>
+<a id="contact" class="go quiet" rel="noreferrer" hidden></a></div>
 <input id="link" readonly aria-label="My receipt link" hidden>
 <p id="note"></p>
 <noscript>This page needs JavaScript to look up your order.</noscript>

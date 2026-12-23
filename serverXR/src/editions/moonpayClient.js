@@ -1,6 +1,8 @@
-// The two MoonPay Commerce calls an edition needs: make a charge, ask about it.
+// The MoonPay Commerce calls an edition needs: make a charge, ask about it, and
+// read the pay link once when an admin puts something on sale.
 //   https://dev.commerce.moonpay.com/reference/charge/create.md
 //   https://dev.commerce.moonpay.com/reference/charge/retrieve-by-api-key.md
+//   GET /v1/paylink/{id}/public, in the x402 guide of the same documentation
 //
 // The keys: MoonPay takes the public key in the QUERY of its own address and the
 // secret as a bearer. So nothing here ever puts an address, a response body or a
@@ -12,6 +14,12 @@ const { httpRequest } = require('../httpClient')
 
 const DEFAULT_BASE_URL = 'https://api.hel.io'
 const TIMEOUT_MS = 10_000
+// All calls of this server together, whoever caused them.
+const CALLS_PER_MINUTE = 60
+// MoonPay's fee is taken out of the amount it reports (2 % as standard, 0.25 % more
+// for a swap), and its own samples do not agree on the fee fields. So no sum is made
+// with them: what arrived has to be this much of the price.
+const PAID_FROM_PERCENT = 95n
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]'])
 
 const isSafeUrl = (url) => url.protocol === 'https:' || (url.protocol === 'http:' && LOOPBACK.has(url.hostname))
@@ -40,13 +48,23 @@ const loadMoonpayKeys = (env, logger) => {
 
 const failure = (message, status = null) => Object.assign(new Error(message), { code: 'MOONPAY', upstreamStatus: status })
 
-const createMoonpayClient = ({ keys, baseUrl = DEFAULT_BASE_URL, timeoutMs = TIMEOUT_MS }) => {
+const createMoonpayClient = ({ keys, baseUrl = DEFAULT_BASE_URL, timeoutMs = TIMEOUT_MS, perMinute = CALLS_PER_MINUTE }) => {
   const base = new URL(baseUrl)
   if (!isSafeUrl(base)) throw new Error('MOONPAY_COMMERCE_API_URL must be https (or a loopback address).')
 
-  const call = async (method, pathname, body) => {
+  let calls = [] // when each call of the last minute began
+  const takeTurn = () => {
+    const now = Date.now()
+    calls = calls.filter((at) => now - at < 60_000)
+    // `overCap`: nothing was asked, so nothing is known, not even a failure.
+    if (calls.length >= perMinute) throw Object.assign(failure(`not asked: ${perMinute} calls to MoonPay in this minute already`), { overCap: true })
+    calls.push(now)
+  }
+
+  const call = async (method, pathname, { body, open = false } = {}) => {
+    takeTurn()
     const url = new URL(pathname, base)
-    url.searchParams.set('apiKey', keys.publicKey)
+    if (!open) url.searchParams.set('apiKey', keys.publicKey)
     let answer
     let timer
     try {
@@ -58,7 +76,8 @@ const createMoonpayClient = ({ keys, baseUrl = DEFAULT_BASE_URL, timeoutMs = TIM
         httpRequest(url, {
           method,
           headers: {
-            Authorization: `Bearer ${keys.secretKey}`,
+            // An open address gets no keys. It does want an Origin; this is the documented one.
+            ...(open ? { Origin: 'https://app.hel.io' } : { Authorization: `Bearer ${keys.secretKey}` }),
             Accept: 'application/json',
             ...(body ? { 'Content-Type': 'application/json' } : {})
           },
@@ -84,27 +103,32 @@ const createMoonpayClient = ({ keys, baseUrl = DEFAULT_BASE_URL, timeoutMs = TIM
   return {
     // → { token, pageUrl }. The token is the last part of the charge page address.
     createCharge: async ({ paylinkId, orderId, successRedirectUrl, expiresAt }) => {
-      const answer = await call('POST', '/v1/charge/api-key', {
+      const answer = await call('POST', '/v1/charge/api-key', { body: {
         paymentRequestId: paylinkId,
         expiresAt: new Date(expiresAt).toISOString(),
         successRedirectUrl,
         prepareRequestBody: { customerDetails: { additionalJSON: JSON.stringify({ orderId }) } }
-      })
+      } })
       let page
       try { page = new URL(String(answer?.pageUrl || '')) } catch { throw failure('MoonPay gave no payment page') }
       const token = page.pathname.split('/').filter(Boolean).pop() || ''
       if (!isSafeUrl(page) || !/^[A-Za-z0-9-]{8,80}$/.test(token)) throw failure('MoonPay gave no usable payment page')
       return { token, pageUrl: page.href }
     },
-    getCharge: (token) => call('GET', `/v1/charge/api-key/${encodeURIComponent(token)}`)
+    getCharge: (token) => call('GET', `/v1/charge/api-key/${encodeURIComponent(token)}`),
+    getPaylink: (id) => call('GET', `/v1/paylink/${encodeURIComponent(id)}/public`, { open: true })
   }
 }
+
+// An amount in base units as MoonPay wrote it, or null when it is not one.
+const figure = (value) => (/^\d{1,30}$/.test(String(value ?? '')) ? String(value) : null)
 
 // What a charge says about an order: 'none' (nothing paid yet; `pending` when a
 // payment has begun), 'paid', or
 // 'mismatch' (money moved, but not the money this order asked for — a person
-// looks). Paid is SUCCESS and nothing else, on the same pay link, in USDC, for
-// exactly the price the order was made at, once.
+// looks). Paid is SUCCESS and nothing else, on the same pay link, in USDC, once,
+// and at least PAID_FROM_PERCENT of the price the order was made at; more is paid
+// too. `received` and `fee` are MoonPay's own figures, kept with the order.
 const readCharge = (charge, { token, paylinkId, priceUsdc }) => {
   const tx = charge?.paylinkTx
   const meta = tx?.meta
@@ -118,11 +142,35 @@ const readCharge = (charge, { token, paylinkId, priceUsdc }) => {
   if (charge.token !== token) wrong.push('charge')
   if (charge.paylink?.id !== paylinkId || (tx.paylinkId !== undefined && tx.paylinkId !== paylinkId)) wrong.push('pay link')
   if (meta.currency?.symbol !== 'USDC' || meta.currency?.decimals !== 6) wrong.push('currency')
-  if (String(meta.amount) !== String(priceUsdc)) wrong.push('amount')
+  const received = figure(meta.amount)
+  if (received === null || BigInt(received) * 100n < BigInt(priceUsdc) * PAID_FROM_PERCENT) wrong.push('amount')
   if (tx.quantity !== undefined && tx.quantity !== 1) wrong.push('quantity')
   if (meta.transactionType === 'REFUND') wrong.push('type')
   if (!signature) wrong.push('signature')
-  return wrong.length ? { result: 'mismatch', wrong, signature } : { result: 'paid', signature }
+  const said = { signature, received, fee: figure(tx.fee) }
+  return wrong.length ? { result: 'mismatch', wrong, ...said } : { result: 'paid', ...said }
 }
 
-module.exports = { DEFAULT_BASE_URL, createMoonpayClient, loadMoonpayKeys, readCharge }
+const usdc = (units) => `${Number(units) / 1e6} USDC`
+
+// Whether a pay link can take the money for an item. → what is wrong with it, in
+// words for the admin; an empty list is right; null when the answer lacks a part
+// this needs, so that nobody guesses.
+const readPaylink = (paylink, { paylinkId, priceUsdc }) => {
+  const { price, pricingCurrency, features } = paylink || {}
+  if (paylink?.id !== paylinkId || figure(price) === null || !pricingCurrency?.symbol || typeof features?.shouldRedirectOnSuccess !== 'boolean') return null
+  const wrong = []
+  if (pricingCurrency.symbol !== 'USDC' || pricingCurrency.decimals !== 6) {
+    wrong.push(`it is priced in ${String(pricingCurrency.symbol).slice(0, 12)}, not in USDC`)
+  } else if (BigInt(price) !== BigInt(priceUsdc)) {
+    wrong.push(`it costs ${usdc(price)} and this edition ${usdc(priceUsdc)}`)
+  }
+  const paidOutIn = [paylink.currency, ...(Array.isArray(paylink.recipients) ? paylink.recipients.map((one) => one?.currency) : [])]
+  const other = paidOutIn.find((currency) => currency?.symbol && currency.symbol !== 'USDC')
+  if (other) wrong.push(`it pays out in ${String(other.symbol).slice(0, 12)}, not in USDC`)
+  if (paylink.dynamic === true || features.canChangePrice === true) wrong.push('its price is not fixed')
+  if (!features.shouldRedirectOnSuccess) wrong.push('its redirect after payment is switched off')
+  return wrong
+}
+
+module.exports = { DEFAULT_BASE_URL, createMoonpayClient, loadMoonpayKeys, readCharge, readPaylink }

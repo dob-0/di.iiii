@@ -34,7 +34,7 @@ const open = async (address, { storage = {}, order = ORDER } = {}) => {
     await vi.waitFor(() => expect($('name').textContent).not.toBe('One moment'))
     return {
         $, asked, copied, window: page.window,
-        shown: () => ['pay', 'file', 'copy', 'price'].filter((id) => !$(id).hidden),
+        shown: () => ['pay', 'file', 'copy', 'contact', 'price'].filter((id) => !$(id).hidden),
         kept: () => ({ ...page.window.localStorage })
     }
 }
@@ -88,6 +88,24 @@ describe('the receipt page', () => {
         expect(page.$('claim').value).toBe(CLAIM)
         page.$('copy').click()
         await vi.waitFor(() => expect(page.copied).toEqual([`${ADDRESS}#${CLAIM}`]))
+    })
+
+    const SAID = { refund: 'Sold out', review: 'Payment does not match', refunded: 'Refunded', expired: 'Payment page closed' }
+    it.each(Object.entries(SAID))('%s without a contact: promises nobody, and says what to keep', async (state, label) => {
+        const page = await open(`${ADDRESS}#${CLAIM}`, { order: { ...ORDER, state } })
+        expect(page.$('label').textContent).toBe(label)
+        expect(page.shown()).toEqual(['copy'])
+        expect(page.$('text').textContent).toMatch(/Keep your receipt link and order number\.$/)
+        expect(page.$('text').textContent).not.toMatch(/person|will refund/)
+        expect(page.$('order').textContent).toBe(`Order ${ID}`)
+    })
+
+    it.each(Object.keys(SAID))('%s with a contact: one link to it', async (state) => {
+        const mail = await open(`${ADDRESS}#${CLAIM}`, { order: { ...ORDER, state, contact: 'shop@example.com' } })
+        expect(mail.shown()).toEqual(['copy', 'contact'])
+        expect([mail.$('contact').getAttribute('href'), mail.$('contact').textContent]).toEqual(['mailto:shop@example.com', 'Write to shop@example.com'])
+        const web = await open(`${ADDRESS}#${CLAIM}`, { order: { ...ORDER, state, contact: 'https://example.com/help' } })
+        expect([web.$('contact').getAttribute('href'), web.$('contact').textContent]).toEqual(['https://example.com/help', 'Contact the seller'])
     })
 
     it('storage refused: the first visit works, warns before paying, and the address keeps the secret', async () => {
