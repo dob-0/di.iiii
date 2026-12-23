@@ -117,6 +117,18 @@ const listApplications = ({ callId, status = '', limit = 500 } = {}) => {
   ).all(normalizedCallId, capped).map(toPublic)
 }
 
+// Every call that has received something, newest first. The id is chosen by the
+// page that submits, so the board can only learn about a call from its rows.
+const listCalls = ({ limit = 100 } = {}) => getDb().prepare(`
+  SELECT call_id, COUNT(*) AS total, SUM(status = 'new') AS fresh, MAX(created_at) AS latest
+  FROM open_call_applications GROUP BY call_id ORDER BY latest DESC LIMIT ?
+`).all(limit).map((row) => ({
+  callId: row.call_id,
+  total: row.total,
+  fresh: row.fresh,
+  latestAt: row.latest
+}))
+
 const updateApplication = (id, { status, notes } = {}) => {
   const existing = getApplication(id)
   if (!existing) return null
@@ -149,5 +161,6 @@ module.exports = {
   deleteApplication,
   getApplication,
   listApplications,
+  listCalls,
   updateApplication
 }

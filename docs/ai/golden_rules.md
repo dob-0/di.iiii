@@ -124,7 +124,7 @@ filter you remember to update.
 
 **How:**
 1. **Backend (exists):** `POST /api/open-calls/:callId/applications` — public, rate-limited, permissive CORS for sandboxed iframes. Admin `GET`/`PATCH` (status: new/shortlist/accepted/declined + notes) behind `requireAdminAlways`. Store: `serverXR/src/openCallStore.js`.
-2. **Review board (exists):** `/admin → Open Call` tab — add the new call to the `OPEN_CALLS` list in `OpenCallSection.jsx`; chips/filters/notes/CSV come free.
+2. **Review board (exists):** `/admin → Open Call` tab — a call appears by itself once it has received something (`GET /api/open-calls`), with every field it was sent and any inline pictures; add it to `OPEN_CALLS` / `PAYLOAD_LABELS` in `OpenCallSection.jsx` only for a nicer name and field labels.
 3. **Keeping the organizers' Google Form as canonical collector:** extract field entry IDs from `FB_PUBLIC_LOAD_DATA_` in the form's viewform HTML; **validate them via a prefill URL** (`viewform?entry.X=TEST` — the value echoes back if the ID is right) so you never test-submit into their spreadsheet; POST to `formResponse` with `mode: 'no-cors'` (response is opaque — enforce required fields client-side). Date questions submit as `entry.X_year/_month/_day`. Labels stay verbatim in the source language.
 4. **Dual-write semantics:** Google is canonical, serverXR is the review copy — success if either write lands, so neither system's downtime blocks an applicant.
 

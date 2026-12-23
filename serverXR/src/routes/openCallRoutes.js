@@ -1,10 +1,15 @@
 function registerOpenCallRoutes(router, {
   requireAdminAlways,
   listApplications,
+  listCalls,
   updateApplication,
   deleteApplication,
   getApplication
 }) {
+  router.get('/api/open-calls', requireAdminAlways, (_req, res) => {
+    res.json({ calls: listCalls() })
+  })
+
   router.get('/api/open-calls/:callId/applications', requireAdminAlways, (req, res) => {
     const { callId } = req.params
     const { status, limit } = req.query || {}
