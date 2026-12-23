@@ -170,7 +170,7 @@ const RECEIPT_HTML = `<!doctype html>
 <h1 id="name">One moment</h1>
 <p id="price" hidden></p>
 <p id="text"></p>
-<div id="acts"><a id="pay" class="go" rel="noreferrer" hidden>Pay with card</a>
+<div id="acts"><a id="pay" class="go" rel="noreferrer" hidden>Go to payment</a>
 <form id="file" method="post" hidden><input id="claim" type="hidden" name="claim"><button class="go">Download the file</button></form>
 <button id="copy" type="button" class="go quiet" hidden>Copy my receipt link</button></div>
 <input id="link" readonly aria-label="My receipt link" hidden>

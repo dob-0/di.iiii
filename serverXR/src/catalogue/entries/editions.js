@@ -19,7 +19,7 @@ module.exports = [
   },
   {
     route: "GET /api/editions/orders/:orderId/receipt",
-    summary: "the buyer's page: the Pay with card button, then the payment's progress, then the file",
+    summary: "the buyer's page: the Go to payment button, then the payment's progress, then the file",
     reach: "read",
     role: "guest",
     agent: false,

@@ -45,7 +45,7 @@ describe('the receipt page', () => {
         expect(page.$('name').textContent).toBe('Test Cube')
         expect(page.$('price').textContent).toBe('12.50 USDC')
         expect(page.shown()).toEqual(['pay', 'price'])
-        expect(page.$('pay').textContent).toBe('Pay with card')
+        expect(page.$('pay').textContent).toBe('Go to payment')
         expect(page.$('pay').target).toBe('')
         expect(page.kept()).toEqual({ [`di-edition:${ID}`]: CLAIM })
         expect(page.window.location.hash).toBe(`#${CLAIM}`)
