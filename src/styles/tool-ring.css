@@ -1,0 +1,73 @@
+/* Admin → Tool ring (ToolRingSection.jsx): the ring at the pointer and its settings. Tokens only, corners 0, state is an inset
+   2px edge or the one accent, mono for facts. Its own width decides (container), so the narrow window beside a chat folds too. */
+
+.preferences-content:has(> .tool-ring) { container: tool-ring / inline-size; }
+.tool-ring { display: grid; gap: var(--di-space-4); min-width: 0; align-items: start; }
+.tool-ring-view, .tool-ring-tools { display: grid; gap: var(--di-space-3); min-width: 0; }
+
+.tool-ring-pic { position: relative; background: var(--di-black); border: 1px solid var(--di-front-rule); aspect-ratio: 616 / 344; }
+.tool-ring-pic img { display: block; width: 100%; height: auto; }
+.tool-ring-tile { position: absolute; padding: 0; border: 0; border-radius: 0; background: transparent; cursor: pointer; }
+.tool-ring-tile:hover { box-shadow: inset 0 0 0 1px var(--di-cyan); }
+.tool-ring-tile:focus-visible { outline: 1px solid var(--di-cyan); outline-offset: 2px; }
+
+.tool-ring-save {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--di-space-2) var(--di-space-3);
+    padding: var(--di-space-2) var(--di-space-3) var(--di-space-2) var(--di-space-4);
+    background: var(--di-surface); box-shadow: inset 2px 0 0 var(--pref-border-active);
+}
+.tool-ring-save.is-new { box-shadow: inset 2px 0 0 var(--di-cyan); }
+.tool-ring-save.is-bad { box-shadow: inset 2px 0 0 var(--di-warning); }
+.tool-ring-save p { flex: 1 1 14rem; margin: 0; color: var(--di-text); font-size: var(--di-text-4); overflow-wrap: anywhere; }
+.tool-ring .preferences-inline-action { min-height: 40px; }
+.tool-ring .preferences-inline-action:disabled { opacity: 0.4; }
+.tool-ring-go { min-width: 6rem; border-color: var(--di-cyan); }
+
+.tool-ring-open { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--di-space-3) var(--di-space-4); align-items: center; margin: 0; }
+.tool-ring-open dt { color: var(--ui-text-muted); font-size: var(--di-text-3); }
+.tool-ring-open dd { margin: 0; min-width: 0; }
+.tool-ring-choice { display: flex; flex-wrap: wrap; gap: var(--di-space-1); }
+.tool-ring .preferences-inline-action.is-on { border-color: var(--di-cyan); color: var(--di-cyan); }
+.tool-ring-keys { display: flex; flex-wrap: wrap; align-items: center; gap: var(--di-space-2) var(--di-space-4); }
+.tool-ring-hold { display: inline-flex; align-items: center; gap: var(--di-space-2); color: var(--ui-text-muted); font-size: var(--di-text-3); white-space: nowrap; }
+.tool-ring-hold input { width: 9rem; accent-color: var(--di-cyan); }
+
+.tool-ring-tools header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--di-space-3); }
+.tool-ring-tools h2 { margin: 0; font-size: var(--di-text-5); font-weight: 500; }
+.tool-ring-tools header span { color: var(--ui-text-muted); font-size: var(--di-text-3); }
+.tool-ring-list { list-style: none; margin: 0; padding: 0; background: var(--di-surface); }
+.tool-ring-row {
+    display: grid; grid-template-columns: 1.5rem 3.5rem minmax(9rem, 0.8fr) minmax(0, 1.2fr) auto; align-items: center;
+    gap: var(--di-space-2) var(--di-space-3); padding: var(--di-space-2) var(--di-space-3);
+}
+.tool-ring-row + .tool-ring-row { border-top: 1px solid var(--di-front-rule); }
+.tool-ring-row.is-picked { box-shadow: inset 2px 0 0 var(--di-cyan); }
+.tool-ring-place { font-family: var(--di-mono); font-size: var(--di-text-4); color: var(--ui-text-muted); text-align: center; }
+.tool-ring .tool-ring-switch { padding-inline: 0; font-family: var(--di-mono); font-size: var(--di-text-3); }
+.tool-ring .preferences-input { min-height: 40px; min-width: 0; background: var(--di-black); }
+.tool-ring select.preferences-input option { background: var(--di-black); color: var(--di-text); }
+.tool-ring-row.is-off .tool-ring-name { color: var(--ui-text-muted); }
+.tool-ring-does { min-width: 0; color: var(--ui-text-muted); font-size: var(--di-text-3); }
+.tool-ring-move { display: grid; grid-template-columns: repeat(3, 40px); gap: var(--di-space-1); }
+.tool-ring-move .preferences-inline-action { display: grid; place-items: center; padding: 0; }
+.tool-ring-add, .tool-ring-back { display: flex; flex-wrap: wrap; align-items: center; gap: var(--di-space-2); }
+.tool-ring-add span { color: var(--ui-text-muted); font-size: var(--di-text-3); margin-right: var(--di-space-2); }
+
+@container tool-ring (min-width: 1040px) {
+    .tool-ring { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+    .tool-ring-view { position: sticky; top: var(--di-space-2); }
+}
+@container tool-ring (max-width: 1039px) {
+    /* one column: Save stays in sight while you scroll the tools */
+    .tool-ring-view { display: contents; }
+    .tool-ring-save { position: sticky; top: 0; z-index: 2; }
+    .tool-ring-save::before { content: ''; position: absolute; inset: auto 0 100%; height: var(--di-space-4); background: var(--di-black); pointer-events: none; }
+}
+@container tool-ring (max-width: 620px) {
+    /* two lines a tool: place, switch, name, the arrows | what it does */
+    .tool-ring-row { grid-template-columns: 1.25rem 3rem minmax(0, 1fr) auto; }
+    .tool-ring-save p { flex-basis: 100%; }
+    .tool-ring-does { grid-column: 3 / -1; grid-row: 2; }
+    .tool-ring-move { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 40px; }
+    .tool-ring-open { grid-template-columns: minmax(0, 1fr); gap: var(--di-space-2); }
+}
