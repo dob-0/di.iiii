@@ -600,6 +600,7 @@ const SCHEMA = `
   -- private copy, <data>/editions/<sha256>.glb. An order keeps the price and pay
   -- link it was made with, and only the SHA-256 of the buyer's claim secret.
   -- status: open -> paid | refund | review. copy_number is null until paid.
+  -- next_check_at: when the server asks MoonPay by itself again; null = no more.
   -- No SCHEMA_VERSION bump: a new table is invisible to an older build.
   CREATE TABLE IF NOT EXISTS edition_items (
     id TEXT PRIMARY KEY,
@@ -625,10 +626,11 @@ const SCHEMA = `
     tx_signature TEXT,
     created_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL,
+    next_check_at INTEGER,
     paid_at INTEGER
   );
   CREATE UNIQUE INDEX IF NOT EXISTS idx_edition_copy ON edition_orders(item_id, copy_number);
-  CREATE INDEX IF NOT EXISTS idx_edition_orders_status ON edition_orders(status);
+  CREATE INDEX IF NOT EXISTS idx_edition_orders_due ON edition_orders(status, next_check_at);
 `
 
 // Patch a DatabaseSync instance to expose the better-sqlite3 surface used

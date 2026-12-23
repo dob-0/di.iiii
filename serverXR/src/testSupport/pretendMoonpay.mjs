@@ -7,12 +7,13 @@ import { randomUUID } from 'node:crypto'
 
 export const startPretendMoonpay = async ({ publicKey, secretKey }) => {
     const charges = new Map()
-    const state = { down: false, created: [], asked: 0, holdMs: 0 }
+    const state = { down: false, created: [], asked: 0, askedFor: [], requests: [], holdMs: 0 }
     const server = http.createServer((req, res) => {
         let raw = ''
         req.on('data', (chunk) => { raw += chunk })
         req.on('end', () => setTimeout(() => {
             const url = new URL(req.url, 'http://pretend')
+            state.requests.push([req.method, req.url, JSON.stringify(req.headers), raw].join('\n'))
             const answer = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)) }
             // The refusals repeat the key on purpose: the server must not pass them on.
             if (state.down) return answer(500, { message: `broken for ${url.searchParams.get('apiKey')}` })
@@ -28,6 +29,7 @@ export const startPretendMoonpay = async ({ publicKey, secretKey }) => {
             }
             const token = url.pathname.split('/').pop()
             state.asked += 1
+            state.askedFor.push(token)
             return charges.has(token) ? answer(200, charges.get(token)) : answer(401, { message: 'Not allowed to read charge', code: 401 })
         }, state.holdMs))
     })

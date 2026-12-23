@@ -50,6 +50,7 @@ const toOrder = (row) => row && ({
   txSignature: row.tx_signature,
   createdAt: row.created_at,
   expiresAt: row.expires_at,
+  nextCheckAt: row.next_check_at,
   paidAt: row.paid_at
 })
 
@@ -80,11 +81,11 @@ const newOrderKeys = () => ({
 
 // The price and pay link are copied from the item: a later change of the item
 // must not turn a right payment into a wrong one.
-const createOrder = ({ orderId, claim, item, chargeToken, payUrl, expiresAt, now = Date.now() }) => {
+const createOrder = ({ orderId, claim, item, chargeToken, payUrl, expiresAt, nextCheckAt = null, now = Date.now() }) => {
   getDb().prepare(
-    `INSERT INTO edition_orders (id, item_id, claim_hash, charge_token, pay_url, paylink_id, price_usdc, status, created_at, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`
-  ).run(orderId, item.id, sha256(claim), chargeToken, payUrl, item.paylinkId, item.priceUsdc, now, expiresAt)
+    `INSERT INTO edition_orders (id, item_id, claim_hash, charge_token, pay_url, paylink_id, price_usdc, status, created_at, expires_at, next_check_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`
+  ).run(orderId, item.id, sha256(claim), chargeToken, payUrl, item.paylinkId, item.priceUsdc, now, expiresAt, nextCheckAt)
 }
 
 const getOrder = (id) => toOrder(getDb().prepare('SELECT * FROM edition_orders WHERE id = ?').get(String(id))) || null
@@ -116,7 +117,11 @@ const markForReview = ({ orderId, txSignature }) => {
   return { order: getOrder(orderId), changed: Number(done.changes) > 0 }
 }
 
+// The open orders whose next check by the server itself is due, longest due first.
+const listDueOrders = (now, limit) => getDb().prepare("SELECT * FROM edition_orders WHERE status = 'open' AND next_check_at <= ? ORDER BY next_check_at LIMIT ?").all(now, limit).map(toOrder)
+const setNextCheck = (orderId, at) => { getDb().prepare('UPDATE edition_orders SET next_check_at = ? WHERE id = ?').run(at, orderId) }
+
 // What a person still has to deal with.
 const listOrdersToHandle = () => getDb().prepare("SELECT * FROM edition_orders WHERE status IN ('refund', 'review') ORDER BY created_at").all().map(toOrder)
 
-module.exports = { countSold, createOrder, finishOrder, getItem, getOrder, listItems, listOrdersToHandle, markForReview, newOrderKeys, openOrder, saveItem }
+module.exports = { countSold, createOrder, finishOrder, getItem, getOrder, listDueOrders, listItems, listOrdersToHandle, markForReview, newOrderKeys, openOrder, saveItem, setNextCheck }

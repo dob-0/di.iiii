@@ -215,6 +215,7 @@ Behavior rules:
 | `MOONPAY_COMMERCE_PUBLIC_KEY`, `MOONPAY_COMMERCE_SECRET_KEY` | Keys for editions (numbered copies sold by card, `src/editions/`). Without them the feature is off and answers `503`. | _none_ |
 | `MOONPAY_COMMERCE_KEYS_FILE` | Path of a private JSON file `{"public","secret"}`, read when the two above are not both set. | _none_ |
 | `MOONPAY_COMMERCE_API_URL` | Another address for the MoonPay Commerce API; https, or loopback for tests. | `https://api.hel.io` |
+| `EDITIONS_CHECK_MS` | How often the server looks for edition orders whose payment is due a check (at most 5 per look; each order less often as it gets older). | `15000` |
 | `SITE_ORIGIN` | Public origin used in the receipt address of an edition order (and the sitemap). Unset, the request's own host is used. | _none_ |
 | `SHARED_ROOT` | Override for shared schema loading. Use this when the dev tier and production keep separate shared folders outside the repo. | repo-local `shared/` fallback |
 

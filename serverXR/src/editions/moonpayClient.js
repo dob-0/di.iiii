@@ -100,7 +100,8 @@ const createMoonpayClient = ({ keys, baseUrl = DEFAULT_BASE_URL, timeoutMs = TIM
   }
 }
 
-// What a charge says about an order: 'none' (nothing paid yet), 'paid', or
+// What a charge says about an order: 'none' (nothing paid yet; `pending` when a
+// payment has begun), 'paid', or
 // 'mismatch' (money moved, but not the money this order asked for — a person
 // looks). Paid is SUCCESS and nothing else, on the same pay link, in USDC, for
 // exactly the price the order was made at, once.
@@ -111,7 +112,7 @@ const readCharge = (charge, { token, paylinkId, priceUsdc }) => {
   const signature = typeof meta?.transactionSignature === 'string' ? meta.transactionSignature.slice(0, 200) : ''
   // SETTLED is in MoonPay's list of states but not explained: money probably
   // arrived, so it is neither "paid" nor "nothing".
-  if (status !== 'SUCCESS' && status !== 'SETTLED') return { result: 'none' }
+  if (status !== 'SUCCESS' && status !== 'SETTLED') return { result: 'none', pending: status === 'PENDING' || status === 'INITIATED' }
   const wrong = []
   if (status !== 'SUCCESS') wrong.push('status')
   if (charge.token !== token) wrong.push('charge')

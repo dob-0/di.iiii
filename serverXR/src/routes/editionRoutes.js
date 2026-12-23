@@ -57,7 +57,7 @@ function registerEditionRoutes(router, { service, siteOrigin = '', orderLimiter,
   })
 
   // The same page for every order, real or not: it learns what to show by asking
-  // the route above with the claim from its own address.
+  // the route above with the claim from its own address or from that browser's storage.
   router.get('/api/editions/orders/:orderId/receipt', (_req, res) => {
     res.setHeader('Content-Security-Policy', RECEIPT_CSP)
     res.setHeader('Referrer-Policy', 'no-referrer')

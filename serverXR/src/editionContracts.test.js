@@ -5,6 +5,7 @@
 // gets two, and the MoonPay keys never leave the server.
 
 import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import http from 'node:http'
 import os from 'node:os'
@@ -69,6 +70,8 @@ const boot = async ({ dataRoot, env = {}, port = null } = {}) => {
         MOONPAY_COMMERCE_PUBLIC_KEY: PUBLIC_KEY,
         MOONPAY_COMMERCE_SECRET_KEY: SECRET_KEY,
         MOONPAY_COMMERCE_KEYS_FILE: '',
+        // The server's own checks stay out of the tests that are not about them.
+        EDITIONS_CHECK_MS: '3600000',
         ...env
     } })
     return {
@@ -77,10 +80,11 @@ const boot = async ({ dataRoot, env = {}, port = null } = {}) => {
         logs: started.logs,
         stop: async () => {
             logs += started.logs()
-            if (started.child.exitCode !== null) return
+            if (started.child.exitCode !== null) return started.child.exitCode
             started.child.kill('SIGTERM')
             await Promise.race([new Promise((r) => started.child.once('exit', r)), wait(4000)])
             if (started.child.exitCode === null) started.child.kill('SIGKILL')
+            return started.child.exitCode
         }
     }
 }
@@ -130,8 +134,8 @@ const newItem = async (change = {}) => {
 const buy = async (itemId) => {
     const made = await call('POST', `/api/editions/${itemId}/orders`)
     expect(made.status).toBe(201)
-    const claim = new URL(made.json.receiptUrl).hash.slice(1)
-    return { ...made.json, claim, token: made.json.payUrl.split('/').pop() }
+    const url = new URL(made.json.receiptUrl)
+    return { answer: made.json, receiptUrl: url.href, claim: url.hash.slice(1), orderId: url.pathname.split('/').at(-2), token: moonpay.state.created.at(-1).token }
 }
 const status = (order, options = {}) => call('GET', `/api/editions/orders/${order.orderId}`, { claim: order.claim, ...options })
 const download = (order, options = {}) => call('POST', `/api/editions/orders/${order.orderId}/file`, { claim: order.claim, ...options })
@@ -164,12 +168,13 @@ describe('buying a copy', () => {
         expect(order.receiptUrl).toMatch(new RegExp(`/serverXR/api/editions/orders/${order.orderId}/receipt#[\\w-]{43}$`))
         const sent = moonpay.state.created.at(-1).body
         expect(sent.paymentRequestId).toBe(PAYLINK)
-        expect(sent.successRedirectUrl).toBe(order.receiptUrl)
+        expect(sent.successRedirectUrl).toBe(order.receiptUrl.split('#')[0])
         expect(JSON.parse(sent.prepareRequestBody.customerDetails.additionalJSON)).toEqual({ orderId: order.orderId })
-        expect(new Date(sent.expiresAt).getTime()).toBe(order.expiresAt)
 
         moonpay.pay(order.token)
-        expect((await status(order)).json).toMatchObject({ state: 'paid', title: 'Test Cube', copyNumber: 1, editionSize: 50 })
+        const paid = (await status(order)).json
+        expect(paid).toMatchObject({ state: 'paid', title: 'Test Cube', copyNumber: 1, editionSize: 50 })
+        expect(new Date(sent.expiresAt).getTime()).toBe(paid.expiresAt)
 
         const file = await download(order)
         expect(file.status).toBe(200)
@@ -182,9 +187,25 @@ describe('buying a copy', () => {
         expect((await download(order)).bytes).toEqual(file.bytes)
     })
 
+    it('the shop gets the receipt address and nothing else, and no secret goes to MoonPay', async () => {
+        const item = await newItem()
+        const before = moonpay.state.requests.length
+        const order = await buy(item)
+        expect(order.answer).toEqual({ receiptUrl: order.receiptUrl })
+        moonpay.pay(order.token)
+        expect((await status(order)).json.state).toBe('paid')
+        expect((await download(order)).status).toBe(200)
+        // All it was sent for this order: addresses, headers and bodies.
+        const sent = moonpay.state.requests.slice(before)
+        expect(sent).toHaveLength(2)
+        expect(sent.join('\n')).toContain(`/orders/${order.orderId}/receipt"`)
+        expect(sent.join('\n')).not.toContain(order.claim)
+        expect(sent.join('\n')).not.toContain(createHash('sha256').update(order.claim).digest('hex'))
+    })
+
     it('an unpaid order says waiting and gives no file', async () => {
         const order = await buy(await newItem())
-        expect((await status(order)).json).toMatchObject({ state: 'waiting', copyNumber: null, payUrl: order.payUrl })
+        expect((await status(order)).json).toMatchObject({ state: 'waiting', copyNumber: null, priceUsdc: 5000000, payUrl: `${moonpay.base}/charge/${order.token}` })
         expect((await download(order)).status).toBe(402)
     })
 
@@ -341,6 +362,117 @@ describe('across a restart, and with time gone by', () => {
         const numbers = orders.filter((o) => o.status === 'paid').map((o) => o.copyNumber).sort((a, b) => a - b)
         expect(numbers).toEqual(Array.from({ length: 25 }, (_, i) => i + 1))
         expect(orders.filter((o) => o.status === 'refund')).toHaveLength(15)
+    })
+})
+
+describe('nobody comes back to the receipt', () => {
+    const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite')
+    // Read and changed beside the server, so that no receipt route is asked.
+    const inDb = (run) => {
+        const db = new DatabaseSync(path.join(server.dataRoot, 'di.db'))
+        try { db.exec('PRAGMA busy_timeout = 5000'); return run(db) } finally { db.close() }
+    }
+    const rowOf = (order) => inDb((db) => db.prepare('SELECT * FROM edition_orders WHERE id = ?').get(order.orderId))
+    const makeDue = (order, expiresAt = null) => inDb((db) => db.prepare('UPDATE edition_orders SET next_check_at = 1, expires_at = COALESCE(?, expires_at) WHERE id = ?').run(expiresAt, order.orderId))
+    const askedAbout = (order) => moonpay.state.askedFor.filter((asked) => asked === order.token).length
+
+    it('a paid copy is numbered by the server itself, also after a restart, and a stop in mid-question is clean', async () => {
+        const item = await newItem()
+        const [whileOn, whileOff, unpaid] = [await buy(item), await buy(item), await buy(item)]
+        const { dataRoot } = server
+        for (const order of [whileOn, whileOff, unpaid]) makeDue(order)
+        await server.stop()
+        moonpay.pay(whileOff.token)
+        server = await boot({ dataRoot, env: { EDITIONS_CHECK_MS: '100' } })
+        await vi.waitFor(() => expect(rowOf(whileOff)).toMatchObject({ status: 'paid', copy_number: 1 }), { timeout: 8000 })
+        // Unpaid: looked at once, and due again later.
+        await vi.waitFor(() => expect(rowOf(unpaid).next_check_at).toBeGreaterThan(Date.now()), { timeout: 8000 })
+        expect(askedAbout(unpaid)).toBe(1)
+
+        moonpay.pay(whileOn.token)
+        await wait(4100) // past the gap between two questions about one order
+        makeDue(whileOn)
+        await vi.waitFor(() => expect(rowOf(whileOn)).toMatchObject({ status: 'paid', copy_number: 2 }), { timeout: 8000 })
+        // The buyer comes back after all: the same number.
+        expect((await status(whileOn)).json).toMatchObject({ state: 'paid', copyNumber: 2 })
+
+        moonpay.state.holdMs = 6000
+        makeDue(unpaid)
+        await wait(800) // the question is on its way, and MoonPay is slow
+        expect(await server.stop()).toBe(0)
+        // Nothing half-written: it is still due, for the next start.
+        expect(rowOf(unpaid)).toMatchObject({ status: 'open', next_check_at: 1 })
+        moonpay.state.holdMs = 0
+        server = await boot({ dataRoot })
+    }, 60_000)
+
+    it('an expired order is looked at one last time: paid in its last second is numbered, unpaid is let go', async () => {
+        const item = await newItem()
+        const [lastSecond, never] = [await buy(item), await buy(item)]
+        const { dataRoot } = server
+        await server.stop()
+        moonpay.pay(lastSecond.token)
+        for (const order of [lastSecond, never]) makeDue(order, Date.now() - 3 * 60_000)
+        server = await boot({ dataRoot, env: { EDITIONS_CHECK_MS: '100' } })
+        await vi.waitFor(() => expect(rowOf(lastSecond)).toMatchObject({ status: 'paid', copy_number: 1 }), { timeout: 8000 })
+        await vi.waitFor(() => expect(rowOf(never)).toMatchObject({ status: 'open', next_check_at: null }), { timeout: 8000 })
+        await wait(1000)
+        expect(askedAbout(never)).toBe(1)
+        await server.stop()
+        server = await boot({ dataRoot })
+    }, 60_000)
+
+    it('one run asks about five orders at most, one after the other, and never while another run is going', async () => {
+        const root = await mkdtemp(path.join(os.tmpdir(), 'dii-editions-run-'))
+        roots.push(root)
+        const load = createRequire(import.meta.url)
+        const db = load('./db.js')
+        const store = load('./editions/editionStore.js')
+        const { createEditionService } = load('./editions/editionService.js')
+        db.initDb(path.join(root, 'run.db'))
+        try {
+            const item = store.saveItem({ id: 'cube', title: 'Cube', priceUsdc: 1, editionSize: 25, paylinkId: 'p', fileSha256: 'f', active: true })
+            const now = Date.now()
+            for (let i = 0; i < 12; i += 1) store.createOrder({ orderId: `o${i}`, claim: 'c', item, chargeToken: `t${i}`, payUrl: 'u', expiresAt: now + 60_000, nextCheckAt: now - 100 + i })
+            const asked = []
+            let [open, most] = [0, 0]
+            const getCharge = async (charge) => {
+                asked.push(charge)
+                most = Math.max(most, open += 1)
+                await wait(5)
+                open -= 1
+                return {}
+            }
+            const logger = { info() {}, warn() {}, error() {} }
+            const service = createEditionService({ dataDir: root, client: { getCharge }, logger, askGapMs: 0 })
+            await Promise.all([service.checkOpenOrders(), service.checkOpenOrders()])
+            expect(asked).toEqual(['t0', 't1', 't2', 't3', 't4'])
+            for (let i = 0; i < 3; i += 1) await service.checkOpenOrders()
+            expect(asked).toHaveLength(12)
+            expect(most).toBe(1)
+            store.setNextCheck('o0', 1)
+            // No keys, or stopping: no questions.
+            await createEditionService({ dataDir: root, logger }).checkOpenOrders()
+            service.stop()
+            await service.checkOpenOrders()
+            expect(asked).toHaveLength(12)
+        } finally {
+            db.closeDb()
+        }
+    })
+
+    it('asks less often as an order gets older, and stops', () => {
+        const { nextCheckAt } = createRequire(import.meta.url)('./editions/editionService.js')
+        const minute = 60_000
+        const after = (at, seen = { answered: true }) => {
+            const next = nextCheckAt({ createdAt: 0, expiresAt: 30 * minute }, { now: at * minute, ...seen })
+            return next === null ? null : next / minute - at
+        }
+        expect([after(1), after(15), after(31), after(32)]).toEqual([0.5, 2, 1, null])
+        // MoonPay silent, or a payment still under way: the last look has not happened yet.
+        const [silent, pending] = [{ answered: false }, { answered: true, pending: true }]
+        expect([after(32, silent), after(32, pending), after(200, silent), after(26 * 60, silent)]).toEqual([10, 10, 60, 60])
+        expect([after(26 * 60, pending), after(8 * 24 * 60, silent)]).toEqual([null, null])
     })
 })
 

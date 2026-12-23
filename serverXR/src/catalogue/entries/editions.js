@@ -3,11 +3,11 @@
 module.exports = [
   {
     route: "POST /api/editions/:itemId/orders",
-    summary: "start buying one numbered copy: makes a payment page at MoonPay Commerce and answers its address and the buyer's receipt address",
+    summary: "start buying one numbered copy: makes a payment page at MoonPay Commerce and answers the buyer's own receipt address, where they pay",
     reach: "private",
     role: "guest",
     agent: false,
-    note: "sits before the /api auth gates: a buyer has no account. The receipt address carries the claim secret after its #, shown this once. Answers 404 when not for sale, 409 when sold out, 503 when this server has no MoonPay keys."
+    note: "sits before the /api auth gates: a buyer has no account. The answer is only receiptUrl: open it in its own tab. It carries the claim secret after its #, shown this once and never sent to MoonPay. Answers 404 when not for sale, 409 when sold out, 503 when this server has no MoonPay keys."
   },
   {
     route: "GET /api/editions/orders/:orderId",
@@ -19,11 +19,11 @@ module.exports = [
   },
   {
     route: "GET /api/editions/orders/:orderId/receipt",
-    summary: "the buyer's receipt page: it follows the payment and hands over the file",
+    summary: "the buyer's page: the Pay with card button, then the payment's progress, then the file",
     reach: "read",
     role: "guest",
     agent: false,
-    note: "the same HTML for every order; the claim secret is in the page address after the #, which never reaches the server."
+    note: "the same HTML for every order; the claim secret is after the # of its address, which never reaches the server, and the page keeps it in that browser for the way back from MoonPay."
   },
   {
     route: "POST /api/editions/orders/:orderId/file",

@@ -3860,6 +3860,13 @@ initStorage()
       shutdownTimers.push(setInterval(sweepDomains, config.customDomains.sweepMs))
       shutdownTimers.at(-1).unref()
     }
+    // Paid editions get their number also when the buyer never comes back.
+    if (editionService.on) {
+      const checkOrders = () => editionService.checkOpenOrders()
+        .catch((error) => logger.warn(`[editions] open orders not checked (${error?.code || error?.name || 'unknown'})`))
+      shutdownTimers.push(setInterval(checkOrders, Math.max(100, Number(process.env.EDITIONS_CHECK_MS) || 15_000)))
+      shutdownTimers.at(-1).unref()
+    }
     // Daily snapshot of the open space — its scene and its project documents,
     // which is where the jam's contributions actually live. Vandalism
     // insurance (admin restores via POST /api/spaces/:id/restore-snapshot).
@@ -4021,7 +4028,7 @@ initStorage()
       installShutdown({
         server: httpServer,
         // open Monitor streams count as requests in flight: end them first, or every stop waits
-        before: async (signal) => { try { monitorRoutes?.closeAll?.() } catch { /* the stop goes on */ } await Promise.all([stopLasers(signal), lighting.closeCamera().catch(() => {})]) },
+        before: async (signal) => { editionService.stop(); try { monitorRoutes?.closeAll?.() } catch { /* the stop goes on */ } await Promise.all([stopLasers(signal), lighting.closeCamera().catch(() => {})]) },
         inflight,
         timers: shutdownTimers,
         checkpoint: () => getDb().exec('PRAGMA wal_checkpoint(TRUNCATE)'),

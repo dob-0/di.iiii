@@ -1,8 +1,10 @@
 // Editions, the rules between the shop, MoonPay and the file.
 //
-// There is no webhook: this server asks MoonPay about an order when somebody
-// opens that order's receipt page. A payment is therefore never lost by a missed
-// call — it is found the next time the buyer opens their address, even days later.
+// There is no webhook: this server asks MoonPay about an order, when its receipt
+// page is open and by itself on a timer (checkOpenOrders), so a paid copy gets its
+// number also when the buyer never comes back. When the next check is due is in the
+// database, so a restart picks the open orders up again. Both ways go through
+// refresh() and store.finishOrder: one place gives numbers.
 
 const crypto = require('node:crypto')
 const fs = require('node:fs')
@@ -17,6 +19,27 @@ const ORDER_TTL_MS = 30 * 60_000
 // How often one order may make this server ask MoonPay, however many pages poll it.
 const ASK_GAP_MS = 4_000
 const ASK_GAP_SLOW_MS = 30_000 // past its time, waiting for a person, or MoonPay just failed
+
+// The checks nobody asked for. They end with one last look after the payment page
+// closed: LAST_CHECK_MS later, so a payment made in its last second has landed.
+const SECOND = 1000
+const MINUTE = 60 * SECOND
+const HOUR = 60 * MINUTE
+const FIRST_CHECK_MS = 30 * SECOND
+const LAST_CHECK_MS = 2 * MINUTE
+const CHECKS_PER_RUN = 5
+const PENDING_LIMIT_MS = 24 * HOUR // a payment that began and never ended
+const SILENCE_LIMIT_MS = 7 * 24 * HOUR // MoonPay never answered
+
+// When to look at an order again after a look at `now`; null = never by ourselves.
+// `answered`: MoonPay gave an answer. `pending`: it says a payment is under way.
+const nextCheckAt = ({ createdAt, expiresAt }, { now, answered, pending = false }) => {
+  const lastAt = expiresAt + LAST_CHECK_MS
+  if (now < lastAt) return Math.min(now + (now - createdAt < 10 * MINUTE ? FIRST_CHECK_MS : 2 * MINUTE), lastAt)
+  if (answered && !pending) return null
+  if (now > expiresAt + (answered ? PENDING_LIMIT_MS : SILENCE_LIMIT_MS)) return null
+  return now + (now < lastAt + HOUR ? 10 * MINUTE : HOUR)
+}
 
 const httpError = (status, message, code) => Object.assign(new Error(message), { status, code })
 
@@ -49,22 +72,34 @@ const createEditionService = ({ dataDir, client = null, logger, askGapMs = ASK_G
     if (!item || !item.active) throw httpError(404, 'This edition is not for sale.', 'not_for_sale')
     if (store.countSold(item.id) >= item.editionSize) throw httpError(409, 'This edition is sold out.', 'sold_out')
     const { orderId, claim } = store.newOrderKeys()
-    // The fragment never reaches a server, so the claim is in nobody's request log.
-    const receiptUrl = `${receiptUrlOf(orderId)}#${claim}`
-    const expiresAt = Date.now() + orderTtlMs
+    const receiptUrl = receiptUrlOf(orderId)
+    const now = Date.now()
+    const expiresAt = now + orderTtlMs
     let charge
     try {
+      // The address without the claim: MoonPay shows it to whoever has the charge.
       charge = await client.createCharge({ paylinkId: item.paylinkId, orderId, successRedirectUrl: receiptUrl, expiresAt })
     } catch (error) {
       logger.warn(`[editions] no payment page for ${item.id}: ${error.code === 'MOONPAY' ? error.message : 'unexpected failure'}`)
       throw httpError(502, 'The payment page cannot be opened right now. Nothing was paid. Try again in a minute.', 'payment_unavailable')
     }
-    store.createOrder({ orderId, claim, item, chargeToken: charge.token, payUrl: charge.pageUrl, expiresAt })
-    return { orderId, payUrl: charge.pageUrl, receiptUrl, expiresAt }
+    store.createOrder({ orderId, claim, item, chargeToken: charge.token, payUrl: charge.pageUrl, expiresAt, now, nextCheckAt: now + FIRST_CHECK_MS })
+    // The fragment never reaches a server, so the claim is in nobody's request log.
+    return { receiptUrl: `${receiptUrl}#${claim}` }
   }
 
   const nextAsk = new Map() // order id -> not before this time
   const asking = new Map() // order id -> the question already on its way
+
+  // An order the server let go of stays let go: only its buyer makes it ask again.
+  const planCheck = (order, seen) => {
+    if (order.nextCheckAt === null) return
+    const at = nextCheckAt(order, { now: Date.now(), ...seen })
+    store.setNextCheck(order.id, at)
+    if (at === null && (!seen.answered || seen.pending)) {
+      logger.error(`[editions] ORDER TO CHECK: ${order.id} for "${order.itemId}" is no longer checked, and MoonPay never said how it ended`)
+    }
+  }
 
   const askMoonpay = async (order) => {
     let gap = askGapMs
@@ -87,11 +122,13 @@ const createEditionService = ({ dataDir, client = null, logger, askGapMs = ASK_G
         return marked.order
       }
       if (Date.now() > order.expiresAt) gap = ASK_GAP_SLOW_MS
+      planCheck(order, { answered: true, pending: answer.pending })
       return order
     } catch (error) {
       gap = Math.max(gap, ASK_GAP_SLOW_MS / 2)
       if (error.code !== 'MOONPAY') throw error
       logger.warn(`[editions] order ${order.id} not checked: ${error.message}`)
+      planCheck(order, { answered: false })
       return order
     } finally {
       const now = Date.now()
@@ -110,6 +147,27 @@ const createEditionService = ({ dataDir, client = null, logger, askGapMs = ASK_G
     return question
   }
 
+  // The timer's turn: the few orders due longest, one after the other. A run that is
+  // still going is not joined by a second one.
+  let checking = false
+  let stopped = false
+  const checkOpenOrders = async () => {
+    if (!client || checking || stopped) return
+    checking = true
+    try {
+      for (const order of store.listDueOrders(Date.now(), CHECKS_PER_RUN)) {
+        if (stopped) return
+        try { await refresh(order) } catch (error) {
+          if (!stopped) logger.error(`[editions] order ${order.id} could not be saved (${error?.code || error?.name || 'unknown'}); it is tried again`)
+        }
+      }
+    } finally {
+      checking = false
+    }
+  }
+  // Shutdown: begin no further check. One on its way may be cut: its order is still due after the restart.
+  const stop = () => { stopped = true }
+
   const describe = (order) => {
     const item = store.getItem(order.itemId)
     const state = order.status === 'open' ? (Date.now() > order.expiresAt ? 'expired' : 'waiting') : order.status
@@ -119,6 +177,7 @@ const createEditionService = ({ dataDir, client = null, logger, askGapMs = ASK_G
       title: item.title,
       editionSize: item.editionSize,
       copyNumber: order.copyNumber,
+      priceUsdc: order.priceUsdc,
       expiresAt: order.expiresAt,
       ...(state === 'waiting' ? { payUrl: order.payUrl } : {})
     }
@@ -139,7 +198,7 @@ const createEditionService = ({ dataDir, client = null, logger, askGapMs = ASK_G
     }
   }
 
-  return { on: !!client, describe, keepPrivateCopy, prepareFile, refresh, startOrder }
+  return { on: !!client, checkOpenOrders, describe, keepPrivateCopy, prepareFile, refresh, startOrder, stop }
 }
 
-module.exports = { createEditionService, httpError }
+module.exports = { createEditionService, httpError, nextCheckAt }
