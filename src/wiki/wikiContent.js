@@ -2787,6 +2787,20 @@ export const WIKI_ARTICLES = [
         updated: '2026-10-15'
     },
     {
+        id: 'editions',
+        category: 'For developers',
+        title: 'Editions: sell a 3D file in numbered copies',
+        summary: 'A buyer pays by card on MoonPay\'s page and gets their own numbered GLB to keep. No account. An admin sets up what is for sale.',
+        body: [
+            'An edition is one GLB sold in a fixed number of copies. The buyer pays on MoonPay\'s page and comes back to a receipt page, which says for example “Test Cube, 3 of 50” and has a Download the file button. The number is written inside the file. The receipt address opens the same copy again later, so it should be saved and kept private.',
+            'Before the first sale, make a pay link at MoonPay Commerce: a fixed price in USDC, the same price as the edition, with its redirect switched on. The server also needs the MoonPay Commerce keys; without them it answers that editions are off.',
+            'An admin puts an edition on sale with PUT /api/admin/editions/ followed by a short id: title, price, how many copies, the pay link id, and a GLB already uploaded to a project. The server keeps its own private copy. Delete the original from the project afterwards, or anyone who can open that project can take it without paying. After the first sale the file and the number of copies no longer change.',
+            'Nothing is reserved while someone is paying. If two people pay for the last copy, the second one is told it is sold out and that a person will refund them. Refunds are made by hand at MoonPay: GET /api/admin/editions lists the orders waiting for one, and the payments that did not match.'
+        ],
+        tags: ['edition', 'editions', 'sell', 'shop', 'buy', 'card', 'moonpay', 'glb', 'download', 'receipt', 'refund'],
+        updated: '2026-12-23'
+    },
+    {
         id: 'connect-your-assistant',
         category: 'For developers',
         title: 'Connect your assistant',

@@ -212,6 +212,10 @@ Behavior rules:
 | `MAX_UPLOAD_MB` | Max asset upload size in MB. | `100` |
 | `MIN_FREE_DISK_MB` | Free-disk floor below which POST/PUT/PATCH get a `507` instead of writing toward ENOSPC (`0` disables). | `512` |
 | `DI_ACCESS_LOG` | `1` (or `all`) writes a request-log line for every answer. Unset, only answers with status 400 and up, and requests that got no answer, get one (`src/accessLog.js`). | errors only |
+| `MOONPAY_COMMERCE_PUBLIC_KEY`, `MOONPAY_COMMERCE_SECRET_KEY` | Keys for editions (numbered copies sold by card, `src/editions/`). Without them the feature is off and answers `503`. | _none_ |
+| `MOONPAY_COMMERCE_KEYS_FILE` | Path of a private JSON file `{"public","secret"}`, read when the two above are not both set. | _none_ |
+| `MOONPAY_COMMERCE_API_URL` | Another address for the MoonPay Commerce API; https, or loopback for tests. | `https://api.hel.io` |
+| `SITE_ORIGIN` | Public origin used in the receipt address of an edition order (and the sitemap). Unset, the request's own host is used. | _none_ |
 | `SHARED_ROOT` | Override for shared schema loading. Use this when the dev tier and production keep separate shared folders outside the repo. | repo-local `shared/` fallback |
 
 Security notes:
