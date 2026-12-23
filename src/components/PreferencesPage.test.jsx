@@ -1,6 +1,6 @@
 /* global __APP_VERSION__ */
 import React from 'react'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import PreferencesPage from './PreferencesPage.jsx'
 import {
@@ -179,12 +179,30 @@ describe('PreferencesPage', () => {
         const hidden = renderPreferencesPage()
         await screen.findByRole('heading', { level: 1, name: 'Spaces and users' })
         await new Promise((r) => setTimeout(r, 50))
-        expect(spy.mock.calls.filter(([url]) => String(url).includes('/api/monitor')).length).toBe(1)
+        expect(spy.mock.calls.filter(([url]) => String(url).endsWith('/api/monitor')).length).toBe(1)
         expect(screen.queryByRole('button', { name: /^Monitor/ })).toBeNull()
         hidden.unmount?.()
         spy.mockResolvedValue({ ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ panels: {} }), text: async () => '{}' })
         renderPreferencesPage()
         expect(await screen.findByRole('button', { name: /^Monitor/ })).toBeTruthy()
+    })
+
+    it('Tool ring is listed only where the ring answers; its own link always opens it and says why not', async () => {
+        window.location.hash = ''
+        const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, status: 200, json: async () => ({ ok: false, missing: true, said: 'The tool ring is not installed on this computer.' }) })
+        const none = renderPreferencesPage()
+        await waitFor(() => expect(spy.mock.calls.some(([url]) => String(url).endsWith('/api/monitor/ring'))).toBe(true))
+        await act(async () => {})
+        expect(screen.queryByRole('button', { name: 'Tool ring' })).toBeNull()
+        none.unmount?.()
+        window.location.hash = '#ring'
+        const link = renderPreferencesPage()
+        expect(await screen.findByText('The tool ring is not installed on this computer.')).toBeTruthy()
+        link.unmount?.()
+        window.location.hash = ''
+        spy.mockImplementation(async (url) => (String(url).endsWith('/api/monitor/ring') ? { ok: true, status: 200, json: async () => ({ ok: true }) } : { ok: false, status: 404, json: async () => ({}) }))
+        renderPreferencesPage()
+        expect(await screen.findByRole('button', { name: 'Tool ring' })).toBeTruthy()
     })
 
     it('#monitor/chat/<id> and #monitor-full/chat/<id> open the Monitor on first load, and on a hash change', async () => {

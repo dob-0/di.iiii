@@ -134,7 +134,7 @@ describe('refusals look like an unknown route', () => {
 // the stream handler driven by hand: no sockets, fake timers
 function fakeStream({ destroyed = false } = {}) {
   const routes = {}
-  const router = { get: (path, ...h) => { routes[path] = h }, post: () => {} }
+  const router = { get: (path, ...h) => { routes[path] = h }, post: () => {}, put: () => {} }
   const getSnapshot = vi.fn(async () => ({ value: 1 }))
   const api = registerMonitorRoutes(router, { hub: { reports: createReportStore(), asks: {}, getSnapshot }, requireAuth: () => true, deployEnv: () => 'staging', ownerIds: () => ['owner-1'] })
   const written = []

@@ -1367,6 +1367,24 @@ export const WIKI_ARTICLES = [
         updated: '2026-10-29'
     },
     {
+        id: 'admin-tool-ring',
+        category: 'Spaces & access',
+        title: 'Tool ring — the tools at your pointer',
+        summary: 'Choose which tools are on the ring at your pointer, their order and names, and the button that opens it.',
+        body: [
+            'Admin console → Tool ring sets the ring that opens at your pointer on a computer where the tool ring is installed. The picture is drawn by the ring itself from what is on the page, so what you see is what opens.',
+            { list: [
+                'Turn a tool on or off, rename it, move it up or down. Up to eight tools can be on.',
+                'Add your own: a web page, an installed program or a desktop number.',
+                'Pick the mouse button that opens it, and whether Shift and Super held together open it too.',
+                'Nothing changes on the ring until you press Save. Back to the save before returns the last settings; Starting set brings back the tools it came with.'
+            ] },
+            'The page works only in di on that same computer. di on another address shows nothing here.'
+        ],
+        tags: ['admin', 'tool ring', 'pointer', 'shortcuts', 'settings'],
+        updated: '2026-12-23'
+    },
+    {
         id: 'agents-board',
         category: 'Spaces & access',
         title: 'Agent sessions — who is working on this machine',
