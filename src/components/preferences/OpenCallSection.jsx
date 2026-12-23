@@ -55,7 +55,7 @@ export const fieldsOf = (payload = {}) => [
 // leading apostrophe is the standard mitigation; spreadsheet apps render
 // it as plain text and drop the mark, csvEscape's own quoting handles the
 // rest for text apps.
-const FORMULA_INJECTION_PREFIX = /^[=+\-@\t\r]/
+const FORMULA_INJECTION_PREFIX = /^(?:[\t\r\n]|\s*[=+\-@＝＋－＠])/
 const csvEscape = (value) => {
     let text = String(value ?? '')
     if (FORMULA_INJECTION_PREFIX.test(text)) text = `'${text}`
@@ -73,7 +73,7 @@ export const buildCsv = (applications) => {
         app.email,
         app.phone,
         app.city,
-        ...payloadKeys.map((key) => readable(app.payload?.[key])),
+        ...payloadKeys.map((key) => (Object.hasOwn(app.payload || {}, key) ? readable(app.payload[key]) : '')),
         app.notes
     ].map(csvEscape).join(','))
     return [header.map(csvEscape).join(','), ...rows].join('\n')
@@ -280,7 +280,7 @@ export default function OpenCallSection() {
                     </button>
                 ))}
             </div>
-            <div className="preferences-space-list">
+            <div className="preferences-space-list" style={{ overflowWrap: 'anywhere' }}>
                 {visible.map((app) => (
                     <ApplicationRow
                         key={app.id}

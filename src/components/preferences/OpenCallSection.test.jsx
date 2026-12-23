@@ -85,6 +85,17 @@ describe('a call the board has no labels for', () => {
         expect(row).not.toContain('base64')
     })
 
+    it('guards a formula behind a space or a newline, and a field named like an object method', () => {
+        const csv = buildCsv([
+            makeApp({ payload: { '=1+1': ' =2+2', constructor: '\n=3' } }),
+            makeApp({ id: 'app-2' })
+        ])
+        expect(csv).toContain('"\'=1+1"')
+        expect(csv).toContain('"\' =2+2"')
+        expect(csv).toContain('"\'\n=3"')
+        expect(csv).not.toContain('native code')
+    })
+
     it('draws only inline raster pictures', () => {
         expect(picturesOf([PIC, 'https://evil.example/x.png', 'data:image/svg+xml;base64,PHN2Zz4=', 'data:text/html;base64,PGI+'])).toEqual([PIC])
         expect(readable('https://evil.example/x.png')).toBe('https://evil.example/x.png')
