@@ -463,11 +463,9 @@ describe('at most so many calls to MoonPay a minute', () => {
         server = await boot({ dataRoot, env: { EDITIONS_MOONPAY_PER_MINUTE: '3', EDITIONS_CHECK_MS: '100' } })
         try {
             const order = await buy(item) // 1
-            expect((await status(order)).json.state).toBe('waiting') // 2
-            expect((await putItem(item)).status).toBe(200) // 3
+            expect((await status(await buy(item))).json.state).toBe('waiting') // 2 and 3
             moonpay.pay(order.token)
             const before = moonpay.state.requests.length
-            await wait(4100) // past the gap between two questions about one order
             inDb((db) => db.prepare('UPDATE edition_orders SET next_check_at = 1 WHERE id = ?').run(order.orderId))
             await vi.waitFor(() => expect(server.logs()).toContain('not asked: 3 calls to MoonPay in this minute already'), { timeout: 5000 })
             expect((await status(order)).json.state).toBe('waiting')
@@ -485,6 +483,102 @@ describe('at most so many calls to MoonPay a minute', () => {
             server = await boot({ dataRoot })
         }
     }, 60_000)
+
+    // The real service, client and store on a clock the test moves: `second()` is one
+    // second in which a quarter of the open pages poll, as a page does every 4 s.
+    const onClock = async (run) => {
+        const root = await mkdtemp(path.join(os.tmpdir(), 'dii-editions-clock-'))
+        roots.push(root)
+        const load = createRequire(import.meta.url)
+        const db = load('./db.js')
+        const store = load('./editions/editionStore.js')
+        const { createMoonpayClient } = load('./editions/moonpayClient.js')
+        const { createEditionService } = load('./editions/editionService.js')
+        db.initDb(path.join(root, 'clock.db'))
+        let now = Date.now()
+        const clock = vi.spyOn(Date, 'now').mockImplementation(() => now)
+        try {
+            store.saveItem({ id: 'cube', title: 'Cube', priceUsdc: 5000000, editionSize: 500, paylinkId: PAYLINK, fileSha256: 'f', active: true })
+            const client = createMoonpayClient({ keys: { publicKey: PUBLIC_KEY, secretKey: SECRET_KEY }, baseUrl: moonpay.base })
+            const calls = []
+            const counted = Object.fromEntries(Object.entries(client).map(([name, ask]) => [name, async (...args) => {
+                const answer = await ask(...args).catch((error) => { if (!error.overCap) calls.push({ name, at: now, about: args[0] }); throw error })
+                calls.push({ name, at: now, about: args[0] })
+                return answer
+            }]))
+            const service = createEditionService({ dataDir: root, client: counted, logger: { info() {}, warn() {}, error() {} } })
+            const pages = []
+            const start = async () => {
+                const { receiptUrl } = await service.startOrder({ itemId: 'cube', receiptUrlOf: (orderId) => `http://shop.example/${orderId}` })
+                pages.push(receiptUrl.split('/').pop().split('#')[0])
+                return pages.at(-1)
+            }
+            let ticks = 0
+            const second = async () => {
+                now += 1000
+                ticks += 1
+                await Promise.all(pages.filter((_, i) => (i + ticks) % 4 === 0).map((id) => service.view(store.getOrder(id))))
+                if (ticks % 15 === 0) await service.checkOpenOrders()
+            }
+            await run({ service, store, calls, start, second, pass: (ms) => { now += ms }, time: () => now })
+        } finally {
+            clock.mockRestore()
+            db.closeDb()
+        }
+    }
+
+    it.each([8, 20, 60])('%i open receipt pages do not keep one of 12 new buyers out', (count) => onClock(async ({ calls, start, second, pass, time }) => {
+        for (let i = 0; i < count; i += 1) { await start(); pass(2000) }
+        for (let i = 0; i < 60; i += 1) await second()
+        const from = time()
+        for (let i = 0; i < 60; i += 1) {
+            if (i % 5 === 0) await start() // throws when it is refused
+            await second()
+        }
+        const lastMinute = calls.filter((one) => one.at > from - 1000 && one.at < from + 59_000)
+        expect(lastMinute.filter((one) => one.name === 'createCharge')).toHaveLength(12)
+        expect(lastMinute.filter((one) => one.name === 'getCharge').length).toBeLessThanOrEqual(35)
+        expect(lastMinute.length).toBeLessThanOrEqual(60)
+    }))
+
+    it('ten tabs on one order are one question every 15 s, and one a minute after ten minutes', () => onClock(async ({ service, store, calls, start, pass }) => {
+        const id = await start()
+        const asked = () => calls.filter((one) => one.name === 'getCharge').length
+        const tabs = async (seconds) => {
+            const before = asked()
+            for (let i = 0; i < seconds; i += 1) {
+                await Promise.all(Array.from({ length: 10 }, () => service.view(store.getOrder(id))))
+                pass(1000)
+            }
+            return asked() - before
+        }
+        expect(await tabs(15)).toBe(1)
+        expect(await tabs(45)).toBe(3)
+        pass(10 * 60_000)
+        expect(await tabs(120)).toBe(2)
+    }))
+
+    it('with 8 pages waiting, a payment is seen within 30 s', () => onClock(async ({ store, start, second }) => {
+        for (let i = 0; i < 8; i += 1) await start()
+        for (let i = 0; i < 70; i += 1) await second()
+        const id = await start()
+        for (let i = 0; i < 5; i += 1) await second()
+        moonpay.pay(store.getOrder(id).chargeToken)
+        let seconds = 0
+        while (store.getOrder(id).status !== 'paid' && seconds < 90) { await second(); seconds += 1 }
+        expect(seconds).toBeLessThanOrEqual(30)
+    }))
+
+    it('a slow MoonPay does not hold the receipt page up, and its answer is kept', async () => {
+        const order = await buy(await newItem())
+        moonpay.pay(order.token)
+        moonpay.state.holdMs = 5000
+        const began = Date.now()
+        expect((await status(order)).json.state).toBe('waiting')
+        expect(Date.now() - began).toBeLessThan(4500)
+        await vi.waitFor(() => expect(rowOf(order).status).toBe('paid'), { timeout: 8000 })
+        expect((await status(order)).json).toMatchObject({ state: 'paid', copyNumber: 1 })
+    })
 
     it('is 60 unless said otherwise, and there is room again a minute later', async () => {
         const { createMoonpayClient } = createRequire(import.meta.url)('./editions/moonpayClient.js')
@@ -522,6 +616,31 @@ describe('across a restart, and with time gone by', () => {
         expect((await status(paidLate)).json).toMatchObject({ state: 'paid', copyNumber: 2 })
         expect((await status(paidLate)).json.copyNumber).toBe(2)
         expect((await download(never)).status).toBe(402)
+    })
+
+    it('a database made by the first build of this feature still opens, with its orders', async () => {
+        const root = await mkdtemp(path.join(os.tmpdir(), 'dii-editions-old-'))
+        roots.push(root)
+        const file = path.join(root, 'old.db')
+        const old = new DatabaseSync(file)
+        old.exec(`CREATE TABLE edition_items (id TEXT PRIMARY KEY, title TEXT NOT NULL, price_usdc INTEGER NOT NULL, edition_size INTEGER NOT NULL,
+                paylink_id TEXT NOT NULL, file_sha256 TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+            CREATE TABLE edition_orders (id TEXT PRIMARY KEY, item_id TEXT NOT NULL REFERENCES edition_items(id), claim_hash TEXT NOT NULL,
+                charge_token TEXT NOT NULL UNIQUE, pay_url TEXT NOT NULL, paylink_id TEXT NOT NULL, price_usdc INTEGER NOT NULL,
+                status TEXT NOT NULL DEFAULT 'open', copy_number INTEGER, tx_signature TEXT, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, paid_at INTEGER);
+            INSERT INTO edition_items VALUES ('cube', 'Cube', 1, 25, 'p', 'f', 1, 1, 1);
+            INSERT INTO edition_orders VALUES ('o1', 'cube', 'c', 't', 'u', 'p', 1, 'review', NULL, NULL, 1, 1, NULL);`)
+        old.close()
+        const load = createRequire(import.meta.url)
+        const db = load('./db.js')
+        const store = load('./editions/editionStore.js')
+        db.initDb(file)
+        try {
+            expect(store.acceptOrder({ orderId: 'o1' })).toMatchObject({ status: 'paid', copyNumber: 1, handledAction: 'accepted', receivedAmount: null })
+            expect(store.getItem('cube').contact).toBeNull()
+        } finally {
+            db.closeDb()
+        }
     })
 
     it('two processes on one database never give a number twice', async () => {
@@ -576,7 +695,7 @@ describe('nobody comes back to the receipt', () => {
         expect(askedAbout(unpaid)).toBe(1)
 
         moonpay.pay(whileOn.token)
-        await wait(4100) // past the gap between two questions about one order
+        await wait(15_100) // past the gap between two questions about one order
         makeDue(whileOn)
         await vi.waitFor(() => expect(rowOf(whileOn)).toMatchObject({ status: 'paid', copy_number: 2 }), { timeout: 8000 })
         // The buyer comes back after all: the same number.
@@ -780,12 +899,13 @@ describe('who may call from where', () => {
         }
     })
 
-    it('one address cannot start orders without end', async () => {
+    it('one address starts six orders in ten minutes, and another address still gets through', async () => {
         const item = await newItem()
-        const codes = []
-        for (let i = 0; i < 21; i += 1) codes.push((await call('POST', `/api/editions/${item}/orders`)).status)
-        expect(codes.filter((code) => code === 201)).toHaveLength(20)
-        expect(codes.at(-1)).toBe(429)
+        for (let i = 0; i < 6; i += 1) await buy(item)
+        const seventh = await call('POST', `/api/editions/${item}/orders`)
+        expect([seventh.status, seventh.json.error]).toEqual([429, 'Too many orders from here, try again in some minutes.'])
+        const elsewhere = await call('POST', `/api/editions/${item}/orders`, { headers: { 'X-Forwarded-For': '10.9.9.9' } })
+        expect(elsewhere.status).toBe(201)
     })
 
     it('the receipt page is the same for every order and lets only its own script run', async () => {

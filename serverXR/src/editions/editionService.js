@@ -17,8 +17,11 @@ const store = require('./editionStore')
 
 const ORDER_TTL_MS = 30 * 60_000
 // How often one order may make this server ask MoonPay, however many pages poll it.
-const ASK_GAP_MS = 4_000
-const ASK_GAP_SLOW_MS = 30_000 // past its time, waiting for a person, or MoonPay just failed
+const ASK_GAP_MS = 15_000
+const ASK_GAP_SLOW_MS = 60_000 // waiting for longer than SLOW_AFTER_MS, or for a person
+const SLOW_AFTER_MS = 10 * 60_000
+// How long a receipt view waits for a question on its way before it answers with what is stored.
+const VIEW_WAIT_MS = 3_000
 
 // The checks nobody asked for. They end with one last look after the payment page
 // closed: LAST_CHECK_MS later, so a payment made in its last second has landed.
@@ -125,11 +128,11 @@ const createEditionService = ({ dataDir, client = null, logger, askGapMs = ASK_G
     logger.warn(`[editions] ${error.message}. The open orders are checked later`)
   }
 
-  const askMoonpay = async (order) => {
-    let gap = askGapMs
+  const askMoonpay = async (order, urgent) => {
+    let gap = Date.now() - order.createdAt > SLOW_AFTER_MS ? ASK_GAP_SLOW_MS : askGapMs
     let unsure = false
     try {
-      const charge = await client.getCharge(order.chargeToken)
+      const charge = await client.getCharge(order.chargeToken, { urgent })
       const answer = readCharge(charge, { token: order.chargeToken, paylinkId: order.paylinkId, priceUsdc: order.priceUsdc })
       const payment = { orderId: order.id, txSignature: answer.signature, received: answer.received, fee: answer.fee }
       if (answer.result === 'paid') {
@@ -147,15 +150,13 @@ const createEditionService = ({ dataDir, client = null, logger, askGapMs = ASK_G
         if (marked.changed) logger.error(`[editions] PAYMENT TO CHECK: order ${order.id} for "${order.itemId}" does not match (${answer.wrong.join(', ')}). Transaction ${answer.signature || 'unknown'}`)
         return marked.order
       }
-      if (Date.now() > order.expiresAt) gap = ASK_GAP_SLOW_MS
       planCheck(order, { answered: true, pending: answer.pending })
       return order
     } catch (error) {
-      if (error.code !== 'MOONPAY') { gap = Math.max(gap, ASK_GAP_SLOW_MS / 2); throw error }
+      if (error.code !== 'MOONPAY') throw error
       unsure = true
-      // Not asked at all: the order stays as due as it was, so the timer comes back to it.
-      if (error.overCap) { sayCap(error); return { ...order, unsure } }
-      gap = Math.max(gap, ASK_GAP_SLOW_MS / 2)
+      // Not asked at all: the order stays as due as it was, for the next view or the timer.
+      if (error.overCap) { gap = 0; sayCap(error); return { ...order, unsure } }
       logger.warn(`[editions] order ${order.id} not checked: ${error.message}`)
       planCheck(order, { answered: false })
       return { ...order, unsure }
@@ -167,15 +168,29 @@ const createEditionService = ({ dataDir, client = null, logger, askGapMs = ASK_G
   }
 
   // The order as it stands, asking MoonPay first when that is due. `unsure` on it:
-  // MoonPay could not be asked, so "not paid" is not known either.
-  const refresh = async (order) => {
+  // MoonPay could not be asked, so "not paid" is not known either. `urgent`: not from
+  // the share of the orders that wait (moonpayClient.js).
+  const refresh = async (order, { urgent = false } = {}) => {
     if (!client || (order.status !== 'open' && order.status !== 'review')) return order
     if (asking.has(order.id)) return asking.get(order.id)
     const next = nextAsk.get(order.id)
     if (next && Date.now() < next.at) return next.unsure ? { ...order, unsure: true } : order
-    const question = askMoonpay(order).finally(() => asking.delete(order.id))
+    const question = askMoonpay(order, urgent).finally(() => asking.delete(order.id))
     asking.set(order.id, question)
     return question
+  }
+
+  // What a receipt page is told: the stored order. A question that is due is asked on
+  // the way, but a slow MoonPay does not hold the page up; its answer is stored when it
+  // comes and the page's next poll has it.
+  const view = async (order) => {
+    let timer
+    const question = refresh(order).catch((error) => {
+      if (!stopped) logger.error(`[editions] order ${order.id} could not be saved (${error?.code || error?.name || 'unknown'}); it is tried again`)
+    })
+    await Promise.race([question, new Promise((resolve) => { timer = setTimeout(resolve, VIEW_WAIT_MS) })])
+    clearTimeout(timer)
+    return store.getOrder(order.id)
   }
 
   // The timer's turn: the few orders due longest, one after the other. A run that is
@@ -230,7 +245,7 @@ const createEditionService = ({ dataDir, client = null, logger, askGapMs = ASK_G
     }
   }
 
-  return { on: !!client, checkOpenOrders, checkPaylink, describe, keepPrivateCopy, prepareFile, refresh, startOrder, stop }
+  return { on: !!client, checkOpenOrders, checkPaylink, describe, keepPrivateCopy, prepareFile, refresh, startOrder, stop, view }
 }
 
 module.exports = { createEditionService, httpError, nextCheckAt }

@@ -14,8 +14,12 @@ const { httpRequest } = require('../httpClient')
 
 const DEFAULT_BASE_URL = 'https://api.hel.io'
 const TIMEOUT_MS = 10_000
-// All calls of this server together, whoever caused them.
+// All calls of this server together, whoever caused them. Asking about orders that
+// wait may use only its share of them: the rest stays free for what a person is
+// waiting on (`urgent`: a new order, the pay link check, a download), so that open
+// receipt pages can never keep a new buyer out.
 const CALLS_PER_MINUTE = 60
+const WAITING_SHARE = 35 / 60
 // MoonPay's fee is taken out of the amount it reports (2 % as standard, 0.25 % more
 // for a swap), and its own samples do not agree on the fee fields. So no sum is made
 // with them: what arrived has to be this much of the price.
@@ -52,17 +56,19 @@ const createMoonpayClient = ({ keys, baseUrl = DEFAULT_BASE_URL, timeoutMs = TIM
   const base = new URL(baseUrl)
   if (!isSafeUrl(base)) throw new Error('MOONPAY_COMMERCE_API_URL must be https (or a loopback address).')
 
-  let calls = [] // when each call of the last minute began
-  const takeTurn = () => {
+  const waitingMost = Math.max(1, Math.floor(perMinute * WAITING_SHARE))
+  let calls = [] // the calls of the last minute: { at, urgent }
+  const takeTurn = (urgent) => {
     const now = Date.now()
-    calls = calls.filter((at) => now - at < 60_000)
+    calls = calls.filter((one) => now - one.at < 60_000)
     // `overCap`: nothing was asked, so nothing is known, not even a failure.
-    if (calls.length >= perMinute) throw Object.assign(failure(`not asked: ${perMinute} calls to MoonPay in this minute already`), { overCap: true })
-    calls.push(now)
+    const over = calls.length >= perMinute ? perMinute : !urgent && calls.filter((one) => !one.urgent).length >= waitingMost ? waitingMost : 0
+    if (over) throw Object.assign(failure(`not asked: ${over} calls to MoonPay in this minute already`), { overCap: true })
+    calls.push({ at: now, urgent })
   }
 
-  const call = async (method, pathname, { body, open = false } = {}) => {
-    takeTurn()
+  const call = async (method, pathname, { body, open = false, urgent = false } = {}) => {
+    takeTurn(urgent)
     const url = new URL(pathname, base)
     if (!open) url.searchParams.set('apiKey', keys.publicKey)
     let answer
@@ -103,7 +109,7 @@ const createMoonpayClient = ({ keys, baseUrl = DEFAULT_BASE_URL, timeoutMs = TIM
   return {
     // → { token, pageUrl }. The token is the last part of the charge page address.
     createCharge: async ({ paylinkId, orderId, successRedirectUrl, expiresAt }) => {
-      const answer = await call('POST', '/v1/charge/api-key', { body: {
+      const answer = await call('POST', '/v1/charge/api-key', { urgent: true, body: {
         paymentRequestId: paylinkId,
         expiresAt: new Date(expiresAt).toISOString(),
         successRedirectUrl,
@@ -115,8 +121,8 @@ const createMoonpayClient = ({ keys, baseUrl = DEFAULT_BASE_URL, timeoutMs = TIM
       if (!isSafeUrl(page) || !/^[A-Za-z0-9-]{8,80}$/.test(token)) throw failure('MoonPay gave no usable payment page')
       return { token, pageUrl: page.href }
     },
-    getCharge: (token) => call('GET', `/v1/charge/api-key/${encodeURIComponent(token)}`),
-    getPaylink: (id) => call('GET', `/v1/paylink/${encodeURIComponent(id)}/public`, { open: true })
+    getCharge: (token, { urgent = false } = {}) => call('GET', `/v1/charge/api-key/${encodeURIComponent(token)}`, { urgent }),
+    getPaylink: (id) => call('GET', `/v1/paylink/${encodeURIComponent(id)}/public`, { open: true, urgent: true })
   }
 }
 

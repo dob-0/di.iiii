@@ -7,7 +7,7 @@ module.exports = [
     reach: "private",
     role: "guest",
     agent: false,
-    note: "sits before the /api auth gates: a buyer has no account. The answer is only receiptUrl: open it in its own tab. It carries the claim secret after its #, shown this once and never sent to MoonPay. Answers 404 when not for sale, 409 when sold out, 503 when this server has no MoonPay keys."
+    note: "sits before the /api auth gates: a buyer has no account. The answer is only receiptUrl: open it in its own tab. It carries the claim secret after its #, shown this once and never sent to MoonPay. Answers 404 when not for sale, 409 when sold out, 429 after 6 orders from one address in ten minutes, 503 when this server has no MoonPay keys."
   },
   {
     route: "GET /api/editions/orders/:orderId",

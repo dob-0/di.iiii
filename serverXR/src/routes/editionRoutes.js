@@ -51,7 +51,7 @@ function registerEditionRoutes(router, { service, siteOrigin = '', orderLimiter,
     try {
       const order = store.openOrder(req.params.orderId, claimOf(req))
       if (!order) return res.status(404).json(NOT_FOUND)
-      res.json(service.describe(await service.refresh(order)))
+      res.json(service.describe(await service.view(order)))
     } catch (error) {
       next(error)
     }
@@ -73,7 +73,7 @@ function registerEditionRoutes(router, { service, siteOrigin = '', orderLimiter,
     try {
       const found = store.openOrder(req.params.orderId, claimOf(req))
       if (!found) return res.status(404).json(NOT_FOUND)
-      const order = await service.refresh(found)
+      const order = await service.refresh(found, { urgent: true })
       if (order.unsure) return res.status(503).json({ error: 'The payment cannot be checked right now. Try again in a minute.', code: 'payment_unknown' })
       if (order.status !== 'paid') return res.status(402).json({ error: 'This order is not paid.', code: 'not_paid' })
       const file = await service.prepareFile(order)

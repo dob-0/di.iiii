@@ -131,6 +131,8 @@ services:
       # Commerce. Unset = the feature is off and answers so.
       MOONPAY_COMMERCE_PUBLIC_KEY: ${MOONPAY_COMMERCE_PUBLIC_KEY:-}
       MOONPAY_COMMERCE_SECRET_KEY: ${MOONPAY_COMMERCE_SECRET_KEY:-}
+      EDITIONS_MOONPAY_PER_MINUTE: ${EDITIONS_MOONPAY_PER_MINUTE:-}
+      EDITIONS_CHECK_MS: ${EDITIONS_CHECK_MS:-}
 
       # meshHub.js room history — unset keeps persistence OFF; switch on with
       # 'talk,keeper:say' only after the room's wording stops promising

@@ -638,7 +638,6 @@ const SCHEMA = `
     handled_at INTEGER
   );
   CREATE UNIQUE INDEX IF NOT EXISTS idx_edition_copy ON edition_orders(item_id, copy_number);
-  CREATE INDEX IF NOT EXISTS idx_edition_orders_due ON edition_orders(status, next_check_at);
 `
 
 // Patch a DatabaseSync instance to expose the better-sqlite3 surface used
@@ -840,6 +839,15 @@ function initDb(dbPath) {
   ensureColumn(db, 'pending_actions', 'outcome', 'TEXT')
   // the pick the person tapped for a chat's question (ask.chat.answer, the Monitor's Chats tab, owner N9179); null for other asks
   ensureColumn(db, 'pending_actions', 'ask_answer', 'TEXT')
+  // Editions, for a database made while the feature was being built. The index waits for its column.
+  ensureColumn(db, 'edition_items', 'contact', 'TEXT')
+  ensureColumn(db, 'edition_orders', 'next_check_at', 'INTEGER')
+  ensureColumn(db, 'edition_orders', 'received_amount', 'TEXT')
+  ensureColumn(db, 'edition_orders', 'reported_fee', 'TEXT')
+  ensureColumn(db, 'edition_orders', 'handled_action', 'TEXT')
+  ensureColumn(db, 'edition_orders', 'handled_note', 'TEXT')
+  ensureColumn(db, 'edition_orders', 'handled_at', 'INTEGER')
+  db.exec('CREATE INDEX IF NOT EXISTS idx_edition_orders_due ON edition_orders(status, next_check_at)')
   ensureColumn(db, 'spaces', 'is_public', 'INTEGER NOT NULL DEFAULT 0')
   ensureColumn(db, 'spaces', 'kind', "TEXT NOT NULL DEFAULT 'normal'")
   ensureColumn(db, 'spaces', 'owner_user_id', 'TEXT')
