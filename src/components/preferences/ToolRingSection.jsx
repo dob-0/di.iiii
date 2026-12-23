@@ -45,6 +45,16 @@ const newId = (tools) => {
     return `own${n.toString(36)}`
 }
 
+// changes you did not save stay in this window when you open another part of Admin; they come back only over the settings they started from
+const KEPT = 'di.toolRing.draft'
+const keep = (value) => { try { if (value) sessionStorage.setItem(KEPT, JSON.stringify(value)); else sessionStorage.removeItem(KEPT) } catch { /* no storage: nothing is kept */ } }
+const keptFor = (settings) => {
+    try {
+        const k = JSON.parse(sessionStorage.getItem(KEPT) || 'null')
+        return k && JSON.stringify(k.from) === JSON.stringify(settings) && Array.isArray(k.draft?.tools) ? k.draft : settings
+    } catch { return settings }
+}
+
 export function savedWords(out) {
     if (out.applied) return 'Saved. Your ring has it now.'
     if (out.running) return 'Saved. The ring takes it when it is off the screen.'
@@ -124,7 +134,8 @@ export default function ToolRingSection({ load = callRing }) {
     const [busy, setBusy] = useState(false)
     const drawn = useRef(0)
 
-    const take = useCallback((out) => { setData(out); setDraft(out.settings) }, [])
+    // what the ring answered becomes the page, except what you changed while it was answering (`sent` = the page as it was sent)
+    const take = useCallback((out, sent) => { setData(out); setDraft((now) => (sent && now !== sent ? now : sent ? out.settings : keptFor(out.settings))) }, [])
     useEffect(() => {
         let alive = true
         load().then((out) => {
@@ -148,13 +159,15 @@ export default function ToolRingSection({ load = callRing }) {
         return () => clearTimeout(t)
     }, [draft, sel, load])
 
-    const dirty = useMemo(() => Boolean(data && draft) && JSON.stringify(draft) !== JSON.stringify(data.settings), [data, draft])
+    const changed = useMemo(() => Boolean(data && draft) && JSON.stringify(draft) !== JSON.stringify(data.settings), [data, draft])
+    const unsaved = changed || Boolean(data?.problem) // a refused file: the starting set on the page is not saved yet either
     useEffect(() => {
-        if (!dirty) return undefined
+        if (data) keep(changed ? { from: data.settings, draft } : null)
+        if (!changed) return undefined
         const stay = (e) => { e.preventDefault() }
         window.addEventListener('beforeunload', stay)
         return () => window.removeEventListener('beforeunload', stay)
-    }, [dirty])
+    }, [changed, data, draft])
 
     if (door) return <ModuleSection title="Tool ring" subtitle="The tools at your pointer"><div className="preferences-empty" data-ring-door="">{door}</div></ModuleSection>
     if (!draft) return <ModuleSection title="Tool ring" subtitle="The tools at your pointer"><div className="preferences-empty">Reading your ring…</div></ModuleSection>
@@ -185,11 +198,12 @@ export default function ToolRingSection({ load = callRing }) {
     const starting = () => change({ ...defaults, tools: [...defaults.tools, ...draft.tools.filter((t) => !(t.do in DOES)).map((t) => ({ ...t, on: false }))] })
 
     const send = async (path, options) => {
+        const sent = draft
         setBusy(true)
         const out = await load(path, options)
         setBusy(false)
         if (!out.ok) { setSaid({ words: `Not saved. ${out.said || ''}`.trim(), bad: true }); return }
-        take(out)
+        take(out, sent)
         setSaid({ words: savedWords(out), bad: !out.applied })
         if (out.running && !out.applied) {
             setTimeout(async () => {
@@ -201,12 +215,12 @@ export default function ToolRingSection({ load = callRing }) {
 
     // the number on the tile, as the picture has it: with "the likeliest one" on top it is not always the list's own order
     const placeOf = (id) => (pic?.tiles.findIndex((t) => t.id === id) ?? -1) + 1
-    const words = refused && dirty ? refused : said?.words || (dirty ? 'Not saved yet.' : data.problem ? `Your saved settings were refused (${data.problem}). This is the starting set.` : data.running ? (data.applied ? 'This is what your ring has now.' : 'The ring has not taken these settings yet.') : 'The ring is not running on this computer.')
-    const bad = refused && dirty ? true : said ? said.bad : !dirty && (Boolean(data.problem) || !data.applied)
+    const words = refused && unsaved ? refused : said?.words || (changed ? 'Not saved yet.' : data.problem ? `Your saved settings were refused (${data.problem}). This is the starting set: Save keeps it.` : data.running ? (data.applied ? 'This is what your ring has now.' : 'The ring has not taken these settings yet.') : 'The ring is not running on this computer.')
+    const bad = refused && unsaved ? true : said ? said.bad : !changed && (Boolean(data.problem) || !data.applied)
     return (
         <div className="tool-ring" data-ring-page="">
             <section className="tool-ring-view" aria-label="Your ring">
-                <div className="tool-ring-pic">
+                <div className={`tool-ring-pic${refused ? ' is-old' : ''}`}>
                     {pic ? (
                         <>
                             <img src={`data:image/png;base64,${pic.png}`} width={pic.w} height={pic.h} alt={`The ring with ${pic.tiles.length} tools`} />
@@ -218,10 +232,10 @@ export default function ToolRingSection({ load = callRing }) {
                         </>
                     ) : null}
                 </div>
-                <div className={`tool-ring-save${bad ? ' is-bad' : dirty ? ' is-new' : ''}`}>
+                <div className={`tool-ring-save${bad ? ' is-bad' : changed ? ' is-new' : ''}`}>
                     <p role="status" data-ring-said="">{words}</p>
-                    <button type="button" className="preferences-inline-action tool-ring-go" disabled={!dirty || busy || Boolean(refused)} onClick={() => send('', { method: 'PUT', body: { settings: draft } })}>{busy ? 'Saving' : 'Save'}</button>
-                    <button type="button" className="preferences-inline-action" disabled={!dirty || busy} onClick={() => { setSel(null); setSaid(null); setRefused(null); setDraft(data.settings) }}>Drop changes</button>
+                    <button type="button" className="preferences-inline-action tool-ring-go" disabled={!unsaved || busy || Boolean(refused)} onClick={() => send('', { method: 'PUT', body: { settings: draft } })}>{busy ? 'Saving' : 'Save'}</button>
+                    <button type="button" className="preferences-inline-action" disabled={!changed || busy} onClick={() => { setSel(null); setSaid(null); setRefused(null); setDraft(data.settings) }}>Drop changes</button>
                 </div>
                 <dl className="tool-ring-open">
                     <dt>Opens with</dt>
@@ -255,7 +269,7 @@ export default function ToolRingSection({ load = callRing }) {
                 </div>
                 <div className="tool-ring-back">
                     <button type="button" className="preferences-inline-action" disabled={busy} onClick={starting}>Starting set</button>
-                    <button type="button" className="preferences-inline-action" disabled={busy || dirty || !data.back} title={dirty ? 'Save or drop your changes first' : undefined} onClick={() => send('/back', { method: 'POST', body: {} })}>Back to the save before</button>
+                    <button type="button" className="preferences-inline-action" disabled={busy || changed || !data.back} title={changed ? 'Save or drop your changes first' : undefined} onClick={() => send('/back', { method: 'POST', body: {} })}>Back to the save before</button>
                 </div>
             </section>
         </div>

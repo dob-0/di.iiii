@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
 import ToolRingSection, { ringDoorWords } from './ToolRingSection.jsx'
 
 const NAMES = { ask: 'Asking chat', note: 'Note to chat', shot: 'Shot to chat', app: 'di app', lock: 'Lock', set: 'Ring settings' }
@@ -30,6 +30,8 @@ const said = () => document.querySelector('[data-ring-said]').textContent
 const open = async (r) => { render(<ToolRingSection load={r.load} />); await screen.findByText('5 of 8 on'); await screen.findByRole('img') }
 
 describe('ToolRingSection', () => {
+    beforeEach(() => sessionStorage.clear())
+
     it('shows the ring drawn by the ring itself, each tool with its number, and what the ring has', async () => {
         await open(ring())
         expect(screen.getByRole('img').getAttribute('alt')).toBe('The ring with 5 tools')
@@ -113,6 +115,42 @@ describe('ToolRingSection', () => {
         expect(order()).toEqual(['ask', 'note', 'shot', 'app', 'lock', 'set', 'own1'])
         expect(screen.getByText('5 of 8 on')).toBeTruthy()
         expect(said()).toBe('Not saved yet.')
+    })
+
+    it('what you type while it saves stays, as a change not saved yet', async () => {
+        const r = ring()
+        let go
+        const slow = (path, options) => (options?.method === 'PUT' ? new Promise((done) => { go = async () => done(await r.load(path, options)) }) : r.load(path, options))
+        await open({ load: slow })
+        fireEvent.click(screen.getByLabelText('Lock on the ring'))
+        await act(async () => { fireEvent.click(screen.getByText('Save')) })
+        fireEvent.change(screen.getByLabelText('Name of Note to chat'), { target: { value: 'Typed later' } })
+        await act(async () => { await go() })
+        expect(row('note').querySelector('.tool-ring-name').value).toBe('Typed later')
+        expect(r.state.saved.tools[1].name).toBe('Note to chat')
+        expect(screen.getByText('Save').disabled).toBe(false)
+    })
+
+    it('changes not saved come back after another part of Admin, but never over other settings', async () => {
+        const r = ring()
+        render(<ToolRingSection load={r.load} />)
+        fireEvent.change(await screen.findByLabelText('Name of Lock'), { target: { value: 'Shut' } })
+        cleanup()
+        render(<ToolRingSection load={r.load} />)
+        expect(await screen.findByLabelText('Name of Shut')).toBeTruthy()
+        expect(said()).toBe('Not saved yet.')
+        cleanup()
+        r.state.saved = { ...starting(), top: 'fixed' }
+        render(<ToolRingSection load={r.load} />)
+        expect(await screen.findByLabelText('Name of Lock')).toBeTruthy()
+    })
+
+    it('a refused settings file: the starting set on the page can be saved at once', async () => {
+        const r = ring({ over: { problem: 'the settings file cannot be read' } })
+        await open(r)
+        expect(said()).toMatch(/Save keeps it/)
+        await act(async () => { fireEvent.click(screen.getByText('Save')) })
+        expect(r.state.calls.some((c) => c.method === 'PUT')).toBe(true)
     })
 
     it('a tile in the picture picks its tool: the picture then shows its card', async () => {
