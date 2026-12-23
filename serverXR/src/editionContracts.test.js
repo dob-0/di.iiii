@@ -899,11 +899,11 @@ describe('who may call from where', () => {
         }
     })
 
-    it('one address starts six orders in ten minutes, and another address still gets through', async () => {
+    it('one address starts thirty orders in ten minutes, and another address still gets through', async () => {
         const item = await newItem()
-        for (let i = 0; i < 6; i += 1) await buy(item)
-        const seventh = await call('POST', `/api/editions/${item}/orders`)
-        expect([seventh.status, seventh.json.error]).toEqual([429, 'Too many orders from here, try again in some minutes.'])
+        for (let i = 0; i < 30; i += 1) await buy(item)
+        const next = await call('POST', `/api/editions/${item}/orders`)
+        expect([next.status, next.json.error]).toEqual([429, 'Too many orders from here, try again in some minutes.'])
         const elsewhere = await call('POST', `/api/editions/${item}/orders`, { headers: { 'X-Forwarded-For': '10.9.9.9' } })
         expect(elsewhere.status).toBe(201)
     })

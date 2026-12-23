@@ -2511,7 +2511,8 @@ logger.info(`[editions] ${editionService.on ? 'on' : 'off: no MoonPay Commerce k
 registerEditionRoutes(router, {
   service: editionService,
   siteOrigin: process.env.SITE_ORIGIN || '',
-  orderLimiter: createRateLimiter({ windowMs: 10 * 60_000, max: 6, name: 'orders', message: 'Too many orders from here, try again in some minutes.' }),
+  // One exhibition wifi is one address: thirty buyers in ten minutes. An unpaid order holds no copy.
+  orderLimiter: createRateLimiter({ windowMs: 10 * 60_000, max: 30, name: 'orders', message: 'Too many orders from here, try again in some minutes.' }),
   // A receipt page asks every 4 s: 150 in ten minutes, for several buyers behind one address.
   statusLimiter: createRateLimiter({ windowMs: 10 * 60_000, max: 1200, name: 'order checks' }),
   fileLimiter: createRateLimiter({ windowMs: 10 * 60_000, max: 40, name: 'downloads' }),

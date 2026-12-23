@@ -13,7 +13,7 @@
 - `review` and `refund` end once, by an admin: `POST /api/admin/editions/orders/:orderId/accept` (same transaction, 409
   when sold out) or `/refunded` (note; sends no money). Kept as `handled_action`, `handled_note`, `handled_at`.
 - 60 calls to MoonPay a minute for the whole server, of which receipt views and the timer may use 35: eight open receipt
-  pages once kept new buyers out (502). One address starts at most 6 orders in ten minutes. Over the cap nothing is asked: the order keeps its state and stays due,
+  pages once kept new buyers out (502). One address starts at most 30 orders in ten minutes. Over the cap nothing is asked: the order keeps its state and stays due,
   and the file route says 503, not "not paid".
 - Putting an edition on sale reads the pay link (`GET /v1/paylink/{id}/public`: price, currency, redirect) and refuses on a
   difference or on no answer. Taking it off sale asks nothing. That answer's exact shape is not documented: the fields are
