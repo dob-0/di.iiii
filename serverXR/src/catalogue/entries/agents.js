@@ -130,6 +130,38 @@ module.exports = [
     note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Group from an allow-list; the words go on stdin, never a command line; the answer key never leaves the main server; 12 a minute (429)."
   },
   {
+    route: "GET /api/monitor/ring",
+    summary: "the tool ring at the owner's pointer for Admin → Tool ring: its settings, the starting set, the installed programs it can hold, and whether the running ring has these settings; through di-tool-ring on this computer",
+    reach: "read",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). 240 calls a minute (429)."
+  },
+  {
+    route: "PUT /api/monitor/ring",
+    summary: "saves the tool ring's settings (which tools, order, names, the button that opens it); the ring takes them at once",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). di-tool-ring checks them: built-in tools, web addresses, installed programs and desktop numbers only, never a command; settings on stdin, fixed argument list, no shell; the save before is kept."
+  },
+  {
+    route: "POST /api/monitor/ring/draw",
+    summary: "a picture of the ring as these settings make it, drawn by the ring's own code, with the place of each tile; saves nothing",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Settings on stdin, fixed argument list, no shell; 240 calls a minute (429)."
+  },
+  {
+    route: "POST /api/monitor/ring/back",
+    summary: "goes back to the tool ring's settings before the last save; a second time goes forward again",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Fixed argument list, no shell."
+  },
+  {
     route: "GET /api/monitor/term",
     summary: "the agent chats running on this computer's di-chat tmux socket: name, title, folder, size, watchers, ended",
     reach: "read",
