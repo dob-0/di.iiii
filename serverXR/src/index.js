@@ -68,6 +68,9 @@ const { createSpaceIdParam } = require('./routes/spaceIdParam')
 const { createKeyedLock } = require('./asyncLock')
 const { createSessionDbSync } = require('./sessionDbSync')
 const { registerInscriptionRoutes } = require('./routes/inscriptionRoutes')
+const { registerEditionAdminRoutes, registerEditionRoutes } = require('./routes/editionRoutes')
+const { createEditionService } = require('./editions/editionService')
+const { DEFAULT_BASE_URL: MOONPAY_API_URL, createMoonpayClient, loadMoonpayKeys } = require('./editions/moonpayClient')
 const { registerOgRoutes, createShellSource } = require('./routes/ogRoutes')
 const { registerSitemapRoutes, createBuiltSitemapSource } = require('./routes/sitemapRoutes')
 const { loadWikiArticles } = require('./wikiIndex')
@@ -476,18 +479,24 @@ const PUBLIC_CORS_ROUTES = [
   { pattern: /\/api\/spaces\/[a-z0-9_-]+\/inscriptions\/insc-[A-Za-z0-9-]+\/mark\/?$/, methods: 'PUT, OPTIONS' },
   // space scene reads — the field viewer fetches its own space's scene from
   // inside the sandboxed preview (opaque origin); private spaces still 401
-  { pattern: /\/api\/spaces\/[a-z0-9_-]+\/scene\/?$/, methods: 'GET, HEAD, OPTIONS' }
+  { pattern: /\/api\/spaces\/[a-z0-9_-]+\/scene\/?$/, methods: 'GET, HEAD, OPTIONS' },
+  // editions (editionRoutes): a shop page is a space code document, so it can
+  // start an order and follow it from its sandbox. The claim secret in the
+  // header is the only key; the download and the receipt page stay same-origin.
+  { pattern: /\/api\/editions\/[a-z0-9-]+\/orders\/?$/, methods: 'POST, OPTIONS', noCredentials: true },
+  { pattern: /\/api\/editions\/orders\/[a-f0-9]+\/?$/, methods: 'GET, OPTIONS', headers: 'Content-Type, X-Edition-Claim', noCredentials: true }
 ]
 app.use((req, res, next) => {
   const route = PUBLIC_CORS_ROUTES.find((r) => r.pattern.test(req.path))
   if (!route || !route.methods.includes(req.method)) return next()
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', route.methods)
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  res.setHeader('Access-Control-Allow-Headers', route.headers || 'Content-Type')
   if (req.method === 'OPTIONS') return res.status(204).end()
   // this block is authoritative for these routes: drop the Origin so the
   // general cors() below can't overwrite '*' with an echoed origin
   delete req.headers.origin
+  if (route.noCredentials) res.locals.noCorsCredentials = true
   next()
 })
 
@@ -499,6 +508,12 @@ app.use(cors({
   preflightContinue: false,
   optionsSuccessStatus: 204
 }))
+// cors() above says "credentials: true" on every answer, also beside the '*' set
+// for a public route. Where money is involved, say plainly that it is not so.
+app.use((_req, res, next) => {
+  if (res.locals.noCorsCredentials) res.removeHeader('Access-Control-Allow-Credentials')
+  next()
+})
 // Before the body parsers: a write the disk can't take should be refused
 // before its body is parsed or spooled anywhere.
 if (config.minFreeDiskBytes > 0) {
@@ -2481,6 +2496,29 @@ registerInscriptionRoutes(router, {
   tunnelBotUsername: process.env.TUNNEL_BOT_USERNAME || 'diiii111bot'
 })
 
+// Editions: numbered digital copies, paid at MoonPay Commerce. The buyer
+// has no account, so this half sits ahead of the gates below; the admin half is
+// registered after them. No keys = the feature is off and answers so.
+const moonpayKeys = loadMoonpayKeys(process.env, logger)
+const editionService = createEditionService({
+  dataDir: config.directories.dataDir,
+  client: moonpayKeys
+    ? createMoonpayClient({ keys: moonpayKeys, baseUrl: process.env.MOONPAY_COMMERCE_API_URL || MOONPAY_API_URL, perMinute: Number(process.env.EDITIONS_MOONPAY_PER_MINUTE) || undefined })
+    : null,
+  logger
+})
+logger.info(`[editions] ${editionService.on ? 'on' : 'off: no MoonPay Commerce keys'}`)
+registerEditionRoutes(router, {
+  service: editionService,
+  siteOrigin: process.env.SITE_ORIGIN || '',
+  // One exhibition wifi is one address: thirty buyers in ten minutes. An unpaid order holds no copy.
+  orderLimiter: createRateLimiter({ windowMs: 10 * 60_000, max: 30, name: 'orders', message: 'Too many orders from here, try again in some minutes.' }),
+  // A receipt page asks every 4 s: 150 in ten minutes, for several buyers behind one address.
+  statusLimiter: createRateLimiter({ windowMs: 10 * 60_000, max: 1200, name: 'order checks' }),
+  fileLimiter: createRateLimiter({ windowMs: 10 * 60_000, max: 40, name: 'downloads' }),
+  logger
+})
+
 router.use('/api', requireReadRole('viewer'))
 router.use('/api', requireWriteRole('editor'))
 // Must run after the two lines above (role/scope already enforced by the
@@ -2648,6 +2686,15 @@ registerAppVisitorRoutes(router, {
 registerEstateRoutes(router, {
   requireAdminAlways,
   estateMapPath: config.directories.estateMapPath
+})
+
+registerEditionAdminRoutes(router, {
+  service: editionService,
+  logger,
+  requireAdminAlways,
+  resolveProjectContext,
+  getProjectPaths,
+  spacesDir: SPACES_DIR
 })
 
 registerOpenCallRoutes(router, {
@@ -3815,6 +3862,13 @@ initStorage()
       shutdownTimers.push(setInterval(sweepDomains, config.customDomains.sweepMs))
       shutdownTimers.at(-1).unref()
     }
+    // Paid editions get their number also when the buyer never comes back.
+    if (editionService.on) {
+      const checkOrders = () => editionService.checkOpenOrders()
+        .catch((error) => logger.warn(`[editions] open orders not checked (${error?.code || error?.name || 'unknown'})`))
+      shutdownTimers.push(setInterval(checkOrders, Math.max(100, Number(process.env.EDITIONS_CHECK_MS) || 15_000)))
+      shutdownTimers.at(-1).unref()
+    }
     // Daily snapshot of the open space — its scene and its project documents,
     // which is where the jam's contributions actually live. Vandalism
     // insurance (admin restores via POST /api/spaces/:id/restore-snapshot).
@@ -3976,7 +4030,7 @@ initStorage()
       installShutdown({
         server: httpServer,
         // open Monitor streams count as requests in flight: end them first, or every stop waits
-        before: async (signal) => { try { monitorRoutes?.closeAll?.() } catch { /* the stop goes on */ } await Promise.all([stopLasers(signal), lighting.closeCamera().catch(() => {})]) },
+        before: async (signal) => { editionService.stop(); try { monitorRoutes?.closeAll?.() } catch { /* the stop goes on */ } await Promise.all([stopLasers(signal), lighting.closeCamera().catch(() => {})]) },
         inflight,
         timers: shutdownTimers,
         checkpoint: () => getDb().exec('PRAGMA wal_checkpoint(TRUNCATE)'),
