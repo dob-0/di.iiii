@@ -2700,6 +2700,7 @@ registerEditionAdminRoutes(router, {
 registerOpenCallRoutes(router, {
   requireAdminAlways,
   listApplications: openCallStore.listApplications,
+  listCalls: openCallStore.listCalls,
   updateApplication: openCallStore.updateApplication,
   deleteApplication: openCallStore.deleteApplication,
   getApplication: openCallStore.getApplication

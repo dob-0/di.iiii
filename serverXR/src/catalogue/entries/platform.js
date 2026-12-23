@@ -238,6 +238,13 @@ module.exports = [
     note: "public cleanup 2026-11-29: host, Node version, uptime and memory are no longer shown to strangers."
   },
   {
+    route: "GET /api/open-calls",
+    summary: "list the open calls that have received something, newest first, with how many entries and how many are new",
+    reach: "read",
+    role: "admin",
+    agent: false
+  },
+  {
     route: "GET /api/open-calls/:callId/applications",
     summary: "list applications received for an open call, optionally filtered by status",
     reach: "read",

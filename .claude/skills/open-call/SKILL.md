@@ -29,8 +29,8 @@ exhibition page (commit `314682a`, branch `worktree-bydf-exhibition`).
 
 ### 2. Review — the admin board
 
-`/admin → Open Call` lists submissions with statuses, notes, filters and CSV
-export. It reuses the `preferences-*` design system (see
+`/admin → Open Call` lists every call that has received something, with its
+submissions, statuses, notes, filters and CSV export. It reuses the `preferences-*` design system (see
 `reference_canonical_admin_ui` — never invent parallel styling).
 
 ### 3. Close and transform to exhibition

@@ -1,5 +1,15 @@
-import { describe, expect, it } from 'vitest'
-import { buildCsv } from './OpenCallSection.jsx'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import OpenCallSection, { buildCsv, picturesOf, readable } from './OpenCallSection.jsx'
+import { listOpenCallApplications, listOpenCalls } from '../../services/openCallApi.js'
+
+vi.mock('../../services/openCallApi.js', () => ({
+    deleteOpenCallApplication: vi.fn(),
+    listOpenCallApplications: vi.fn(),
+    listOpenCalls: vi.fn(),
+    updateOpenCallApplication: vi.fn()
+}))
+afterEach(cleanup)
 
 const makeApp = (overrides = {}) => ({
     id: 'app-1',
@@ -60,5 +70,42 @@ describe('buildCsv (CSV formula injection guard)', () => {
         const csv = buildCsv([app])
         const dataRow = csv.split('\n')[1]
         expect(dataRow).toContain('"Jane ""JD"" Doe"')
+    })
+})
+
+const PIC = 'data:image/webp;base64,UklGRg=='
+
+describe('a call the board has no labels for', () => {
+    it('exports every field it was sent, and leaves pictures out', () => {
+        const csv = buildCsv([makeApp({ payload: { order: 'T1', items: [{ toy: 'Fox', count: 2 }], pictures: [PIC] } })])
+        const [header, row] = csv.split('\n')
+        expect(header).toContain('"order"')
+        expect(row).toContain('"T1"')
+        expect(row).toContain('"toy: Fox, count: 2"')
+        expect(row).not.toContain('base64')
+    })
+
+    it('draws only inline raster pictures', () => {
+        expect(picturesOf([PIC, 'https://evil.example/x.png', 'data:image/svg+xml;base64,PHN2Zz4=', 'data:text/html;base64,PGI+'])).toEqual([PIC])
+        expect(readable('https://evil.example/x.png')).toBe('https://evil.example/x.png')
+    })
+
+    it('can be chosen, and shows its fields and its pictures', async () => {
+        listOpenCalls.mockResolvedValue([{ callId: 'small-shop', total: 1, fresh: 1, latestAt: 1 }])
+        listOpenCallApplications.mockImplementation(async (id) => id === 'small-shop'
+            ? [makeApp({ name: 'Buyer', payload: { order: 'T1', pictures: [PIC, PIC] } })]
+            : [])
+        render(<OpenCallSection />)
+        fireEvent.click(await screen.findByRole('button', { name: 'small-shop (1 new)' }))
+        fireEvent.click(await screen.findByRole('button', { name: /Buyer/ }))
+        expect(screen.getByText('T1')).toBeTruthy()
+        expect(screen.getAllByRole('img')).toHaveLength(2)
+    })
+
+    it('says so when the list of calls cannot be read', async () => {
+        listOpenCalls.mockRejectedValue(new Error('no list'))
+        listOpenCallApplications.mockResolvedValue([])
+        render(<OpenCallSection />)
+        await waitFor(() => expect(screen.getByText('no list')).toBeTruthy())
     })
 })
