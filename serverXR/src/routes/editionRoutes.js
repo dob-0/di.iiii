@@ -172,7 +172,11 @@ function registerEditionAdminRoutes(router, { service, requireAdminAlways, resol
       if (item.active) await service.checkPaylink(item)
       let fileSha256 = before?.fileSha256
       if (body.projectId !== undefined || body.assetId !== undefined) {
-        fileSha256 = await service.keepPrivateCopy(await assetFile(String(body.projectId || ''), String(body.assetId || '')))
+        const { projectId, assetId } = body
+        if (![projectId, assetId].every((id) => typeof id === 'string' && id)) {
+          throw httpError(400, 'projectId and assetId: give both, or neither to keep the file.', 'bad_item')
+        }
+        fileSha256 = await service.keepPrivateCopy(await assetFile(projectId, assetId))
       }
       if (!fileSha256) throw httpError(400, 'projectId and assetId: the GLB to sell, already uploaded to a project.', 'bad_item')
       const saved = store.saveItem({ ...item, fileSha256 })

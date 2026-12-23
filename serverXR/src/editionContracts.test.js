@@ -899,6 +899,15 @@ describe('who may call from where', () => {
         }
     })
 
+    it('half a file address is refused, and the edition keeps its file', async () => {
+        const item = await newItem()
+        for (const half of [{ projectId: project }, { assetId: asset }, { projectId: '', assetId: asset }, { projectId: project, assetId: 7 }]) {
+            const refused = await putItem(item, half)
+            expect([refused.status, refused.json.error], JSON.stringify(half)).toEqual([400, 'projectId and assetId: give both, or neither to keep the file.'])
+        }
+        expect((await putItem(item, { title: 'Same file' })).status).toBe(200)
+    })
+
     it('one address starts thirty orders in ten minutes, and another address still gets through', async () => {
         const item = await newItem()
         for (let i = 0; i < 30; i += 1) await buy(item)
