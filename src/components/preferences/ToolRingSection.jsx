@@ -51,7 +51,7 @@ const keep = (value) => { try { if (value) sessionStorage.setItem(KEPT, JSON.str
 const keptFor = (settings) => {
     try {
         const k = JSON.parse(sessionStorage.getItem(KEPT) || 'null')
-        return k && JSON.stringify(k.from) === JSON.stringify(settings) && Array.isArray(k.draft?.tools) ? k.draft : settings
+        return k && JSON.stringify(k.from) === JSON.stringify(settings) && k.draft?.open && Array.isArray(k.draft.tools) ? k.draft : settings
     } catch { return settings }
 }
 

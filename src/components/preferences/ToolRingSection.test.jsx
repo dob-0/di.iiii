@@ -145,6 +145,13 @@ describe('ToolRingSection', () => {
         expect(await screen.findByLabelText('Name of Lock')).toBeTruthy()
     })
 
+    it('a damaged leftover draft is not used', async () => {
+        const r = ring()
+        sessionStorage.setItem('di.toolRing.draft', JSON.stringify({ from: starting(), draft: { tools: [{}] } }))
+        render(<ToolRingSection load={r.load} />)
+        expect(await screen.findByLabelText('Name of Lock')).toBeTruthy()
+    })
+
     it('a refused settings file: the starting set on the page can be saved at once', async () => {
         const r = ring({ over: { problem: 'the settings file cannot be read' } })
         await open(r)
