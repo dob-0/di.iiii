@@ -27,7 +27,10 @@ import AgentsSection from './preferences/AgentsSection.jsx'
 import MonitorSection from './preferences/MonitorSection.jsx'
 import EstateSection from './preferences/EstateSection.jsx'
 import AppVisitorsSection from './preferences/AppVisitorsSection.jsx'
+import ToolRingSection, { callRing } from './preferences/ToolRingSection.jsx'
 import ConnectedMachines from './ConnectedMachines.jsx'
+
+const isLocalAddress = (host) => host === 'localhost' || host === '127.0.0.1' || host.endsWith('.localhost')
 
 // Two groups: "admin" is real access-control (who can see/publish what),
 // "diagnostics" is live operator/debug telemetry — same nav, visually
@@ -63,7 +66,9 @@ const SECTIONS = [
     { key: 'system', label: 'Log and settings', group: 'operate' },
     // The estate map only observes: the machines themselves, read from the
     // private atlas, admin-gated at the server (infrastructure topology).
-    { key: 'estate', label: 'Machines', group: 'operate' }
+    { key: 'estate', label: 'Machines', group: 'operate' },
+    // The tool ring at the pointer: which tools, the button. Listed only where one is installed and this browser may set it.
+    { key: 'ring', label: 'Tool ring', group: 'operate' }
 ].map((section) => ({ ...section, groupLabel: GROUP_LABELS[section.group] }))
 
 // Sections where the person is administering, not debugging the scene — the
@@ -145,6 +150,14 @@ export default function PreferencesPage({ onNavigateToEditor }) {
     useEffect(() => {
         let alive = true
         getMonitor().then(() => { if (alive) setMonitorAllowed(true) }).catch(() => { if (alive) setMonitorAllowed(false) })
+        return () => { alive = false }
+    }, [])
+    // The tool ring lives on the computer you sit at: asked only from a local address; its own link always opens it and says why not.
+    const [ringHere, setRingHere] = useState(false)
+    useEffect(() => {
+        if (!isLocalAddress(window.location.hostname)) return undefined
+        let alive = true
+        callRing().then((out) => { if (alive) setRingHere(out.ok) })
         return () => { alive = false }
     }, [])
     // #monitor / #monitor-full mount nothing of the Monitor (not even its header) until the server said 200:
@@ -242,7 +255,7 @@ export default function PreferencesPage({ onNavigateToEditor }) {
         )
     }
 
-    const sections = SECTIONS.filter((section) => section.key !== 'monitor' || monitorAllowed).map((section) => {
+    const sections = SECTIONS.filter((section) => (section.key !== 'monitor' || monitorAllowed) && (section.key !== 'ring' || ringHere || activeSection === 'ring')).map((section) => {
         // A badge that says 0 is noise: show it only when there is something to count.
         if (section.key === 'agents' || section.key === 'monitor') return { ...section, badge: agentStats?.live || undefined }
         if (section.key === 'inspect') return { ...section, badge: objects?.length || undefined }
@@ -252,7 +265,7 @@ export default function PreferencesPage({ onNavigateToEditor }) {
 
     const isAdminSection = ADMIN_SECTION_KEYS.has(activeSection)
     // Scene counters and the copy-snapshot / XR-debug buttons describe the open scene; the Machines page is not about it.
-    const isSceneSection = activeSection !== 'estate'
+    const isSceneSection = !['estate', 'ring'].includes(activeSection)
     // Pages that carry their own counts (or none) get no header cards. Agent sessions shows its counts here, in the one slim row
     // (owner 11-22, N6201: the header was big with almost no information).
     const hideHeaderCards = isAdminSection ? ['manage', 'opencall', 'visitors', 'monitor'].includes(activeSection) : !isSceneSection
@@ -575,6 +588,8 @@ export default function PreferencesPage({ onNavigateToEditor }) {
                     {activeSection === 'visitors' && <AppVisitorsSection />}
 
                     {activeSection === 'estate' && <EstateSection />}
+
+                    {activeSection === 'ring' && <ToolRingSection />}
 
                     {activeSection === 'system' && (
                         <ModuleSection
