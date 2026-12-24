@@ -6,7 +6,10 @@
 // - before a tab, a window or the app closes, every page is asked (hasUnsaved);
 // - a reload, back, a link or a new address that a page holds back
 //   (`will-prevent-unload`) becomes a question, and goes on after a yes
-//   (createLeaveAsk). The question never blocks the app: a show or a live desk
+//   (createLeaveAsk). Asked only after the person did something, once for each
+//   thing they did: a page's own script that keeps trying to leave just stays
+//   put, silently (review 2026-12-25: 13 questions in 4 s over a locked desk).
+//   The question never blocks the app: a show or a live desk
 //   in another window goes on (so no showMessageBoxSync here).
 
 // A page that gives no answer in this time (frozen, crashed) never holds a close.
@@ -49,25 +52,29 @@ const hasUnsaved = async (contents, ms = ASK_PAGE_MS) => {
     }
 }
 
-// One per tab. `ask()` resolves true for "leave". `held(event)` is the
-// will-prevent-unload listener; `doing(go)` notes what the window is doing, so
-// a yes does the same again; `linkUnder()` is the link the pointer is on, for a
-// leaving the page itself started.
+// One per tab. `ask(again)` resolves true for "leave"; `again` says that the app
+// cannot know where the page was going, so the person presses it once more.
+// `held(event)` is the will-prevent-unload listener; `doing(go)` notes what the
+// window is doing, so a yes does the same again; `acted(mouse)` notes a click or
+// Enter in the page; `linkUnder()` is the link the pointer is on, for a click.
 const createLeaveAsk = ({ ask, linkUnder = () => null, now = Date.now }) => {
     let intent = null
     let passUntil = -Infinity
     let asking = false
     return {
         doing: (go) => { intent = { go, at: now() }; go() },
-        // the page left: a yes is used up
+        acted: (mouse) => { intent = { mouse: Boolean(mouse), at: now() } },
+        // the page left (or moved inside itself): a yes is used up
         left: () => { passUntil = -Infinity; intent = null },
         held: (event) => {
             if (now() <= passUntil) { passUntil = -Infinity; event.preventDefault(); return null }
             if (asking) return null
-            const go = intent && now() - intent.at <= INTENT_MS ? intent.go : linkUnder()
+            const act = intent && now() - intent.at <= INTENT_MS ? intent : null
             intent = null
+            if (!act) return null
+            const go = act.go || (act.mouse ? linkUnder() : null)
             asking = true
-            return Promise.resolve().then(ask).then((yes) => {
+            return Promise.resolve().then(() => ask(!go)).then((yes) => {
                 asking = false
                 if (yes !== true) return false
                 // with nothing to do again (a page's own script left), the next try passes

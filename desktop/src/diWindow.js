@@ -366,21 +366,27 @@ const createDiWindow = ({
         const on = []
         const listen = (name, fn) => { contents.on(name, fn); on.push([name, fn]) }
         // A page that is not saved holds back a reload, a link, a new address:
-        // the person is asked, and a yes goes on (unsaved.js). Never on a show
-        // screen: there the page just stays, as before.
+        // the person is asked, and a yes goes on (unsaved.js). Only for the open
+        // tab, after a click or a key of theirs, and never on a show screen or the
+        // locked desk: there the page just stays, as before.
         let under = ''
         const leave = createLeaveAsk({
-            ask: () => askUnsaved(api, 1),
+            ask: (again) => askUnsaved(api, 1, again),
             linkUnder: () => {
                 const url = under
                 const ok = url && model.allows('navigate', id) && (isAllowedUrl(url, target.allowed) || isWebUrl(url))
-                return ok ? () => { if (!contents.isDestroyed()) contents.loadURL(url) } : null
+                // the page itself goes there, so the guards and cookies are those of a click on a link
+                const code = `location.assign(${JSON.stringify(url)})`
+                return ok ? () => { if (!contents.isDestroyed()) contents.executeJavaScriptInIsolatedWorld(READ_WORLD, [{ code }], true).catch(() => {}) } : null
             }
         })
         leaves.set(id, leave)
         listen('update-target-url', (event, url) => { under = String(url || '') })
-        listen('will-prevent-unload', (event) => { if (!show) leave.held(event) })
+        listen('input-event', (event, input) => { if (input.type === 'mouseUp' || input.type === 'mouseDown' || input.type === 'gestureTap') leave.acted(true) })
+        listen('before-input-event', (event, input) => { if (input.type === 'keyDown' && input.key === 'Enter') leave.acted(false) })
+        listen('will-prevent-unload', (event) => { if (!show && id === model.activeId() && !model.isLocked(id)) leave.held(event) })
         listen('did-navigate', () => { under = ''; leave.left() })
+        listen('did-navigate-in-page', (event, next, isMainFrame) => { if (isMainFrame) leave.left() })
         const update = (next) => {
             if (String(next).startsWith('di-offline:')) return
             model.navigated(id, next, historyOf(contents))
@@ -547,8 +553,8 @@ const createDiWindow = ({
         win.contentView.removeChildView(view)
         view.webContents.close()
         if (next === null) {
-            unsavedSettled = true
-            win.close()
+            // its page was asked about already, and nothing else is left in the window
+            closeForGood()
             return
         }
         loadPending(next)
@@ -584,7 +590,7 @@ const createDiWindow = ({
     // A locked live desk or a show screen keeps the window open against one
     // stray click (quitGuard.js). A window emptied by a move closes for good.
     let forGood = false
-    // the pages that are not saved were asked about, or a quit was settled in main.js
+    // a quit asked about every page already (main.js); a refused quit takes it back
     let unsavedSettled = false
     const closeForGood = () => { forGood = true; if (!win.isDestroyed()) win.close() }
     const locked = () => show || model.anyLocked()
@@ -606,14 +612,14 @@ const createDiWindow = ({
                 showTab(ids[0])
                 if (!await askUnsaved(api, ids.length)) return
             }
-            unsavedSettled = true
-            if (!win.isDestroyed()) win.close()
+            // the desk's own question was answered before this one
+            closeForGood()
         } finally {
             checking = false
         }
     }
     win.on('close', (event) => {
-        if (!forGood && !guard.mayClose(locked(), win, show ? 'show' : 'desk', closeForGood)) {
+        if (!forGood && !guard.mayClose(locked(), win, show ? 'show' : 'desk', closeAfterCheck)) {
             event.preventDefault()
             return
         }
@@ -709,6 +715,7 @@ const createDiWindow = ({
         resend: send,
         closeForGood,
         unsavedTabs,
+        contentsOf: (id) => (views.has(id) ? views.get(id).webContents : null),
         showTab,
         // main.js asked about every window's pages before a quit (or the quit was refused)
         settleUnsaved: (value) => { unsavedSettled = Boolean(value) },

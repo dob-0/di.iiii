@@ -6,4 +6,6 @@ Changed (desktop/ only): `policy.js` (`screen-wake-lock` for di and the web, `wi
 
 Trap: Electron drops a navigation started right after `will-prevent-unload` (1 ms later: dropped); it is started again 100 ms later.
 
-Validation: `npm run test:unit`; `test/gaps-smoke.check.js` (new) with web, resize and modes smoke on a hidden X screen; `smoke.check.js` in CI.
+Fresh review (Opus) found 8 cases, each seen in the real app and fixed: a background page's own reload loop asked 13 times over the locked desk; closing a window with a locked desk lost the text of its other tab; a window gone under its question stopped every later Ctrl+Q; a refused quit kept the old yes; a small window's text was not asked about at Ctrl+Q; Leave after an in-page Back repeated the Back; a button that navigates needs a second press (the question says so now); text typed in another window while the question was open.
+
+Validation: `test/unsaved-smoke.check.js` (new, the review's cases and a show window's screen); `npm run test:unit`; `test/gaps-smoke.check.js` (new) with web, resize and modes smoke on a hidden X screen; `smoke.check.js` in CI.

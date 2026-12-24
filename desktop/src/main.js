@@ -15,6 +15,7 @@ const { SCHEME: APP_SCHEME, TOOLBAR_URL, serveApp } = require('./appProtocol')
 const { createDiWindow } = require('./diWindow')
 const { crashDelaysFrom } = require('./crashRetry')
 const { createQuitGuard } = require('./quitGuard')
+const { hasUnsaved } = require('./unsaved')
 const { createZoomStore } = require('./zoom')
 const { readSession, createSessionKeeper } = require('./session')
 const { describeScreens, findScreen, placeWindow, centreOn } = require('./screens')
@@ -259,23 +260,51 @@ if (cdpRefusal) {
             })
             return response === 1
         }
-        const guard = createQuitGuard({ app, confirmQuit })
+        // While a quit waits for the desk's question: the pages it asked about.
+        let quitAsked = null
+        const guard = createQuitGuard({
+            app,
+            confirmQuit: async (win, reason) => {
+                const quitting = quitAsked
+                if (!await confirmQuit(win, reason)) return false
+                // something may have been typed in another window since
+                return quitting ? askEveryPage(quitting) : true
+            }
+        })
         // Pages that are not saved (unsaved.js): one question, in the window
         // that holds them, never on a show screen. Answered in tests like the
-        // question above. Resolves true for "leave".
-        const askUnsaved = async (w, count) => {
-            noteQuestion(`unsaved from=${tag(w)} on=${tag(w)}`)
-            const canned = process.env.DI_DESKTOP_CONFIRM_ANSWER
-            if (canned === 'keep' || canned === 'quit') {
-                if (process.env.DI_DESKTOP_CONFIRM_LOG) fs.appendFileSync(process.env.DI_DESKTOP_CONFIRM_LOG, `unsaved ${count} ${canned}\n`)
-                return canned === 'quit'
+        // question above; DI_DESKTOP_UNSAVED_ANSWER (keep, quit, or open = not
+        // answered until it changes) is for this question only. Resolves true for "leave".
+        // One at a time for each window: another try while it is open changes
+        // nothing. A window that closes under its question answers "stay".
+        const unsavedOpen = new Set()
+        const askUnsaved = async (w, count, again = false, popup = '') => {
+            if (!live(w) || w.isShow() || unsavedOpen.has(w)) return false
+            unsavedOpen.add(w)
+            let gone = null
+            const closed = new Promise((resolve) => { gone = () => resolve(false) })
+            w.win.once('closed', gone)
+            try {
+                return await Promise.race([closed, unsavedQuestion(w, count, again, popup)])
+            } finally {
+                unsavedOpen.delete(w)
+                if (!w.win.isDestroyed()) w.win.removeListener('closed', gone)
             }
-            if (!live(w) || w.isShow()) return false
+        }
+        const unsavedQuestion = async (w, count, again, popup) => {
+            noteQuestion(`unsaved from=${tag(w)} on=${tag(w)}`)
+            const canned = process.env.DI_DESKTOP_UNSAVED_ANSWER || process.env.DI_DESKTOP_CONFIRM_ANSWER
+            if (canned === 'keep' || canned === 'quit' || canned === 'open') {
+                if (process.env.DI_DESKTOP_CONFIRM_LOG) fs.appendFileSync(process.env.DI_DESKTOP_CONFIRM_LOG, `unsaved ${count} ${canned}\n`)
+                while (process.env.DI_DESKTOP_UNSAVED_ANSWER === 'open') await new Promise((resolve) => setTimeout(resolve, 50))
+                return (process.env.DI_DESKTOP_UNSAVED_ANSWER || canned) === 'quit'
+            }
             const { response } = await dialog.showMessageBox(w.win, {
                 type: 'question',
                 title: 'di.iiii',
-                message: count > 1 ? `${count} pages have changes that are not saved.` : 'This page has changes that are not saved.',
-                detail: 'If you leave now, those changes are lost.',
+                message: popup ? `The small window "${popup.slice(0, 60)}" has changes that are not saved.`
+                    : count > 1 ? `${count} pages have changes that are not saved.` : 'This page has changes that are not saved.',
+                detail: again ? 'If you leave now, those changes are lost. After "Leave without saving", press the same thing once more.' : 'If you leave now, those changes are lost.',
                 buttons: ['Stay', 'Leave without saving'],
                 cancelId: 0,
                 defaultId: 0
@@ -286,23 +315,50 @@ if (cdpRefusal) {
         // desk or show screen (the guard). A quit from outside never comes here.
         let quitRefused = false
         let quitAsking = false
+        let quitSettled = false
+        // Every page that is not saved, in every window, asked about once
+        // (`asked`: page -> true). Looked at again after each yes: a page in
+        // another window can be typed in while a question is open.
+        const popupsLetGo = new WeakSet()
+        const askEveryPage = async (asked) => {
+            for (;;) {
+                const windows = diWindows.filter(live)
+                const held = await Promise.all(windows.map(async (w) => (await w.unsavedTabs()).map((id) => ({ id, contents: w.contentsOf(id) })).filter((p) => p.contents && !asked.has(p.contents))))
+                const at = held.findIndex((pages) => pages.length)
+                if (at !== -1) {
+                    const w = windows[at]
+                    if (live(w)) { w.focus(); w.showTab(held[at][0].id) }
+                    if (!await askUnsaved(w, held[at].length)) return false
+                    for (const { contents } of held[at]) asked.add(contents)
+                    continue
+                }
+                // the windows a page opened (a sign-in, an output): asked in a di window, never on their own screen
+                const popups = electron.BrowserWindow.getAllWindows().map((b) => b.webContents).filter((c) => !asked.has(c))
+                const unsaved = await Promise.all(popups.map((c) => hasUnsaved(c)))
+                const popup = popups[unsaved.indexOf(true)]
+                if (!popup || popup.isDestroyed()) return true
+                const host = questionWindow()
+                if (!host) return true
+                host.focus()
+                if (!await askUnsaved(host, 1, false, popup.getTitle() || popup.getURL())) return false
+                asked.add(popup)
+                if (!popup.isDestroyed() && !popupsLetGo.has(popup)) {
+                    popupsLetGo.add(popup)
+                    popup.on('will-prevent-unload', (event) => { if (quitSettled || guard.isLeaving()) event.preventDefault() })
+                }
+            }
+        }
         const quitByPerson = async () => {
             if (quitAsking) return
             quitAsking = true
             try {
-                const windows = diWindows.filter(live)
-                const held = await Promise.all(windows.map((w) => w.unsavedTabs()))
-                const count = held.reduce((sum, ids) => sum + ids.length, 0)
-                if (count) {
-                    const at = held.findIndex((ids) => ids.length)
-                    const w = windows[at]
-                    if (live(w)) { w.focus(); w.showTab(held[at][0]) }
-                    if (!await askUnsaved(w, count)) return
-                }
-                const settle = (value) => { for (const w of diWindows.filter(live)) w.settleUnsaved(value) }
+                const asked = new Set()
+                if (!await askEveryPage(asked)) return
+                const settle = (value) => { quitSettled = value; for (const w of diWindows.filter(live)) w.settleUnsaved(value) }
                 settle(true)
                 quitRefused = false
-                guard.quitByPerson()
+                quitAsked = asked
+                try { guard.quitByPerson() } finally { quitAsked = null }
                 // the desk is locked: the app stays, so the next close asks again
                 if (quitRefused) settle(false)
             } finally {

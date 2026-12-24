@@ -48,17 +48,21 @@ test('createLeaveAsk: a link the page followed goes on after Leave; one question
     let asks = 0
     let went = 0
     const leave = createLeaveAsk({ ask: async () => { asks += 1; return true }, linkUnder: () => () => { went += 1 }, now: () => t })
+    leave.acted(true)
     const one = leave.held(event())
+    leave.acted(true)
     assert.equal(leave.held(event()), null, 'a second try while asking opens no second question')
     await one
     await new Promise((resolve) => setTimeout(resolve, AGAIN_MS + 20))
     assert.deepEqual([asks, went], [1, 1])
-    t += 6000
+    t += 9000
+    leave.acted(true)
     const late = event()
     await leave.held(late)
     assert.equal(late.prevented, false)
     assert.equal(asks, 2)
     leave.left()
+    leave.acted(true)
     const after = event()
     await leave.held(after)
     assert.equal(after.prevented, false, 'the page left: the yes is used up')
@@ -70,4 +74,27 @@ test('createLeaveAsk: a question that fails is a Stay', async () => {
     leave.doing(() => { done += 1 })
     assert.equal(await leave.held(event()), false)
     assert.equal(done, 1)
+})
+
+test('createLeaveAsk: a page that leaves by itself is never asked about; one question for each thing the person did', async () => {
+    let asks = 0
+    let t = 0
+    const again = []
+    const leave = createLeaveAsk({ ask: async (more) => { asks += 1; again.push(more); return false }, linkUnder: () => () => {}, now: () => t })
+    for (let i = 0; i < 5; i += 1) await leave.held(event())
+    assert.equal(asks, 0, 'nobody did anything')
+    leave.acted(true)
+    for (let i = 0; i < 5; i += 1) await leave.held(event())
+    assert.equal(asks, 1)
+    leave.acted(false)
+    await leave.held(event())
+    assert.deepEqual(again, [false, true], 'Enter: the link under the pointer is not what was meant')
+    leave.acted(true)
+    t += 6000
+    await leave.held(event())
+    assert.equal(asks, 2, 'an old click is no reason')
+    leave.doing(() => {})
+    leave.left()
+    await leave.held(event())
+    assert.equal(asks, 2, 'a Back inside the page is done: it is not repeated')
 })
