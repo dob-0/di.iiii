@@ -42,6 +42,6 @@ Studio (six panels + phone), Raw, WCC, viewer; auth (session-cookie, roles, OAut
 ## Deploy & validation — [docs/ai/known-fixes.md](docs/ai/known-fixes.md), check before any bug hunt
 
 ```bash
-git push origin dev        # → dev tier ·   git push origin main  # → prod
+gh pr create --base dev    # → dev tier once merged · prod: a release, only by the owner's word (docs/ai/deploy.md)
 npm run lint && npm run build && npm run test -- --run && npm run test:server-contracts
 ```

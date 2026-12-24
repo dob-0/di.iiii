@@ -2540,6 +2540,13 @@ describe('open-call application contracts', () => {
         expect(listed.applications[0].status).toBe('new')
         expect(listed.applications[0].payload.why).toBe('City and Time')
 
+        expect([401, 403]).toContain((await fetch(`${server.baseUrl}/api/open-calls`)).status)
+        const callsRes = await fetch(`${server.baseUrl}/api/open-calls`, { headers: withAuth(server.apiToken) })
+        expect(callsRes.status).toBe(200)
+        expect((await callsRes.json()).calls).toEqual([
+            { callId: 'beyond_form', total: 1, fresh: 1, latestAt: listed.applications[0].createdAt }
+        ])
+
         const patchRes = await fetch(`${server.baseUrl}/api/open-calls/beyond_form/applications/${submitted.id}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json', ...withAuth(server.apiToken) },
