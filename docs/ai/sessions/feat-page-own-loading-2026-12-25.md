@@ -8,3 +8,6 @@
 - nginx's page route passes no query, so on the hosted tiers a preview card gets the picture for a moment, until the viewer drops it.
 - Checked in headless Chrome, 390 and 1280 wide, at 10 Mbit/s, with the real shop: no black frame. A hostile loading.html (script, form, link, refresh) did nothing.
 - Not checked: Safari, Firefox, a real phone.
+- Review of 20d8dc64e found a pattern in `groundOf` that took cubic time on unclosed `<meta` tags (77 s at 64 KB, the whole server waiting). Now: tags of a bounded length first, then one look inside each; a test holds it under 250 ms.
+- "Is this a code page" is the viewer's own rule on the server too (`shared/openingView.cjs`, held equal to `src/shared/openingView.js` by a test), so a page made in the Files window gets its picture.
+- The answer is remembered per project until its document file changes, so a large scene is not read again on every opening.

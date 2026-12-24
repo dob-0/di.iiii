@@ -72,7 +72,7 @@ const { registerEditionAdminRoutes, registerEditionRoutes } = require('./routes/
 const { createEditionService } = require('./editions/editionService')
 const { DEFAULT_BASE_URL: MOONPAY_API_URL, createMoonpayClient, loadMoonpayKeys } = require('./editions/moonpayClient')
 const { registerOgRoutes, createShellSource } = require('./routes/ogRoutes')
-const { ownLoadingHtml } = require('./pageLoading')
+const { createLoadingReader } = require('./pageLoading')
 const { registerSitemapRoutes, createBuiltSitemapSource } = require('./routes/sitemapRoutes')
 const { loadWikiArticles } = require('./wikiIndex')
 const { registerStatusRoutes } = require('./routes/statusRoutes')
@@ -2439,6 +2439,10 @@ const resolvePublicProject = async (spaceId, projectSegment) => {
   if (project.visibility === 'private') return null
   return project
 }
+const readOwnLoading = createLoadingReader({
+  stat: (spaceId, projectId) => fs.promises.stat(getProjectPaths(SPACES_DIR, spaceId, projectId).documentPath),
+  read: (spaceId, projectId) => readProjectDocument(SPACES_DIR, spaceId, projectId),
+})
 const { renderPage } = registerOgRoutes(router, {
   loadWikiArticles,
   loadSpaceMeta: async (segment) =>
@@ -2447,7 +2451,7 @@ const { renderPage } = registerOgRoutes(router, {
   // A code page's own loading picture (pageLoading.js), for the same visitor.
   loadLoading: async (spaceId, projectSegment) => {
     const project = await resolvePublicProject(spaceId, projectSegment)
-    return project ? ownLoadingHtml(await readProjectDocument(SPACES_DIR, spaceId, project.projectId || project.id)) : ''
+    return project ? readOwnLoading(spaceId, project.projectId || project.id) : ''
   },
   siteOrigin: process.env.SITE_ORIGIN || '',
   // A space on its own domain: the crawler card for yokozo.xyz/ is the card of

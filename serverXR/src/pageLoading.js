@@ -13,6 +13,8 @@
 // does so by itself after 8 s, so a script that failed cannot leave a visitor
 // behind a picture (the ring and its "still waiting" line are underneath).
 
+const { resolveOpeningView } = require('../../shared/openingView.cjs')
+
 const LOADING_FILE = 'loading.html'
 const LOADING_ID = 'di-own-loading'
 // The picture rides on every view of the page, before anything else: keep it small.
@@ -23,7 +25,9 @@ const escAttr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').
 // The page's loading picture, or '' when it has none (or is not a code page).
 function ownLoadingHtml(document) {
   const presentation = document?.presentationState
-  if (!presentation || presentation.entryView !== 'code' || presentation.codeSourceType === 'url') return ''
+  // The viewer's own rule: files and no scene open as a code page, stored choice or not.
+  if (!presentation || resolveOpeningView(document) !== 'code') return ''
+  if (presentation.codeSourceType === 'url' && String(presentation.codeUrl || '').trim()) return ''
   const files = Array.isArray(presentation.codeFiles) ? presentation.codeFiles : []
   // Alone it is the page itself, not a picture in front of one.
   if (!files.some((f) => f?.name !== LOADING_FILE && /\.html$/.test(f?.name || ''))) return ''
@@ -33,9 +37,11 @@ function ownLoadingHtml(document) {
 }
 
 // The colour the frame has before its first paint: the picture's own
-// theme-color, a plain hex value and nothing else.
+// theme-color, a plain hex value and nothing else. The tags first, each of a
+// bounded length, then one look inside each: a single pattern over the whole
+// file took minutes on 64 KB of unclosed tags, with the server standing still.
 function groundOf(html) {
-  const tag = html.match(/<meta\b[^>]*\bname=["']theme-color["'][^>]*>/i)?.[0] || ''
+  const tag = (html.match(/<meta\b[^<>]{0,300}>/gi) || []).find((t) => /\bname=["']theme-color["']/i.test(t)) || ''
   return tag.match(/\bcontent=["'](#(?:[0-9a-f]{3}|[0-9a-f]{6}))["']/i)?.[1] || '#000'
 }
 
@@ -52,4 +58,23 @@ function injectLoading(shell, html) {
   return String(shell).replace(/<body[^>]*>/i, (tag) => `${tag}\n${loadingFrame(html)}`)
 }
 
-module.exports = { LOADING_FILE, LOADING_ID, MAX_LOADING_BYTES, ownLoadingHtml, injectLoading }
+// Every opening of a public page asks for its picture, and most have none:
+// remember the answer for as long as the document's file is the same one, so a
+// large scene is not read again for nothing. `stat` and `read` are per project.
+function createLoadingReader({ stat, read, max = 500 }) {
+  const known = new Map()
+  return async (spaceId, projectId) => {
+    const key = `${spaceId}/${projectId}`
+    const file = await stat(spaceId, projectId).catch(() => null)
+    if (!file) return ''
+    const tag = [file.ino, file.size, file.mtimeMs, file.ctimeMs].join(':')
+    if (known.get(key)?.tag === tag) return known.get(key).html
+    const html = ownLoadingHtml(await read(spaceId, projectId))
+    known.delete(key)
+    known.set(key, { tag, html })
+    if (known.size > max) known.delete(known.keys().next().value)
+    return html
+  }
+}
+
+module.exports = { createLoadingReader, LOADING_FILE, LOADING_ID, MAX_LOADING_BYTES, ownLoadingHtml, injectLoading }
