@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render } from '@testing-library/react'
 import RawGraphSurface from '../RawGraphSurface.jsx'
-import { createEdge, createNode, NODE_TYPES } from '../../../project/nodeRegistry.js'
+import { createEdge, createNode, getNodeInputs, NODE_TYPES } from '../../../project/nodeRegistry.js'
 import { TOP_TYPE_IDS } from '../../../project/tops/topOperators.js'
 import { isPictureType } from '../../../project/tops/vjDeck.js'
 import {
@@ -26,7 +26,7 @@ const makeNode = (typeId, overrides = {}) => ({
 // A picture card (an operator, or a VJ deck showing its master) carries its picture.
 const legacyHeight = (node) => {
     const type = NODE_TYPES[node.typeId]
-    const rows = Math.max(type.inputs.length, type.outputs.length, 1)
+    const rows = Math.max(getNodeInputs(node).length, type.outputs.length, 1)
     return HEADER_HEIGHT + rows * PORT_ROW_HEIGHT + (isPictureType(node.typeId) ? TOP_PICTURE_HEIGHT + 4 : 0) + 8
 }
 
@@ -34,6 +34,10 @@ describe('which cards carry a preview', () => {
     it('is exactly the visible-making types — review this list when it changes', () => {
         const previewed = Object.keys(NODE_TYPES).filter(hasCardPreview).sort()
         expect(previewed).toEqual([
+            // the light chain, DMX and MIDI paint their own live faces (liveFaceTypes.js)
+            'device.dmx.universe.in', 'device.dmx.universe.out', 'device.midi.control', 'device.midi.in',
+            'dmx.channels', 'dmx.fixture', 'dmx.merge',
+            'light.colour', 'light.look', 'light.mix', 'light.move', 'light.patch', 'light.strobe', 'light.view',
             'geom.circle', 'geom.cone', 'geom.constructor', 'geom.cube', 'geom.cylinder',
             'geom.array', 'geom.geo', 'geom.line', 'geom.plane', 'geom.sphere', 'geom.torus',
             'geom.transform', 'light.apc40', 'light.cues', 'light.decode', 'light.desk', 'light.lamp', 'light.point',

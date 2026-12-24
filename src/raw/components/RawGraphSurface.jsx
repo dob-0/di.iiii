@@ -21,11 +21,19 @@ import {
     cardPortRows,
     cardSizeOf,
     cardWidth,
+    getCardBox,
     hasCardPicture,
     summaryPreviewLayout
 } from '../utils/cardGeometry.js'
 import { isPictureType, pictureIdOf } from '../../project/tops/vjDeck.js'
 import TopThumbnail from './TopThumbnail.jsx'
+import CardPort, { WireValue } from './CardPort.jsx'
+import { wireLanding, wireUnder } from '../utils/wireOps.js'
+import { isNodeText } from '../utils/nodeClipboard.js'
+import { createNodeGraphContext, evaluateNodeInput, evaluateNodeOutput } from '../../project/graph/nodeGraphRuntime.js'
+import LightFace from '../../project/nodes/light.engine/LightFace.jsx'
+import MidiFace from '../../project/nodes/device.midi/MidiFace.jsx'
+import { LIVE_FACE_TYPES, MIDI_FACE_TYPES } from '../../project/nodes/liveFaceTypes.js'
 import CardPreview from './cardPreview/CardPreview.jsx'
 import { deskOnAirLine, isOnAirCard, onAirLookIdOf } from './cardPreview/onAirMark.js'
 import { useLightDeskOverview } from '../../project/nodes/light.mirror/lightMirrorStore.js'
@@ -38,7 +46,8 @@ import ContextMenu from './ContextMenu.jsx'
 import { useLongPress } from '../utils/useLongPress.js'
 import { openingView } from '../utils/openingView.js'
 import {
-    arePortsCompatible,
+    canBypass,
+    canWire,
     getNodeCardLines,
     getCardMainField,
     getNodeCardSummary,
@@ -275,6 +284,8 @@ const buildWirePath = (from, to) => {
 
 const EMPTY_PREVIEW_EDGES = []
 const EMPTY_PREVIEW_NODES = []
+const LiveFace = (props) => (MIDI_FACE_TYPES.has(props.node.typeId) ? <MidiFace {...props} /> : <LightFace {...props} />)
+
 export default function RawGraphSurface({
     // Zen: the zoom controls stop being resident. They are NOT removed — on a
     // touch screen there is no wheel, so they are the only way to zoom, and the
@@ -378,6 +389,19 @@ export default function RawGraphSurface({
     // Optional, like every other handler here: Studio wraps this read-only and
     // passes none, so no menu is offered there at all.
     onPromotePort = null,
+    // Hand work, all optional (Studio's read-only wrapper passes none): readPort(node, port, dir) says what is
+    // on a joint now; onSetPort(id, port, value) changes it on the card; a wire dropped on empty canvas opens
+    // the list of nodes that fit it; a card dropped on a wire goes into it; several cards at once.
+    readPort = null,
+    onSetPort = null,
+    onWireToEmpty = null,
+    onInsertNode = null,
+    onMoveNodes = null,
+    onDeleteNodes = null,
+    onCopyNodes = null,
+    onPasteNodes = null,
+    onDuplicateNodes = null,
+    onBypassNodes = null,
     // Builds a worked example on a blank canvas. Optional: Studio wraps this
     // read-only and offers nothing.
     onMakeScene = null,
@@ -467,6 +491,13 @@ export default function RawGraphSurface({
     // nodes with this one position laid over the top.
     const [dragPos, setDragPos] = useState(null)
     const dragPosRef = useRef(null)
+    // MANY AT ONCE: the picked cards of this window. One card is the project's own selection; two or more live here.
+    const [picked, setPicked] = useState(() => new Set())
+    const groupDragRef = useRef(null)
+    const groupMovedRef = useRef(false)
+    const [box, setBox] = useState(null)
+    // The wires as drawn, for the drop of a card on one.
+    const wiresRef = useRef([])
     // A card being resized: its size NOW, local until release, exactly like a
     // held card's position — one `updateNode` on release.
     const [resizing, setResizing] = useState(null)
@@ -537,6 +568,8 @@ export default function RawGraphSurface({
         if (!dragPos && !resizePos) return nodesProp
         return nodesProp.map((node) => {
             if (dragPos && node.id === dragPos.id) return { ...node, graphX: dragPos.x, graphY: dragPos.y }
+            const mate = dragPos?.mates?.get(node.id)
+            if (mate) return { ...node, graphX: dragPos.x + mate.dx, graphY: dragPos.y + mate.dy }
             if (resizePos && node.id === resizePos.id) return { ...node, values: { ...node.values, cardSize: { w: resizePos.w, h: resizePos.h } } }
             return node
         })
@@ -550,10 +583,10 @@ export default function RawGraphSurface({
     const frozenCardsRef = useRef(null)
     if (!draggingNodeId) frozenCardsRef.current = null
     const frozenCardOr = (node, build) => {
-        if (!draggingNodeId || node.id === draggingNodeId) return build()
+        if (!draggingNodeId || node.id === draggingNodeId || dragPos?.mates?.has(node.id)) return build()
         let frozen = frozenCardsRef.current
-        if (!frozen || frozen.sig !== selectedNodeId || frozen.tier !== tier) {
-            frozen = { sig: selectedNodeId, tier, map: new Map() }
+        if (!frozen || frozen.sig !== selectedNodeId || frozen.picked !== picked || frozen.tier !== tier) {
+            frozen = { sig: selectedNodeId, picked, tier, map: new Map() }
             frozenCardsRef.current = frozen
         }
         const hit = frozen.map.get(node.id)
@@ -564,6 +597,16 @@ export default function RawGraphSurface({
     }
     // The document's own nodes: what a drag starts from and what its effect
     // follows, so a held card moving does not restart the effect every frame.
+    // What a joint carries now. The editor hands its own reader (same clock as the picture); without one the
+    // graph is read here.
+    const readRef = useRef(null)
+    const ownContext = useMemo(() => (readPort ? null : createNodeGraphContext({ nodes: portScopeNodes || nodesProp, edges: portScopeEdges || edges }, { liveOutputs })), [readPort, portScopeNodes, nodesProp, portScopeEdges, edges, liveOutputs])
+    readRef.current = readPort || ((node, port, dir) => {
+        const now = ownContext.nodesById.get(node.id) || node
+        return dir === 'in' ? evaluateNodeInput(now, port.id, ownContext) : evaluateNodeOutput(now, port.id, ownContext)
+    })
+    const readJoint = useMemo(() => (node, port, dir) => readRef.current(node, port, dir), [])
+    const wiredInputs = useMemo(() => new Set((portScopeEdges || edges).map((edge) => `${edge.toNodeId}:${edge.toPort}`)), [portScopeEdges, edges])
     const nodePropById = useMemo(() => new Map(nodesProp.map((node) => [node.id, node])), [nodesProp])
 
     const [draggingBrickId, setDraggingBrickId] = useState(null)
@@ -1226,9 +1269,10 @@ export default function RawGraphSurface({
     }, [])
 
     useEffect(() => {
-        if (!armedWire && (!selectedNodeId || !onDeleteNode)) return undefined
+        if (!armedWire && !picked.size && (!selectedNodeId || !onDeleteNode)) return undefined
         const handler = (event) => {
             if (event.key === 'Escape' && armedWire && !event.defaultPrevented) { event.preventDefault(); setArmedWire(null); return }
+            if (event.key === 'Escape' && picked.size && !event.defaultPrevented && !isTypingTarget(event.target)) { event.preventDefault(); setPicked(new Set()); return }
             if (event.key !== 'Delete' && event.key !== 'Backspace') return
             const target = event.target
             const tag = target?.tagName?.toLowerCase?.()
@@ -1237,6 +1281,12 @@ export default function RawGraphSurface({
             if (armedWire) {
                 onDeleteEdge?.(armedWire.id)
                 setArmedWire(null)
+                return
+            }
+            const many = [...picked].filter((id) => nodeById.has(id))
+            if (many.length > 1 && onDeleteNodes) {
+                event.preventDefault()
+                requestDelete({ id: many.join(' '), name: `${many.length} nodes` }, () => { onDeleteNodes(many); setPicked(new Set()) })
                 return
             }
             // Only nodes rendered on THIS surface. Selection survives entering
@@ -1255,7 +1305,7 @@ export default function RawGraphSurface({
         // editor's Escape ladder, which then sees it handled.
         window.addEventListener('keydown', handler, true)
         return () => window.removeEventListener('keydown', handler, true)
-    }, [selectedNodeId, onDeleteNode, nodeById, requestDelete, armedWire, onDeleteEdge])
+    }, [selectedNodeId, onDeleteNode, onDeleteNodes, picked, nodeById, requestDelete, armedWire, onDeleteEdge])
 
     // The output port nearest a screen point, within the grab radius. Distance
     // is in SCREEN pixels so the tolerance is a fingertip at every zoom.
@@ -1294,9 +1344,32 @@ export default function RawGraphSurface({
             fromNodeId: node.id,
             fromPort: port.id,
             fromPortType: port.type,
+            startX: event.clientX,
+            startY: event.clientY,
             cursorX: point.x,
             cursorY: point.y
         }
+        pendingWireRef.current = wire
+        setPendingWire(wire)
+    }
+
+    // A press on an input: with a wire in it, the wire's end comes off and follows the pointer (drop it on another
+    // joint, or on empty canvas to take it off); with none, a new wire is pulled backwards, towards an output.
+    const handleInputPointerDown = (event, node, port) => {
+        if (event.button !== 0 || !onCreateEdge) return
+        const edge = [...edges].reverse().find((e) => e.toNodeId === node.id && e.toPort === port.id)
+        const from = edge && nodeById.get(edge.fromNodeId)
+        if (edge && !from) return
+        event.stopPropagation()
+        event.preventDefault()
+        if (event.pointerType !== 'mouse') {
+            try { event.currentTarget.releasePointerCapture(event.pointerId) } catch { /* not captured */ }
+        }
+        const point = clientPointToGraphPoint(event.clientX, event.clientY)
+        const start = { cursorX: point.x, cursorY: point.y, startX: event.clientX, startY: event.clientY }
+        const wire = edge
+            ? { ...start, fromNodeId: edge.fromNodeId, fromPort: edge.fromPort, fromPortType: getNodeOutputs(from, portScopeNodes).find((p) => p.id === edge.fromPort)?.type || 'any', moving: edge.id }
+            : { ...start, back: true, fromNodeId: node.id, toPort: port.id, toPortType: port.type }
         pendingWireRef.current = wire
         setPendingWire(wire)
     }
@@ -1315,16 +1388,20 @@ export default function RawGraphSurface({
         let bestDistance = radius
         for (const node of nodes) {
             if (node.id === wire.fromNodeId) continue
-            for (const port of getNodeInputs(node, portScopeNodes)) {
-                if (!arePortsCompatible(wire.fromPortType, port.type)) continue
-                const center = inputPortCenter(node, port.id, portScopeNodes)
+            for (const port of wire.back ? getNodeOutputs(node, portScopeNodes) : getNodeInputs(node, portScopeNodes)) {
+                if (wire.back ? !canWire(port.type, wire.toPortType) : !canWire(wire.fromPortType, port.type)) continue
+                const center = wire.back ? outputPortCenter(node, port.id, portScopeNodes) : inputPortCenter(node, port.id, portScopeNodes)
                 const distance = Math.hypot(center.x - point.x, center.y - point.y)
                 if (distance > bestDistance) continue
                 bestDistance = distance
                 best = { toNodeId: node.id, toPort: port.id }
             }
         }
-        return best
+        if (best || wire.back) return best
+        // Let go on the card itself: the joint it fits best.
+        const under = nodes.filter((n) => n.id !== wire.fromNodeId && point.x >= n.graphX && point.x <= n.graphX + cardWidth(n) && point.y >= n.graphY && point.y <= n.graphY + cardHeight(n, portScopeNodes)).at(-1)
+        const port = under && !wire.moving && wireLanding(under, wire.fromPortType)
+        return port ? { toNodeId: under.id, toPort: port.id } : null
     }
 
     // A transient, positioned one-liner for a wire that died on release —
@@ -1345,10 +1422,18 @@ export default function RawGraphSurface({
             }
             if (near) break
         }
-        const fromType = getPortType(wire.fromPortType)
-        const text = near
+        // Let go on empty canvas: the list of nodes this wire fits.
+        const inside = containerRef.current?.getBoundingClientRect?.()
+        const travelled = Math.hypot(clientX - (wire.startX ?? clientX), clientY - (wire.startY ?? clientY)) > 12
+        const onCard = nodes.some((n) => point.x >= n.graphX && point.x <= n.graphX + cardWidth(n) && point.y >= n.graphY && point.y <= n.graphY + cardHeight(n, portScopeNodes))
+        if (!wire.moving && !near && !onCard && travelled && onWireToEmpty && inside && clientX >= inside.left && clientX <= inside.right && clientY >= inside.top && clientY <= inside.bottom) {
+            onWireToEmpty({ clientX, clientY, graphX: point.x, graphY: point.y, wire })
+            return
+        }
+        const fromType = getPortType(wire.back ? wire.toPortType : wire.fromPortType)
+        const text = near && !wire.back
             ? `${fromType.label} can’t feed ${near.port.label} (${getPortType(near.port.type).label})`
-            : 'Wire dropped — release it on a lit port'
+            : wire.moving ? 'The wire stays: that card has no joint for it' : 'Wire dropped — release it on a lit port'
         setWireNotice({ x: clientX, y: clientY, text })
         clearTimeout(wireNoticeTimer.current)
         wireNoticeTimer.current = setTimeout(() => setWireNotice(null), 2600)
@@ -1423,12 +1508,45 @@ export default function RawGraphSurface({
         return !target?.closest?.('.raw-graph-node-card')
     }
 
+    // Shift-drag on empty canvas: every card the box touches is picked.
+    const startBox = (event) => {
+        const from = { x: event.clientX, y: event.clientY }
+        const rect = containerRef.current.getBoundingClientRect()
+        const at = (e) => ({ x: Math.min(from.x, e.clientX) - rect.left, y: Math.min(from.y, e.clientY) - rect.top, w: Math.abs(e.clientX - from.x), h: Math.abs(e.clientY - from.y) })
+        const move = (e) => setBox(at(e))
+        const end = (e) => {
+            window.removeEventListener('pointermove', move)
+            window.removeEventListener('pointerup', end)
+            window.removeEventListener('pointercancel', end)
+            setBox(null)
+            if (e.type === 'pointercancel') return
+            const a = clientPointToGraphPoint(Math.min(from.x, e.clientX), Math.min(from.y, e.clientY))
+            const b = clientPointToGraphPoint(Math.max(from.x, e.clientX), Math.max(from.y, e.clientY))
+            pickMany(nodes.filter((n) => n.graphX < b.x && n.graphX + cardWidth(n) > a.x && n.graphY < b.y && n.graphY + cardHeight(n, portScopeNodes) > a.y).map((n) => n.id))
+        }
+        window.addEventListener('pointermove', move)
+        window.addEventListener('pointerup', end)
+        window.addEventListener('pointercancel', end)
+    }
+    const pickMany = (ids) => {
+        setPicked(new Set(ids.length > 1 ? ids : []))
+        if (ids.length === 1) onSelectNode?.(ids[0])
+        else onClearSelection?.()
+    }
+    const pickToggle = (id) => {
+        const next = new Set(picked.size ? picked : selectedNodeId && nodeById.has(selectedNodeId) ? [selectedNodeId] : [])
+        if (!next.delete(id)) next.add(id)
+        pickMany([...next])
+    }
+
     const handleSurfacePointerDown = (event) => {
         if (!shouldStartPan(event) || isDraggingWire) return
         if (event.detail >= 2) return
         // A second finger landing turns the gesture into a pinch, not a pan.
         if (pointersRef.current.size > 1 || pinchRef.current) return
-        event.preventDefault()
+        // Not for the middle button: it would swallow the click that asks for a card's reading.
+        if (event.button !== 1) event.preventDefault()
+        if (event.button === 0 && event.shiftKey && onMoveNodes) { startBox(event); return }
         const vp = viewportRef.current
         panStartRef.current = { x: event.clientX, y: event.clientY, panX: vp.panX, panY: vp.panY }
         setIsPanning(true)
@@ -1443,7 +1561,7 @@ export default function RawGraphSurface({
         const onceUp = (upEvent) => {
             window.removeEventListener('pointerup', onceUp)
             window.removeEventListener('pointercancel', cancelTap)
-            if (Math.hypot(upEvent.clientX - downX, upEvent.clientY - downY) < 8) onClearSelection?.()
+            if (Math.hypot(upEvent.clientX - downX, upEvent.clientY - downY) < 8) { setPicked(new Set()); onClearSelection?.() }
         }
         const cancelTap = () => {
             window.removeEventListener('pointerup', onceUp)
@@ -1473,14 +1591,27 @@ export default function RawGraphSurface({
             if (!target) {
                 // The wire died — say why, where it died. Two silent failure
                 // modes (missed vs incompatible) looked identical on touch.
+                if (wire.moving) {
+                    // let go on empty canvas takes the wire off; on a card it did not fit, the wire goes back and says why
+                    if (Math.hypot(event.clientX - wire.startX, event.clientY - wire.startY) <= 12) return
+                    const at = clientPointToGraphPoint(event.clientX, event.clientY)
+                    if (nodes.some((n) => at.x >= n.graphX - 14 && at.x <= n.graphX + cardWidth(n) + 14 && at.y >= n.graphY && at.y <= n.graphY + cardHeight(n, portScopeNodes))) announceDeadDrop(wire, event.clientX, event.clientY, touch)
+                    else onDeleteEdge?.(wire.moving)
+                    return
+                }
                 announceDeadDrop(wire, event.clientX, event.clientY, touch)
+                return
+            }
+            if (wire.back) {
+                onCreateEdge?.({ fromNodeId: target.toNodeId, fromPort: target.toPort, toNodeId: wire.fromNodeId, toPort: wire.toPort })
                 return
             }
             onCreateEdge?.({
                 fromNodeId: wire.fromNodeId,
                 fromPort: wire.fromPort,
                 toNodeId: target.toNodeId,
-                toPort: target.toPort
+                toPort: target.toPort,
+                ...(wire.moving ? { moving: wire.moving } : {})
             })
             // The drop may have LANDED somewhere other than where it was
             // aimed: the nearest port under the finger can be incompatible,
@@ -1503,7 +1634,7 @@ export default function RawGraphSurface({
                 }
             }
             if (aimed && (aimed.node.id !== target.toNodeId || aimed.port.id !== target.toPort)
-                && !arePortsCompatible(wire.fromPortType, aimed.port.type)) {
+                && !canWire(wire.fromPortType, aimed.port.type)) {
                 const landedNode = nodeById.get(target.toNodeId)
                 const landedPort = landedNode
                     ? getNodeInputs(landedNode, portScopeNodes).find((p) => p.id === target.toPort)
@@ -1530,7 +1661,7 @@ export default function RawGraphSurface({
             window.removeEventListener('pointercancel', cancel)
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isDraggingWire, nodes, onCreateEdge])
+    }, [isDraggingWire, nodes, onCreateEdge, onDeleteEdge, onWireToEmpty])
 
     useEffect(() => {
         if (!isDraggingNode) return undefined
@@ -1543,7 +1674,7 @@ export default function RawGraphSurface({
         const flush = () => {
             rafId = null
             if (!pendingPos) return
-            dragPosRef.current = { id: draggingNodeId, x: pendingPos.nextX, y: pendingPos.nextY }
+            dragPosRef.current = { id: draggingNodeId, x: pendingPos.nextX, y: pendingPos.nextY, mates: groupDragRef.current }
             pendingPos = null
             setDragPos(dragPosRef.current)
         }
@@ -1621,8 +1752,13 @@ export default function RawGraphSurface({
             const start = nodePropById.get(draggingNodeId)
             dragPosRef.current = null
             if (final && start && (final.x !== start.graphX || final.y !== start.graphY)) {
-                onMoveNode?.(draggingNodeId, final.x, final.y)
+                const mates = groupDragRef.current
+                const wire = mates || !onInsertNode ? null : wireUnder({ ...getCardBox(start, portScopeNodes), x: final.x, y: final.y }, wiresRef.current)
+                groupMovedRef.current = Boolean(mates)
+                if (mates && onMoveNodes) onMoveNodes([{ id: draggingNodeId, x: final.x, y: final.y }, ...[...mates].map(([id, m]) => ({ id, x: final.x + m.dx, y: final.y + m.dy }))])
+                else if (!(wire && onInsertNode(wire.id, draggingNodeId, final.x, final.y))) onMoveNode?.(draggingNodeId, final.x, final.y)
             }
+            groupDragRef.current = null
             if (touchSelectRef.current === draggingNodeId) onSelectNodeRef.current?.(draggingNodeId)
             touchSelectRef.current = null
             setDragPos(null)
@@ -1638,7 +1774,7 @@ export default function RawGraphSurface({
             window.removeEventListener('pointermove', move)
             window.removeEventListener('pointerup', up)
         }
-    }, [isDraggingNode, draggingNodeId, nodePropById, onMoveNode])
+    }, [isDraggingNode, draggingNodeId, nodePropById, onMoveNode, onMoveNodes, onInsertNode, portScopeNodes])
 
     // Resizing from the square handle in a card's bottom-right corner. The
     // pointer's travel is measured on screen and divided by the zoom, so the
@@ -1832,12 +1968,18 @@ export default function RawGraphSurface({
             const to = inputPortCenter(toNode, edge.toPort, portScopeNodes)
             const fromPort = getNodeOutputs(fromNode, portScopeNodes).find((p) => p.id === edge.fromPort)
             const color = fromPort ? getPortType(fromPort.type).color : '#999'
-            out.push({ id: edge.id, from, to, color })
+            out.push({ id: edge.id, from, to, color, fromNode, fromPort })
         }
         return out
     }, [edges, nodeById, portScopeNodes])
+    wiresRef.current = wires
+    // the wire a held card would go into, lit while it is over it
+    const heldNode = draggingNodeId && dragPos && !dragPos.mates && onInsertNode ? nodeById.get(draggingNodeId) : null
+    const wireInto = heldNode && !edges.some((e) => e.fromNodeId === heldNode.id || e.toNodeId === heldNode.id) ? wireUnder(getCardBox(heldNode, portScopeNodes), wires) : null
 
-    const pendingFromPos = pendingWire ? outputPortCenter(nodeById.get(pendingWire.fromNodeId) || {}, pendingWire.fromPort, portScopeNodes) : null
+    const pendingFromPos = pendingWire
+        ? (pendingWire.back ? inputPortCenter(nodeById.get(pendingWire.fromNodeId) || {}, pendingWire.toPort, portScopeNodes) : outputPortCenter(nodeById.get(pendingWire.fromNodeId) || {}, pendingWire.fromPort, portScopeNodes))
+        : null
 
     const handleSectionDoubleClick = (event) => {
         if (!onDoubleClick) return
@@ -1918,6 +2060,8 @@ export default function RawGraphSurface({
     const canvasMenuItems = (clientX, clientY) => [
         onDoubleClick ? { id: 'add', label: 'Add a node here', kb: keyHint('add'), run: () => onDoubleClick({ clientX, clientY }) } : null,
         { sep: true },
+        onPasteNodes ? { id: 'paste', label: 'Paste', kb: keyHint('paste'), run: () => { const p = clientPointToGraphPoint(clientX, clientY); onPasteNodes(null, p) } } : null,
+        onMoveNodes ? { id: 'selectAll', label: 'Select all', kb: keyHint('selectAll'), run: () => pickMany(nodes.map((n) => n.id)) } : null,
         { id: 'fitAll', label: 'Fit everything', kb: keyHint('fitAll'), run: () => fitGraph({ everything: true }) },
         { id: 'frameSelected', label: 'Frame the selected node', kb: keyHint('frameSelected'), disabled: !selectedNodeId, run: () => frameSelection() },
         { id: 'zoom100', label: 'Zoom 100%', kb: keyHint('zoom100'), run: () => updateZoom(1) },
@@ -1934,6 +2078,8 @@ export default function RawGraphSurface({
             activeMarkerTypeIds.includes(node.typeId) && onSetActive ? { id: 'live', label: isNodeActive(node) ? 'Active here' : 'Make this the active one', disabled: isNodeActive(node), run: () => onSetActive(node) } : null,
             { sep: true },
             onRenameNode ? { id: 'rename', label: 'Rename', kb: keyHint('rename'), run: () => onRenameNode(node.id) } : null,
+            onCopyNodes ? { id: 'copy', label: 'Copy', kb: keyHint('copy'), run: () => onCopyNodes([node.id]) } : null,
+            onBypassNodes && canBypass(node) ? { id: 'bypass', label: node.values?.bypassed ? 'Bypass off' : 'Bypass', kb: keyHint('bypass'), run: () => onBypassNodes([node.id]) } : null,
             onDuplicateNode ? { id: 'duplicate', label: 'Duplicate', kb: keyHint('duplicate'), run: () => onDuplicateNode(node.id) } : null,
             { sep: true },
             onDeleteNode ? {
@@ -1943,13 +2089,14 @@ export default function RawGraphSurface({
         ].filter(Boolean)
     }
 
-    const wireMenuItems = (edge) => {
+    const wireMenuItems = (edge, at) => {
         const from = nodeById.get(edge.fromNodeId)
         const to = nodeById.get(edge.toNodeId)
         return [
             from && onSelectNode ? { id: 'from', label: `Select where it comes from: ${from.label || 'node'}`, run: () => onSelectNode(from.id) } : null,
             to && onSelectNode ? { id: 'to', label: `Select where it goes: ${to.label || 'node'}`, run: () => onSelectNode(to.id) } : null,
             { sep: true },
+            onWireToEmpty ? { id: 'insert', label: 'Add a node here', run: () => { const p = clientPointToGraphPoint(at.x, at.y); onWireToEmpty({ clientX: at.x, clientY: at.y, graphX: p.x, graphY: p.y, edgeId: edge.id }) } } : null,
             onDeleteEdge ? { id: 'remove', label: 'Remove wire', kb: 'Del', danger: true, run: () => onDeleteEdge(edge.id) } : null,
         ].filter(Boolean)
     }
@@ -1971,7 +2118,7 @@ export default function RawGraphSurface({
             const edge = edges.find((candidate) => candidate.id === wireEl.getAttribute('data-wire-id'))
             if (!edge) return false
             setArmedWire(null)
-            setContextMenu({ x: clientX, y: clientY, title: 'Wire', items: wireMenuItems(edge) })
+            setContextMenu({ x: clientX, y: clientY, title: 'Wire', items: wireMenuItems(edge, { x: clientX, y: clientY }) })
             return true
         }
         setContextMenu({ x: clientX, y: clientY, items: canvasMenuItems(clientX, clientY) })
@@ -1990,12 +2137,27 @@ export default function RawGraphSurface({
             updateZoom(zoom - GRAPH_ZOOM_STEP)
             return
         }
+        canvasKeys(event)
+        if (event.defaultPrevented) return
+        if (event.key !== 'Enter' || event.target !== event.currentTarget || !onDoubleClick) return
+        const rect = event.currentTarget.getBoundingClientRect()
+        onDoubleClick({
+            clientX: rect.left + rect.width / 2,
+            clientY: rect.top + rect.height / 2
+        })
+    }
+
+    const canvasKeys = (event) => {
         // The canvas keys (input/keymap.js). Only here, on the canvas's own
         // handler, so they act while the canvas has focus (WCAG 2.1.4) — never
         // while typing, never inside a window, whose keys are its own.
         if (!isTypingTarget(event.target) && !event.target?.closest?.('.raw-window')) {
             const selected = selectedNodeId && nodeById.has(selectedNodeId) ? selectedNodeId : null
             const act = (fn) => { event.preventDefault(); fn() }
+            const group = picked.size > 1 ? [...picked].filter((id) => nodeById.has(id)) : selected ? [selected] : []
+            if (matchesKeyId(event, 'selectAll') && onMoveNodes) return act(() => pickMany(nodes.map((n) => n.id)))
+            if (matchesKeyId(event, 'bypass') && group.length && onBypassNodes) return act(() => onBypassNodes(group))
+            if (matchesKeyId(event, 'duplicate') && group.length > 1 && onDuplicateNodes) return act(() => setPicked(new Set(onDuplicateNodes(group))))
             if (matchesKeyId(event, 'fitAll')) return act(() => fitGraph({ everything: true }))
             if (matchesKeyId(event, 'frameSelected')) return act(() => (selected ? frameSelection() : fitGraph({ everything: true })))
             if (matchesKeyId(event, 'zoom100')) return act(() => updateZoom(1))
@@ -2012,19 +2174,59 @@ export default function RawGraphSurface({
             const focusedId = event.target?.closest?.('[data-card-id]')?.getAttribute('data-card-id')
             const moving = focusedId && nodeById.has(focusedId) ? focusedId : selected
             // An open context menu owns the arrows; ← and → reached the card behind it.
+            if (arrow && group.length > 1 && onMoveNodes && !contextMenu && !event.metaKey && !event.ctrlKey && !event.altKey) {
+                const by = event.shiftKey ? 50 : 10
+                return act(() => onMoveNodes(group.map((id) => ({ id, x: (Number(nodeById.get(id).graphX) || 0) + arrow[0] * by, y: (Number(nodeById.get(id).graphY) || 0) + arrow[1] * by }))))
+            }
             if (arrow && moving && onMoveNode && !contextMenu && !event.metaKey && !event.ctrlKey && !event.altKey) {
                 const node = nodeById.get(moving)
                 const by = event.shiftKey ? 50 : 10
                 return act(() => onMoveNode(moving, (Number(node.graphX) || 0) + arrow[0] * by, (Number(node.graphY) || 0) + arrow[1] * by))
             }
         }
-        if (event.key !== 'Enter' || event.target !== event.currentTarget || !onDoubleClick) return
-        const rect = event.currentTarget.getBoundingClientRect()
-        onDoubleClick({
-            clientX: rect.left + rect.width / 2,
-            clientY: rect.top + rect.height / 2
-        })
+        return undefined
     }
+    // Selecting a card moves the focus to the settings column, and a click on bare page leaves it nowhere: the
+    // canvas keys still mean this canvas then. A field or button that has the focus keeps its own keys.
+    const canvasKeysRef = useRef(null)
+    canvasKeysRef.current = canvasKeys
+    const groupRef = useRef(null)
+    groupRef.current = () => {
+        if (picked.size > 1) return [...picked].filter((id) => nodeById.has(id))
+        return selectedNodeId && nodeById.has(selectedNodeId) ? [selectedNodeId] : []
+    }
+    const handsOn = Boolean(onMoveNode)
+    useEffect(() => {
+        if (!handsOn) return undefined
+        const ours = (target) => target === window.document.body || Boolean(target?.matches?.('.raw-selection-scaffold')) || (Boolean(containerRef.current?.contains?.(target)) && !target.closest?.('.raw-window') && !isTypingTarget(target))
+        const key = (event) => {
+            if (event.defaultPrevented || containerRef.current?.contains?.(event.target) || !ours(event.target)) return
+            canvasKeysRef.current(event)
+        }
+        const clip = (event) => {
+            if (event.defaultPrevented || !ours(event.target) || String(window.getSelection?.() || '')) return
+            if (event.type === 'paste') {
+                const text = event.clipboardData?.getData('text/plain') || ''
+                if (!onPasteNodes || !isNodeText(text)) return
+                event.preventDefault()
+                setPicked(new Set())
+                const ids = onPasteNodes(text)
+                if (ids?.length > 1) setPicked(new Set(ids))
+                return
+            }
+            const ids = groupRef.current()
+            if (!ids.length || !onCopyNodes) return
+            event.preventDefault()
+            event.clipboardData?.setData('text/plain', onCopyNodes(ids))
+            if (event.type === 'cut') { (onDeleteNodes || ((all) => all.forEach((id) => onDeleteNode?.(id))))(ids); setPicked(new Set()) }
+        }
+        window.addEventListener('keydown', key)
+        for (const type of ['copy', 'cut', 'paste']) window.addEventListener(type, clip)
+        return () => {
+            window.removeEventListener('keydown', key)
+            for (const type of ['copy', 'cut', 'paste']) window.removeEventListener(type, clip)
+        }
+    }, [handsOn, onCopyNodes, onPasteNodes, onDeleteNodes, onDeleteNode])
 
     const handleNodeKeyDown = (event, nodeId) => {
         if (event.key !== 'Enter' && event.key !== ' ') return
@@ -2073,7 +2275,7 @@ export default function RawGraphSurface({
             onMouseDown={(event) => {
                 // Remember where a middle press began: a click (no travel) on a
                 // card asks for its reading; a drag is the pan, as before.
-                if (event.button === 1) middlePressRef.current = { x: event.clientX, y: event.clientY }
+                if (event.button === 1) { middlePressRef.current = { x: event.clientX, y: event.clientY }; event.preventDefault() }
                 // Back/Forward (buttons 3/4) must not navigate the browser away.
                 if (event.button === 3 || event.button === 4) event.preventDefault()
             }}
@@ -2104,6 +2306,8 @@ export default function RawGraphSurface({
                 if (!event.target?.closest?.('.raw-graph-port-dot')) longPress.onPointerDown?.(event)
                 // Anywhere but the Remove button lets go of a marked wire.
                 if (armedWire && !event.target?.closest?.('.raw-wire-remove')) setArmedWire(null)
+                // a field left open elsewhere is done when the canvas is pressed, and the canvas keys work after it
+                if (isTypingTarget(window.document.activeElement) && !containerRef.current?.contains?.(window.document.activeElement)) window.document.activeElement.blur()
                 doubleTap.down(event)
                 handleSurfacePointerDown(event)
             }}
@@ -2124,6 +2328,23 @@ export default function RawGraphSurface({
                 items={contextMenu?.items || []}
                 onClose={() => setContextMenu(null)}
             />
+            {box ? <div className="raw-graph-box" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} /> : null}
+            {armedWire && onWireToEmpty && edges.some((edge) => edge.id === armedWire.id) ? (
+                <button
+                    type="button"
+                    className="raw-wire-remove raw-wire-insert"
+                    style={{ left: `${armedWire.x}px`, top: `${armedWire.y}px` }}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={(event) => {
+                        event.stopPropagation()
+                        const p = clientPointToGraphPoint(armedWire.x, armedWire.y)
+                        onWireToEmpty({ clientX: armedWire.x, clientY: armedWire.y, graphX: p.x, graphY: p.y, edgeId: armedWire.id })
+                        setArmedWire(null)
+                    }}
+                >
+                    Add a node here
+                </button>
+            ) : null}
             {armedWire && edges.some((edge) => edge.id === armedWire.id) ? (
                 <button
                     type="button"
@@ -2217,11 +2438,12 @@ export default function RawGraphSurface({
                                     <path
                                         d={path}
                                         stroke={isHovered ? '#ff5555' : wire.color}
-                                        strokeWidth={isHovered ? 4 : 2}
+                                        strokeWidth={isHovered || wireInto?.id === wire.id ? 4 : 2}
                                         fill="none"
                                         opacity={0.85}
                                         style={{ pointerEvents: 'none' }}
                                     />
+                                    {isHovered && wire.fromPort && !pendingWire ? <WireValue x={(wire.from.x + wire.to.x) / 2} y={(wire.from.y + wire.to.y) / 2 - 10} node={wire.fromNode} port={wire.fromPort} read={readJoint} /> : null}
                                 </g>
                             )
                         })}
@@ -2326,7 +2548,7 @@ export default function RawGraphSurface({
                         {pendingWire && pendingFromPos ? (
                             <path
                                 d={buildWirePath(pendingFromPos, { x: pendingWire.cursorX, y: pendingWire.cursorY })}
-                                stroke={getPortType(pendingWire.fromPortType).color}
+                                stroke={getPortType(pendingWire.back ? pendingWire.toPortType : pendingWire.fromPortType).color}
                                 strokeWidth={2}
                                 strokeDasharray="4 4"
                                 fill="none"
@@ -2363,7 +2585,7 @@ export default function RawGraphSurface({
                         }
                         const h = baseH + editGrow
                         const nearTitle = farTitleLayout(zoom, h)
-                        const isSelected = node.id === selectedNodeId
+                        const isSelected = node.id === selectedNodeId || picked.has(node.id)
                         const typeDef = getNodeType(node.typeId)
                         const showPorts = tier === 'full' || tier === 'summary'
                         const showPortLabels = tier === 'full'
@@ -2410,7 +2632,7 @@ export default function RawGraphSurface({
                         return (
                             <div
                                 key={node.id}
-                                className={`raw-graph-node-card is-lod-${tier}${isSelected ? ' is-selected' : ''}${draggingNodeId === node.id ? ' is-held' : ''}${swatch ? ' is-swatch' : ''}${isOnAirCard(node, onAirLookId) ? ' is-on-air' : ''}`}
+                                className={`raw-graph-node-card is-lod-${tier}${isSelected ? ' is-selected' : ''}${draggingNodeId === node.id ? ' is-held' : ''}${swatch ? ' is-swatch' : ''}${node.values?.bypassed ? ' is-bypassed' : ''}${isOnAirCard(node, onAirLookId) ? ' is-on-air' : ''}`}
                                 data-card-id={node.id}
                                 style={{
                                     position: 'absolute',
@@ -2436,6 +2658,9 @@ export default function RawGraphSurface({
                                     const onContent = pressedContentRef.current || Boolean(event.target?.closest?.('.raw-graph-node-content'))
                                     pressedSelectedRef.current = null
                                     pressedContentRef.current = false
+                                    // the click that ends a group drag, or picked this card, is not a new selection
+                                    if (event.shiftKey || event.ctrlKey || event.metaKey || groupMovedRef.current) { groupMovedRef.current = false; return }
+                                    if (picked.size) setPicked(new Set())
                                     if (wasSelected && onContent && startEditing(node.id)) return
                                     onSelectNode?.(node.id)
                                 }}
@@ -2455,6 +2680,11 @@ export default function RawGraphSurface({
                                             return
                                         }
                                     }
+                                    groupMovedRef.current = false
+                                    if (onMoveNodes && (event.shiftKey || event.ctrlKey || event.metaKey)) { pickToggle(node.id); return }
+                                    groupDragRef.current = picked.size > 1 && picked.has(node.id)
+                                        ? new Map([...picked].filter((id) => id !== node.id && nodeById.has(id)).map((id) => [id, { dx: nodeById.get(id).graphX - node.graphX, dy: nodeById.get(id).graphY - node.graphY }]))
+                                        : null
                                     const point = clientPointToGraphPoint(event.clientX, event.clientY)
                                     dragOffsetRef.current = {
                                         x: point.x - node.graphX,
@@ -2462,7 +2692,7 @@ export default function RawGraphSurface({
                                     }
                                     dragPanRef.current = { x: event.clientX, y: event.clientY, live: false, last: 0 }
                                     if (event.pointerType === 'touch') touchSelectRef.current = node.id
-                                    else onSelectNode?.(node.id)
+                                    else if (!groupDragRef.current) { if (picked.size) setPicked(new Set()); onSelectNode?.(node.id) }
                                     setIsPanning(false)
                                     setDraggingNodeId(node.id)
                                     event.currentTarget.setPointerCapture(event.pointerId)
@@ -2480,6 +2710,9 @@ export default function RawGraphSurface({
                                         title="Drag to resize. Double-click for the automatic size."
                                         onPointerDown={(event) => {
                                             if (event.button !== 0) return
+                                            // The corner lies over the output joint of a short card: a wire first.
+                                            const near = showPorts ? nearestOutputPort(node, event.clientX, event.clientY) : null
+                                            if (near) { handleOutputPointerDown(event, node, near, { fromCard: true }); return }
                                             event.stopPropagation()
                                             event.preventDefault()
                                             resizeStartRef.current = { x: event.clientX, y: event.clientY, w: cardWidth(node), h: h, last: null }
@@ -2657,7 +2890,16 @@ export default function RawGraphSurface({
                                             liveOutputs={liveOutputs}
                                         />
                                     ) : null}
-                                    {hasPicture && hasCardPreview(node.typeId) && !nodeFaceKind(node) ? (
+                                    {hasPicture && LIVE_FACE_TYPES.has(node.typeId) ? (
+                                        <LiveFace
+                                            node={node}
+                                            zoom={zoom}
+                                            top={pictureTop}
+                                            width={cardWidth(node) - 16}
+                                            height={Math.max(TOP_PICTURE_HEIGHT, baseH - HEADER_HEIGHT - pictureTop - 8)}
+                                        />
+                                    ) : null}
+                                    {hasPicture && hasCardPreview(node.typeId) && !nodeFaceKind(node) && !LIVE_FACE_TYPES.has(node.typeId) ? (
                                         <CardPreview
                                             node={node}
                                             nodes={portScopeNodes || nodes}
@@ -2695,7 +2937,7 @@ export default function RawGraphSurface({
                                                 // says whether it can take it — before this, an
                                                 // incompatible drop was pure silence and the only
                                                 // feedback was nothing happening.
-                                                className={`raw-graph-port-dot raw-graph-port-dot--in${pendingWire ? (arePortsCompatible(pendingWire.fromPortType, port.type) ? ' is-compatible' : ' is-incompatible') : ''}`}
+                                                className={`raw-graph-port-dot raw-graph-port-dot--in${pendingWire ? (!pendingWire.back && canWire(pendingWire.fromPortType, port.type) ? ' is-compatible' : ' is-incompatible') : ''}`}
                                                 data-node-id={node.id}
                                                 data-port-id={port.id}
                                                 // A pointer handle inside the card, which is itself
@@ -2704,7 +2946,7 @@ export default function RawGraphSurface({
                                                 // the port. Hidden from the reader; wiring by
                                                 // keyboard does not exist yet (audit 2026-10-21).
                                                 aria-hidden="true"
-                                                onPointerDown={(event) => armLongPress(event, node, port, 'in')}
+                                                onPointerDown={(event) => { armLongPress(event, node, port, 'in'); handleInputPointerDown(event, node, port) }}
                                                 onContextMenu={(event) => {
                                                     if (!onPromotePort) return
                                                     event.preventDefault()
@@ -2717,6 +2959,7 @@ export default function RawGraphSurface({
                                             {showPortLabels ? (
                                                 <span className="raw-graph-port-label">{port.label || port.id}</span>
                                             ) : null}
+                                            {showPortLabels ? <CardPort node={node} port={port} dir="in" wired={wiredInputs.has(`${node.id}:${port.id}`)} beside={Boolean(outputs[idx])} read={readJoint} onSet={onSetPort} /> : null}
                                         </div>
                                     )) : null}
                                     {showPorts ? outputs.map((port, idx) => (
@@ -2730,6 +2973,7 @@ export default function RawGraphSurface({
                                                 Sky), the card says it once — "Content … Content" read as two
                                                 parameters (owner, 2026-10-02). The dot stays; the hover
                                                 title still names it. */}
+                                            {showPortLabels ? <CardPort node={node} port={port} dir="out" beside={Boolean(inputs[idx])} read={readJoint} onSet={onSetPort} /> : null}
                                             {showPortLabels && (port.label || port.id) !== (inputs[idx]?.label || inputs[idx]?.id) ? (
                                                 <span className="raw-graph-port-label">{port.label || port.id}</span>
                                             ) : null}

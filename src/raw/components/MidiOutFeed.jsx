@@ -4,7 +4,8 @@ import { MIDI_STATUS, useMidiOutput } from '../utils/midiCapture.js'
 const STATUS_TEXT = {
     [MIDI_STATUS.REQUESTING]: 'Asking for MIDI access…',
     [MIDI_STATUS.DENIED]: 'MIDI access denied. Allow it in your browser’s site settings to use this node.',
-    [MIDI_STATUS.UNSUPPORTED]: 'This browser has no Web MIDI. Chrome and Edge have it; Safari and Firefox do not.',
+    [MIDI_STATUS.UNSUPPORTED]: 'This browser has no Web MIDI. Chrome, Edge and Firefox on a computer have it, and the di app; Safari does not.',
+    [MIDI_STATUS.INSECURE]: 'The browser gives MIDI only to https or localhost pages.',
     [MIDI_STATUS.NO_DEVICES]: 'No MIDI devices. Plug something in — it will appear without reloading.',
     [MIDI_STATUS.ERROR]: 'Could not reach MIDI.'
 }
@@ -24,10 +25,11 @@ const clampChannel = (value) => Math.min(16, Math.max(1, Math.round(Number(value
 // - Control: whenever Value changes, CC goes out at the current CC number.
 //   Nothing is sent for a value that merely keeps being itself.
 export default function MidiOutFeed({ node, inputs, onStatus }) {
-    const { status, devices, send } = useMidiOutput({ deviceId: node.values?.deviceId ?? '' })
+    const deviceName = inputs?.device || ''
+    const { status, devices, send } = useMidiOutput({ deviceId: node.values?.deviceId ?? '', deviceName })
 
     const statusText = status === MIDI_STATUS.ACTIVE
-        ? `Sending to ${devices.length} ${devices.length === 1 ? 'device' : 'devices'}`
+        ? deviceName ? devices.some((d) => (d.label || d.name) === deviceName) ? `Sending to ${deviceName}` : `${deviceName} is not plugged in` : `Sending to ${devices.length} ${devices.length === 1 ? 'device' : 'devices'}`
         : (STATUS_TEXT[status] || '')
     useEffect(() => {
         onStatus?.(node.id, statusText)

@@ -13,6 +13,8 @@ export const MIDI_STATUS = {
     ACTIVE: 'active',
     DENIED: 'denied',
     UNSUPPORTED: 'unsupported',
+    // the browser has MIDI but hides it from a plain http page
+    INSECURE: 'insecure',
     NO_DEVICES: 'no-devices',
     ERROR: 'error'
 }
@@ -127,7 +129,7 @@ export function useMidiInput({ deviceId = '', channel = 0, onMessage } = {}) {
         }
 
         if (typeof navigator === 'undefined' || typeof navigator.requestMIDIAccess !== 'function') {
-            setStatus(MIDI_STATUS.UNSUPPORTED)
+            setStatus(globalThis.isSecureContext === false ? MIDI_STATUS.INSECURE : MIDI_STATUS.UNSUPPORTED)
             return undefined
         }
 
@@ -182,13 +184,14 @@ const listOutputs = (access) => {
  * @param {object} options
  * @param {string} options.deviceId  '' means "every output there is"
  */
-export function useMidiOutput({ deviceId = '' } = {}) {
+// deviceName finds the same instrument on another computer, where its id is a different one.
+export function useMidiOutput({ deviceId = '', deviceName = '' } = {}) {
     const [status, setStatus] = useState(MIDI_STATUS.REQUESTING)
     const [devices, setDevices] = useState([])
     const [errorMessage, setErrorMessage] = useState('')
     const accessRef = useRef(null)
-    const deviceIdRef = useRef(deviceId)
-    useEffect(() => { deviceIdRef.current = deviceId })
+    const wantedRef = useRef(null)
+    useEffect(() => { wantedRef.current = deviceId || deviceName ? { deviceId, deviceName } : null })
 
     useEffect(() => {
         let cancelled = false
@@ -201,7 +204,7 @@ export function useMidiOutput({ deviceId = '' } = {}) {
         }
 
         if (typeof navigator === 'undefined' || typeof navigator.requestMIDIAccess !== 'function') {
-            setStatus(MIDI_STATUS.UNSUPPORTED)
+            setStatus(globalThis.isSecureContext === false ? MIDI_STATUS.INSECURE : MIDI_STATUS.UNSUPPORTED)
             return undefined
         }
 
@@ -232,10 +235,10 @@ export function useMidiOutput({ deviceId = '' } = {}) {
         const outputs = typeof access.outputs.values === 'function'
             ? Array.from(access.outputs.values())
             : Array.from(access.outputs)
-        const wanted = deviceIdRef.current
+        const wanted = wantedRef.current
         let sent = false
         for (const output of outputs) {
-            if (wanted && output.id !== wanted) continue
+            if (wanted && output.id !== wanted.deviceId && output.name !== wanted.deviceName) continue
             try {
                 output.send(data)
                 sent = true

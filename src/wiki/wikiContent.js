@@ -2040,10 +2040,42 @@ export const WIKI_ARTICLES = [
             'Pick a Device, or leave it on "First available". Pick a Channel, or leave it on "All channels" — a controller set to a channel the node is not listening on looks exactly like a broken cable, so listening to everything is the default.',
             'Four ports carry what it hears: Note and Velocity from keys and pads, CC and Value from knobs and faders. A key you release reports velocity 0 rather than going blank, because that is what a released key means.',
             'The fifth port, Trigger, counts up by one on every message. Watch it change rather than trying to catch a pulse — that is how a node downstream knows something happened, even between frames.',
-            'This needs Chrome or Edge; Safari and Firefox have no Web MIDI and the node says so instead of sitting blank. A controller plugged in after you opened the page appears on its own, without a reload.'
+            'This needs Chrome, Edge or Firefox on a computer, or the di app; Safari has no Web MIDI and the node says so instead of sitting blank. A controller plugged in after you opened the page appears on its own, without a reload.'
         ],
         tags: ['raw', 'nodes', 'midi', 'device', 'controller', 'performance'],
         updated: '2026-08-08'
+    },
+    {
+        id: 'dmx-by-hand',
+        category: 'Editing',
+        title: 'Numbers to lights: DMX by hand',
+        summary: 'Number, Math, Oscillator or a MIDI knob into DMX Out, with no file and no script.',
+        body: [
+            'Double-click the canvas and type "constant": a Number appears. Drag from its joint to empty canvas and type "math", then drag from Math to empty canvas and type "dmx out". A DMX Channels card comes in between by itself, because DMX Out takes channels and not a bare number.',
+            'Set a value where you see it: drag a number on the card sideways, or click it and type. A joint with a wire in it only shows what arrives.',
+            'DMX Channels turns numbers into channels from Start on. It takes 0 to 1, or 0 to 255 when you say so in its settings, in 8 or 16 bit. DMX Fixture is a lamp: pick its type, or type the channel list out of its manual, and give it an address. Wire one into the Add to joint of the next to build a line; DMX Merge joins two lines.',
+            'DMX Out has the settings: Send by (Test line, Art-Net or sACN), the address of your box, how many times a second, and what happens when it is turned off. Turn On and the card shows every channel it sends. DMX In beside it shows what came back.',
+            'Universe counts from 0, the way Art-Net does. An sACN box shows the same universe one higher.',
+            'Real lights stay off until you press Real lights in the settings of DMX Out, on the computer that is plugged into them. The switch is for that one project and is off again after a restart, so opening another project never lights a rig. When you turn DMX Out off, take its wire off, delete it or close the page, the lamps are told to go dark, unless you chose Last light stays.',
+            'Type "example" in the add list for ready paths: numbers to DMX, a lamp that breathes, a wave over four lamps, a MIDI knob on a lamp, a desk and the graph together. They are real nodes: take them apart.'
+        ],
+        tags: ['raw', 'nodes', 'dmx', 'art-net', 'sacn', 'lights', 'math', 'oscillator', 'midi'],
+        updated: '2026-12-24'
+    },
+    {
+        id: 'wires-by-hand',
+        category: 'Editing',
+        title: 'Wiring faster',
+        summary: 'Add into a wire, move a wire, pick many cards, copy them to another project.',
+        body: [
+            'Drop a wire on empty canvas and the add list shows only what fits it. Drop it on a card and it lands on the joint that fits best.',
+            'Click a wire and press Add a node here, or drop a loose card on it: the card goes in between and the rest moves over. Delete a card out of the middle and the two ends join again.',
+            'Pull a wire off an input to move it to another one, or drop it on nothing to take it away.',
+            'Shift-drag draws a box around cards, Shift-click adds one, Ctrl+A takes all. They move together; Ctrl+C and Ctrl+V copy them with their wires, into another project too.',
+            'B lets the signal pass by a card without changing it. Press B again to bring it back.'
+        ],
+        tags: ['raw', 'nodes', 'wires', 'copy', 'paste', 'bypass', 'keyboard'],
+        updated: '2026-12-24'
     },
     {
         id: 'midi-out-node',
@@ -2055,7 +2087,7 @@ export const WIKI_ARTICLES = [
             'Notes: while Trigger is on, the note is held. The moment Trigger rises the node strikes Note at Velocity; the moment it falls it releases exactly the note it struck, even if Note has moved since. A Button, a Compare, a Toggle — anything true-or-false — makes a good Trigger.',
             'A Trigger that stays on but keeps changing — MIDI In\'s rising count, a Counter — re-strikes on every change. That is the same idiom the rest of the canvas uses: something happened because the number changed.',
             'Knobs: whenever Value changes it leaves as a control change on the CC number. Wire an Oscillator through Range into Value and a filter sweeps itself. Nothing is sent while Value merely stays what it was.',
-            'Channel picks the MIDI channel (1-16). This needs Chrome or Edge; Safari and Firefox have no Web MIDI and Status says so instead of sitting blank. Devices plugged in later appear without a reload.'
+            'Channel picks the MIDI channel (1-16). This needs Chrome, Edge or Firefox on a computer, or the di app; Safari has no Web MIDI and Status says so instead of sitting blank. Devices plugged in later appear without a reload.'
         ],
         tags: ['raw', 'nodes', 'midi', 'device', 'synth', 'lighting', 'performance'],
         updated: '2026-08-21'

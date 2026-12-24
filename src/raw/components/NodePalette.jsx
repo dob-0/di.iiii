@@ -105,16 +105,19 @@ export default function NodePalette({
         item?.scrollIntoView({ block: 'nearest' })
     }, [])
 
+    // Opened from a wire: only what the wire fits, what is of its own kind first.
+    const fits = placement?.fits || null
     const nodeEntries = listNodeTypes({ query })
+        .filter((type) => !fits || fits(type.id) !== null)
         .map(toDefinitionShim)
         .filter(Boolean)
         .map((definition) => ({ kind: 'node', id: definition.id, label: definition.label, hint: definition.id, note: PALETTE_NOTES[definition.id] || '', definition }))
 
     const q = query.trim().toLowerCase()
-    const thingEntries = onCreateThing
+    const thingEntries = onCreateThing && !fits
         ? THING_ENTRIES.filter((entry) => !q || `${entry.label} ${entry.thingType} ${entry.aliases.join(' ')} thing`.toLowerCase().includes(q))
         : []
-    const commandEntries = commands
+    const commandEntries = (fits ? [] : commands)
         .filter((command) => !q || `${command.label} ${command.hint || ''}`.toLowerCase().includes(q))
         .map((command) => ({ kind: 'command', id: command.id, label: command.label, hint: command.hint, run: command.run }))
 
@@ -134,17 +137,20 @@ export default function NodePalette({
     const thingsGroup = thingEntries.length
         ? [{ kind: 'header', id: 'family:things', label: 'things', count: thingEntries.length, color: OBJECT_CARD_COLOR }, ...thingEntries]
         : []
+    // What a person wires next most often stands first: the maths, then what sends light.
+    const usual = (id) => (id.startsWith('math.') ? 0 : id.startsWith('dmx.') || id === 'device.dmx.universe.out' ? 1 : id.startsWith('signal.') ? 2 : 3)
+    const best = fits ? nodeEntries.filter((entry) => fits(entry.id) === 0).sort((a, b) => usual(a.id) - usual(b.id)) : []
     const groupedNodeEntries = q
-        ? [...nodeEntries, ...thingEntries]
-        : NODE_FAMILIES.flatMap((family) => {
-            const members = nodeEntries.filter((entry) => entry.definition.family === family.id)
+        ? [...best, ...nodeEntries.filter((entry) => !best.includes(entry)), ...thingEntries]
+        : [...(best.length ? [{ kind: 'header', id: 'fits:best', label: 'fits this wire', count: best.length, color: 'var(--di-cyan)' }, ...best] : []), ...NODE_FAMILIES.flatMap((family) => {
+            const members = nodeEntries.filter((entry) => entry.definition.family === family.id && !best.includes(entry))
             if (!members.length) return family.id === 'make' ? thingsGroup : []
             return [
                 { kind: 'header', id: `family:${family.id}`, label: family.label, count: members.length, color: family.color },
                 ...members,
                 ...(family.id === 'make' ? thingsGroup : [])
             ]
-        })
+        })]
     // EXACT MATCH FIRST, absolutely. Typing "Out" and pressing Enter used to
     // open an Outliner panel: three command rows matched by substring and sat
     // above the node actually named Out, so the documented door-building flow
@@ -285,7 +291,7 @@ export default function NodePalette({
                     <input
                         ref={inputRef}
                         className="raw-node-palette-input"
-                        placeholder="type a node or panel name…"
+                        placeholder={fits ? 'type a node for this wire…' : 'type a node or panel name…'}
                         value={query}
                         onChange={(event) => setQuery(event.target.value)}
                         onKeyDown={handleKeyDown}

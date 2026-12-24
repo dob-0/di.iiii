@@ -392,6 +392,10 @@ export function buildAllNodesExample({ parentId = null, workspaceTop = 64 } = {}
     // than channel 1 would otherwise look broken in the one graph that exists
     // to show what works.
     add('midiIn', 'device.midi.in', { label: 'MIDI In', col: 7, row: 3, values: { channel: 0 } })
+    add('midiControl', 'device.midi.control', { label: 'MIDI Control', col: 7, row: 7 })
+    // The light chain, unwired: it waits for a show, and DMX Universe Out is off until it is turned on.
+    ;['light.look', 'light.colour', 'light.move', 'light.strobe', 'light.mix', 'light.patch', 'dmx.channels', 'dmx.fixture', 'dmx.merge', 'light.view', 'device.dmx.universe.out', 'device.dmx.universe.in']
+        .forEach((typeId, row) => add(typeId, typeId, { col: 15, row }))
     // The show-network trio beside MIDI In: OSC both ways through this
     // machine's di.iiii, and one channel of the lighting desk's input.
     add('oscIn', 'device.osc.in', { label: 'OSC In', col: 7, row: 4 })

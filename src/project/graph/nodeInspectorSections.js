@@ -1,7 +1,7 @@
-import { PORT_TYPES, getNodeOperation, getNodeOperations, getNodeType } from '../nodeRegistry.js'
+import { PORT_TYPES, getNodeInputs, getNodeOperation, getNodeOperations, getNodeType } from '../nodeRegistry.js'
 
 const portToInspectorField = (port, node = null) => {
-    const label = port.label || port.id
+    const label = port.zero ? `${port.label}, 0 = ${port.zero}` : port.label || port.id
     const path = [port.id]
     if (node?.typeId === 'view.image' && port.id === 'src') {
         return { label, path, type: 'asset', portType: 'texture', assetKind: 'image' }
@@ -48,7 +48,12 @@ const portToInspectorField = (port, node = null) => {
             ))
         }
     }
-    if (port.type === 'color') return { label, path, type: 'color', portType: 'color' }
+    // An `any` joint a person also switches by hand (DMX Out's On).
+    if (port.toggle) return { label, path, type: 'checkbox', portType: 'boolean' }
+    // The choices live outside the registry: the looks of the show this di holds.
+    if (port.optionsFrom) return { label, path, type: 'select', portType: port.type || 'string', optionsFrom: port.optionsFrom }
+    // default '' = "nothing picked" is a real answer (Look Colour), so the box can go back to it
+    if (port.type === 'color') return { label, path, type: 'color', portType: 'color', ...(port.default === '' ? { optional: true } : {}) }
     if (port.type === 'boolean') return { label, path, type: 'checkbox', portType: 'boolean' }
     if (port.type === 'number') return { label, path, type: 'number', min: port.min, max: port.max, step: port.step, portType: 'number', default: port.default }
     if (port.type === 'string') {
@@ -63,7 +68,7 @@ const portToInspectorField = (port, node = null) => {
         }
     }
     if (port.type === 'vec3') return { label, path, type: 'vec3', portType: 'vec3', default: port.default }
-    if (port.type === 'geometry' || port.type === 'texture' || port.type === 'signal' || port.type === 'laser' || port.type === 'clock') {
+    if (port.type === 'geometry' || port.type === 'texture' || port.type === 'signal' || port.type === 'laser' || port.type === 'clock' || port.type === 'dmx' || port.type === 'light') {
         return { label, path, type: 'connection', portType: port.type }
     }
     return { label, path, type: 'text', portType: port.type || 'any' }
@@ -162,7 +167,7 @@ export const deriveNodeInspectorSections = (node, { wiredPortIds = [] } = {}) =>
     // Doorway-promoted sockets are deliberately not here either: the sheet
     // edits a node's own values, and a promoted socket belongs to its door.
     const declaredInputs = (getNodeOperation(node)?.inputs || type.inputs || []).filter((port) => !port.unused)
-    const fields = [...operationField, ...declaredInputs, ...(type.configInputs || [])]
+    const fields = [...operationField, ...(type.instanceFields ? [...(type.configInputs || []), ...getNodeInputs(node)] : [...declaredInputs, ...(type.configInputs || [])])]
         .map((port) => (port.path ? port : portToInspectorField(port, node)))
         .filter(Boolean)
 

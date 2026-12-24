@@ -10,6 +10,7 @@ const entries = {
   create: require("./create"),
   integrations: require("./integrations"),
   laser: require("./laser"),
+  lightNodes: require("./lightNodes"),
   ndi: require("./ndi"),
   osc: require("./osc"),
   place: require("./place"),

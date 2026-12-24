@@ -11,6 +11,9 @@ import { computeOutput as deviceTilt } from './device.tilt/runtime.js'
 import { computeOutput as deviceDmxOut } from './device.dmx.out/runtime.js'
 import { computeOutput as deviceOscIn } from './device.osc.in/runtime.js'
 import { computeOutput as deviceOscOut } from './device.osc.out/runtime.js'
+import { computeMidiControl, computeMidiIn } from './device.midi/runtime.js'
+import { computeOutput as lightEngine } from './light.engine/runtime.js'
+import { LIGHT_ENGINE_TYPES } from './light.engine/types.js'
 import { computeOutput as lightLamp } from './light.lamp/runtime.js'
 import { computeOutput as lightDesk } from './light.desk/runtime.js'
 import { computeOutput as lightDecode } from './light.decode/runtime.js'
@@ -94,6 +97,8 @@ export const NODE_RUNTIMES = new Map([
     ['colour.ramp', colourRamp],
     ['colour.split', colourSplit],
     ['device.keyboard', deviceKeyboard],
+    ['device.midi.in', computeMidiIn],
+    ['device.midi.control', computeMidiControl],
     ['device.dmx.in', deviceDmxIn],
     ['device.visitor', deviceVisitor],
     ['device.tilt', deviceTilt],
@@ -101,6 +106,7 @@ export const NODE_RUNTIMES = new Map([
     ['device.osc.in', deviceOscIn],
     ['device.osc.out', deviceOscOut],
     ['light.lamp', lightLamp],
+    ...[...LIGHT_ENGINE_TYPES].map((typeId) => [typeId, lightEngine]),
     ['light.desk', lightDesk],
     ['light.decode', lightDecode],
     ['light.apc40', lightApc40],

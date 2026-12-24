@@ -1,4 +1,6 @@
-import { Fragment, useEffect, useState } from 'react'
+import { useMidiOutput } from '../utils/midiCapture.js'
+import { Fragment, useEffect, useState, useSyncExternalStore } from 'react'
+import { allowLightNetwork, lightEngineVersion, lightLookOptions, lightNetwork, subscribeLightEngine } from '../../project/nodes/light.engine/lightEngineStore.js'
 import { cloneValue } from '../../shared/projectSchema.js'
 import { detectAssetMediaKind } from '../../utils/mediaAssetTypes.js'
 import { panTiltFromRotation, rotationFromPanTilt } from '../../project/viewport/spotLightAim.js'
@@ -48,6 +50,52 @@ const WIRE_IN_HINTS = {
 }
 export const wireInHint = (portType) => WIRE_IN_HINTS[portType] || 'Wire something in'
 
+// The looks of the show this di holds, by name, once the rig has loaded.
+function LookSelect({ value, disabled, onChange }) {
+    useSyncExternalStore(subscribeLightEngine, lightEngineVersion, lightEngineVersion)
+    const options = lightLookOptions()
+    return (
+        <select value={value || ''} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+            <option value="">First look</option>
+            {value && !options.some((o) => o.value === value) ? <option value={value}>{value}</option> : null}
+            {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+    )
+}
+
+// Where MIDI Out sends, by name; a name that is not plugged in stays chosen.
+function MidiOutSelect({ value, disabled, onChange }) {
+    const { devices } = useMidiOutput()
+    const names = [...new Set([...devices.map((d) => d.name), ...(value ? [value] : [])])]
+    return (
+        <select value={value || ''} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+            <option value="">Every instrument</option>
+            {names.map((name) => <option key={name} value={name}>{devices.some((d) => d.name === name) ? name : `${name} (not plugged in)`}</option>)}
+        </select>
+    )
+}
+
+// May this computer send to real lamps? A switch on the computer, off at every start, never saved in the
+// project. Two presses: the second one says what happens.
+function DmxNetworkSwitch() {
+    useSyncExternalStore(subscribeLightEngine, lightEngineVersion, lightEngineVersion)
+    const [asking, setAsking] = useState(false)
+    const { allowed, note } = lightNetwork()
+    return (
+        <span className="raw-inspector-network">
+            {allowed ? <button type="button" onClick={() => allowLightNetwork(false)}>On: turn off</button>
+                : asking ? (
+                    <>
+                        <em>A light desk on the same lamps will fight with this.</em>
+                        <button type="button" onClick={() => { setAsking(false); allowLightNetwork(true) }}>Send to real lights</button>
+                        <button type="button" onClick={() => setAsking(false)}>Not now</button>
+                    </>
+                ) : <button type="button" onClick={() => setAsking(true)}>Off on this computer</button>}
+            {note ? <em>{note}</em> : null}
+        </span>
+    )
+}
+
 function PropertyField({ field, value, onChange, assetOptions = [], onPickAssetFile = null, disabled = false }) {
     if (field.type === 'textarea') {
         // Grows with what it holds, 4 to 16 lines: a fixed 4 rows showed two and
@@ -57,11 +105,22 @@ function PropertyField({ field, value, onChange, assetOptions = [], onPickAssetF
     if (field.type === 'color') {
         // The port's real default, not white: an unset Colour on a blue cube
         // showed a white swatch while the cube stood there blue (phone audit).
+        if (field.optional) {
+            return (
+                <span className="raw-inspector-optional-colour">
+                    <input type="color" value={value || '#ffffff'} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
+                    <button type="button" disabled={disabled || !value} onClick={() => onChange('')}>{value ? 'As made' : 'As made now'}</button>
+                </span>
+            )
+        }
         return <input type="color" value={value || field.default || '#ffffff'} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
     }
     if (field.type === 'checkbox') {
         return <input type="checkbox" checked={Boolean(value)} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
     }
+    if (field.type === 'select' && field.optionsFrom === 'light-looks') return <LookSelect value={value} disabled={disabled} onChange={onChange} />
+    if (field.optionsFrom === 'dmx-network') return <DmxNetworkSwitch />
+    if (field.type === 'select' && field.optionsFrom === 'midi-outs') return <MidiOutSelect value={value} disabled={disabled} onChange={onChange} />
     if (field.type === 'select') {
         return (
             <select value={value || ''} disabled={disabled} onChange={(event) => onChange(event.target.value)}>

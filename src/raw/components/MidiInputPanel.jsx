@@ -4,7 +4,8 @@ import { MIDI_STATUS, useMidiInput } from '../utils/midiCapture.js'
 const STATUS_MESSAGE = {
     [MIDI_STATUS.REQUESTING]: 'Asking for MIDI access…',
     [MIDI_STATUS.DENIED]: 'MIDI access denied. Allow it in your browser’s site settings to use this node.',
-    [MIDI_STATUS.UNSUPPORTED]: 'This browser has no Web MIDI. Chrome and Edge have it; Safari and Firefox do not.',
+    [MIDI_STATUS.UNSUPPORTED]: 'This browser has no Web MIDI. Chrome, Edge and Firefox on a computer have it, and the di app; Safari does not.',
+    [MIDI_STATUS.INSECURE]: 'The browser gives MIDI only to https or localhost pages. Open di on this computer, or by its https address.',
     [MIDI_STATUS.NO_DEVICES]: 'No MIDI devices. Plug a controller in — it will appear here without reloading.',
     [MIDI_STATUS.ERROR]: 'Could not reach MIDI.'
 }
@@ -13,7 +14,12 @@ const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 
 // Middle C = note 60 = C4 in the convention most controllers print on the case.
 export const noteName = (note) => `${NOTE_NAMES[note % 12]}${Math.floor(note / 12) - 1}`
 
-export default function MidiInputPanel({ node, values, onSignalChange, onConfigChange }) {
+export default function MidiInputPanel({ node, values, onSignalChange: onSignal, onConfigChange }) {
+    // Kept in a ref: a caller's inline function is new on every render, and as an effect's dependency it cleared
+    // every port right after each message (the webcam and mic fault, docs/ai/known-fixes.md).
+    const signalRef = useRef(onSignal)
+    useEffect(() => { signalRef.current = onSignal })
+    const onSignalChange = useCallback((...args) => signalRef.current?.(...args), [])
     const deviceId = values?.deviceId ?? node.values?.deviceId ?? ''
     const channel = Number(values?.channel ?? node.values?.channel ?? 0)
 
@@ -61,9 +67,9 @@ export default function MidiInputPanel({ node, values, onSignalChange, onConfigC
                     <select
                         className="raw-midi-panel-select"
                         value={deviceId}
-                        onChange={(event) => onConfigChange?.(node.id, { deviceId: event.target.value })}
+                        onChange={(event) => onConfigChange?.(node.id, { deviceId: event.target.value, deviceName: devices.find((d) => d.id === event.target.value)?.name || '' })}
                     >
-                        <option value="">First available</option>
+                        <option value="">All controllers</option>
                         {devices.map((device) => (
                             <option key={device.id} value={device.id}>{device.name}</option>
                         ))}

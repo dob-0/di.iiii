@@ -73,6 +73,7 @@ const { registerSitemapRoutes, createBuiltSitemapSource } = require('./routes/si
 const { loadWikiArticles } = require('./wikiIndex')
 const { registerStatusRoutes } = require('./routes/statusRoutes')
 const { registerLightMirrorRoutes } = require('./routes/lightMirrorRoutes')
+const { registerLightEngineRoutes, attachLightLine } = require('./routes/lightEngineRoutes')
 const { TRUST_PROXY } = require('./proxyTrust')
 const { registerWorkStatusRoutes } = require('./routes/workStatusRoutes')
 const { registerAgentRunRoutes } = require('./routes/agentRunRoutes')
@@ -2606,6 +2607,8 @@ registerStatusRoutes(router, {
 registerWorkStatusRoutes(router, {})
 registerAgentRunRoutes(router, {})
 registerLightMirrorRoutes(router)
+// The light nodes (DMX Out, DMX In, looks): a copy of a show in the data folder, and the DMX line below.
+registerLightEngineRoutes(router, { dir: path.join(config.directories.dataDir, 'light-engine') })
 
 registerIntegrationRoutes(router)
 registerAiConnectionRoutes(router)
@@ -3874,6 +3877,9 @@ initStorage()
       paths: [...new Set(['/liveai', `${config.mountPath || ''}/liveai`.replace(/\/+/g, '/')])],
       log: (line) => logger.info(line)
     })
+
+    // DMX Out and DMX In of the node editor (routes/lightEngineRoutes.js). This machine's own page only.
+    attachLightLine(httpServer, { paths: [...new Set(['/api/light-engine/line', `${config.mountPath || ''}/api/light-engine/line`.replace(/\/+/g, '/')])] })
 
     // Spaces this install follows on another di.iiii (serverXR/src/follow).
     // Started after listen, never before: a follower reaches this server over

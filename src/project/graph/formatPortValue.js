@@ -71,6 +71,7 @@ export function formatPortValue(value, type = 'any') {
     if (type === 'laser' && typeof value === 'object') return { text: 'laser paths', swatch: null, empty: false }
     // A clock (beatClock.js) reads as its tempo and which clock it is.
     if (type === 'clock' && value?.kind === 'clock') return { text: `${value.master ? 'master clock' : 'clock'} — ${value.bpm} bpm`, swatch: null, empty: false }
+    if (value?.kind === 'light-ref') return { text: type === 'dmx' ? 'DMX, live on the card' : 'light, live on the card', swatch: null, empty: false }
     if (value?.kind === 'dmx-bus') {
         const u = Object.keys(value.universes || {}).sort((a, b) => Number(a) - Number(b)).map((x) => `U${x}`).join('·')
         return {

@@ -1,3 +1,4 @@
+import { LAMP_TYPES, MAX_CHANNELS, channelPorts, lampPorts } from './nodes/light.engine/handDmx.js'
 import { generateId } from '../shared/projectSchema.js'
 import { TOP_TYPE_IDS, buildTopNodeTypes } from './tops/topOperators.js'
 import { VJ_DECK_TYPE, buildVjDeckNodeTypes } from './tops/vjDeck.js'
@@ -27,6 +28,10 @@ export const PORT_TYPES = {
     laser:    { label: 'Laser',    color: '#39ff14' },
     // A clock (src/project/graph/beatClock.js): a Beat's tempo and phase, wired into an Oscillator.
     clock:    { label: 'Clock',    color: '#ffd166' },
+    // One rig's worth of light (src/project/nodes/light.engine): what flows from Look to Patch.
+    light:    { label: 'Light',    color: '#ff5fa2' },
+    // Whole DMX universes, 512 channels each: Patch to DMX Universe Out, DMX Universe In to Room View.
+    dmx:      { label: 'DMX',      color: '#ffb347' },
     any:      { label: 'Any',      color: '#888888' },
 }
 
@@ -91,9 +96,22 @@ export const FAMILY_BY_TYPE = {
     'source.webcam': 'bring-in',
     'source.mic': 'bring-in',
     'device.midi.in': 'bring-in',
+    'device.midi.control': 'bring-in',
     'device.mesh.in': 'bring-in',
     'device.osc.in': 'bring-in',
     'device.dmx.in': 'bring-in',
+    'device.dmx.universe.in': 'bring-in',
+    'light.look': 'bring-in',
+    'light.colour': 'make',
+    'light.move': 'make',
+    'light.strobe': 'make',
+    'light.mix': 'make',
+    'light.patch': 'make',
+    'dmx.channels': 'make',
+    'dmx.fixture': 'make',
+    'dmx.merge': 'make',
+    'light.view': 'watch',
+    'device.dmx.universe.out': 'send-out',
     'light.desk': 'bring-in',
     'light.apc40': 'bring-in',
     'source.ar': 'bring-in',
@@ -808,6 +826,29 @@ export const NODE_TYPES = {
         defaultFrame: { width: 340, height: 300 },
     },
 
+    // One knob, fader or pad: press Learn on the card, touch it, and it drives a wire (0..1, or Min..Max).
+    'device.midi.control': {
+        id: 'device.midi.control',
+        label: 'MIDI Control',
+        category: 'device',
+        runtime: 'web',
+        singleton: false,
+        keywords: ['midi', 'knob', 'fader', 'pad', 'button', 'learn', 'map', 'controller', 'cc', 'note', 'apc'],
+        inputs: [
+            { id: 'min', type: 'number', label: 'Min', default: 0 },
+            { id: 'max', type: 'number', label: 'Max', default: 1 },
+            // A knob says nothing until it is moved; until then Value reads this.
+            { id: 'start', type: 'number', label: 'At start', default: 0 },
+        ],
+        outputs: [
+            { id: 'value', type: 'number', label: 'Value' },
+            { id: 'on', type: 'boolean', label: 'On' },
+            { id: 'count', type: 'signal', label: 'Count' },
+        ],
+        defaultValues: {},
+        render: 'hidden',
+    },
+
     'device.midi.in': {
         id: 'device.midi.in',
         label: 'MIDI In',
@@ -825,6 +866,11 @@ export const NODE_TYPES = {
             { id: 'cc',       type: 'number', label: 'CC'       },
             { id: 'value',    type: 'number', label: 'Value'    },
             { id: 'trigger',  type: 'signal', label: 'Trigger'  },
+            // 1 while any key is down; bend -1..1 with 0 at rest; pressure 0..1.
+            { id: 'gate',     type: 'number', label: 'Gate'     },
+            { id: 'bend',     type: 'number', label: 'Bend'     },
+            { id: 'pressure', type: 'number', label: 'Pressure' },
+            { id: 'program',  type: 'number', label: 'Program'  },
         ],
         // channel 0 = every channel. Defaulting to 1 silently dropped every
         // message from a controller set to any other channel.
@@ -845,7 +891,7 @@ export const NODE_TYPES = {
 
     'device.dmx.in': {
         id: 'device.dmx.in',
-        label: 'DMX In',
+        label: 'Desk In',
         category: 'device',
         // Read from this di.iiii's lighting desk, which receives Art-Net and
         // sACN from a console (serverXR/src/lighting/dmxin.js); the page asks
@@ -867,6 +913,232 @@ export const NODE_TYPES = {
         defaultValues: {},
         render: 'panel-2d',
         defaultFrame: { width: 320, height: 260 },
+    },
+
+    // --- The light chain (src/project/nodes/light.engine): real light values, cooked 40 times a second.
+    // Look -> Colour / Move / Strobe / Mix -> Patch -> DMX Universe Out; DMX Universe In -> Room View.
+    'light.look': {
+        id: 'light.look',
+        label: 'Look',
+        category: 'device',
+        runtime: 'web',
+        singleton: false,
+        keywords: ['light', 'look', 'scene', 'chase', 'play', 'show', 'speed', 'lights'],
+        inputs: [
+            { id: 'look', type: 'string', label: 'Look', default: '', optionsFrom: 'light-looks' },
+            // For a pad, a slider or a counter: 1 is the first look, 0 leaves the choice to Look.
+            { id: 'number', type: 'number', label: 'Look number', default: 0 },
+            { id: 'speed', type: 'number', label: 'Speed', default: 1 },
+            { id: 'clock', type: 'clock', label: 'Clock' },
+            { id: 'restart', type: 'signal', label: 'Restart' },
+        ],
+        outputs: [{ id: 'light', type: 'light', label: 'Light' }],
+        defaultValues: {},
+        render: 'hidden',
+    },
+    'light.colour': {
+        id: 'light.colour',
+        label: 'Look Colour',
+        category: 'device',
+        runtime: 'web',
+        singleton: false,
+        keywords: ['light', 'colour', 'color', 'tint', 'palette', 'white', 'lights'],
+        inputs: [
+            { id: 'light', type: 'light', label: 'Light' },
+            // Empty = that part of the look stays as it was made.
+            { id: 'colour', type: 'color', label: 'Colour', default: '' },
+            { id: 'white', type: 'color', label: 'White', default: '' },
+            { id: 'mix', type: 'number', label: 'Amount', default: 1 },
+        ],
+        outputs: [{ id: 'light', type: 'light', label: 'Out' }],
+        defaultValues: {},
+        render: 'hidden',
+    },
+    'light.move': {
+        id: 'light.move',
+        label: 'Look Movement',
+        category: 'device',
+        runtime: 'web',
+        singleton: false,
+        keywords: ['light', 'move', 'movement', 'pan', 'tilt', 'head', 'size', 'still'],
+        inputs: [
+            { id: 'light', type: 'light', label: 'Light' },
+            // 0 = every head stands still at the middle of its own path, 1 = as made. Never more than made.
+            { id: 'size', type: 'number', label: 'Size', default: 1 },
+        ],
+        outputs: [{ id: 'light', type: 'light', label: 'Out' }],
+        defaultValues: {},
+        render: 'hidden',
+    },
+    'light.strobe': {
+        id: 'light.strobe',
+        label: 'Look Strobe',
+        category: 'device',
+        runtime: 'web',
+        singleton: false,
+        keywords: ['light', 'strobe', 'flash', 'blink', 'shutter'],
+        inputs: [
+            { id: 'light', type: 'light', label: 'Light' },
+            { id: 'on', type: 'any', label: 'On', toggle: true },
+            { id: 'rate', type: 'number', label: 'Flashes a beat', default: 4 },
+            { id: 'length', type: 'number', label: 'Length', default: 0.5 },
+            { id: 'own', type: 'boolean', label: 'Keep own strobe', default: true },
+            { id: 'clock', type: 'clock', label: 'Clock' },
+        ],
+        outputs: [{ id: 'light', type: 'light', label: 'Out' }],
+        defaultValues: {},
+        render: 'hidden',
+    },
+    'light.mix': {
+        id: 'light.mix',
+        label: 'Look Mix',
+        category: 'device',
+        runtime: 'web',
+        singleton: false,
+        keywords: ['light', 'mix', 'crossfade', 'fade', 'level', 'master', 'dimmer'],
+        inputs: [
+            { id: 'a', type: 'light', label: 'A' },
+            { id: 'b', type: 'light', label: 'B' },
+            { id: 'mix', type: 'number', label: 'Mix', default: 0 },
+            { id: 'level', type: 'number', label: 'Level', default: 1 },
+        ],
+        outputs: [{ id: 'light', type: 'light', label: 'Out' }],
+        defaultValues: {},
+        render: 'hidden',
+    },
+    'light.patch': {
+        id: 'light.patch',
+        label: 'Patch',
+        category: 'device',
+        runtime: 'web',
+        singleton: false,
+        keywords: ['patch', 'dmx', 'address', 'universe', 'fixture', 'light', 'channels'],
+        inputs: [{ id: 'light', type: 'light', label: 'Light' }],
+        outputs: [{ id: 'dmx', type: 'dmx', label: 'DMX' }],
+        defaultValues: {},
+        render: 'hidden',
+    },
+    // DMX by hand (light.engine/handDmx.js): numbers to channels, a lamp by type and address, lines joined.
+    'dmx.channels': {
+        id: 'dmx.channels',
+        label: 'DMX Channels',
+        category: 'device',
+        runtime: 'web',
+        singleton: false,
+        keywords: ['dmx', 'channel', 'channels', 'number', 'level', 'artnet', 'art-net', 'universe', 'fader', 'constant', 'value to dmx'],
+        inputs: [
+            // More channels: wire one DMX Channels into the next.
+            { id: 'more', type: 'dmx', label: 'Add to' },
+            { id: 'universe', type: 'number', label: 'Universe', default: 0, min: 0, max: 32767, step: 1 },
+            { id: 'start', type: 'number', label: 'Start', default: 1, min: 1, max: 512, step: 1 },
+        ],
+        instanceInputs: (node) => channelPorts(node.values),
+        instanceFields: true,
+        outputs: [{ id: 'dmx', type: 'dmx', label: 'DMX' }],
+        defaultValues: { count: 4, range: '1', bits: '8' },
+        configInputs: [
+            { id: 'count', type: 'number', label: 'How many', default: 4, min: 1, max: MAX_CHANNELS, step: 1 },
+            { id: 'range', type: 'string', label: 'Numbers run', options: [{ value: '1', label: '0 to 1' }, { value: '255', label: '0 to 255' }] },
+            { id: 'bits', type: 'string', label: 'Fineness', options: [{ value: '8', label: '8 bit, one channel' }, { value: '16', label: '16 bit, two channels' }] },
+        ],
+        render: 'hidden',
+    },
+    'dmx.fixture': {
+        id: 'dmx.fixture',
+        label: 'DMX Fixture',
+        category: 'device',
+        runtime: 'web',
+        singleton: false,
+        keywords: ['dmx', 'fixture', 'lamp', 'light', 'par', 'moving head', 'rgb', 'rgbw', 'dimmer', 'address', 'profile', 'patch'],
+        inputs: [
+            { id: 'more', type: 'dmx', label: 'Add to' },
+            { id: 'universe', type: 'number', label: 'Universe', default: 0, min: 0, max: 32767, step: 1 },
+            { id: 'address', type: 'number', label: 'Address', default: 1, min: 1, max: 512, step: 1 },
+        ],
+        instanceInputs: (node) => lampPorts(node.values),
+        instanceFields: true,
+        outputs: [{ id: 'dmx', type: 'dmx', label: 'DMX' }],
+        defaultValues: { type: 'dimmer-rgbw', channels: 'dimmer, red, green, blue', copies: 1 },
+        configInputs: [
+            { id: 'type', type: 'string', label: 'Lamp', options: LAMP_TYPES.map(({ value, label }) => ({ value, label })) },
+            { id: 'channels', type: 'string', label: 'My channel list', note: 'In the order of the manual, for example: dimmer, red, green, blue, -, shutter=255' },
+            { id: 'copies', type: 'number', label: 'How many in a row', default: 1, min: 1, max: 512, step: 1 },
+        ],
+        render: 'hidden',
+    },
+    'dmx.merge': {
+        id: 'dmx.merge',
+        label: 'DMX Merge',
+        category: 'device',
+        runtime: 'web',
+        singleton: false,
+        keywords: ['dmx', 'merge', 'join', 'htp', 'ltp', 'priority', 'combine', 'universe'],
+        inputs: ['a', 'b', 'c', 'd'].map((id) => ({ id, type: 'dmx', label: id.toUpperCase() })),
+        outputs: [{ id: 'dmx', type: 'dmx', label: 'DMX' }],
+        defaultValues: { mode: 'high' },
+        configInputs: [
+            { id: 'mode', type: 'string', label: 'Who wins', options: [
+                { value: 'high', label: 'The highest level (HTP)' },
+                { value: 'last', label: 'The last to change (LTP)' },
+                { value: 'top', label: 'The lower input lies on top' },
+            ] },
+        ],
+        render: 'hidden',
+    },
+    'light.view': {
+        id: 'light.view',
+        label: 'Room View',
+        category: 'view',
+        runtime: 'web',
+        singleton: false,
+        keywords: ['room', 'view', 'lights', 'visualizer', 'preview', 'rig', 'stage'],
+        inputs: [{ id: 'dmx', type: 'dmx', label: 'DMX' }],
+        outputs: [],
+        defaultValues: {},
+        render: 'hidden',
+    },
+    'device.dmx.universe.out': {
+        id: 'device.dmx.universe.out',
+        label: 'DMX Out',
+        category: 'device',
+        // Art-Net or sACN from the machine di runs on. The settings say where; whether this computer may reach
+        // real lamps at all is a switch on the computer, never in the project (lightEngineRoutes.js).
+        runtime: 'web',
+        singleton: false,
+        keywords: ['dmx', 'artnet', 'art-net', 'universe', 'out', 'send', 'lights', '512'],
+        inputs: [
+            { id: 'dmx', type: 'dmx', label: 'DMX' },
+            { id: 'on', type: 'any', label: 'On', toggle: true },
+            { id: 'blackout', type: 'any', label: 'Blackout', toggle: true },
+            // 0 = every universe that comes in.
+            { id: 'universe', type: 'number', label: 'Universe', zero: 'all', default: 0, min: 0, max: 32767, step: 1 },
+        ],
+        outputs: [],
+        defaultValues: { by: 'test', to: '', rate: 40, stop: 'dark' },
+        configInputs: [
+            { id: 'by', type: 'string', label: 'Send by', options: [
+                { value: 'test', label: 'Test line, this computer only' },
+                { value: 'artnet', label: 'Art-Net' },
+                { value: 'sacn', label: 'sACN (E1.31)' },
+            ] },
+            { id: 'to', type: 'string', label: 'To address', note: 'The number of your DMX box, for example 2.0.0.10. sACN may stay empty: it finds the box itself.' },
+            { id: 'rate', type: 'number', label: 'Times a second', default: 40, min: 1, max: 40, step: 1 },
+            { id: 'stop', type: 'string', label: 'When turned off', options: [{ value: 'dark', label: 'Light goes dark' }, { value: 'hold', label: 'Last light stays' }] },
+            { id: 'network', type: 'string', label: 'Real lights', optionsFrom: 'dmx-network' },
+        ],
+        render: 'hidden',
+    },
+    'device.dmx.universe.in': {
+        id: 'device.dmx.universe.in',
+        label: 'DMX In',
+        category: 'device',
+        runtime: 'web',
+        singleton: false,
+        keywords: ['dmx', 'artnet', 'art-net', 'universe', 'in', 'receive', 'monitor', '512'],
+        inputs: [{ id: 'universe', type: 'number', label: 'Universe', zero: 'all', default: 0 }],
+        outputs: [{ id: 'dmx', type: 'dmx', label: 'DMX' }],
+        defaultValues: {},
+        render: 'hidden',
     },
 
     'device.mesh.in': {
@@ -905,7 +1177,7 @@ export const NODE_TYPES = {
 
     'device.dmx.out': {
         id: 'device.dmx.out',
-        label: 'DMX Out',
+        label: 'Desk Out',
         category: 'device',
         runtime: 'web',
         singleton: false,
@@ -1009,6 +1281,8 @@ export const NODE_TYPES = {
             // what should hold a note — and MIDI In's rising count re-strikes.
             { id: 'trigger',  type: 'any',    label: 'Trigger' },
             { id: 'channel',  type: 'number', label: 'Channel',  default: 1 },
+            // Empty = every instrument plugged in.
+            { id: 'device',   type: 'string', label: 'Device',   default: '', optionsFrom: 'midi-outs' },
         ],
         outputs: [
             { id: 'status', type: 'string', label: 'Status' },
@@ -3852,6 +4126,25 @@ export const arePortsCompatible = (fromType, toType) => {
     return colorVec || numberToVec
 }
 
+// Two joints that do not fit, but one node between them makes them fit: a Number dropped on a DMX input is a
+// DMX Channels. The wire puts that node there itself (RawEditor handleCreateEdge).
+const BRIDGES = {
+    'number>dmx': { typeId: 'dmx.channels', input: 'v1', output: 'dmx' },
+    'color>dmx': { typeId: 'dmx.fixture', input: 'colour', output: 'dmx' },
+    'light>dmx': { typeId: 'light.patch', input: 'light', output: 'dmx' },
+}
+export const bridgeFor = (fromType, toType) => (arePortsCompatible(fromType, toType) ? null : BRIDGES[`${fromType}>${toType}`] || null)
+export const canWire = (fromType, toType) => arePortsCompatible(fromType, toType) || Boolean(BRIDGES[`${fromType}>${toType}`])
+
+/** Where a wire of this type lands on a fresh node: the same type first, then anything it fits. */
+export const landingPort = (node, fromType) => {
+    const ports = getNodeInputs(node).filter((port) => arePortsCompatible(fromType, port.type))
+    const first = landingFirst[node?.typeId]
+    return ports.find((port) => port.id === first) || ports.find((port) => port.type === fromType) || ports[0] || null
+}
+// A number means the level, not the universe.
+export const landingFirst = { 'dmx.channels': 'v1', 'dmx.fixture': 'dimmer' }
+
 // Create a node instance from a type ID.
 // The returned object is what gets stored in the document.
 export const createNode = (typeId, options = {}) => {
@@ -3978,6 +4271,27 @@ export const isNodeMadeOfCode = (typeId) => Boolean(NODE_TYPES[typeId]) && !CONT
 
 export const isNodeTypeImplemented = (typeId) => !UNIMPLEMENTED_NODE_TYPES.has(typeId)
 
+// What other node tools call the same thing, so a person who knows one finds it here.
+const OTHER_NAMES = {
+    'value.number': 'constant slider fader float',
+    'math.op': 'gain multiply add subtract maths',
+    'math.range': 'remap scale math gain offset',
+    'signal.lfo': 'lfo sine wave pulse square saw oscillator',
+    'signal.lag': 'filter smooth slew',
+    'node.null': 'null base through',
+    'geom.geo': 'base container group comp subpatch',
+    'view.text': 'comment note annotate',
+    'dmx.channels': 'constant shuffle dmx to channels',
+    'dmx.merge': 'priority htp ltp',
+}
+
+/** Can this node be stepped over: an input that is the same kind as an output, or a DMX Out (it goes quiet). */
+export const bypassPort = (node, portId) => {
+    const type = getNodeOutputs(node).find((port) => port.id === portId)?.type
+    return type ? getNodeInputs(node).find((port) => port.type === type)?.id || null : null
+}
+export const canBypass = (node) => node?.typeId === 'device.dmx.universe.out' || getNodeOutputs(node).some((port) => bypassPort(node, port.id))
+
 export const listNodeTypes = ({ category = 'all', query = '', runtime = 'any', includeUnimplemented = false } = {}) => {
     const q = String(query || '').trim().toLowerCase()
     return Object.values(NODE_TYPES).filter(type => {
@@ -3988,7 +4302,9 @@ export const listNodeTypes = ({ category = 'all', query = '', runtime = 'any', i
         if (category !== 'all' && type.category !== category) return false
         if (runtime !== 'any' && type.runtime !== 'any' && type.runtime !== runtime) return false
         if (!q) return true
-        return `${type.label} ${type.id} ${type.category} ${(type.keywords || []).join(' ')}`.toLowerCase().includes(q)
+        // word by word, so "dmx out" and "out dmx" both find it
+        const text = `${type.label} ${type.id} ${type.category} ${(type.keywords || []).join(' ')} ${OTHER_NAMES[type.id] || ''}`.toLowerCase()
+        return q.split(/\s+/).every((word) => text.includes(word))
     })
 }
 

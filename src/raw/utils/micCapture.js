@@ -20,7 +20,7 @@ export function useMicCapture(onLevels) {
     useEffect(() => {
         if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
             setStatus(MEDIA_CAPTURE_STATUS.UNAVAILABLE)
-            setErrorMessage('Microphone access is not supported in this browser.')
+            setErrorMessage(globalThis.isSecureContext === false ? 'The browser gives the microphone only to https or localhost pages.' : 'Microphone access is not supported in this browser.')
             return undefined
         }
         const AudioCtx = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext)

@@ -1,4 +1,5 @@
 import { getNodeType } from '../../../project/nodeRegistry.js'
+import { LIVE_FACE_TYPES } from '../../../project/nodes/liveFaceTypes.js'
 
 // WHICH cards carry a live preview, and how it is made. Pure — cardGeometry
 // reads it to grow the card, so it must never pull in three.js or a renderer.
@@ -71,7 +72,8 @@ export const cardPreviewKind = (typeId) => {
     let kind = null
     if (type && FACE_TYPES[typeId]) kind = GROWING_FACES.has(FACE_TYPES[typeId]) ? FACE_TYPES[typeId] : null
     else if (type && !NO_PREVIEW.has(typeId)) {
-        if (RIG_TYPES.has(typeId)) kind = 'rig'
+        if (LIVE_FACE_TYPES.has(typeId)) kind = 'engine'
+        else if (RIG_TYPES.has(typeId)) kind = 'rig'
         else if (LIGHT_TYPES.has(typeId)) kind = 'light'
         else if (SHAPE_CARRIERS.has(typeId)) kind = 'shape'
         else if (type.render === 'spatial-3d') kind = 'body'

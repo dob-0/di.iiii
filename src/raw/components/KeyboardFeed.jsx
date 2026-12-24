@@ -35,9 +35,13 @@ export default function KeyboardFeed({ node, onKeyState }) {
             if (typingIn(event.target) || !eventMatches(event, wanted)) return
             onKeyState?.(node.id, false, count)
         }
+        // the key-up never comes when the window loses focus while a key is down: let it go here
+        const blur = () => onKeyState?.(node.id, false, count)
+        window.addEventListener('blur', blur)
         window.addEventListener('keydown', down)
         window.addEventListener('keyup', up)
         return () => {
+            window.removeEventListener('blur', blur)
             window.removeEventListener('keydown', down)
             window.removeEventListener('keyup', up)
             onKeyState?.(node.id, null, null)

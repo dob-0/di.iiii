@@ -20,7 +20,7 @@ export function useWebcamCapture(videoRef) {
 
         if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
             setStatus(WEBCAM_STATUS.UNAVAILABLE)
-            setErrorMessage('Camera access is not supported in this browser.')
+            setErrorMessage(globalThis.isSecureContext === false ? 'The browser gives the camera only to https or localhost pages.' : 'Camera access is not supported in this browser.')
             return undefined
         }
 

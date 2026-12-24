@@ -38,6 +38,8 @@ import TiltFeed from './TiltFeed.jsx'
 import { VISITOR_DEFAULTS } from '../../project/nodes/device.visitor/runtime.js'
 import MidiOutFeed from './MidiOutFeed.jsx'
 import BeatFeed from './BeatFeed.jsx'
+import { MidiControlFeed, MidiInFeed } from '../../project/nodes/device.midi/MidiFeeds.jsx'
+import LightEngineFeed from '../../project/nodes/light.engine/LightEngineFeed.jsx'
 import LightMirrorFeed from './LightMirrorFeed.jsx'
 import { MeshInFeed, MeshOutFeed } from './MeshFeeds.jsx'
 import ButtonPanelWindow from './ButtonPanelWindow.jsx'
@@ -79,10 +81,10 @@ import { useProjectPresence } from '../../project/hooks/useProjectPresence.js'
 import { createEntityOfType, getInspectorSections } from '../../project/entityRegistry.js'
 import { currentAuthor } from '../../project/authorship.js'
 import useDeleteConfirm from '../../hooks/useDeleteConfirm.jsx'
-import { createEdge, createNode, getCardMainField, getNodeFamily, getNodeType, isNodeMadeOfCode, operationLabelPatch } from '../../project/nodeRegistry.js'
+import { canBypass, canWire, createEdge, createNode, getNodeInputs, getNodeOutputs, getCardMainField, getNodeFamily, getNodeType, isNodeMadeOfCode, operationLabelPatch } from '../../project/nodeRegistry.js'
 import { deriveNodeInspectorSections } from '../../project/graph/nodeInspectorSections.js'
 import { readNode } from '../../project/graph/nodeReading.js'
-import { createFrameMemory, createNodeGraphContext, evaluateNodeInput, evaluateNodeInputs } from '../../project/graph/nodeGraphRuntime.js'
+import { createFrameMemory, createNodeGraphContext, evaluateNodeInput, evaluateNodeInputs, evaluateNodeOutput } from '../../project/graph/nodeGraphRuntime.js'
 import { resolveScopeWorldNode } from '../utils/viewportWorldState.js'
 import { hasClockNode } from '../../project/graph/useGraphClock.js'
 import { useDocumentClock } from '../../project/graph/useDocumentClock.js'
@@ -120,6 +122,9 @@ import { RAW_NARROW_VIEWPORT, RAW_WINDOW_MINIMIZED_HEIGHT, RAW_WINDOW_PADDING, c
 import { CARD_WIDTH, cardHeight, getCardBox } from '../utils/cardGeometry.js'
 import { settleCardStacks } from '../utils/cardStacks.js'
 import { placeNewCard } from '../utils/cardPlacement.js'
+import { copyNodes, pasteNodes } from '../utils/nodeClipboard.js'
+import { NODE_RECIPES, recipeOps } from '../utils/nodeRecipes.js'
+import { fitsInWire, healOps, insertOps, makeRoom, nextAddress, wireLanding, wireOps } from '../utils/wireOps.js'
 import { isPaletteSummons, readChosenZen, resolveZenPreference, writeZenPreference, liftAutoZen, isAutoZen } from '../utils/zenMode.js'
 import {
     clearLocalWorkspaceDocument,
@@ -1308,10 +1313,54 @@ export default function RawEditor({
         workspaceTop: chromeVisible ? workspaceTop : RAW_WINDOW_PADDING
     }), [chromeVisible, graphViewport, workspaceTop])
 
+    // What a node made from a wire is wired to: the wire let go on empty canvas, or the wire it goes into.
+    const wireNewNode = (place, node) => {
+        const base = { nodes: authoredNodes, edges: document.edges || [], createdBy: currentAuthor(displayName) }
+        if (place.edgeId) {
+            const edge = base.edges.find((candidate) => candidate.id === place.edgeId)
+            return edge ? insertOps({ ...base, edge, node, isNew: true }) : []
+        }
+        if (!place.wire) return []
+        const { back, fromNodeId, fromPort, fromPortType, toPort, toPortType } = place.wire
+        if (back) {
+            const out = getNodeOutputs(node).find((port) => port.type === toPortType) || getNodeOutputs(node).find((port) => canWire(port.type, toPortType))
+            return out ? wireOps({ ...base, extra: [node], fromNodeId: node.id, fromPort: out.id, toNodeId: fromNodeId, toPort }) : []
+        }
+        const landing = wireLanding(node, fromPortType)
+        return landing ? wireOps({ ...base, extra: [node], fromNodeId, fromPort, toNodeId: node.id, toPort: landing.id }) : []
+    }
+    // The list opened from a wire offers what fits it: 0 = the same kind, 1 = fits too, null = not offered.
+    const paletteFits = (place) => {
+        let test = null
+        if (place.edgeId) {
+            const edge = (document.edges || []).find((candidate) => candidate.id === place.edgeId)
+            const from = edge && authoredNodes.find((n) => n.id === edge.fromNodeId)
+            const to = edge && authoredNodes.find((n) => n.id === edge.toNodeId)
+            const a = from && getNodeOutputs(from, authoredNodes).find((p) => p.id === edge.fromPort)?.type
+            const b = to && getNodeInputs(to, authoredNodes).find((p) => p.id === edge.toPort)?.type
+            if (!a || !b) return null
+            test = (node) => { const fit = fitsInWire(node, a, b); return fit ? (fit.input.type === a && fit.output.type === b ? 0 : 1) : null }
+        } else if (place.wire?.back) {
+            const type = place.wire.toPortType
+            test = (node) => (getNodeOutputs(node).some((p) => p.type === type) ? 0 : getNodeOutputs(node).some((p) => canWire(p.type, type)) ? 1 : null)
+        } else if (place.wire) {
+            const type = place.wire.fromPortType
+            test = (node) => { const port = wireLanding(node, type); return port ? (port.type === type ? 0 : 1) : null }
+        }
+        if (!test) return null
+        const known = new Map()
+        return (typeId) => {
+            if (!known.has(typeId)) { const node = createNode(typeId); known.set(typeId, node ? test(node) : null) }
+            return known.get(typeId)
+        }
+    }
+
     const handlePaletteCreate = ({ definition, params, placement: palettePlace }) => {
         if (!definition) return
         const place = palettePlace || {}
-        const values = buildNodeValues(definition.id, params, place)
+        const values = { ...buildNodeValues(definition.id, params, place), ...nextAddress(definition.id, authoredNodes) }
+        // Pulled out of a wire, the card stands beside the point the wire was let go at, not over it.
+        const pulled = place.wire ? (place.wire.back ? -1 : 1) * CARD_WIDTH / 2 : 0
         // Step aside until the card lands CLEAR of every existing card in this
         // scope. New cards used to land square on old ones — the audit watched
         // a Merge bury a Cube's whole header, and a card land over another's
@@ -1329,7 +1378,7 @@ export default function RawEditor({
         const onBand = (x, y) => Boolean(band) && x < band.maxX && x + CARD_WIDTH > band.minX
             && y < band.maxY && y + newCardHeight > band.minY
         const placed = placeNewCard({
-            point: { x: place.graphX ?? place.clientX ?? 280, y: place.graphY ?? place.clientY ?? 160 },
+            point: { x: (place.graphX ?? place.clientX ?? 280) + pulled, y: place.graphY ?? place.clientY ?? 160 },
             height: newCardHeight,
             below: getNodeType(definition.id)?.render === 'spatial-3d',
             taken: [
@@ -1343,6 +1392,9 @@ export default function RawEditor({
         if (values.frame) {
             values.frame = placeFrameForNewNode(values.frame, { typeId: definition.id, graphX: cardX, graphY: cardY, values }, place, siblings.map((node) => getCardBox(node, authoredNodes)))
         }
+        const onWire = place.edgeId ? (document.edges || []).find((edge) => edge.id === place.edgeId) : null
+        const room = onWire ? makeRoom({ nodes: authoredNodes, edges: document.edges || [], edge: onWire, height: newCardHeight }) : null
+        if (room) { cardX = room.x; cardY = room.y }
         const nextNode = createNode(definition.id, {
             values,
             graphX: cardX,
@@ -1360,9 +1412,12 @@ export default function RawEditor({
         const interior = definition.id === STUDIO_TYPE_ID
             ? buildStudioInterior({ studioNodeId: nextNode.id, workspaceTop })
             : []
+        const wired = wireNewNode(place, nextNode)
         dispatch({ type: 'select-entity', entityId: null })
         applyLocalOps([
             { type: 'createNode', payload: { node: nextNode } },
+            ...wired,
+            ...(room?.ops || []),
             ...interior.map((node) => ({ type: 'createNode', payload: { node } })),
             { type: 'setWorkspaceState', payload: { patch: workspacePatch } }
         ], {
@@ -1850,6 +1905,10 @@ export default function RawEditor({
         handleLiveOutputChange(nodeId, 'y', reading ? reading.y : null)
         handleLiveOutputChange(nodeId, 'live', reading ? reading.live : null)
     }, [handleLiveOutputChange])
+    const handleMidiLearned = useCallback((nodeId, control) => {
+        const node = document.nodes.find((n) => n.id === nodeId)
+        if (node) applyLocalOps({ type: 'updateNode', payload: { nodeId, patch: { values: { control } } } })
+    }, [document.nodes, applyLocalOps])
     const handleMidiOutStatus = useCallback((nodeId, status) => {
         handleLiveOutputChange(nodeId, 'status', status)
     }, [handleLiveOutputChange])
@@ -1890,10 +1949,54 @@ export default function RawEditor({
     // server's findIdlessCreateOp (serverXR/src/opValidation.js) rejected
     // the whole op batch with op_missing_id. Mint the id here, at the one
     // place a raw wire-drop payload becomes an edge op.
-    const handleCreateEdge = useCallback((payload) => applyLocalOps({
-        type: 'createEdge',
-        payload: { edge: createEdge(payload.fromNodeId, payload.fromPort, payload.toNodeId, payload.toPort) }
-    }), [applyLocalOps])
+    // An input holds one wire: a new one takes the old one's place. A Number on a DMX input gets the node that
+    // turns it into channels, in the same undo step (wireOps.js).
+    const handleCreateEdge = useCallback((payload) => {
+        const ops = wireOps({ ...payload, nodes: authoredNodes, edges: document.edges || [], createdBy: currentAuthor(displayName) })
+        if (ops.length) applyLocalOps(ops)
+    }, [applyLocalOps, authoredNodes, displayName, document.edges])
+    // A card let go on a wire goes into it; says whether it did.
+    const handleInsertNode = useCallback((edgeId, nodeId, x, y) => {
+        const edge = (document.edges || []).find((e) => e.id === edgeId)
+        const node = authoredNodes.find((n) => n.id === nodeId)
+        if (!edge || !node || (document.edges || []).some((e) => e.fromNodeId === nodeId || e.toNodeId === nodeId)) return false
+        const ops = insertOps({ nodes: authoredNodes, edges: document.edges || [], edge, node, createdBy: currentAuthor(displayName) })
+        if (!ops.length) return false
+        const room = makeRoom({ nodes: authoredNodes.filter((n) => n.id !== nodeId), edges: document.edges || [], edge, height: cardHeight(node, authoredNodes) })
+        applyLocalOps([{ type: 'updateNode', payload: { nodeId, patch: { graphX: room?.x ?? x, graphY: room?.y ?? y } } }, ...ops, ...(room?.ops || [])])
+        return true
+    }, [applyLocalOps, authoredNodes, displayName, document.edges])
+    const handleMoveNodes = useCallback((list) => applyLocalOps(list.map(({ id, x, y }) => ({ type: 'updateNode', payload: { nodeId: id, patch: { graphX: x, graphY: y } } }))), [applyLocalOps])
+    const handleSetPort = useCallback((nodeId, portId, value) => applyLocalOps({ type: 'updateNode', payload: { nodeId, patch: { values: { [portId]: value } } } }), [applyLocalOps])
+    const handleDeleteNodes = useCallback((ids) => applyLocalOps([
+        ...ids.map((nodeId) => ({ type: 'deleteNode', payload: { nodeId } })),
+        { type: 'setWorkspaceState', payload: { patch: { selectedNodeId: null } } }
+    ], { activityMessage: `Deleted ${ids.length} nodes.`, activityLevel: 'warning' }), [applyLocalOps])
+    const handleBypassNodes = useCallback((ids) => {
+        const list = authoredNodes.filter((n) => ids.includes(n.id) && canBypass(n))
+        const on = !list.every((n) => n.values?.bypassed)
+        if (list.length) applyLocalOps(list.map((n) => ({ type: 'updateNode', payload: { nodeId: n.id, patch: { values: { bypassed: on } } } })))
+    }, [applyLocalOps, authoredNodes])
+    // A ready path from the add list: under what is there, so it never lands on a card.
+    const handlePlaceRecipe = (id) => {
+        const siblings = authoredNodes.filter((n) => (n.parentId || null) === (currentScopeId || null)).map((n) => getCardBox(n, authoredNodes))
+        const at = { x: siblings.length ? Math.min(...siblings.map((b) => b.x)) : 60, y: siblings.length ? Math.max(...siblings.map((b) => b.y + b.height)) + 80 : 80 }
+        const { ops } = recipeOps({ id, nodes: authoredNodes, at, parentId: currentScopeId || null, createdBy: currentAuthor(displayName) })
+        if (ops.length) applyLocalOps(ops, { activityMessage: `Placed ${NODE_RECIPES.find((recipe) => recipe.id === id).label.toLowerCase()}.` })
+    }
+    const copiedRef = useRef('')
+    const handleCopyNodes = useCallback((ids) => {
+        copiedRef.current = copyNodes({ nodes: authoredNodes, edges: document.edges || [], ids })
+        window.navigator?.clipboard?.writeText?.(copiedRef.current)?.catch?.(() => {})
+        return copiedRef.current
+    }, [authoredNodes, document.edges])
+    const handlePasteNodes = useCallback((text, at = null) => {
+        const made = pasteNodes({ text: text || copiedRef.current, parentId: currentScopeId || null, at, createdBy: currentAuthor(displayName), nodes: authoredNodes })
+        if (!made.ids.length) return []
+        applyLocalOps([...made.ops, { type: 'setWorkspaceState', payload: { patch: { selectedNodeId: made.ids.length === 1 ? made.ids[0] : null } } }], { activityMessage: `Pasted ${made.ids.length} ${made.ids.length === 1 ? 'node' : 'nodes'}.` })
+        return made.ids
+    }, [applyLocalOps, authoredNodes, currentScopeId, displayName])
+    const handleDuplicateNodes = useCallback((ids) => handlePasteNodes(copyNodes({ nodes: authoredNodes, edges: document.edges || [], ids })), [authoredNodes, document.edges, handlePasteNodes])
     // Put an interior port on the container's face: place the doorway node and
     // its wire in ONE op batch, so a single undo takes both away and no
     // intermediate state exists where a door sits there wired to nothing.
@@ -1955,11 +2058,14 @@ export default function RawEditor({
         payload: { edgeId }
     }), [applyLocalOps])
     const handleDeleteNode = useCallback((nodeId) => {
+        const node = authoredNodes.find((n) => n.id === nodeId)
         applyLocalOps([
             { type: 'deleteNode', payload: { nodeId } },
+            // what it stood between stays joined
+            ...(node ? healOps({ nodes: authoredNodes, edges: document.edges || [], node }) : []),
             { type: 'setWorkspaceState', payload: { patch: { selectedNodeId: null } } }
         ], { activityMessage: 'Deleted node.', activityLevel: 'warning' })
-    }, [applyLocalOps])
+    }, [applyLocalOps, authoredNodes, document.edges])
     // The node whose inside we are standing in (null at Home).
     const currentScopeNode = currentScopeId ? (nodes.find((node) => node.id === currentScopeId) || null) : null
     // A Geo's own way into Studio: the project's Studio address with ?geo=,
@@ -2027,6 +2133,14 @@ export default function RawEditor({
         () => createNodeGraphContext(document, { now: clockNow, liveOutputs, frameMemory }),
         [document, clockNow, lampTypes, liveOutputs, frameMemory]
     )
+    const graphContextRef = useRef(graphContext)
+    graphContextRef.current = graphContext
+    // What a joint of a card carries now, from the pass the room is drawn with.
+    const readPort = useCallback((node, port, dir) => {
+        const context = graphContextRef.current
+        const now = context.nodesById.get(node.id) || node
+        return dir === 'in' ? evaluateNodeInput(now, port.id, context) : evaluateNodeOutput(now, port.id, context)
+    }, [])
     // A Cue node a person presses fires its cues the way the Perform window does.
     // Not from a preview card (a picture on someone else's page acts on nothing).
     useCueNodeFiring({ document, context: graphContext, applyOps: applySharedOps, enabled: !isPreview })
@@ -2174,15 +2288,7 @@ export default function RawEditor({
                 <MidiInputPanel
                     node={node}
                     values={resolvedValues}
-                    onSignalChange={(nodeId, ports) => {
-                        // null clears every port at once (unmount). Otherwise
-                        // only the ports this message carries are written, so a
-                        // CC does not wipe the last note and vice versa.
-                        for (const portId of ['note', 'velocity', 'cc', 'value', 'trigger']) {
-                            if (ports === null) handleLiveOutputChange(nodeId, portId, null)
-                            else if (ports[portId] !== undefined) handleLiveOutputChange(nodeId, portId, ports[portId])
-                        }
-                    }}
+                    // The window only shows and sets: MidiInFeed puts the values on the ports, open window or not.
                     onConfigChange={(nodeId, patch) => applyLocalOps({
                         type: 'updateNode',
                         payload: { nodeId, patch: { values: { ...node.values, ...patch } } }
@@ -2834,6 +2940,7 @@ export default function RawEditor({
         { id: 'help', label: 'Help', hint: 'what the keys do', run: () => { setHelpOpen(true) } },
         { id: 'chat', label: 'Chat', hint: 'talk to whoever is here', run: () => setChatOpen(true) },
         { id: 'outliner', label: 'Outliner', hint: 'every node in the project', run: () => setOutlinerOpen(true) },
+        ...NODE_RECIPES.map((recipe) => ({ id: `example:${recipe.id}`, label: recipe.label, hint: recipe.hint, run: () => handlePlaceRecipe(recipe.id) })),
         ...hiddenPanelNodes.map((node) => ({
             id: `window:${node.id}`,
             label: frameOf(node).title || node.label || getNodeType(node.typeId)?.label || 'Panel',
@@ -3031,6 +3138,16 @@ export default function RawEditor({
                             onTempo={handleBeatTempo}
                         />
                     ))}
+                {nodes.filter((node) => node.typeId === 'device.midi.in').map((node) => <MidiInFeed key={node.id} node={node} onLiveOutput={handleLiveOutputChange} />)}
+                {nodes.filter((node) => node.typeId === 'device.midi.control').map((node) => (
+                    <MidiControlFeed key={node.id} node={node} inputs={evaluateNodeInputs(node, graphContext)} onLiveOutput={handleLiveOutputChange} onLearned={handleMidiLearned} />
+                ))}
+                {/* OSC In and DMX In read their line inside their window's component. With the window shut that
+                    component runs here, unseen, so a closed window never cuts the signal. */}
+                {nodes
+                    .filter((node) => (node.typeId === 'device.osc.in' || node.typeId === 'device.dmx.in') && !mountedPanelIds.has(node.id))
+                    .map((node) => <div key={node.id} hidden data-windowless={node.typeId}>{renderViewNodeContent(node)}</div>)}
+                <LightEngineFeed nodes={authoredNodes} context={graphContext} clockEpoch={showClockEpoch} projectId={projectId} />
                 {nodes
                     .filter((node) => node.typeId === 'light.desk')
                     .map((node) => (
@@ -3545,6 +3662,16 @@ export default function RawEditor({
                     fitSignal={fitSignal}
                     onEditMainValue={handleEditMainValue}
                     onPromotePort={handlePromotePort}
+                    readPort={readPort}
+                    onSetPort={handleSetPort}
+                    onWireToEmpty={(place) => openPalette({ ...place, fits: paletteFits(place) })}
+                    onInsertNode={handleInsertNode}
+                    onMoveNodes={handleMoveNodes}
+                    onDeleteNodes={handleDeleteNodes}
+                    onCopyNodes={handleCopyNodes}
+                    onPasteNodes={handlePasteNodes}
+                    onDuplicateNodes={handleDuplicateNodes}
+                    onBypassNodes={handleBypassNodes}
                     // Only at the ROOT of a truly blank desk. Inside a
                     // container the same button injected the whole six-node
                     // demo INTO the container the person was filling (seen

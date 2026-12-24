@@ -1,4 +1,4 @@
-import { DOORWAY_OUT_TYPE_ID, getNodeInputs, getNodeType } from '../nodeRegistry.js'
+import { DOORWAY_OUT_TYPE_ID, bypassPort, getNodeInputs, getNodeType } from '../nodeRegistry.js'
 import { isGeometryDescriptor, mergeGeometry } from './geometryDescriptor.js'
 import { NODE_RUNTIMES } from '../nodes/index.js'
 
@@ -122,7 +122,7 @@ export const createNodeGraphContext = (document = {}, { now = 0, liveOutputs = n
     }
 }
 
-const getNodeInputDefault = (node, portId) => {
+export const getNodeInputDefault = (node, portId) => {
     const portDef = getNodeInputs(node).find((port) => port.id === portId)
     return portDef?.default
 }
@@ -167,7 +167,9 @@ export const evaluateNodeOutput = (node, portId, context, stack = new Set()) => 
     const nextStack = new Set(stack)
     nextStack.add(key)
 
-    const result = computeNodeOutput(node, portId, context, nextStack)
+    // Bypassed: what comes in on the first input of the same kind goes straight on.
+    const through = node.values?.bypassed ? bypassPort(node, portId) : null
+    const result = through ? evaluateNodeInput(node, through, context, nextStack) : computeNodeOutput(node, portId, context, nextStack)
     // The poison can land DURING this very computation — the first entrant
     // into a loop discovers the loop somewhere beneath itself, and without
     // this check it would walk out carrying a cut-shaped value nobody else
@@ -296,17 +298,6 @@ const computeNodeOutput = (node, portId, context, nextStack) => {
                 return context?.liveOutputs?.get(`${node.id}:frame`) ?? null
             }
             break
-        case 'device.midi.in':
-            // Live side channel again, written by MidiInputPanel. `trigger` is
-            // declared `signal`, and the runtime computes no signal outputs —
-            // so it carries a monotonically rising count, the same idiom as
-            // time.beat: a consumer sees an event because the number changed,
-            // not by catching a pulse between frames.
-            if (portId === 'note' || portId === 'velocity' || portId === 'cc'
-                || portId === 'value' || portId === 'trigger') {
-                return context?.liveOutputs?.get(`${node.id}:${portId}`) ?? 0
-            }
-            break
         case 'agent.keeper':
             // Same live-output side channel as the capture family: the reply
             // arrives from a network call the panel makes, so it cannot be a
@@ -418,8 +409,10 @@ export const evaluateNodeInput = (node, portId, context, stack = new Set()) => {
         }
     }
 
-    if (node.values?.[portId] !== undefined) return node.values[portId]
-    return getNodeInputDefault(node, portId)
+    // undoing a first typed value leaves null behind: that is "not set", so the port's own start value counts
+    const own = node.values?.[portId]
+    const start = getNodeInputDefault(node, portId)
+    return own === undefined || (own === null && start !== undefined) ? start : own
 }
 
 export const evaluateNodeInputs = (node, context) => {

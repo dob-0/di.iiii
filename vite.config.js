@@ -68,6 +68,32 @@ const lightMirrorDevPlugin = () => ({
     }
 })
 
+// The light chain (Look, Colour, Move, Strobe, Patch, DMX Universe Out / In) reads its rig and looks from a
+// copy of a show in LIGHT_ENGINE_DIR and sends Art-Net to the test line on this machine only.
+const lightEngineDevPlugin = () => ({
+    name: 'light-engine-dev',
+    apply: 'serve',
+    configureServer(server) {
+        const need = createRequire(path.resolve(ROOT_DIR, 'serverXR/package.json'))
+        const app = need('express')()
+        const { registerLightEngineRoutes, openLightLine } = need('./src/routes/lightEngineRoutes.js')
+        registerLightEngineRoutes(app, { dir: process.env.LIGHT_ENGINE_DIR || path.join(process.env.HOME || '', '.cache/di-dev', process.env.DI_DEV_TREE || 'main', 'light-engine') })
+        // a config change makes a new server in the same process while the old one still holds the port
+        globalThis.__diLightLine?.close()
+        const line = globalThis.__diLightLine = openLightLine()
+        app.get('/api/light-engine/line-status', (req, res) => res.json(line.status()))
+        server.middlewares.use((req, res, next) => (req.url?.startsWith('/api/light-engine/') ? app(req, res, next) : next()))
+        const upgrade = (req, socket, head) => {
+            if (!req.url?.startsWith('/api/light-engine/line')) return
+            const from = req.headers.origin ? new URL(req.headers.origin).hostname : ''
+            if (from !== 'localhost' && !from.endsWith('.localhost')) return socket.destroy()
+            line.upgrade(req, socket, head)
+        }
+        server.httpServer?.on('upgrade', upgrade)
+        server.httpServer?.on('close', () => line.close())
+    }
+})
+
 // Restart the dev server when files in public/ change (vite doesn't watch publicDir by default).
 const restartOnPublicChangePlugin = () => {
     const publicDir = path.resolve(ROOT_DIR, 'public')
@@ -563,6 +589,7 @@ export default {
 
         stubXrEmulatorPlugin(),
         lightMirrorDevPlugin(),
+        lightEngineDevPlugin(),
         // Restart server on static/public file change
         restartOnPublicChangePlugin(),
 
@@ -724,7 +751,9 @@ export default {
             // image/model asset fetches silently get back HTML. The backend
             // itself only answers under /serverXR/api/*, so the prefix has
             // to be added back on the way through, not just forwarded as-is.
-            '/api': {
+            // /api/light-engine is this server's own (lightEngineDevPlugin). Matched here too, its WebSocket
+            // was answered twice and the browser dropped the line.
+            '^/api/(?!light-engine/)': {
                 target: DEV_PROXY_API_TARGET,
                 changeOrigin: true,
                 xfwd: true,

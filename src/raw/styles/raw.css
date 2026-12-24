@@ -1760,6 +1760,7 @@
 
 .raw-property-field.is-wired > span {
     color: rgba(255, 255, 255, 0.6);
+    white-space: normal;
 }
 
 .raw-property-field input:disabled,
@@ -2858,6 +2859,80 @@
     left: 0;
     padding-left: var(--di-space-3);
 }
+
+/* What is on the port now, beside its name; numbers in the mono face so they do not dance. */
+.raw-graph-port-value {
+    flex: none;
+    margin-left: 6px;
+    max-width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 500 10px/1 var(--di-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--di-cyan);
+}
+
+.raw-graph-port-value.is-beside { max-width: 84px; }
+.raw-graph-port-row--out .raw-graph-port-value { margin: 0 6px 0 0; }
+
+.raw-graph-port-value i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 4px;
+    vertical-align: -1px;
+    border: 1px solid var(--di-line, rgba(255, 255, 255, 0.2));
+}
+
+.raw-graph-port-value.is-live { position: relative; padding: 4px 3px; border-bottom: 1px dotted rgba(var(--di-cyan-rgb), 0.45); touch-action: none; }
+.raw-graph-port-value.is-number { cursor: ew-resize; }
+.raw-graph-port-value.is-switch,
+.raw-graph-port-value.is-colour { cursor: pointer; }
+.raw-graph-port-value.is-live:hover { background: rgba(var(--di-cyan-rgb), 0.18); }
+.raw-graph-port-value input[type='color'] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+
+.raw-graph-port-type {
+    width: 64px;
+    height: 18px;
+    margin-left: 6px;
+    padding: 0 4px;
+    border: 1px solid var(--di-cyan);
+    border-radius: 0;
+    background: var(--di-surface);
+    color: var(--di-text);
+    font: 500 10px/1 var(--di-mono);
+}
+
+.raw-graph-wire-value {
+    fill: var(--di-text);
+    stroke: var(--di-surface);
+    stroke-width: 4px;
+    paint-order: stroke;
+    font: 500 11px/1 var(--di-mono);
+    text-anchor: middle;
+    pointer-events: none;
+}
+
+.raw-graph-box { position: absolute; z-index: 3; border: 1px solid var(--di-cyan); background: rgba(var(--di-cyan-rgb), 0.1); pointer-events: none; }
+.raw-graph-node-card.is-bypassed { border-style: dashed; }
+.raw-graph-node-card.is-bypassed > * { opacity: 0.45; }
+
+.raw-card-learn {
+    position: absolute;
+    left: 12px;
+    z-index: 2;
+    height: 22px;
+    padding: 0 8px;
+    border: 1px solid var(--di-cyan);
+    border-radius: 0;
+    background: #05080a;
+    color: var(--di-cyan);
+    font: 600 10px/1 var(--di-mono);
+    cursor: pointer;
+}
+
+.raw-card-learn.is-on { background: var(--di-cyan); color: #05080a; }
 
 .raw-graph-port-row--out {
     right: 0;
@@ -5379,6 +5454,10 @@
     background: rgba(var(--di-danger-rgb), 0.18);
 }
 
+.raw-wire-insert { transform: translate(-50%, 20%); border-color: rgba(var(--di-cyan-rgb), 0.7); color: var(--di-cyan); }
+.raw-wire-insert:hover,
+.raw-wire-insert:focus-visible { background: rgba(var(--di-cyan-rgb), 0.18); }
+
 .raw-wire-notice {
     position: fixed;
     transform: translate(-50%, -130%);
@@ -6599,3 +6678,8 @@ body:has(.mode-mark) .raw-graph-zoom-controls {
 .raw-card-on-air { position: absolute; left: 0; bottom: calc(100% + var(--raw-card-header-h, 44px) + 10px); z-index: 4; pointer-events: none; padding: 2px 10px;
   border-radius: 4px; background: #ff3b30; color: #fff; font-weight: 800; font-size: 18px; line-height: 26px; white-space: nowrap; }
 .raw-card-on-air.is-desk { font-size: 30px; line-height: 38px; white-space: normal; width: max-content; max-width: 720px; }
+
+.raw-inspector-network { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--di-space-2); min-width: 0; }
+.raw-inspector-network button { min-height: 32px; border: 1px solid var(--di-line); border-radius: 0; background: transparent; color: var(--di-text); font: inherit; cursor: pointer; }
+.raw-inspector-network button:hover { border-color: var(--di-cyan); }
+.raw-inspector-network em { color: var(--di-text-muted); font-style: normal; white-space: normal; overflow-wrap: anywhere; }

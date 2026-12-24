@@ -1,3 +1,4 @@
+import { apiBaseUrl } from '../../../services/apiClient.js'
 import { useEffect, useSyncExternalStore } from 'react'
 
 // Shared read-only pollers for the live local lighting desk:
@@ -31,6 +32,7 @@ const notifyDesk = () => {
     for (const fn of deskListeners) fn()
 }
 
+const API = `${import.meta.env.DEV ? '' : apiBaseUrl}/api/light-mirror`
 const fetchWithTimeout = async (url) => {
     const controller = typeof AbortController === 'function' ? new AbortController() : null
     const timer = controller ? setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS) : null
@@ -50,7 +52,7 @@ const pollDmxOnce = async () => {
     if (frameInflight || typeof fetch !== 'function') return
     frameInflight = true
     try {
-        const next = await fetchWithTimeout('/api/light-mirror/dmx')
+        const next = await fetchWithTimeout(`${API}/dmx`)
         // Skip update when server rev and ok status are unchanged (zero idle churn).
         if (currentFrame && Boolean(currentFrame.ok) === Boolean(next.ok)) {
             if (next.ok && next.rev === currentFrame.rev) return
@@ -79,7 +81,7 @@ const pollDeskOnce = async () => {
     if (deskInflight || typeof fetch !== 'function') return
     deskInflight = true
     try {
-        const next = await fetchWithTimeout('/api/light-mirror/desk')
+        const next = await fetchWithTimeout(`${API}/desk`)
         if (currentDesk && Boolean(currentDesk.ok) === Boolean(next.ok)) {
             if (next.ok && next.rev === currentDesk.rev) return
             if (!next.ok && currentDesk.error === next.error) return
