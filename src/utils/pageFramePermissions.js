@@ -16,3 +16,10 @@ export function pageAllow(deviceAccess) {
 // allow-same-origin is NOT here: the public page and the Studio preview add it only for deviceAccess (owner opt-in in
 // presentationState), because getUserMedia is impossible in an opaque origin.
 export const PAGE_SANDBOX = 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals allow-downloads'
+
+// A preview (`?preview=1`: a hub card, a map surface on a wall) is looked at, not used, so it may not save files: the list
+// lets a page save without a click too, and a save dialog must never open over a wall.
+export function publicPageSandbox({ deviceAccess = false, isPreview = false } = {}) {
+    const list = isPreview ? PAGE_SANDBOX.replace(' allow-downloads', '') : PAGE_SANDBOX
+    return deviceAccess ? `${list} allow-same-origin` : list
+}

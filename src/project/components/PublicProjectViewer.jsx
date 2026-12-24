@@ -50,7 +50,7 @@ import useOutputMode from '../viewport/useOutputMode.js'
 import { renderPlan } from '../../shared/renderPlan.js'
 import useRenderMode from '../viewport/useRenderMode.js'
 import { useGraphMakesRoom } from './graphRoom.js'
-import { PAGE_SANDBOX, pageAllow } from '../../utils/pageFramePermissions.js'
+import { pageAllow, publicPageSandbox } from '../../utils/pageFramePermissions.js'
 import { createCodePageReadBridge } from '../../components/codePageReadBridge.js'
 import { createCodePageStoreBridge, createDirectStoreCommitter } from '../../components/codePageStoreBridge.js'
 import { createBridgeSecret, pageUsesBridgeSecret } from '../../components/codePageFrameSecret.js'
@@ -804,7 +804,7 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                         title={viewerTitle}
                         src={codeUrl}
                         loading="lazy"
-                        sandbox={presentationState.deviceAccess ? `${PAGE_SANDBOX} allow-same-origin` : PAGE_SANDBOX}
+                        sandbox={publicPageSandbox({ deviceAccess: presentationState.deviceAccess, isPreview })}
                         allow={pageAllow(presentationState.deviceAccess)}
                         referrerPolicy="strict-origin-when-cross-origin"
                         style={{
@@ -822,7 +822,7 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                         ref={iframeRef}
                         title={viewerTitle}
                         srcDoc={previewDocument}
-                        sandbox={presentationState.deviceAccess ? `${PAGE_SANDBOX} allow-same-origin` : PAGE_SANDBOX}
+                        sandbox={publicPageSandbox({ deviceAccess: presentationState.deviceAccess, isPreview })}
                         allow={pageAllow(presentationState.deviceAccess)}
                         style={{
                             border: 0,

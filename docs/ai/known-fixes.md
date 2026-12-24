@@ -2243,5 +2243,5 @@ Guard: `desktop/test/handlers.check.js` "full browser: a tab that may open the w
 
 **Symptom:** on a published code page a `<a download>` link (a shop's painted-toy picture) saved no file and showed no error; the same page opened as a plain file saved it.
 **Cause:** di shows code pages in a sandboxed frame whose list had no `allow-downloads`, so the browser drops the download silently. The list was also written out by hand in four files.
-**Fix:** one list, `PAGE_SANDBOX` in `src/utils/pageFramePermissions.js`, with `allow-downloads`, used by the public page, the Studio preview, the space preview and the raw editor's Browser window.
-Guard: the `allow-downloads` lines in `PublicProjectViewer.test.jsx`, `StudioPresentationSurface.test.jsx` and `PresentationCanvas.test.jsx`.
+**Fix:** one list, `PAGE_SANDBOX` in `src/utils/pageFramePermissions.js`, with `allow-downloads`, used by the public page, the Studio preview, the space preview and the raw editor's Browser window. A `?preview=1` page (hub card, map surface) does not get it (`publicPageSandbox`), so nothing can save or ask over a wall.
+Guard: `pageFramePermissions.test.js`, and the `allow-downloads` lines in `PublicProjectViewer.test.jsx`, `StudioPresentationSurface.test.jsx` and `PresentationCanvas.test.jsx`.
