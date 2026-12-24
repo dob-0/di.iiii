@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import react from '@vitejs/plugin-react'
 import { transformWithEsbuild } from 'vite'
 import fs from 'node:fs'
@@ -53,6 +54,19 @@ const RELEASE_VERSION = versionish(process.env.DI_VERSION) || versionish(process
 const APP_VERSION = RELEASE_VERSION || String(APP_PACKAGE?.version || '').trim() || '0.0.0'
 const APP_GIT_BRANCH = readGitValue('branch --show-current') || readGitValue('rev-parse --abbrev-ref HEAD')
 const APP_GIT_COMMIT = readGitValue('rev-parse --short HEAD')
+
+// The light nodes read the desk through /api/light-mirror/* (read only). An installed di older than that route has
+// no such door, so a frontend-only dev server answers it itself, from the same route file.
+const lightMirrorDevPlugin = () => ({
+    name: 'light-mirror-dev',
+    apply: 'serve',
+    configureServer(server) {
+        const need = createRequire(path.resolve(ROOT_DIR, 'serverXR/package.json'))
+        const app = need('express')()
+        need('./src/routes/lightMirrorRoutes.js').registerLightMirrorRoutes(app)
+        server.middlewares.use((req, res, next) => (req.url?.startsWith('/api/light-mirror/') ? app(req, res, next) : next()))
+    }
+})
 
 // Restart the dev server when files in public/ change (vite doesn't watch publicDir by default).
 const restartOnPublicChangePlugin = () => {
@@ -548,6 +562,7 @@ export default {
         ...(LOCAL_SLIM ? [localProfilePlugin()] : []),
 
         stubXrEmulatorPlugin(),
+        lightMirrorDevPlugin(),
         // Restart server on static/public file change
         restartOnPublicChangePlugin(),
 
