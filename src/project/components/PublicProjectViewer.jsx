@@ -31,6 +31,7 @@ import {
     PREVIEW_PAINT_CONFIRMED_KIND
 } from '../../utils/presentationPreviewDocument.js'
 import { bundleCodeFiles } from '../../utils/codeFilesBundle.js'
+import { endOwnLoading } from '../../utils/ownLoading.js'
 import { overlayButtonStyle, overlayCardStyle, quietPreviewFallbackStyle } from './publicViewerStyles.js'
 import { consumeArriveWalking } from '../../components/arriveWalking.js'
 import { buildAppSpacePath, buildSpaceContentsPath } from '../../utils/spaceRouting.js'
@@ -418,6 +419,13 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
     // way to time it out either — it stays live unconditionally, exactly as
     // it did before this fix existed.
     const canConfirmPaint = showCodeView && Boolean(rawHtml)
+    // The page's own loading picture (utils/ownLoading.js) stands until the page
+    // under it has loaded (onLoad below). Nothing to wait for: it goes at once.
+    const waitsForPage = !isPreview && (state.status === 'loading' || (state.status === 'ready' && canConfirmPaint && !codeUrl))
+    useEffect(() => {
+        if (!waitsForPage) endOwnLoading()
+    }, [waitsForPage])
+    useEffect(() => endOwnLoading, [])
     const codePreviewPaintedRef = useRef(false)
     const [codePreviewStalled, setCodePreviewStalled] = useState(false)
 
@@ -822,6 +830,7 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                         ref={iframeRef}
                         title={viewerTitle}
                         srcDoc={previewDocument}
+                        onLoad={endOwnLoading}
                         sandbox={publicPageSandbox({ deviceAccess: presentationState.deviceAccess, isPreview })}
                         allow={pageAllow(presentationState.deviceAccess)}
                         style={{
