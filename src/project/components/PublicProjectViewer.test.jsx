@@ -200,6 +200,8 @@ describe('PublicProjectViewer', () => {
             expect(iframe?.getAttribute('allow')).toContain('camera')
             // no deviceAccess opt-in → the page must stay origin-isolated
             expect(iframe?.getAttribute('sandbox')).not.toContain('allow-same-origin')
+            // A visitor can keep a file the page offers (a shop's picture, a ticket).
+            expect(iframe?.getAttribute('sandbox')).toContain('allow-downloads')
             expect(iframe?.getAttribute('allow')).not.toContain('midi')
         })
     })

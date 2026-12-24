@@ -8,6 +8,7 @@ import {
 import { createCodePageReadBridge } from './codePageReadBridge.js'
 import { createCodePageStoreBridge } from './codePageStoreBridge.js'
 import { createBridgeSecret, pageUsesBridgeSecret } from './codePageFrameSecret.js'
+import { PAGE_SANDBOX } from '../utils/pageFramePermissions.js'
 
 export default function PresentationCanvas({
     presentation,
@@ -103,7 +104,7 @@ export default function PresentationCanvas({
                             title="Space link preview"
                             src={url}
                             loading="lazy"
-                            sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals"
+                            sandbox={PAGE_SANDBOX}
                             allow="camera; microphone; fullscreen; xr-spatial-tracking; accelerometer; gyroscope; magnetometer"
                             referrerPolicy="strict-origin-when-cross-origin"
                         />
@@ -122,7 +123,7 @@ export default function PresentationCanvas({
                             className="presentation-frame"
                             title="Space code preview"
                             srcDoc={previewDocument}
-                            sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals"
+                            sandbox={PAGE_SANDBOX}
                             allow="camera; microphone; fullscreen; xr-spatial-tracking; accelerometer; gyroscope; magnetometer"
                         />
                         <div className="presentation-frame-note-stack">

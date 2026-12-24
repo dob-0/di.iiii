@@ -3,7 +3,7 @@ import StudioViewport from './StudioViewport.jsx'
 import { useViewportMode } from '../utils/viewportMode.js'
 import { buildPresentationPreviewDocument } from '../../utils/presentationPreviewDocument.js'
 import { bundleCodeFiles } from '../../utils/codeFilesBundle.js'
-import { pageAllow } from '../../utils/pageFramePermissions.js'
+import { PAGE_SANDBOX, pageAllow } from '../../utils/pageFramePermissions.js'
 import { createCodePageReadBridge } from '../../components/codePageReadBridge.js'
 import { createCodePageStoreBridge, createQueuedStoreCommitter } from '../../components/codePageStoreBridge.js'
 import { createBridgeSecret, pageUsesBridgeSecret } from '../../components/codePageFrameSecret.js'
@@ -26,10 +26,6 @@ const overlayInnerStyle = {
     boxShadow: '0 20px 60px rgba(0,0,0,0.35)',
     backdropFilter: 'blur(12px)'
 }
-
-// deviceAccess (owner opt-in in presentationState) adds allow-same-origin so the
-// page has a real security origin — getUserMedia is impossible in an opaque one
-const PAGE_SANDBOX = 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals'
 
 const resolveStudioPreviewCamera = (document, cameraView) => {
     return cameraView || document.worldState?.savedView || null
