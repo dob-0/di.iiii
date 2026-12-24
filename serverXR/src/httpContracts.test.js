@@ -3199,6 +3199,18 @@ describe('saving and opening a space as a file', () => {
         })
         expect(refused.status).toBe(416)
 
+        // Called off while the file is still being made: nobody is left to
+        // answer, and it is no fault of the server.
+        const calledOff = new AbortController()
+        const gone = fetch(`${server.baseUrl}/api/spaces/${spaceId}/bundle`, { signal: calledOff.signal }).catch(error => error.name)
+        await fetch(`${server.baseUrl}/api/health`)
+        calledOff.abort()
+        expect(await gone).toBe('AbortError')
+        // This save begins later than the one called off, so it also ends later.
+        expect((await (await fetch(`${server.baseUrl}/api/spaces/${spaceId}/bundle`)).arrayBuffer()).byteLength).toBeGreaterThan(0)
+        const { events } = await (await fetch(`${server.baseUrl}/api/events`)).json()
+        expect(events.filter(event => JSON.stringify(event).includes('aborted'))).toEqual([])
+
         const deadline = Date.now() + 3000
         while (copies().length && Date.now() < deadline) await wait(50)
         expect(copies()).toEqual([])

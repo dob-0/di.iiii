@@ -689,8 +689,9 @@ function registerSpaceRoutes(router, {
       res.download(file, `${spaceId}.diiii`, (error) => {
         fsp.rm(handedOver, { recursive: true, force: true }).catch(() => {})
         // Refused before a byte went out (a range the file does not have, a
-        // file that is gone): nobody else answers the browser then.
-        if (error && !res.headersSent) next(error)
+        // file that is gone): nobody else answers the browser then. A browser
+        // that went away by itself is no fault, and nobody is there to answer.
+        if (error && !res.headersSent && error.code !== 'ECONNABORTED') next(error)
       })
     } catch (error) {
       next(error)
