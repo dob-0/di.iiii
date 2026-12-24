@@ -19,12 +19,17 @@ const DI_ORIGINS = Object.freeze({
 // kept by mediaStore.js). Screen share has its own display-media handler.
 // The other three keep what a browser tab already does for di: full screen
 // for the output, pointer lock for the 3D view, copying text out.
+// screen-wake-lock: the screen stays awake in a show (useScreenWakeLock.js).
+// window-management: the Projection page's list of screens (MapOutput.jsx);
+// without it the list was refused, so no projector could be picked.
 const GRANTED_PERMISSIONS = Object.freeze([
     'midi',
     'midiSysex',
     'fullscreen',
     'pointerLock',
-    'clipboard-sanitized-write'
+    'clipboard-sanitized-write',
+    'screen-wake-lock',
+    'window-management'
 ])
 
 // Every other web site (owner 2026-12-21: "build the di app to full that we
@@ -33,10 +38,13 @@ const GRANTED_PERMISSIONS = Object.freeze([
 // question: full screen, pointer lock, copying text out. Camera, microphone
 // and MIDI are asked (handlers.js), screen share always asks. A show window,
 // the toolbar and the --plain window stay on di only.
+// The screen stays awake for a film too, as in a browser; the list of screens
+// stays di's own.
 const WEB_PERMISSIONS = Object.freeze([
     'fullscreen',
     'pointerLock',
-    'clipboard-sanitized-write'
+    'clipboard-sanitized-write',
+    'screen-wake-lock'
 ])
 // MIDI on a site that is not di: asked once per site, kept like the camera
 // answer. System messages (sysex) are their own question: they can change a

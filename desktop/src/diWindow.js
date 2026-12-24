@@ -22,6 +22,7 @@
 const { createTabs, addressFromInput, searchUrlFor, keyAction, showAllows } = require('./tabs')
 const { isAllowedUrl, canOpenExternal, isWebUrl } = require('./policy')
 const { createCrashRetry, CRASH_DELAYS_MS } = require('./crashRetry')
+const { hasUnsaved, createLeaveAsk } = require('./unsaved')
 const path = require('node:path')
 const { stepZoom, zoomLabel } = require('./zoom')
 const { QUIT_AGAIN_MS } = require('./quitGuard')
@@ -42,12 +43,16 @@ const createDiWindow = ({
     electron, target, toolbarUrl, preload, openExternalGate, showOffline, guard,
     zoomStore = null, crashDelays = CRASH_DELAYS_MS, isMac = process.platform === 'darwin',
     start = {}, holdHint = false, escTapLeaves = ESC_TAP_LEAVES_FULL_SCREEN, screensOf = () => [], displayOf = () => null,
-    onMoveTab = () => {}, onChange = () => {}, onClosing = () => {}, onClosed = () => {}, onForgetMedia = () => {}
+    onMoveTab = () => {}, onChange = () => {}, onClosing = () => {}, onClosed = () => {}, onForgetMedia = () => {},
+    askUnsaved = async () => true, onQuit = () => guard.quitByPerson()
 }) => {
     const { BaseWindow, WebContentsView, ipcMain } = electron
     const model = createTabs({ mainOrigin: target.origin, homeUrl: target.url })
     const views = new Map()
     const unwires = new Map()
+    // per tab: the question before a page that is not saved is left (unsaved.js)
+    const leaves = new Map()
+    const going = (id, go) => { const leave = leaves.get(id); if (leave) leave.doing(go); else go() }
     // restored tabs load when first opened (the live desk holds ~255 MB)
     const pending = new Map()
     let focusAddress = false
@@ -63,6 +68,15 @@ const createDiWindow = ({
     let question = null
     let answerQuestion = null
     const esc = createEscTracker()
+    // A show screen never goes dark, whatever its page asks for.
+    let awake = null
+    const keepAwake = (on) => {
+        const { powerSaveBlocker } = electron
+        if (!powerSaveBlocker) return
+        if (on && awake === null) awake = powerSaveBlocker.start('prevent-display-sleep')
+        if (!on && awake !== null) { powerSaveBlocker.stop(awake); awake = null }
+    }
+    keepAwake(show)
 
     const bounds = start.bounds || { width: 1440, height: 900 }
     const win = new BaseWindow({
@@ -248,10 +262,10 @@ const createDiWindow = ({
         const view = views.get(id)
         const contents = view && view.webContents
         switch (action) {
-        case 'back': if (contents && model.allows('back') && contents.navigationHistory.canGoBack()) contents.navigationHistory.goBack(); break
-        case 'forward': if (contents && model.allows('forward') && contents.navigationHistory.canGoForward()) contents.navigationHistory.goForward(); break
-        case 'reload': if (contents && model.allows('reload')) contents.reload(); break
-        case 'forceReload': if (contents && model.allows('reload')) contents.reloadIgnoringCache(); break
+        case 'back': if (contents && model.allows('back') && contents.navigationHistory.canGoBack()) going(id, () => contents.navigationHistory.goBack()); break
+        case 'forward': if (contents && model.allows('forward') && contents.navigationHistory.canGoForward()) going(id, () => contents.navigationHistory.goForward()); break
+        case 'reload': if (contents && model.allows('reload')) going(id, () => contents.reload()); break
+        case 'forceReload': if (contents && model.allows('reload')) going(id, () => contents.reloadIgnoringCache()); break
         case 'newTab': openTab(target.url); break
         case 'closeTab': closeTab(typeof arg === 'number' ? arg : id); break
         case 'activate':
@@ -270,7 +284,7 @@ const createDiWindow = ({
             toolbar.webContents.focus()
             break
         case 'focusPage': focusPage(); break
-        case 'quit': guard.quitByPerson(); break
+        case 'quit': onQuit(); break
         case 'navigate': navigate(arg); break
         case 'fullScreen': setFull(!appFull); break
         case 'leaveFullScreen': if (appFull) setFull(false); break
@@ -282,6 +296,7 @@ const createDiWindow = ({
         case 'leaveShow':
             if (!show) break
             show = false
+            keepAwake(false)
             hint = null
             clearTimeout(hintTimer)
             if (answerQuestion) answerQuestion(false)
@@ -311,7 +326,7 @@ const createDiWindow = ({
         if (isAllowedUrl(url, target.allowed) || (!show && isWebUrl(url))) {
             if (!model.allows('navigate', id)) return
             pending.delete(id)
-            view.webContents.loadURL(url)
+            going(id, () => view.webContents.loadURL(url))
             focusPage()
         } else if (canOpenExternal(url)) {
             // An address that is not di goes to the system browser, under the
@@ -350,6 +365,22 @@ const createDiWindow = ({
         const contents = view.webContents
         const on = []
         const listen = (name, fn) => { contents.on(name, fn); on.push([name, fn]) }
+        // A page that is not saved holds back a reload, a link, a new address:
+        // the person is asked, and a yes goes on (unsaved.js). Never on a show
+        // screen: there the page just stays, as before.
+        let under = ''
+        const leave = createLeaveAsk({
+            ask: () => askUnsaved(api, 1),
+            linkUnder: () => {
+                const url = under
+                const ok = url && model.allows('navigate', id) && (isAllowedUrl(url, target.allowed) || isWebUrl(url))
+                return ok ? () => { if (!contents.isDestroyed()) contents.loadURL(url) } : null
+            }
+        })
+        leaves.set(id, leave)
+        listen('update-target-url', (event, url) => { under = String(url || '') })
+        listen('will-prevent-unload', (event) => { if (!show) leave.held(event) })
+        listen('did-navigate', () => { under = ''; leave.left() })
         const update = (next) => {
             if (String(next).startsWith('di-offline:')) return
             model.navigated(id, next, historyOf(contents))
@@ -421,6 +452,7 @@ const createDiWindow = ({
         contents.once('destroyed', stop)
         return () => {
             stop()
+            leaves.delete(id)
             if (contents.isDestroyed()) return
             contents.removeListener('destroyed', stop)
             for (const [name, fn] of on) contents.removeListener(name, fn)
@@ -482,7 +514,27 @@ const createDiWindow = ({
         return id
     }
 
-    const closeTab = (id) => {
+    // A tab whose page is not saved asks first; every other tab closes at once.
+    const closing = new Set()
+    const closeTab = async (id) => {
+        const asked = views.get(id)
+        if (!asked || closing.has(id) || !model.allows('closeTab', id)) return
+        closing.add(id)
+        try {
+            if (!pending.has(id) && await hasUnsaved(asked.webContents)) {
+                if (win.isDestroyed() || views.get(id) !== asked) return
+                // the question is about a page the person sees
+                if (id !== model.activeId()) run('activate', id)
+                if (!await askUnsaved(api, 1)) return
+            }
+        } finally {
+            closing.delete(id)
+        }
+        // the window or the tab may be gone (moved, closed) since the question
+        if (win.isDestroyed() || views.get(id) !== asked) return
+        dropTab(id)
+    }
+    const dropTab = (id) => {
         const view = views.get(id)
         if (!view) return
         const next = model.close(id)
@@ -495,6 +547,7 @@ const createDiWindow = ({
         win.contentView.removeChildView(view)
         view.webContents.close()
         if (next === null) {
+            unsavedSettled = true
             win.close()
             return
         }
@@ -531,11 +584,44 @@ const createDiWindow = ({
     // A locked live desk or a show screen keeps the window open against one
     // stray click (quitGuard.js). A window emptied by a move closes for good.
     let forGood = false
+    // the pages that are not saved were asked about, or a quit was settled in main.js
+    let unsavedSettled = false
     const closeForGood = () => { forGood = true; if (!win.isDestroyed()) win.close() }
     const locked = () => show || model.anyLocked()
+    // The tabs whose page is not saved, the open one first. A show screen is never asked about.
+    const unsavedTabs = async () => {
+        if (show || win.isDestroyed()) return []
+        const ids = [...views.keys()].filter((id) => !pending.has(id)).sort((a, b) => (b === model.activeId()) - (a === model.activeId()))
+        const held = await Promise.all(ids.map((id) => hasUnsaved(views.get(id).webContents)))
+        return ids.filter((id, i) => held[i])
+    }
+    const showTab = (id) => { if (views.has(id) && id !== model.activeId()) run('activate', id) }
+    let checking = false
+    const closeAfterCheck = async () => {
+        if (checking) return
+        checking = true
+        try {
+            const ids = await unsavedTabs()
+            if (ids.length) {
+                showTab(ids[0])
+                if (!await askUnsaved(api, ids.length)) return
+            }
+            unsavedSettled = true
+            if (!win.isDestroyed()) win.close()
+        } finally {
+            checking = false
+        }
+    }
     win.on('close', (event) => {
         if (!forGood && !guard.mayClose(locked(), win, show ? 'show' : 'desk', closeForGood)) {
             event.preventDefault()
+            return
+        }
+        // A person closes the window: its pages are asked first. A quit from
+        // outside (log out, shut down, a kill signal) never waits for a page.
+        if (!forGood && !unsavedSettled && !show && !guard.isLeaving()) {
+            event.preventDefault()
+            closeAfterCheck()
             return
         }
         onClosing(api)
@@ -559,6 +645,7 @@ const createDiWindow = ({
         clearTimeout(relayoutTimer)
         for (const name of SCREEN_EVENTS) electron.screen.removeListener(name, onScreens)
         ipcMain.removeListener('di-bar', onBar)
+        keepAwake(false)
         clearTimeout(hintTimer)
         if (answerQuestion) answerQuestion(false)
         for (const unwire of unwires.values()) unwire()
@@ -621,6 +708,10 @@ const createDiWindow = ({
         anyLocked: () => locked(),
         resend: send,
         closeForGood,
+        unsavedTabs,
+        showTab,
+        // main.js asked about every window's pages before a quit (or the quit was refused)
+        settleUnsaved: (value) => { unsavedSettled = Boolean(value) },
         focus: () => { if (win.isMinimized()) win.restore(); win.focus() }
     })
     return api

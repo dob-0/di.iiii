@@ -260,11 +260,61 @@ if (cdpRefusal) {
             return response === 1
         }
         const guard = createQuitGuard({ app, confirmQuit })
+        // Pages that are not saved (unsaved.js): one question, in the window
+        // that holds them, never on a show screen. Answered in tests like the
+        // question above. Resolves true for "leave".
+        const askUnsaved = async (w, count) => {
+            noteQuestion(`unsaved from=${tag(w)} on=${tag(w)}`)
+            const canned = process.env.DI_DESKTOP_CONFIRM_ANSWER
+            if (canned === 'keep' || canned === 'quit') {
+                if (process.env.DI_DESKTOP_CONFIRM_LOG) fs.appendFileSync(process.env.DI_DESKTOP_CONFIRM_LOG, `unsaved ${count} ${canned}\n`)
+                return canned === 'quit'
+            }
+            if (!live(w) || w.isShow()) return false
+            const { response } = await dialog.showMessageBox(w.win, {
+                type: 'question',
+                title: 'di.iiii',
+                message: count > 1 ? `${count} pages have changes that are not saved.` : 'This page has changes that are not saved.',
+                detail: 'If you leave now, those changes are lost.',
+                buttons: ['Stay', 'Leave without saving'],
+                cancelId: 0,
+                defaultId: 0
+            })
+            return response === 1
+        }
+        // A person quits: every window's pages are asked first, then the locked
+        // desk or show screen (the guard). A quit from outside never comes here.
+        let quitRefused = false
+        let quitAsking = false
+        const quitByPerson = async () => {
+            if (quitAsking) return
+            quitAsking = true
+            try {
+                const windows = diWindows.filter(live)
+                const held = await Promise.all(windows.map((w) => w.unsavedTabs()))
+                const count = held.reduce((sum, ids) => sum + ids.length, 0)
+                if (count) {
+                    const at = held.findIndex((ids) => ids.length)
+                    const w = windows[at]
+                    if (live(w)) { w.focus(); w.showTab(held[at][0]) }
+                    if (!await askUnsaved(w, count)) return
+                }
+                const settle = (value) => { for (const w of diWindows.filter(live)) w.settleUnsaved(value) }
+                settle(true)
+                quitRefused = false
+                guard.quitByPerson()
+                // the desk is locked: the app stays, so the next close asks again
+                if (quitRefused) settle(false)
+            } finally {
+                quitAsking = false
+            }
+        }
         const lockedWindow = () => diWindows.find((w) => w.anyLocked()) || null
         app.on('before-quit', (event) => {
             const held = lockedWindow()
             if (!guard.beforeQuit(Boolean(held), held && held.win, held && held.isShow() ? 'show' : 'desk')) {
                 event.preventDefault()
+                quitRefused = true
                 return
             }
             if (keeper) keeper.final()
@@ -387,6 +437,8 @@ if (cdpRefusal) {
                     openExternalGate: gate,
                     showOffline: (contents, url, code) => contents.loadURL(offlineUrl(url, code)),
                     guard,
+                    askUnsaved,
+                    onQuit: quitByPerson,
                     zoomStore,
                     crashDelays: crashDelaysFrom(process.env),
                     start,
