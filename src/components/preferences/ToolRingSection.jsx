@@ -10,6 +10,8 @@ import '../../styles/tool-ring.css'
 
 const DOES = {
     ask: 'Takes you to the chat that asks you',
+    press: 'Shows what waits for your Enter, Yes there runs it',
+    merge: 'Shows what waits to be merged, Yes there merges it',
     note: 'You type, it goes to the chat',
     shot: 'A picture of the desktop goes to the chat',
     app: 'Lists the open di windows, you pick one',
