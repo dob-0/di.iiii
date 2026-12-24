@@ -14,7 +14,7 @@ const DOES = {
     shot: 'A picture of the desktop goes to the chat',
     app: 'Lists the open di windows, you pick one',
     lock: 'Locks the screen',
-    set: 'Opens this page'
+    set: 'Opens the Tool ring window'
 }
 const OWN = [['web', 'Web page'], ['program', 'Program'], ['desk', 'Desktop']]
 const MOUSE = [['front', 'Front thumb button'], ['back', 'Back thumb button'], ['none', 'No mouse button']]

@@ -3,6 +3,13 @@
 **Check here before investigating any bug.** If a symptom matches a row, use the recorded fix instead of re-investigating.
 When you solve something that took >5 min to find, add a row here and update `CURRENT.md`'s Last commit line.
 
+## Admin, Tool ring: Ring settings said "Opens this page" after the ring got its own window (2026-12-24)
+
+Symptom: the row Ring settings said "Opens this page"; since 2026-12-24 that tool opens the Tool ring window in Arch (`di-tool-ring app`, di-atlas #489).
+Cause: the words live twice, on this page and in the ring; the ring's half changed first.
+Fix: `DOES.set` in `ToolRingSection.jsx` says "Opens the Tool ring window".
+Regression test: `src/components/preferences/ToolRingSection.test.jsx` "Ring settings says what the ring does with it".
+
 ## Chats tab offered Yes / No for a question asked in words (2026-12-16, seen on his installed di)
 
 Symptom: right after the install, his Chats tab showed Yes / No under "Which part of a card feels most wrong to you: the colours, the frame, the small kind label, or where things sit inside it?"; a tap would have typed "Yes — to your question: Which part …".
