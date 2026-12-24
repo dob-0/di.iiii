@@ -72,6 +72,7 @@ const { registerEditionAdminRoutes, registerEditionRoutes } = require('./routes/
 const { createEditionService } = require('./editions/editionService')
 const { DEFAULT_BASE_URL: MOONPAY_API_URL, createMoonpayClient, loadMoonpayKeys } = require('./editions/moonpayClient')
 const { registerOgRoutes, createShellSource } = require('./routes/ogRoutes')
+const { createLoadingReader } = require('./pageLoading')
 const { registerSitemapRoutes, createBuiltSitemapSource } = require('./routes/sitemapRoutes')
 const { loadWikiArticles } = require('./wikiIndex')
 const { registerStatusRoutes } = require('./routes/statusRoutes')
@@ -2427,24 +2428,35 @@ const sceneWriter = createSceneWriter({
 // og route resolved nothing for the one link this was built for and served the
 // platform tile. Same resolver the /api/resolve middleware above uses: slug
 // first, then the normalized id.
-const { renderPage } = registerOgRoutes(router, {
-  loadWikiArticles,
-  loadSpaceMeta: async (segment) =>
-    (await findSpaceBySlug(segment)) || (await loadSpaceMeta(normalizeSpaceId(segment) || segment)),
+// The project an address opens, as a visitor may see it.
+const resolvePublicProject = async (spaceId, projectSegment) => {
   // Same slug-then-id resolution the /api/resolve/:spaceSegment/:projectSegment
   // route above uses for a project — a link a crawler follows and a link the
   // client resolves are the same address, and must find the same project.
   // Draft and archived work never reach a visitor (RootApp.jsx's
   // SlugProjectRoute comment, SpaceContentsPage's own listing) — a crawler is
   // exactly such a visitor, so only a 'live' project previews as itself.
-  resolveProject: async (spaceId, projectSegment) => {
-    const project = (await findProjectBySlug(spaceId, projectSegment)) ||
-      (await loadProjectMeta(SPACES_DIR, spaceId, normalizeProjectId(projectSegment) || projectSegment))
-    if (!project || project.spaceId !== spaceId || project.state !== 'live' || project.deletedAt) return null
-    // A crawler is never a member: a private project previews as nothing,
-    // and the card falls back to the space's own.
-    if (project.visibility === 'private') return null
-    return project
+  const project = (await findProjectBySlug(spaceId, projectSegment)) ||
+    (await loadProjectMeta(SPACES_DIR, spaceId, normalizeProjectId(projectSegment) || projectSegment))
+  if (!project || project.spaceId !== spaceId || project.state !== 'live' || project.deletedAt) return null
+  // A crawler is never a member: a private project previews as nothing,
+  // and the card falls back to the space's own.
+  if (project.visibility === 'private') return null
+  return project
+}
+const readOwnLoading = createLoadingReader({
+  stat: (spaceId, projectId) => fs.promises.stat(getProjectPaths(SPACES_DIR, spaceId, projectId).documentPath),
+  read: (spaceId, projectId) => readProjectDocument(SPACES_DIR, spaceId, projectId),
+})
+const { renderPage } = registerOgRoutes(router, {
+  loadWikiArticles,
+  loadSpaceMeta: async (segment) =>
+    (await findSpaceBySlug(segment)) || (await loadSpaceMeta(normalizeSpaceId(segment) || segment)),
+  resolveProject: resolvePublicProject,
+  // A code page's own loading picture (pageLoading.js), for the same visitor.
+  loadLoading: async (spaceId, projectSegment) => {
+    const project = await resolvePublicProject(spaceId, projectSegment)
+    return project ? readOwnLoading(spaceId, project.projectId || project.id) : ''
   },
   siteOrigin: process.env.SITE_ORIGIN || '',
   // A space on its own domain: the crawler card for yokozo.xyz/ is the card of
