@@ -31,11 +31,14 @@ export async function callRing(path = '', { method = 'GET', body } = {}) {
     }
 }
 
+// where the ring can be set: its own window, or di on the computer that has it
+const RING_DOORS = 'On the computer that has the ring, open Tool ring from its launcher, or http://diiii.localhost/ → Admin → Tool ring.'
+
 // why the page cannot open here, in words
 export const ringDoorWords = (out) => {
-    if (out.status === 404) return 'This di cannot set the ring. On the computer that has the ring, open Tool ring from its launcher, or http://diiii.localhost/ → Admin → Tool ring.'
+    if (out.status === 404) return `This di cannot set the ring. ${RING_DOORS}`
     if (out.status === 401) return 'Sign in to your di to set the ring.'
-    if (out.status === 403) return `${out.said || 'Refused.'} Open http://diiii.localhost/ on this computer.`
+    if (out.status === 403) return `${out.said || 'Refused.'} ${RING_DOORS}`
     return out.said || `The ring did not answer (status ${out.status}).`
 }
 

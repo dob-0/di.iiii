@@ -7,7 +7,7 @@ When you solve something that took >5 min to find, add a row here and update `CU
 
 Symptom: di on another address said "The ring is set only in your own di on this computer"; the Tool ring window in the launcher sets it too (di-atlas #489), and "this computer" may have no ring at all.
 Cause: the sentence was written before the ring had its own window.
-Fix: `ringDoorWords` (status 404) in `ToolRingSection.jsx` names both doors, on the computer that has the ring; the Wiki article says the same.
+Fix: `ringDoorWords` (status 404 and 403) in `ToolRingSection.jsx` and the 403 answer in `serverXR/src/routes/toolRingRoutes.js` name both doors, on the computer that has the ring; the Wiki article says the same.
 Regression test: `src/components/preferences/ToolRingSection.test.jsx` "a shut door says where the ring is set".
 
 ## Admin, Tool ring: Ring settings said "Opens this page" after the ring got its own window (2026-12-24)

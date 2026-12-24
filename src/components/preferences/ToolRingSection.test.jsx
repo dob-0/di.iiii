@@ -180,7 +180,7 @@ describe('ToolRingSection', () => {
         expect(ringDoorWords({ status: 404 })).toMatch(/diiii\.localhost/)
         expect(ringDoorWords({ status: 404 })).toMatch(/open Tool ring from its launcher/)   // the ring's own window sets it too (12-24)
         expect(ringDoorWords({ status: 404 })).not.toMatch(/only in your own di/)
-        expect(ringDoorWords({ status: 403, said: 'The ring is set only from di on this computer.' })).toMatch(/only from di/)
+        expect(ringDoorWords({ status: 403, said: 'This address cannot set the ring.' })).toMatch(/^This address cannot set the ring\. On the computer that has the ring, open Tool ring/)
         expect(ringDoorWords({ status: 502 })).toMatch(/502/)
     })
 })

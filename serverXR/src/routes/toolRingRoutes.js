@@ -14,7 +14,7 @@ function registerToolRingRoutes(router, { gate, isLocalTier, ring = createToolRi
     }
     const sameMachineOnly = (req, res, next) => {
         if (!isOwnerAtMachineRequest(req)) {
-            res.status(403).json({ error: 'same machine only', said: 'The ring is set only from di on this computer, at its own address.' })
+            res.status(403).json({ error: 'same machine only', said: 'This address cannot set the ring.' })
             return
         }
         next()
