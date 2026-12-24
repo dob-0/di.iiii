@@ -3,6 +3,13 @@
 **Check here before investigating any bug.** If a symptom matches a row, use the recorded fix instead of re-investigating.
 When you solve something that took >5 min to find, add a row here and update `CURRENT.md`'s Last commit line.
 
+## Admin, Tool ring: "set only in your own di" after the ring got its own window (2026-12-24)
+
+Symptom: di on another address said "The ring is set only in your own di on this computer"; the Tool ring window in the launcher sets it too (di-atlas #489), and "this computer" may have no ring at all.
+Cause: the sentence was written before the ring had its own window.
+Fix: `ringDoorWords` (status 404) in `ToolRingSection.jsx` names both doors, on the computer that has the ring; the Wiki article says the same.
+Regression test: `src/components/preferences/ToolRingSection.test.jsx` "a shut door says where the ring is set".
+
 ## Admin, Tool ring: Ring settings said "Opens this page" after the ring got its own window (2026-12-24)
 
 Symptom: the row Ring settings said "Opens this page"; since 2026-12-24 that tool opens the Tool ring window in Arch (`di-tool-ring app`, di-atlas #489).

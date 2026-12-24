@@ -33,7 +33,7 @@ export async function callRing(path = '', { method = 'GET', body } = {}) {
 
 // why the page cannot open here, in words
 export const ringDoorWords = (out) => {
-    if (out.status === 404) return 'The ring is set only in your own di on this computer: http://diiii.localhost/ → Admin → Tool ring.'
+    if (out.status === 404) return 'This di cannot set the ring. On the computer that has the ring, open Tool ring from its launcher, or http://diiii.localhost/ → Admin → Tool ring.'
     if (out.status === 401) return 'Sign in to your di to set the ring.'
     if (out.status === 403) return `${out.said || 'Refused.'} Open http://diiii.localhost/ on this computer.`
     return out.said || `The ring did not answer (status ${out.status}).`
