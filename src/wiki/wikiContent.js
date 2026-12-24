@@ -1400,10 +1400,10 @@ export const WIKI_ARTICLES = [
                 'Pick the mouse button that opens it, and whether Shift and Super held together open it too.',
                 'Nothing changes on the ring until you press Save. Back to the save before returns the last settings; Starting set brings back the tools it came with.'
             ] },
-            'The page works only in di on that same computer. di on another address shows nothing here.'
+            'The page works only in di on that same computer. di on another address says so here and shows no settings. The same settings are in the Tool ring window, opened from that computer\'s launcher.'
         ],
         tags: ['admin', 'tool ring', 'pointer', 'shortcuts', 'settings'],
-        updated: '2026-12-23'
+        updated: '2026-12-24'
     },
     {
         id: 'agents-board',
