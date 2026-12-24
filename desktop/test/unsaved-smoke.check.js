@@ -10,7 +10,7 @@ const fs = require('node:fs')
 const http = require('node:http')
 const S = require('./support')
 
-const HTML = '<!doctype html><title>di</title><button id="b" onclick="location.href=\'/next\'" style="width:160px;height:60px">go</button><textarea id="t"></textarea>'
+const HTML = '<!doctype html><title>di</title><button id="b" onclick="location.href=\'/next\'" style="width:160px;height:60px">go</button><a id="h" href="#" onclick="location.href=\'/next\'">hash</a><textarea id="t"></textarea>'
 const SCREENS = JSON.stringify([{ id: 1, label: 'A', bounds: { x: 0, y: 0, width: 800, height: 900 } }, { id: 2, label: 'B', bounds: { x: 800, y: 0, width: 800, height: 900 } }])
 const start = async (t) => {
     const server = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end(HTML) })
@@ -126,6 +126,32 @@ test('two windows: a window gone under its question does not stop the next quit;
     }
 })
 
+test('a locked desk moved into a window while its question is open still gets its own question', async (t) => {
+    const A = await start(t)
+    const run = await S.launch(`${A}/one`, { DI_DESKTOP_TEST_SCREENS: SCREENS, DI_DESKTOP_UNSAVED_ANSWER: 'open' })
+    try {
+        await openPage(run, run.page, `${A}/light`)
+        const move = (bar, screen) => bar.evaluate((to) => { bar.send('moveToScreen', { id: state.tabs.find((tab) => tab.locked).id, screen: to }) }, screen)
+        await move(run.bar, 2)
+        const second = await until(() => run.app.windows().find((w) => w.url() === run.bar.url() && w !== run.bar))
+        assert.ok(second, 'the desk is in a second window')
+        await until(() => second.evaluate(() => state.tabs.length === 1))
+        await typeUnsaved(run.page)
+        await closeWindow(run)
+        assert.ok(await until(() => log(run).length === 1))
+        await move(second, 1)
+        assert.ok(await until(async () => await run.bar.evaluate(() => state.tabs.length) === 2), 'the desk came in')
+        await answer(run, { DI_DESKTOP_UNSAVED_ANSWER: 'quit' })
+        assert.ok(await until(() => log(run).length === 2))
+        await S.sleep(500)
+        assert.deepEqual(log(run), ['unsaved 1 open', 'quit-locked keep'])
+        assert.equal(run.proc.exitCode, null, 'the desk is still open')
+        assert.equal(await run.bar.evaluate(() => state.tabs.length), 2)
+    } finally {
+        if (run.proc.exitCode === null) await S.closeApp(run.app)
+    }
+})
+
 test('a button that leaves: after Leave the same press goes on; Ctrl+Q asks about a small window too', async (t) => {
     const A = await start(t)
     const run = await S.launch(`${A}/home`, { DI_DESKTOP_UNSAVED_ANSWER: 'quit' })
@@ -138,6 +164,19 @@ test('a button that leaves: after Leave the same press goes on; Ctrl+Q asks abou
         await run.page.mouse.click(box.x + 9, box.y + 9)
         assert.ok(await until(() => run.page.url() === `${A}/next`), 'the second press went on')
         assert.equal(log(run).length, 1)
+        // a "#" link whose script goes elsewhere: the same
+        await typeUnsaved(run.page)
+        await run.page.evaluate(() => { window.typedHere = true })
+        const hash = await run.page.locator('#h').boundingBox()
+        await run.page.mouse.move(hash.x + 4, hash.y + 4)
+        await S.sleep(200)
+        await run.page.mouse.click(hash.x + 4, hash.y + 4)
+        assert.ok(await until(() => log(run).length === 2))
+        await S.sleep(300)
+        assert.ok(await run.page.evaluate(() => window.typedHere), 'held until the second press')
+        await run.page.mouse.click(hash.x + 4, hash.y + 4)
+        assert.ok(await until(() => run.page.evaluate(() => !window.typedHere)), 'the second press went on')
+        assert.equal(log(run).length, 2)
 
         await answer(run, { DI_DESKTOP_UNSAVED_ANSWER: 'keep' })
         const opened = run.app.waitForEvent('window')
@@ -146,7 +185,7 @@ test('a button that leaves: after Leave the same press goes on; Ctrl+Q asks abou
         await small.waitForLoadState()
         await typeUnsaved(small)
         await quitKey(run, `${A}/next`)
-        assert.ok(await until(() => log(run).length === 2), 'asked')
+        assert.ok(await until(() => log(run).length === 3), 'asked')
         await S.sleep(300)
         assert.equal(await text(small), 'unsaved')
         await answer(run, { DI_DESKTOP_UNSAVED_ANSWER: 'quit' })

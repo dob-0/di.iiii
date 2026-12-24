@@ -374,7 +374,9 @@ const createDiWindow = ({
             ask: (again) => askUnsaved(api, 1, again),
             linkUnder: () => {
                 const url = under
-                const ok = url && model.allows('navigate', id) && (isAllowedUrl(url, target.allowed) || isWebUrl(url))
+                // a "#" link moves inside the page; its script was going elsewhere
+                const inside = url.split('#')[0] === String(contents.getURL()).split('#')[0]
+                const ok = url && !inside && model.allows('navigate', id) && (isAllowedUrl(url, target.allowed) || isWebUrl(url))
                 // the page itself goes there, so the guards and cookies are those of a click on a link
                 const code = `location.assign(${JSON.stringify(url)})`
                 return ok ? () => { if (!contents.isDestroyed()) contents.executeJavaScriptInIsolatedWorld(READ_WORLD, [{ code }], true).catch(() => {}) } : null
@@ -386,7 +388,7 @@ const createDiWindow = ({
         listen('before-input-event', (event, input) => { if (input.type === 'keyDown' && input.key === 'Enter') leave.acted(false) })
         listen('will-prevent-unload', (event) => { if (!show && id === model.activeId() && !model.isLocked(id)) leave.held(event) })
         listen('did-navigate', () => { under = ''; leave.left() })
-        listen('did-navigate-in-page', (event, next, isMainFrame) => { if (isMainFrame) leave.left() })
+        listen('did-navigate-in-page', (event, next, isMainFrame) => { if (isMainFrame) leave.moved() })
         const update = (next) => {
             if (String(next).startsWith('di-offline:')) return
             model.navigated(id, next, historyOf(contents))
@@ -606,17 +608,24 @@ const createDiWindow = ({
     const closeAfterCheck = async () => {
         if (checking) return
         checking = true
+        const tabsBefore = model.ids().join()
+        const lockedBefore = locked()
+        let again = false
         try {
             const ids = await unsavedTabs()
             if (ids.length) {
                 showTab(ids[0])
                 if (!await askUnsaved(api, ids.length)) return
             }
-            // the desk's own question was answered before this one
-            closeForGood()
+            // A tab came in while the question was open (it can be the locked
+            // desk, moved from another window), or a page became the desk: the
+            // yes was not about that, so the close starts again.
+            again = model.ids().join() !== tabsBefore || (locked() && !lockedBefore)
         } finally {
             checking = false
         }
+        if (!again) closeForGood()
+        else if (!win.isDestroyed()) win.close()
     }
     win.on('close', (event) => {
         if (!forGood && !guard.mayClose(locked(), win, show ? 'show' : 'desk', closeAfterCheck)) {

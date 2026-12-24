@@ -64,8 +64,11 @@ const createLeaveAsk = ({ ask, linkUnder = () => null, now = Date.now }) => {
     return {
         doing: (go) => { intent = { go, at: now() }; go() },
         acted: (mouse) => { intent = { mouse: Boolean(mouse), at: now() } },
-        // the page left (or moved inside itself): a yes is used up
+        // the page left: a yes is used up
         left: () => { passUntil = -Infinity; intent = null },
+        // the page moved inside itself: a Back is done and never repeated; a
+        // click on a "#" link moves too, and its script may still be leaving
+        moved: () => { if (intent && intent.go) intent = null },
         held: (event) => {
             if (now() <= passUntil) { passUntil = -Infinity; event.preventDefault(); return null }
             if (asking) return null
