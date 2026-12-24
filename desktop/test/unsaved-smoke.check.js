@@ -3,6 +3,7 @@
 // a locked live desk, with two windows, with a small window a page opened, and
 // with a page that leaves by itself (review of 2026-12-25, every case seen
 // wrong in the real app before its fix). Also: a show window keeps the screen on.
+/* global state, bar */
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
