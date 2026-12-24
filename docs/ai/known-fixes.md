@@ -2245,3 +2245,10 @@ Guard: `desktop/test/policy.check.js` "one show app …", "takeover: the main ap
 **Cause:** the window trusted only its own starting address (`desktop/src/handlers.js` `attachNavigationGuards`); Gmail's redirect to `accounts.google.com` was stopped (`will-redirect` preventDefault) and the page was left empty, its target sent to the system browser.
 **Fix:** the di app is a full browser (owner N11015): in a normal di window any http/https page, redirect, new tab and popup stays inside; a show window, the toolbar and `--plain` keep the di-only rule. Other sites get the browser-tab permissions, and are asked for camera, microphone and MIDI. The user agent is not changed, so Google's own refusal of in-app sign-in, if it comes, is shown by Google, not hidden.
 Guard: `desktop/test/handlers.check.js` "full browser: a tab that may open the web keeps any http/https page inside …" (red on the old guard), "full browser: webOk false or throwing keeps the di-only rule …".
+
+### 2026-12-25 — A page's "Save the picture" did nothing inside di
+
+**Symptom:** on a published code page a `<a download>` link (a shop's painted-toy picture) saved no file and showed no error; the same page opened as a plain file saved it.
+**Cause:** di shows code pages in a sandboxed frame whose list had no `allow-downloads`, so the browser drops the download silently. The list was also written out by hand in four files.
+**Fix:** one list, `PAGE_SANDBOX` in `src/utils/pageFramePermissions.js`, with `allow-downloads`, used by the public page, the Studio preview, the space preview and the raw editor's Browser window. A `?preview=1` page (hub card, map surface) does not get it (`publicPageSandbox`), so nothing can save or ask over a wall.
+Guard: `pageFramePermissions.test.js`, and the `allow-downloads` lines in `PublicProjectViewer.test.jsx`, `StudioPresentationSurface.test.jsx` and `PresentationCanvas.test.jsx`.

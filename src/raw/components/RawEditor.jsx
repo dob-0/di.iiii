@@ -131,6 +131,7 @@ import {
     getDefaultNodeScale,
     getAvailableScales
 } from '../utils/deviceDetection.js'
+import { PAGE_SANDBOX } from '../../utils/pageFramePermissions.js'
 
 const DISPLAY_NAME_KEY = 'dii.raw.displayName'
 const NODE_SCALE_KEY = 'dii.raw.nodeScale'
@@ -215,7 +216,7 @@ function BrowserPanelWindow({ node }) {
             <iframe
                 title={title}
                 src={url}
-                sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals"
+                sandbox={PAGE_SANDBOX}
             />
         </div>
     )
