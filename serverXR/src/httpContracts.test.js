@@ -3168,6 +3168,35 @@ describe('saving and opening a space as a file', () => {
         expect(bytes[1]).toBe(0x8b)
     })
 
+    // Every save used to leave a whole copy of the space in the temp folder for
+    // good, from 2026-08-19 on: the callback that removes it read a variable the
+    // handler had already set to null.
+    it('leaves no copy of the space in the temp folder once the file is handed over', async () => {
+        const server = await startServer({ requireAuth: false })
+        // A name of its own finds this test's copies in the shared temp folder.
+        // (A private TMPDIR would not do: Node ignores it when its binary
+        // carries file capabilities, as it does on a desk that may use port 80.)
+        const spaceId = `handed-over-${process.pid}-${Date.now()}`
+        const made = await fetch(`${server.baseUrl}/api/spaces`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ label: spaceId, permanent: true })
+        })
+        expect(made.ok).toBe(true)
+        const copies = () => fs.readdirSync(os.tmpdir())
+            .filter(name => name.startsWith('di-bundle-') && fs.existsSync(path.join(os.tmpdir(), name, `${spaceId}.diiii`)))
+
+        // Read to the end, and asked for its headers only.
+        const response = await fetch(`${server.baseUrl}/api/spaces/${spaceId}/bundle`)
+        expect(response.status).toBe(200)
+        expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(0)
+        expect((await fetch(`${server.baseUrl}/api/spaces/${spaceId}/bundle`, { method: 'HEAD' })).status).toBe(200)
+
+        const deadline = Date.now() + 3000
+        while (copies().length && Date.now() < deadline) await wait(50)
+        expect(copies()).toEqual([])
+    })
+
     it('opens a saved file back into a space', async () => {
         const server = await startServer({ requireAuth: false })
         await fetch(`${server.baseUrl}/api/spaces`, {

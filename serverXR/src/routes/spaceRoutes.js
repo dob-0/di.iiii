@@ -681,10 +681,14 @@ function registerSpaceRoutes(router, {
         logger.warn(`[bundle] export of ${spaceId} failed: ${output}`)
         return res.status(500).json({ error: 'Could not save this space to a file.' })
       }
-      res.download(file, `${spaceId}.diiii`, () => {
-        fsp.rm(workDir, { recursive: true, force: true }).catch(() => {})
-      })
+      // The callback runs after this handler has let go of `workDir`, so it
+      // keeps the path itself. Reading `workDir` there removed nothing, and
+      // every save left a whole copy of the space in the temp folder.
+      const handedOver = workDir
       workDir = null
+      res.download(file, `${spaceId}.diiii`, () => {
+        fsp.rm(handedOver, { recursive: true, force: true }).catch(() => {})
+      })
     } catch (error) {
       next(error)
     } finally {
