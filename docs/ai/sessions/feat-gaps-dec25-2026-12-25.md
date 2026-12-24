@@ -5,3 +5,8 @@
 - The follow test "a clash of two values" read the count of settled clashes before the follow's round had ended; it failed once under load. It now waits for the count.
 - The two legacy cPanel pages told the reader to push straight to `dev` and `main`; they now say pull request, like `LIVE_DEPLOY.md`.
 - Not done here: the copies that already lie on a running di go with its next start on this version; nothing was removed by hand.
+
+A third test that failed by chance, seen on this pull request itself: `joinCodeStore.test.js` drew the word `ample` for a space
+named `sample-show`. With every word of the list drawn once, the old test is red for exactly 1 of 1257 words (4 words a code: about
+1 run in 300) and the new one is green for all 1257. The space in that test now has a name that holds none of the words, checked in
+the test.
