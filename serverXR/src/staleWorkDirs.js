@@ -14,6 +14,9 @@ const path = require('node:path')
 // nothing else in it is ours to touch.
 const WORK_DIR = /^(?:di-bundle|space-bundle|di-proposal)-[A-Za-z0-9]{6}$/
 // Longer than any save or open takes, so one still running is never pulled away.
+// The age is that of the folder HERE: its ctime counts too. Unpacking gives a
+// folder the time stored in the file (GNU tar), so a space saved last week looks
+// a week old by its mtime the moment it is opened; nothing can set a ctime back.
 const STALE_WORK_DIR_AGE_MS = 24 * 60 * 60 * 1000
 
 const sweepStaleWorkDirs = async (dir = os.tmpdir(), { maxAgeMs = STALE_WORK_DIR_AGE_MS, now = Date.now() } = {}) => {
@@ -24,8 +27,8 @@ const sweepStaleWorkDirs = async (dir = os.tmpdir(), { maxAgeMs = STALE_WORK_DIR
     if (!entry.isDirectory() || !WORK_DIR.test(entry.name)) continue
     const workDir = path.join(dir, entry.name)
     try {
-      const { mtimeMs } = await fsp.stat(workDir)
-      if (now - mtimeMs <= maxAgeMs) continue
+      const { mtimeMs, ctimeMs } = await fsp.stat(workDir)
+      if (now - Math.max(mtimeMs, ctimeMs) <= maxAgeMs) continue
       await fsp.rm(workDir, { recursive: true, force: true })
       removed.push(entry.name)
     } catch { /* gone already, or another account's: not fatal either way */ }

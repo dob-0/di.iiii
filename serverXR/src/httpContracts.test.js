@@ -3192,6 +3192,13 @@ describe('saving and opening a space as a file', () => {
         expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(0)
         expect((await fetch(`${server.baseUrl}/api/spaces/${spaceId}/bundle`, { method: 'HEAD' })).status).toBe(200)
 
+        // Refused before a byte goes out: the browser still gets an answer.
+        const refused = await fetch(`${server.baseUrl}/api/spaces/${spaceId}/bundle`, {
+            headers: { Range: 'bytes=99999999999-' },
+            signal: AbortSignal.timeout(5000)
+        })
+        expect(refused.status).toBe(416)
+
         const deadline = Date.now() + 3000
         while (copies().length && Date.now() < deadline) await wait(50)
         expect(copies()).toEqual([])

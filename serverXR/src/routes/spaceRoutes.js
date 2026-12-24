@@ -686,8 +686,11 @@ function registerSpaceRoutes(router, {
       // every save left a whole copy of the space in the temp folder.
       const handedOver = workDir
       workDir = null
-      res.download(file, `${spaceId}.diiii`, () => {
+      res.download(file, `${spaceId}.diiii`, (error) => {
         fsp.rm(handedOver, { recursive: true, force: true }).catch(() => {})
+        // Refused before a byte went out (a range the file does not have, a
+        // file that is gone): nobody else answers the browser then.
+        if (error && !res.headersSent) next(error)
       })
     } catch (error) {
       next(error)
