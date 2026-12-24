@@ -168,6 +168,12 @@ describe('ToolRingSection', () => {
         expect(row('lock').className).toContain('is-picked')
     })
 
+    it('Ring settings says what the ring does with it: it opens the Tool ring window, not this page', async () => {
+        await open(ring())
+        expect(row('set').textContent).toContain('Opens the Tool ring window')
+        expect(screen.queryByText('Opens this page')).toBeNull()
+    })
+
     it('a shut door says where the ring is set', async () => {
         render(<ToolRingSection load={async () => ({ ok: false, status: 200, missing: true, said: 'The tool ring is not installed on this computer.' })} />)
         expect(await screen.findByText('The tool ring is not installed on this computer.')).toBeTruthy()
