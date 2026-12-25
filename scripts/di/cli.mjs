@@ -71,6 +71,7 @@ import { runAgentMail } from './agentMail.mjs'
 import { runMonitor } from './monitorReport.mjs'
 import { runAgents } from './agentsRemote.mjs'
 import { runWifi } from './wifiCmd.mjs'
+import { ensureDiiiiName, runCode } from './code.mjs'
 import {
     isStageMachine, joinPlan, joinStage, leaveStage, readManifest,
     restartSupervisor, runSupervisor, stageStatus, startSupervisor
@@ -1989,6 +1990,8 @@ const COMMANDS = {
     ),
     follows: cmdFollows,
     wifi: cmdWifi,
+    // di's own OpenCode (code.mjs). Raw argv: everything it does not know is OpenCode's.
+    code: async () => { await ensureDiiiiName(HOME()); process.exitCode = await runCode(process.argv.slice(3), { home: HOME(), say, fail, warn }) },
     post: cmdPost,
     tell: async (args) => { process.exitCode = await runAgentMail(args, { say, fail }) },
     inbox: async (args) => { process.exitCode = await runAgentMail(args, { say, fail }) },
@@ -2036,6 +2039,11 @@ const COMMANDS = {
 const BARE_FLAGS = new Set(['port', 'no-open', 'verbose'])
 
 const main = async () => {
+    // `diiii` is the same shim under a third name, and it means `di code`.
+    if (String(process.env.DI_COMMAND || '').toLowerCase() === 'diiii') {
+        process.exitCode = await runCode(process.argv.slice(2), { home: HOME(), say, fail, warn })
+        return
+    }
     const args = parseArgs(process.argv.slice(2))
     const name = args._[0]
 
