@@ -219,13 +219,13 @@ export const deleteServerSpace = async (spaceId) =>
     apiFetch(`/api/spaces/${resolveServerSpaceId(spaceId)}`, { method: 'DELETE' })
 
 // What a delete would take, read before the click so the confirm can name it:
-// { projects, bytes, protected, holdMs } — `protected` is 'permanent' | 'global' |
+// { projects, orders, bytes, protected, holdMs } — `protected` is 'permanent' | 'global' |
 // 'sandbox' | 'front-room' when the server will refuse.
 export const getSpaceFootprint = async (spaceId) =>
     apiFetch(`/api/spaces/${resolveServerSpaceId(spaceId)}/footprint`)
 
 // Spaces in the trash this account may restore, each with the number of
-// projects that went with it and `restorableUntil`.
+// projects that went with it, of the orders in it, and `restorableUntil`.
 export const listTrashedSpaces = async () => {
     const data = await apiFetch('/api/trash/spaces')
     return { spaces: data.spaces || [], ttlMs: data.ttlMs || 0 }

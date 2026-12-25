@@ -20,5 +20,8 @@
 - Orders go with the space's row (CASCADE), `moveSpace` takes them along, and the idle sweep keeps a space that holds orders.
 - Without sign-in on a di (`REQUIRE_AUTH=false`) orders cannot be private, so they are off there, and the page says so.
 - The wiki article has the first code example: a text with line breaks is drawn as code, and Ask di leaves it out of its answers.
-- Not covered here: the question before a space is deleted does not say how many orders go with it.
+- The box before a space is deleted, its row in the Trash and "Remove for good" say how many orders go with it (`orders` of the
+  footprint, `orderCount` of a trashed space). Without orders they read as before.
+- A picture that moves is refused. `sharp().metadata()` gives `pages` for a moving webp, but nothing for a moving png, which browsers
+  play: that one has an `acTL` chunk. A name may not turn the direction of the text, nor carry more than 4 accents on one letter.
 - Tests: `npx vitest run serverXR/src/orders serverXR/src/orderContracts.test.js src/studio/components/SpaceOrders.test.jsx src/wiki/orderExample.test.js`.

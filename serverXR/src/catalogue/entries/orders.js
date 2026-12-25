@@ -18,11 +18,11 @@ module.exports = [
             items: {
               type: "object",
               properties: {
-                name: { type: "string", description: "the product, 1 to 80 characters" },
+                name: { type: "string", description: "the product, plain text of 1 to 80 characters" },
                 count: { type: "integer", description: "1 to 99" },
                 price: { type: ["number", "null"], description: "of one piece" },
                 colors: { type: "array", items: { type: "string" }, description: "at most 12, each #rrggbb" },
-                pictures: { type: "array", items: { type: "string" }, description: "at most 4 png, jpeg or webp as data URLs" }
+                pictures: { type: "array", items: { type: "string" }, description: "at most 4 still png, jpeg or webp as data URLs" }
               },
               required: ["name", "count"]
             }

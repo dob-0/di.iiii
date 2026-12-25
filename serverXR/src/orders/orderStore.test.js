@@ -176,11 +176,18 @@ describe('orders and the space they belong to', () => {
       expect(spaces.listSweepLog().find((entry) => entry.spaceId === 'shop')).toMatchObject({ action: 'skipped', reason: 'holds 1 order(s)' })
     })
 
-    it('stay in the trash with it and go when it goes for good', async () => {
+    it('are counted before the space is deleted, stay in the trash with it and go when it goes for good', async () => {
       openSpace('shop')
+      makeSpace('empty')
       send('shop')
+      send('shop')
+      expect(await spaces.spaceFootprint('shop')).toMatchObject({ orders: 2 })
+      expect(await spaces.spaceFootprint('empty')).toMatchObject({ orders: 0 })
       await spaces.trashSpace('shop')
-      expect(store.countOrders('shop')).toBe(1)
+      await spaces.trashSpace('empty')
+      const inTrash = (await spaces.listTrashedSpaces()).map((space) => [space.id, space.orderCount])
+      expect(Object.fromEntries(inTrash)).toEqual({ shop: 2, empty: 0 })
+      expect(store.countOrders('shop')).toBe(2)
       await spaces.purgeTrashedSpace('shop')
       expect(getDb().prepare('SELECT (SELECT COUNT(*) FROM space_orders) + (SELECT COUNT(*) FROM space_order_settings) AS n').get().n).toBe(0)
     })

@@ -70,8 +70,21 @@ describe('what an order may hold', () => {
   })
 
   it('takes a product name in any script, up to 80 characters', () => {
-    for (const name of ['\u0546\u0561\u057a\u0578', '\u041b\u0438\u0441\u0430, 2', '<b>Fox</b>', 'x'.repeat(80)]) {
+    const words = ['Նապո', 'Лисёнок, 2', 'Crème brûlée', 'Phở Việt', '<b>Fox</b>', 'x'.repeat(80)]
+    // The same words with every accent as a mark of its own, as some programs send them.
+    const inParts = words.map((word) => word.normalize('NFD'))
+    // Hebrew with its points, Burmese with 4 marks on one letter, a family, a key.
+    const others = ['\u05e9\u05c1\u05b8\u05dc\u05d5\u05b9\u05dd', '\u1019\u103c\u102d\u102f\u1037', '\u{1f469}\u200d\u{1f467}\u200d\u{1f466}', '1\ufe0f\u20e3']
+    for (const name of [...words, ...inParts, ...others]) {
       expect(JSON.parse(readOrder(withItem({ name })).payload).items[0].name).toBe(name)
+    }
+  })
+
+  it('refuses a name that turns the text around it or climbs out of its line', () => {
+    const tower = (height) => `Fo${'\u0301'.repeat(height)}x`
+    expect(codeOf(withItem({ name: tower(4) }))).toBeNull()
+    for (const name of ['Fox \u202e0003', '\u2067Fox', 'Fox\u200f', '\u061cFox', 'Fox\u2028Ani', tower(5), `Fo${'\u0301\u200d'.repeat(3)}x`]) {
+      expect(refusalOf(withItem({ name })), JSON.stringify(name)).toEqual({ status: 400, code: 'bad_items', message: 'The name of an item must be plain text of 1 to 80 characters, on one line.' })
     }
   })
 
@@ -114,6 +127,18 @@ describe('the pictures of an order, before it is taken', () => {
     const [big, small] = [await picture(2000, 2000), await picture(1, 1)]
     expect(await check(big, big)).toBeNull()
     expect(await check(big, big, small)).toBe('too_large')
+  })
+
+  it('may not move: nothing can flash in the list', async () => {
+    const frames = await Promise.all(['#000000', '#ffffff'].map((background) => sharp({ create: { width: 40, height: 40, channels: 3, background } }).png().toBuffer()))
+    const webp = await sharp(frames, { join: { animated: true } }).webp().toBuffer()
+    // The chunk by which a png says that it has 2 frames, after its size (33 bytes).
+    const twoFrames = Buffer.from('000000086163544c0000000200000000f38d9370', 'hex')
+    const png = Buffer.concat([frames[0].subarray(0, 33), twoFrames, frames[0].subarray(33)])
+    for (const [type, bytes] of [['webp', webp], ['png', png]]) {
+      const moving = `data:image/${type};base64,${bytes.toString('base64')}`
+      await expect(checkPictures([moving]), type).rejects.toMatchObject({ status: 400, code: 'bad_picture', message: 'One of the pictures moves. Please use a still one.' })
+    }
   })
 
   it('must be what they say', async () => {

@@ -6,7 +6,7 @@ const sharp = require('sharp')
 const { ensureDir, readJson, writeJson } = require('./jsonStore')
 const { getDb } = require('./db')
 const commonsStore = require('./commonsStore')
-const { moveOrders } = require('./orders/orderStore')
+const { countOrders, moveOrders } = require('./orders/orderStore')
 const logger = require('./logger')
 const { isValidAssetId } = require('./assetHash')
 const { withTextCharset } = require('./assetCharset')
@@ -480,11 +480,12 @@ function createSpaceStore({
     return { space: rowToMeta(s().selectAnyById.get(spaceId)), projects }
   }
 
-  // Trashed spaces, each with the number of projects that went with it.
+  // Trashed spaces, each with the number of projects that went with it, and of the orders in it.
   const listTrashedSpaces = async () =>
     s().selectTrashedSpaces.all().map((row) => ({
       ...rowToMeta(row),
-      projectCount: s().countProjectsTrashedWith.get(row.id, row.deleted_at)?.cnt || 0
+      projectCount: s().countProjectsTrashedWith.get(row.id, row.deleted_at)?.cnt || 0,
+      orderCount: countOrders(row.id)
     }))
 
   const loadTrashedSpaceMeta = async (spaceId) => {
@@ -510,7 +511,7 @@ function createSpaceStore({
       }
     }
     await walk(spaceDir)
-    return { projects: s().countLiveProjects.get(spaceId)?.cnt || 0, bytes }
+    return { projects: s().countLiveProjects.get(spaceId)?.cnt || 0, orders: countOrders(spaceId), bytes }
   }
 
   // The only path that removes a space's bytes. The sweep calls it for spaces

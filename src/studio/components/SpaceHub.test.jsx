@@ -1301,7 +1301,7 @@ describe('SpaceHub', () => {
 
         it('names the projects and the size, says 30 days in the Trash, and moves the space there', async () => {
             listServerSpaces.mockResolvedValue([{ id: 'mine', label: 'Mine', isOwner: true }])
-            getSpaceFootprint.mockResolvedValue({ projects: 3, bytes: 2 * 1024 * 1024, protected: null, holdMs: 30 * 24 * 3600 * 1000 })
+            getSpaceFootprint.mockResolvedValue({ projects: 3, orders: 0, bytes: 2 * 1024 * 1024, protected: null, holdMs: 30 * 24 * 3600 * 1000 })
             deleteServerSpace.mockResolvedValue({ ok: true, trashed: true, projects: 3 })
             const confirmSpy = vi.spyOn(window, 'confirm')
 
@@ -1313,6 +1313,7 @@ describe('SpaceHub', () => {
             expect(dialog.textContent).toContain('Delete the space “Mine”?')
             await waitFor(() => expect(dialog.textContent).toContain('3 projects go with it, 2.0 MB in all.'))
             expect(dialog.textContent).toContain('Trash for 30 days')
+            expect(dialog.textContent).not.toContain('order')
             // not the old browser confirm
             expect(confirmSpy).not.toHaveBeenCalled()
             expect(deleteServerSpace).not.toHaveBeenCalled()
@@ -1321,6 +1322,20 @@ describe('SpaceHub', () => {
             await waitFor(() => expect(deleteServerSpace).toHaveBeenCalledWith('mine'))
             await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
             confirmSpy.mockRestore()
+        })
+
+        it.each([
+            [{ projects: 2, orders: 12, bytes: 1024 }, '2 projects go with it, 1 KB in all. It takes 12 orders from visitors along.'],
+            [{ projects: 0, orders: 1, bytes: 0 }, 'It has no projects. It takes 1 order from visitors along.']
+        ])('says how many orders go with the space, when it has some (%o)', async (held, words) => {
+            listServerSpaces.mockResolvedValue([{ id: 'mine', label: 'Mine', isOwner: true }])
+            getSpaceFootprint.mockResolvedValue({ ...held, protected: null })
+            render(<SpaceHub />)
+            await findCard('mine')
+            clickDelete('mine')
+            const dialog = await screen.findByRole('dialog')
+            await waitFor(() => expect(dialog.textContent).toContain(words))
+            expect(dialog.textContent).toContain('you can bring it back, with its projects and orders.')
         })
 
         it('after a delete, the notice offers Undo, which brings the space back from the Trash', async () => {
@@ -1401,6 +1416,35 @@ describe('SpaceHub', () => {
             expect(purgeServerSpace).not.toHaveBeenCalled()
             fireEvent.click(await screen.findByRole('button', { name: 'Remove for good' }))
             await waitFor(() => expect(purgeServerSpace).toHaveBeenCalledWith('old-one'))
+        })
+
+        it('the Trash and the last question name the orders that would be gone, when there are some', async () => {
+            listServerSpaces.mockResolvedValue([{ id: 'mine', label: 'Mine', isOwner: true }])
+            const restorableUntil = Date.now() + 5 * 24 * 3600 * 1000
+            listTrashedSpaces.mockResolvedValue({
+                spaces: [
+                    { id: 'old-shop', label: 'Old Shop', projectCount: 1, orderCount: 12, restorableUntil },
+                    { id: 'old-one', label: 'Old One', projectCount: 2, orderCount: 0, restorableUntil }
+                ],
+                ttlMs: 0
+            })
+            render(<SpaceHub />)
+            await findCard('mine')
+            fireEvent.click(await screen.findByRole('button', { name: /^Trash · 2/ }))
+            for (const [id, holds, last] of [
+                ['old-shop', '1 project · 12 orders · 5 days left', 'Remove for good with 12 orders'],
+                ['old-one', '2 projects · 5 days left', 'Remove for good']
+            ]) {
+                const row = await waitFor(() => {
+                    const el = document.querySelector(`[data-trashed-space="${id}"]`)
+                    if (!el) throw new Error('no trash row')
+                    return el
+                })
+                expect(row.textContent).toContain(holds)
+                fireEvent.click(within(row).getByRole('button', { name: 'Delete forever…' }))
+                expect(within(row).getByRole('button', { name: last })).toBeTruthy()
+            }
+            expect(purgeServerSpace).not.toHaveBeenCalled()
         })
 
         it('shows no Trash button when nothing is in it', async () => {

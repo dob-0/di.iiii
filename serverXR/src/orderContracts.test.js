@@ -456,12 +456,17 @@ describe('orders and what happens to their space', () => {
         }
     })
 
-    it('in the trash: closed for everybody, and back with it', async () => {
+    it('in the trash: the owner reads before how many go along, then closed for everybody, and back with it', async () => {
         const space = await newSpace({ owner: 'olga' })
         await send(space)
         await send(space)
         const id = await firstId(space)
+        expect((await must(call('GET', `/api/spaces/${space}/footprint`, { as: olga }))).json).toMatchObject({ projects: 0, orders: 2 })
+        expect((await call('GET', `/api/spaces/${space}/footprint`, { as: ben })).status).toBe(403)
         await must(call('DELETE', `/api/spaces/${space}`, { as: olga }))
+        const inTrash = async (as) => (await must(call('GET', '/api/trash/spaces', { as }))).json.spaces.find((entry) => entry.id === space)
+        expect(await inTrash(olga)).toMatchObject({ projectCount: 0, orderCount: 2 })
+        for (const as of [ben, {}]) expect(await inTrash(as)).toBeUndefined()
         expect((await send(space)).status).toBe(404)
         for (const as of [olga, admin]) expect(await statusOfEveryWay(space, id, as)).toEqual([404])
         expect(await statusOfEveryWay(space, id, {})).toEqual([404, 401])
