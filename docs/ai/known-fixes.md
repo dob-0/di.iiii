@@ -2274,6 +2274,13 @@ Guard: `desktop/test/handlers.check.js` "full browser: a tab that may open the w
 **Fix:** `di update` refuses the first thing it does not know (`UPDATE_FLAGS`), and an option whose value is missing, before it reads, locks or downloads anything.
 Guard: `scripts/di/cliRouting.test.js` "`di update` with something it does not know".
 
+### 2026-12-25 — An update on Windows stopped at its last step
+
+**Symptom:** `di update` ended with `EPERM: operation not permitted, rename '...\versions\<new>.partial'`, just after an `EBUSY` on the trial copy's `di.db`. The old version stayed in place and working. Seen once in 58 runs of the install matrix (22ad25777, "update keeps the work").
+**Cause:** `smokeTest()` (`scripts/di/install.mjs`) told the trial server to end and did not wait for it. Windows keeps the folder and the open files of a program that still runs.
+**Fix:** it waits until the server is gone (at most 10 s), and `activate()` asks for the rename again for up to 15 s while something holds the folder (`renameWithRetry`, `scripts/di/atomicWrite.mjs`); any other fault is said at once.
+Guard: `scripts/di/activateRetry.test.js`.
+
 ### 2026-12-25 — A page's "Save the picture" did nothing inside di
 
 **Symptom:** on a published code page a `<a download>` link (a shop's painted-toy picture) saved no file and showed no error; the same page opened as a plain file saved it.
