@@ -631,6 +631,14 @@ the singular; a heading that lists them takes the plural (Տարածքներ, п
 - The camp writes its buttons in capitals (ԱՎԵԼԱՑՆԵԼ); this table gives the words in sentence case, the way the frame
   sets them. Neither changes the other.
 
+## Amended 2026-12-17 — Calendar
+
+| Word | Means | Job no other word does |
+| --- | --- | --- |
+| **Calendar** (`view.calendar`, palette family make) | the card that holds a project's events: a month you add, move, edit and delete them in, on the card | a dated thing (an event, a last day) on a wire; **List** holds lines without days |
+| **event** | one thing on a day in a Calendar: day, start, end, title, layer, note | the Calendar's row; not a "task" (MAP.md §3: "task" keeps one meaning, settled with the Tasks card) |
+| **layer** (of a Calendar) | a coloured group of events (Personal, di, di team…) | the 3 layers of 25 Nov; not a Studio scene layer |
+
 ## The rule for anything new
 
 Before adding a word to the product, check it here. If it is not in the dictionary and not

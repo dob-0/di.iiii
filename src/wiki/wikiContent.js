@@ -1010,6 +1010,27 @@ export const WIKI_ARTICLES = [
         updated: '2026-10-02'
     },
     {
+        id: 'calendar-card',
+        category: 'Editing',
+        title: 'The Calendar card',
+        summary: 'A month you work in on its card: add, move, edit and delete events where you see them.',
+        body: [
+            'A Calendar is a card on the Nodes canvas that holds your events. You work in it on the card itself, at the zoom where you can read it; nothing opens over the canvas.',
+            { list: [
+                'Click a day to pick it, then + (or double-click the day) to add an event there. Type its name; Enter or Done closes it.',
+                'Click an event to edit it under the month: its name, day, start and end time, layer and a note. Delete removes it.',
+                'Drag an event onto another day to move it.',
+                '‹ and › step through the months; Today comes back to this month.'
+            ] },
+            'Every change is one step: undo takes back the last add, move, edit or delete, and anyone who can edit the project sees it.',
+            'Its card gives the events out on two joints: Events (every event, one per line, in date order) and Next (the first one from today on). Wire them into a Text or another card to use them somewhere else.',
+            'Zoomed out, the card reads as its coming events instead of the month, so it never turns into an empty box. Double-click its title, or Open, to have the same calendar fill the canvas.',
+            'The events live in the project. A copy to and from Google Calendar is not built yet.'
+        ],
+        tags: ['calendar', 'events', 'plan', 'schedule', 'node', 'raw', 'editing', 'card', 'month'],
+        updated: '2026-12-17'
+    },
+    {
         id: 'free-spaces',
         category: 'Spaces & access',
         title: '3 free spaces per account',

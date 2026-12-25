@@ -307,6 +307,12 @@ export function buildAllNodesExample({ parentId = null, workspaceTop = 64 } = {}
         ]
     } })
 
+    // The Calendar's card is a month you work in (640 wide), so it stands
+    // alone in a column past the others rather than over its neighbours.
+    add('calendar', 'view.calendar', { label: 'Calendar', col: 13, row: 0, values: {
+        events: [{ id: 'ex-ev-1', day: '2026-12-18', start: '15:30', end: '', title: 'Studio day', layer: '', note: '' }]
+    } })
+
     // --- column 5: the editor's own chrome, as nodes ---------------------------
     // `studio` is a container: on the canvas it is a card you enter, and its
     // real contents are built by buildStudioInterior when it is placed from the

@@ -38,6 +38,7 @@ import { useDeckMidi } from '../../../perform/midi/useDeckMidi.js'
 import DeckMidiControl from '../../../perform/midi/DeckMidiControl.jsx'
 import EffectsPanel from './EffectsPanel.jsx'
 import './vjDeck.css'
+import { withFullHd } from '../../../project/tops/cameraPool.js'
 
 // The VJ deck: Resolume's clip grid for one vj.deck node.
 //
@@ -249,7 +250,7 @@ function CameraPreview({ camera, device, className }) {
                 const list = (await media.enumerateDevices()).filter((item) => item.kind === 'videoinput')
                 const found = list.find((item) => item.label && item.label === camera) || list.find((item) => device && item.deviceId === device)
                 if (!found) return
-                stream = await media.getUserMedia({ video: { deviceId: { exact: found.deviceId } } })
+                stream = await media.getUserMedia({ video: withFullHd({ deviceId: { exact: found.deviceId } }) })
                 if (cancelled) { stream.getTracks().forEach((track) => track.stop()); return }
                 if (videoRef.current) { videoRef.current.srcObject = stream; videoRef.current.play?.()?.catch?.(() => {}) }
             } catch { /* the fallback text stays */ }
