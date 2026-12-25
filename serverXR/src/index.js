@@ -349,6 +349,11 @@ async function initStorage() {
   require('./verbatimAsset').sweepStaleTempFiles(UPLOADS_DIR)
     .then((removed) => { if (removed.length) logger.info(`[uploads] removed ${removed.length} stale temp file(s)`) })
     .catch(() => {})
+  // Whole spaces a save, an open or a proposal left in the temp folder
+  // (staleWorkDirs.js). Same rule: never a reason not to start.
+  require('./staleWorkDirs').sweepStaleWorkDirs()
+    .then((removed) => { if (removed.length) logger.info(`[spaces] removed ${removed.length} stale work folder(s) from the temp folder`) })
+    .catch(() => {})
   initDb(DB_PATH)
   const { archivedTitlesMoved } = getStartupReport()
   if (archivedTitlesMoved) logger.info(`[db] ${archivedTitlesMoved} project title(s) wearing "[archived]" moved to state archived`)
