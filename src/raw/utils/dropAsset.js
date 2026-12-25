@@ -52,3 +52,27 @@ export const describeRejectedFiles = (rejected = []) => {
         : names.join(', ')
     return `There is no node for ${list}. Drops take 3D models (.glb, .gltf, .obj, .stl, .fbx), video, sound and images.`
 }
+
+// Words or a link dropped on the canvas (dragged from any page, or sent by the
+// di app's right-click "Put it in my work"): words become a Text, a web link a
+// Browser. Null for anything else, and for a drag that carries files.
+const WORDS_MAX = 20000
+export const carriesWords = (dataTransfer) => {
+    const types = Array.from(dataTransfer?.types || [])
+    return !types.includes('Files') && (types.includes('text/uri-list') || types.includes('text/plain'))
+}
+const webLink = (value) => {
+    try {
+        const url = new URL(String(value || '').trim())
+        return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : ''
+    } catch { return '' }
+}
+export const readDroppedWords = (dataTransfer) => {
+    if (!carriesWords(dataTransfer)) return null
+    // a uri-list holds one address per line; a line that starts with # is a comment
+    const listed = String(dataTransfer.getData('text/uri-list') || '').split(/\r?\n/).find((line) => line && !line.startsWith('#'))
+    const words = String(dataTransfer.getData('text/plain') || '').trim()
+    const url = webLink(listed) || (/\s/.test(words) ? '' : webLink(words))
+    if (url) return { typeId: 'view.browser', values: { url } }
+    return words ? { typeId: 'view.text', values: { content: words.slice(0, WORDS_MAX) } } : null
+}

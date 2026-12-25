@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import useDocumentTitle from '../hooks/useDocumentTitle.js'
+import { pageTitle } from '../hooks/pageTitles.js'
 import { buildPictureOutOptions } from './pictureOutOptions.js'
 import MapInspector from './MapInspector.jsx'
 import { MapMachinesList, nextCorners } from './MapDeskParts.jsx'
@@ -110,6 +112,8 @@ export default function MapSurface({ projectId, spaceId }) {
     const localInstall = useLocalInstall()
     const spaceIdentity = useSpaceIdentity(spaceId)
     const [isEmbed] = useState(() => isEmbedRequest() || isPreviewRequest())
+    // The tab says which project; quiet until its name is known.
+    useDocumentTitle(doc?.projectMeta?.title ? pageTitle('map-project', { project: doc.projectMeta.title, space: spaceId }) : null)
     // Nothing here draws to a WebGL canvas, so the app-wide paint watcher has
     // nothing to see; the picture says itself once the mapping has loaded.
     const hasLoaded = Boolean(store?.state?.hasLoaded)

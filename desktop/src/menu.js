@@ -24,6 +24,10 @@ const buildMenuTemplate = ({ isMac, onForgetMedia, actions = null }) => {
                     ? [
                         { label: 'New tab', accelerator: 'CmdOrCtrl+T', click: act('newTab') },
                         { label: 'Close tab', accelerator: 'CmdOrCtrl+W', click: act('closeTab') },
+                        { label: 'Reopen closed tab', accelerator: 'CmdOrCtrl+Shift+T', click: act('reopenTab') },
+                        { type: 'separator' },
+                        // here and not in keyAction (tabs.js): a page that uses this key itself gets it first
+                        { label: 'Print or save as PDF…', accelerator: 'CmdOrCtrl+P', click: act('print') },
                         { type: 'separator' }
                     ]
                     : []),
@@ -43,6 +47,8 @@ const buildMenuTemplate = ({ isMac, onForgetMedia, actions = null }) => {
                     { label: 'Force reload', accelerator: 'CmdOrCtrl+Shift+R', click: act('forceReload') },
                     { label: SHOW_TOOLBAR_LABEL, accelerator: 'CmdOrCtrl+Shift+B', click: act('toggleBar') },
                     { label: 'Address', accelerator: 'CmdOrCtrl+L', click: act('focusAddress') },
+                    // the page first, as with Print
+                    { label: 'Find on this page…', accelerator: 'CmdOrCtrl+F', click: act('find') },
                     { type: 'separator' },
                     // zoom of the open tab, never of the toolbar; remembered per site
                     { label: 'Actual size', accelerator: 'CmdOrCtrl+0', click: act('zoomReset') },

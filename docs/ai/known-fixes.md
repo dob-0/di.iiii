@@ -2225,6 +2225,13 @@ Guard: `serverXR/src/lighting/ui/studioPortUi.test.js` "a refresh never re-frame
 **Fix:** they open by default; Patch ▾ still folds them, and a fold is still remembered per browser (`aimPatchHidden`).
 Guard: `serverXR/src/lighting/ui/studioPortUi.test.js` "Setup opens with the library and the patch list showing".
 
+### 2026-12-07 — A merged change did not reach the laptop for days, and two installs at once failed his window
+
+**Symptom:** five merged pull requests were missing from the laptop's di; a board fix merged at 13:41 UTC still showed its bug hours later. An install window that day failed with "another install is running" because another install had started 24 s earlier.
+**Cause:** `di autoupdate` was switched off for a show on 2026-11-26 (it had stepped back to a stale hub build) and never switched on again: nothing in the tick could tell a room in use, so off was the only safe setting. A hand `di update` failed at once on the update lock.
+**Fix:** the tick reads the desk's own `GET /light/api/summary` and holds (`held-live`, logged, no cap) while the desk lights a rig (`output.answering`, new: Art-Net nodes that answered a poll in the last minute, or an open ENTTEC) or plays its cue list by itself (`deskLit`, `scripts/di/autoupdate.mjs`); a held last cue with no rig answering does not hold it. A hand `di update` waits for the running one (`waitForUpdateLock`, `scripts/di/updateLock.mjs`) and says "joined" or "goes on".
+Guard: `scripts/di/autoupdateDesk.test.js`.
+
 ### 2026-12-12 — A chat's text could end a tmux control-mode reply early
 
 **Symptom:** (found in review before shipping) a chat whose screen held a line starting `%end …` shifted every later reply of the Monitor's chat watch by one: sizes read as screens, screens as sizes.
@@ -2246,9 +2253,23 @@ Guard: `desktop/test/policy.check.js` "one show app …", "takeover: the main ap
 **Fix:** the di app is a full browser (owner N11015): in a normal di window any http/https page, redirect, new tab and popup stays inside; a show window, the toolbar and `--plain` keep the di-only rule. Other sites get the browser-tab permissions, and are asked for camera, microphone and MIDI. The user agent is not changed, so Google's own refusal of in-app sign-in, if it comes, is shown by Google, not hidden.
 Guard: `desktop/test/handlers.check.js` "full browser: a tab that may open the web keeps any http/https page inside …" (red on the old guard), "full browser: webOk false or throwing keeps the di-only rule …".
 
+### 2026-12-25 — `di update --check` installed a new version
+
+**Symptom:** `di update --check`, typed to look, started a real install (stopped by hand at the download). `di update -h`, `di update check` and `di update --from` with the file forgotten did the same.
+**Cause:** `cmdUpdate` in `scripts/di/cli.mjs` read the options it knew and ignored the rest; only a bare `di` refused an unknown flag.
+**Fix:** `di update` refuses the first thing it does not know (`UPDATE_FLAGS`), and an option whose value is missing, before it reads, locks or downloads anything.
+Guard: `scripts/di/cliRouting.test.js` "`di update` with something it does not know".
+
 ### 2026-12-25 — A page's "Save the picture" did nothing inside di
 
 **Symptom:** on a published code page a `<a download>` link (a shop's painted-toy picture) saved no file and showed no error; the same page opened as a plain file saved it.
 **Cause:** di shows code pages in a sandboxed frame whose list had no `allow-downloads`, so the browser drops the download silently. The list was also written out by hand in four files.
 **Fix:** one list, `PAGE_SANDBOX` in `src/utils/pageFramePermissions.js`, with `allow-downloads`, used by the public page, the Studio preview, the space preview and the raw editor's Browser window. A `?preview=1` page (hub card, map surface) does not get it (`publicPageSandbox`), so nothing can save or ask over a wall.
 Guard: `pageFramePermissions.test.js`, and the `allow-downloads` lines in `PublicProjectViewer.test.jsx`, `StudioPresentationSurface.test.jsx` and `PresentationCanvas.test.jsx`.
+
+### 2026-12-25 — A file sent in parts said "done" before it could be cleared
+
+**Symptom:** `bundlePartsContracts.test.js` failed now and then: `DELETE` right after `done` answered 409, not 200. A sender that clears at once was refused the same way.
+**Cause:** the import job in `serverXR/src/routes/bundleParts.js` writes its result before it removes its files, and `GET` told the result in between.
+**Fix:** `GET` says `importing` until the upload can be cleared. It also asks whether the job runs before it reads the state, so a job that ends in between is not told as cut off by a restart.
+Guard: `serverXR/src/routes/bundleParts.test.js` "the end of the job".
