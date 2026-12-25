@@ -33,6 +33,7 @@ const {
   APP_SEGMENTS,
   STATIC_SEGMENTS,
 } = require('../../../shared/reservedSegments.cjs')
+const { injectLoading } = require('../pageLoading')
 
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ESCAPES[c])
@@ -369,6 +370,7 @@ async function resolveHead({ path, hostSpaceId = null, origin = '', loadSpaceMet
       url: projectUrl,
       image: image(card),
       imageAlt: card.alt,
+      ...(rest.length <= 2 ? { opens: { spaceId: meta.id || spaceHandle, project: projectSegment } } : {}),
       jsonLd: withContext([{ '@type': 'CreativeWork', name: project.title, description, url: projectUrl, isPartOf: spaceLd }]),
     }
   }
@@ -386,6 +388,7 @@ async function resolveHead({ path, hostSpaceId = null, origin = '', loadSpaceMet
     url: at(rest.length ? `${spaceLink}/${rest.join('/')}` : (spaceLink || '/')),
     image: image(card),
     imageAlt: card.alt,
+    ...(!rest.length && !alias && meta.publishedProjectId ? { opens: { spaceId: meta.id || spaceHandle, project: meta.publishedProjectId } } : {}),
     jsonLd: own ? [] : withContext([{ ...spaceLd, description }]),
   }
 }
@@ -425,7 +428,7 @@ function createShellSource({ readShell = null, shellUrl = '', fetchImpl = global
   }
 }
 
-function registerOgRoutes(router, { loadSpaceMeta, resolveProject = null, siteOrigin, spaceIdForHost = null, loadShell = null, loadWikiArticles = null }) {
+function registerOgRoutes(router, { loadSpaceMeta, resolveProject = null, siteOrigin, spaceIdForHost = null, loadShell = null, loadWikiArticles = null, loadLoading = null }) {
   // Express 5's router (path-to-regexp v8) rejects a bare '*' — it throws at
   // REGISTRATION, so this would not have failed a request, it would have stopped
   // serverXR from booting at all. Named wildcard, and params.splat is an array.
@@ -471,7 +474,13 @@ function registerOgRoutes(router, { loadSpaceMeta, resolveProject = null, siteOr
     if (!shell) return null
     const { hostSpaceId, origin } = hostContext(req, { siteOrigin, spaceIdForHost })
     const head = await resolveHead({ path, hostSpaceId, origin, loadSpaceMeta, resolveProject, loadWikiArticles })
-    return { status: head.found ? 200 : 404, html: injectHead(shell, head) }
+    // The page's own loading picture (pageLoading.js). Not on a card thumbnail.
+    // ?embed=1 keeps it: that link has no ring of ours, but this one is the page's.
+    // (nginx passes no query, so on the hosted tiers the viewer drops it on a card.)
+    const loading = head.opens && req.query?.preview !== '1' && typeof loadLoading === 'function'
+      ? await loadLoading(head.opens.spaceId, head.opens.project).catch(() => '')
+      : ''
+    return { status: head.found ? 200 : 404, html: injectLoading(injectHead(shell, head), loading) }
   }
   const pageHandler = async (req, res, next) => {
     try {
