@@ -1,3 +1,4 @@
+import { withFullHd } from './cameraPool.js'
 // Which camera a Camera In / deck camera clip opens, and when to try again.
 //
 // The rule (2026-11-10, owner test on main-desk): a camera that is NAMED — by label
@@ -40,7 +41,7 @@ export async function resolveCamera(media, deviceId, label, permission = { asked
         // Labels are hidden until this page holds a camera permission: ask once
         // the existing way, then read the list again.
         permission.asked = true
-        const probe = await media.getUserMedia({ video: true, audio: false })
+        const probe = await media.getUserMedia({ video: withFullHd(true), audio: false })
         probe.getTracks().forEach((track) => track.stop())
         list = await videoInputs(media)
         found = pick(list, deviceId, label)

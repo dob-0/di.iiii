@@ -56,6 +56,7 @@ import { computeOutput as signalTimer } from './signal.timer/runtime.js'
 import { computeOutput as signalTrigger } from './signal.trigger/runtime.js'
 import { computeOutput as viewButton } from './view.button/runtime.js'
 import { computeOutput as viewList } from './view.list/runtime.js'
+import { computeOutput as viewCalendar } from './view.calendar/runtime.js'
 import { computeOutput as viewPad } from './view.pad/runtime.js'
 import { computeOutput as viewSlider } from './view.slider/runtime.js'
 import { computeOutput as viewQrCode } from './view.qrcode/runtime.js'
@@ -154,6 +155,7 @@ export const NODE_RUNTIMES = new Map([
     ['vector.split', vectorSplit],
     ['view.button', viewButton],
     ['view.list', viewList],
+    ['view.calendar', viewCalendar],
     ['view.pad', viewPad],
     ['view.slider', viewSlider],
     ['view.qrcode', viewQrCode],

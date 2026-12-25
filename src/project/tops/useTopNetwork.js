@@ -3,7 +3,7 @@ import { createTopEngine } from './topEngine.js'
 import { TOP_OPERATORS, resolveTopParams, runsHere, sendsOut } from './topOperators.js'
 import { topThumbnailGroups, topThumbnailsFor } from './topThumbnails.js'
 import { createThumbnailScheduler } from './thumbnailPlan.js'
-import { openSharedCamera } from './cameraPool.js'
+import { openSharedCamera, withFullHd } from './cameraPool.js'
 import { DECK_INPUTS, VJ_DECK_TYPE, expandDecks, isPictureType } from './vjDeck.js'
 import { useClipVideos } from './useClipVideos.js'
 import { acquireMachineLink, machinesIn, runnerOn } from './machineLink.js'
@@ -473,7 +473,7 @@ export function useTopNetwork({
                 let stream = null
                 if (compiled.open) {
                     try {
-                        stream = await compiled.open({ constraints, deviceId: video?.deviceId?.exact || null, mediaDevices: media })
+                        stream = await compiled.open({ constraints: withFullHd(constraints), deviceId: video?.deviceId?.exact || null, mediaDevices: media })
                         reportTop(id, { script: null })
                     } catch (error) {
                         reportTop(id, { script: String(error?.message || error) })
