@@ -2294,3 +2294,11 @@ Guard: `pageFramePermissions.test.js`, and the `allow-downloads` lines in `Publi
 **Cause:** the import job in `serverXR/src/routes/bundleParts.js` writes its result before it removes its files, and `GET` told the result in between.
 **Fix:** `GET` says `importing` until the upload can be cleared. It also asks whether the job runs before it reads the state, so a job that ends in between is not told as cut off by a restart.
 Guard: `serverXR/src/routes/bundleParts.test.js` "the end of the job".
+
+### 2026-12-25 — Slow moves of moving heads went in small jumps
+
+**Symptom:** on a rig of 33 moving lamps a slow pan or tilt was seen as steps, about 6 small jumps a second, with nothing in the scene asking for them.
+**Cause:** a step of a look holds whole numbers 0 to 255 and `serverXR/src/lighting/looks.js` rounds the blend between two steps again. One whole number of pan or tilt is 1 to 2 degrees on a head. The fine channel could not help: coarse and fine blended apart give a saw.
+**Fix:** a look may carry `moves`, one 16-bit path per lamp and axis (`serverXR/src/lighting/moveTrack.js`), played on the look's own clock; the desk writes both bytes every frame and a layer fade treats them as one number. A look without `moves` plays exactly as before. Measured on the same show: 6.05 jumps a second before, 0.01 after; a frame takes 0.89 ms instead of 0.81.
+**Limits:** the desk has no editor for a path; pan or tilt changed in a step does not move a lamp that has one, its trim does.
+Guard: `serverXR/src/lighting/moveTrack.test.js`.
