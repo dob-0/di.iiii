@@ -31,7 +31,7 @@ export const sortEvents = (events) => events.slice().sort((a, b) => (
     `${a.day} ${a.start || ''}`.localeCompare(`${b.day} ${b.start || ''}`)
 ))
 
-// What an event says on a wire: "2026-12-18 15:30-18:00 MOCT studio".
+// What an event says on a wire: "2026-12-18 15:30-18:00 HALL studio".
 export const eventLine = (e) => {
     const time = e.start ? (e.end ? `${e.start}-${e.end}` : e.start) : ''
     return [e.day, time, String(e.title || '').trim()].filter(Boolean).join(' ')
@@ -39,7 +39,7 @@ export const eventLine = (e) => {
 
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-// What a zoomed-out card says of an event: "18 Dec 15:30 MOCT studio".
+// What a zoomed-out card says of an event: "18 Dec 15:30 HALL studio".
 export const eventShortLine = (e) => {
     const [, m, d] = e.day.split('-').map(Number)
     return [`${d} ${MONTH_SHORT[m - 1]}`, e.start || '', String(e.title || '').trim()].filter(Boolean).join(' ')

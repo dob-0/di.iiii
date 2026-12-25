@@ -4,10 +4,10 @@ import { addEvent, deleteEvent, monthWeeks, moveEvent, shiftMonth, todayIso, upd
 
 const node = (events) => ({ id: 'cal', typeId: 'view.calendar', values: { events } })
 const events = [
-    { id: 'b', day: '2026-12-18', start: '15:30', end: '18:00', title: 'MOCT studio' },
+    { id: 'b', day: '2026-12-18', start: '15:30', end: '18:00', title: 'HALL studio' },
     { id: 'a', day: '2026-12-04', start: '', end: '', title: 'Night' },
     { id: 'c', day: '2026-12-25', start: '01:00', end: '', title: '' },
-    { id: 'd', day: '2026-12-25', start: '14:00', end: '', title: 'HOSQ setup' },
+    { id: 'd', day: '2026-12-25', start: '14:00', end: '', title: 'ROOM setup' },
 ]
 
 describe('Calendar wires', () => {
@@ -16,14 +16,14 @@ describe('Calendar wires', () => {
 
     it('Events carries every named event in date order, one per line', () => {
         expect(computeOutput(node(events), 'events')).toBe(
-            '2026-12-04 Night\n2026-12-18 15:30-18:00 MOCT studio\n2026-12-25 14:00 HOSQ setup'
+            '2026-12-04 Night\n2026-12-18 15:30-18:00 HALL studio\n2026-12-25 14:00 ROOM setup'
         )
     })
 
     it('Next is the first named event from today, by the real clock', () => {
-        expect(computeOutput(node(events), 'next')).toBe('2026-12-18 15:30-18:00 MOCT studio')
+        expect(computeOutput(node(events), 'next')).toBe('2026-12-18 15:30-18:00 HALL studio')
         vi.setSystemTime(new Date(2026, 11, 19, 9, 0))
-        expect(computeOutput(node(events), 'next')).toBe('2026-12-25 14:00 HOSQ setup')
+        expect(computeOutput(node(events), 'next')).toBe('2026-12-25 14:00 ROOM setup')
     })
 
     it('an empty calendar sends nothing, not a made-up line', () => {
@@ -34,7 +34,7 @@ describe('Calendar wires', () => {
 
     it('an edit reaches the wire at once', () => {
         let list = addEvent(events, { id: 'e', day: '2026-12-20', start: '', end: '', title: 'Load in' })
-        expect(computeOutput(node(list), 'next')).toBe('2026-12-18 15:30-18:00 MOCT studio')
+        expect(computeOutput(node(list), 'next')).toBe('2026-12-18 15:30-18:00 HALL studio')
         list = moveEvent(list, 'e', '2026-12-17')
         expect(computeOutput(node(list), 'next')).toBe('2026-12-17 Load in')
         list = updateEvent(list, 'e', { title: 'Load-in' })
