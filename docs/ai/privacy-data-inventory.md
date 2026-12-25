@@ -92,6 +92,10 @@ Identifying tables: `users`, `user_drive_tokens`, `public_assets`
 user content). Most sensitive: **`open_call_applications` holds name, email,
 phone, city** (`db.js:129-142`), accepted from unauthenticated public POSTs with
 `Access-Control-Allow-Origin: *` (`index.js:317`, `:1169-1176`).
+`space_orders` (2026-12-25, also public POSTs) holds no personal data: a code and
+what was ordered. Every other field is refused (`orders/orderForm.js`); only the
+name of an item is free text. di keeps the sender's address only in the memory
+of the send limit.
 
 **Uploads.** Stored by content SHA-256 with a sidecar recording the original
 filename (`routes/spaceRoutes.js:600-614`). 100 MB cap, MIME allowlist

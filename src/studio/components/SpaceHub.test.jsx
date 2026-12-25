@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SpaceHub, { resetSpaceCardPosters } from './SpaceHub.jsx'
 import { SPACE_CARD_PREVIEWS_KEY } from '../utils/spaceCardMode.js'
+import { navigateToStudioPath } from '../utils/studioRouting.js'
 import { WORKS } from '../../works/works.js'
 
 // Several tests here render the thirteen-card hub, which mounts thirteen preview
@@ -102,6 +103,7 @@ vi.mock('../../services/apiClient.js', () => ({
 
 vi.mock('../utils/studioRouting.js', () => ({
     buildStudioHubPath: (spaceId) => `/${spaceId || ''}/studio`,
+    buildStudioOrdersPath: (spaceId) => `/${spaceId}/studio/orders`,
     navigateToStudioPath: vi.fn()
 }))
 
@@ -1283,6 +1285,8 @@ describe('SpaceHub', () => {
             expect(buttonIn('Delete').closest('[role="group"]')).not.toBe(buttonIn('Archive').closest('[role="group"]'))
             // the developer things are folded under More
             expect(buttonIn('GitHub sync').closest('details')).toBeTruthy()
+            fireEvent.click(buttonIn('Orders from visitors'))
+            expect(navigateToStudioPath).toHaveBeenCalledWith('/mine/studio/orders')
         })
     })
 

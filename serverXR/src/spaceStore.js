@@ -6,6 +6,7 @@ const sharp = require('sharp')
 const { ensureDir, readJson, writeJson } = require('./jsonStore')
 const { getDb } = require('./db')
 const commonsStore = require('./commonsStore')
+const { moveOrders } = require('./orders/orderStore')
 const logger = require('./logger')
 const { isValidAssetId } = require('./assetHash')
 const { withTextCharset } = require('./assetCharset')
@@ -272,6 +273,7 @@ function createSpaceStore({
       // content" once it was saved at least once (document_version > 0).
       selectSweepable: db.prepare(`SELECT s.*,
           (SELECT COUNT(*) FROM projects p WHERE p.space_id = s.id AND p.deleted_at IS NULL AND p.document_version > 0) AS content_projects,
+          (SELECT COUNT(*) FROM space_orders o WHERE o.space_id = s.id) AS orders,
           EXISTS (SELECT 1 FROM space_domains d WHERE d.space_id = s.id) AS has_domain,
           EXISTS (SELECT 1 FROM space_links l WHERE l.space_id = s.id) AS has_repo_link
         FROM spaces s WHERE s.deleted_at IS NULL AND s.permanent = 0 AND s.kind != 'global' AND s.last_touched_at < ?`),
@@ -550,6 +552,7 @@ function createSpaceStore({
     if (row.has_repo_link) return 'linked: repository'
     if (row.slug) return 'linked: named address'
     if (row.content_projects > 0) return `holds ${row.content_projects} project(s) with content`
+    if (row.orders > 0) return `holds ${row.orders} order(s)`
     return null
   }
 
@@ -645,6 +648,7 @@ function createSpaceStore({
       db.prepare('UPDATE space_ops SET space_id = ? WHERE space_id = ?').run(toId, fromId)
       db.prepare('UPDATE projects SET space_id = ? WHERE space_id = ?').run(toId, fromId)
       commonsStore.updateSpaceId(fromId, toId)
+      moveOrders(fromId, toId)
       s().deleteById.run(fromId)
     })()
     const { spaceDir: fromDir } = getSpacePaths(fromId)

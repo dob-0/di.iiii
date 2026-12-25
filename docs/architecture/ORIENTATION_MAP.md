@@ -86,10 +86,10 @@ segments), not a flat router table.
 presence, and edit enforcement.** `serverXR/src/`:
 - **Routes** (`routes/`): `authRoutes`, `projectRoutes`, `spaceRoutes`,
   `syncRoutes`, `userRoutes`, `configRoutes`, `integrationRoutes`,
-  `openCallRoutes`, `statusRoutes` — mounted under `/serverXR/api` with
+  `openCallRoutes`, `orderRoutes`, `statusRoutes` — mounted under `/serverXR/api` with
   read-role (`viewer`) and write-role (`editor`) middleware gating.
 - **Stores** (`*Store.js`): `spaceStore`, `projectStore`, `userStore`,
-  `commonsStore`, `openCallStore`, `driveTokenStore`, `spaceLinkStore`,
+  `commonsStore`, `openCallStore`, `orders/orderStore`, `driveTokenStore`, `spaceLinkStore`,
   `syncKeyStore`, `configStore` — filesystem/SQLite persistence.
 - **Auth**: `authSession.js` (session cookies), `authAccess.js` (roles),
   `rateLimit.js`, `googleOAuth.js` / `googleDrive.js`, `githubApp.js`.

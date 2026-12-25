@@ -19,6 +19,7 @@ export const PAGE_TITLES = {
     'studio-hub': ({ space }) => join('Projects', space, 'Studio', BRAND_TITLE),
     'studio-project': ({ project, space }) => join(project || 'Project', 'Studio', space, BRAND_TITLE),
     'studio-director': ({ space }) => join('Director', space, 'Studio', BRAND_TITLE),
+    'studio-orders': ({ space }) => join('Orders', space, 'Studio', BRAND_TITLE),
     'raw-project': ({ project, space }) => join(project || 'Project', 'Nodes', space, BRAND_TITLE),
     'map-project': ({ project, space }) => join(project || 'Project', 'Projection', space, BRAND_TITLE),
     chat: () => join('Chat', BRAND_TITLE),

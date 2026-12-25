@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { lazy, useMemo } from 'react'
 import useDocumentTitle from '../hooks/useDocumentTitle.js'
 import { pageTitle } from '../hooks/pageTitles.js'
 import StudioThemeProvider from './StudioThemeProvider.jsx'
@@ -11,9 +11,13 @@ import {
     STUDIO_PAGE_HUB,
     STUDIO_PAGE_PROJECT,
     STUDIO_PAGE_DIRECTOR,
+    STUDIO_PAGE_ORDERS,
     DEFAULT_STUDIO_SPACE_ID,
 } from './utils/studioRouting.js'
 import './styles/studio.css'
+
+// Few people open it, so the editor does not carry it. RootApp's Suspense covers the wait.
+const SpaceOrders = lazy(() => import('./components/SpaceOrders.jsx'))
 
 
 export default function StudioApp({ initialRoute }) {
@@ -24,6 +28,7 @@ export default function StudioApp({ initialRoute }) {
     const spaceId = route.spaceId || DEFAULT_STUDIO_SPACE_ID
     let title = null
     if (route.page === STUDIO_PAGE_DIRECTOR) title = pageTitle('studio-director', { space: spaceId })
+    else if (route.page === STUDIO_PAGE_ORDERS) title = pageTitle('studio-orders', { space: spaceId })
     else if (route.page === STUDIO_PAGE_SPACES) title = pageTitle('studio-spaces')
     else if (route.page !== STUDIO_PAGE_PROJECT || !route.projectId) title = pageTitle('studio-hub', { space: spaceId })
     useDocumentTitle(title)
@@ -34,6 +39,9 @@ export default function StudioApp({ initialRoute }) {
         }
         if (route.page === STUDIO_PAGE_DIRECTOR) {
             return <StudioCodeSpaceDirector spaceId={route.spaceId} />
+        }
+        if (route.page === STUDIO_PAGE_ORDERS) {
+            return <SpaceOrders spaceId={route.spaceId} />
         }
         if (route.page === STUDIO_PAGE_HUB) {
             return <StudioHub spaceId={route.spaceId} />

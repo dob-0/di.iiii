@@ -7,10 +7,12 @@ import {
     STUDIO_PAGE_HUB,
     STUDIO_PAGE_PROJECT,
     STUDIO_PAGE_DIRECTOR,
+    STUDIO_PAGE_ORDERS,
     DEFAULT_STUDIO_SPACE_ID,
     buildStudioDeckPath,
     buildStudioDirectorPath,
     buildStudioHubPath,
+    buildStudioOrdersPath,
     buildStudioSpacesPath,
     buildStudioProjectPath,
     buildSpaceProjectsPath,
@@ -115,6 +117,12 @@ describe('studioRouting', () => {
     it('builds the director path it parses', () => {
         expect(getStudioLocationState(new URL(`https://example.com${buildStudioDirectorPath('algovrithm')}`)).page)
             .toBe(STUDIO_PAGE_DIRECTOR)
+    })
+
+    it('knows the orders of a space, and nothing below them', () => {
+        expect(getStudioLocationState(new URL(`https://example.com${buildStudioOrdersPath('sample-shop')}`)))
+            .toEqual({ isStudio: true, page: STUDIO_PAGE_ORDERS, projectId: null, spaceId: 'sample-shop' })
+        expect(getStudioLocationState(new URL('https://example.com/sample-shop/studio/orders/7')).page).toBe(STUDIO_PAGE_HUB)
     })
 
     // The layered addresses. A space's projects belong to the space, not to whichever
