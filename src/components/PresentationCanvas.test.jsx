@@ -25,6 +25,8 @@ describe('PresentationCanvas', () => {
         // Tabs opened from the preview must escape the sandbox or they inherit
         // an opaque origin and white-screen.
         expect(frame.getAttribute('sandbox')).toContain('allow-popups-to-escape-sandbox')
+        // Without it a page's "save this file" link does nothing, silently.
+        expect(frame.getAttribute('sandbox')).toContain('allow-downloads')
     })
 
     it('shows a host-side issue banner when the preview reports a sandbox storage failure', () => {

@@ -1,7 +1,7 @@
 ---
 name: viewport
 description: 3D/Viewport Engineer — Three.js scene, React Three Fiber, XR rendering, object components. Use for anything that renders in 3D space.
-model: sonnet
+model: inherit
 tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 

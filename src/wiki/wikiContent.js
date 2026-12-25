@@ -846,12 +846,97 @@ export const WIKI_ARTICLES = [
                 'The terminal then says who it is signed in as. If that is not you, run di logout.'
             ] },
             'A code works once, for ten minutes.',
-            'A signed-in terminal acts as you in the spaces that are yours, and no further. It cannot open a space to the public, make an invite, delete a project or a space, change a space’s settings, or touch accounts and keys. Those stay in the browser, with you.',
+            'A signed-in terminal acts as you in the spaces that are yours, and no further. It cannot open a space to the public, make an invite, delete a project or a space, change a space’s settings, or touch accounts and keys. Those stay in the browser, with you. Two of them, putting a project in the trash and four words for a machine to follow a space, the terminal may ask you for instead: see “Say yes to what your agents ask”.',
             'To end a terminal, run di logout in it, or open /device and press Revoke beside it under “Terminals signed in as you”. Signing out of the browser does not end it. A terminal nobody has used for 90 days ends by itself, and none lasts longer than a year.',
             'To bring ALL your spaces onto a machine, run di connect. It shows a code the same way; at /device you see the spaces you own or edit, all ticked, and press “Connect this machine”. The machine then follows each one. A space that is already on the machine with work the host does not have is skipped and named, never overwritten. The machine stays connected: spaces you get later are followed on its next check (di up, di connect --sync, or the autoupdate timer on Linux and Raspberry Pi). Your connected machines are listed at /device and in admin, each with Disconnect. di login ends by offering this with one Enter. di disconnect stops it all and deletes no work, and a machine with no login keeps working alone.'
         ],
         tags: ['terminal', 'cli', 'login', 'di login', 'di logout', 'di connect', 'di disconnect', 'sign in', 'token', 'claude', 'revoke', 'device'],
-        updated: '2026-11-22'
+        updated: '2026-12-11'
+    },
+    {
+        id: 'monitor-chats',
+        category: 'Spaces & access',
+        title: 'Steer your agent chats from the Monitor',
+        summary: 'The Monitor’s Chats tab puts every chat’s question at the top with a tap to answer it, and shows the lead chat’s own screen live: read it, type to it, and watch the chats that run in the background.',
+        body: [
+            'Agent chats started with di-chat run in the background, with no window. The Chats tab of the Monitor (key 2) shows them on the computer they run on, in your own di at http://diiii.localhost/. The link http://diiii.localhost/admin#monitor-full/tab/chats opens it straight away, and the Monitor opens again on the tab you picked last.',
+            { list: [
+                'The lead chat’s screen is the chat itself, live. Click into it and type: every key goes to the chat, Esc and the arrows too, so its menus work.',
+                'The box under it sends one line and Enter, the way you would type it.',
+                'Every chat that asks you something, the lead or one in the background, is a row at the top of the tab: who asks, the question, one button per answer and Watch. A tap types your answer and the question into THAT chat, word for word; the top line counts the questions still open.',
+                'Only a yes-or-no question gets Yes and No (“…, or wait?” gets Go on now and Wait, “now or later?” Now and Later). A question with choices or asked in words (which part, A or B) says so: Watch the chat and type your answer.',
+                'A chat in a terminal window of yours that asks is listed there too; you answer it in its own window.',
+                'Watch shows a background chat in the same place; what you type then goes to that chat. Back to the lead returns.',
+                'Close chat (on a chat that is not working) asks once more, then closes it the way it closes itself, with /exit. A busy chat is not stopped.',
+                'Pages the chats want you to see are listed with Show (Reload, Own window, Close). A page whose dev stack is stopped says so and offers Start it, never an empty frame.',
+                'New chat starts one in the background, in a folder a chat already works in, and types its first message.',
+                'If a terminal window of yours also shows a chat, it keeps its size and the Monitor draws the chat at that size.',
+                'Only a chat named lead is the lead. With none, the tab says so and shows the chat that asks you; pick any other with Watch.',
+                'Chats of yours that run in a terminal window outside tmux are listed under In your terminal, from the chat report: you read them here and type to them in their own window.',
+                'At most 6 chats are watched at once; a new Watch ends the oldest one, which says why and offers Open again.'
+            ] },
+            'This works only in your own di, opened at its own address on the same computer: a di on the internet, another device or a page through a proxy cannot reach the chats, and the tab says so.'
+        ],
+        tags: ['monitor', 'chats', 'agents', 'lead chat', 'di-chat', 'terminal', 'orchestra', 'background'],
+        updated: '2026-12-16'
+    },
+    {
+        id: 'monitor-models',
+        category: 'Spaces & access',
+        title: 'Your models on Colab, from the Monitor',
+        summary: 'The Monitor’s Models tab shows your models on your own Colab: which card each runs on, whether it runs, what it costs an hour, the units you have left, Start and Stop, and a box to try them.',
+        body: [
+            'The Models tab of the Monitor (key 9) sits beside Chats. It works in your own di on your own computer, at http://diiii.localhost/. Colab is for your own use, so nobody else sees this tab, and the keys stay on your main server.',
+            { list: [
+                'The strip at the top: units left on your Colab plan, units burning per hour right now, and when Colab was read.',
+                'One block per card (T4, G4, L4, A100): Running, Starting or Stopped, its cost in units per hour, how many hours your units last at that rate, and how long a start takes.',
+                'Start starts a model on use. Text and Code stop by themselves after 20 minutes without a request, so a forgotten model never burns your units. Stop stops it at once.',
+                'Try (on a row) picks that model in the box on the right. Write your words and press Make it: a running model answers at once; a stopped one is started first, and your words wait and go by themselves when it runs.',
+                'Picture, voice, speech to text and music show their card and state; their Start and Try come with the make-server, the next step. 3D is not set up yet.'
+            ] },
+            'A button that cannot do something says why in words under it, never a silent grey.'
+        ],
+        tags: ['monitor', 'models', 'colab', 'gpu', 'units', 'text', 'code', 'try'],
+        updated: '2026-12-14'
+    },
+    {
+        id: 'monitor-usage',
+        category: 'Spaces & access',
+        title: 'How your AI week goes, from the Monitor',
+        summary: 'The Monitor’s Usage tab shows where each plan login stands in its week and where it is going: a week line with the safe pace and a forecast, day by day, weeks compared, a warning when a week runs over pace, every chat and helper on every machine, and your keys, Colab and credits.',
+        body: [
+            'The Usage tab of the Monitor (key 0) sits beside Models. It works in your own di on your own computer, at http://diiii.localhost/: chat titles and logins are yours alone, and the keys stay on your main server. It reads again every minute.',
+            { list: [
+                'The strip at the top, one block per plan login: how much of the week is used, On pace or Over pace, the safe pace now, the 5-hour window and when the week resets. A login with no reading this week says so, and why when its sign-in check fails.',
+                'The week line: this week against the safe pace (even use until the reset), the weeks before it faint, and a dotted forecast at today’s speed. Pick the login and the week above it. Under it: used, safe pace, where it lands at today’s speed and if it goes like last week.',
+                'Over pace lists the weeks that went more than 5 points above the safe line, from when. The status line under each chat says “over pace” beside its week meter by the same rule.',
+                'Day by day: 14 days by hour, darker = more AI work, and a bar for the whole day. Weeks compared: each week’s shape, how much it used, and “reset moved” when a reset came early.',
+                'Chats and helpers: every chat of the chosen week on every machine, with its login, machine, helpers, its share of the week, the share its helpers used, its model and when it was last active.'
+            ] },
+            'Share means tokens weighted by list price (Opus 5× Sonnet, output 5×, cache reads 0.1×): an estimate of what a chat cost the plan, since the plan’s own weights are not published. Each machine sends its numbers to the main server every 30 minutes; no message text leaves a machine.'
+        ],
+        tags: ['monitor', 'usage', 'limits', 'week', 'pace', 'forecast', 'chats', 'helpers', 'credits', 'logins'],
+        updated: '2026-12-16'
+    },
+    {
+        id: 'approve-tap',
+        category: 'Spaces & access',
+        title: 'Say yes to what your agents ask',
+        summary: 'A signed-in terminal may not open a door alone. For a few steps it can ask you instead: the step waits at /yes until you say yes or no.',
+        body: [
+            'A terminal you signed in with di login acts as you, but some steps it may not take alone. For two of them it can ask you instead of stopping: putting a project in the trash, and making the four words another machine types to follow one of your spaces.',
+            { list: [
+                'The terminal asks. The step does not run; it waits for you.',
+                'Open /yes in a browser where you are signed in, on your desk or your phone. Each waiting step says what happens, where, how to undo it, why the terminal asked and which terminal asked.',
+                'Press “Yes, do it” and it runs as you, at that moment. Press “No” and nothing runs. With no answer in an hour it ends as a no.',
+                'The terminal learns your answer by itself. Four words go only to the terminal that asked, once, and are not kept anywhere.'
+            ] },
+            'Only you can answer your own terminals’ asks: never another person, never a key or a token, never the terminal itself. A yes needs you signed in yourself on that browser. Your right is checked again when you say yes: if the space is no longer yours, nothing runs. If you end the terminal before you answer, its asks end too.',
+            'To undo: a project in the trash comes back from the space’s trash within 30 days. A machine that follows your space stops from its own sync light: Stop following. Nothing is deleted.',
+            'Up to ten asks can wait for you at a time. A notice on your phone in di.net is not there yet; for now, open /yes.'
+        ],
+        tags: ['yes', 'approve', 'ask', 'agent', 'terminal', 'di login', 'trash', 'four words', 'join code', 'follow', 'claude'],
+        updated: '2026-12-11'
     },
     {
         id: 'public-page-node',
@@ -995,10 +1080,11 @@ export const WIKI_ARTICLES = [
             'Published code pages can use the visitor’s camera, microphone and motion sensors — but only if the project opts in by setting deviceAccess: true in its presentation state (repo-synced pages set it in their di-space manifest). Opted-in pages run without the usual origin isolation, so reserve it for pages you author yourself; everything else stays fully sandboxed. The visitor still gets the normal browser permission prompt either way.',
             'Opting into deviceAccess also gives the page real, persistent localStorage and sessionStorage — what it saves survives reloads and is shared with the space’s other opted-in pages on the same device, which is how one page can leave something for a sibling to find. Fully sandboxed pages keep an in-memory stand-in instead: calls succeed, but nothing outlives the visit.',
             'Published code pages can read the URL’s query string — /<space>/<slug>?just=bkyi — through window.diiPageQuery (already parsed for you as window.diiPageParams). A published page is rendered inside a frame with no URL of its own, so location.search there is always empty; read new URLSearchParams(window.diiPageQuery || location.search) and the same code keeps working when you open the file locally. This is what lets one published page hand over to another with state — “open the field, on the core I just made”.',
+            'A code page can bring its own loading picture. Put a file called loading.html beside index.html in the Files window (HTML and CSS, up to 64 KB, pictures inside the file): visitors see it instead of the black loading screen until the page is there, 8 seconds at most. It runs in a locked frame, so scripts and links in it do nothing. Give it a <meta name="theme-color" content="#cacaca"> with your background colour, so the first moment is not black. It shows on ?embed=1 links too, but not on preview cards. If the page is synced from a repo, keep loading.html in the repo and in the manifest’s include list: a sync replaces all the files.',
             'Add ?embed=1 to any published link and the viewer becomes glass: no dark shell of its own, no “Made with di.iiii” badge, no Walk/Fly button, no loading screen. That changes only what the viewer draws. It does not let another website show the link in a frame: diiii.xyz and dev.diiii.xyz send a frame-ancestors rule that admits only di.iiii itself and the studio’s own tools, so an iframe on any other site stays empty. To show a space to others, share its link.'
         ],
         tags: ['publish', 'public', 'sharing', 'owner', 'live link', 'slug', 'custom link', 'camera', 'device access', 'query', 'url parameters', 'embed', 'iframe', 'transparent', 'storage', 'localstorage', 'space card', 'wcc'],
-        updated: '2026-10-26'
+        updated: '2026-12-25'
     },
     {
         id: 'invite-links',
@@ -1300,6 +1386,24 @@ export const WIKI_ARTICLES = [
         ],
         tags: ['admin', 'estate', 'infrastructure', 'diagnostics'],
         updated: '2026-10-29'
+    },
+    {
+        id: 'admin-tool-ring',
+        category: 'Spaces & access',
+        title: 'Tool ring — the tools at your pointer',
+        summary: 'Choose which tools are on the ring at your pointer, their order and names, and the button that opens it.',
+        body: [
+            'Admin console → Tool ring sets the ring that opens at your pointer on a computer where the tool ring is installed. The picture is drawn by the ring itself from what is on the page, so what you see is what opens.',
+            { list: [
+                'Turn a tool on or off, rename it, move it up or down. Up to eight tools can be on.',
+                'Add your own: a web page, an installed program or a desktop number.',
+                'Pick the mouse button that opens it, and whether Shift and Super held together open it too.',
+                'Nothing changes on the ring until you press Save. Back to the save before returns the last settings; Starting set brings back the tools it came with.'
+            ] },
+            'The page works only in di on that same computer. di on another address says so here and shows no settings. The same settings are in the Tool ring window, opened from that computer\'s launcher.'
+        ],
+        tags: ['admin', 'tool ring', 'pointer', 'shortcuts', 'settings'],
+        updated: '2026-12-24'
     },
     {
         id: 'agents-board',
@@ -1831,6 +1935,7 @@ export const WIKI_ARTICLES = [
                 'di restore — reads one back in',
                 'di update — installs the newest version, and never touches your work; di update --rollback returns to the one before',
                 'di update --from FILE — updates from a file on this machine, for a venue with no network',
+                'di autoupdate on — on Linux, takes every new build of its channel by itself (a check every 5 minutes). It waits while the light desk lights a rig (a cue list that plays by itself counts too), and installs at the first check after the desk goes dark. It sees only lights that answer the desk: with others, switch it off for the show. di autoupdate status says what the last check did; di autoupdate off stops it. If two updates are asked for at once, the second waits for the first and then says what happened.',
                 'di restore --snapshot — the copies di.iiii takes of your work by itself, before an update that changes how it is stored',
                 'di status — what is running, on which address, whether the room can reach it, and how much space your work takes',
                 'di service install — on Linux, hands the server to systemd: it starts at login and is started again within seconds if it ever stops without being asked (a crash, a stray kill). di down still stops it for good; di service remove undoes it',
@@ -1846,7 +1951,7 @@ export const WIKI_ARTICLES = [
             'Phones and headsets in this place: on the local home, the Wifi button (or http://diiii.localhost/#join) shows that https name as a QR code, for a phone, a headset or a guest\u2019s laptop that has no di of its own. It draws the code only when it is real: a certificate is there, this start is di up --lan, and the name points at this machine as this machine looks it up. Otherwise it says which of those is missing and the setting or command that fixes it. Auth is off on a local di.iiii, so whoever scans it can edit; di up --lan --guests gives each guest their own sandbox instead.'
         ],
         tags: ['install', 'local', 'offline', 'cli', 'di', 'self-host', 'venue', 'backup', 'https', 'certificate', 'diiii.localhost', 'link', 'address', 'qr', 'phone', 'headset', 'guest'],
-        updated: '2026-10-13'
+        updated: '2026-12-07'
     },
     {
         id: 'wifi-door',
@@ -2720,6 +2825,22 @@ export const WIKI_ARTICLES = [
         ],
         tags: ['studio', 'scene', 'scenes', 'light', 'cue', 'motion', 'heads', 'edit'],
         updated: '2026-10-15'
+    },
+    {
+        id: 'editions',
+        category: 'For developers',
+        title: 'Editions: sell a 3D file in numbered copies',
+        summary: 'A buyer pays on MoonPay\'s page and gets their own numbered GLB to keep. No account here. An admin sets up what is for sale.',
+        body: [
+            'An edition is one GLB sold in a fixed number of copies. The buyer opens a receipt page with the price and one button, Go to payment, pays on MoonPay\'s page and comes back to the receipt, which then says for example “Test Cube, 3 of 50” and has a Download the file button. The number is written inside the file. Copy my receipt link gives the address that opens the same copy again on any device, so it should be saved and kept private.',
+            'MoonPay\'s page decides how the buyer can pay. Payment by card is there only if your MoonPay account has it switched on.',
+            'Before the first sale, make a pay link at MoonPay Commerce: a fixed price in USDC, the same price as the edition, paid out in USDC, with its redirect switched on. The server also needs the MoonPay Commerce keys; without them it answers that editions are off. With them it reads the pay link when you put an edition on sale, and refuses with the reason when something does not fit or MoonPay does not answer.',
+            'An admin puts an edition on sale with PUT /api/admin/editions/ followed by a short id: title, price, how many copies, the pay link id, a GLB already uploaded to a project, and if you like a contact: an email or an https address that the buyer\'s page links to when something went wrong. The server keeps its own private copy. Delete the original from the project afterwards, or anyone who can open that project can take it without paying. After the first sale the file and the number of copies no longer change.',
+            'The server checks open orders at MoonPay by itself, so a paid copy gets its number also when the buyer closes the page and never comes back. Nothing is reserved while someone is paying. If two people pay for the last copy, the second one is told it is sold out. MoonPay takes its fee out of the payment, so an order counts as paid when at least 95 % of the price arrived; less than that waits for you.',
+            'GET /api/admin/editions lists under toHandle the orders that wait for a person: sold out, or a payment that did not match. End each one once. POST /api/admin/editions/orders/, then the order number and /accept, gives the buyer the next copy. The same address with /refunded and a short note closes it, and the buyer\'s page says Refunded. That sends no money: refund by hand at MoonPay first.'
+        ],
+        tags: ['edition', 'editions', 'sell', 'shop', 'buy', 'card', 'moonpay', 'glb', 'download', 'receipt', 'refund'],
+        updated: '2026-12-23'
     },
     {
         id: 'connect-your-assistant',

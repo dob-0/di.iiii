@@ -31,6 +31,7 @@ import {
     PREVIEW_PAINT_CONFIRMED_KIND
 } from '../../utils/presentationPreviewDocument.js'
 import { bundleCodeFiles } from '../../utils/codeFilesBundle.js'
+import { endOwnLoading } from '../../utils/ownLoading.js'
 import { overlayButtonStyle, overlayCardStyle, quietPreviewFallbackStyle } from './publicViewerStyles.js'
 import { consumeArriveWalking } from '../../components/arriveWalking.js'
 import { buildAppSpacePath, buildSpaceContentsPath } from '../../utils/spaceRouting.js'
@@ -50,7 +51,7 @@ import useOutputMode from '../viewport/useOutputMode.js'
 import { renderPlan } from '../../shared/renderPlan.js'
 import useRenderMode from '../viewport/useRenderMode.js'
 import { useGraphMakesRoom } from './graphRoom.js'
-import { pageAllow } from '../../utils/pageFramePermissions.js'
+import { pageAllow, publicPageSandbox } from '../../utils/pageFramePermissions.js'
 import { createCodePageReadBridge } from '../../components/codePageReadBridge.js'
 import { createCodePageStoreBridge, createDirectStoreCommitter } from '../../components/codePageStoreBridge.js'
 import { createBridgeSecret, pageUsesBridgeSecret } from '../../components/codePageFrameSecret.js'
@@ -83,10 +84,6 @@ const crowdedOverlay = <LoadingScreen label="Loading live experience" slowText={
 function LiveStallRing({ waiting = true }) {
     return useCrowdedTabs(waiting) ? crowdedOverlay : loadingOverlay
 }
-
-// deviceAccess (owner opt-in in presentationState) adds allow-same-origin so the
-// page has a real security origin — getUserMedia is impossible in an opaque one
-const PAGE_SANDBOX = 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals'
 
 // How long a code-mode preview thumbnail waits for a sign of life before
 // falling back to a quiet stand-in, if it never gets even that — see the
@@ -422,6 +419,13 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
     // way to time it out either — it stays live unconditionally, exactly as
     // it did before this fix existed.
     const canConfirmPaint = showCodeView && Boolean(rawHtml)
+    // The page's own loading picture (utils/ownLoading.js) stands until the page
+    // under it has loaded (onLoad below). Nothing to wait for: it goes at once.
+    const waitsForPage = !isPreview && (state.status === 'loading' || (state.status === 'ready' && canConfirmPaint && !codeUrl))
+    useEffect(() => {
+        if (!waitsForPage) endOwnLoading()
+    }, [waitsForPage])
+    useEffect(() => endOwnLoading, [])
     const codePreviewPaintedRef = useRef(false)
     const [codePreviewStalled, setCodePreviewStalled] = useState(false)
 
@@ -808,7 +812,7 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                         title={viewerTitle}
                         src={codeUrl}
                         loading="lazy"
-                        sandbox={presentationState.deviceAccess ? `${PAGE_SANDBOX} allow-same-origin` : PAGE_SANDBOX}
+                        sandbox={publicPageSandbox({ deviceAccess: presentationState.deviceAccess, isPreview })}
                         allow={pageAllow(presentationState.deviceAccess)}
                         referrerPolicy="strict-origin-when-cross-origin"
                         style={{
@@ -826,7 +830,8 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                         ref={iframeRef}
                         title={viewerTitle}
                         srcDoc={previewDocument}
-                        sandbox={presentationState.deviceAccess ? `${PAGE_SANDBOX} allow-same-origin` : PAGE_SANDBOX}
+                        onLoad={endOwnLoading}
+                        sandbox={publicPageSandbox({ deviceAccess: presentationState.deviceAccess, isPreview })}
                         allow={pageAllow(presentationState.deviceAccess)}
                         style={{
                             border: 0,

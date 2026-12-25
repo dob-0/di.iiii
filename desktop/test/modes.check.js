@@ -312,7 +312,7 @@ test('Esc from the toolbar: never on the live desk, in show mode or the page\'s 
     assert.doesNotMatch(block, /setFull\(false\)[\s\S]*setFull\(false\)/, 'one way out only')
     // and the toolbar sends "escape" only when it had nothing of its own to close
     const bar = fs.readFileSync(path.join(__dirname, '..', 'src', 'chrome', 'toolbar.js'), 'utf8')
-    assert.match(bar, /if \(!\$\('ask'\)\.hidden\) return bar\.send\('answer', false\)\s+if \(menuOpen\) return closeMenu\(\)\s+if \(editing\) \{ endEdit\(\); return bar\.send\('focusPage'\) \}\s+return bar\.send\('escape'\)/)
+    assert.match(bar, /if \(!\$\('ask'\)\.hidden\) return bar\.send\('answer', false\)\s+if \(menuOpen\) return closeMenu\(\)\s+if \(editing\) \{ endEdit\(\); return bar\.send\('focusPage'\) \}\s+if \(finding\(\)\) return bar\.send\('findClose'\)\s+return bar\.send\('escape'\)/)
 })
 
 test('Esc rule: a held Esc counts without isAutoRepeat; a keyUp ends it', () => {

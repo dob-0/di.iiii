@@ -212,6 +212,12 @@ Behavior rules:
 | `MAX_UPLOAD_MB` | Max asset upload size in MB. | `100` |
 | `MIN_FREE_DISK_MB` | Free-disk floor below which POST/PUT/PATCH get a `507` instead of writing toward ENOSPC (`0` disables). | `512` |
 | `DI_ACCESS_LOG` | `1` (or `all`) writes a request-log line for every answer. Unset, only answers with status 400 and up, and requests that got no answer, get one (`src/accessLog.js`). | errors only |
+| `MOONPAY_COMMERCE_PUBLIC_KEY`, `MOONPAY_COMMERCE_SECRET_KEY` | Keys for editions (numbered copies, `src/editions/`). The buyer pays on MoonPay's page; a card is one of the ways there only if the MoonPay account has it. Without the keys the feature is off and answers `503`. | _none_ |
+| `MOONPAY_COMMERCE_KEYS_FILE` | Path of a private JSON file `{"public","secret"}`, read when the two above are not both set. | _none_ |
+| `MOONPAY_COMMERCE_API_URL` | Another address for the MoonPay Commerce API; https, or loopback for tests. | `https://api.hel.io` |
+| `EDITIONS_CHECK_MS` | How often the server looks for edition orders whose payment is due a check (at most 5 per look; each order less often as it gets older). | `15000` |
+| `EDITIONS_MOONPAY_PER_MINUTE` | The most calls to MoonPay in one minute, for orders, receipts, the checks above and saving an edition together. Receipts and the checks may use 35/60 of it, so that new orders always get through. Over it nothing is asked and an order keeps its last known state. | `60` |
+| `SITE_ORIGIN` | Public origin used in the receipt address of an edition order (and the sitemap). Unset, the request's own host is used. | _none_ |
 | `SHARED_ROOT` | Override for shared schema loading. Use this when the dev tier and production keep separate shared folders outside the repo. | repo-local `shared/` fallback |
 
 Security notes:
@@ -254,7 +260,7 @@ Primary path — Docker on the VPS, behind Caddy; full detail in
 [docs/deploy/VPS_DOCKER_DEPLOY.md](../docs/deploy/VPS_DOCKER_DEPLOY.md) and
 [docs/deploy/LIVE_DEPLOY.md](../docs/deploy/LIVE_DEPLOY.md):
 
-- `git push origin dev` deploys to the dev tier (https://dev.diiii.xyz), `git push origin main` deploys to VPS production
+- a pull request merged into `dev` deploys to the dev tier (https://dev.diiii.xyz), one merged into `main` deploys to production
 - built from `serverXR/Dockerfile` (`node:22-alpine`), run via `docker-compose.yml` + `docker-compose.prod.yml`
 - application root inside the image: `/app`; startup: `node src/index.js`; mount: `/serverXR`
 

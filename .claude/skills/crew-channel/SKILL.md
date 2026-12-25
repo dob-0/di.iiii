@@ -8,7 +8,7 @@ description: Run a production's crew communications as their own role (the crew 
 **Needs:** di.bo's crew door (slice S05: post, edit, delete, pin, the outbox), its event feed (S06), the production's roster (S07), the venue profile (`crew` names no secret; the group id lives in di.bo's roster). Rule sources (owner's hard rules): "Send only with him present" 2026-10-22, quiet hours 23:00–08:00 (no messages to people), "Every message reaches the work" 2026-10-14, "Usage — no brainless usage" 2026-09-30. Method: communications is its own role that reports to command and posts with command's approval (Google SRE book ch. 14, the Communications role; FEMA ICS, the Public Information Officer; PagerDuty, the customer liaison). Every production is an example, never a default. Words: `docs/ai/vocabulary.md`.
 
 ## 1. The crew desk is a role, not the lead
-- A small executor (Sonnet) runs it. Its context: the card, the roster, the last 50 crew lines. At most 80 tool calls, then a hand-over file and a fresh desk.
+- A helper of its own runs it. Its context: the card, the roster, the last 50 crew lines. At most 80 tool calls, then a hand-over file and a fresh desk.
 - The lead sends one-line intents ("tell the crew: doors move to 22:30"). The desk logs each as `approved by lead at hh:mm` and posts through di.bo's door; it never posts what the lead did not intend.
 - Measured per post: tokens (target under 30 k) and the time from ask to delivered (target p50 under 30 s). Both targets are ours, unvalidated. Baseline, 31 Oct from the lead chat: median 2.8 min, p90 7.2 min (n = 12), 38.8 % of the lead's tokens.
 

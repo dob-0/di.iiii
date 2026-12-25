@@ -12,6 +12,7 @@ set -u
 [[ "${DI_SKIP_PUSH_GATE:-}" == 1 ]] && exit 0
 cd "$(dirname "$0")/.." || exit 0
 
+GATE_OUT=""   # what the last green gate said
 run_gate() {
     local label="$1"; shift
     local out
@@ -20,6 +21,7 @@ run_gate() {
             "$label" "$(printf '%s' "$out" | tail -n 40)" >&2
         exit 1
     fi
+    GATE_OUT=$out
 }
 
 # Warn, never block: "is this the platform or a project?" is a judgement call,
@@ -49,6 +51,8 @@ run_gate "silent fallback patterns" npm run check:fallback-patterns
 # No new personal or private data in this public repo (docs: CONTRIBUTING.md "Info layers"). Needs origin/dev to diff against.
 if git rev-parse --verify --quiet origin/dev >/dev/null; then
     run_gate "layer guard (no new personal/private data)" npm run check:layers
+    # A green gate is silent, but whether the private list was there has to be seen: "not set" is a weaker check.
+    printf '%s\n' "$GATE_OUT" | grep '^layer guard: private list' >&2
 else
     printf '\n  \xe2\x9a\xa0 layer guard skipped: origin/dev is not fetched here.\n\n' >&2
 fi

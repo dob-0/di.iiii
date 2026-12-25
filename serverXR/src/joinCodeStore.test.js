@@ -82,18 +82,25 @@ describe('issuing a code', () => {
     })
 
     it('stores a hash of the words and no key — nothing in the database can be typed or replayed', async () => {
-        await makeSpace('sample-show')
-        const issued = issueJoinCode({ spaceId: 'sample-show', now: T0 })
+        // The words are drawn at random, so the space's own name must hold none of them: 'sample-show' holds
+        // 'ample', and on 2026-12-25 a code with that word failed an unrelated pull request.
+        const spaceId = 'zz-9'
+        expect(WORDS.filter((word) => spaceId.includes(word))).toEqual([])
+        await makeSpace(spaceId)
+        const issued = issueJoinCode({ spaceId, now: T0 })
         const rows = getDb().prepare('SELECT * FROM space_join_codes').all()
         expect(rows).toHaveLength(1)
-        // the stored VALUES only: a random word can sit inside a column name (`space_id` holds 'pace')
-        const dump = rows.flatMap((row) => Object.values(row)).map(String).join('\n')
+        // The two random hex values are checked by their shape (hex can spell a word like 'face' by chance); of all
+        // the others the stored VALUES only: a word can sit inside a column name too (`space_id` holds 'pace').
+        const { id, code_hash: hash, ...rest } = rows[0]
+        expect(id).toMatch(/^[0-9a-f]{16}$/)
+        expect(hash).toMatch(/^[0-9a-f]{64}$/)
+        const dump = Object.values(rest).map(String).join('\n')
         for (const word of issued.words) expect(dump).not.toContain(word)
         expect(dump).not.toContain('dii_sync_')
-        expect(rows[0].code_hash).toMatch(/^[0-9a-f]{64}$/)
         expect(rows[0].key_id).toBeNull()
         // And a code that was never redeemed never became a credential.
-        expect(listSyncKeys('sample-show')).toHaveLength(0)
+        expect(listSyncKeys(spaceId)).toHaveLength(0)
     })
 
     it('keeps one live code per space: a new one revokes the unused old one', async () => {

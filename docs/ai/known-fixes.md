@@ -3,6 +3,49 @@
 **Check here before investigating any bug.** If a symptom matches a row, use the recorded fix instead of re-investigating.
 When you solve something that took >5 min to find, add a row here and update `CURRENT.md`'s Last commit line.
 
+## The disk of a di that people save from fills up: every saved space left a whole copy behind (2026-12-25)
+
+Symptom: the disk of a di that people save from fills up. Its temp folder holds `di-bundle-XXXXXX` folders, each with one whole `.diiii` file (348 of them on one work laptop, from test runs).
+Cause: `GET /api/spaces/:spaceId/bundle` set `workDir = null` right after `res.download(...)`, and the callback that removes the folder read that same variable, so it removed nothing. Since 2026-08-19, for every finished save.
+Fix: the callback keeps the path itself (`routes/spaceRoutes.js`). A starting server also removes such work folders that were last touched on this machine more than a day ago (`serverXR/src/staleWorkDirs.js`; by ctime too, because GNU tar gives an unpacked folder the old time stored in the file: `di-bundle-`, `space-bundle-`, `di-proposal-` and exactly six more characters, folders only, never a link).
+Regression test: `serverXR/src/httpContracts.test.js` "leaves no copy of the space in the temp folder once the file is handed over", `serverXR/src/staleWorkDirs.test.js`.
+
+## Admin, Tool ring: "set only in your own di" after the ring got its own window (2026-12-24)
+
+Symptom: di on another address said "The ring is set only in your own di on this computer"; the Tool ring window in the launcher sets it too (di-atlas #489), and "this computer" may have no ring at all.
+Cause: the sentence was written before the ring had its own window.
+Fix: `ringDoorWords` (status 404 and 403) in `ToolRingSection.jsx` and the 403 answer in `serverXR/src/routes/toolRingRoutes.js` name both doors, on the computer that has the ring; the Wiki article says the same.
+Regression test: `src/components/preferences/ToolRingSection.test.jsx` "a shut door says where the ring is set".
+
+## Admin, Tool ring: Ring settings said "Opens this page" after the ring got its own window (2026-12-24)
+
+Symptom: the row Ring settings said "Opens this page"; since 2026-12-24 that tool opens the Tool ring window in Arch (`di-tool-ring app`, di-atlas #489).
+Cause: the words live twice, on this page and in the ring; the ring's half changed first.
+Fix: `DOES.set` in `ToolRingSection.jsx` says "Opens the Tool ring window".
+Regression test: `src/components/preferences/ToolRingSection.test.jsx` "Ring settings says what the ring does with it".
+
+## Chats tab offered Yes / No for a question asked in words (2026-12-16, seen on his installed di)
+
+Symptom: right after the install, his Chats tab showed Yes / No under "Which part of a card feels most wrong to you: the colours, the frame, the small kind label, or where things sit inside it?"; a tap would have typed "Yes — to your question: Which part …".
+Cause: `questionOf` gave every "??" line Yes / No unless it said "or wait".
+Fix (`picksFor`): "…, or wait?" gets Go on now / Wait, "now or later?" Now / Later; any other either/or question (an "or" in its last sentence, not "yes or no" / "or not") and any open question gets no taps and says "asked in words: Watch it and type your answer"; Yes / No only when the last sentence, before or after a colon, starts like a yes-no question (shall, should, do, is, can, will, want, go…). Picks the report names still win; a reported ask without picks goes through the same rule; a "??" line without a space (git status) is no question. Measured on 99 real "??" lines of 4 days: 0 either/or questions with Yes / No (was about 12).
+Regression test: `src/components/preferences/MonitorOrchestra.test.jsx` "answers in the words the chat reads" (the open question and the lead-in cases).
+
+## Monitor feed said "agent '…' ended" of a chat alive and idle; a background chat's question had no place to answer (2026-12-16, N9867, N9869)
+
+Symptom: his Monitor's "What changed" column said "agent 'N9835 raw cards readable' ended 48m ago" while that chat ran (its session file's pid alive, tmux session up, status idle). The same chat's open "??" question showed only in a small card in the Chats tab's background column, "its question goes through the lead", and no lead relayed it: "so its waiting but where".
+Cause: (1) `serverXR/src/agentBoardStore.js` `getBoard` indexed only the 60 newest transcripts (`MAX_SESSIONS`), and the live overlay was applied only to those; one-shot `claude -p` runs on the owner's desktop write about 250 transcripts an hour (measured 12-16: 250 between 19:50 and 20:41), so an idle chat fell out of the window within minutes, left `panels.agents`, and `monitorFeed.diffSnapshots` read the gap as its end. (2) The Chats tab offered answer taps only for the lead's own question.
+Fix: `getBoard` keeps every live session (its id from `sessions/<pid>.json`, pid alive) on the board, however old its transcript. The Chats tab lists every chat's open question at the top (lead first, then background chats, then chats in a terminal window, which have no taps), each with its answer taps typed into THAT chat and Watch; the hero says "N chats ask you".
+Regression tests: `serverXR/src/agentBoardStore.test.js` "keeps a live chat on the board when 60 newer transcripts…" (fails on the old code); `src/components/preferences/MonitorOrchestra.test.jsx` "every chat's question at the top (12-16)".
+
+## Monitor Chats tab: chats named "dishow-mark-…", a false lead, "watch could not open", no report on six chats (2026-12-14, N9502, N9507)
+
+Symptom: on his di (Monitor, Chats tab) 6 of 12 background chats were named `dishow-mark-<pid>-<n>`, showed "no report yet" and "idle time unknown"; no chat was named lead, yet the tab said "The lead waits for your word" and took one of the renamed chats as the lead; Watch gave a black screen or "Closed: the watch could not open"; the alert strip cut chat asks with "…".
+Cause: (1) di-atlas `tools/di-show-lib.sh` wrote its window-finding title marker to the nearest pty, which for a chat in tmux is the PANE's: the pane title became the marker and nothing set it back; the tab named chats by pane title and matched the chat report by title. (2) The tab took a chat with any attached client as the lead; page watches are tmux control clients and counted. (3) di-atlas `tools/dev-router.mjs` (the owner's address router) never ended the upstream request when the browser closed an EventSource, so watches stayed open on the installed di; at 6 (`WATCHES_MAX`) every new Watch got 429 (the main server's log 22:38-22:48: 10 of 10 watch requests 429).
+Fix: serverXR `chatTerm.list` names each chat from its Claude session file (`~/.claude*/sessions/<pid>.json`: name, sessionId, tmux pane; live pid only), never a marker title, and counts terminal windows apart from page watches; `attach` leads unless a terminal window shows the chat. Routes: at the cap the oldest watch makes room (told why); `POST /api/monitor/term/:name/unwatch`, sent by the page when it leaves a chat or the tab closes. Page: report rows matched by session id; only a chat named `lead` leads, else the tab says "No lead chat runs in the background" and shows the chat that asks; chats of this computer that run outside tmux are listed under "In your terminal"; strip chips wrap whole text and are 36 px buttons. di-atlas (separate PR): `mark_pts` writes the marker past the tmux server only (no client: no marker); `di-dev/forward.mjs` ends the upstream when the browser leaves.
+Regression tests: `serverXR/src/chatTerm.test.js` (6 new or changed cases fail on the old code: session naming, marker title, terminal vs watch count with a real `script` pty client, cap makes room + unwatch, host); `src/components/preferences/MonitorOrchestra.test.jsx` "with no lead (12-14)"; di-atlas `tools/test-di-show.sh` (4 fail on the old lib) and `tools/di-dev/test/forward.test.mjs` (the stream case fails on the old proxy). End to end: `~/work/agent-reports-2026-12-14/chats-page-fix/run.sh` (private tmux socket, six watches held open, his window 1534x830 at 80 %): "FIT: 0 problems in 4 sizes", "WALK: 33 of 33 checks pass".
+Not done: chats in a terminal window outside tmux cannot be watched or typed to from the page (no tmux pane); the six watches already stuck on his installed di end when the router restarts with the fix.
+
 ## Light desk heads moved in 8-bit steps on profiles that name the fine channels pan_fine / tilt_fine (2026-11-26, Sample Night)
 
 Symptom: on the Sample Night rig (MovingBar43: pan, pan_fine, tilt, tilt_fine; BAR1240PIX57: tilt, tilt_fine) a look that moves heads drifted in jerky steps, about 2 degrees per step on a 540-degree pan, while the Limits trim already used 16 bits.
@@ -2195,3 +2238,52 @@ Guard: `src/components/ui/bottomOffset.css.test.js` "on a phone the question box
 **Cause:** the editor was unmounted while a version was viewed; CodeMirror and `response.text()` normalise line ends and drop the BOM; the History list and `base` were never read again after a 409.
 **Fix:** the editor stays mounted (hidden) while viewing (`FileEditor.jsx` `.fe-slot`); `src/files/textFormat.js` keeps the file's ending and BOM; a 409 reloads the list and offers "Save mine on top of theirs"; the record keeps refused saves aside and lists a newer upload under a recorded name as newest (`serverXR/src/fileRecord.js`).
 Guard: `src/files/FilesSurface.test.jsx` "History → View keeps the unsaved edit…", "a 409 reads the list again…", "a CRLF file with a BOM…"; `src/files/textFormat.test.js`; `serverXR/src/routes/fileRoutes.test.js` "an upload under a recorded name AFTER its newest version…".
+
+### 2026-12-07 — A merged change did not reach the laptop for days, and two installs at once failed his window
+
+**Symptom:** five merged pull requests were missing from the laptop's di; a board fix merged at 13:41 UTC still showed its bug hours later. An install window that day failed with "another install is running" because another install had started 24 s earlier.
+**Cause:** `di autoupdate` was switched off for a show on 2026-11-26 (it had stepped back to a stale hub build) and never switched on again: nothing in the tick could tell a room in use, so off was the only safe setting. A hand `di update` failed at once on the update lock.
+**Fix:** the tick reads the desk's own `GET /light/api/summary` and holds (`held-live`, logged, no cap) while the desk lights a rig (`output.answering`, new: Art-Net nodes that answered a poll in the last minute, or an open ENTTEC) or plays its cue list by itself (`deskLit`, `scripts/di/autoupdate.mjs`); a held last cue with no rig answering does not hold it. A hand `di update` waits for the running one (`waitForUpdateLock`, `scripts/di/updateLock.mjs`) and says "joined" or "goes on".
+Guard: `scripts/di/autoupdateDesk.test.js`.
+
+### 2026-12-12 — A chat's text could end a tmux control-mode reply early
+
+**Symptom:** (found in review before shipping) a chat whose screen held a line starting `%end …` shifted every later reply of the Monitor's chat watch by one: sizes read as screens, screens as sizes.
+**Cause:** `serverXR/src/chatTerm.js` closed a `%begin` block at the first line matching `%end|%error`, and `capture-pane` output inside the block is the chat's raw text.
+**Fix:** a block closes only at the `%end`/`%error` carrying its own `%begin`'s command number (man tmux, CONTROL MODE).
+Guard: `serverXR/src/chatTerm.test.js` "a chat line that looks like a reply end does not shift the replies" (red on the old parser).
+
+### 2026-12-18 — Every new di app opened beside the old one and nothing updated
+
+**Symptom:** on the laptop two di desktop apps ran at once (started 19:35 and 20:40 from two builds), and 11 `di-desktop-custom-<hash>` profiles had piled up; a newer build started while one ran never showed.
+**Cause:** `desktop/src/policy.js` gave each address its own profile, so each dev copy was one more app; and the single-instance lock handed a second start of the same profile to the OLD running app.
+**Fix:** one show app and one test app. A dev copy opens as a tab in the local di (behind a locked desk, nothing raised); `--test` is the one test app, replaced by a new build or address; a newer MERGED build (CI stamp `src/build.json`, ref dev/main) is armed and starts when the show app quits. On an AppImage the restart is a `/bin/sh` waiter, because `app.relaunch`'s helper runs from the old app's mount, which goes as it ends (0 of 2 restarts came up).
+Guard: `desktop/test/policy.check.js` "one show app …", "takeover: the main app is never restarted …", "takeover: each new test start replaces the test app …".
+
+### 2026-12-21 — Gmail and Google Docs opened black in the di app
+
+**Symptom:** a di app window at `mail.google.com` (and the Google Docs window) showed only a black page, no sign-in (owner's picture, N10965).
+**Cause:** the window trusted only its own starting address (`desktop/src/handlers.js` `attachNavigationGuards`); Gmail's redirect to `accounts.google.com` was stopped (`will-redirect` preventDefault) and the page was left empty, its target sent to the system browser.
+**Fix:** the di app is a full browser (owner N11015): in a normal di window any http/https page, redirect, new tab and popup stays inside; a show window, the toolbar and `--plain` keep the di-only rule. Other sites get the browser-tab permissions, and are asked for camera, microphone and MIDI. The user agent is not changed, so Google's own refusal of in-app sign-in, if it comes, is shown by Google, not hidden.
+Guard: `desktop/test/handlers.check.js` "full browser: a tab that may open the web keeps any http/https page inside …" (red on the old guard), "full browser: webOk false or throwing keeps the di-only rule …".
+
+### 2026-12-25 — `di update --check` installed a new version
+
+**Symptom:** `di update --check`, typed to look, started a real install (stopped by hand at the download). `di update -h`, `di update check` and `di update --from` with the file forgotten did the same.
+**Cause:** `cmdUpdate` in `scripts/di/cli.mjs` read the options it knew and ignored the rest; only a bare `di` refused an unknown flag.
+**Fix:** `di update` refuses the first thing it does not know (`UPDATE_FLAGS`), and an option whose value is missing, before it reads, locks or downloads anything.
+Guard: `scripts/di/cliRouting.test.js` "`di update` with something it does not know".
+
+### 2026-12-25 — A page's "Save the picture" did nothing inside di
+
+**Symptom:** on a published code page a `<a download>` link (a shop's painted-toy picture) saved no file and showed no error; the same page opened as a plain file saved it.
+**Cause:** di shows code pages in a sandboxed frame whose list had no `allow-downloads`, so the browser drops the download silently. The list was also written out by hand in four files.
+**Fix:** one list, `PAGE_SANDBOX` in `src/utils/pageFramePermissions.js`, with `allow-downloads`, used by the public page, the Studio preview, the space preview and the raw editor's Browser window. A `?preview=1` page (hub card, map surface) does not get it (`publicPageSandbox`), so nothing can save or ask over a wall.
+Guard: `pageFramePermissions.test.js`, and the `allow-downloads` lines in `PublicProjectViewer.test.jsx`, `StudioPresentationSurface.test.jsx` and `PresentationCanvas.test.jsx`.
+
+### 2026-12-25 — A file sent in parts said "done" before it could be cleared
+
+**Symptom:** `bundlePartsContracts.test.js` failed now and then: `DELETE` right after `done` answered 409, not 200. A sender that clears at once was refused the same way.
+**Cause:** the import job in `serverXR/src/routes/bundleParts.js` writes its result before it removes its files, and `GET` told the result in between.
+**Fix:** `GET` says `importing` until the upload can be cleared. It also asks whether the job runs before it reads the state, so a job that ends in between is not told as cut off by a restart.
+Guard: `serverXR/src/routes/bundleParts.test.js` "the end of the job".

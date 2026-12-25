@@ -69,7 +69,11 @@ const { createSpaceIdParam } = require('./routes/spaceIdParam')
 const { createKeyedLock } = require('./asyncLock')
 const { createSessionDbSync } = require('./sessionDbSync')
 const { registerInscriptionRoutes } = require('./routes/inscriptionRoutes')
+const { registerEditionAdminRoutes, registerEditionRoutes } = require('./routes/editionRoutes')
+const { createEditionService } = require('./editions/editionService')
+const { DEFAULT_BASE_URL: MOONPAY_API_URL, createMoonpayClient, loadMoonpayKeys } = require('./editions/moonpayClient')
 const { registerOgRoutes, createShellSource } = require('./routes/ogRoutes')
+const { createLoadingReader } = require('./pageLoading')
 const { registerSitemapRoutes, createBuiltSitemapSource } = require('./routes/sitemapRoutes')
 const { loadWikiArticles } = require('./wikiIndex')
 const { registerStatusRoutes } = require('./routes/statusRoutes')
@@ -111,6 +115,7 @@ const { resolveActToken, PREFIX: actTokenPrefix } = require('./telegramActTokenS
 const { createActTokenGate } = require('./actTokenGate')
 const { resolveCliToken, pruneCliLogin, TOKEN_PREFIX: cliTokenPrefix } = require('./cliLoginStore')
 const { createCliTokenGate } = require('./cliTokenGate')
+const { registerAsks } = require('./routes/asksRoutes')
 const { registerCliLoginRoutes } = require('./routes/cliLoginRoutes')
 const { connectKeyHolds } = require('./connectStore')
 const { tierFor, capForTier } = require('./actTokenTier')
@@ -345,6 +350,11 @@ async function initStorage() {
   require('./verbatimAsset').sweepStaleTempFiles(UPLOADS_DIR)
     .then((removed) => { if (removed.length) logger.info(`[uploads] removed ${removed.length} stale temp file(s)`) })
     .catch(() => {})
+  // Whole spaces a save, an open or a proposal left in the temp folder
+  // (staleWorkDirs.js). Same rule: never a reason not to start.
+  require('./staleWorkDirs').sweepStaleWorkDirs()
+    .then((removed) => { if (removed.length) logger.info(`[spaces] removed ${removed.length} stale work folder(s) from the temp folder`) })
+    .catch(() => {})
   initDb(DB_PATH)
   const { archivedTitlesMoved } = getStartupReport()
   if (archivedTitlesMoved) logger.info(`[db] ${archivedTitlesMoved} project title(s) wearing "[archived]" moved to state archived`)
@@ -476,18 +486,24 @@ const PUBLIC_CORS_ROUTES = [
   { pattern: /\/api\/spaces\/[a-z0-9_-]+\/inscriptions\/insc-[A-Za-z0-9-]+\/mark\/?$/, methods: 'PUT, OPTIONS' },
   // space scene reads — the field viewer fetches its own space's scene from
   // inside the sandboxed preview (opaque origin); private spaces still 401
-  { pattern: /\/api\/spaces\/[a-z0-9_-]+\/scene\/?$/, methods: 'GET, HEAD, OPTIONS' }
+  { pattern: /\/api\/spaces\/[a-z0-9_-]+\/scene\/?$/, methods: 'GET, HEAD, OPTIONS' },
+  // editions (editionRoutes): a shop page is a space code document, so it can
+  // start an order and follow it from its sandbox. The claim secret in the
+  // header is the only key; the download and the receipt page stay same-origin.
+  { pattern: /\/api\/editions\/[a-z0-9-]+\/orders\/?$/, methods: 'POST, OPTIONS', noCredentials: true },
+  { pattern: /\/api\/editions\/orders\/[a-f0-9]+\/?$/, methods: 'GET, OPTIONS', headers: 'Content-Type, X-Edition-Claim', noCredentials: true }
 ]
 app.use((req, res, next) => {
   const route = PUBLIC_CORS_ROUTES.find((r) => r.pattern.test(req.path))
   if (!route || !route.methods.includes(req.method)) return next()
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', route.methods)
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  res.setHeader('Access-Control-Allow-Headers', route.headers || 'Content-Type')
   if (req.method === 'OPTIONS') return res.status(204).end()
   // this block is authoritative for these routes: drop the Origin so the
   // general cors() below can't overwrite '*' with an echoed origin
   delete req.headers.origin
+  if (route.noCredentials) res.locals.noCorsCredentials = true
   next()
 })
 
@@ -499,6 +515,12 @@ app.use(cors({
   preflightContinue: false,
   optionsSuccessStatus: 204
 }))
+// cors() above says "credentials: true" on every answer, also beside the '*' set
+// for a public route. Where money is involved, say plainly that it is not so.
+app.use((_req, res, next) => {
+  if (res.locals.noCorsCredentials) res.removeHeader('Access-Control-Allow-Credentials')
+  next()
+})
 // Before the body parsers: a write the disk can't take should be refused
 // before its body is parsed or spooled anywhere.
 if (config.minFreeDiskBytes > 0) {
@@ -696,11 +718,17 @@ router.use(createActTokenGate({
 // A terminal's own login (`di login`, docs/architecture/CLI_LOGIN.md) is judged the
 // same way, by its own gate (cliTokenGate.js): the di.bo refusals, nothing the
 // catalogue marks public, a dead token 401, no cookie out, every write logged.
+// The approve tap's ask doors are answered inside that gate (asksRoutes.js, wired further down once its parts exist).
+let asksDoor = null
 router.use(createCliTokenGate({
   readToken: (req) => normalizeAuthToken(readAuthToken(req)),
   resolveState: (req, token) => resolveCliTokenState(req, token),
   cookieName: config.authSession.cookieName,
-  logger
+  logger,
+  onAsk: (req, res, state, door) => {
+    if (!asksDoor) return res.status(503).json({ error: 'Asking is not ready on this server yet.' })
+    return asksDoor.onAsk(req, res, state, door)
+  }
 }))
 
 // `di up` sets DI_LOCAL=1. Read at request time rather than at boot so tests
@@ -1955,6 +1983,27 @@ async function currentlyOwnerOrAdmin(spaceId, actorType, actorSubject) {
 }
 approvalGate.registerReauthorizer('spaces.patch', (args, subject, actorType) => currentlyOwnerOrAdmin(args?.spaceId, actorType, subject))
 approvalGate.registerReauthorizer('spaces.delete', (args, subject, actorType) => currentlyOwnerOrAdmin(args?.spaceId, actorType, subject))
+// The approve tap (docs/architecture/APPROVE_TAP.md): what a terminal login asks for, decided by its own person.
+// An ask is always made by an account's own login, so its right is re-read as that account's ('session').
+asksDoor = registerAsks(router, {
+  approvalGate,
+  logger,
+  getAuthState: (req) => req.authState || getPublicAuthState(req),
+  findUserById,
+  isSignedInPerson: (state) => state?.session?.via === 'signin' && Boolean(config.auth.sessionSecretSeparate),
+  hostLabel: () => { try { return config.approval.callbackUrl ? new URL(config.approval.callbackUrl).host : '' } catch { return '' } },
+  resolveProjectContext: (projectId) => resolveProjectContext(projectId),
+  loadSpaceMeta,
+  ensureSpaceWritable,
+  deleteProject: (spaceId, projectId) => deleteProject(SPACES_DIR, spaceId, projectId),
+  issueJoinCode: (opts) => require('./joinCodeStore').issueJoinCode(opts),
+  joinCodeTtlSeconds: Math.round(require('./joinCodeStore').CODE_TTL_MS / 1000),
+  ownerOrAdminNow: (spaceId, subject) => currentlyOwnerOrAdmin(spaceId, 'session', subject),
+  tellFollows: (spaceId) => {
+    try { require('./follow').nudgeFollow(spaceId) } catch { /* no follows here */ }
+    try { require('./follow/waiters').noteChange(spaceId) } catch { /* nobody waiting */ }
+  }
+})
 // A purge names a space that is already in the trash, which loadSpaceMeta no
 // longer sees — the owner is re-read from the trashed row.
 approvalGate.registerReauthorizer('spaces.purge', async (args, subject, actorType) => {
@@ -2380,24 +2429,35 @@ const sceneWriter = createSceneWriter({
 // og route resolved nothing for the one link this was built for and served the
 // platform tile. Same resolver the /api/resolve middleware above uses: slug
 // first, then the normalized id.
-const { renderPage } = registerOgRoutes(router, {
-  loadWikiArticles,
-  loadSpaceMeta: async (segment) =>
-    (await findSpaceBySlug(segment)) || (await loadSpaceMeta(normalizeSpaceId(segment) || segment)),
+// The project an address opens, as a visitor may see it.
+const resolvePublicProject = async (spaceId, projectSegment) => {
   // Same slug-then-id resolution the /api/resolve/:spaceSegment/:projectSegment
   // route above uses for a project — a link a crawler follows and a link the
   // client resolves are the same address, and must find the same project.
   // Draft and archived work never reach a visitor (RootApp.jsx's
   // SlugProjectRoute comment, SpaceContentsPage's own listing) — a crawler is
   // exactly such a visitor, so only a 'live' project previews as itself.
-  resolveProject: async (spaceId, projectSegment) => {
-    const project = (await findProjectBySlug(spaceId, projectSegment)) ||
-      (await loadProjectMeta(SPACES_DIR, spaceId, normalizeProjectId(projectSegment) || projectSegment))
-    if (!project || project.spaceId !== spaceId || project.state !== 'live' || project.deletedAt) return null
-    // A crawler is never a member: a private project previews as nothing,
-    // and the card falls back to the space's own.
-    if (project.visibility === 'private') return null
-    return project
+  const project = (await findProjectBySlug(spaceId, projectSegment)) ||
+    (await loadProjectMeta(SPACES_DIR, spaceId, normalizeProjectId(projectSegment) || projectSegment))
+  if (!project || project.spaceId !== spaceId || project.state !== 'live' || project.deletedAt) return null
+  // A crawler is never a member: a private project previews as nothing,
+  // and the card falls back to the space's own.
+  if (project.visibility === 'private') return null
+  return project
+}
+const readOwnLoading = createLoadingReader({
+  stat: (spaceId, projectId) => fs.promises.stat(getProjectPaths(SPACES_DIR, spaceId, projectId).documentPath),
+  read: (spaceId, projectId) => readProjectDocument(SPACES_DIR, spaceId, projectId),
+})
+const { renderPage } = registerOgRoutes(router, {
+  loadWikiArticles,
+  loadSpaceMeta: async (segment) =>
+    (await findSpaceBySlug(segment)) || (await loadSpaceMeta(normalizeSpaceId(segment) || segment)),
+  resolveProject: resolvePublicProject,
+  // A code page's own loading picture (pageLoading.js), for the same visitor.
+  loadLoading: async (spaceId, projectSegment) => {
+    const project = await resolvePublicProject(spaceId, projectSegment)
+    return project ? readOwnLoading(spaceId, project.projectId || project.id) : ''
   },
   siteOrigin: process.env.SITE_ORIGIN || '',
   // A space on its own domain: the crawler card for yokozo.xyz/ is the card of
@@ -2452,6 +2512,29 @@ registerInscriptionRoutes(router, {
   // safe direction to fail in.
   tunnelSecret: process.env.TUNNEL_SHARED_SECRET || '',
   tunnelBotUsername: process.env.TUNNEL_BOT_USERNAME || 'diiii111bot'
+})
+
+// Editions: numbered digital copies, paid at MoonPay Commerce. The buyer
+// has no account, so this half sits ahead of the gates below; the admin half is
+// registered after them. No keys = the feature is off and answers so.
+const moonpayKeys = loadMoonpayKeys(process.env, logger)
+const editionService = createEditionService({
+  dataDir: config.directories.dataDir,
+  client: moonpayKeys
+    ? createMoonpayClient({ keys: moonpayKeys, baseUrl: process.env.MOONPAY_COMMERCE_API_URL || MOONPAY_API_URL, perMinute: Number(process.env.EDITIONS_MOONPAY_PER_MINUTE) || undefined })
+    : null,
+  logger
+})
+logger.info(`[editions] ${editionService.on ? 'on' : 'off: no MoonPay Commerce keys'}`)
+registerEditionRoutes(router, {
+  service: editionService,
+  siteOrigin: process.env.SITE_ORIGIN || '',
+  // One exhibition wifi is one address: thirty buyers in ten minutes. An unpaid order holds no copy.
+  orderLimiter: createRateLimiter({ windowMs: 10 * 60_000, max: 30, name: 'orders', message: 'Too many orders from here, try again in some minutes.' }),
+  // A receipt page asks every 4 s: 150 in ten minutes, for several buyers behind one address.
+  statusLimiter: createRateLimiter({ windowMs: 10 * 60_000, max: 1200, name: 'order checks' }),
+  fileLimiter: createRateLimiter({ windowMs: 10 * 60_000, max: 40, name: 'downloads' }),
+  logger
 })
 
 router.use('/api', requireReadRole('viewer'))
@@ -2623,9 +2706,19 @@ registerEstateRoutes(router, {
   estateMapPath: config.directories.estateMapPath
 })
 
+registerEditionAdminRoutes(router, {
+  service: editionService,
+  logger,
+  requireAdminAlways,
+  resolveProjectContext,
+  getProjectPaths,
+  spacesDir: SPACES_DIR
+})
+
 registerOpenCallRoutes(router, {
   requireAdminAlways,
   listApplications: openCallStore.listApplications,
+  listCalls: openCallStore.listCalls,
   updateApplication: openCallStore.updateApplication,
   deleteApplication: openCallStore.deleteApplication,
   getApplication: openCallStore.getApplication
@@ -3813,6 +3906,13 @@ initStorage()
       shutdownTimers.push(setInterval(sweepDomains, config.customDomains.sweepMs))
       shutdownTimers.at(-1).unref()
     }
+    // Paid editions get their number also when the buyer never comes back.
+    if (editionService.on) {
+      const checkOrders = () => editionService.checkOpenOrders()
+        .catch((error) => logger.warn(`[editions] open orders not checked (${error?.code || error?.name || 'unknown'})`))
+      shutdownTimers.push(setInterval(checkOrders, Math.max(100, Number(process.env.EDITIONS_CHECK_MS) || 15_000)))
+      shutdownTimers.at(-1).unref()
+    }
     // Daily snapshot of the open space — its scene and its project documents,
     // which is where the jam's contributions actually live. Vandalism
     // insurance (admin restores via POST /api/spaces/:id/restore-snapshot).
@@ -3974,7 +4074,7 @@ initStorage()
       installShutdown({
         server: httpServer,
         // open Monitor streams count as requests in flight: end them first, or every stop waits
-        before: async (signal) => { try { monitorRoutes?.closeAll?.() } catch { /* the stop goes on */ } await Promise.all([stopLasers(signal), lighting.closeCamera().catch(() => {})]) },
+        before: async (signal) => { editionService.stop(); try { monitorRoutes?.closeAll?.() } catch { /* the stop goes on */ } await Promise.all([stopLasers(signal), lighting.closeCamera().catch(() => {})]) },
         inflight,
         timers: shutdownTimers,
         checkpoint: () => getDb().exec('PRAGMA wal_checkpoint(TRUNCATE)'),

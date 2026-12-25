@@ -2051,4 +2051,28 @@ describe('RawEditor canvas region', () => {
         const region = screen.getByRole('region', { name: 'Canvas' })
         expect(region.classList.contains('raw-surface-shell')).toBe(true)
     })
+
+    // Words or a link dragged from a page, or "Put it in my work" of the di app (2026-12-25).
+    it.each([
+        ['words', { 'text/plain': 'some words' }, 'view.text', { content: 'some words' }],
+        ['a link', { 'text/uri-list': 'https://example.com/a', 'text/plain': 'https://example.com/a' }, 'view.browser', { url: 'https://example.com/a' }]
+    ])('takes %s as one node; over a field they stay the field\'s', (_name, data, typeId, values) => {
+        mockApplyLocalOps.mockClear()
+        render(<RawEditor localStorageKey={`test-drop-words-${typeId}`} />)
+        const region = screen.getByRole('region', { name: 'Canvas' })
+        const dataTransfer = { types: Object.keys(data), files: [], getData: (type) => data[type] || '' }
+        const had = document.elementFromPoint
+        document.elementFromPoint = () => null
+        const field = region.appendChild(document.createElement('input'))
+        expect(fireEvent.drop(field, { dataTransfer })).toBe(true)
+        expect(fireEvent.dragOver(region, { dataTransfer })).toBe(false)
+        expect(fireEvent.drop(region, { dataTransfer, clientX: 500, clientY: 400 })).toBe(false)
+        field.remove()
+        document.elementFromPoint = had
+        const made = mockApplyLocalOps.mock.calls.flatMap(([ops]) => ops).filter((op) => op?.type === 'createNode').map((op) => op.payload.node)
+        expect(made).toHaveLength(1)
+        expect(made[0].typeId || made[0].definitionId).toBe(typeId)
+        expect(made[0].values).toMatchObject(values)
+    })
+
 })

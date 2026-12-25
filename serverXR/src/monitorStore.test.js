@@ -670,3 +670,82 @@ describe('monitor devices and credits', () => {
     expect(Number(seen[0][seen[0].indexOf('--limit') + 1])).toBeGreaterThanOrEqual(300)
   })
 })
+
+describe('monitor brain panel (owner N9896, N9899)', () => {
+  const answer = (over = {}) => JSON.stringify({
+    ok: true, at: 1797447000, hub: 'main-server',
+    rows: [
+      { id: 'machine:box-a', group: 'machine', name: 'box-a (portable)', state: 'off', text: 'off · memory sent 2 h ago', at: 1797440000 },
+      { id: 'rules', group: 'part', name: 'Rules', state: 'ok', text: 'his approved text · 622ca163', at: null },
+      { id: 'tools', group: 'weird', name: 'Tools', state: 'purple', text: 'x\u0007y'.padEnd(400, 'z') }
+    ],
+    ...over
+  })
+  const withBin = () => {
+    const home = tmp()
+    fs.mkdirSync(path.join(home, '.local', 'bin'), { recursive: true })
+    fs.writeFileSync(path.join(home, '.local', 'bin', 'di-brain-status'), '')
+    return home
+  }
+
+  it('no di-brain-status on this machine: not configured, not an error', async () => {
+    const store = createMonitorStore({ home: tmp(), runCommand: fakeRun({ tailscale: () => tailscale }), fetchImpl: null })
+    expect((await store.getMonitor()).panels.brain).toMatchObject({ ok: true, configured: 0, rows: [] })
+  })
+
+  it('runs the one fixed program with the one fixed word and keeps only the shown fields, clipped', async () => {
+    const home = withBin()
+    const calls = []
+    const runCommand = async (c, a) => { calls.push([c, a]); if (c === 'tailscale') return tailscale; if (String(c).endsWith('di-brain-status')) return answer(); throw new Error('no') }
+    const brain = (await createMonitorStore({ home, runCommand, fetchImpl: null }).getMonitor()).panels.brain
+    expect(calls.filter(([c]) => String(c).endsWith('di-brain-status'))).toEqual([[path.join(home, '.local', 'bin', 'di-brain-status'), ['--json']]])
+    expect(brain).toMatchObject({ ok: true, configured: 1, hub: 'main-server', measuredAt: new Date(1797447000 * 1000).toISOString() })
+    expect(brain.rows[0]).toEqual({ id: 'machine:box-a', group: 'machine', name: 'box-a (portable)', state: 'off', text: 'off · memory sent 2 h ago', at: new Date(1797440000 * 1000).toISOString() })
+    // an unknown state is bad (never a quiet green), an unknown group a part, control characters gone, text clipped
+    expect(brain.rows[2]).toMatchObject({ group: 'part', state: 'bad' })
+    expect(brain.rows[2].text).toHaveLength(200)
+    expect(brain.rows[2].text.includes(String.fromCharCode(7))).toBe(false)
+  })
+
+  it('the main server did not answer: the panel greys with its words', async () => {
+    const home = withBin()
+    const runCommand = async (c) => (c === 'tailscale' ? tailscale : JSON.stringify({ ok: false, error: 'the main server did not answer (it holds the brain)', rows: [] }))
+    const brain = (await createMonitorStore({ home, runCommand, fetchImpl: null }).getMonitor()).panels.brain
+    expect(brain).toMatchObject({ ok: false, error: 'the main server did not answer (it holds the brain)' })
+  })
+
+  it('text that is not JSON or rows of a changed shape grey the panel, never a quiet empty list', async () => {
+    for (const out of ['not json', JSON.stringify({ ok: true }), JSON.stringify({ ok: true, rows: [] }), JSON.stringify([1])]) {
+      const home = withBin()
+      const runCommand = async (c) => (c === 'tailscale' ? tailscale : out)
+      expect((await createMonitorStore({ home, runCommand, fetchImpl: null }).getMonitor()).panels.brain.ok).toBe(false)
+    }
+  })
+
+  it('a good answer is reused for a minute, then renewed; a later failure keeps it shown and says why', async () => {
+    const home = withBin()
+    let t = 1_000_000
+    let n = 0
+    let fail = false
+    const runCommand = async (c) => { if (c === 'tailscale') return tailscale; if (!String(c).endsWith('di-brain-status')) throw new Error('no'); n += 1; if (fail) throw new Error('ssh: no route'); return answer() }
+    const store = createMonitorStore({ home, runCommand, fetchImpl: null, now: () => t })
+    await store.getMonitor()
+    t += 20_000; await store.getMonitor()
+    expect(n).toBe(1)
+    fail = true
+    t += 61_000; await store.getMonitor()
+    await new Promise((r) => setTimeout(r, 10))
+    t += 6_000
+    const brain = (await store.getMonitor()).panels.brain
+    expect(n).toBe(2)
+    expect(brain).toMatchObject({ ok: true, refreshError: 'ssh: no route' })
+    expect(brain.rows).toHaveLength(3)
+  })
+
+  it('a machine report to the hub never carries the brain', async () => {
+    const home = withBin()
+    const runCommand = async (c) => (c === 'tailscale' ? tailscale : answer())
+    const panels = (await createMonitorStore({ home, runCommand, fetchImpl: null, reportSpaces: true }).getMonitor()).panels
+    expect(panels.brain).toBeUndefined()
+  })
+})

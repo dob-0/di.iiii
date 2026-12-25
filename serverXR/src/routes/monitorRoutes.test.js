@@ -14,7 +14,8 @@ const makeRouter = () => {
   return {
     routes,
     get(path, ...handlers) { routes[`GET ${path}`] = handlers; routes[path] = handlers },
-    post(path, ...handlers) { routes[`POST ${path}`] = handlers }
+    post(path, ...handlers) { routes[`POST ${path}`] = handlers },
+    put(path, ...handlers) { routes[`PUT ${path}`] = handlers }
   }
 }
 const makeRes = () => {
