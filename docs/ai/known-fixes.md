@@ -2246,6 +2246,13 @@ Guard: `desktop/test/policy.check.js` "one show app …", "takeover: the main ap
 **Fix:** the di app is a full browser (owner N11015): in a normal di window any http/https page, redirect, new tab and popup stays inside; a show window, the toolbar and `--plain` keep the di-only rule. Other sites get the browser-tab permissions, and are asked for camera, microphone and MIDI. The user agent is not changed, so Google's own refusal of in-app sign-in, if it comes, is shown by Google, not hidden.
 Guard: `desktop/test/handlers.check.js` "full browser: a tab that may open the web keeps any http/https page inside …" (red on the old guard), "full browser: webOk false or throwing keeps the di-only rule …".
 
+### 2026-12-25 — `di update --check` installed a new version
+
+**Symptom:** `di update --check`, typed to look, started a real install (stopped by hand at the download). `di update -h`, `di update check` and `di update --from` with the file forgotten did the same.
+**Cause:** `cmdUpdate` in `scripts/di/cli.mjs` read the options it knew and ignored the rest; only a bare `di` refused an unknown flag.
+**Fix:** `di update` refuses the first thing it does not know (`UPDATE_FLAGS`), and an option whose value is missing, before it reads, locks or downloads anything.
+Guard: `scripts/di/cliRouting.test.js` "`di update` with something it does not know".
+
 ### 2026-12-25 — A page's "Save the picture" did nothing inside di
 
 **Symptom:** on a published code page a `<a download>` link (a shop's painted-toy picture) saved no file and showed no error; the same page opened as a plain file saved it.

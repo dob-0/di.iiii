@@ -84,7 +84,7 @@ describe('the version', () => {
 
 describe('`di update` with something it does not know', () => {
     it('refuses, says what it takes, and touches nothing', () => {
-        for (const extra of ['--check', '--chanel', '-h', 'check']) {
+        for (const extra of ['--check', '--chanel', '-h', 'check', '--']) {
             const home = installedHome()
             const result = di(home, ['update', extra])
             expect(result.timedOut, extra).toBe(false)
@@ -94,6 +94,17 @@ describe('`di update` with something it does not know', () => {
             // No lock, no download folder, no changed state: as it was before.
             expect(fs.readdirSync(home).sort(), extra).toEqual(['current', 'state.json', 'versions'])
             expect(fs.readdirSync(path.join(home, 'versions')), extra).toEqual(['7.7.7-test'])
+        }
+    })
+
+    it('refuses an option whose value was forgotten', () => {
+        for (const name of ['--from', '--channel']) {
+            const home = installedHome()
+            const result = di(home, ['update', name])
+            expect(result.timedOut, name).toBe(false)
+            expect(result.code, name).toBe(1)
+            expect(result.err, name).toContain(`${name} needs a value after it. Nothing was installed`)
+            expect(fs.readdirSync(home).sort(), name).toEqual(['current', 'state.json', 'versions'])
         }
     })
 

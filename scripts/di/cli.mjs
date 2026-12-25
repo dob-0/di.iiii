@@ -1025,7 +1025,7 @@ const UPDATE_FLAGS = new Set(['channel', 'from', 'rollback', 'force', 'allow-dow
 // (`-h` and `check` arrive as words): whoever typed it did not ask for an install.
 const unknownUpdateOption = (args) => {
     const flag = Object.keys(args.flags).find((name) => !UPDATE_FLAGS.has(name))
-    return flag ? `--${flag}` : (args._[1] ?? null)
+    return flag === undefined ? (args._[1] ?? null) : `--${flag}`
 }
 
 // One update at a time per install: the timer and a hand `di update` (or --from) both read the
@@ -1035,6 +1035,13 @@ const cmdUpdate = async (args) => {
     const unknown = unknownUpdateOption(args)
     if (unknown) {
         fail(`no such option: ${unknown}. Nothing was installed. di update takes: ${[...UPDATE_FLAGS].map((flag) => `--${flag}`).join(', ')}`)
+        process.exitCode = 1
+        return
+    }
+    // `di update --from` with the file forgotten used to install the newest build instead.
+    const empty = ['from', 'channel'].find((name) => name in args.flags && !args.flags[name])
+    if (empty) {
+        fail(`--${empty} needs a value after it. Nothing was installed.`)
         process.exitCode = 1
         return
     }
