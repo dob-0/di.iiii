@@ -37,4 +37,10 @@ describe('the bottom offset shared by notices and questions', () => {
         const phone = ui.slice(ui.indexOf('@media (max-width: 600px)'))
         expect(rule(phone, '.di-ask-backdrop')).toMatch(/var\(--di-bottom-offset\)/)
     })
+
+    it('on a phone the question box fits the screen: its width counts its padding and border', () => {
+        const phone = ui.slice(ui.indexOf('@media (max-width: 600px)'))
+        expect(rule(phone, '.di-ask-dialog')).toMatch(/box-sizing:\s*border-box/)
+        expect(rule(phone, '.di-ask-dialog')).toMatch(/width:\s*100%/)
+    })
 })

@@ -9,6 +9,7 @@ const entries = {
   chat: require("./chat"),
   create: require("./create"),
   editions: require("./editions"),
+  files: require("./files"),
   integrations: require("./integrations"),
   laser: require("./laser"),
   ndi: require("./ndi"),
