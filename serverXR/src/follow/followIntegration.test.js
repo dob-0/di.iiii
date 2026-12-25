@@ -553,7 +553,9 @@ ${following.logs()}`).toBe(200)
             // The host's order is the order (followConverge.js): whatever the
             // host shows is what both show.
             expect(agreed[1]).toBe(objectNamed(await readScene(hosting), 'box'))
-            expect(follower.state.converged).toBeGreaterThan(0)
+            // The rooms agree the moment the host's value is written here; the
+            // follow counts it when its whole round has ended, a moment later.
+            await settle('the follow counting the clash it settled', async () => follower.state.converged > 0)
         } finally {
             follower.stop()
         }

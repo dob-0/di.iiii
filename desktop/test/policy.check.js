@@ -162,3 +162,11 @@ test('full browser: any http/https page is a web page; a password in the address
     assert.equal(p.isPermissionGranted('midi', 'https://example.org/', p.resolveTarget([], {}).allowed), false)
     assert.equal(p.isPermissionGranted('notifications', 'https://diiii.xyz/', p.resolveTarget([], {}).allowed), false)
 })
+
+test('the screen awake and the list of screens: di gets both, another site only the first', () => {
+    const { allowed } = p.resolveTarget([], {})
+    for (const perm of ['screen-wake-lock', 'window-management']) assert.equal(p.isPermissionGranted(perm, 'https://diiii.xyz/', allowed), true, perm)
+    assert.equal(p.isPermissionGranted('screen-wake-lock', 'https://example.org/', allowed), true)
+    assert.equal(p.isPermissionGranted('window-management', 'https://example.org/', allowed), false)
+    assert.equal(p.isPermissionGranted('system-wake-lock', 'https://diiii.xyz/', allowed), false)
+})

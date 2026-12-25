@@ -248,10 +248,16 @@ describe.each([['this machine\'s own show', false], ['a space\'s show (withoutRi
 // The async save has its own temp file (show.json.async.tmp); the sync saves use show.json.tmp. Before, both used
 // show.json.tmp and the second truncated the file the first still had open, so show.json ended up unreadable.
 
-const inFlight = async (k, file) => {
-  await k.post('/api/master', { master: 40 + Math.floor(Math.random() * 100) })   // the save is due 400 ms later
-  const tmp = file + '.async.tmp'
-  return waitFor(() => fs.existsSync(tmp), 3000)
+// The save is held in the middle of its writing (gateWrites, below) until the test lets it go with g.restore(), so the
+// overlap is certain. It used to look for the temp file every 25 ms: a fast machine wrote 10 MB between two looks, and
+// the test failed by chance (2026-12-25).
+const inFlight = async (k) => {
+  const g = gateWrites()
+  try {
+    await k.post('/api/master', { master: 40 + Math.floor(Math.random() * 100) })   // the save is due 400 ms later
+    await reachedIn(g)
+  } catch (e) { g.restore(); throw e }
+  return g
 }
 const bigDesk = async () => {
   const k = await startDesk(false)
@@ -265,33 +271,37 @@ const bigDesk = async () => {
 describe('a synchronous save during an async one leaves show.json whole', () => {
   it('an import (replaceShow) while a timer save is in flight: show.json is the imported show', async () => {
     const { k, file } = await bigDesk()
+    let g = { restore() {} }
     try {
       const exp = await (await fetch(`http://127.0.0.1:${k.port}/api/show/export`)).json()
       exp.show.looks = [look('imported-1'), look('imported-2')]
-      expect(await inFlight(k, file)).toBe(true)
+      g = await inFlight(k)
       const r = await k.post('/api/show/import', { mode: 'replace', show: exp })
       expect(r.status).toBe(200)
+      g.restore()   // only now the older save writes on
       await new Promise((r2) => setTimeout(r2, 1500))
       const got = JSON.parse(fs.readFileSync(file, 'utf8'))
       expect(got.looks.map((l) => l.id)).toEqual(['imported-1', 'imported-2'])   // replaceShow writes the file as imported, then loads it
       expect(k.dk.state.looks.map((l) => l.id)).toEqual(['imported-1', 'imported-2'])
       expect(fs.existsSync(file + '.async.tmp')).toBe(false)
-    } finally { await k.stop() }
+    } finally { g.restore(); await k.stop() }
   }, 60000)
 
   it('a snapshot restore while a timer save is in flight: show.json is the restored show', async () => {
     const { k, file } = await bigDesk()
+    let g = { restore() {} }
     try {
       const snap = await k.post('/api/snapshots', { name: 'before' })
       await k.post('/api/looks', { looks: [look('later')] })
-      expect(await inFlight(k, file)).toBe(true)
+      g = await inFlight(k)
       const r = await k.post('/api/snapshots/restore', { id: snap.body.snapshot.id })
       expect(r.status).toBe(200)
+      g.restore()   // only now the older save writes on
       await new Promise((r2) => setTimeout(r2, 1500))
       const got = JSON.parse(fs.readFileSync(file, 'utf8'))
       expect(got.looks.length).toBe(30)
       expect(got).toEqual(JSON.parse(JSON.stringify(k.dk.state)))
-    } finally { await k.stop() }
+    } finally { g.restore(); await k.stop() }
   }, 60000)
 })
 
