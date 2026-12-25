@@ -1,6 +1,7 @@
 import { generateId } from '../shared/projectSchema.js'
 import { TOP_TYPE_IDS, buildTopNodeTypes } from './tops/topOperators.js'
 import { VJ_DECK_TYPE, buildVjDeckNodeTypes } from './tops/vjDeck.js'
+import { eventShortLine, namedEvents, todayIso } from './nodes/view.calendar/calendarEvents.js'
 
 // Palette provenance (SYSTEM rule 8: a quotation is named as one). Seven of the
 // port, category and family colours below quote the Dracula theme's palette —
@@ -128,6 +129,8 @@ export const FAMILY_BY_TYPE = {
     'geom.constructor': 'make',
     'view.text': 'make',
     'view.list': 'make',
+    // owner N9880 "calendar is calendar", N10087 "make it real in node"
+    'view.calendar': 'make',
     // Create sits with the things it makes, not with the panels it looks like.
     'view.library': 'make',
     'view.image': 'make',
@@ -254,7 +257,7 @@ export const getNodeCardSummary = (node) => {
 //
 // One line per entry, each clipped to the card width, so the height is a
 // pure function of the node and never of the font.
-export const CARD_CONTENT_MAX_LINES = { 'view.list': 12, 'view.text': 6 }
+export const CARD_CONTENT_MAX_LINES = { 'view.list': 12, 'view.text': 6, 'view.calendar': 12 }
 
 // The one field a card shows and lets you edit in place (Enter or a
 // double-click on its text). The side column keeps everything else. Both write
@@ -292,6 +295,17 @@ export const getNodeCardLines = (node, { unlimited = false } = {}) => {
             }
         }
         return { lines, more: items.length - shown }
+    }
+    if (node.typeId === 'view.calendar') {
+        // Never null: a zoomed-out Calendar card always says something (owner
+        // N10089: cards went black when zoomed out). Its month grid is drawn
+        // only up close (CalendarCard.jsx); far away it reads as these lines.
+        const max = unlimited ? Infinity : CARD_CONTENT_MAX_LINES['view.calendar']
+        const today = todayIso()
+        const coming = namedEvents(node.values).filter((e) => e.day >= today)
+        if (!coming.length) return { lines: [{ kind: 'line', text: 'No events coming' }], more: 0 }
+        const rows = coming.slice(0, max - 1).map((e) => ({ kind: 'row', text: eventShortLine(e) }))
+        return { lines: [{ kind: 'group', text: 'Coming' }, ...rows], more: coming.length - rows.length }
     }
     if (node.typeId === 'view.text') {
         const max = unlimited ? Infinity : CARD_CONTENT_MAX_LINES['view.text']
@@ -1912,6 +1926,27 @@ export const NODE_TYPES = {
             items: [],
         },
         defaultFrame: { width: 660, height: 560 },
+        render: 'panel-2d',
+    },
+
+    // A calendar you work in on its card (owner N9880, N10087, N10090): add,
+    // move, edit and delete events in the month on the card; the same editor
+    // fills the canvas when the card is opened. The events live in the node's
+    // own values (calendarEvents.js); its wires carry them as text lines.
+    'view.calendar': {
+        id: 'view.calendar',
+        label: 'Calendar',
+        category: 'view',
+        runtime: 'any',
+        singleton: false,
+        keywords: ['calendar', 'date', 'day', 'month', 'week', 'event', 'deadline', 'plan', 'schedule'],
+        inputs: [],
+        outputs: [
+            { id: 'events', type: 'string', label: 'Events' },
+            { id: 'next',   type: 'string', label: 'Next' },
+        ],
+        defaultValues: { layers: [], events: [] },
+        defaultFrame: { width: 640, height: 620 },
         render: 'panel-2d',
     },
 

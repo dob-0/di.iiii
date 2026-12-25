@@ -32,6 +32,7 @@ import { isTypingTarget, keyHint, matchesKeyId } from '../input/keymap.js'
 import ContextMenu from './ContextMenu.jsx'
 import { useLongPress } from '../utils/useLongPress.js'
 import { openingView } from '../utils/openingView.js'
+import CalendarCard from './CalendarCard.jsx'
 import {
     arePortsCompatible,
     getNodeCardLines,
@@ -309,6 +310,10 @@ export default function RawGraphSurface({
     // Edits a card's one main field in place (a Text's content). Optional: the
     // read-only wrappers pass none and the card behaves exactly as before.
     onEditMainValue = null,
+    // A card whose body is a tool (the Calendar) writes its values through
+    // this, one patch per gesture. Absent (Studio's read-only canvas): the
+    // body is drawn and does not answer.
+    onPatchNodeValues = null,
     // Kantan Mapper-style active marker: for scope-repeatable types where
     // exactly one "active" result is wanted (world.light/background/grid),
     // isNodeActive(node) says whether this card is the active one and
@@ -1052,6 +1057,9 @@ export default function RawGraphSurface({
             const target = event.target
             const tag = target?.tagName?.toLowerCase?.()
             if (tag === 'input' || tag === 'textarea' || target?.isContentEditable) return
+            // Inside a tool on a card (the Calendar), Delete belongs to the
+            // tool: it removes the focused event, never the whole card.
+            if (target?.closest?.('[data-calendar-card]')) return
             // A marked wire goes first: it is what the person just pointed at.
             if (armedWire) {
                 onDeleteEdge?.(armedWire.id)
@@ -2199,7 +2207,21 @@ export default function RawGraphSurface({
                                             }}
                                         />
                                     ) : null}
-                                    {tier === 'full' && !isEditing && getNodeCardLines(node) ? (
+                                    {/* The Calendar's month, worked in on the card (owner N10090).
+                                        Up close only: further out the card reads as its coming
+                                        events (getNodeCardLines), never as an empty box (N10089). */}
+                                    {tier === 'full' && node.typeId === 'view.calendar' ? (
+                                        <div
+                                            className={`cal-card-body${onPatchNodeValues ? ' is-live' : ''}`}
+                                            style={{ top: cardPortRows(node, portScopeNodes) * PORT_ROW_HEIGHT }}
+                                        >
+                                            <CalendarCard
+                                                node={node}
+                                                onChange={onPatchNodeValues ? (patch, meta) => onPatchNodeValues(node.id, patch, meta) : null}
+                                            />
+                                        </div>
+                                    ) : null}
+                                    {tier === 'full' && !isEditing && node.typeId !== 'view.calendar' && getNodeCardLines(node) ? (
                                         <CardContentLines
                                             content={cardContentLayout(node)}
                                             top={cardPortRows(node, portScopeNodes) * PORT_ROW_HEIGHT
