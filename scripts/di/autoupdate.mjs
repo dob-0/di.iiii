@@ -146,7 +146,7 @@ export const readPackageTemp = ({
  *
  * Lit = light is going out (output on, not blacked out, master up, a layer, scene or chase on)
  * AND a rig takes it (an Art-Net node answered a poll in the last minute, or an ENTTEC is open),
- * OR the cue list is playing by itself (a show runs, rig or not). A desk that is only holding
+ * OR the cue list is playing by itself on such a rig. A desk that is only holding
  * its last cue with nothing plugged in (it resumes that cue at every start) is not lit, or no
  * update would ever install on a laptop that left a look up.
  * Limit, said: an Art-Net node that never answers a poll is not seen; ArtPoll replies are the

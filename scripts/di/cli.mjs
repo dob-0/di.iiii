@@ -1019,9 +1019,32 @@ const cmdUninstall = async (args) => {
     say(ui.uninstalled(p.data))
 }
 
+// Every option `di update` reads. Add a new one here too, or it is refused.
+const UPDATE_FLAGS = new Set(['channel', 'from', 'rollback', 'force', 'allow-downgrade', 'auto', 'verbose'])
+// The first thing on the line it does not know, as typed, or null. A stray word counts too
+// (`-h` and `check` arrive as words): whoever typed it did not ask for an install.
+const unknownUpdateOption = (args) => {
+    const flag = Object.keys(args.flags).find((name) => !UPDATE_FLAGS.has(name))
+    return flag === undefined ? (args._[1] ?? null) : `--${flag}`
+}
+
 // One update at a time per install: the timer and a hand `di update` (or --from) both read the
 // running version first and flip `current` last, so two at once could put the older build back.
 const cmdUpdate = async (args) => {
+    // Looked at before anything else: `di update --check` and `di update -h` used to install.
+    const unknown = unknownUpdateOption(args)
+    if (unknown) {
+        fail(`no such option: ${unknown}. Nothing was installed. di update takes: ${[...UPDATE_FLAGS].map((flag) => `--${flag}`).join(', ')}`)
+        process.exitCode = 1
+        return
+    }
+    // `di update --from` with the file forgotten used to install the newest build instead.
+    const empty = ['from', 'channel'].find((name) => name in args.flags && !args.flags[name])
+    if (empty) {
+        fail(`--${empty} needs a value after it. Nothing was installed.`)
+        process.exitCode = 1
+        return
+    }
     const home = HOME()
     if (!requireInstalled(home)) return
     // The timer never waits (its next tick comes in 5 minutes); a hand update queues behind the
@@ -2061,4 +2084,4 @@ if (invokedDirectly) {
     })
 }
 
-export { BARE_FLAGS, COMMANDS, main, parseArgs }
+export { BARE_FLAGS, COMMANDS, main, parseArgs, UPDATE_FLAGS }

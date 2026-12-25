@@ -5,6 +5,10 @@ import PublicProjectViewer from './PublicProjectViewer.jsx'
 import { PREVIEW_ENTER_EXHIBITION_KIND, PREVIEW_HOST_MESSAGE_TYPE, PREVIEW_PAINT_CONFIRMED_KIND } from '../../utils/presentationPreviewDocument.js'
 import { getSpeedPreference, getTurnPreference, resetNavigationPreferenceMemory } from '../../studio/navigation/preference.js'
 
+// One wait here may take 5 s (setupTests.js), as long as vitest gives the whole test. On a busy CI
+// runner the first test to load the 3D surface was stopped before its wait ended (known-fixes, SpaceHub).
+vi.setConfig({ testTimeout: 20000 })
+
 const {
     syncState,
     getProjectDocumentMock,
