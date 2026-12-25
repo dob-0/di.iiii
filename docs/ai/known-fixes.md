@@ -3,6 +3,13 @@
 **Check here before investigating any bug.** If a symptom matches a row, use the recorded fix instead of re-investigating.
 When you solve something that took >5 min to find, add a row here and update `CURRENT.md`'s Last commit line.
 
+## The disk of a di that people save from fills up: every saved space left a whole copy behind (2026-12-25)
+
+Symptom: the disk of a di that people save from fills up. Its temp folder holds `di-bundle-XXXXXX` folders, each with one whole `.diiii` file (348 of them on one work laptop, from test runs).
+Cause: `GET /api/spaces/:spaceId/bundle` set `workDir = null` right after `res.download(...)`, and the callback that removes the folder read that same variable, so it removed nothing. Since 2026-08-19, for every finished save.
+Fix: the callback keeps the path itself (`routes/spaceRoutes.js`). A starting server also removes such work folders that were last touched on this machine more than a day ago (`serverXR/src/staleWorkDirs.js`; by ctime too, because GNU tar gives an unpacked folder the old time stored in the file: `di-bundle-`, `space-bundle-`, `di-proposal-` and exactly six more characters, folders only, never a link).
+Regression test: `serverXR/src/httpContracts.test.js` "leaves no copy of the space in the temp folder once the file is handed over", `serverXR/src/staleWorkDirs.test.js`.
+
 ## Admin, Tool ring: "set only in your own di" after the ring got its own window (2026-12-24)
 
 Symptom: di on another address said "The ring is set only in your own di on this computer"; the Tool ring window in the launcher sets it too (di-atlas #489), and "this computer" may have no ring at all.

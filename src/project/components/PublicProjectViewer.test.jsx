@@ -1120,6 +1120,62 @@ describe('PublicProjectViewer', () => {
         expect(listProjectOpsMock).toHaveBeenCalledWith('the-yard', 7)
     })
 
+    // utils/ownLoading.js: the page's own loading picture, written into the shell by the server.
+    describe('the page’s own loading picture', () => {
+        const codePage = { projectMeta: { id: 'p1', title: 'P' }, presentationState: { mode: 'code', entryView: 'code', codeHtml: '<main>page</main>' }, entities: [] }
+        const picture = () => document.getElementById('di-own-loading')
+        const open = (answer) => {
+            const frame = document.createElement('iframe')
+            frame.id = 'di-own-loading'
+            document.body.prepend(frame)
+            if (answer instanceof Error) getProjectDocumentMock.mockRejectedValue(answer)
+            else getProjectDocumentMock.mockImplementation(async () => ({ version: 1, document: await answer }))
+            listProjectOpsMock.mockResolvedValue({ ops: [], latestVersion: 1 })
+            return render(<PublicProjectViewer spaceId="main" projectId="p1" spaceLabel="Main" />)
+        }
+        const leaves = () => waitFor(() => expect(picture()?.className ?? 'done').toBe('done'))
+        afterEach(() => { picture()?.remove(); window.history.replaceState(null, '', '/') })
+
+        it('stands until the page’s frame has loaded, on the clean ?embed=1 link too', async () => {
+            for (const query of ['', '?embed=1']) {
+                window.history.replaceState(null, '', `/main${query}`)
+                let answer
+                const { container, unmount } = open(new Promise((resolve) => { answer = resolve }).then(() => codePage))
+                await act(async () => { await new Promise((r) => setTimeout(r, 30)) })
+                expect(picture().className, query).toBe('')
+                // jsdom loads the page's frame by itself: what matters is that the
+                // picture never goes before that frame is there
+                const pageThere = []
+                const watch = new MutationObserver(() => pageThere.push(Boolean(container.querySelector('iframe'))))
+                watch.observe(picture(), { attributes: true, attributeFilter: ['class'] })
+                await act(async () => { answer() })
+                await waitFor(() => expect(container.querySelector('iframe')).not.toBeNull())
+                fireEvent.load(container.querySelector('iframe'))
+                await leaves()
+                expect(pageThere, query).toEqual([true])
+                watch.disconnect()
+                unmount()
+                picture()?.remove()
+            }
+        })
+
+        it('leaves when there is an error to read', async () => {
+            open(new Error('offline'))
+            await leaves()
+        })
+
+        it('leaves when the project opens as a scene', async () => {
+            open({ projectMeta: { id: 'p1', title: 'P' }, presentationState: { entryView: 'scene' }, entities: [{ id: 'e1', type: 'cube' }] })
+            await leaves()
+        })
+
+        it('leaves at once on a ?preview=1 card, without waiting for the page', async () => {
+            window.history.replaceState(null, '', '/main?preview=1')
+            open(codePage)
+            await leaves()
+        })
+    })
+
     // Owner, rigbuilder.7: the version switch's "Full" opened a project the space did not
     // hold and the page said only "Project not found." — no which, no where, no way back.
     it('says which project is missing from which space, with the way back, on a 404', async () => {
