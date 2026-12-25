@@ -176,9 +176,9 @@ export const deskLit = (summary) => {
 /**
  * The local desk's summary, or null (not running, no desk, or slow). Tries, in order, the addresses a local
  * di answers on: http://diiii.localhost (asked on loopback port 80 with that Host — the one link that works on
- * every machine, and the only one on aylmo, where a proxy holds 80 and 443), the install's own https name,
+ * every machine, and the only one on a laptop where a proxy holds 80 and 443), the install's own https name,
  * then loopback on its port. The first answer that is a desk summary wins. 2 s each, loopback only.
- * (Review 2026-12-07: 127.0.0.1:<port> alone never reached the desk on aylmo — PORT=443 is https behind a proxy.)
+ * (Review 2026-12-07: 127.0.0.1:<port> alone never reached the desk on such a laptop — PORT=443 is https behind a proxy.)
  */
 export const readDeskSummary = async ({ port, name = null, fetchImpl = globalThis.fetch, getLocal = getViaLoopback, timeoutMs = 2000 } = {}) => {
     const isDesk = (j) => (j && typeof j === 'object' && j.output && typeof j.output === 'object') ? j : null

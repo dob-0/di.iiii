@@ -21,10 +21,10 @@ const makeHome = async (state = {}) => {
 }
 afterEach(async () => { while (homes.length) await fsp.rm(homes.pop(), { recursive: true, force: true }) })
 
-// The shape GET /light/api/summary gave on aylmo 2026-12-07 17:56 (desk resumed cue 106 after a restart, no rig answering).
+// The shape GET /light/api/summary gave on a laptop 2026-12-07 17:56 (desk resumed cue 106 after a restart, no rig answering).
 const summary = (over = {}) => ({
     master: 255, blackout: false, activeScene: null, chase: { enabled: false },
-    layers: [{ id: 'cue', name: 'Cues', on: true, level: 1, lookId: 'reika-v3b-11-mint-lines-mirrored' }],
+    layers: [{ id: 'cue', name: 'Cues', on: true, level: 1, lookId: 'mint-lines-mirrored' }],
     cues: { name: '106 27 Mint lines mirrored', autoplay: false, running: true },
     output: { driver: 'artnet', enabled: true, connected: true, answering: 0,
         bus: { status: 'ok', routes: [{ id: 'main', driver: 'artnet', status: 'ok' }, { id: 'u2', driver: 'enttec', status: 'off' }] } },
@@ -79,7 +79,7 @@ describe('deskLit — is the light desk lighting a rig', () => {
 
 describe('readDeskSummary', () => {
     const desk = { master: 1, output: { enabled: true } }
-    it('asks diiii.localhost on loopback port 80 first (the one link every machine answers; on aylmo a proxy holds 80 and 443)', async () => {
+    it('asks diiii.localhost on loopback port 80 first (the one link every machine answers; on a laptop a proxy can hold 80 and 443)', async () => {
         let asked
         const got = await readDeskSummary({ port: 443, name: 'x.l.diiii.xyz', getLocal: async (o) => { asked = o; return desk }, fetchImpl: async () => { throw new Error('not reached') } })
         expect([asked.host, asked.port, asked.path]).toEqual(['diiii.localhost', 80, '/light/api/summary'])
