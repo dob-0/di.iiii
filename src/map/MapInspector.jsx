@@ -3,6 +3,7 @@ import { DEFAULT_TEST_PATTERN, TEST_PATTERNS } from './mapTestPattern.jsx'
 import { ndiSourceOptions, ndiSourceStatus, streamInputOptions, streamInputStatus } from './mapMachines.js'
 import { uploadProjectAsset } from '../project/services/projectsApi.js'
 import { MAPPING_EFFECT_PROMPT_MAX } from '../shared/projectSchema.js'
+import { withFullHd } from '../project/tops/cameraPool.js'
 
 const SOURCE_KINDS = [
     { id: 'test', label: 'Test pattern' },
@@ -391,7 +392,7 @@ function MapCameraPicker({ value, onChange }) {
 
     const askPermission = async () => {
         try {
-            const stream = await navigator.mediaDevices.getUserMedia({ video: true })
+            const stream = await navigator.mediaDevices.getUserMedia({ video: withFullHd(true) })
             stream.getTracks().forEach((track) => track.stop())
             await load()
         } catch {

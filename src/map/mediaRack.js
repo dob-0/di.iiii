@@ -3,6 +3,7 @@ import { createElement } from 'react'
 import MapTestPattern, { DEFAULT_TEST_PATTERN } from './mapTestPattern.jsx'
 import { resolveMapSourceRef } from './MapSourceView.jsx'
 import { announceVisualParams } from './visualParams.js'
+import { withFullHd } from '../project/tops/cameraPool.js'
 
 // THE MEDIA RACK — every source the stage's slices draw from, once.
 //
@@ -101,7 +102,7 @@ export function createMediaRack({ onDispose = null } = {}) {
             Object.assign(video, { muted: true, autoplay: true, playsInline: true })
             let stream = null
             let gone = false
-            navigator.mediaDevices?.getUserMedia({ video: ref ? { deviceId: { exact: ref } } : true, audio: false })
+            navigator.mediaDevices?.getUserMedia({ video: withFullHd(ref ? { deviceId: { exact: ref } } : true), audio: false })
                 .then((result) => {
                     if (gone) { result.getTracks().forEach((track) => track.stop()); return }
                     stream = result
