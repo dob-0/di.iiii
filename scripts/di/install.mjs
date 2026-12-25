@@ -17,6 +17,7 @@ import process from 'node:process'
 import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+import { renameWithRetry } from './atomicWrite.mjs'
 import { isWindows, paths, versionLayout } from './paths.mjs'
 import { probeHealth } from './probe.mjs'
 import { currentVersionDir, writeState } from './state.mjs'
@@ -247,6 +248,20 @@ export const stageVersion = async ({ home, release, verbose = false }) => {
 }
 
 /**
+ * End the trial server and wait until it is really gone. On Windows a program that still runs holds its folder and its
+ * database: the copy could not be removed (EBUSY) and the new version could not be renamed into place (EPERM), so an
+ * update stopped at its last step (install matrix, 2026-12-25).
+ */
+const endTrial = async (child, waitMs = 10000) => {
+    if (!child.pid || child.exitCode !== null || child.signalCode !== null) return
+    await new Promise(resolve => {
+        const timer = setTimeout(resolve, waitMs)
+        child.once('exit', () => { clearTimeout(timer); resolve() })
+        try { child.kill('SIGKILL') } catch { /* already gone */ }
+    })
+}
+
+/**
  * Boot the staged version on a throwaway port and make sure it answers.
  *
  * `dataRoot` decides WHAT it answers about. Left out, the server gets an empty
@@ -285,7 +300,7 @@ export const smokeTest = async ({ home, versionDir, nodeBinary, dataRoot = null 
         }
         return false
     } finally {
-        try { child.kill('SIGKILL') } catch { /* already gone */ }
+        await endTrial(child)
         if (ownScratch) await removeRehearsal(ownScratch)
     }
 }
@@ -329,7 +344,8 @@ export const activate = async ({ home, partialDir, finalDir, version, mode }) =>
     const previousDir = currentVersionDir(home)
 
     await fsp.rm(finalDir, { recursive: true, force: true })
-    await fsp.rename(partialDir, finalDir)
+    // A virus scanner or an indexer may still hold a file of the new folder on Windows: ask again for a while, then say so.
+    await renameWithRetry(partialDir, finalDir, { forMs: 15000 })
 
     if (previousDir && previousDir !== finalDir) await linkDir(p.previous, previousDir)
     await linkDir(p.current, finalDir)

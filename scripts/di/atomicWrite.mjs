@@ -13,6 +13,7 @@
  *
  * Windows: a rename over a file that an antivirus scanner or an indexer holds for a moment fails with EPERM/EBUSY/EACCES,
  * which a plain write would have ridden out; the rename is retried for ~0.4 s (what graceful-fs does for write-file-atomic).
+ * A whole folder of new files is held longer, so its caller says for how long (`forMs`).
  */
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
@@ -34,11 +35,12 @@ const renameWithRetrySync = (from, to) => {
     }
 }
 
-const renameWithRetry = async (from, to) => {
+export const renameWithRetry = async (from, to, { forMs = 0 } = {}) => {
+    const until = Date.now() + forMs
     for (let attempt = 0; ; attempt += 1) {
         try { return await fsp.rename(from, to) } catch (error) {
-            if (attempt >= RETRIES || !RETRYABLE.has(error?.code)) throw error
-            await new Promise((resolve) => setTimeout(resolve, pause(attempt)))
+            if (!RETRYABLE.has(error?.code) || (attempt >= RETRIES && Date.now() >= until)) throw error
+            await new Promise((resolve) => setTimeout(resolve, Math.min(pause(attempt), 250)))
         }
     }
 }
