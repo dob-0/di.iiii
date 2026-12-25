@@ -1574,6 +1574,11 @@ function createDesk(opts = {}) {
         lastError: enttec ? enttec.lastError : sacn ? sacn.lastError : artnet.lastError,
         lanAllowed,
         bus: outputBus(),
+        // Art-Net nodes that answered a poll in the last minute: a rig is plugged in and listening.
+        // The install's automatic update reads it (scripts/di/autoupdate.mjs deskLit) and waits
+        // while the desk lights a rig, so an update never darkens a room in use (2026-12-07, N8808).
+        // Another di desk with Input on answers polls too ("… di.iiii lighting desk (visualiser)", dmxin-net.js): not a rig.
+        answering: artnet.nodeList().filter((n) => n.ageMs != null && n.ageMs < 60000 && !/di\.iiii lighting desk/.test(n.longName || '')).length,
       },
       input: inputSummary(),
     };
