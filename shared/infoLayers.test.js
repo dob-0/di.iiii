@@ -7,11 +7,11 @@ describe('info layers', () => {
   it('has the three layers, personal first', () => {
     expect(L.LAYERS).toEqual(['personal', 'private', 'di.iiii'])
   })
-  it('puts chats and credits in personal and the other ten panels in private', () => {
-    expect(['chats', 'credits'].map(L.panelLayer)).toEqual(['personal', 'personal'])
+  it('puts chats, credits and workflow health in personal and the other ten panels in private', () => {
+    expect(['chats', 'credits', 'workflowHealth'].map(L.panelLayer)).toEqual(['personal', 'personal', 'personal'])
     const privates = ['machines', 'network', 'agents', 'presence', 'connected', 'services', 'spaces', 'pullRequests', 'tasks', 'shows']
     for (const name of privates) expect(L.panelLayer(name)).toBe('private')
-    expect(Object.keys(L.PANEL_LAYER)).toHaveLength(12)
+    expect(Object.keys(L.PANEL_LAYER)).toHaveLength(13)
   })
   it('treats an unknown or inherited name as personal', () => {
     expect(L.panelLayer('brandNewPanel')).toBe('personal')

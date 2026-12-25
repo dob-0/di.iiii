@@ -16,6 +16,7 @@ const crypto = require('node:crypto')
 const { execFile } = require('node:child_process')
 const PARTS = require('./parts.json').parts
 const { sanitizeCredits } = require('./monitorCredits')
+const { sanitizeWorkflowHealth } = require('./monitorWorkflowHealth')
 const { sanitizeChats, chatsBlock } = require('./monitorChats')
 const { checkWithRetry, createProbeTracker } = require('./monitorProbe')
 const { tagPanels, panelInLayers, machineRowLayer } = require('../../shared/infoLayers.cjs')
@@ -39,7 +40,7 @@ const ACCOUNTS_MAX = 20
 const MAP_SPACES_MAX = 80
 const MAP_AGENTS_MAX = 40
 const MAP_KIND_ORDER = ['machine', 'repo', 'tier', 'space', 'show', 'agent']
-const PANEL_NAMES = ['machines', 'network', 'agents', 'presence', 'connected', 'services', 'spaces', 'pullRequests', 'tasks', 'shows', 'chats', 'credits']
+const PANEL_NAMES = ['machines', 'network', 'agents', 'presence', 'connected', 'services', 'spaces', 'pullRequests', 'tasks', 'shows', 'chats', 'credits', 'workflowHealth']
 const HOST_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/
 const COMMIT_RE = /^[0-9a-f]{7,40}$/
 
@@ -143,6 +144,13 @@ function createReportStore({ now = () => Date.now() } = {}) {
         if (ok && (rows.dropped || (c.rows !== undefined && !Array.isArray(c.rows)) || (c.configured && !Array.isArray(c.rows)))) { ok = false; error = 'the credits rows were not in the expected shape'; rows = [] }
         // `stale` stays (only that one word of its age): another machine must not be lent a list its own machine calls old
         panels.credits = { ok, configured: ok && Array.isArray(c.rows) ? 1 : 0, rows, ready: rows.filter((r) => r.available).length, total: rows.length, ...(ok && c.stale === true ? { stale: true } : {}), ...(!ok ? { error } : {}) }
+      } else if (name === 'workflowHealth') {
+        // workflow health: only the eight known numbers, their label and verdict are kept; see monitorWorkflowHealth.js
+        const w = body.panels.workflowHealth
+        const clean = w.ok !== false && w.configured ? sanitizeWorkflowHealth(w) : null
+        panels.workflowHealth = w.ok === false
+          ? { ok: false, configured: 0, rows: [], red: [], error: cleanText(w.error, 200) || 'not read' }
+          : clean ? { ok: true, ...clean } : { ok: true, configured: 0, rows: [], red: [] }
       } else panels[name] = cleanPanelValue(body.panels[name])
     }
     const asks = (ledger && Array.isArray(body.asks) ? body.asks : [])
@@ -598,6 +606,23 @@ function createHub({
     return { ...mine, ok: true, configured: 1, rows, ready: rows.filter((r) => r.available).length, total: rows.length, from: donor.host, reportedAt: donor.reportedAt }
   }
 
+  // Workflow health belongs to the account: one machine runs the weekly check and writes the file. A machine without
+  // the file of its own shows the newest whole list another machine of the owner reported, marked `from` and
+  // `reportedAt`; its own file (or its own read error) always wins. Nothing is read here, only the held reports.
+  const workflowHealthFor = (base, sources) => {
+    const mine = base.panels?.workflowHealth
+    if (isPlainObject(mine) && (mine.ok !== true || mine.configured)) return mine
+    const donor = sources
+      .filter((r) => r && typeof r.host === 'string' && r.stale !== true && isPlainObject(r.panels?.workflowHealth))
+      .map((r) => ({ host: r.host, reportedAt: r.reportedAt, at: typeof r.reportedAt === 'string' ? Date.parse(r.reportedAt) : NaN, w: r.panels.workflowHealth }))
+      .filter(({ at, w }) => Number.isFinite(at) && w.ok === true && w.configured)
+      .map((d) => ({ ...d, clean: sanitizeWorkflowHealth(d.w) }))
+      .filter((d) => d.clean)
+      .sort((a, b) => b.at - a.at || a.host.localeCompare(b.host))[0]
+    if (!donor) return mine
+    return { ...(isPlainObject(mine) ? mine : { ms: 0, at: now() }), ok: true, ...donor.clean, from: machineName(donor.host), reportedAt: donor.reportedAt }
+  }
+
   // Agents belong to the owner, not to one machine. The Agents box and the "Agents at work" list show the live agents of this
   // machine AND of every other machine of the owner with a fresh report, read from the reports the hub already holds (nothing is
   // asked or probed here). Each row says where it runs (`machine`): a row another machine sent keeps the machine it names (a host
@@ -803,6 +828,7 @@ function createHub({
     // a new panels object only when something is lent (credits, agents): the store's own scan (cached, shared) is never written to; the scan tags its own panels (monitorStore.js), a lent one is tagged here
     const credits = creditsFor(base, [...own, ...extra])
     const agents = agentsFor(base, [...own, ...extra])
+    const workflowHealth = workflowHealthFor(base, [...own, ...extra])
     // PRs: this machine's own list when it has one; else the shared one from dev (no GitHub login needed here)
     const sharedPrs = shared?.data?.pullRequests
     const prs = base.panels?.pullRequests?.ok !== true && sharedPrs?.ok === true
@@ -822,6 +848,7 @@ function createHub({
     const lent = {
       ...(credits !== base.panels?.credits ? { credits } : {}),
       ...(agents !== base.panels?.agents ? { agents } : {}),
+      ...(workflowHealth !== base.panels?.workflowHealth ? { workflowHealth } : {}),
       ...(prs ? { pullRequests: prs } : {}),
       ...(tasks !== base.panels?.tasks ? { tasks } : {}),
       ...(shows !== base.panels?.shows ? { shows } : {}),

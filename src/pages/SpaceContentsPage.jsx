@@ -363,6 +363,7 @@ export default function SpaceContentsPage({ spaceId }) {
                 isLocalInstall={localInstall.isLocal}
                 hidden={isEmbed}
                 knownProjects={contentsReady ? projects.map((p) => p.id) : null}
+                files={memberHere}
             />
 
             <div className="sc-page">
