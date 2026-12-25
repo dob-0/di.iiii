@@ -2540,6 +2540,13 @@ describe('open-call application contracts', () => {
         expect(listed.applications[0].status).toBe('new')
         expect(listed.applications[0].payload.why).toBe('City and Time')
 
+        expect([401, 403]).toContain((await fetch(`${server.baseUrl}/api/open-calls`)).status)
+        const callsRes = await fetch(`${server.baseUrl}/api/open-calls`, { headers: withAuth(server.apiToken) })
+        expect(callsRes.status).toBe(200)
+        expect((await callsRes.json()).calls).toEqual([
+            { callId: 'beyond_form', total: 1, fresh: 1, latestAt: listed.applications[0].createdAt }
+        ])
+
         const patchRes = await fetch(`${server.baseUrl}/api/open-calls/beyond_form/applications/${submitted.id}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json', ...withAuth(server.apiToken) },
@@ -3159,6 +3166,54 @@ describe('saving and opening a space as a file', () => {
         expect(bytes.length).toBeGreaterThan(0)
         expect(bytes[0]).toBe(0x1f)
         expect(bytes[1]).toBe(0x8b)
+    })
+
+    // Every save used to leave a whole copy of the space in the temp folder for
+    // good, from 2026-08-19 on: the callback that removes it read a variable the
+    // handler had already set to null.
+    it('leaves no copy of the space in the temp folder once the file is handed over', async () => {
+        const server = await startServer({ requireAuth: false })
+        // A name of its own finds this test's copies in the shared temp folder.
+        // (A private TMPDIR would not do: Node ignores it when its binary
+        // carries file capabilities, as it does on a desk that may use port 80.)
+        const spaceId = `handed-over-${process.pid}-${Date.now()}`
+        const made = await fetch(`${server.baseUrl}/api/spaces`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ label: spaceId, permanent: true })
+        })
+        expect(made.ok).toBe(true)
+        const copies = () => fs.readdirSync(os.tmpdir())
+            .filter(name => name.startsWith('di-bundle-') && fs.existsSync(path.join(os.tmpdir(), name, `${spaceId}.diiii`)))
+
+        // Read to the end, and asked for its headers only.
+        const response = await fetch(`${server.baseUrl}/api/spaces/${spaceId}/bundle`)
+        expect(response.status).toBe(200)
+        expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(0)
+        expect((await fetch(`${server.baseUrl}/api/spaces/${spaceId}/bundle`, { method: 'HEAD' })).status).toBe(200)
+
+        // Refused before a byte goes out: the browser still gets an answer.
+        const refused = await fetch(`${server.baseUrl}/api/spaces/${spaceId}/bundle`, {
+            headers: { Range: 'bytes=99999999999-' },
+            signal: AbortSignal.timeout(5000)
+        })
+        expect(refused.status).toBe(416)
+
+        // Called off while the file is still being made: nobody is left to
+        // answer, and it is no fault of the server.
+        const calledOff = new AbortController()
+        const gone = fetch(`${server.baseUrl}/api/spaces/${spaceId}/bundle`, { signal: calledOff.signal }).catch(error => error.name)
+        await fetch(`${server.baseUrl}/api/health`)
+        calledOff.abort()
+        expect(await gone).toBe('AbortError')
+        // This save begins later than the one called off, so it also ends later.
+        expect((await (await fetch(`${server.baseUrl}/api/spaces/${spaceId}/bundle`)).arrayBuffer()).byteLength).toBeGreaterThan(0)
+        const { events } = await (await fetch(`${server.baseUrl}/api/events`)).json()
+        expect(events.filter(event => JSON.stringify(event).includes('aborted'))).toEqual([])
+
+        const deadline = Date.now() + 3000
+        while (copies().length && Date.now() < deadline) await wait(50)
+        expect(copies()).toEqual([])
     })
 
     it('opens a saved file back into a space', async () => {

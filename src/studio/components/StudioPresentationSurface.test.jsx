@@ -80,6 +80,7 @@ describe('StudioPresentationSurface', () => {
         // Without escape, tabs opened by preview content inherit the sandbox's
         // opaque origin and white-screen (module loads become cross-origin).
         expect(iframe?.getAttribute('sandbox')).toContain('allow-popups-to-escape-sandbox')
+        expect(iframe?.getAttribute('sandbox')).toContain('allow-downloads')
         expect(viewportPropsSpy).not.toHaveBeenCalled()
     })
 

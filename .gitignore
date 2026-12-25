@@ -81,3 +81,4 @@ __pycache__/
 
 # desk bundle output (npm run desk:bundle)
 /build/desk-bundle/
+desktop/src/build.json

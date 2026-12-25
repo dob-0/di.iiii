@@ -3,6 +3,27 @@
 **Check here before investigating any bug.** If a symptom matches a row, use the recorded fix instead of re-investigating.
 When you solve something that took >5 min to find, add a row here and update `CURRENT.md`'s Last commit line.
 
+## The disk of a di that people save from fills up: every saved space left a whole copy behind (2026-12-25)
+
+Symptom: the disk of a di that people save from fills up. Its temp folder holds `di-bundle-XXXXXX` folders, each with one whole `.diiii` file (348 of them on one work laptop, from test runs).
+Cause: `GET /api/spaces/:spaceId/bundle` set `workDir = null` right after `res.download(...)`, and the callback that removes the folder read that same variable, so it removed nothing. Since 2026-08-19, for every finished save.
+Fix: the callback keeps the path itself (`routes/spaceRoutes.js`). A starting server also removes such work folders that were last touched on this machine more than a day ago (`serverXR/src/staleWorkDirs.js`; by ctime too, because GNU tar gives an unpacked folder the old time stored in the file: `di-bundle-`, `space-bundle-`, `di-proposal-` and exactly six more characters, folders only, never a link).
+Regression test: `serverXR/src/httpContracts.test.js` "leaves no copy of the space in the temp folder once the file is handed over", `serverXR/src/staleWorkDirs.test.js`.
+
+## Admin, Tool ring: "set only in your own di" after the ring got its own window (2026-12-24)
+
+Symptom: di on another address said "The ring is set only in your own di on this computer"; the Tool ring window in the launcher sets it too (di-atlas #489), and "this computer" may have no ring at all.
+Cause: the sentence was written before the ring had its own window.
+Fix: `ringDoorWords` (status 404 and 403) in `ToolRingSection.jsx` and the 403 answer in `serverXR/src/routes/toolRingRoutes.js` name both doors, on the computer that has the ring; the Wiki article says the same.
+Regression test: `src/components/preferences/ToolRingSection.test.jsx` "a shut door says where the ring is set".
+
+## Admin, Tool ring: Ring settings said "Opens this page" after the ring got its own window (2026-12-24)
+
+Symptom: the row Ring settings said "Opens this page"; since 2026-12-24 that tool opens the Tool ring window in Arch (`di-tool-ring app`, di-atlas #489).
+Cause: the words live twice, on this page and in the ring; the ring's half changed first.
+Fix: `DOES.set` in `ToolRingSection.jsx` says "Opens the Tool ring window".
+Regression test: `src/components/preferences/ToolRingSection.test.jsx` "Ring settings says what the ring does with it".
+
 ## Chats tab offered Yes / No for a question asked in words (2026-12-16, seen on his installed di)
 
 Symptom: right after the install, his Chats tab showed Yes / No under "Which part of a card feels most wrong to you: the colours, the frame, the small kind label, or where things sit inside it?"; a tap would have typed "Yes — to your question: Which part …".
@@ -2204,9 +2225,51 @@ Guard: `serverXR/src/lighting/ui/studioPortUi.test.js` "a refresh never re-frame
 **Fix:** they open by default; Patch ▾ still folds them, and a fold is still remembered per browser (`aimPatchHidden`).
 Guard: `serverXR/src/lighting/ui/studioPortUi.test.js` "Setup opens with the library and the patch list showing".
 
+### 2026-12-07 — A merged change did not reach the laptop for days, and two installs at once failed his window
+
+**Symptom:** five merged pull requests were missing from the laptop's di; a board fix merged at 13:41 UTC still showed its bug hours later. An install window that day failed with "another install is running" because another install had started 24 s earlier.
+**Cause:** `di autoupdate` was switched off for a show on 2026-11-26 (it had stepped back to a stale hub build) and never switched on again: nothing in the tick could tell a room in use, so off was the only safe setting. A hand `di update` failed at once on the update lock.
+**Fix:** the tick reads the desk's own `GET /light/api/summary` and holds (`held-live`, logged, no cap) while the desk lights a rig (`output.answering`, new: Art-Net nodes that answered a poll in the last minute, or an open ENTTEC) or plays its cue list by itself (`deskLit`, `scripts/di/autoupdate.mjs`); a held last cue with no rig answering does not hold it. A hand `di update` waits for the running one (`waitForUpdateLock`, `scripts/di/updateLock.mjs`) and says "joined" or "goes on".
+Guard: `scripts/di/autoupdateDesk.test.js`.
+
 ### 2026-12-12 — A chat's text could end a tmux control-mode reply early
 
 **Symptom:** (found in review before shipping) a chat whose screen held a line starting `%end …` shifted every later reply of the Monitor's chat watch by one: sizes read as screens, screens as sizes.
 **Cause:** `serverXR/src/chatTerm.js` closed a `%begin` block at the first line matching `%end|%error`, and `capture-pane` output inside the block is the chat's raw text.
 **Fix:** a block closes only at the `%end`/`%error` carrying its own `%begin`'s command number (man tmux, CONTROL MODE).
 Guard: `serverXR/src/chatTerm.test.js` "a chat line that looks like a reply end does not shift the replies" (red on the old parser).
+
+### 2026-12-18 — Every new di app opened beside the old one and nothing updated
+
+**Symptom:** on the laptop two di desktop apps ran at once (started 19:35 and 20:40 from two builds), and 11 `di-desktop-custom-<hash>` profiles had piled up; a newer build started while one ran never showed.
+**Cause:** `desktop/src/policy.js` gave each address its own profile, so each dev copy was one more app; and the single-instance lock handed a second start of the same profile to the OLD running app.
+**Fix:** one show app and one test app. A dev copy opens as a tab in the local di (behind a locked desk, nothing raised); `--test` is the one test app, replaced by a new build or address; a newer MERGED build (CI stamp `src/build.json`, ref dev/main) is armed and starts when the show app quits. On an AppImage the restart is a `/bin/sh` waiter, because `app.relaunch`'s helper runs from the old app's mount, which goes as it ends (0 of 2 restarts came up).
+Guard: `desktop/test/policy.check.js` "one show app …", "takeover: the main app is never restarted …", "takeover: each new test start replaces the test app …".
+
+### 2026-12-21 — Gmail and Google Docs opened black in the di app
+
+**Symptom:** a di app window at `mail.google.com` (and the Google Docs window) showed only a black page, no sign-in (owner's picture, N10965).
+**Cause:** the window trusted only its own starting address (`desktop/src/handlers.js` `attachNavigationGuards`); Gmail's redirect to `accounts.google.com` was stopped (`will-redirect` preventDefault) and the page was left empty, its target sent to the system browser.
+**Fix:** the di app is a full browser (owner N11015): in a normal di window any http/https page, redirect, new tab and popup stays inside; a show window, the toolbar and `--plain` keep the di-only rule. Other sites get the browser-tab permissions, and are asked for camera, microphone and MIDI. The user agent is not changed, so Google's own refusal of in-app sign-in, if it comes, is shown by Google, not hidden.
+Guard: `desktop/test/handlers.check.js` "full browser: a tab that may open the web keeps any http/https page inside …" (red on the old guard), "full browser: webOk false or throwing keeps the di-only rule …".
+
+### 2026-12-25 — `di update --check` installed a new version
+
+**Symptom:** `di update --check`, typed to look, started a real install (stopped by hand at the download). `di update -h`, `di update check` and `di update --from` with the file forgotten did the same.
+**Cause:** `cmdUpdate` in `scripts/di/cli.mjs` read the options it knew and ignored the rest; only a bare `di` refused an unknown flag.
+**Fix:** `di update` refuses the first thing it does not know (`UPDATE_FLAGS`), and an option whose value is missing, before it reads, locks or downloads anything.
+Guard: `scripts/di/cliRouting.test.js` "`di update` with something it does not know".
+
+### 2026-12-25 — A page's "Save the picture" did nothing inside di
+
+**Symptom:** on a published code page a `<a download>` link (a shop's painted-toy picture) saved no file and showed no error; the same page opened as a plain file saved it.
+**Cause:** di shows code pages in a sandboxed frame whose list had no `allow-downloads`, so the browser drops the download silently. The list was also written out by hand in four files.
+**Fix:** one list, `PAGE_SANDBOX` in `src/utils/pageFramePermissions.js`, with `allow-downloads`, used by the public page, the Studio preview, the space preview and the raw editor's Browser window. A `?preview=1` page (hub card, map surface) does not get it (`publicPageSandbox`), so nothing can save or ask over a wall.
+Guard: `pageFramePermissions.test.js`, and the `allow-downloads` lines in `PublicProjectViewer.test.jsx`, `StudioPresentationSurface.test.jsx` and `PresentationCanvas.test.jsx`.
+
+### 2026-12-25 — A file sent in parts said "done" before it could be cleared
+
+**Symptom:** `bundlePartsContracts.test.js` failed now and then: `DELETE` right after `done` answered 409, not 200. A sender that clears at once was refused the same way.
+**Cause:** the import job in `serverXR/src/routes/bundleParts.js` writes its result before it removes its files, and `GET` told the result in between.
+**Fix:** `GET` says `importing` until the upload can be cleared. It also asks whether the job runs before it reads the state, so a job that ends in between is not told as cut off by a restart.
+Guard: `serverXR/src/routes/bundleParts.test.js` "the end of the job".

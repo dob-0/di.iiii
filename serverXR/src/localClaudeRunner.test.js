@@ -48,6 +48,18 @@ describe('localClaudeRunner', () => {
     })
   })
 
+  it('starts the CLI with no tools, no MCP servers and none of the operator\'s settings', async () => {
+    const binary = makeFakeBinary('claude-args', `
+      process.stdout.write(JSON.stringify({ type: 'result', result: JSON.stringify(process.argv.slice(2)), session_id: 'sess-43' }) + '\\n')
+    `)
+    const args = JSON.parse((await runLocalClaude({ prompt: 'hi', resumeSessionId: 'sess-4242', binary })).text)
+    expect(args[args.indexOf('--tools') + 1]).toBe('')
+    expect(args[args.indexOf('--setting-sources') + 1]).toBe('')
+    expect(args).toContain('--strict-mcp-config')
+    expect(args).toContain('--disable-slash-commands')
+    expect(args).not.toContain('--mcp-config')
+  })
+
   it('surfaces a failed run as an error with stderr, not silence', async () => {
     const binary = makeFakeBinary('claude-bad', `
       process.stderr.write('not logged in\\n')

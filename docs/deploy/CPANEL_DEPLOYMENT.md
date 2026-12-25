@@ -104,11 +104,7 @@ Recommended roots:
 
 ### Staging
 
-1. Push `dev` (staging deploys automatically):
-
-```bash
-git push origin dev
-```
+1. Merge a pull request into `dev`; never push to it directly (staging deployed automatically from `dev`).
 
 2. Wait for GitHub Actions to publish `cpanel-staging`.
 
@@ -133,10 +129,10 @@ npm run smoke -- --base-url https://dev.diiii.xyz
 
 ### Production
 
-1. Merge the verified `dev` into `main`:
+1. Bring the verified `dev` to `main` by a pull request, never by a direct push. It is merged on the owner's word:
 
 ```bash
-git checkout main && git merge dev --no-edit && git push origin main && git checkout dev
+gh pr create --base main --head dev --title "promote dev to main"
 ```
 
 2. Wait for GitHub Actions to publish `cpanel-production`.

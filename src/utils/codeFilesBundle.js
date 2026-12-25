@@ -57,10 +57,16 @@ const inlineLocalJs = (html, files) => {
     return result
 }
 
+// The page's own loading picture (serverXR/src/pageLoading.js), never the page while there is another .html file.
+export const LOADING_FILE = 'loading.html'
+
 // The file visitors see first: index.html, else the first .html file.
 export const startPageFile = (files) => {
     if (!Array.isArray(files)) return null
-    return files.find((f) => f.name === 'index.html') || files.find((f) => f.name.endsWith('.html')) || null
+    return files.find((f) => f.name === 'index.html')
+        || files.find((f) => f.name.endsWith('.html') && f.name !== LOADING_FILE)
+        || files.find((f) => f.name.endsWith('.html'))
+        || null
 }
 
 export const bundleCodeFiles = (files) => {

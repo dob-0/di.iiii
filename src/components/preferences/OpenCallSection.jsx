@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { deleteOpenCallApplication, listOpenCallApplications, updateOpenCallApplication } from '../../services/openCallApi.js'
+import { deleteOpenCallApplication, listOpenCallApplications, listOpenCalls, updateOpenCallApplication } from '../../services/openCallApi.js'
 import { MetricCard, ModuleSection } from './PreferencesShared.jsx'
 
 const OPEN_CALLS = [
@@ -23,6 +23,31 @@ const PAYLOAD_LABELS = [
     ['laptop', 'Laptop']
 ]
 
+const KNOWN_KEYS = new Set(PAYLOAD_LABELS.map(([key]) => key))
+
+// A submission can carry small pictures. Only an inline raster image is ever
+// drawn; any other text stays text.
+const PICTURE = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/
+const isPicture = (value) => typeof value === 'string' && PICTURE.test(value)
+export const picturesOf = (value) => (Array.isArray(value) ? value : [value]).filter(isPicture)
+
+export const readable = (value) => {
+    if (value === null || value === undefined || value === '') return ''
+    if (isPicture(value)) return ''
+    if (Array.isArray(value)) return value.map(readable).filter(Boolean).join('; ')
+    if (typeof value === 'object') {
+        return Object.entries(value).map(([key, inner]) => [key, readable(inner)])
+            .filter(([, text]) => text).map(([key, text]) => `${key}: ${text}`).join(', ')
+    }
+    return String(value)
+}
+
+// The labelled fields first, in review order, then whatever else this call asks.
+export const fieldsOf = (payload = {}) => [
+    ...PAYLOAD_LABELS,
+    ...Object.keys(payload).filter((key) => !KNOWN_KEYS.has(key)).map((key) => [key, key])
+]
+
 // CSV formula injection: a spreadsheet app treats a cell starting with
 // =/+/-/@ (or tab/CR, which can smuggle a leading one past casual review)
 // as a formula, not text — a public submission field opened straight into
@@ -30,7 +55,7 @@ const PAYLOAD_LABELS = [
 // leading apostrophe is the standard mitigation; spreadsheet apps render
 // it as plain text and drop the mark, csvEscape's own quoting handles the
 // rest for text apps.
-const FORMULA_INJECTION_PREFIX = /^[=+\-@\t\r]/
+const FORMULA_INJECTION_PREFIX = /^(?:[\t\r\n]|\s*[=+\-@＝＋－＠])/
 const csvEscape = (value) => {
     let text = String(value ?? '')
     if (FORMULA_INJECTION_PREFIX.test(text)) text = `'${text}`
@@ -38,7 +63,7 @@ const csvEscape = (value) => {
 }
 
 export const buildCsv = (applications) => {
-    const payloadKeys = PAYLOAD_LABELS.map(([key]) => key)
+    const payloadKeys = [...new Set(applications.flatMap((app) => fieldsOf(app.payload).map(([key]) => key)))]
     const header = ['id', 'created', 'status', 'name', 'email', 'phone', 'city', ...payloadKeys, 'notes']
     const rows = applications.map((app) => [
         app.id,
@@ -48,7 +73,7 @@ export const buildCsv = (applications) => {
         app.email,
         app.phone,
         app.city,
-        ...payloadKeys.map((key) => Array.isArray(app.payload?.[key]) ? app.payload[key].join('; ') : app.payload?.[key] ?? ''),
+        ...payloadKeys.map((key) => (Object.hasOwn(app.payload || {}, key) ? readable(app.payload[key]) : '')),
         app.notes
     ].map(csvEscape).join(','))
     return [header.map(csvEscape).join(','), ...rows].join('\n')
@@ -96,13 +121,19 @@ function ApplicationRow({ app, busy, onSetStatus, onSaveNotes, onDelete }) {
             </div>
             {open && (
                 <div className="preferences-space-meta">
-                    {PAYLOAD_LABELS.map(([key, label]) => {
+                    {fieldsOf(app.payload).map(([key, label]) => {
                         const value = app.payload?.[key]
-                        const text = Array.isArray(value) ? value.join(', ') : value
-                        if (!text) return null
+                        const text = readable(value)
+                        const pictures = picturesOf(value)
+                        if (!text && !pictures.length) return null
                         return (
                             <div key={key} style={{ marginBottom: '0.4rem' }}>
                                 <strong>{label}:</strong> {text}
+                                {pictures.length > 0 && (
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.4rem' }}>
+                                        {pictures.map((src, i) => <img key={i} src={src} alt={`${label} ${i + 1}`} style={{ maxWidth: '100%' }} />)}
+                                    </div>
+                                )}
                             </div>
                         )
                     })}
@@ -129,7 +160,8 @@ function ApplicationRow({ app, busy, onSetStatus, onSaveNotes, onDelete }) {
 }
 
 export default function OpenCallSection() {
-    const [callId] = useState(OPEN_CALLS[0].id)
+    const [calls, setCalls] = useState(OPEN_CALLS)
+    const [callId, setCallId] = useState(OPEN_CALLS[0].id)
     const [applications, setApplications] = useState(null) // null = loading
     const [filter, setFilter] = useState('')
     const [error, setError] = useState('')
@@ -146,6 +178,23 @@ export default function OpenCallSection() {
     }, [callId])
 
     useEffect(() => { load() }, [load])
+
+    useEffect(() => {
+        listOpenCalls()
+            .then((found) => setCalls([
+                ...OPEN_CALLS.map((known) => ({ ...known, ...found.find((c) => c.callId === known.id) })),
+                ...found.filter((c) => !OPEN_CALLS.some((known) => known.id === c.callId))
+                    .map((c) => ({ ...c, id: c.callId, label: c.callId }))
+            ]))
+            .catch((e) => setError(e.message || 'Failed to load the list of calls.'))
+    }, [])
+
+    const choose = (id) => {
+        if (id === callId) return
+        setApplications(null)
+        setFilter('')
+        setCallId(id)
+    }
 
     const patch = async (app, patchBody) => {
         setBusyId(app.id); setError('')
@@ -183,7 +232,7 @@ export default function OpenCallSection() {
 
     const visible = (applications || []).filter((a) => !filter || a.status === filter)
     const counts = STATUSES.reduce((acc, s) => ({ ...acc, [s]: (applications || []).filter((a) => a.status === s).length }), {})
-    const call = OPEN_CALLS.find((c) => c.id === callId)
+    const call = calls.find((c) => c.id === callId)
 
     return (
         <ModuleSection
@@ -195,6 +244,21 @@ export default function OpenCallSection() {
                 </button>
             }
         >
+            {calls.length > 1 && (
+                <div className="preferences-command-grid" role="group" aria-label="Calls">
+                    {calls.map((c) => (
+                        <button
+                            key={c.id}
+                            type="button"
+                            className={`toggle-button${c.id === callId ? ' active' : ''}`}
+                            aria-pressed={c.id === callId}
+                            onClick={() => choose(c.id)}
+                        >
+                            {c.label}{c.fresh ? ` (${c.fresh} new)` : ''}
+                        </button>
+                    ))}
+                </div>
+            )}
             <div className="preferences-status-grid">
                 <MetricCard label="New" value={counts.new || 0} tone={counts.new ? 'accent' : 'default'} />
                 <MetricCard label="Shortlist" value={counts.shortlist || 0} tone="warning" />
@@ -216,7 +280,7 @@ export default function OpenCallSection() {
                     </button>
                 ))}
             </div>
-            <div className="preferences-space-list">
+            <div className="preferences-space-list" style={{ overflowWrap: 'anywhere' }}>
                 {visible.map((app) => (
                     <ApplicationRow
                         key={app.id}

@@ -1060,10 +1060,11 @@ export const WIKI_ARTICLES = [
             'Published code pages can use the visitor’s camera, microphone and motion sensors — but only if the project opts in by setting deviceAccess: true in its presentation state (repo-synced pages set it in their di-space manifest). Opted-in pages run without the usual origin isolation, so reserve it for pages you author yourself; everything else stays fully sandboxed. The visitor still gets the normal browser permission prompt either way.',
             'Opting into deviceAccess also gives the page real, persistent localStorage and sessionStorage — what it saves survives reloads and is shared with the space’s other opted-in pages on the same device, which is how one page can leave something for a sibling to find. Fully sandboxed pages keep an in-memory stand-in instead: calls succeed, but nothing outlives the visit.',
             'Published code pages can read the URL’s query string — /<space>/<slug>?just=bkyi — through window.diiPageQuery (already parsed for you as window.diiPageParams). A published page is rendered inside a frame with no URL of its own, so location.search there is always empty; read new URLSearchParams(window.diiPageQuery || location.search) and the same code keeps working when you open the file locally. This is what lets one published page hand over to another with state — “open the field, on the core I just made”.',
+            'A code page can bring its own loading picture. Put a file called loading.html beside index.html in the Files window (HTML and CSS, up to 64 KB, pictures inside the file): visitors see it instead of the black loading screen until the page is there, 8 seconds at most. It runs in a locked frame, so scripts and links in it do nothing. Give it a <meta name="theme-color" content="#cacaca"> with your background colour, so the first moment is not black. It shows on ?embed=1 links too, but not on preview cards. If the page is synced from a repo, keep loading.html in the repo and in the manifest’s include list: a sync replaces all the files.',
             'Add ?embed=1 to any published link and the viewer becomes glass: no dark shell of its own, no “Made with di.iiii” badge, no Walk/Fly button, no loading screen. That changes only what the viewer draws. It does not let another website show the link in a frame: diiii.xyz and dev.diiii.xyz send a frame-ancestors rule that admits only di.iiii itself and the studio’s own tools, so an iframe on any other site stays empty. To show a space to others, share its link.'
         ],
         tags: ['publish', 'public', 'sharing', 'owner', 'live link', 'slug', 'custom link', 'camera', 'device access', 'query', 'url parameters', 'embed', 'iframe', 'transparent', 'storage', 'localstorage', 'space card', 'wcc'],
-        updated: '2026-10-26'
+        updated: '2026-12-25'
     },
     {
         id: 'invite-links',
@@ -1365,6 +1366,24 @@ export const WIKI_ARTICLES = [
         ],
         tags: ['admin', 'estate', 'infrastructure', 'diagnostics'],
         updated: '2026-10-29'
+    },
+    {
+        id: 'admin-tool-ring',
+        category: 'Spaces & access',
+        title: 'Tool ring — the tools at your pointer',
+        summary: 'Choose which tools are on the ring at your pointer, their order and names, and the button that opens it.',
+        body: [
+            'Admin console → Tool ring sets the ring that opens at your pointer on a computer where the tool ring is installed. The picture is drawn by the ring itself from what is on the page, so what you see is what opens.',
+            { list: [
+                'Turn a tool on or off, rename it, move it up or down. Up to eight tools can be on.',
+                'Add your own: a web page, an installed program or a desktop number.',
+                'Pick the mouse button that opens it, and whether Shift and Super held together open it too.',
+                'Nothing changes on the ring until you press Save. Back to the save before returns the last settings; Starting set brings back the tools it came with.'
+            ] },
+            'The page works only in di on that same computer. di on another address says so here and shows no settings. The same settings are in the Tool ring window, opened from that computer\'s launcher.'
+        ],
+        tags: ['admin', 'tool ring', 'pointer', 'shortcuts', 'settings'],
+        updated: '2026-12-24'
     },
     {
         id: 'agents-board',
@@ -1896,6 +1915,7 @@ export const WIKI_ARTICLES = [
                 'di restore — reads one back in',
                 'di update — installs the newest version, and never touches your work; di update --rollback returns to the one before',
                 'di update --from FILE — updates from a file on this machine, for a venue with no network',
+                'di autoupdate on — on Linux, takes every new build of its channel by itself (a check every 5 minutes). It waits while the light desk lights a rig (a cue list that plays by itself counts too), and installs at the first check after the desk goes dark. It sees only lights that answer the desk: with others, switch it off for the show. di autoupdate status says what the last check did; di autoupdate off stops it. If two updates are asked for at once, the second waits for the first and then says what happened.',
                 'di restore --snapshot — the copies di.iiii takes of your work by itself, before an update that changes how it is stored',
                 'di status — what is running, on which address, whether the room can reach it, and how much space your work takes',
                 'di service install — on Linux, hands the server to systemd: it starts at login and is started again within seconds if it ever stops without being asked (a crash, a stray kill). di down still stops it for good; di service remove undoes it',
@@ -1911,7 +1931,7 @@ export const WIKI_ARTICLES = [
             'Phones and headsets in this place: on the local home, the Wifi button (or http://diiii.localhost/#join) shows that https name as a QR code, for a phone, a headset or a guest\u2019s laptop that has no di of its own. It draws the code only when it is real: a certificate is there, this start is di up --lan, and the name points at this machine as this machine looks it up. Otherwise it says which of those is missing and the setting or command that fixes it. Auth is off on a local di.iiii, so whoever scans it can edit; di up --lan --guests gives each guest their own sandbox instead.'
         ],
         tags: ['install', 'local', 'offline', 'cli', 'di', 'self-host', 'venue', 'backup', 'https', 'certificate', 'diiii.localhost', 'link', 'address', 'qr', 'phone', 'headset', 'guest'],
-        updated: '2026-10-13'
+        updated: '2026-12-07'
     },
     {
         id: 'wifi-door',
@@ -2785,6 +2805,22 @@ export const WIKI_ARTICLES = [
         ],
         tags: ['studio', 'scene', 'scenes', 'light', 'cue', 'motion', 'heads', 'edit'],
         updated: '2026-10-15'
+    },
+    {
+        id: 'editions',
+        category: 'For developers',
+        title: 'Editions: sell a 3D file in numbered copies',
+        summary: 'A buyer pays on MoonPay\'s page and gets their own numbered GLB to keep. No account here. An admin sets up what is for sale.',
+        body: [
+            'An edition is one GLB sold in a fixed number of copies. The buyer opens a receipt page with the price and one button, Go to payment, pays on MoonPay\'s page and comes back to the receipt, which then says for example “Test Cube, 3 of 50” and has a Download the file button. The number is written inside the file. Copy my receipt link gives the address that opens the same copy again on any device, so it should be saved and kept private.',
+            'MoonPay\'s page decides how the buyer can pay. Payment by card is there only if your MoonPay account has it switched on.',
+            'Before the first sale, make a pay link at MoonPay Commerce: a fixed price in USDC, the same price as the edition, paid out in USDC, with its redirect switched on. The server also needs the MoonPay Commerce keys; without them it answers that editions are off. With them it reads the pay link when you put an edition on sale, and refuses with the reason when something does not fit or MoonPay does not answer.',
+            'An admin puts an edition on sale with PUT /api/admin/editions/ followed by a short id: title, price, how many copies, the pay link id, a GLB already uploaded to a project, and if you like a contact: an email or an https address that the buyer\'s page links to when something went wrong. The server keeps its own private copy. Delete the original from the project afterwards, or anyone who can open that project can take it without paying. After the first sale the file and the number of copies no longer change.',
+            'The server checks open orders at MoonPay by itself, so a paid copy gets its number also when the buyer closes the page and never comes back. Nothing is reserved while someone is paying. If two people pay for the last copy, the second one is told it is sold out. MoonPay takes its fee out of the payment, so an order counts as paid when at least 95 % of the price arrived; less than that waits for you.',
+            'GET /api/admin/editions lists under toHandle the orders that wait for a person: sold out, or a payment that did not match. End each one once. POST /api/admin/editions/orders/, then the order number and /accept, gives the buyer the next copy. The same address with /refunded and a short note closes it, and the buyer\'s page says Refunded. That sends no money: refund by hand at MoonPay first.'
+        ],
+        tags: ['edition', 'editions', 'sell', 'shop', 'buy', 'card', 'moonpay', 'glb', 'download', 'receipt', 'refund'],
+        updated: '2026-12-23'
     },
     {
         id: 'connect-your-assistant',

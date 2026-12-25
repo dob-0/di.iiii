@@ -128,6 +128,46 @@ test('app on a fixture page and on an unreachable address', async (t) => {
             assert.ok(landed, 'the redirected subframe loaded its target')
             assert.deepEqual(readLog(externalLog), [], 'a subframe redirect sent nothing to the system browser')
 
+            // A full browser (owner 2026-12-21, N11015): another site opens inside,
+            // for a person, not for a script (a popup blocker). The old rule, to
+            // the system browser, is checked in the --plain window below.
+            const tabsBefore = tabPages(app).length
+            await page.evaluate((p) => { for (let i = 0; i < 3; i++) window.open(`http://localhost:${p}/script${i}`) }, port)
+            await page.waitForTimeout(1500)
+            assert.equal(tabPages(app).length, tabsBefore, 'three scripted window.open calls with no input opened 0')
+            await page.click('#ext')
+            assert.ok(await waitFor(() => tabPages(app).some((w) => w.url() === `http://localhost:${port}/ext`)), 'a new-window link to another site opened inside, as a tab')
+            assert.deepEqual(readLog(externalLog), [], 'nothing went to the system browser')
+            assert.equal(page.url(), allowedUrl, 'the first tab stayed on its address')
+            assert.equal(tabPages(app).length, tabsBefore + 1, 'one tab more, no other window or tab')
+            assert.equal(await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().length), 1, 'one window')
+            // the toolbar page has no Node either, and only these four functions
+            assert.equal(await main.bar.evaluate(() => typeof require), 'undefined')
+            assert.deepEqual(await main.bar.evaluate(() => Object.keys(window.diBar).sort()), ['onMenuKey', 'onPageMenu', 'onState', 'send'])
+        })
+
+        await t.test('an unreachable address shows the offline page with a retry link', async () => {
+            const dead = http.createServer()
+            const deadPort = await listen(dead)
+            await new Promise((r) => dead.close(r))
+            const deadUrl = `http://127.0.0.1:${deadPort}/`
+            offline = await launch(deadUrl)
+            const { page } = offline
+            await waitFor(() => page.url().startsWith('di-offline:'), 15000)
+            assert.match(page.url(), /offline\.html/)
+            assert.equal(await page.textContent('h1'), 'di.iiii cannot be reached')
+            assert.equal(await page.textContent('#address'), deadUrl)
+            assert.equal(await page.getAttribute('#retry', 'href'), deadUrl)
+            // the picture is named by the window's real content size
+            const c = await offline.app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].getContentBounds())
+            await writeShot(offline.app, `window-offline-${c.width}x${c.height}.png`, [c.width, c.height, 1])
+        })
+        await t.test('--plain gives the plain window of before: one BrowserWindow, no toolbar, its menu row', async (tt) => {
+            plainRun = await launch(allowedUrl, {}, ['--plain'])
+            const { app, page, externalLog } = plainRun
+            await page.waitForLoadState('load')
+            assert.equal(await page.title(), 'fixture page')
+            // --plain keeps the di-only rule: another site goes to the system browser.
             // The system browser opens for a person, not for a script.
             await page.click('#ext')
             assert.ok(await waitFor(() => readLog(externalLog).includes(`http://localhost:${port}/ext`)), 'new-window link reached the system browser stub')
@@ -149,35 +189,8 @@ test('app on a fixture page and on an unreachable address', async (t) => {
             await page.click('#go', { noWaitAfter: true })
             assert.ok(await waitFor(() => readLog(externalLog).includes(`http://localhost:${port}/nav`)), 'navigation away after a click reached the stub')
             assert.equal(readLog(externalLog).length, 4, 'exactly the four opens a person made')
-            assert.equal(page.url(), allowedUrl, 'the window stayed on the allowed address')
-            assert.equal(tabPages(app).length, 1, 'no extra window or tab opened')
-            assert.equal(await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().length), 1, 'one window')
-            // the toolbar page has no Node either, and only its two functions
-            assert.equal(await main.bar.evaluate(() => typeof require), 'undefined')
-            assert.deepEqual(await main.bar.evaluate(() => Object.keys(window.diBar).sort()), ['onState', 'send'])
-        })
-
-        await t.test('an unreachable address shows the offline page with a retry link', async () => {
-            const dead = http.createServer()
-            const deadPort = await listen(dead)
-            await new Promise((r) => dead.close(r))
-            const deadUrl = `http://127.0.0.1:${deadPort}/`
-            offline = await launch(deadUrl)
-            const { page } = offline
-            await waitFor(() => page.url().startsWith('di-offline:'), 15000)
-            assert.match(page.url(), /offline\.html/)
-            assert.equal(await page.textContent('h1'), 'di.iiii cannot be reached')
-            assert.equal(await page.textContent('#address'), deadUrl)
-            assert.equal(await page.getAttribute('#retry', 'href'), deadUrl)
-            // the picture is named by the window's real content size
-            const c = await offline.app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].getContentBounds())
-            await writeShot(offline.app, `window-offline-${c.width}x${c.height}.png`, [c.width, c.height, 1])
-        })
-        await t.test('--plain gives the plain window of before: one BrowserWindow, no toolbar, its menu row', async (tt) => {
-            plainRun = await launch(allowedUrl, {}, ['--plain'])
-            const { app, page } = plainRun
-            await page.waitForLoadState('load')
-            assert.equal(await page.title(), 'fixture page')
+            assert.equal(page.url(), allowedUrl, 'the plain window stayed on the allowed address')
+            assert.equal(tabPages(app).length, 1, 'no extra window opened')
             assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), 1)
             assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getTitle()), 'di.iiii')
             assert.equal(app.windows().some((w) => w.url() === TOOLBAR), false, 'no toolbar page')
@@ -269,11 +282,13 @@ test('app on a fixture page and on an unreachable address', async (t) => {
             assert.equal(await kept.evaluate((n) => n.isConnected), true, 'a redraw keeps the tab node')
             await kept.dispose()
 
-            // An address that is not di goes to the system browser (the stub), not into a tab.
+            // An address that is not di opens in the open tab (a full browser, N11015), never in the system browser.
             await activate('Spaces')
-            await go('https://example.com/elsewhere')
-            assert.ok(await waitFor(() => readLog(di.externalLog).includes('https://example.com/elsewhere')), 'outside address reached the system browser stub')
-            assert.equal(await bar.locator('.tab.on .t').textContent(), 'Spaces')
+            await go('http://elsewhere.example/t/Elsewhere')
+            assert.ok(await waitFor(async () => (await bar.locator('.tab.on .t').textContent()) === 'Elsewhere'), 'the outside address loads in the open tab')
+            assert.equal(readLog(di.externalLog).includes('http://elsewhere.example/t/Elsewhere'), false, 'not sent to the system browser')
+            await go('/spaces')
+            assert.ok(await waitFor(async () => (await bar.locator('.tab.on .t').textContent()) === 'Spaces'), 'back on Spaces')
 
             // The live desk: locked. Reload, back, close, quit and keys do nothing.
             await activate('Light')
