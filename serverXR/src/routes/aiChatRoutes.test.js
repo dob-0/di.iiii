@@ -112,6 +112,16 @@ describe('aiChatRoutes — the model on this machine', () => {
     expect(system).toMatch(/di\.iiii holds spaces/)
   })
 
+  it('asks the app it found on this machine, not only the one named in di.env', async () => {
+    const found = { baseUrl: 'http://127.0.0.1:1234', model: 'qwen3-8b', source: 'lmstudio', label: 'LM Studio' }
+    const { routes, deps } = setup({ localModelFn: async () => found })
+    const providers = await run(routes['get /api/ai/providers'], localReq())
+    expect(providers.body.localModel).toEqual(found)
+    const chatId = await openChat(routes)
+    await run(routes['post /api/ai/chats/:chatId/messages'], localReq({ params: { chatId }, body: { text: 'hi' } }))
+    expect(deps.localModelStreamFn.mock.calls[0][0].env).toEqual({ baseUrl: 'http://127.0.0.1:1234', model: 'qwen3-8b' })
+  })
+
   it('refuses with no-ai-connection when nothing at all can answer', async () => {
     const { routes } = setup({ localModelFn: () => null })
     const chatId = await openChat(routes)

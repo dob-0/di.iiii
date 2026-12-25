@@ -12,6 +12,7 @@ const chatStore = require('../aiChatStore')
 const anthropic = require('../anthropicClient')
 const localClaude = require('../localClaudeRunner')
 const localModel = require('../localModelClient')
+const { resolveLocalModel } = require('../localModelDetect')
 const { isLocalOperatorRequest } = require('./agentBoardRoutes')
 
 // Cost controls: per-subject message rate + per-user in-flight streams.
@@ -53,7 +54,9 @@ function registerAiChatRoutes(router, {
   localRunFn = localClaude.runLocalClaude,
   localAvailableFn = localClaude.isLocalClaudeAvailable,
   localModelStreamFn = localModel.streamLocalModel,
-  localModelFn = localModel.describeLocalModel
+  // Async: LLM_BASE_URL if set, else whatever app is answering on this
+  // machine (keeper, LM Studio, Ollama, Jan). A sync fn works too.
+  localModelFn = resolveLocalModel
 } = {}) {
   const inFlight = new Map() // userId -> count
 
@@ -66,7 +69,7 @@ function registerAiChatRoutes(router, {
   // It answers when nothing else can: no key and no local claude, or the
   // internet is gone mid-conversation — the festival case, where the box on
   // the table is the only model there is.
-  const localModelFor = (req) => (isLocalOperatorRequest(req) ? localModelFn() : null)
+  const localModelFor = async (req) => (isLocalOperatorRequest(req) ? (await localModelFn()) || null : null)
 
   const requireAccount = (req, res, next) => {
     const userId = req.authState?.subject
@@ -83,11 +86,11 @@ function registerAiChatRoutes(router, {
     keyFn: (req) => req.authState?.subject || 'anonymous'
   })
 
-  router.get('/api/ai/providers', requireAccount, (req, res) => {
+  router.get('/api/ai/providers', requireAccount, async (req, res) => {
     res.json({
       keyConnected: Boolean(aiConnectionStore.getConnection(req.aiUserId, 'claude')),
       localClaude: localBackendFor(req),
-      localModel: localModelFor(req)
+      localModel: await localModelFor(req)
     })
   })
 
@@ -146,7 +149,7 @@ function registerAiChatRoutes(router, {
     }
     const apiKey = aiConnectionStore.getKey(userId, 'claude')
     const useLocal = !apiKey && localBackendFor(req)
-    const onThisMachine = localModelFor(req)
+    const onThisMachine = await localModelFor(req)
     const useLocalModel = !apiKey && !useLocal && Boolean(onThisMachine)
     if (!apiKey && !useLocal && !useLocalModel) {
       res.status(403).json({ error: 'no-ai-connection', hint: 'Connect your Claude API key from your account menu first.' })
@@ -188,7 +191,9 @@ function registerAiChatRoutes(router, {
       system: localModelSystemPrompt(onThisMachine?.model),
       messages: [...history, { role: 'user', content: text }],
       signal: abortController.signal,
-      onDelta: (delta) => send('delta', { text: delta })
+      onDelta: (delta) => send('delta', { text: delta }),
+      // the address that was found, not only the one in di.env
+      env: { baseUrl: onThisMachine.baseUrl, model: onThisMachine.model || '' }
     })
     // Fall through to the box's own model when the chosen backend cannot be
     // reached at all — never when it answered and refused (a bad key is still
