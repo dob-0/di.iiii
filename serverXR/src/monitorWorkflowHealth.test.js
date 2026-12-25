@@ -106,7 +106,7 @@ describe('workflow health: one account, every machine', () => {
 
   it('a report is cleaned when it comes in: only known numbers, no extra field', () => {
     const { reports } = hubWith(noFile)
-    reports.put({ host: 'aylmo', panels: { workflowHealth: { ok: true, ...sanitizeWorkflowHealth(file()), secret: 'x', rows: [...sanitizeWorkflowHealth(file()).rows, { name: 'x', this: 1, last: 1, verdict: 'RED' }] } } })
+    reports.put({ host: 'laptop', panels: { workflowHealth: { ok: true, ...sanitizeWorkflowHealth(file()), secret: 'x', rows: [...sanitizeWorkflowHealth(file()).rows, { name: 'x', this: 1, last: 1, verdict: 'RED' }] } } })
     const w = reports.list()[0].panels.workflowHealth
     expect(w.rows.map((r) => r.name)).toEqual(['avg_ctx_k', 'compactions', 'quality_prompts'])
     expect(w).not.toHaveProperty('secret')
@@ -114,15 +114,15 @@ describe('workflow health: one account, every machine', () => {
 
   it('a machine without the file shows the newest one another machine reported, marked from', async () => {
     const { hub, reports } = hubWith(noFile)
-    reports.put({ host: 'aylmo.tail', panels: { workflowHealth: { ok: true, ...sanitizeWorkflowHealth(file()) } } })
+    reports.put({ host: 'laptop.tail', panels: { workflowHealth: { ok: true, ...sanitizeWorkflowHealth(file()) } } })
     const w = (await hub.getSnapshot()).panels.workflowHealth
-    expect(w).toMatchObject({ ok: true, configured: 1, from: 'aylmo', red: ['avg_ctx_k', 'quality_prompts'], layer: 'personal' })
+    expect(w).toMatchObject({ ok: true, configured: 1, from: 'laptop', red: ['avg_ctx_k', 'quality_prompts'], layer: 'personal' })
   })
 
   it('its own file always wins; a machine with nothing anywhere keeps "no data yet"', async () => {
     const own = { ok: true, ...sanitizeWorkflowHealth(file({ rows: [{ name: 'compactions', this: 1, last: 2, verdict: 'better' }] })) }
     const a = hubWith(own)
-    a.reports.put({ host: 'aylmo', panels: { workflowHealth: { ok: true, ...sanitizeWorkflowHealth(file()) } } })
+    a.reports.put({ host: 'laptop', panels: { workflowHealth: { ok: true, ...sanitizeWorkflowHealth(file()) } } })
     const w = (await a.hub.getSnapshot()).panels.workflowHealth
     expect(w.rows.map((r) => r.name)).toEqual(['compactions'])
     expect(w).not.toHaveProperty('from')

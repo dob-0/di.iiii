@@ -15,12 +15,12 @@ const panel = (over = {}) => ({
 
 describe('Workflow health box', () => {
     it('one plain line on top names the worse numbers; RED rows are marked', () => {
-        const { container } = render(<MonitorHealth panel={panel({ from: 'aylmo' })} />)
+        const { container } = render(<MonitorHealth panel={panel({ from: 'laptop' })} />)
         expect(screen.getByText('Worse this week (1 of 2): context per call.')).toBeTruthy()
         expect(container.querySelector('[data-health-row="avg_ctx_k"]').className).toBe('is-red')
         expect(container.querySelector('[data-health-row="compactions"]').className).toBe('is-ok')
         expect(container.querySelector('[data-health-row="avg_ctx_k"]').textContent).toBe('Context per call (k tokens)145.8117.4+24 %RED')
-        expect(container.querySelector('[data-health-when]').textContent).toMatch(/from aylmo/)
+        expect(container.querySelector('[data-health-when]').textContent).toMatch(/from laptop/)
     })
 
     it('all better: the line says so; no data or no panel: "No data yet", never a crash', () => {
