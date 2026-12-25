@@ -13,6 +13,7 @@ import RawGraphSurface from './RawGraphSurface.jsx'
 import NodePalette from './NodePalette.jsx'
 import TextPanelWindow from './TextPanelWindow.jsx'
 import ListPanelWindow from './ListPanelWindow.jsx'
+import CalendarCard from './CalendarCard.jsx'
 import ImagePanelWindow from './ImagePanelWindow.jsx'
 import MonitorPanelWindow from './MonitorPanelWindow.jsx'
 import WorldPanelWindow from './WorldPanelWindow.jsx'
@@ -230,7 +231,7 @@ function BrowserPanelWindow({ node }) {
 // only if it is the one there.
 const REGION_LABELS = { settings: 'Settings', help: 'Help', chat: 'Chat', outliner: 'Outliner', reading: 'Reading' }
 
-const WINDOWLESS = new Set(['view.list', 'view.text'])
+const WINDOWLESS = new Set(['view.list', 'view.text', 'view.calendar'])
 
 const regionUpdate = (id, value) => (current) => {
     const next = typeof value === 'function' ? value(current === id) : value
@@ -1995,6 +1996,16 @@ export default function RawEditor({
 
     // The card's own size (values.cardSize, graph units) — one op per resize,
     // and null gives the automatic size back.
+    // A tool on a card (the Calendar) writes its values: one op per gesture,
+    // so each add, move, edit or delete is one undo step.
+    // `gesture` names a typing stream (one event's title): its keystrokes
+    // merge into one step; anything else is a step of its own. Only the
+    // changed keys are sent, so a collaborator's other values are untouched.
+    const handlePatchNodeValues = useCallback((nodeId, patch, { gesture = null } = {}) => applyLocalOps({
+        type: 'updateNode',
+        payload: { nodeId, patch: { values: patch } }
+    }, { coalesce: gesture || false }), [applyLocalOps])
+
     const handleResizeNode = useCallback((nodeId, size) => applyLocalOps({
         type: 'updateNode',
         payload: { nodeId, patch: { values: { cardSize: size } } }
@@ -2502,6 +2513,15 @@ export default function RawEditor({
                         type: 'updateNode',
                         payload: { nodeId: node.id, patch: { values: { ...node.values, ...patch } } }
                     })}
+                />
+            )
+        }
+        if (node.typeId === 'view.calendar') {
+            return (
+                <CalendarCard
+                    node={{ ...node, values: resolvedValues || node.values }}
+                    inside
+                    onChange={(patch, meta) => handlePatchNodeValues(node.id, patch, meta)}
                 />
             )
         }
@@ -3583,6 +3603,7 @@ export default function RawEditor({
                     onDeleteNode={handleDeleteNode}
                     onMoveNode={handleMoveNode}
                     onResizeNode={handleResizeNode}
+                    onPatchNodeValues={handlePatchNodeValues}
                     onOpenInStudio={!isLocalWorkspace && projectId ? handleOpenGeoInStudio : null}
                     onDoubleClick={(placement) => openPalette(placement)}
                     isNodeActive={(node) =>

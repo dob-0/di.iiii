@@ -9,6 +9,7 @@ import { isTopType } from '../../project/tops/topOperators.js'
 //   picture  a picture operator: the live picture and its source (TopInsidePanel)
 //   list     a List: an editable table
 //   text     a Text: a text editor
+//   calendar a Calendar: its month, editable, with its outputs on the rail
 //   tool     any other panel-2d node: the tool itself, filling the canvas
 //   spatial  a spatial node that is not a container: its children above, its code below
 //   code     everything else: inputs · the runtime's lines (read-only) · outputs
@@ -18,6 +19,7 @@ export const insideViewKind = (typeId) => {
     if (isTopType(typeId)) return 'picture'
     if (typeId === 'view.list') return 'list'
     if (typeId === 'view.text') return 'text'
+    if (typeId === 'view.calendar') return 'calendar'
     const render = getNodeType(typeId)?.render
     if (render === 'panel-2d') return 'tool'
     if (render === 'spatial-3d') return 'spatial'
