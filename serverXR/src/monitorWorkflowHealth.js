@@ -4,7 +4,7 @@
 // that file (monitorStore) and cleans it again where another machine's report is taken in (monitorHub), so only
 // the known numbers, their plain-word label and the verdict ever reach the page. No file = "no data yet", never
 // an error; a file that is not the expected shape greys the box with the reason.
-const fsp = require('node:fs/promises')
+const fs = require('node:fs')
 
 const DEFAULT_PATH = '~/di-health/workflow-health/latest.json'
 
@@ -53,11 +53,11 @@ function sanitizeWorkflowHealth(raw) {
   }
 }
 
-/** Read the file; a missing file is { ok, configured: 0 } ("no data yet"); a broken one throws its reason. */
+/** Read the file (a few KB, read in one go like the store's own config, so a snapshot never waits on it); a missing file is { ok, configured: 0 } ("no data yet"); a broken one throws its reason. */
 async function readWorkflowHealth(filePath, home) {
   const file = String(filePath || DEFAULT_PATH).replace(/^~(?=\/)/, home)
   let text
-  try { text = await fsp.readFile(file, 'utf8') } catch (error) {
+  try { text = fs.readFileSync(file, 'utf8') } catch (error) {
     if (error && error.code === 'ENOENT') return { ok: true, configured: 0, rows: [], red: [] }
     throw new Error('the workflow health file could not be read', { cause: error })
   }
