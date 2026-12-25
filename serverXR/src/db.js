@@ -638,6 +638,31 @@ const SCHEMA = `
     handled_at INTEGER
   );
   CREATE UNIQUE INDEX IF NOT EXISTS idx_edition_copy ON edition_orders(item_id, copy_number);
+
+  -- Orders that visitors send from a space's own pages (orders/orderStore.js):
+  -- a code and what was ordered. The buyer writes to the shop with the same code,
+  -- so there is no column for a person, on purpose. In no bundle, no sync and no
+  -- public answer. They go with the space's row (CASCADE): a new space under a
+  -- purged name starts with none. last_number only goes up: the number of a
+  -- deleted order is not given again. No row in the settings = switched off.
+  -- No SCHEMA_VERSION bump: a new table is invisible to an older build.
+  CREATE TABLE IF NOT EXISTS space_orders (
+    id TEXT PRIMARY KEY,
+    space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+    number INTEGER NOT NULL,
+    code TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'new',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE (space_id, number),
+    UNIQUE (space_id, code)
+  );
+  CREATE TABLE IF NOT EXISTS space_order_settings (
+    space_id TEXT PRIMARY KEY REFERENCES spaces(id) ON DELETE CASCADE,
+    open INTEGER NOT NULL DEFAULT 0,
+    last_number INTEGER NOT NULL DEFAULT 0
+  );
 `
 
 // Patch a DatabaseSync instance to expose the better-sqlite3 surface used

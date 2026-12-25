@@ -15,6 +15,8 @@ export const STUDIO_PAGE_PROJECT = 'project'
 // for an authoring tool. The piece's own `?director` route stays as it is, for
 // judging timing on the headset the work actually runs on.
 export const STUDIO_PAGE_DIRECTOR = 'director'
+// What visitors ordered on a space's pages: `/<space>/studio/orders` (components/SpaceOrders.jsx).
+export const STUDIO_PAGE_ORDERS = 'orders'
 export const STUDIO_RESERVED_SEGMENT = 'studio'
 export const DEFAULT_STUDIO_SPACE_ID = 'main'
 
@@ -74,6 +76,9 @@ export const buildStudioHubPath = (spaceId = null) => {
 
 export const buildStudioDirectorPath = (spaceId) =>
     joinPath(getBasePrefix(), spaceId, STUDIO_RESERVED_SEGMENT, STUDIO_PAGE_DIRECTOR)
+
+export const buildStudioOrdersPath = (spaceId) =>
+    joinPath(getBasePrefix(), spaceId, STUDIO_RESERVED_SEGMENT, STUDIO_PAGE_ORDERS)
 
 export const buildStudioProjectPath = (projectId, spaceId = null) => {
     const prefix = getBasePrefix()
@@ -157,10 +162,10 @@ export const getStudioLocationState = (
             }
         }
 
-        if (segments[2] === STUDIO_PAGE_DIRECTOR && !segments[3]) {
+        if ((segments[2] === STUDIO_PAGE_DIRECTOR || segments[2] === STUDIO_PAGE_ORDERS) && !segments[3]) {
             return {
                 isStudio: true,
-                page: STUDIO_PAGE_DIRECTOR,
+                page: segments[2],
                 projectId: null,
                 spaceId: segments[0]
             }

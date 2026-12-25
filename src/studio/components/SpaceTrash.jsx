@@ -26,6 +26,9 @@ export const formatBytes = (bytes) => {
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
+// What visitors ordered in a space goes with it (SpaceOrders.jsx).
+const ordersOf = (n) => plural(n, 'order', 'orders')
+
 export const daysLeft = (restorableUntil, now = Date.now()) =>
     Math.max(0, Math.ceil(((Number(restorableUntil) || 0) - now) / DAY_MS))
 
@@ -125,9 +128,10 @@ export function SpaceDeleteDialog({ space, isAdmin = false, onClose, onDone }) {
                 {footprint && !reason && (
                     <p className="ssh-dialog-body">
                         {footprint.projects === 0
-                            ? 'It is empty: no projects.'
+                            ? (footprint.orders > 0 ? 'It has no projects.' : 'It is empty: no projects.')
                             : `${plural(footprint.projects, 'project', 'projects')} go with it, ${formatBytes(footprint.bytes)} in all.`}
-                        {' '}It goes to the Trash for {holdDays} days. Until then you can bring it back, with its projects.
+                        {footprint.orders > 0 && ` It takes ${ordersOf(footprint.orders)} from visitors along.`}
+                        {' '}It goes to the Trash for {holdDays} days. Until then you can bring it back, with its projects{footprint.orders > 0 && ' and orders'}.
                         After that it is removed for good.
                     </p>
                 )}
@@ -241,7 +245,7 @@ export function SpaceTrashPanel({ trash, onChanged, onClose }) {
                             <span className="ssh-trash-name">
                                 <b>{spaceName(space)}</b>
                                 <span className="ssh-trash-meta">
-                                    {plural(space.projectCount || 0, 'project', 'projects')} · {plural(left, 'day', 'days')} left
+                                    {plural(space.projectCount || 0, 'project', 'projects')}{space.orderCount > 0 && ` · ${ordersOf(space.orderCount)}`} · {plural(left, 'day', 'days')} left
                                 </span>
                             </span>
                             <span className="ssh-trash-acts">
@@ -257,7 +261,7 @@ export function SpaceTrashPanel({ trash, onChanged, onClose }) {
                                         className="ssh-card-btn ssh-card-btn--danger"
                                         disabled={busyId === space.id}
                                         onClick={() => run(space, purgeServerSpace)}
-                                    >Remove for good</button>
+                                    >Remove for good{space.orderCount > 0 && ` with ${ordersOf(space.orderCount)}`}</button>
                                 ) : (
                                     <button
                                         type="button"

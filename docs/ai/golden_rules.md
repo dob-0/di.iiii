@@ -883,6 +883,8 @@ const stop = async () => {
 
 **How:** The backup script writes timestamped JSON to `serverXR/data/_backups/open-call/` (gitignored — applications contain names/emails/phones and must never be committed). Content syncs via scene/document PUTs are safe: applications are keyed by `call_id`, not joined to space/project rows.
 
+**Orders too:** `space_orders` (what visitors order on a space's own page) also live only in that DB, on purpose in no bundle and no sync, and they go with their space when it is removed for good. The script above does not know them: copy the DB before such an operation.
+
 **Files:** `scripts/backup-open-call-applications.mjs` (exporter), `serverXR/src/routes/openCallRoutes.js` (admin list endpoint), `serverXR/src/openCallStore.js`, `serverXR/src/db.js` (table).
 
 ### External work only counts as "in di.iiii" once it's a Studio Project the user can open and edit

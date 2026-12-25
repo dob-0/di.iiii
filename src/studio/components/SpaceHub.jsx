@@ -30,7 +30,7 @@ import SpaceConstellation from './SpaceConstellation.jsx'
 import { SpaceTrashPanel, useSpaceDelete } from './SpaceTrash.jsx'
 import { useAsk } from '../../components/ui/useAsk.js'
 import { VISIBILITY_SWITCH_LABEL, goPublicQuestion, visibilityLine } from '../utils/spaceVisibility.js'
-import { buildStudioHubPath, navigateToStudioPath } from '../utils/studioRouting.js'
+import { buildStudioHubPath, buildStudioOrdersPath, navigateToStudioPath } from '../utils/studioRouting.js'
 import { enterFromElement } from '../../components/entryTransition/entryTransition.js'
 import { buildScanPath, buildSpaceContentsPath } from '../../utils/spaceRouting.js'
 import { doorTitleForCard, spaceName } from '../utils/spaceNames.js'
@@ -1019,6 +1019,11 @@ export default function SpaceHub() {
                             </button>
                         </div>
                     </div>
+                    {space.kind !== 'sandbox' && space.id !== openSpaceId && (
+                        <div className="ssh-manage-row">
+                            <button className="ssh-card-btn" onClick={() => navigateToStudioPath(buildStudioOrdersPath(space.id))}>Orders from visitors</button>
+                        </div>
+                    )}
                     <div className="ssh-manage-group" role="group" aria-label="History and backup">
                         <p className="ssh-manage-heading" aria-hidden="true">History and backup</p>
                         <div className="ssh-manage-row">

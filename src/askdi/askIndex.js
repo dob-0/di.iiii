@@ -14,7 +14,8 @@
 export const ASK_EXCLUDED_IDS = ['admin-manage', 'admin-estate', 'agents-board', 'dev-copy-label']
 
 const blockText = (block) => {
-    if (typeof block === 'string') return [block]
+    // One with line breaks is code (wikiContent.js): to copy from the article, not an answer.
+    if (typeof block === 'string') return block.includes('\n') ? [] : [block]
     if (block && Array.isArray(block.list)) return block.list.map(String)
     return []
 }

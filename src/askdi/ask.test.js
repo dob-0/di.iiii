@@ -43,6 +43,12 @@ describe('Ask di search', () => {
         expect(hit).toBeGreaterThanOrEqual(12)
     })
 
+    it('answers with sentences of an article, never with its code', () => {
+        const [first] = ask.ask('How does a page send an order?', 3)
+        expect(first.url).toBe('/wiki/orders')
+        expect(passages.filter(({ paragraphs }) => paragraphs.some((text) => text.includes('\n')))).toEqual([])
+    })
+
     it('answers nothing for a nonsense question and for an empty one', () => {
         expect(ask.ask('')).toEqual([])
         expect(ask.ask('the of and')).toEqual([])

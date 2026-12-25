@@ -17,6 +17,7 @@ describe('pageTitle: route -> tab title (F125)', () => {
         ['raw-project', { project: 'Manifesto', space: 'sample-venue' }, 'Manifesto — Nodes — sample-venue — di.iiii'],
         ['map-project', { project: 'Manifesto', space: 'sample-venue' }, 'Manifesto — Projection — sample-venue — di.iiii'],
         ['studio-director', { space: 'main' }, 'Director — main — Studio — di.iiii'],
+        ['studio-orders', { space: 'sample-shop' }, 'Orders — sample-shop — Studio — di.iiii'],
         ['chat', {}, 'Chat — di.iiii'],
         ['tools', {}, 'Tools — di.iiii'],
         ['admin', { section: 'Open call' }, 'Open call — Admin — di.iiii'],
@@ -35,7 +36,7 @@ describe('pageTitle: route -> tab title (F125)', () => {
 
     it('an unknown route has no title (the page keeps its own)', () => {
         expect(pageTitle('nope')).toBeNull()
-        expect(Object.keys(PAGE_TITLES)).toHaveLength(9)
+        expect(Object.keys(PAGE_TITLES)).toHaveLength(10)
     })
 })
 

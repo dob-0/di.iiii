@@ -47,15 +47,15 @@ module.exports = [
   },
   {
     route: "GET /api/spaces/:spaceId/footprint",
-    summary: "what deleting this space would take — live project count and bytes on disk",
+    summary: "what deleting this space would take — live project count, order count and bytes on disk",
     reach: "read",
     role: "viewer",
     agent: true,
-    note: "the router lets any reader of the space through; the handler then answers 403 to anyone who is not the owner or an admin. Read before the delete so a confirm can name the number of projects and the size."
+    note: "the router lets any reader of the space through; the handler then answers 403 to anyone who is not the owner or an admin. Read before the delete so a confirm can name the number of projects, the orders from visitors and the size."
   },
   {
     route: "GET /api/trash/spaces",
-    summary: "spaces in the trash that the caller may restore (owner or admin), with the project count that went with each",
+    summary: "spaces in the trash that the caller may restore (owner or admin), with the project count that went with each and the orders in it",
     reach: "read",
     role: "guest",
     agent: true,

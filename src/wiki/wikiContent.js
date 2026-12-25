@@ -5,7 +5,8 @@
 // The landing page lists no articles: it ends in one link to /wiki (2026-09-23).
 //
 // Article shape: { id, category, title, summary, body, tags, updated }
-//   body: array of blocks — a string is a paragraph; { list: [...] } is a bullet list.
+//   body: array of blocks — a string is a paragraph, one with line breaks is
+//   code; { list: [...] } is a bullet list.
 
 export const WIKI_CATEGORIES = [
     'Getting started',
@@ -299,16 +300,16 @@ export const WIKI_ARTICLES = [
         title: 'Delete a space, the Trash, and moving a project',
         summary: 'Deleting a space moves it, with its projects, to the Trash for 30 days; Restore brings it back whole. Permanent and front-room spaces are never deleted.',
         body: [
-            'On the Spaces page, Manage on a space card has Delete. It does not delete yet: it opens a box that says what goes — how many projects and how much space on disk — and that the space goes to the Trash for 30 days. Move to Trash is the only button that does anything.',
-            'The Trash button appears on the Spaces page once something is in it. Each row shows how many projects went with the space and how many days are left. Restore brings the space back with exactly the projects that went with it; a project you had deleted on its own earlier stays in that project trash. Delete forever… asks twice and is the only way the files go before the 30 days are up.',
+            'On the Spaces page, Manage on a space card has Delete. It does not delete yet: it opens a box that says what goes — how many projects, how much space on disk, and the orders from visitors if there are any — and that the space goes to the Trash for 30 days. Move to Trash is the only button that does anything.',
+            'The Trash button appears on the Spaces page once something is in it. Each row shows how many projects (and orders from visitors, if there are any) went with the space and how many days are left. Restore brings the space back with exactly the projects that went with it; a project you had deleted on its own earlier stays in that project trash. Delete forever… asks twice and is the only way the files go before the 30 days are up.',
             'A space marked permanent is not deleted: the box says so, and an admin can unmark it there first. The front room, the shared global space and a sandbox are never deleted. While a space is in the Trash its name is held, so a new space cannot take it by accident.',
             'A project can move to another space you own: on a project card in Studio, "move to…" lists them. Its link keeps working. A project that is its space\u2019s front door asks first, because moving it leaves that space with no front door. Once moved, the old space\u2019s own address sends visitors on to the project in its new space, until that space is given a new front door. Someone who could not open the project where it went is not sent there: they see the old space as it is.',
             'Not yet carried: a space that is followed from another copy (di follow) does nothing special when it is trashed — the copy that follows simply stops finding it. A delete does not travel to the copies that follow.',
-            'Spaces nobody touches. A space that is not permanent and has not been edited for 30 days (a guest sandbox: 7 days) is cleared by the server\u2019s half-hour sweep — and cleared means moved to the Trash, the same as a delete: it can be restored for 30 days. A space that is published, listed publicly, linked from the site, reachable by its own address or domain, or holds a project with saved work is never cleared: it is kept, and the sweep says so. A guest who comes back to a cleared sandbox inside the 30 days gets it back. Admins see every space due in the next 14 days, and what the sweep will do to each, under Manage → Due for the sweep.',
+            'Spaces nobody touches. A space that is not permanent and has not been edited for 30 days (a guest sandbox: 7 days) is cleared by the server\u2019s half-hour sweep — and cleared means moved to the Trash, the same as a delete: it can be restored for 30 days. A space that is published, listed publicly, linked from the site, reachable by its own address or domain, or holds a project with saved work or orders from visitors is never cleared: it is kept, and the sweep says so. A guest who comes back to a cleared sandbox inside the 30 days gets it back. Admins see every space due in the next 14 days, and what the sweep will do to each, under Manage → Due for the sweep.',
             'ONE DELETE, TWO DOORS (2026-10-28). Delete in Manage on the Spaces page and Delete in the admin Directory open the same box with the same words. After Move to Trash a notice says the space is in the Trash and for how many days, with Undo for 10 seconds, which brings it back. In Manage, Delete sits last on its own line, apart from Archive (Archive keeps the space whole and only takes it out of the list).',
         ],
         tags: ['delete', 'trash', 'restore', 'space', 'permanent', 'move', 'undo', 'sweep', 'idle'],
-        updated: '2026-10-28'
+        updated: '2026-12-25'
     },
     {
         id: 'your-space-your-word',
@@ -1663,6 +1664,54 @@ export const WIKI_ARTICLES = [
         ],
         tags: ['open call', 'applications', 'admin', 'forms'],
         updated: '2026-08-19'
+    },
+    {
+        id: 'orders',
+        category: 'Spaces & access',
+        title: 'Orders from visitors',
+        summary: 'A page of your space can take orders, without accounts and without names. Every order has a code, the buyer writes to you with it, and you see all orders in one list.',
+        body: [
+            'A code page you made in di.iiii (a small shop, for example) can send an order to its own space: a code and what was ordered, nothing about the person. The buyer then writes to you with the same code. The list is at /<space>/studio/orders. The owner also finds it on the Spaces page: Manage → Orders from visitors.',
+            { list: [
+                'Who can read it: the people who can edit this space, and the admins of this di. Not visitors, not guests, not people who edit other spaces. An order is never part of the page, of a project, of a space saved to a file, or of a copy or a sync of the space.',
+                'Switch it on: orders are off in every space at first. The owner or an admin turns on “Visitors can send orders” above the list, and the space has to be public. When it is off, or the space is private, no new order comes in; the ones already there stay.',
+                'Work through it: a new order waits for the message. When the buyer has written, press “Message is there”, later “Done” or “Cancelled”. Everybody who opens the page can send an order, so one without a message counts for nothing.',
+                'Delete: the owner or an admin deletes an order for good. A space that goes to the Trash takes its orders along, and Restore brings them back. Before a space is deleted, di says how many orders go with it.'
+            ] },
+            'WHAT A PAGE SENDS. POST /serverXR/api/spaces/<space>/orders with JSON: code (3 to 20 capital letters, digits or -, a new one for every order), items (1 to 30), total and currency. An item has a name and a count, and if you like a price for one piece, colors (#rrggbb) and small still pictures (as data: png, jpeg or webp). Any other field is refused, so a name or a phone number cannot get in by mistake. An order has at most 60 000 characters, one address can send 120 in 10 minutes, and a space keeps 2000.',
+            'WHAT COMES BACK. A yes is { ok: true, number: 12 }. A no is { ok: false, code, error }, and error is a sentence for the visitor. Write “sent” only after a yes. When no answer comes at all, let them send the same order again: with the same code it is kept only once.',
+            'AN EXAMPLE for a code page, with your space’s name in place of my-space.',
+            `<style>body { background: white; color: black }</style>
+<button id="order">Order a fox</button>
+<p id="answer" role="status"></p>
+<script>
+  const code = 'FOX-' + crypto.getRandomValues(new Uint32Array(1))[0]
+  const order = {
+    code,
+    items: [{ name: 'Fox', count: 1, price: 3000, colors: ['#cc3333'] }],
+    total: 3000,
+    currency: 'AMD'
+  }
+  const say = (text) => { document.getElementById('answer').textContent = text }
+
+  document.getElementById('order').onclick = async () => {
+    say('Sending…')
+    try {
+      const response = await fetch('/serverXR/api/spaces/my-space/orders', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(order)
+      })
+      const answer = await response.json()
+      say(answer.ok ? 'Sent. Now write to us with the code ' + code + '.' : 'Not sent. ' + answer.error)
+    } catch {
+      say('Not sent. Please check your connection and press the button again.')
+    }
+  }
+</script>`
+        ],
+        tags: ['orders', 'order', 'shop', 'code', 'visitors', 'code page'],
+        updated: '2026-12-25'
     },
     {
         id: 'open-inscriptions',

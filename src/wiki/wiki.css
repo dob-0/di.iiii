@@ -181,6 +181,17 @@
 
 .wiki-paragraph { margin: 0; line-height: 1.6; }
 
+.wiki-code {
+    margin: 0;
+    padding-left: var(--di-space-3);
+    border-left: 1px solid var(--di-cyan-border);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-3);
+    font-variant-ligatures: none;
+    line-height: 1.6;
+    white-space: pre-wrap;
+}
+
 .wiki-list {
     margin: 0;
     padding-left: var(--di-space-5);

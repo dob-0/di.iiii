@@ -13,6 +13,7 @@ const entries = {
   integrations: require("./integrations"),
   laser: require("./laser"),
   ndi: require("./ndi"),
+  orders: require("./orders"),
   osc: require("./osc"),
   place: require("./place"),
   platform: require("./platform"),

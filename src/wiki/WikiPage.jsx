@@ -26,6 +26,7 @@ function ArticleBody({ body }) {
                 </ul>
             )
         }
+        if (String(block).includes('\n')) return <pre key={i} className="wiki-code">{block}</pre>
         return <p key={i} className="wiki-paragraph">{block}</p>
     })
 }

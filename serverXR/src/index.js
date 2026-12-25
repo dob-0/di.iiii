@@ -102,6 +102,9 @@ const { createCreateStore } = require('./createStore')
 const { createVisitorRecorder, createVisitorBouncer } = require('./appVisitors')
 const { createGuestBook } = require('./appVisitorStore')
 const openCallStore = require('./openCallStore')
+const { orderAnswers, orderBody } = require('./orders/orderAnswers')
+const { createOrderRights } = require('./orders/orderRights')
+const { registerOrderRoutes, registerOrderSending } = require('./routes/orderRoutes')
 const {
   listUsers,
   findUserById,
@@ -491,7 +494,10 @@ const PUBLIC_CORS_ROUTES = [
   // start an order and follow it from its sandbox. The claim secret in the
   // header is the only key; the download and the receipt page stay same-origin.
   { pattern: /\/api\/editions\/[a-z0-9-]+\/orders\/?$/, methods: 'POST, OPTIONS', noCredentials: true },
-  { pattern: /\/api\/editions\/orders\/[a-f0-9]+\/?$/, methods: 'GET, OPTIONS', headers: 'Content-Type, X-Edition-Claim', noCredentials: true }
+  { pattern: /\/api\/editions\/orders\/[a-f0-9]+\/?$/, methods: 'GET, OPTIONS', headers: 'Content-Type, X-Edition-Claim', noCredentials: true },
+  // an order sent from a space's page (orderRoutes). Sending only: the list is
+  // read same-origin, with the person's own session.
+  { pattern: /\/api\/spaces\/[^/]+\/orders\/?$/, methods: 'POST, OPTIONS', noCredentials: true }
 ]
 app.use((req, res, next) => {
   const route = PUBLIC_CORS_ROUTES.find((r) => r.pattern.test(req.path))
@@ -521,6 +527,7 @@ app.use((_req, res, next) => {
   if (res.locals.noCorsCredentials) res.removeHeader('Access-Control-Allow-Credentials')
   next()
 })
+app.use(orderAnswers)
 // Before the body parsers: a write the disk can't take should be refused
 // before its body is parsed or spooled anywhere.
 if (config.minFreeDiskBytes > 0) {
@@ -629,6 +636,7 @@ if (hasLocalRuntime() && scanAtBootFrom()) {
 // every one. Why: accessLog.js. Ahead of express.json, so a body that fails to parse (400) or
 // is too large (413) still gets its line; after the NDI routes on purpose (see above).
 app.use(morgan('tiny', { skip: accessLogSkip() }))
+app.use(orderBody)
 app.use(express.json({ limit: '10mb', verify: (req, _res, buf) => { req.rawBody = buf } }))
 app.use((req, res, next) => {
   pushEvent('request', { method: req.method, url: req.url })
@@ -1377,6 +1385,10 @@ const uploadLimiter = createRateLimiter({
 // route already had one for (audit finding #9).
 const syncLimiter = createRateLimiter({ windowMs: 10 * 60_000, max: 30, name: 'space sync' })
 const openCallSubmitLimiter = createRateLimiter({ windowMs: 10 * 60_000, max: 20, name: 'open-call applications' })
+// At an event the phones of all visitors share one address, so it may send far
+// more than one person would: 120 is an order every 5 seconds, for 10 minutes.
+const ORDERS_FROM_ONE_ADDRESS = 120
+const orderSendLimiter = createRateLimiter({ windowMs: 10 * 60_000, max: ORDERS_FROM_ONE_ADDRESS, name: 'orders', message: 'Too many orders from here. Please try again in some minutes.' })
 // Generous like the guest cap above (one NAT can be a whole venue) — a real
 // visit fires 1-2 events, so this only bounds deliberate table-filling.
 const trackEventLimiter = createRateLimiter({ windowMs: 60_000, max: 60, name: 'track events' })
@@ -2352,6 +2364,16 @@ router.post('/api/open-calls/:callId/applications', openCallSubmitLimiter, (req,
   }
 })
 
+// Public, unauthenticated: an order sent from a space's own page. The list and
+// the switch are registered after the gates below (registerOrderRoutes).
+// Everybody may change the pages of the shared open space, so it takes none.
+const isOpenSpace = (spaceId) => spaceId === getCommunalSpaceId()
+registerOrderSending(router, {
+  sendLimiter: orderSendLimiter,
+  requireAuth: () => config.requireAuth,
+  isOpenSpace
+})
+
 // Public, unauthenticated ingest + admin-only aggregates: anonymous usage
 // counts (no IP/UA/cookie/id — see trackRoutes.js). Registered before the
 // /api auth gates below because a visitor's first page view precedes any
@@ -2722,6 +2744,19 @@ registerOpenCallRoutes(router, {
   updateApplication: openCallStore.updateApplication,
   deleteApplication: openCallStore.deleteApplication,
   getApplication: openCallStore.getApplication
+})
+
+registerOrderRoutes(router, {
+  requireAuth: () => config.requireAuth,
+  loadSpaceMeta,
+  isOpenSpace,
+  rightsOf: createOrderRights({
+    findUserById,
+    // The server's own admins have no account: its admin tokens (and a session
+    // made from one), and the owner at the machine (getPublicAuthState).
+    isServerAdmin: (subject) => subject === 'local-owner' ||
+      config.auth.identities.some((identity) => identity.subject === subject && identity.role === 'admin')
+  })
 })
 
 registerUserRoutes(router, {
