@@ -43,6 +43,19 @@ describe('ToolRingSection', () => {
         expect(screen.getByText('Back to the save before').disabled).toBe(true)
     })
 
+    it('Press and Merge are the ring\'s own tools: words, no program to pick, and once in the starting set', async () => {
+        const two = [{ id: 'press', do: 'press', name: 'Press', on: true }, { id: 'merge', do: 'merge', name: 'Merge', on: true }]
+        const seven = starting()
+        seven.tools.splice(1, 0, ...two)
+        render(<ToolRingSection load={ring({ saved: seven, over: { defaults: seven } }).load} />)
+        await screen.findByText('7 of 8 on')
+        expect(row('press').textContent).toContain('Shows what waits for your Enter, you click Yes')
+        expect(row('merge').textContent).toContain('Shows what is ready to merge, you click Yes')
+        expect(screen.queryByLabelText('Program of Press')).toBe(null)
+        fireEvent.click(screen.getByText('Starting set'))
+        expect(order()).toEqual(['ask', 'press', 'merge', 'note', 'shot', 'app', 'lock', 'set'])
+    })
+
     it('off, a new name, another order, the back button and a hold time: saved as they stand on the page', async () => {
         const r = ring()
         await open(r)
