@@ -10,6 +10,8 @@ import '../../styles/tool-ring.css'
 
 const DOES = {
     ask: 'Takes you to the chat that asks you',
+    press: 'Shows what waits for your Enter, you click Yes',
+    merge: 'Shows what is ready to merge, you click Yes',
     note: 'You type, it goes to the chat',
     shot: 'A picture of the desktop goes to the chat',
     app: 'Lists the open di windows, you pick one',
@@ -197,7 +199,7 @@ export default function ToolRingSection({ load = callRing }) {
         setSel(id)
     }
     const remove = (id) => { if (sel === id) setSel(null); change({ ...draft, tools: draft.tools.filter((t) => t.id !== id) }) }
-    // the five tools as they came, in their places; your own tools stay in the list, off
+    // the ring's own tools as they came, in their places; your own tools stay in the list, off
     const starting = () => change({ ...defaults, tools: [...defaults.tools, ...draft.tools.filter((t) => !(t.do in DOES)).map((t) => ({ ...t, on: false }))] })
 
     const send = async (path, options) => {

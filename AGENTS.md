@@ -32,8 +32,6 @@ Full company guide: [docs/ai/roles/README.md](docs/ai/roles/README.md).
 ## Models and Context
 
 ```text
-Haiku  → single-file edits, lint fixes, small tests, lookups
-Sonnet → feature work, layout bugs, multi-file changes
 Opus   → all chats and helpers; owner choice 2026-11-29   ← DEFAULT
 ```
 
