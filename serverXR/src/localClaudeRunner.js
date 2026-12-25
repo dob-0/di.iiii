@@ -6,14 +6,25 @@
 //
 // Conversation continuity is Claude Code's own session mechanism: the first
 // turn creates a session, its id is stored on the chat row, and later turns
-// --resume it. Tools: none are allowlisted, and -p mode auto-denies anything
-// that would need permission — this is a conversation, not an agent run.
+// --resume it. Tools: none. This is a conversation, not an agent run, so the
+// CLI is started without any: NO_TOOLS below. Leaving them to "-p denies what
+// needs permission" was not a block: the operator's own settings can allow a
+// tool or set a mode that asks nothing, and those settings load here too.
 
 const { spawn } = require('node:child_process')
 const fsp = require('node:fs/promises')
 const path = require('node:path')
 const { config } = require('./config')
 
+// --tools "" removes every built-in tool; --strict-mcp-config with no
+// --mcp-config leaves out the operator's MCP servers; no slash commands or
+// skills; --setting-sources "" keeps their hooks and allow lists out.
+const NO_TOOLS = [
+  '--tools', '',
+  '--strict-mcp-config',
+  '--disable-slash-commands',
+  '--setting-sources', ''
+]
 const RUN_TIMEOUT_MS = 180_000
 const SESSION_ID_SHAPE = /^[a-zA-Z0-9-]{8,64}$/
 // Mirrors the hosted prompt in routes/aiChatRoutes.js — same vocabulary, same rule
@@ -85,6 +96,7 @@ async function runLocalClaude({ prompt, resumeSessionId, onDelta, signal, binary
       '-p',
       '--output-format', 'stream-json',
       '--verbose',
+      ...NO_TOOLS,
       '--append-system-prompt', SYSTEM_PROMPT,
       ...(resumeSessionId ? ['--resume', resumeSessionId] : [])
     ]

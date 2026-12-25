@@ -1,7 +1,7 @@
 ---
 name: nodes
 description: Node System Engineer — node registry, port types, graph runtime, inspector sections, surface routing. Use for node graph model and evaluation logic.
-model: sonnet
+model: inherit
 tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 

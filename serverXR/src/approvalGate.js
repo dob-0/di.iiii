@@ -194,7 +194,7 @@ function createApprovalGate() {
           return { ok: false, error: 'actor_no_longer_authorized' }
         }
       }
-      const result = await executors[row.kind](args, { subject: row.actor_subject })
+      const result = await executors[row.kind](args, { subject: row.actor_subject, answer: row.ask_answer ?? null })
       store.markExecuted(row.id, null)
       if (row.ask && result?.outcome) store.setOutcome(row.id, result.outcome)
       return { ok: true, result }
@@ -240,6 +240,10 @@ function createApprovalGate() {
   const ASK_TTL_MS = 60 * 60 * 1000
   const PICKUP_WINDOW_MS = 10 * 60 * 1000
   const MAX_WAITING_ASKS = 10
+  // A chat's question for the person (the Monitor's Chats tab, owner N9179): its own kind and its own cap, so chat
+  // questions never fill the door asks' room (Job D's ask, 12-11). The person's tap carries the pick (ask_answer).
+  const CHAT_ANSWER_KIND = 'ask.chat.answer'
+  const MAX_WAITING_CHAT_ASKS = 30
 
   async function createAsk({ kind, args, actorState, ask, req }) {
     if (!executors[kind]) throw new Error(`approvalGate: no executor registered for kind "${kind}"`)
@@ -249,8 +253,11 @@ function createApprovalGate() {
       err.status = 403
       throw err
     }
-    if (store.countWaitingAsksFor(subject) >= MAX_WAITING_ASKS) {
-      const err = new Error(`${MAX_WAITING_ASKS} asks already wait for this person's yes; answer those first.`)
+    const isChat = kind === CHAT_ANSWER_KIND
+    const cap = isChat ? MAX_WAITING_CHAT_ASKS : MAX_WAITING_ASKS
+    const waiting = store.countWaitingAsksFor(subject, isChat ? { kinds: [CHAT_ANSWER_KIND] } : { notKinds: [CHAT_ANSWER_KIND] })
+    if (waiting >= cap) {
+      const err = new Error(`${cap} ${isChat ? 'chat questions' : 'asks'} already wait for this person's ${isChat ? 'answer' : 'yes'}; answer those first.`)
       err.status = 429
       throw err
     }
@@ -276,6 +283,11 @@ function createApprovalGate() {
     return { id, intentHash, expiresAt: row.expires_at, pickup }
   }
 
+  const argsOf = (row) => { try { return JSON.parse(row.args) || {} } catch { return {} } }
+  const chatOf = (row) => {
+    const a = argsOf(row)
+    return { host: a.host || '', chatId: a.chatId || '', title: a.title || '', question: a.question || '', picks: Array.isArray(a.picks) ? a.picks : [] }
+  }
   const askPublic = (row) => {
     let words
     try { words = JSON.parse(row.ask) || {} } catch { words = {} }
@@ -294,6 +306,8 @@ function createApprovalGate() {
       undo: words.undo || '',
       why: words.why || '',
       askedBy: { label: words.askedBy || row.actor_label || '' },
+      // a chat's question: its picks and the one the person tapped (null until then)
+      ...(row.kind === CHAT_ANSWER_KIND ? { chat: chatOf(row), answer: row.ask_answer || null } : {}),
       createdAt: row.created_at,
       expiresAt: row.expires_at,
       status,
@@ -302,14 +316,22 @@ function createApprovalGate() {
     }
   }
 
-  function listAsks(subject) {
-    return store.listAsksFor(subject, { since: Date.now() - 24 * 60 * 60 * 1000 }).map(askPublic)
+  // filter: { kinds } or { notKinds }; the /yes page lists door asks, the Chats tab lists chat questions
+  function listAsks(subject, filter = {}) {
+    return store.listAsksFor(subject, { since: Date.now() - 24 * 60 * 60 * 1000, ...filter }).map(askPublic)
   }
 
-  async function decideAsk({ id, subject, intentHash, approve }) {
+  async function decideAsk({ id, subject, intentHash, approve, answer = null }) {
     const row = store.getPendingActionRow(String(id || ''))
     if (!row || !row.ask || !subject || row.actor_subject !== String(subject)) return { status: 404, body: { error: 'not_found' } }
     if (row.intent_hash !== intentHash) return { status: 409, body: { error: 'intent hash mismatch — refusing to decide' } }
+    // a chat's question is answered with one of ITS picks, nothing else; other asks take no answer
+    if (row.kind === CHAT_ANSWER_KIND && approve) {
+      const picks = Array.isArray(argsOf(row).picks) ? argsOf(row).picks : []
+      if (typeof answer !== 'string' || !picks.includes(answer)) return { status: 400, body: { error: 'answer must be one of the picks' } }
+    } else if (answer !== null && answer !== undefined) {
+      return { status: 400, body: { error: 'this ask takes no answer' } }
+    }
     if (row.status !== 'pending' || row.expires_at <= Date.now()) {
       return { status: 200, body: { status: row.status === 'pending' ? 'expired' : row.status, executed: null } }
     }
@@ -319,7 +341,7 @@ function createApprovalGate() {
       return { status: 200, body: { status: 'denied', executed: false, outcome: 'The terminal login that asked has ended. Nothing ran.' } }
     }
     const decision = approve ? 'approved' : 'denied'
-    if (!store.decideAction(row.id, { decision, decidedBy: `session:${subject}`, note: 'via /yes' })) {
+    if (!store.decideAction(row.id, { decision, decidedBy: `session:${subject}`, note: row.kind === CHAT_ANSWER_KIND ? 'via the Chats tab' : 'via /yes', answer: row.kind === CHAT_ANSWER_KIND && approve ? answer : null })) {
       const fresh = store.getPendingActionRow(row.id)
       return { status: 200, body: { status: fresh?.status || 'unknown', executed: null } }
     }

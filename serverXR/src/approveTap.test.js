@@ -364,3 +364,55 @@ describe('keys never decide', () => {
     expect(refusalFor('POST', '/api/asks/abc/decision')).toBeTruthy()
   })
 })
+
+// The Monitor's Chats tab (owner N9179, N9186): a chat's question is an ask of its own kind; the person taps a pick;
+// the machine's reporter picks up the exact line it types into the chat, once.
+describe('a chat question answered with one tap', () => {
+  const Q = { title: 'Wiki content · Job E', host: 'studio-laptop', question: 'Publish the content fixes when?', picks: ['Now', 'After Job A', 'Tomorrow'] }
+  const askChat = (body = Q, token = 'dii_cli_owner-a', chat = 'sess-e') => call('POST', `/api/monitor/chats/${chat}/answer`, { token, ask: true, body })
+  const listChat = (user = OWNER) => call('GET', '/api/asks?kind=chat', { user })
+  const answer = (id, intentHash, pick, user = OWNER) => call('POST', `/api/asks/${id}/decision`, { user, via: 'signin', body: { intentHash, approve: true, answer: pick } })
+
+  it('asks, lists only in the Chats tab, hands the exact line to the asker once', async () => {
+    const made = await askChat()
+    expect(made.status).toBe(202)
+    expect(made.body.ask.kind).toBe('ask.chat.answer')
+    expect((await listAsks()).body.asks.find((a) => a.id === made.body.ask.id)).toBeUndefined() // not on /yes
+    const row = (await listChat()).body.asks.find((a) => a.id === made.body.ask.id)
+    expect(row.chat).toMatchObject({ chatId: 'sess-e', question: Q.question, picks: Q.picks })
+    expect(row.answer).toBeNull()
+    expect((await poll(made.body.ask.id, made.body.pickup)).body.status).toBe('authorization_pending')
+    const d = await answer(made.body.ask.id, row.intentHash, 'After Job A')
+    expect(d.status).toBe(200)
+    expect((await listChat()).body.asks.find((a) => a.id === made.body.ask.id).answer).toBe('After Job A')
+    const got = await poll(made.body.ask.id, made.body.pickup)
+    expect(got.body.status).toBe('done')
+    expect(got.body.result.text).toBe('After Job A — to your question: Publish the content fixes when?')
+    expect((await poll(made.body.ask.id, made.body.pickup)).body.status).toBe('expired_token') // once
+  })
+
+  it('an answer that is not one of the picks, or none, is refused; a door ask takes no answer', async () => {
+    const made = await askChat()
+    const row = (await listChat()).body.asks[0]
+    expect((await answer(made.body.ask.id, row.intentHash, 'Never')).status).toBe(400)
+    expect((await answer(made.body.ask.id, row.intentHash, undefined)).status).toBe(400)
+    const door = await askTrash()
+    const doorRow = await askOf(door.body.ask.id)
+    expect((await answer(door.body.ask.id, doorRow.intentHash, 'Yes')).status).toBe(400)
+  })
+
+  it('needs 2 to 4 different picks and a question; another person cannot see or answer it', async () => {
+    expect((await askChat({ ...Q, picks: ['Yes'] })).status).toBe(400)
+    expect((await askChat({ ...Q, picks: ['A', 'A'] })).status).toBe(400)
+    expect((await askChat({ ...Q, question: '' })).status).toBe(400)
+    const made = await askChat()
+    const row = (await listChat()).body.asks[0]
+    expect((await listChat(OTHER)).body.asks).toHaveLength(0)
+    expect((await answer(made.body.ask.id, row.intentHash, 'Now', OTHER)).status).toBe(404)
+  })
+
+  it('chat questions have their own cap: they never fill the door asks\' room', async () => {
+    for (let i = 0; i < 12; i++) expect((await askChat(Q, 'dii_cli_owner-a', `sess-${i}`)).status).toBe(202)
+    expect((await askTrash()).status).toBe(202)
+  })
+})

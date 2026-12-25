@@ -10,7 +10,7 @@ vi.mock('../../services/apiClient.js', () => ({
 }))
 
 import { getMonitor, postMonitorAsk } from '../../services/apiClient.js'
-import MonitorSection, { feedsSubtitle, machinesSubtitle, formatBytes, nextBackoff, timeAgo } from './MonitorSection.jsx'
+import MonitorSection, { feedsSubtitle, hashFor, machinesSubtitle, formatBytes, nextBackoff, tabFromHash, timeAgo } from './MonitorSection.jsx'
 import { tierState, heroState } from './MonitorOverview.jsx'
 
 const snapshot = (over = {}) => ({
@@ -102,7 +102,11 @@ class FakeEventSource {
 }
 
 describe('MonitorSection', () => {
-    beforeEach(() => { getMonitor.mockReset(); try { window.localStorage.removeItem('di.monitor.layer') } catch { /* none */ } })
+    beforeEach(() => {
+        getMonitor.mockReset()
+        try { window.localStorage.removeItem('di.monitor.layer'); window.localStorage.removeItem('di.monitor.tab') } catch { /* none */ }
+        window.history.replaceState(null, '', '/') // the tab lives in the link now: each test starts on Board
+    })
     afterEach(() => { vi.useRealTimers() })
 
     it('shows its data under StrictMode (mount, unmount, mount again)', async () => {
@@ -201,7 +205,29 @@ describe('MonitorSection', () => {
         expect(window.location.hash).toBe('#monitor/machine/100.1.1.1')
         fireEvent.keyDown(window, { key: 'Escape' })
         expect(document.querySelector('.monitor-drawer')).toBeNull()
-        expect(window.location.hash).toBe('#monitor')
+        expect(window.location.hash).toBe('#monitor/tab/workspace') // the drawer closed: the link keeps the tab it is on
+    })
+
+    // 12-15 N9650 / 12-16 N9867: a link opens the Chats tab (di-open lands there), a picked tab is in the link and remembered
+    it('#monitor-full/tab/chats opens the Chats tab; a picked tab goes into the link and is the next visit\'s tab', async () => {
+        getMonitor.mockResolvedValue(contract())
+        window.history.replaceState(null, '', '/#monitor-full/tab/chats')
+        const first = render(<MonitorSection />)
+        await waitFor(() => expect(document.querySelector('[data-monitor-tab="chats"]').className).toContain('is-active'))
+        expect(window.location.hash).toBe('#monitor-full/tab/chats')
+        fireEvent.click(document.querySelector('[data-monitor-tab="models"]'))
+        expect(window.location.hash).toBe('#monitor-full/tab/models')
+        fireEvent.click(document.querySelector('[data-monitor-tab="board"]'))
+        expect(window.location.hash).toBe('#monitor-full') // Board is the plain link
+        fireEvent.click(document.querySelector('[data-monitor-tab="usage"]'))
+        first.unmount()
+        window.history.replaceState(null, '', '/#monitor')
+        render(<MonitorSection />)
+        await waitFor(() => expect(document.querySelector('[data-monitor-tab="usage"]').className).toContain('is-active'))
+        // a link to an unknown tab is no tab and no open item
+        expect(tabFromHash('#monitor/tab/nope')).toBeNull()
+        expect(tabFromHash('#monitor-full/tab/chats')).toBe('chats')
+        expect(hashFor(false, { kind: 'chat', id: 'c1' }, 'chats')).toBe('#monitor/chat/c1') // the open item's link wins
     })
 
     it('the filter reaches chats and counts what matches', async () => {
@@ -556,7 +582,11 @@ describe('MonitorSection', () => {
 })
 
 describe('MonitorSection overview, map, workspace and live', () => {
-    beforeEach(() => { getMonitor.mockReset(); postMonitorAsk.mockReset(); FakeEventSource.instances = [] })
+    beforeEach(() => {
+        getMonitor.mockReset(); postMonitorAsk.mockReset(); FakeEventSource.instances = []
+        try { window.localStorage.removeItem('di.monitor.tab') } catch { /* none */ }
+        window.history.replaceState(null, '', '/')
+    })
     afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); delete window.matchMedia })
 
     it('overview shows each tier and paints drift in the warning colour', async () => {
@@ -895,12 +925,18 @@ describe('MonitorSection look: full screen, status line, tiles, feed, drawer, ke
         expect(page().getAttribute('data-monitor-full')).toBe('on')
     })
 
-    it('keys: 1 2 3 switch tabs, f toggles full screen, ? shows the card, none while typing', async () => {
+    it('keys: 1 2 3 4 switch tabs (2 = Chats), f toggles full screen, ? shows the card, none while typing', async () => {
         await open()
         fireEvent.keyDown(window, { key: '2' })
-        expect(document.querySelector('[data-monitor-tab="map"]').getAttribute('aria-selected')).toBe('true')
+        expect(document.querySelector('[data-monitor-tab="chats"]').getAttribute('aria-selected')).toBe('true')
         fireEvent.keyDown(window, { key: '3' })
+        expect(document.querySelector('[data-monitor-tab="map"]').getAttribute('aria-selected')).toBe('true')
+        fireEvent.keyDown(window, { key: '4' })
         expect(document.querySelector('[data-monitor-tab="workspace"]').getAttribute('aria-selected')).toBe('true')
+        // Models sits beside Chats but takes the free key 9: 1-8 keep their tabs (N9350)
+        fireEvent.keyDown(window, { key: '9' })
+        expect(document.querySelector('[data-monitor-tab="models"]').getAttribute('aria-selected')).toBe('true')
+        fireEvent.keyDown(window, { key: '4' })
         fireEvent.keyDown(window, { key: 'f' })
         expect(page().getAttribute('data-monitor-full')).toBe('on')
         fireEvent.keyDown(window, { key: '?' })
@@ -925,6 +961,21 @@ describe('MonitorSection look: full screen, status line, tiles, feed, drawer, ke
         expect(hero.textContent).toMatch(/prod is 12 behind dev/)
         expect(hero.getAttribute('data-hero-tone')).toBe('danger') // a failed service is the worst thing and leads
         expect(hero.textContent).toMatch(/heard just now|heard \d+ s ago/)
+    })
+
+    // 12-16 N9867 "so its waiting but where": a chat of this machine that asks opens the Chats tab, where its question has its taps
+    it('a strip item of a chat that asks here opens the Chats tab; one of another machine opens its drawer', async () => {
+        const data = contract({ chats: { ok: true, state: 'live', counts: { ask: 2, working: 0, idle: 0, total: 2 }, heardSecondsAgo: 3, rows: [
+            { id: 'here-1', title: 'Here job', group: 'ask', status: 'idle', asks: ['?? Go on here?'], idleMinutes: 4, host: 'main-desk' },
+            { id: 'far-1', title: 'Far job', group: 'ask', status: 'idle', asks: ['?? Go on there?'], idleMinutes: 4, host: 'other-box' }
+        ] } })
+        data.host = 'main-desk.tailnet'
+        await open(data)
+        fireEvent.click(document.querySelector('[data-issue="chat-here-1"]'))
+        expect(document.querySelector('[data-monitor-tab="chats"]').getAttribute('aria-selected')).toBe('true')
+        expect(document.querySelector('.monitor-drawer')).toBeNull()
+        fireEvent.click(document.querySelector('[data-issue="chat-far-1"]'))
+        expect(document.querySelector('.monitor-drawer').getAttribute('data-drawer-kind')).toBe('chat')
     })
 
     it('All well when tiers agree and nothing failed', async () => {

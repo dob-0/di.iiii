@@ -166,11 +166,12 @@ ten days in September 2026; `start-check` and the deploy log are the two places 
 Every piece of information has one layer: **personal** (one person's own life), **private**
 (a studio team's work) or **di.iiii** (the tools given to everyone). This repo is public and
 carries only the last. `npm run check:layers` (`scripts/check-layers.mjs`) reads the lines a
-branch adds and fails on a tailnet address (the 100.64/10 range) outside test files, and on any
-pattern from a private list kept outside this repo: the file named by `DI_LAYER_DENYLIST`, or
-the `LAYER_DENYLIST` CI secret. With no list it says so and runs the generic rule only. It runs
+branch adds and fails on a tailnet address (the 100.64/10 range) outside test files, on a network
+card address in any file, and on any pattern from a private list kept outside this repo: the file
+named by `DI_LAYER_DENYLIST`, the `LAYER_DENYLIST` CI secret, or the file where our own machines
+keep it (`HOME_LIST` in the script). With no list it says so and runs the generic rules only. It runs
 in the pre-push checks and in CI, and prints `file:line` and the rule, never the matched text.
-Use made-up values in tests and generic words in docs. The Monitor tags each panel with its
+Use made-up values in tests (`192.0.2.7`, `00:00:5E:00:53:01`) and generic words in docs. The Monitor tags each panel with its
 layer (`shared/infoLayers.cjs`) and its shared picture leaves out everything personal.
 
 ## The five doors

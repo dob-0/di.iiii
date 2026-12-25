@@ -83,11 +83,7 @@ If GitHub already published the correct `cpanel-*` branch but the site is stale,
 
 Use this for `https://dev.diiii.xyz`.
 
-1. Push `dev` (staging deploys automatically from `dev`):
-
-```bash
-git push origin dev
-```
+1. Merge a pull request into `dev`; never push to it directly (staging deployed automatically from `dev`).
 
 2. Wait for GitHub Actions to publish `cpanel-staging`.
 
@@ -128,10 +124,10 @@ The health response should include:
 
 Use this only after staging is verified.
 
-1. Merge `dev` into `main`:
+1. Bring the verified `dev` to `main` by a pull request, never by a direct push. It is merged on the owner's word:
 
 ```bash
-git checkout main && git merge dev --no-edit && git push origin main && git checkout dev
+gh pr create --base main --head dev --title "promote dev to main"
 ```
 
 2. Wait for GitHub Actions to publish `cpanel-production`.

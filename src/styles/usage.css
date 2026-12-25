@@ -1,0 +1,131 @@
+/* The Monitor's Usage tab (MonitorUsage.jsx, sketch 12-16 N9814). The Monitor's own parts and tokens, as models.css:
+   corners 0, state is an inset 2px edge, mono for every fact, cyan only for what is selected or live (the "now" mark).
+   Wide screens: the week chart left, warnings and credits right; day by day and weeks compared side by side. */
+
+.usage { display: grid; gap: var(--di-space-3); min-width: 0; }
+.usage .tone-success { --tone-rgb: var(--di-success-rgb); }
+.usage .tone-warning { --tone-rgb: var(--di-warning-rgb); }
+.usage .tone-danger { --tone-rgb: var(--di-danger-rgb); }
+.usage .tone-muted { --tone-rgb: 130, 130, 140; }
+.usage-quiet { margin: 0; color: var(--ui-text-muted); font-size: var(--di-text-3); }
+.usage-source { font-family: var(--di-mono); }
+
+/* the strip: one block per login */
+.usage-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: var(--di-space-2); }
+.usage-login {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--di-space-2) var(--di-space-5);
+    padding: var(--di-space-3) var(--di-space-4); min-width: 0;
+    background: var(--di-surface); box-shadow: inset 2px 0 0 rgb(var(--tone-rgb));
+}
+.usage-big { font-family: var(--di-mono); font-size: var(--di-text-7); font-variant-numeric: tabular-nums; color: var(--di-text); white-space: nowrap; }
+.usage-big i, .usage-read dt {
+    display: block; font-style: normal; font-family: var(--di-mono); font-size: var(--di-text-2);
+    letter-spacing: 0.12em; text-transform: uppercase; color: var(--ui-text-muted);
+}
+.usage-facts { display: flex; flex-wrap: wrap; gap: var(--di-space-1) var(--di-space-4); flex: 1 1 14rem; min-width: 0;
+    font-family: var(--di-mono); font-size: var(--di-text-3); color: var(--di-front-sub); font-variant-numeric: tabular-nums; }
+.usage-state { display: inline-flex; align-items: center; gap: var(--di-space-2); white-space: nowrap; font-family: var(--di-mono);
+    font-size: var(--di-text-3); letter-spacing: 0.12em; text-transform: uppercase; color: rgb(var(--tone-rgb)); }
+.usage-state b { width: 8px; height: 8px; background: rgb(var(--tone-rgb)); }
+
+.usage-panel { background: var(--di-surface); padding: var(--di-space-3) var(--di-space-4); min-width: 0; display: grid; gap: var(--di-space-2); align-content: start; }
+.usage-panel h4 { margin: 0; font-family: var(--di-mono); font-size: var(--di-text-3); font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--di-text); }
+
+.usage-body, .usage-pair { display: grid; gap: var(--di-space-3); min-width: 0; }
+.usage-side { display: grid; gap: var(--di-space-3); align-content: start; min-width: 0; }
+@media (min-width: 1100px) {
+    .usage-body { grid-template-columns: minmax(0, 1.6fr) minmax(20rem, 1fr); align-items: stretch; }
+    .usage-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+}
+
+/* the week chart */
+.usage-main-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--di-space-2); }
+.usage-picks { display: flex; flex-wrap: wrap; gap: var(--di-space-3); }
+.usage-picks [role='tablist'] { display: flex; flex-wrap: wrap; gap: 2px; }
+.usage-chart { margin: 0; display: grid; gap: var(--di-space-2); }
+.usage-chart svg { display: block; overflow: visible; max-width: 100%; }
+.usage-grid { stroke: var(--di-front-rule); stroke-width: 1; }
+.usage-grid-day { stroke-dasharray: 2 4; }
+.usage-axis { fill: var(--ui-text-muted); font-family: var(--di-mono); font-size: 12px; }
+.usage-pace { stroke: var(--di-front-sub); stroke-width: 1.5; stroke-dasharray: 6 5; }
+.usage-line { fill: none; stroke: var(--di-text); stroke-width: 2.5; stroke-linejoin: round; }
+.usage-line.is-over { stroke: var(--di-warning); }
+.usage-line-old { fill: none; stroke: var(--di-text); stroke-opacity: 0.22; stroke-width: 1.5; }
+.usage-forecast { stroke: var(--di-text); stroke-width: 2; stroke-dasharray: 2 5; }
+.usage-now { stroke: var(--di-cyan); stroke-width: 1; }
+.usage-now-dot { fill: var(--di-cyan); }
+.usage-key { display: flex; flex-wrap: wrap; gap: var(--di-space-1) var(--di-space-4); font-size: var(--di-text-3); color: var(--di-front-sub); }
+.usage-key span { display: inline-flex; align-items: center; gap: var(--di-space-2); }
+.usage-key b { display: inline-block; width: 18px; height: 0; border-top: 2.5px solid var(--di-text); }
+.usage-key .k-pace { border-top: 1.5px dashed var(--di-front-sub); }
+.usage-key .k-forecast { border-top: 2px dotted var(--di-text); }
+.usage-key .k-old { border-top: 1.5px solid rgba(255, 255, 255, 0.22); }
+
+.usage-read { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 2px; }
+.usage-read > div { padding: var(--di-space-2) var(--di-space-3); background: rgba(255, 255, 255, 0.03); min-width: 0; }
+.usage-read > div.is-over { box-shadow: inset 2px 0 0 var(--di-warning); }
+.usage-read dd { margin: 0; font-family: var(--di-mono); font-size: var(--di-text-5); font-variant-numeric: tabular-nums; color: var(--di-text); }
+
+/* warnings and credits */
+.usage-warn-list, .usage-credit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.usage-warn-list li { display: grid; gap: 2px; padding: var(--di-space-2) var(--di-space-3); background: rgba(255, 255, 255, 0.03); box-shadow: inset 2px 0 0 var(--di-warning); font-size: var(--di-text-4); color: var(--di-text); }
+.usage-warn-when { font-family: var(--di-mono); font-size: var(--di-text-2); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ui-text-muted); }
+.usage-credit-list li {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px var(--di-space-3);
+    padding: var(--di-space-2) var(--di-space-3); background: rgba(255, 255, 255, 0.03); box-shadow: inset 2px 0 0 rgb(var(--tone-rgb));
+}
+.usage-credit-name { font-family: var(--di-mono); font-size: var(--di-text-4); color: var(--di-text); }
+.usage-credit-what { grid-column: 1 / -1; font-size: var(--di-text-3); color: var(--di-front-sub); min-width: 0; overflow-wrap: anywhere; }
+
+/* day by day: 14 days x 24 hours */
+.usage-heat { display: grid; gap: 2px; min-width: 0; }
+.usage-heat-row { display: grid; grid-template-columns: 4.2rem repeat(24, minmax(0, 1fr)) minmax(4.5rem, 6rem); gap: 2px; align-items: center; }
+.usage-heat-head .usage-heat-h { grid-column: span 6; }
+.usage-heat-head span { font-family: var(--di-mono); font-size: var(--di-text-2); color: var(--ui-text-muted); white-space: nowrap; overflow: visible; }
+.usage-heat-day { font-family: var(--di-mono); font-size: var(--di-text-3); color: var(--di-front-sub); white-space: nowrap; }
+.usage-heat-cell { height: 16px; background: rgba(255, 255, 255, 0.04); box-shadow: inset 0 0 0 100px rgba(255, 255, 255, calc(var(--a) * 0.85)); }
+.usage-heat-total { position: relative; height: 16px; display: flex; align-items: center; padding-left: var(--di-space-2); }
+.usage-heat-total b { position: absolute; left: var(--di-space-2); top: 4px; bottom: 4px; max-width: calc(100% - 2.6rem); background: rgba(255, 255, 255, 0.35); }
+.usage-heat-total em { margin-left: auto; font-style: normal; font-family: var(--di-mono); font-size: var(--di-text-2); color: var(--di-front-sub); font-variant-numeric: tabular-nums; }
+
+/* weeks compared and chats */
+.usage-weeks, .usage-chat-table { width: 100%; border-collapse: collapse; font-size: var(--di-text-3); }
+.usage-weeks th, .usage-chat-table th { text-align: left; font-family: var(--di-mono); font-size: var(--di-text-2); font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ui-text-muted); padding: var(--di-space-1) var(--di-space-2); border-bottom: 1px solid var(--di-front-rule); white-space: nowrap; }
+.usage-weeks td, .usage-chat-table td { padding: var(--di-space-1) var(--di-space-2); border-bottom: 1px solid var(--di-front-rule); color: var(--di-text); font-family: var(--di-mono); font-variant-numeric: tabular-nums; vertical-align: middle; }
+.usage-weeks tr.is-live td:first-child { box-shadow: inset 2px 0 0 var(--di-cyan); }
+.usage-mini { width: 80px; height: 20px; display: block; overflow: visible; }
+.usage-mini line { stroke: var(--di-front-sub); stroke-width: 1; stroke-dasharray: 3 3; }
+.usage-mini polyline { fill: none; stroke: var(--di-text); stroke-width: 1.5; }
+.usage-num { white-space: nowrap; }
+.usage-bar { display: inline-block; vertical-align: middle; width: 5rem; height: 8px; margin-right: var(--di-space-2); background: rgba(255, 255, 255, 0.06); }
+.usage-bar b { display: block; height: 100%; background: rgba(255, 255, 255, 0.55); }
+.usage-bar b.is-over { background: var(--di-warning); }
+.usage-chat-table td.usage-chat-title { font-family: inherit; min-width: 12rem; }
+.usage-table-wrap { overflow-x: auto; min-width: 0; }
+.usage-nowrap { white-space: nowrap; }
+.usage-moved { display: block; font-style: normal; font-size: var(--di-text-2); color: var(--ui-text-muted); }
+.usage-weeks td:nth-child(2) { color: var(--di-front-sub); }
+.usage-chats-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--di-space-2); }
+
+@media (max-width: 640px) {
+    .usage-login { padding: var(--di-space-2) var(--di-space-3); }
+    .usage-heat-row { grid-template-columns: 3.4rem repeat(24, minmax(0, 1fr)) 2.4rem; }
+    .usage-heat-total b { display: none; }
+    .usage-heat-head span:last-child { visibility: hidden; }
+    .usage-weeks th:nth-child(3), .usage-weeks td:nth-child(3) { display: none; }
+    .usage-nowrap { white-space: normal; }
+    .usage-weeks th { white-space: normal; }
+    /* columns: 1 chat, 2 login, 3 machine, 4 helpers, 5 share, 6 by helpers, 7 model, 8 last active; a phone keeps chat and share */
+    .usage-chat-table th:nth-child(n+6), .usage-chat-table td:nth-child(n+6), .usage-chat-table th:nth-child(-n+4):not(:first-child), .usage-chat-table td:nth-child(-n+4):not(:first-child) { display: none; }
+    .usage-chat-table td.usage-chat-title { min-width: 0; }
+    .usage-bar { width: 2.5rem; }
+}
+/* the weeks table shares its row with day by day: short bars, headers may wrap */
+.usage-weeks .usage-bar { width: 3rem; }
+.usage-weeks th { white-space: normal; }
+.usage-weeks .usage-mini { width: 64px; }
+@media (max-width: 900px) {
+    .usage-chat-table th:nth-child(6), .usage-chat-table td:nth-child(6), .usage-chat-table th:nth-child(7), .usage-chat-table td:nth-child(7) { display: none; }
+    .usage-chat-table .usage-bar { width: 3rem; }
+    .usage-chat-table th { white-space: normal; }
+}

@@ -67,6 +67,7 @@ const requireLocalRuntime = (req, res, next) => {
 // §7.6.3; Cloudflare's CF-Connecting-IP and True-Client-IP; X-Real-IP, X-Client-IP; Tailscale serve's
 // Tailscale-User-Login). Review round 2 (2026-10-14): a request with only X-Forwarded-Host/-Proto
 // counted as the same machine. A false refusal costs a reload at http://diiii.localhost/.
+// This list (plus every X-Forwarded-*) is the STRICT one on purpose; the router's and localOwner.js's 4 marks are fewer. Never sync it down.
 const FORWARDING_HEADERS = ['forwarded', 'x-real-ip', 'x-client-ip', 'via', 'cf-connecting-ip', 'true-client-ip', 'tailscale-user-login']
 
 const isForwardedRequest = (req) => Object.keys(req.headers || {}).some((h) => {
@@ -79,6 +80,27 @@ const isProxyTrustedByEnv = () => Boolean((process.env.TRUST_PROXY || '').trim()
 const isSameMachineRequest = (req) => {
     const peer = req.socket?.remoteAddress || ''
     return LOOPBACK_ADDRESSES.has(peer) && !isForwardedRequest(req) && !isProxyTrustedByEnv()
+}
+
+// THE OWNER AT THIS MACHINE, through his own address router — for the Monitor's chat terminals and Models tab only
+// (chatTermRoutes.js, modelsRoutes.js; owner 2026-12-14 N9429 "yes fix the guard"). On the owner's laptop http://diiii.localhost
+// is served by the dev-router (di-atlas tools/dev-router.mjs), which forwards a loopback browser to the installed di with NO
+// client-address mark but with X-Forwarded-Proto: http, kept on purpose because sign-in callbacks read the scheme (di-atlas bd51bfd).
+// The strict rule above counts that scheme note as a proxy, so both doors answered 403 to the owner at his own address (measured
+// 12-14: direct "200", the same request plus X-Forwarded-Proto "403"). Here X-Forwarded-Proto ALONE is allowed: it names a scheme,
+// never a client, and every front door that re-originates a visitor adds a client mark too (X-Forwarded-For, Forwarded, Via,
+// CF-Connecting-IP, Tailscale-User-Login…), which still refuses — the same list localOwner.js reads for the owner grant.
+// The laser door keeps the strict rule above (review round 2, 2026-10-14): a class-4 laser stays on the stricter test.
+const isOwnerAtMachineRequest = (req) => {
+    const peer = req.socket?.remoteAddress || ''
+    const marks = Object.keys(req.headers || {}).filter((h) => {
+        const name = h.toLowerCase()
+        return (name.startsWith('x-forwarded-') || FORWARDING_HEADERS.includes(name)) && name !== 'x-forwarded-proto'
+    })
+    // only the router's own value: a TLS-offload door (nginx/HAProxy hand-set X-Forwarded-Proto: https, no client mark) still refuses
+    const proto = req.headers?.['x-forwarded-proto']
+    const schemeOk = proto === undefined || proto === 'http'
+    return LOOPBACK_ADDRESSES.has(peer) && marks.length === 0 && schemeOk && !isProxyTrustedByEnv()
 }
 
 const requireSameMachine = (req, res, next) => {
@@ -160,14 +182,20 @@ const sameOriginAsHost = (origin, hostHeader, scheme) => {
     return url.hostname.toLowerCase().replace(/\.$/, '') === host.name && originPort === hostPort
 }
 
-const ownPageRefusal = (req) => {
+// opts.routerScheme (the chat terminals' and Models doors only, N9429): behind the owner's address router the browser is at
+// http://diiii.localhost while the router reaches di over TLS, so the socket says https and di's own page (Referer/Origin
+// http://diiii.localhost) read as another site (measured 12-14: "cross-site request" on the Models tab). When the request is the
+// owner at this machine through that router (isOwnerAtMachineRequest: loopback, X-Forwarded-Proto: http alone), its scheme is http.
+// The laser door keeps the socket's scheme.
+const ownPageRefusal = (req, opts = {}) => {
     const hostHeader = req.headers?.host
     if (!isOwnHost(hostHeader)) {
         return { error: 'foreign host', detail: `This di answers its lasers only under this computer's own names (http://diiii.localhost/, localhost, 127.0.0.1). The request named "${String(hostHeader || '').slice(0, 80)}".` }
     }
     const origin = req.headers?.origin
     const referer = req.headers?.referer
-    const scheme = req.socket?.encrypted ? 'https:' : 'http:'
+    const viaRouter = Boolean(opts.routerScheme) && req.headers?.['x-forwarded-proto'] === 'http' && isOwnerAtMachineRequest(req)
+    const scheme = viaRouter ? 'http:' : (req.socket?.encrypted ? 'https:' : 'http:')
     if (origin !== undefined) {
         if (!sameOriginAsHost(origin, hostHeader, scheme)) return { error: 'cross-site request', detail: `Only di's own page at ${hostHeader} may drive the lasers; this request came from ${String(origin).slice(0, 80)}.` }
         return null
@@ -187,4 +215,11 @@ const requireOwnPage = (req, res, next) => {
     next()
 }
 
-module.exports = { requireLocalRuntime, requireSameMachine, requireOwnPage, ownPageRefusal, isOwnHost, sameOriginAsHost, hasLocalRuntime, isLoopbackRequest, isSameMachineRequest, isForwardedRequest, isLanAllowed }
+// the own-page rule for the chat terminals' and Models doors: the same test, with the owner's address router's scheme (above)
+const requireOwnerPage = (req, res, next) => {
+    const refusal = ownPageRefusal(req, { routerScheme: true })
+    if (refusal) { res.status(403).json(refusal); return }
+    next()
+}
+
+module.exports = { requireLocalRuntime, requireSameMachine, requireOwnPage, requireOwnerPage, ownPageRefusal, isOwnHost, sameOriginAsHost, hasLocalRuntime, isLoopbackRequest, isSameMachineRequest, isOwnerAtMachineRequest, isForwardedRequest, isLanAllowed }
