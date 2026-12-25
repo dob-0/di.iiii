@@ -85,6 +85,7 @@ svg{display:block;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.5;s
 .mi svg{width:12px;height:12px}
 .mi .lk{width:14px;height:14px}
 /* a screen's row: the name never gives way; the size shrinks, then drops (toolbar.js dropNotes) */
+.menu.tight .mi:not(.pick) .k{display:none}
 .mi.pick .t{flex:0 0 auto;max-width:100%}
 .mi.pick .k{flex:0 1 auto;min-width:0;overflow:hidden}
 .mi.pick .k.short{flex:0 0 auto}

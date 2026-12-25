@@ -50,7 +50,7 @@ const withTime = (promise, ms, otherwise) => {
 
 // `saveDir`: a test double for the system's save question (main.js).
 const createPageActions = ({ electron, allTabs = () => [], saveDir = '', note = () => {} }) => {
-    const { clipboard, dialog, app } = electron
+    const { clipboard, dialog, app, nativeImage, ClipboardItem } = electron
     const say = (win, message) => {
         note(`said ${message}`)
         if (!saveDir && !win.isDestroyed()) dialog.showMessageBox(win, { type: 'info', title: 'di.iiii', message, buttons: ['OK'] }).catch(() => {})
@@ -93,7 +93,36 @@ const createPageActions = ({ electron, allTabs = () => [], saveDir = '', note = 
         return { bytes, type: kind, name: pictureName(src, kind) }
     }
 
+    // The clipboard takes PNG. What the app can not turn itself (webp, avif, gif)
+    // is drawn by the page's engine, in the app's own world.
+    const asPng = async (contents, picture) => {
+        const own = nativeImage.createFromBuffer(picture.bytes)
+        if (!own.isEmpty()) return own.toPNG()
+        const code = `(async () => {
+            const raw = atob(${JSON.stringify(picture.bytes.toString('base64'))})
+            const bytes = new Uint8Array(raw.length)
+            for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i)
+            const drawn = await createImageBitmap(new Blob([bytes], { type: ${JSON.stringify(picture.type)} }))
+            const canvas = document.createElement('canvas')
+            canvas.width = drawn.width; canvas.height = drawn.height
+            canvas.getContext('2d').drawImage(drawn, 0, 0)
+            return canvas.toDataURL('image/png').split(',')[1]
+        })()`
+        const png = Buffer.from(String(await contents.executeJavaScriptInIsolatedWorld(WORK_WORLD, [{ code }]) || ''), 'base64')
+        if (!png.length) throw new Error('not drawn')
+        return png
+    }
+
     return {
+        // copyImageAt does not reach a frame that runs in its own process (a di
+        // code page, another site in a page): there the bytes are asked for.
+        copyPicture: async (win, contents, params) => {
+            try {
+                if (!params.srcURL || !params.frame || !params.frame.parent) { contents.copyImageAt(params.x, params.y); return }
+                const png = await asPng(contents, await pictureOf(contents, params))
+                await clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })])
+            } catch { say(win, 'The picture could not be copied.') }
+        },
         copyWords: (words) => Promise.resolve(clipboard.writeText(String(words))).catch(() => {}),
         savePicture: async (win, contents, params) => {
             try {
@@ -128,6 +157,8 @@ const createPageActions = ({ electron, allTabs = () => [], saveDir = '', note = 
                     given = { base64: picture.bytes.toString('base64'), type: picture.type, name: picture.name }
                 } else if (kind === 'link') given = { url: String(params.linkURL), words: String(params.linkURL) }
                 else given = { words: String(params.selectionText || '') }
+                // the picture took its time: the tab may show another site by now
+                if (work.contents.isDestroyed() || !allTabs().some((tab) => tab.contents === work.contents)) throw new Error('not an editor now')
                 work.show()
                 const taken = await work.contents.executeJavaScriptInIsolatedWorld(WORK_WORLD, [{ code: dropCode(work.place.selector, given) }], true)
                 if (taken !== true) throw new Error('not taken')

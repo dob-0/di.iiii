@@ -41,6 +41,8 @@ let menuOpen = false
 // a right click on the page opened the list: the page keeps the keys (its field
 // stays as it is), and the app sends them here (onMenuKey)
 let fromPage = null
+// the bar's own field a list is open over: its edit goes on, its words stay chosen
+let heldField = null
 const isMac = /Mac/.test(navigator.platform)
 const keys = (value) => (isMac ? value.split('+').map((k) => ({ Ctrl: '⌘', Shift: '⇧' }[k] || k)).join('') : value)
 
@@ -50,11 +52,18 @@ const closeMenu = () => {
     menu.hidden = true
     sub.hidden = true
     for (const list of [menu, sub]) { list.style.minWidth = ''; list.style.maxWidth = '' }
+    menu.classList.remove('tight')
     $('scrim').hidden = true
     menu.replaceChildren()
     sub.replaceChildren()
     bar.send('overlay', false)
     if (fromPage !== null) { bar.send('pageMenuClosed', fromPage); fromPage = null; return }
+    if (heldField) {
+        const { input, from, to } = heldField
+        heldField = null
+        input.focus()
+        input.setSelectionRange(from, to)
+    }
     if (collapsed() && !inside && !editing) scheduleHide()
 }
 
@@ -158,6 +167,7 @@ const openMenu = async (rows, x, y, title = '', page = null) => {
 
 const closeSub = () => {
     for (const list of [menu, sub]) { list.style.minWidth = ''; list.style.maxWidth = '' }
+    menu.classList.remove('tight')
     sub.hidden = true
     sub.replaceChildren()
     menu.querySelectorAll('.mi.open').forEach((n) => n.classList.remove('open'))
@@ -177,7 +187,9 @@ const openSub = (from, rows, title = '') => {
     let y = r.top - 5
     if (x + w > innerWidth - 4) x = m.left - w
     if (x < 4) {
-        // half the window each: the lists drop their 220 px minimum
+        // half the window each: the lists drop their 220 px minimum, and the
+        // first list its key names, so every line's own words stay whole
+        menu.classList.add('tight')
         const half = `${Math.floor((innerWidth - 8) / 2)}px`
         for (const list of [menu, sub]) { list.style.minWidth = '0'; list.style.maxWidth = half }
     }
@@ -546,7 +558,22 @@ $('in').addEventListener('keydown', (event) => {
         bar.send('navigate', value)
     }
 })
-$('in').addEventListener('blur', endEdit)
+$('in').addEventListener('blur', () => { if (!heldField) endEdit() })
+// Right click in the address or in the find words: the list of "where you type".
+const showFieldMenu = (input, x, y) => {
+    const from = input.selectionStart
+    const to = input.selectionEnd
+    const act = (edit) => () => { closeMenu(); bar.send('barEdit', edit) }
+    openMenu([
+        { label: 'Cut', note: keys('Ctrl+X'), disabled: from === to, act: act('cut') },
+        { label: 'Copy', note: keys('Ctrl+C'), disabled: from === to, act: act('copy') },
+        { label: 'Paste', note: keys('Ctrl+V'), act: act('paste') },
+        { label: 'Choose all', note: keys('Ctrl+A'), disabled: !input.value, act: act('selectAll') }
+    ], x, y)
+    heldField = { input, from, to }
+}
+$('ad').addEventListener('contextmenu', (event) => { if (editing) showFieldMenu($('in'), event.clientX, event.clientY) })
+$('findIn').addEventListener('contextmenu', (event) => showFieldMenu($('findIn'), event.clientX, event.clientY))
 // Esc in the toolbar: the open list first, then the address edit, then full screen.
 document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {

@@ -57,6 +57,18 @@ describe('on a page', () => {
         expect(editor).toHaveBeenCalledTimes(1)
         window.removeEventListener('keydown', editor)
     })
+    it.each(['<button>Save</button>', '<div role="button" draggable="true"><span>Cube</span></div>', '<div role="option">Cube</div>', '<section></section>'])('words chosen, then %s pressed: Ctrl+C is the editor\'s', (html) => {
+        page(`<p>Words</p>${html}`)
+        undo = installTextSelection(window, { styleOf })
+        const editor = vi.fn()
+        window.addEventListener('keydown', editor)
+        choose(document.querySelector('p'))
+        const picked = document.body.lastElementChild
+        down(picked.firstElementChild || picked)
+        key(picked)
+        window.removeEventListener('keydown', editor)
+        expect([String(getSelection()), editor.mock.calls.length]).toEqual(['', 1])
+    })
     it('base.css lets a mouse choose words on every page', () => {
         const css = readFileSync('src/styles/base.css', 'utf8')
         expect(css).toMatch(/@media \(hover: hover\) and \(pointer: fine\) \{\s*html,\s*body,\s*#root\s*\{[^}]*[^-]user-select: auto/)

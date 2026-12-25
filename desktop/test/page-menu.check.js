@@ -12,6 +12,8 @@ const drawn = (rows) => rows.map((r) => `${r.line ? '— ' : ''}${r.label}${r.ro
 const RAW = { key: 7, title: 'Hall', takes: ['picture', 'link', 'words'] }
 const MAP = { key: 8, title: 'Map', takes: ['picture'] }
 
+const { createPageActions, PLACES } = require('../src/pageActions')
+
 test('the six lists say what the approved picture says', () => {
     assert.deepEqual(drawn(rowsFor({ mediaType: 'image', srcURL: 'https://a.test/p.png', hasImageContents: true }, ctx({ works: [RAW] }))),
         ['Copy picture', 'Save picture…', 'Open it on its own', 'Copy its address', '— Put it in my work'])
@@ -93,4 +95,25 @@ test('a picture\'s file name: its own, with the ending of what it is, never a pa
     assert.equal(pictureName('https://a.test/%E0%A4%A', 'image/png'), 'picture.png')
     assert.equal(safeName('a/b:c', 'page'), 'a b c')
     assert.equal(safeName('...', 'page'), 'page')
+})
+
+test('put in my work: a tab that shows another site by now gets nothing', async () => {
+    let open = true
+    const got = []
+    const contents = (name) => ({ id: name, isDestroyed: () => false, executeJavaScriptInIsolatedWorld: async (world, [{ code }]) => { got.push([name, code.includes('dragenter')]); return code.includes('dragenter') ? true : PLACES[0] } })
+    const hall = contents('hall')
+    const said = []
+    const actions = createPageActions({ electron: { clipboard: {}, dialog: {}, app: {} }, saveDir: '/unused', note: (line) => said.push(line), allTabs: () => (open ? [{ contents: hall, title: 'Hall', show: () => {} }] : []) })
+    const [work] = await actions.works(null)
+    await actions.putInWork(null, work, 'words', null, { selectionText: 'one' })
+    assert.equal(got.filter(([, drop]) => drop).length, 1)
+    open = false
+    await actions.putInWork(null, work, 'words', null, { selectionText: 'two' })
+    assert.equal(got.filter(([, drop]) => drop).length, 1, 'no second drop')
+    assert.equal(said.length, 1)
+})
+
+test('a picture or a link inside a field with rich text goes to the open work too', () => {
+    const rows = rowsFor({ isEditable: true, editFlags: {}, linkURL: 'https://a.test/x' }, { works: [{ key: 1, title: 'Hall', takes: ['picture', 'link', 'words'] }] })
+    assert.equal(rows.find((r) => r.id === 'workLink').disabled, undefined)
 })

@@ -40,6 +40,7 @@ const pagePreferences = () => ({ ...PAGE_PREFERENCES, preload: path.join(__dirna
 const READ_WORLD = 1001
 const READ_MODE = "(() => { const chip = document.querySelector('.tree-chip[data-mode]'); return chip ? String(chip.dataset.mode) : '' })()"
 
+const BAR_EDITS = Object.freeze(['cut', 'copy', 'paste', 'selectAll'])
 const createDiWindow = ({
     electron, target, toolbarUrl, preload, openExternalGate, showOffline, guard,
     zoomStore = null, crashDelays = CRASH_DELAYS_MS, isMac = process.platform === 'darwin',
@@ -321,7 +322,7 @@ const createDiWindow = ({
     }
     const rightClick = async (contents, id, params) => {
         if (show || htmlFull() || id !== model.activeId() || !pageActions) return
-        const kinds = params.isEditable ? [] : [params.mediaType === 'image', params.linkURL, String(params.selectionText || '').trim()].filter(Boolean)
+        const kinds = [params.mediaType === 'image', params.linkURL, !params.isEditable && String(params.selectionText || '').trim()].filter(Boolean)
         const works = kinds.length ? await pageActions.works(contents) : []
         if (win.isDestroyed() || contents.isDestroyed() || show || htmlFull() || id !== model.activeId()) return
         const tab = model.get(id)
@@ -366,7 +367,7 @@ const createDiWindow = ({
         case 'paste': contents.paste(); break
         case 'pasteWords': contents.pasteAndMatchStyle(); break
         case 'chooseAll': contents.selectAll(); break
-        case 'copyPicture': contents.copyImageAt(params.x, params.y); break
+        case 'copyPicture': pageActions.copyPicture(win, contents, params); break
         case 'savePicture': pageActions.savePicture(win, contents, params); break
         case 'openPicture': if (web(params.srcURL)) openTab(params.srcURL); break
         case 'copyPictureAddress': pageActions.copyWords(params.srcURL); break
@@ -450,6 +451,8 @@ const createDiWindow = ({
         case 'findStep': findStep(arg); break
         case 'findClose': endFind(); break
         case 'print': openPrint(); break
+        // the bar's own fields (the address, the find words)
+        case 'barEdit': if (BAR_EDITS.includes(arg)) toolbar.webContents[arg](); break
         case 'pick': pick(arg); break
         // the list closed with no pick: the page has the keys again
         case 'pageMenuClosed': if (pageMenu && arg === pageMenu.menu) { pageMenu.letGo(); pageMenu = null; focusPage() } break
@@ -595,7 +598,8 @@ const createDiWindow = ({
             onChange()
         }
         listen('did-navigate', (event, next) => { if (find && find.id === id) endFind(false); update(next) })
-        listen('context-menu', (event, params) => { rightClick(contents, id, params) })
+        // `frame` does not come along in a copy of the params ({ ...params })
+        listen('context-menu', (event, params) => { rightClick(contents, id, { ...params, frame: params.frame }) })
         listen('found-in-page', (event, result) => {
             if (!find || find.id !== id) return
             find.at = result.activeMatchOrdinal
@@ -638,7 +642,7 @@ const createDiWindow = ({
         listen('before-input-event', onPageKey)
         // Ctrl+wheel (and a pinch) on a page that does not use it itself
         listen('zoom-changed', (event, direction) => run(direction === 'in' ? 'zoomIn' : 'zoomOut'))
-        listen('enter-html-full-screen', () => { fullScreenId = id; revealed = false; overlay = false; if (!win.isFullScreen()) win.setFullScreen(true); layout() })
+        listen('enter-html-full-screen', () => { closePageMenu(); fullScreenId = id; revealed = false; overlay = false; if (!win.isFullScreen()) win.setFullScreen(true); layout() })
         listen('leave-html-full-screen', () => {
             if (fullScreenId === id) fullScreenId = null
             // the window stays full screen when the person had it so (F11, show mode)
@@ -721,6 +725,8 @@ const createDiWindow = ({
     }
     // ...and comes into this one, open.
     const adopt = ({ view, tab, pendingUrl = null }) => {
+        closePageMenu()
+        endFind(false)
         const id = model.adopt(tab)
         addView(view, id)
         if (pendingUrl) view.webContents.loadURL(pendingUrl)

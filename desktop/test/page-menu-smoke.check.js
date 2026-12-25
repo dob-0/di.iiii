@@ -10,6 +10,7 @@ const path = require('node:path')
 const S = require('./support')
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64')
+const WEBP = Buffer.from('UklGRhwAAABXRUJQVlA4TA8AAAAvA8AAAAcQ/Y/+ByKi/wEA', 'base64')
 const PAGE = `<!doctype html><title>Page</title><style>body{margin:0;font:20px sans-serif}div,p{position:absolute;margin:0}</style>
 <div style="left:20px;top:20px"><img id="pic" src="/cat.png" width="80" height="60"></div>
 <div style="left:140px;top:20px"><img id="made" width="80" height="60"></div>
@@ -29,6 +30,8 @@ const start = async (t) => {
     const server = http.createServer((req, res) => {
         const at = req.url.split('?')[0]
         if (at === '/cat.png') { res.writeHead(200, { 'content-type': 'image/png' }); return res.end(PNG) }
+        if (at === '/cat.webp') { res.writeHead(200, { 'content-type': 'image/webp' }); return res.end(WEBP) }
+        if (at === '/framed') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end('<!doctype html><style>*{margin:0}img{width:300px;height:200px}</style><img src="/cat.' + (req.url.includes('webp') ? 'webp' : 'png') + '">' + (req.url.includes('made') ? '<script>fetch("/cat.png").then(r=>r.blob()).then(b=>{document.querySelector("img").src=URL.createObjectURL(b)})</script>' : '')) }
         res.writeHead(200, { 'content-type': 'text/html' })
         res.end(at === '/hall' ? EDITOR('raw-surface-shell') : at === '/map' ? EDITOR('map-desk') : at === '/page' ? PAGE : `<!doctype html><title>${at}</title>${at}`)
     })
@@ -263,3 +266,46 @@ for (const scale of S.SCALES) {
         } finally { await S.closeApp(run.app) }
     })
 }
+
+test('a picture in a frame of its own process (a di code page, another site) is copied too', async (t) => {
+    const A = await start(t)
+    const B = A.replace('127.0.0.1', 'localhost')
+    const save = S.withTmp()
+    const run = await S.launch(`${A}/plain`, { DI_DESKTOP_SAVE_DIR: save })
+    try {
+        for (const [name, src, box] of [['sandboxed', `${A}/framed`, 'allow-scripts'], ['another site', `${B}/framed`, null], ['a webp picture', `${B}/framed?webp`, null], ['made in the frame', `${B}/framed?made`, null]]) {
+            await run.page.evaluate(([u, b]) => new Promise((done) => {
+                document.body.innerHTML = '<iframe id="f" style="width:300px;height:200px;border:0"></iframe>'
+                const f = document.getElementById('f')
+                if (b) f.setAttribute('sandbox', b)
+                f.onload = () => setTimeout(done, 300)
+                f.src = u
+            }), [src, box])
+            await setClip(run, 'before')
+            await rightClick(run, '#f')
+            await pickLine(run, 'Copy picture')
+            assert.ok(await until(() => run.app.evaluate(({ clipboard }) => clipboard.has('image/png'))), `${name}: a picture on the clipboard`)
+            if (name !== 'made in the frame') continue
+            await rightClick(run, '#f')
+            await pickLine(run, 'Save picture')
+            assert.ok(await until(() => fs.existsSync(path.join(save, 'picture.png'))), 'saved')
+        }
+    } finally { await S.closeApp(run.app) }
+})
+
+test('a page that goes full screen while its list is open has its keys', async (t) => {
+    const A = await start(t)
+    const run = await S.launch(`${A}/page`)
+    try {
+        await run.page.evaluate(() => {
+            window.got = 0
+            addEventListener('keydown', () => { window.got++ })
+            addEventListener('contextmenu', () => setTimeout(() => document.documentElement.requestFullscreen(), 700))
+        })
+        await rightClick(run, '#words')
+        assert.ok(await until(() => run.page.evaluate(() => Boolean(document.fullscreenElement))), 'the page is full')
+        assert.ok(await until(async () => !(await isOpen(run))), 'the list is closed')
+        await press(run, 'b')
+        assert.ok(await until(() => run.page.evaluate(() => window.got > 0)), 'the key reached the page')
+    } finally { await S.closeApp(run.app) }
+})

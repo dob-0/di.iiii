@@ -21,8 +21,8 @@ const isDragSurface = (element, styleOf) => {
 }
 const hasOwnWords = (element) => Array.from(element.childNodes || []).some((node) => node.nodeType === 3 && node.textContent.trim())
 
-// What a press on this element may do: 'words' (choose), 'none' (nothing), or
-// 'drag' (nothing, and words chosen before are let go).
+// What a press on this element may do: 'words' (choose), 'none' or 'drag'
+// (nothing; words chosen before are let go).
 export const pressMeaning = (target, { pointerType = 'mouse', styleOf = (node) => getComputedStyle(node) } = {}) => {
     const element = elementOf(target)
     if (!element || element.nodeType !== 1) return 'words'
@@ -43,9 +43,10 @@ export function installTextSelection(view = window, options = {}) {
     let press = null
     const onDown = (event) => {
         press = pressMeaning(event.target, { ...options, pointerType: event.pointerType || 'mouse' })
-        // An editor may keep the press for itself, and then the browser leaves
-        // the old words chosen: the next Ctrl+C would copy them, not the object.
-        if (press === 'drag' && event.button === 0 && !isTypingTarget(doc.activeElement)) chosenWords(view)?.removeAllRanges()
+        // A press on a surface or a control (a row of a list, a button) may leave
+        // the old words chosen: the next Ctrl+C would copy them, not the object
+        // just picked. A finger chooses and lets go by the browser's own rules.
+        if (press !== 'words' && event.button === 0 && event.pointerType !== 'touch' && !isTypingTarget(doc.activeElement)) chosenWords(view)?.removeAllRanges()
     }
     // the choice by keys (Ctrl+A) comes with no press
     const onKey = (event) => {
