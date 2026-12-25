@@ -107,6 +107,7 @@ const keyAction = (input, isMac = false) => {
     if (mod && !input.alt && !input.shift && lower === 'w') return 'closeTab'
     if (!isMac && input.control && key === 'F4') return 'closeTab'
     if (mod && !input.alt && !input.shift && lower === 't') return 'newTab'
+    if (mod && !input.alt && input.shift && lower === 't') return 'reopenTab'
     if (mod && !input.alt && !input.shift && lower === 'l') return 'focusAddress'
     if (mod && !input.alt && !input.shift && lower === 'q') return 'quit'
     return null
@@ -114,11 +115,13 @@ const keyAction = (input, isMac = false) => {
 
 // Show mode (a show screen): nothing a stray key or click can do to the page
 // or the window. Quit and close ask (the window's guard); the leave key works.
-const SHOW_REFUSES = Object.freeze(['reload', 'forceReload', 'back', 'forward', 'closeTab', 'newTab', 'navigate', 'focusAddress', 'toggleBar', 'fullScreen', 'zoomIn', 'zoomOut', 'zoomReset', 'activate', 'more', 'tabMenu', 'moveToScreen', 'reveal', 'overlay', 'unlock'])
+const SHOW_REFUSES = Object.freeze(['reload', 'forceReload', 'back', 'forward', 'closeTab', 'newTab', 'navigate', 'focusAddress', 'toggleBar', 'fullScreen', 'zoomIn', 'zoomOut', 'zoomReset', 'activate', 'more', 'tabMenu', 'moveToScreen', 'reveal', 'overlay', 'unlock',
+    'find', 'print', 'reopenTab', 'reloadTab', 'twice', 'closeOthers', 'showFull', 'pick'])
 const showAllows = (action) => !SHOW_REFUSES.includes(action)
 
 // What a locked live desk refuses: everything that would leave, reload or close it.
-const LOCKED_REFUSES = Object.freeze(['reload', 'back', 'forward', 'closeTab', 'quit', 'navigate', 'focusAddress'])
+// Find would take the keys from the desk, and a print would hold its page.
+const LOCKED_REFUSES = Object.freeze(['reload', 'back', 'forward', 'closeTab', 'quit', 'navigate', 'focusAddress', 'find', 'print'])
 
 const createTabs = ({ mainOrigin, homeUrl }) => {
     let nextId = 1

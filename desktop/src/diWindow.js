@@ -23,6 +23,7 @@ const { createTabs, addressFromInput, searchUrlFor, keyAction, showAllows } = re
 const { isAllowedUrl, canOpenExternal, isWebUrl } = require('./policy')
 const { createCrashRetry, CRASH_DELAYS_MS } = require('./crashRetry')
 const { hasUnsaved, createLeaveAsk } = require('./unsaved')
+const { rowsFor, printRows } = require('./pageMenu')
 const path = require('node:path')
 const { stepZoom, zoomLabel } = require('./zoom')
 const { QUIT_AGAIN_MS } = require('./quitGuard')
@@ -39,12 +40,17 @@ const pagePreferences = () => ({ ...PAGE_PREFERENCES, preload: path.join(__dirna
 const READ_WORLD = 1001
 const READ_MODE = "(() => { const chip = document.querySelector('.tree-chip[data-mode]'); return chip ? String(chip.dataset.mode) : '' })()"
 
+const BAR_EDITS = Object.freeze(['cut', 'copy', 'paste', 'selectAll'])
 const createDiWindow = ({
     electron, target, toolbarUrl, preload, openExternalGate, showOffline, guard,
     zoomStore = null, crashDelays = CRASH_DELAYS_MS, isMac = process.platform === 'darwin',
     start = {}, holdHint = false, escTapLeaves = ESC_TAP_LEAVES_FULL_SCREEN, screensOf = () => [], displayOf = () => null,
     onMoveTab = () => {}, onChange = () => {}, onClosing = () => {}, onClosed = () => {}, onForgetMedia = () => {},
-    askUnsaved = async () => true, onQuit = () => guard.quitByPerson()
+    askUnsaved = async () => true, onQuit = () => guard.quitByPerson(),
+    // the right-click lines that reach outside this window (pageActions.js, main.js)
+    pageActions = null, openOutside = () => {}, onOpenOnScreen = () => {}, onShowFull = () => {},
+    // tabs closed lately, in any di window: { url, title, entries, index }
+    closedTabs = []
 }) => {
     const { BaseWindow, WebContentsView, ipcMain } = electron
     const model = createTabs({ mainOrigin: target.origin, homeUrl: target.url })
@@ -64,6 +70,11 @@ const createDiWindow = ({
     let show = Boolean(start.show)
     let hint = null
     let hintTimer = null
+    // the page's right-click list while it is drawn: { menu, id, contents, params, works, x, y }
+    let pageMenu = null
+    let pageMenus = 0
+    // find on this page: { id, text, at, matches }, for the open tab
+    let find = null
     // show mode, no di window to ask in: the quit or close question in the hint's corner
     let question = null
     let answerQuestion = null
@@ -127,9 +138,12 @@ const createDiWindow = ({
             mode: { folded: model.isFolded(), fullScreen: appFull, revealed: revealed && collapsed(), show, hint, question },
             zoom: zoomLabel(zoomNow()),
             tabCount: model.count(),
-            screens: screensOf(api)
+            screens: screensOf(api),
+            canReopen: closedTabs.length > 0,
+            find: find ? { text: find.text, at: find.at, matches: find.matches, focus: find.focus } : null
         })
         focusAddress = false
+        if (find) find.focus = false
     }
 
     const raiseToolbar = () => {
@@ -184,6 +198,8 @@ const createDiWindow = ({
 
     const setFull = (on) => {
         if (win.isDestroyed()) return
+        closePageMenu()
+        endFind(false)
         appFull = Boolean(on)
         revealed = false
         overlay = false
@@ -244,6 +260,169 @@ const createDiWindow = ({
         send()
     }
 
+    // ---- find on this page ----
+    const openFind = () => {
+        const id = model.activeId()
+        const view = activeView()
+        if (!view || !model.allows('find')) return
+        if (!find) find = { id, text: '', at: 0, matches: null, focus: true }
+        find.focus = true
+        if (collapsed()) { revealed = true; layout() }
+        send()
+        toolbar.webContents.focus()
+    }
+    const findText = (text) => {
+        const view = find && views.get(find.id)
+        if (!view || view.webContents.isDestroyed()) return
+        find.text = String(text || '').slice(0, 500)
+        find.at = 0
+        find.matches = null
+        if (find.text) view.webContents.findInPage(find.text, { findNext: true })
+        else view.webContents.stopFindInPage('clearSelection')
+        send()
+    }
+    const findStep = (step) => {
+        const view = find && find.text && views.get(find.id)
+        if (view && !view.webContents.isDestroyed()) view.webContents.findInPage(find.text, { forward: step !== -1, findNext: false })
+    }
+    // The found words stay chosen in the page, as in every browser: Ctrl+C copies them.
+    const endFind = (back = true) => {
+        if (!find) return
+        const view = views.get(find.id)
+        find = null
+        if (view && !view.webContents.isDestroyed()) view.webContents.stopFindInPage('keepSelection')
+        if (collapsed()) { revealed = false; layout() }
+        send()
+        if (back) focusPage()
+    }
+
+    // ---- a right click on the page (pageMenu.js says which lines) ----
+    const drawPageMenu = (list) => { if (!toolbar.webContents.isDestroyed()) toolbar.webContents.send('di-bar-page-menu', list) }
+    // A press on the drawn list takes the keys from the page, and a field that
+    // ends its edit when it loses them (a name being changed) would be gone
+    // before "Paste" reaches it. While the list is open over a field, the page
+    // is told it still has them, as with a system menu (Emulation.setFocusEmulationEnabled).
+    const holdField = (contents) => {
+        const tools = contents.debugger
+        if (!tools || tools.isAttached()) return () => {}
+        try { tools.attach('1.3') } catch { return () => {} }
+        tools.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {})
+        return () => { setTimeout(() => { try { if (!contents.isDestroyed() && tools.isAttached()) tools.detach() } catch { /* gone */ } }, 150) }
+    }
+    const openPageMenu = (contents, id, params, rows, works = [], title = '') => {
+        const letGo = pageMenu ? pageMenu.letGo : params.isEditable ? holdField(contents) : () => {}
+        pageMenu = { menu: ++pageMenus, id, contents, params, works, letGo }
+        drawPageMenu({ menu: pageMenu.menu, x: params.atX, y: params.atY, rows, title })
+    }
+    const closePageMenu = () => {
+        if (!pageMenu) return
+        pageMenu.letGo()
+        pageMenu = null
+        drawPageMenu(null)
+    }
+    const rightClick = async (contents, id, params) => {
+        if (show || htmlFull() || id !== model.activeId() || !pageActions) return
+        const kinds = [params.mediaType === 'image', params.linkURL, !params.isEditable && String(params.selectionText || '').trim()].filter(Boolean)
+        const works = kinds.length ? await pageActions.works(contents) : []
+        if (win.isDestroyed() || contents.isDestroyed() || show || htmlFull() || id !== model.activeId()) return
+        const tab = model.get(id)
+        const page = views.get(id).getBounds()
+        const rows = rowsFor(params, {
+            isMac,
+            canBack: tab.canBack,
+            locked: model.isLocked(id),
+            url: tab.url,
+            screens: screensOf(api),
+            works: works.map(({ key, title, takes }) => ({ key, title, takes }))
+        })
+        openPageMenu(contents, id, { ...params, atX: page.x + params.x, atY: page.y + params.y }, rows, works)
+    }
+    const openPrint = async (at = null) => {
+        const id = model.activeId()
+        const view = activeView()
+        if (!view || !pageActions || !model.allows('print')) return
+        const contents = view.webContents
+        const printers = await pageActions.printers(contents)
+        if (win.isDestroyed() || contents.isDestroyed() || id !== model.activeId()) return
+        const page = view.getBounds()
+        const where = at || { atX: page.x + Math.max(8, Math.round(page.width / 2) - 110), atY: page.y + 8 }
+        openPageMenu(contents, id, { atX: where.atX, atY: where.atY }, printRows(printers), [], 'Print or save as PDF')
+    }
+    // The person picked a line. What it acts on is what the app kept, never what the toolbar says.
+    const pick = (choice) => {
+        if (!pageMenu || !choice || choice.menu !== pageMenu.menu) return
+        const { contents, params, works, letGo, id } = pageMenu
+        pageMenu = null
+        letGo()
+        if (contents.isDestroyed() || id !== model.activeId()) return
+        const tab = model.get(id)
+        const work = () => works.find((w) => w.key === choice.arg)
+        const web = (url) => isAllowedUrl(url, target.allowed) || isWebUrl(url)
+        // the page has the keys again before anything is done in it
+        if (choice.id !== 'find') contents.focus()
+        switch (choice.id) {
+        case 'spell': if ((params.dictionarySuggestions || []).includes(choice.arg)) contents.replaceMisspelling(choice.arg); break
+        case 'cut': contents.cut(); break
+        case 'copy': contents.copy(); break
+        case 'paste': contents.paste(); break
+        case 'pasteWords': contents.pasteAndMatchStyle(); break
+        case 'chooseAll': contents.selectAll(); break
+        case 'copyPicture': pageActions.copyPicture(win, contents, params); break
+        case 'savePicture': pageActions.savePicture(win, contents, params); break
+        case 'openPicture': if (web(params.srcURL)) openTab(params.srcURL); break
+        case 'copyPictureAddress': pageActions.copyWords(params.srcURL); break
+        case 'openLink': if (web(params.linkURL)) openTab(params.linkURL); break
+        case 'linkOnScreen': if (web(params.linkURL)) onOpenOnScreen(api, params.linkURL, choice.arg); break
+        case 'copyLink': pageActions.copyWords(String(params.linkURL).replace(/^mailto:/i, '')); break
+        case 'linkOutside': if (canOpenExternal(params.linkURL)) openOutside(params.linkURL); break
+        case 'search': { const url = searchUrlFor(params.selectionText); if (url) openTab(url); break }
+        case 'workPicture': if (work()) pageActions.putInWork(win, work(), 'picture', contents, params); break
+        case 'workLink': if (work()) pageActions.putInWork(win, work(), 'link', contents, params); break
+        case 'workWords': if (work()) pageActions.putInWork(win, work(), 'words', contents, params); break
+        case 'back': run('back'); break
+        case 'reload': run('reload'); break
+        case 'find': openFind(); break
+        case 'print': openPrint(params); break
+        case 'copyAddress': pageActions.copyWords(tab.url); break
+        case 'pageOutside': if (canOpenExternal(tab.url)) openOutside(tab.url); break
+        case 'savePdf': pageActions.savePdf(win, contents, tab.title); break
+        case 'printPaper': pageActions.printPaper(win, contents); break
+        default: break
+        }
+    }
+
+    // ---- a tab's own list ----
+    const reloadTab = async (id) => {
+        const view = views.get(id)
+        if (!view || !model.allows('reload', id)) return
+        if (pending.has(id)) { loadPending(id); return }
+        // a page behind that is not saved comes forward, so its question is about what the person sees
+        if (id !== model.activeId() && await hasUnsaved(view.webContents)) run('activate', id)
+        if (views.get(id) === view && !view.webContents.isDestroyed() && model.allows('reload', id)) going(id, () => view.webContents.reload())
+    }
+    const closeOthers = async (id) => {
+        if (!views.has(id)) return
+        for (const other of model.ids()) {
+            if (win.isDestroyed() || !views.has(id)) return
+            if (other === id || model.isLocked(other)) continue
+            // "Stay" on a page that is not saved ends it: nothing more closes
+            if (await closeTab(other) === false) return
+        }
+        if (!win.isDestroyed() && views.has(id) && id !== model.activeId()) run('activate', id)
+    }
+    // The tab closed last, with its way back (its history, where it was read to).
+    const reopenTab = () => {
+        const last = closedTabs.pop()
+        if (!last) return
+        const id = openTab(last.url, { title: last.title, load: false })
+        pending.delete(id)
+        const contents = views.get(id).webContents
+        const load = () => { if (!contents.isDestroyed()) contents.loadURL(last.url) }
+        if (last.entries.length) contents.navigationHistory.restore({ entries: last.entries, index: last.index }).catch((error) => { if (error && error.code !== 'ERR_ABORTED' && !contents.getURL()) load() })
+        else load()
+        focusPage()
+    }
+
     // An action from the toolbar, a key or the menu. The model says no for a
     // locked live desk, show mode for anything a stray key could do; then
     // nothing happens and nothing takes focus.
@@ -267,9 +446,24 @@ const createDiWindow = ({
         case 'reload': if (contents && model.allows('reload')) going(id, () => contents.reload()); break
         case 'forceReload': if (contents && model.allows('reload')) going(id, () => contents.reloadIgnoringCache()); break
         case 'newTab': openTab(target.url); break
+        case 'find': openFind(); break
+        case 'findText': findText(arg); break
+        case 'findStep': findStep(arg); break
+        case 'findClose': endFind(); break
+        case 'print': openPrint(); break
+        // the bar's own fields (the address, the find words)
+        case 'barEdit': if (BAR_EDITS.includes(arg)) toolbar.webContents[arg](); break
+        case 'pick': pick(arg); break
+        // the list closed with no pick: the page has the keys again
+        case 'pageMenuClosed': if (pageMenu && arg === pageMenu.menu) { pageMenu.letGo(); pageMenu = null; focusPage() } break
+        case 'reopenTab': reopenTab(); break
+        case 'reloadTab': reloadTab(arg); break
+        case 'twice': if (model.get(arg)) openTab(model.get(arg).url); break
+        case 'closeOthers': closeOthers(arg); break
+        case 'showFull': if (arg && model.get(arg.id) && Number.isFinite(arg.screen)) onShowFull(model.get(arg.id).url, arg.screen); break
         case 'closeTab': closeTab(typeof arg === 'number' ? arg : id); break
         case 'activate':
-            if (typeof arg === 'number' && model.activate(arg)) { loadPending(arg); layout(); send(); focusPage(); onChange() }
+            if (typeof arg === 'number' && model.activate(arg)) { closePageMenu(); if (find && find.id !== arg) endFind(false); loadPending(arg); layout(); send(); focusPage(); onChange() }
             break
         case 'unlock': if (model.unlock(id)) send(); break
         case 'unlockDesk': if (model.unlockAll()) send(); break
@@ -337,6 +531,12 @@ const createDiWindow = ({
 
     // Esc in full screen: the rule and its one switch are in escRule.js.
     const onPageKey = (event, input) => {
+        // the page's right-click list is open: the keys are the list's
+        if (pageMenu) {
+            event.preventDefault()
+            if (input.type === 'keyDown' || input.type === 'rawKeyDown') toolbar.webContents.send('di-bar-menu-key', input.key)
+            return
+        }
         const heldMs = esc.feed(input)
         const action = keyAction(input, isMac)
         if (!action) return
@@ -391,12 +591,21 @@ const createDiWindow = ({
         listen('did-navigate-in-page', (event, next, isMainFrame) => { if (isMainFrame) leave.moved() })
         const update = (next) => {
             if (String(next).startsWith('di-offline:')) return
+            if (pageMenu && pageMenu.id === id) closePageMenu()
             model.navigated(id, next, historyOf(contents))
             applyZoom(contents, next)
             send()
             onChange()
         }
-        listen('did-navigate', (event, next) => update(next))
+        listen('did-navigate', (event, next) => { if (find && find.id === id) endFind(false); update(next) })
+        // `frame` does not come along in a copy of the params ({ ...params })
+        listen('context-menu', (event, params) => { rightClick(contents, id, { ...params, frame: params.frame }) })
+        listen('found-in-page', (event, result) => {
+            if (!find || find.id !== id) return
+            find.at = result.activeMatchOrdinal
+            find.matches = result.matches
+            send()
+        })
         listen('did-navigate-in-page', (event, next, isMainFrame) => { if (isMainFrame) update(next) })
         // The offline and crash pages (di-offline:) never name the tab: it keeps
         // its last real title, and the session keeper saves that (review r5).
@@ -433,7 +642,7 @@ const createDiWindow = ({
         listen('before-input-event', onPageKey)
         // Ctrl+wheel (and a pinch) on a page that does not use it itself
         listen('zoom-changed', (event, direction) => run(direction === 'in' ? 'zoomIn' : 'zoomOut'))
-        listen('enter-html-full-screen', () => { fullScreenId = id; revealed = false; overlay = false; if (!win.isFullScreen()) win.setFullScreen(true); layout() })
+        listen('enter-html-full-screen', () => { closePageMenu(); fullScreenId = id; revealed = false; overlay = false; if (!win.isFullScreen()) win.setFullScreen(true); layout() })
         listen('leave-html-full-screen', () => {
             if (fullScreenId === id) fullScreenId = null
             // the window stays full screen when the person had it so (F11, show mode)
@@ -474,6 +683,8 @@ const createDiWindow = ({
     }
 
     const openTab = (url, { activate = true, title = '', load = true } = {}) => {
+        // the found words and the open list are about the tab before
+        if (activate) { closePageMenu(); endFind(false) }
         const view = new WebContentsView({ webPreferences: pagePreferences() })
         view.setBackgroundColor('#000000')
         const id = model.open(url, { activate })
@@ -491,6 +702,8 @@ const createDiWindow = ({
     const release = (id) => {
         const view = views.get(id)
         if (!view) return null
+        if (pageMenu && pageMenu.id === id) closePageMenu()
+        if (find && find.id === id) endFind(false)
         const tab = model.get(id)
         const url = pending.get(id) || null
         pending.delete(id)
@@ -512,6 +725,8 @@ const createDiWindow = ({
     }
     // ...and comes into this one, open.
     const adopt = ({ view, tab, pendingUrl = null }) => {
+        closePageMenu()
+        endFind(false)
         const id = model.adopt(tab)
         addView(view, id)
         if (pendingUrl) view.webContents.loadURL(pendingUrl)
@@ -526,27 +741,47 @@ const createDiWindow = ({
     const closing = new Set()
     const closeTab = async (id) => {
         const asked = views.get(id)
-        if (!asked || closing.has(id) || !model.allows('closeTab', id)) return
+        if (!asked || closing.has(id) || !model.allows('closeTab', id)) return false
         closing.add(id)
         try {
             if (!pending.has(id) && await hasUnsaved(asked.webContents)) {
-                if (win.isDestroyed() || views.get(id) !== asked) return
+                if (win.isDestroyed() || views.get(id) !== asked) return false
                 // the question is about a page the person sees
                 if (id !== model.activeId()) run('activate', id)
-                if (!await askUnsaved(api, 1)) return
+                if (!await askUnsaved(api, 1)) return false
             }
         } finally {
             closing.delete(id)
         }
         // the window or the tab may be gone (moved, closed) since the question
-        if (win.isDestroyed() || views.get(id) !== asked) return
+        if (win.isDestroyed() || views.get(id) !== asked) return false
         dropTab(id)
+        return true
+    }
+    // "Reopen closed tab": the last 25, never the app's own offline page.
+    const rememberClosed = (tab, contents) => {
+        if (show || !tab || !(isAllowedUrl(tab.url, target.allowed) || isWebUrl(tab.url))) return
+        let entries = []
+        let index = 0
+        try {
+            const history = contents.navigationHistory
+            const at = history.getActiveIndex()
+            const all = history.getAllEntries()
+            const own = (entry) => isAllowedUrl(entry.url, target.allowed) || isWebUrl(entry.url)
+            if (all[at] && own(all[at])) { entries = all.filter(own); index = entries.indexOf(all[at]) }
+        } catch { /* its address is enough */ }
+        closedTabs.push({ url: tab.url, title: tab.title, entries, index })
+        if (closedTabs.length > 25) closedTabs.shift()
     }
     const dropTab = (id) => {
         const view = views.get(id)
         if (!view) return
+        const was = model.get(id)
         const next = model.close(id)
         if (next === false) return
+        if (pageMenu && pageMenu.id === id) closePageMenu()
+        if (find && find.id === id) endFind(false)
+        rememberClosed(was, view.webContents)
         const unwire = unwires.get(id)
         if (unwire) unwire()
         unwires.delete(id)
@@ -658,6 +893,8 @@ const createDiWindow = ({
     })
     win.on('closed', () => {
         clearTimeout(relayoutTimer)
+        pageMenu = null
+        find = null
         for (const name of SCREEN_EVENTS) electron.screen.removeListener(name, onScreens)
         ipcMain.removeListener('di-bar', onBar)
         keepAwake(false)

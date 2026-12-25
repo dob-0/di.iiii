@@ -141,9 +141,9 @@ test('app on a fixture page and on an unreachable address', async (t) => {
             assert.equal(page.url(), allowedUrl, 'the first tab stayed on its address')
             assert.equal(tabPages(app).length, tabsBefore + 1, 'one tab more, no other window or tab')
             assert.equal(await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().length), 1, 'one window')
-            // the toolbar page has no Node either, and only its two functions
+            // the toolbar page has no Node either, and only these four functions
             assert.equal(await main.bar.evaluate(() => typeof require), 'undefined')
-            assert.deepEqual(await main.bar.evaluate(() => Object.keys(window.diBar).sort()), ['onState', 'send'])
+            assert.deepEqual(await main.bar.evaluate(() => Object.keys(window.diBar).sort()), ['onMenuKey', 'onPageMenu', 'onState', 'send'])
         })
 
         await t.test('an unreachable address shows the offline page with a retry link', async () => {

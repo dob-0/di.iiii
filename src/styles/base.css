@@ -321,6 +321,19 @@ body,
     -webkit-touch-callout: none;
 }
 
+/* With a mouse the words of a page can be chosen and copied, as on any page
+   (owner 2026-12-25). A surface that is dragged keeps its own user-select: none,
+   and utils/textSelection.js stops a choice that starts with a drag, on a
+   control or on empty space. Fingers keep the rule above: a drag is a drag. */
+@media (hover: hover) and (pointer: fine) {
+    html,
+    body,
+    #root {
+        -webkit-user-select: auto;
+        user-select: auto;
+    }
+}
+
 input,
 textarea,
 [contenteditable="true"]
