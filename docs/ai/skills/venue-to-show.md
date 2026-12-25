@@ -83,7 +83,7 @@ look at the end**, and `venue_to_show_check.py` on it exiting 0 apart from the r
 scripts (`scripts/place/moxir_v*.py`), 131 MOXIR rig files, 628 MOXIR ledger rows (327 rows on 10-15 alone), 4 lead
 hand-overs in one day.
 
-## 5. What is still outside di.iiii (ledger rows, each a Sonnet job)
+## 5. What is still outside di.iiii (ledger rows, each a small job)
 
 The scenes design tools (`scenes50.py`, `palette.py`, `laser_design.py`, `outside_rule.py`, `sheet.py`, `laser_sheet.py`) and the
 read-back (`readback.py`) live in `~/work/agent-reports-2026-10-15/moxir-50/` · the light-environment table tools

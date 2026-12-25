@@ -29,7 +29,7 @@ export const AI_DOC_SCOPES = [
     title: 'Repo Root',
     role: 'repo-wide routing, lane selection, validation defaults, and documentation policy',
     primaryRoles: ['Technical Architect (TA)', 'Documentation Engineer (DE)'],
-    primaryModel: 'Sonnet',
+    primaryModel: 'Opus',
     roleCard: 'docs/ai/roles/technical-architect.md',
     cursorRuleFile: '00-repo-core.mdc',
     alwaysApply: true
@@ -40,7 +40,7 @@ export const AI_DOC_SCOPES = [
     title: 'Shared Project Layer',
     role: 'shared project-document logic, sync, presence, imports, and public viewer behavior',
     primaryRoles: ['Node System Engineer (NSE)', 'Schema/Protocol Engineer (SPE)'],
-    primaryModel: 'Sonnet',
+    primaryModel: 'Opus',
     roleCard: 'docs/ai/roles/node-system-engineer.md',
     applyTo: 'src/project/**/*',
     cursorRuleFile: '10-src-project.mdc'
@@ -51,7 +51,7 @@ export const AI_DOC_SCOPES = [
     title: 'Studio Main Lane',
     role: 'the main shipped Studio authoring lane, shell, routing, and Studio-only UX',
     primaryRoles: ['UI/UX Engineer (UX)'],
-    primaryModel: 'Sonnet',
+    primaryModel: 'Opus',
     roleCard: 'docs/ai/roles/ui-ux-engineer.md',
     applyTo: 'src/studio/**/*',
     cursorRuleFile: '20-src-studio.mdc'
@@ -66,7 +66,7 @@ export const AI_DOC_SCOPES = [
     title: 'Node Editor Lane',
     role: 'the node canvas, node registry, graph runtime, and the windows on that surface',
     primaryRoles: ['Node System Engineer (NSE)'],
-    primaryModel: 'Sonnet',
+    primaryModel: 'Opus',
     roleCard: 'docs/ai/roles/node-system-engineer.md',
     applyTo: 'src/raw/**/*',
     cursorRuleFile: '40-src-raw.mdc'
@@ -88,7 +88,7 @@ export const AI_DOC_SCOPES = [
     title: 'serverXR Backend Source',
     role: 'backend auth, persistence, routes, uploads, publish state, SSE, and Socket.IO behavior',
     primaryRoles: ['Backend/API Engineer (BAE)'],
-    primaryModel: 'Sonnet',
+    primaryModel: 'Opus',
     roleCard: 'docs/ai/roles/backend-api-engineer.md',
     applyTo: 'serverXR/src/**/*',
     cursorRuleFile: '50-serverxr-src.mdc'
@@ -99,7 +99,7 @@ export const AI_DOC_SCOPES = [
     title: 'Automation Scripts',
     role: 'developer automation, release helpers, maintenance scripts, and repeatable repo tasks',
     primaryRoles: ['Infrastructure Engineer (IE)'],
-    primaryModel: 'Haiku',
+    primaryModel: 'Opus',
     roleCard: 'docs/ai/roles/infrastructure-engineer.md',
     applyTo: 'scripts/**/*',
     cursorRuleFile: '60-scripts.mdc'
@@ -110,7 +110,7 @@ export const AI_DOC_SCOPES = [
     title: 'Deploy Docs And Templates',
     role: 'versioned deployment docs, env examples, and checked-in deploy templates',
     primaryRoles: ['Infrastructure Engineer (IE)'],
-    primaryModel: 'Haiku',
+    primaryModel: 'Opus',
     roleCard: 'docs/ai/roles/infrastructure-engineer.md',
     applyTo: 'deploy/**/*',
     cursorRuleFile: '70-deploy.mdc'
@@ -181,16 +181,16 @@ Every task has one primary owner. Match the file path to the role, read the role
 
 | Path | Primary Role | Role Card | Min Model |
 |------|-------------|-----------|-----------|
-| \`src/raw/styles/\`, \`src/styles/\`, \`*.css\` | UI/UX Engineer (UX) | \`docs/ai/roles/ui-ux-engineer.md\` | Sonnet |
-| \`src/raw/components/\`, \`src/studio/\` | UI/UX Engineer (UX) | \`docs/ai/roles/ui-ux-engineer.md\` | Sonnet |
-| \`src/raw/components/RawViewport.jsx\`, \`src/objectComponents/\` | 3D/Viewport Engineer (VPE) | \`docs/ai/roles/viewport-3d-engineer.md\` | Sonnet |
-| \`src/project/nodeRegistry.js\`, \`src/raw/utils/node*.js\` | Node System Engineer (NSE) | \`docs/ai/roles/node-system-engineer.md\` | Sonnet |
-| \`serverXR/src/\` | Backend/API Engineer (BAE) | \`docs/ai/roles/backend-api-engineer.md\` | Sonnet |
+| \`src/raw/styles/\`, \`src/styles/\`, \`*.css\` | UI/UX Engineer (UX) | \`docs/ai/roles/ui-ux-engineer.md\` | Opus |
+| \`src/raw/components/\`, \`src/studio/\` | UI/UX Engineer (UX) | \`docs/ai/roles/ui-ux-engineer.md\` | Opus |
+| \`src/raw/components/RawViewport.jsx\`, \`src/objectComponents/\` | 3D/Viewport Engineer (VPE) | \`docs/ai/roles/viewport-3d-engineer.md\` | Opus |
+| \`src/project/nodeRegistry.js\`, \`src/raw/utils/node*.js\` | Node System Engineer (NSE) | \`docs/ai/roles/node-system-engineer.md\` | Opus |
+| \`serverXR/src/\` | Backend/API Engineer (BAE) | \`docs/ai/roles/backend-api-engineer.md\` | Opus |
 | \`shared/\`, \`src/shared/\` | Schema/Protocol Engineer (SPE) | \`docs/ai/roles/schema-protocol-engineer.md\` | Opus |
-| \`scripts/\`, \`deploy/\`, \`.github/workflows/\`, \`Dockerfile\` | Infrastructure Engineer (IE) | \`docs/ai/roles/infrastructure-engineer.md\` | Haiku |
-| \`*.test.js\`, \`*.test.jsx\` | QA/Test Engineer (QA) | \`docs/ai/roles/qa-test-engineer.md\` | Haiku |
+| \`scripts/\`, \`deploy/\`, \`.github/workflows/\`, \`Dockerfile\` | Infrastructure Engineer (IE) | \`docs/ai/roles/infrastructure-engineer.md\` | Opus |
+| \`*.test.js\`, \`*.test.jsx\` | QA/Test Engineer (QA) | \`docs/ai/roles/qa-test-engineer.md\` | Opus |
 | \`AGENTS.md\`, \`MANIFESTO.md\`, \`docs/architecture/\` | Technical Architect (TA) | \`docs/ai/roles/technical-architect.md\` | Opus |
-| \`docs/\`, \`PROGRESS.md\`, \`golden_rules.md\` | Documentation Engineer (DE) | \`docs/ai/roles/documentation-engineer.md\` | Haiku |
+| \`docs/\`, \`PROGRESS.md\`, \`golden_rules.md\` | Documentation Engineer (DE) | \`docs/ai/roles/documentation-engineer.md\` | Opus |
 
 Full guide: \`docs/ai/roles/README.md\` · Model routing: \`docs/ai/roles/model-routing.md\`
 
@@ -201,7 +201,7 @@ const TOKEN_EFFICIENCY_RULES = `## Token / Context Efficiency
 - Read \`AGENTS.md\` and the nearest scoped \`AGENTS.md\`; open your role card only when the task falls in its scope — then stop loading files. Never read \`PROGRESS.md\` (1.6 MB) or \`docs/ai/known-fixes.md\` (0.7 MB) whole: grep them.
 - Do not pre-read docs, architecture files, or tests "just in case". Read them only if blocked.
 - Use targeted grep over directory scans; batch independent commands into one tool call.
-- Model tiers: Haiku (simple edits) → Sonnet (features) → Opus (arch/security only). There is no local tier.`
+- Model: Opus for all chats and helpers (owner choice 2026-11-29, \`AGENTS.md\`). There is no local tier.`
 
 const renderCopilotRepoInstructions = () => `# GitHub Copilot Repository Instructions
 

@@ -299,7 +299,7 @@ If `git status` shows unstaged edits you didn't make, assume another agent is mi
 4. Write the exact resume state in your branch's session note (`docs/ai/sessions/<branch>.md`): what's done, what's next, which files are mid-flight.
 Resume the next window from that note, not from memory.
 
-**Files:** `docs/ai/sessions/` (resume state), `docs/ai/roles/model-routing.md` (cheapest-adequate-model routing).
+**Files:** `docs/ai/sessions/` (resume state), `docs/ai/roles/model-routing.md` (one model for all work; tables for a small plan).
 
 ### Valuable perks and conventions get codified the same session they appear — never left only in chat
 

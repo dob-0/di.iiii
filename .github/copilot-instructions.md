@@ -21,16 +21,16 @@ Every task has one primary owner. Match the file path to the role, read the role
 
 | Path | Primary Role | Role Card | Min Model |
 |------|-------------|-----------|-----------|
-| `src/raw/styles/`, `src/styles/`, `*.css` | UI/UX Engineer (UX) | `docs/ai/roles/ui-ux-engineer.md` | Sonnet |
-| `src/raw/components/`, `src/studio/` | UI/UX Engineer (UX) | `docs/ai/roles/ui-ux-engineer.md` | Sonnet |
-| `src/raw/components/RawViewport.jsx`, `src/objectComponents/` | 3D/Viewport Engineer (VPE) | `docs/ai/roles/viewport-3d-engineer.md` | Sonnet |
-| `src/project/nodeRegistry.js`, `src/raw/utils/node*.js` | Node System Engineer (NSE) | `docs/ai/roles/node-system-engineer.md` | Sonnet |
-| `serverXR/src/` | Backend/API Engineer (BAE) | `docs/ai/roles/backend-api-engineer.md` | Sonnet |
+| `src/raw/styles/`, `src/styles/`, `*.css` | UI/UX Engineer (UX) | `docs/ai/roles/ui-ux-engineer.md` | Opus |
+| `src/raw/components/`, `src/studio/` | UI/UX Engineer (UX) | `docs/ai/roles/ui-ux-engineer.md` | Opus |
+| `src/raw/components/RawViewport.jsx`, `src/objectComponents/` | 3D/Viewport Engineer (VPE) | `docs/ai/roles/viewport-3d-engineer.md` | Opus |
+| `src/project/nodeRegistry.js`, `src/raw/utils/node*.js` | Node System Engineer (NSE) | `docs/ai/roles/node-system-engineer.md` | Opus |
+| `serverXR/src/` | Backend/API Engineer (BAE) | `docs/ai/roles/backend-api-engineer.md` | Opus |
 | `shared/`, `src/shared/` | Schema/Protocol Engineer (SPE) | `docs/ai/roles/schema-protocol-engineer.md` | Opus |
-| `scripts/`, `deploy/`, `.github/workflows/`, `Dockerfile` | Infrastructure Engineer (IE) | `docs/ai/roles/infrastructure-engineer.md` | Haiku |
-| `*.test.js`, `*.test.jsx` | QA/Test Engineer (QA) | `docs/ai/roles/qa-test-engineer.md` | Haiku |
+| `scripts/`, `deploy/`, `.github/workflows/`, `Dockerfile` | Infrastructure Engineer (IE) | `docs/ai/roles/infrastructure-engineer.md` | Opus |
+| `*.test.js`, `*.test.jsx` | QA/Test Engineer (QA) | `docs/ai/roles/qa-test-engineer.md` | Opus |
 | `AGENTS.md`, `MANIFESTO.md`, `docs/architecture/` | Technical Architect (TA) | `docs/ai/roles/technical-architect.md` | Opus |
-| `docs/`, `PROGRESS.md`, `golden_rules.md` | Documentation Engineer (DE) | `docs/ai/roles/documentation-engineer.md` | Haiku |
+| `docs/`, `PROGRESS.md`, `golden_rules.md` | Documentation Engineer (DE) | `docs/ai/roles/documentation-engineer.md` | Opus |
 
 Full guide: `docs/ai/roles/README.md` · Model routing: `docs/ai/roles/model-routing.md`
 
@@ -41,4 +41,4 @@ Full guide: `docs/ai/roles/README.md` · Model routing: `docs/ai/roles/model-rou
 - Read `AGENTS.md` and the nearest scoped `AGENTS.md`; open your role card only when the task falls in its scope — then stop loading files. Never read `PROGRESS.md` (1.6 MB) or `docs/ai/known-fixes.md` (0.7 MB) whole: grep them.
 - Do not pre-read docs, architecture files, or tests "just in case". Read them only if blocked.
 - Use targeted grep over directory scans; batch independent commands into one tool call.
-- Model tiers: Haiku (simple edits) → Sonnet (features) → Opus (arch/security only). There is no local tier.
+- Model: Opus for all chats and helpers (owner choice 2026-11-29, `AGENTS.md`). There is no local tier.
