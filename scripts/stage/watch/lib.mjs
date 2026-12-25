@@ -273,7 +273,7 @@ export function parsePingMs(stdout) {
 }
 
 // tailscale status --json: PeerStatus has CurAddr (non-empty = direct), Relay (DERP region), LastHandshake, Online,
-// Active (field names read from aylmo's own tailscale, 2026-11-01). A zero time is "0001-01-01T00:00:00Z": never.
+// Active (field names read from main-desk's own tailscale, 2026-11-01). A zero time is "0001-01-01T00:00:00Z": never.
 export function parseTailscale(doc, peerName, nowMs = Date.now()) {
     if (!doc || typeof doc !== 'object') return { state: null }
     const out = { state: doc.BackendState || null, selfOnline: doc.Self ? Boolean(doc.Self.Online) : null, peer: null }

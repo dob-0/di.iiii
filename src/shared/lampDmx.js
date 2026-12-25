@@ -150,15 +150,28 @@ function lampBytes(profile, roleValues, { master = 255 } = {}) {
     const level = values.dimmer != null ? values.dimmer : 255
     const dim = level / 255
     const hasDimmer = roles.includes('dimmer')
-    return roles.map((role) => {
+    // A 16-bit dimmer: coarse + fine/256 is ONE level, scaled by the master as one number, as engine.js does it; a dark
+    // coarse keeps its fine byte dark. The fine byte is named dimmerFine or (older patches) dimmer_fine.
+    const dfi = roles.indexOf('dimmerFine') >= 0 ? roles.indexOf('dimmerFine') : roles.indexOf('dimmer_fine')
+    let fineOut = null
+    const bytes = roles.map((role) => {
         const kind = roleKind(role)
         const val = values[role]
+        if (kind === 'level' && role === 'dimmer' && dfi >= 0) {
+            const fineIn = level < 0.5 ? 0 : clamp8(Number(values[roles[dfi]]) || 0)
+            const exact = Math.max(0, Math.min(255 + 255 / 256, (dim * 255 + fineIn / 256) * lvl))
+            const v = Math.floor(exact)
+            fineOut = Math.min(255, Math.floor((exact - v) * 256))
+            return v
+        }
         if (kind === 'level') return clamp8(dim * 255 * lvl)
         if (kind === 'position') return clamp8(val != null ? val : 128)
         const base = val != null ? val : (ROLE_DEFAULTS[role] != null ? ROLE_DEFAULTS[role] : 0)
         if (kind === 'emitter') return clamp8(base * (hasDimmer ? 1 : lvl * dim))
         return clamp8(base)
     })
+    if (fineOut !== null) bytes[dfi] = fineOut
+    return bytes
 }
 
 // The whole lamp: its mode and what it is told → { bytes, roles }, or { error } when the mode cannot be sent.

@@ -78,7 +78,7 @@ describe('body and timer units', () => {
         expect(await installTimer({ home, node: '/n', cli: '/c', exec, remove: true, ...io })).toBe(0)
         expect(fs.readdirSync(dir)).toEqual([])
     })
-    // aylmo 2026-11-19: the unit named .../versions/<old>/cli/cli.mjs; `di update` keeps the new version and the one before it, so the
+    // main-desk 2026-11-19: the unit named .../versions/<old>/cli/cli.mjs; `di update` keeps the new version and the one before it, so the
     // folder went at the SECOND update (23:30) and 161 runs in a row failed with "Cannot find module". An installed di is versions/<v>/
     // plus a `current` link (paths.mjs): the unit must name the link.
     const fakeVersion = (diRoot, name) => {
@@ -123,7 +123,7 @@ describe('body and timer units', () => {
         fakeVersion(diRoot, '0.4.4-dev.bbbb2222')
         pointCurrent(diRoot, '0.4.4-dev.bbbb2222')
         fs.rmSync(path.join(diRoot, 'versions', '0.4.4-dev.aaaa1111'), { recursive: true })
-        expect(fs.existsSync(v1)).toBe(false) // what the old unit named: this is what failed on aylmo
+        expect(fs.existsSync(v1)).toBe(false) // what the old unit named: this is what failed on main-desk
         expect(fs.readFileSync(stable, 'utf8')).toContain('bbbb2222') // what the unit names now reaches the new version
     })
     it('installTimer with no `cli` and no `diRoot` (only DI_HOME set): the unit names that install\'s `current` link and prints no note', async () => {

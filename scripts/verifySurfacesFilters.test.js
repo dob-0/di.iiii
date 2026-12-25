@@ -6,7 +6,7 @@ const BASE = 'https://diiii.xyz'
 describe('verify:surfaces console filter (F155)', () => {
     it('ignores the artist page\'s Cloudflare beacon CORS line', () => {
         const line = {
-            text: "Access to fetch at 'https://hosq.raftad.com/cdn-cgi/rum?' from origin 'null' has been blocked by CORS policy",
+            text: "Access to fetch at 'https://camp.raftad.com/cdn-cgi/rum?' from origin 'null' has been blocked by CORS policy",
             locationUrl: '',
         }
         expect(isForeignConsoleLine(line, BASE)).toBe(true)

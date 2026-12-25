@@ -5,7 +5,7 @@ One index of every skill under `.claude/skills/`. A skill is a recipe: when to u
 | skill | use it when |
 |---|---|
 | `open-call` | applications are collected, reviewed and closed out for a linked space (apply form, /admin board, transform to exhibition) |
-| `run-di-iiii` | the app must be built, run and driven (sign in, screenshot, two-person flow, tests) to see a change working (`driver.mjs`; on aylmo start servers with `di-dev up <tree>`, not `npm run dev`) |
+| `run-di-iiii` | the app must be built, run and driven (sign in, screenshot, two-person flow, tests) to see a change working (`driver.mjs`; on main-desk start servers with `di-dev up <tree>`, not `npm run dev`) |
 | `venue` | a place (hall) goes from photos to a rig and a show; the index of the venue-* skills below, in order |
 | `venue-paint-plan` | the areas the owner will paint are planned |
 | `venue-read-paint` | the owner's painted areas are read back as data |

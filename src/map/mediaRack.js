@@ -30,8 +30,12 @@ const NO_FRAMES_MS = 6000
 export const MAX_IDLE_PAGES = 2
 
 // Which rack entry a source needs. A colour needs none; a page and a test card
-// are laid out at a size, so the size is part of what they are.
-export const rackKeyFor = (source, frame) => {
+// are laid out at a size, so the size is part of what they are. A clip page
+// takes ONE set of settings (setParams), so two visuals of the same clip with
+// their own settings need a page each: `owner` (the visual's id, given only
+// when it has settings) keeps them apart. The same visual on Output, Preview
+// and the Mapping window still shares one page (MapRackHost.jsx).
+export const rackKeyFor = (source, frame, owner = '') => {
     if (!source) return null
     const size = `${Math.round(frame?.width || 0)}x${Math.round(frame?.height || 0)}`
     switch (source.kind) {
@@ -43,7 +47,7 @@ export const rackKeyFor = (source, frame) => {
         case 'test':
             return `test|${source.ref || DEFAULT_TEST_PATTERN}|${size}`
         case 'html':
-            return source.ref ? `html|${source.ref}|${size}` : null
+            return source.ref ? `html|${source.ref}|${size}${owner ? `|${owner}` : ''}` : null
         default:
             return null
     }

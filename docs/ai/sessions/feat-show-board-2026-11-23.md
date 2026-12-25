@@ -1,7 +1,7 @@
 ## 2026-11-12 — scripts/show/board/ledger_board.py: the work board of a show, from its config
 
 - The owner asked for one page to track a concert's work across chats ("what we do, what is what, what left"); the lead chat on
-  main-desk wrote it as `~/work/platina/board/build.py` and owed landing it here. A studio-laptop chat (dob-05) had built a second
+  main-desk wrote it as `~/work/venue-b/board/build.py` and owed landing it here. A studio-laptop chat (dob-05) had built a second
   board from `board.py`; the owner said "make them one", then picked "finish the board the way the lead wrote it".
 - `ledger_board.py` + `ledger_page.html` are that builder with every show name moved into `board.json` (title, show time,
   ledger, reports, chats, areas, pull requests, branch filter). `facts.md` gives the first section. `board.py` is untouched.

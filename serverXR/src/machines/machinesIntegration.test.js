@@ -90,14 +90,14 @@ describe('tabs on two machines that share a space', () => {
     let syncKey = null
 
     beforeAll(async () => {
-        host = await startServer({ name: 'asuz', requireAuth: true })
+        host = await startServer({ name: 'team-laptop', requireAuth: true })
         expect((await api(host, 'POST', '/api/spaces', { body: { slug: SPACE, label: SPACE, permanent: true } })).status).toBe(201)
-        const minted = await api(host, 'POST', `/api/spaces/${SPACE}/sync-keys`, { body: { label: 'aylmo follows' } })
+        const minted = await api(host, 'POST', `/api/spaces/${SPACE}/sync-keys`, { body: { label: 'main-desk follows' } })
         expect(minted.status).toBe(201)
         syncKey = minted.body.token
 
         follower = await startServer({
-            name: 'aylmo',
+            name: 'main-desk',
             beforeStart: (dataRoot) => writeFile(path.join(dataRoot, 'follows.json'), JSON.stringify({
                 format: 'di.follows',
                 version: 1,
@@ -119,8 +119,8 @@ describe('tabs on two machines that share a space', () => {
             api(host, 'GET', '/api/config'),
             api(follower, 'GET', '/api/config', { token: null })
         ])
-        expect(onHost.body.config.machine.name).toBe('asuz')
-        expect(onFollower.body.config.machine.name).toBe('aylmo')
+        expect(onHost.body.config.machine.name).toBe('team-laptop')
+        expect(onFollower.body.config.machine.name).toBe('main-desk')
         expect(onHost.body.config.machine.id).not.toBe(onFollower.body.config.machine.id)
     })
 
@@ -132,17 +132,17 @@ describe('tabs on two machines that share a space', () => {
     })
 
     it('lists both tabs on both sides, and carries a signal there and back', async () => {
-        const hostHello = await api(host, 'POST', `/api/spaces/${SPACE}/machines/hello`, { body: { peerId: 'tab-on-asuz', role: 'editor' } })
+        const hostHello = await api(host, 'POST', `/api/spaces/${SPACE}/machines/hello`, { body: { peerId: 'tab-on-team-laptop', role: 'editor' } })
         expect(hostHello.status).toBe(200)
-        expect(hostHello.body.machine.name).toBe('asuz')
-        const followerHello = await api(follower, 'POST', `/api/spaces/${SPACE}/machines/hello`, { token: null, body: { peerId: 'tab-on-aylmo', role: 'editor' } })
+        expect(hostHello.body.machine.name).toBe('team-laptop')
+        const followerHello = await api(follower, 'POST', `/api/spaces/${SPACE}/machines/hello`, { token: null, body: { peerId: 'tab-on-main-desk', role: 'editor' } })
         expect(followerHello.status).toBe(200)
-        expect(followerHello.body.machine.name).toBe('aylmo')
+        expect(followerHello.body.machine.name).toBe('main-desk')
 
         const bothListed = (server, token) => async () => {
             const { body } = await api(server, 'GET', `/api/spaces/${SPACE}/machines`, { token })
             const names = Object.fromEntries((body?.peers || []).map(peer => [peer.peerId, peer.machineName]))
-            return names['tab-on-asuz'] === 'asuz' && names['tab-on-aylmo'] === 'aylmo' ? body : false
+            return names['tab-on-team-laptop'] === 'team-laptop' && names['tab-on-main-desk'] === 'main-desk' ? body : false
         }
         await settle('both tabs listed on the host', bothListed(host, API_TOKEN))
         await settle('both tabs listed on the follower', bothListed(follower, null))
@@ -151,23 +151,23 @@ describe('tabs on two machines that share a space', () => {
         const startedUp = Date.now()
         const up = await api(follower, 'POST', `/api/spaces/${SPACE}/signal`, {
             token: null,
-            body: { from: 'tab-on-aylmo', to: 'tab-on-asuz', payload: { type: 'offer', sdp: 'v=0 up' } }
+            body: { from: 'tab-on-main-desk', to: 'tab-on-team-laptop', payload: { type: 'offer', sdp: 'v=0 up' } }
         })
         expect(up).toEqual({ status: 200, body: { ok: true, delivered: 'forwarded' } })
-        const arrivedUp = await api(host, 'GET', `/api/spaces/${SPACE}/signal?peer=tab-on-asuz&wait=5`)
-        expect(arrivedUp.body.messages).toMatchObject([{ from: 'tab-on-aylmo', to: 'tab-on-asuz', payload: { type: 'offer', sdp: 'v=0 up' } }])
+        const arrivedUp = await api(host, 'GET', `/api/spaces/${SPACE}/signal?peer=tab-on-team-laptop&wait=5`)
+        expect(arrivedUp.body.messages).toMatchObject([{ from: 'tab-on-main-desk', to: 'tab-on-team-laptop', payload: { type: 'offer', sdp: 'v=0 up' } }])
         expect(Date.now() - startedUp).toBeLessThan(5000)
 
         // Host tab → follower tab: queued on the host, collected by the
         // follower's held request, delivered to the tab's own mailbox.
         const startedDown = Date.now()
-        const held = api(follower, 'GET', `/api/spaces/${SPACE}/signal?peer=tab-on-aylmo&wait=10`, { token: null })
+        const held = api(follower, 'GET', `/api/spaces/${SPACE}/signal?peer=tab-on-main-desk&wait=10`, { token: null })
         const down = await api(host, 'POST', `/api/spaces/${SPACE}/signal`, {
-            body: { from: 'tab-on-asuz', to: 'tab-on-aylmo', payload: { type: 'answer', sdp: 'v=0 down' } }
+            body: { from: 'tab-on-team-laptop', to: 'tab-on-main-desk', payload: { type: 'answer', sdp: 'v=0 down' } }
         })
         expect(down).toEqual({ status: 200, body: { ok: true, delivered: 'queued' } })
         const arrivedDown = await held
-        expect(arrivedDown.body.messages).toMatchObject([{ from: 'tab-on-asuz', to: 'tab-on-aylmo', payload: { type: 'answer', sdp: 'v=0 down' } }])
+        expect(arrivedDown.body.messages).toMatchObject([{ from: 'tab-on-team-laptop', to: 'tab-on-main-desk', payload: { type: 'answer', sdp: 'v=0 down' } }])
         expect(Date.now() - startedDown).toBeLessThan(5000)
     })
 })

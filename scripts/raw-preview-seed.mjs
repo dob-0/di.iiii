@@ -1,4 +1,4 @@
-// Seeds the MOCT-like project on a scratch stack and returns a signed-in page
+// Seeds the club-night-like project on a scratch stack and returns a signed-in page
 // at 1568x882, DPR 1.25. Shared by verify-raw-preview.mjs and measure-raw-lag.mjs.
 import { chromium } from 'playwright'
 
@@ -19,7 +19,7 @@ export const seedAndOpen = async ({ base, api, db }) => {
     const context = await browser.newContext({ viewport: { width: 1568, height: 882 }, deviceScaleFactor: 1.25 })
     const page = await context.newPage()
     await page.goto(`${base}/login`, { waitUntil: 'domcontentloaded' })
-    const projectId = `moct-${Date.now().toString(36)}`
+    const projectId = `club-night-${Date.now().toString(36)}`
     await page.evaluate(async ({ projectId, pricing }) => {
         const send = (url, body) => fetch(url, { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
         await send('/serverXR/api/spaces/main/projects', { title: projectId, slug: projectId })

@@ -16,7 +16,7 @@ const { createAttemptLimiter } = require('../joinCodeStore.js')
 const { listSyncKeys } = require('../syncKeyStore.js')
 
 const SPACE = 'moxir'
-const HERE = { id: 'machine-here', name: 'aylmo' }
+const HERE = { id: 'machine-here', name: 'main-desk' }
 const OWNER = { authenticated: true, type: 'session', role: 'editor', subject: 'owner-1', spaces: [SPACE] }
 const STRANGER = { authenticated: true, type: 'session', role: 'editor', subject: 'someone-else', spaces: [SPACE] }
 const GUEST = { authenticated: true, type: 'guest', role: 'editor', subject: 'guest:abc', spaces: [SPACE] }
@@ -85,7 +85,7 @@ describe('the join code door (anonymous: the code is the credential)', () => {
         expect(JSON.stringify(peek.body)).not.toContain('dii_sync_')
         expect((await call('POST', '/api/join-codes/peek', { code: issued.code })).status).toBe(200)
 
-        const redeemed = await call('POST', '/api/join-codes/redeem', { code: issued.code, machine: { name: 'ponyo' } })
+        const redeemed = await call('POST', '/api/join-codes/redeem', { code: issued.code, machine: { name: 'show-laptop' } })
         expect(redeemed.status).toBe(201)
         expect(redeemed.body.token.startsWith('dii_sync_')).toBe(true)
         expect(listSyncKeys(SPACE)).toHaveLength(1)
@@ -124,13 +124,13 @@ describe('managing sync (owner or admin; on an install without auth, the person 
     })
 
     it('does not tell a visitor anything about the follow — 403 with auth, 404 without it when not at the machine', async () => {
-        const follow = { remote: 'http://ponyo/serverXR', token: 'dii_sync_x.y', followedAt: 'now' }
+        const follow = { remote: 'http://show-laptop/serverXR', token: 'dii_sync_x.y', followedAt: 'now' }
         const guarded = await boot({ auth: STRANGER, follows: { [SPACE]: follow } })
         expect((await guarded.call('GET', `/api/spaces/${SPACE}/sync`)).status).toBe(403)
         const open = await boot({ atMachine: false, follows: { [SPACE]: follow } })
         const seen = await open.call('GET', `/api/spaces/${SPACE}/sync`)
         expect(seen.status).toBe(404)
-        expect(JSON.stringify(seen.body)).not.toContain('ponyo')
+        expect(JSON.stringify(seen.body)).not.toContain('show-laptop')
         // …and every changing route is closed the same way.
         expect((await open.call('POST', `/api/spaces/${SPACE}/join-codes`)).status).toBe(404)
         expect((await open.call('DELETE', `/api/spaces/${SPACE}/follow`)).status).toBe(404)
@@ -139,15 +139,15 @@ describe('managing sync (owner or admin; on an install without auth, the person 
     })
 
     it('reports the follow, the followers and the live code — and never the key', async () => {
-        const follow = { remote: 'http://ponyo:3000/serverXR', token: 'dii_sync_SECRET.KEY', followedAt: '2026-10-01T04:43:00Z' }
+        const follow = { remote: 'http://show-laptop:3000/serverXR', token: 'dii_sync_SECRET.KEY', followedAt: '2026-10-01T04:43:00Z' }
         const states = [{ spaceId: SPACE, status: 'following', hostAnswering: true, lastAnswerAt: 10, latencyMs: 90, converged: 1, convergedAt: [5], files: { pending: 2, failed: 0, carried: 3, bytesPending: 1 } }]
-        const { call, hub } = await boot({ follows: { [SPACE]: follow }, followStates: states, linkStates: [{ spaceId: SPACE, host: { id: 'h', name: 'ponyo' } }] })
-        hub.noteFollower(SPACE, 'machine-bbbb', 'asuz')
+        const { call, hub } = await boot({ follows: { [SPACE]: follow }, followStates: states, linkStates: [{ spaceId: SPACE, host: { id: 'h', name: 'show-laptop' } }] })
+        hub.noteFollower(SPACE, 'machine-bbbb', 'team-laptop')
         await call('POST', `/api/spaces/${SPACE}/join-codes`)
         const { status, body } = await call('GET', `/api/spaces/${SPACE}/sync`)
         expect(status).toBe(200)
-        expect(body.follows).toMatchObject({ host: { name: 'ponyo' }, status: 'following', latencyMs: 90, clashes: 1, files: { pending: 2 } })
-        expect(body.followers).toMatchObject([{ machineId: 'machine-bbbb', name: 'asuz' }])
+        expect(body.follows).toMatchObject({ host: { name: 'show-laptop' }, status: 'following', latencyMs: 90, clashes: 1, files: { pending: 2 } })
+        expect(body.followers).toMatchObject([{ machineId: 'machine-bbbb', name: 'team-laptop' }])
         expect(body.code.id).toBeTruthy()
         expect(JSON.stringify(body)).not.toContain('SECRET')
         // The words are shown once, to the person who asked, and are not kept to be re-read.
@@ -157,7 +157,7 @@ describe('managing sync (owner or admin; on an install without auth, the person 
     it('a code response says what to type on the other machine, and says so when nothing can reach this one', async () => {
         const lan = await boot()
         const first = (await lan.call('POST', `/api/spaces/${SPACE}/join-codes`)).body
-        expect(first).toMatchObject({ ttlSeconds: 600, addresses: ['http://192.168.1.9:3000'], lan: true, machine: 'aylmo' })
+        expect(first).toMatchObject({ ttlSeconds: 600, addresses: ['http://192.168.1.9:3000'], lan: true, machine: 'main-desk' })
         expect(first.code).toMatch(/^[A-Z]+ · [A-Z]+ · [A-Z]+ · [A-Z]+$/)
         const shut = await boot({ reach: () => ({ lan: false, urls: [] }) })
         expect((await shut.call('POST', `/api/spaces/${SPACE}/join-codes`)).body).toMatchObject({ lan: false, addresses: [] })
@@ -174,7 +174,7 @@ describe('managing sync (owner or admin; on an install without auth, the person 
     })
 
     it('stop following forgets the follow and starts nothing new — and a space not followed answers 404', async () => {
-        const { call, state } = await boot({ follows: { [SPACE]: { remote: 'http://ponyo', token: 't' } } })
+        const { call, state } = await boot({ follows: { [SPACE]: { remote: 'http://show-laptop', token: 't' } } })
         expect((await call('DELETE', `/api/spaces/${SPACE}/follow`)).status).toBe(200)
         expect(state.removed).toEqual([SPACE])
         expect(state.changed).toBe(1)

@@ -69,7 +69,7 @@ describe('di follows — carried by another server on this data folder', () => {
         const text = ui.followList(
             { 'test-desk': { remote: 'http://100.72.53.77:4000/serverXR' } },
             [],
-            { follows: [], carriedHere: false, carriedBy: { pid: 4242, port: 4000, hostname: 'aylmo' } }
+            { follows: [], carriedHere: false, carriedBy: { pid: 4242, port: 4000, hostname: 'main-desk' } }
         )
         const lines = text.split('\n')
         expect(lines[0]).toBe('another di.iiii server on this data folder carries these follows (pid 4242, port 4000). ask that one how they are doing; this one takes over if it stops.')
@@ -98,8 +98,8 @@ describe('di follows — the key\'s scope (SPEC_space_sync_keys.md §13)', () =>
 
     it('lists the key log, refusals in yellow with their reason', () => {
         const text = ui.inviteActions('room', [
-            { keyId: 'abc', keyLabel: 'aylmo follow room', action: 'trash', projectId: 'p1', outcome: 'refused', reason: 'limit', at: 0 },
-            { keyId: 'abc', keyLabel: 'aylmo follow room', action: 'move', projectId: 'p2', toSpaceId: 'other', outcome: 'done', at: 0 }
+            { keyId: 'abc', keyLabel: 'main-desk follow room', action: 'trash', projectId: 'p1', outcome: 'refused', reason: 'limit', at: 0 },
+            { keyId: 'abc', keyLabel: 'main-desk follow room', action: 'move', projectId: 'p2', toSpaceId: 'other', outcome: 'done', at: 0 }
         ])
         expect(text).toContain('trash p1')
         expect(text).toContain('refused: limit')

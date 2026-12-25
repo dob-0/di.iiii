@@ -69,7 +69,7 @@ const SCHEMA = `
 
   -- Ops that claimed a version their project never reached: rows in
   -- project_ops above projects.document_version. Two servers on one data
-  -- folder (2026-10-02, aylmo) left a project at document_version 809 with ops
+  -- folder (2026-10-02, main-desk) left a project at document_version 809 with ops
   -- 805-819, and every later write at 810 failed the UNIQUE index with a 500,
   -- forever. projectStore.js quarantineOrphanOps moves such rows here, with
   -- the reason and the version the project actually stood at, instead of
@@ -594,6 +594,50 @@ const SCHEMA = `
     owner TEXT NOT NULL DEFAULT ''
   );
   CREATE INDEX IF NOT EXISTS idx_sweep_log_space ON sweep_log(space_id, action, at);
+
+  -- Editions (editions/editionStore.js): a file sold in numbered copies. price_usdc
+  -- is in USDC base units (1000000 = 1 USDC). file_sha256 names the server's own
+  -- private copy, <data>/editions/<sha256>.glb. An order keeps the price and pay
+  -- link it was made with, and only the SHA-256 of the buyer's claim secret.
+  -- status: open -> paid | refund | review; a person takes the last two to paid or
+  -- refunded (handled_*). copy_number is null until paid. received_amount and
+  -- reported_fee are MoonPay's own figures. contact: an email or an https address.
+  -- next_check_at: when the server asks MoonPay by itself again; null = no more.
+  -- No SCHEMA_VERSION bump: a new table is invisible to an older build.
+  CREATE TABLE IF NOT EXISTS edition_items (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    price_usdc INTEGER NOT NULL,
+    edition_size INTEGER NOT NULL,
+    paylink_id TEXT NOT NULL,
+    file_sha256 TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 0,
+    contact TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS edition_orders (
+    id TEXT PRIMARY KEY,
+    item_id TEXT NOT NULL REFERENCES edition_items(id),
+    claim_hash TEXT NOT NULL,
+    charge_token TEXT NOT NULL UNIQUE,
+    pay_url TEXT NOT NULL,
+    paylink_id TEXT NOT NULL,
+    price_usdc INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    copy_number INTEGER,
+    tx_signature TEXT,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    next_check_at INTEGER,
+    paid_at INTEGER,
+    received_amount TEXT,
+    reported_fee TEXT,
+    handled_action TEXT,
+    handled_note TEXT,
+    handled_at INTEGER
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_edition_copy ON edition_orders(item_id, copy_number);
 `
 
 // Patch a DatabaseSync instance to expose the better-sqlite3 surface used
@@ -785,6 +829,25 @@ function initDb(dbPath) {
   // `di connect` (docs/architecture/CLI_LOGIN.md, "Connecting a machine"): a device code asks for 'login' (a terminal token, as before) or 'connect' (one editor key per ticked space); `spaces` is the JSON list the person ticked.
   ensureColumn(db, 'cli_device_codes', 'scope', "TEXT NOT NULL DEFAULT 'login'")
   ensureColumn(db, 'cli_device_codes', 'spaces', 'TEXT')
+  // The approve tap (docs/architecture/APPROVE_TAP.md): a pending action a terminal login ASKED for carries the words
+  // shown to the person (JSON: what, where, undo, why, askedBy), the asking login's id, the hash of the pickup secret only
+  // that terminal holds, and the outcome the person sees. Rows without `ask` are the admin gate's, unchanged.
+  ensureColumn(db, 'pending_actions', 'ask', 'TEXT')
+  ensureColumn(db, 'pending_actions', 'ask_token_id', 'TEXT')
+  ensureColumn(db, 'pending_actions', 'pickup_hash', 'TEXT')
+  ensureColumn(db, 'pending_actions', 'picked_up_at', 'INTEGER')
+  ensureColumn(db, 'pending_actions', 'outcome', 'TEXT')
+  // the pick the person tapped for a chat's question (ask.chat.answer, the Monitor's Chats tab, owner N9179); null for other asks
+  ensureColumn(db, 'pending_actions', 'ask_answer', 'TEXT')
+  // Editions, for a database made while the feature was being built. The index waits for its column.
+  ensureColumn(db, 'edition_items', 'contact', 'TEXT')
+  ensureColumn(db, 'edition_orders', 'next_check_at', 'INTEGER')
+  ensureColumn(db, 'edition_orders', 'received_amount', 'TEXT')
+  ensureColumn(db, 'edition_orders', 'reported_fee', 'TEXT')
+  ensureColumn(db, 'edition_orders', 'handled_action', 'TEXT')
+  ensureColumn(db, 'edition_orders', 'handled_note', 'TEXT')
+  ensureColumn(db, 'edition_orders', 'handled_at', 'INTEGER')
+  db.exec('CREATE INDEX IF NOT EXISTS idx_edition_orders_due ON edition_orders(status, next_check_at)')
   ensureColumn(db, 'spaces', 'is_public', 'INTEGER NOT NULL DEFAULT 0')
   ensureColumn(db, 'spaces', 'kind', "TEXT NOT NULL DEFAULT 'normal'")
   ensureColumn(db, 'spaces', 'owner_user_id', 'TEXT')

@@ -6,7 +6,7 @@
 //
 // systemctl is replaced by a fake that records what it was asked and keeps a
 // tiny unit state, so these run on any machine (and in CI) without touching a
-// real systemd. The real thing was proved on aylmo with a throwaway install —
+// real systemd. The real thing was proved on main-desk with a throwaway install —
 // see docs/ai/known-fixes.md.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { spawnSync } from 'node:child_process'
@@ -141,7 +141,7 @@ describe('the unit: systemd watches the server itself', () => {
 
     it('refuses unit names that are not one plain unit', () => {
         for (const bad of ['', 'a/b', 'di@x', 'di.service', '-x', 'x y']) expect(validUnitName(bad)).toBe(false)
-        for (const good of ['di-server', 'di-up-test', 'di_2.local']) expect(validUnitName(good)).toBe(true)
+        for (const good of ['studio-server', 'di-up-test', 'di_2.local']) expect(validUnitName(good)).toBe(true)
     })
 })
 

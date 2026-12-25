@@ -17,7 +17,7 @@ core, the machine sat at 103-105 °C for 19 min, the laser link was lost three t
 | 5 s | MIDI Rx bytes | `/proc/asound/card*/midi*` | sound/core/rawmidi.c; format not read on the stage machine: **unvalidated** |
 | 5 s | laser stops: serverXR's `GET /show-status` (install.sh wires `http://127.0.0.1:4000/show-status`; `--show-status URL\|FILE` to change it). A source that does not answer is a WARN line | the show-status JSON | ours |
 | 5 s | the laser NIC's carrier, carrier_changes, rx_errors | `/sys/class/net/<nic>` | sysfs-class-net ABI |
-| 60 s | gateway ping, DNS, tailscale (direct or DERP, handshake age), cube pings | `/proc/net/route`, `ping`, `tailscale status --json` | PeerStatus fields, read from aylmo's tailscale 2026-11-01 |
+| 60 s | gateway ping, DNS, tailscale (direct or DERP, handshake age), cube pings | `/proc/net/route`, `ping`, `tailscale status --json` | PeerStatus fields, read from main-desk's tailscale 2026-11-01 |
 
 Files: `<record>/<date>/watch.csv`, `link.csv`, `events.log` (START, ALERT, WARN, CLEAR, USB actions, LINK, STOP), and
 `/run/di-stage-watch/latest.json` (rewritten whole each tick). serverXR's `GET /show-status` and the Show desk's one status
@@ -79,17 +79,17 @@ sudo env PATH="$PATH" scripts/stage/watch/install.sh --uninstall                
 
 Install is the owner's window, in daylight, after the show (the stage machine is never changed during one).
 
-## Measured (aylmo, 2026-11-01; not the stage machine)
+## Measured (main-desk, 2026-11-01; not the stage machine)
 
 - A replay at the night's rate (2 655 lines/s) raised ALERT 1-2 ms after the first flood line (target: 10 s).
 - The watch's own CPU over 61 s, steady ticks: idle mean 0.85 % of one core (max 1.20 %), at the night's rate mean 1.19 %
   (max 1.90 %); `--no-link`. The 2015 MacBook's cost is not measured.
-- Re-measured 2026-11-01 04:1x, aylmo busier (load 1.5): idle mean 0.97-1.55 %; at the night's rate 1.57-2.35 % over 13
+- Re-measured 2026-11-01 04:1x, main-desk busier (load 1.5): idle mean 0.97-1.55 %; at the night's rate 1.57-2.35 % over 13
   runs (the round-1 code and the round-2 code side by side, the same feed: no difference beyond the noise). **The 2 % bar
   is met at idle, not reliably at the night's rate.** A leaner line parse with a memo of each message's device gave no
   measurable gain (2.06 vs 2.00 % over 3 paired rounds) and was not kept. The test gates idle under 2 % and the night's
   rate under 3 % (a regression bound, not the bar). Owed: find where the flood's ~1 point goes (a profile, not a guess).
-- `/dev/kmsg` itself is NOT measured: it gives one record per read(), and on aylmo reading it needs root
+- `/dev/kmsg` itself is NOT measured: it gives one record per read(), and on main-desk reading it needs root
   (`kernel.dmesg_restrict = 1`, read 2026-11-01). Owed: one run as root, in daylight. Until then the watch records its own
   CPU on every tick (`self_cpu_pct` in watch.csv), so the first real run records the kmsg path's cost.
 
@@ -97,7 +97,7 @@ Install is the owner's window, in daylight, after the show (the stage machine is
 
 - The MacBook's own numbers (CPU cost, hwmon names, the rawmidi text, `dmesg_restrict`) are read in daylight, read-only.
 - The usbmon bench with the real hub and controller (status -32 per device:endpoint, then the interface cut).
-- The CPUWeight bench for tailscaled (his word: it heats aylmo). N1710 is corrected only from that evidence.
+- The CPUWeight bench for tailscaled (his word: it heats main-desk). N1710 is corrected only from that evidence.
 - The per-port `disable` and uhubctl are not used: they need a hub with per-port power switching (not checked).
 - The record: a `--record` (or the venue's `record`) the watch cannot write falls back to `/var/log/di-stage-watch` with a
   warn alert; a CSV write that fails mid-show is an alert on the next tick. The unit lets the watch write only that path

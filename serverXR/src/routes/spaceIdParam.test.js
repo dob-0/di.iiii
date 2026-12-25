@@ -41,9 +41,9 @@ describe('createSpaceIdParam (unit)', () => {
     const spaceExists = vi.fn().mockResolvedValue(false)
     const findSpaceBySlug = vi.fn().mockResolvedValue({ id: 'cascade' })
     const middleware = createSpaceIdParam({ normalizeSpaceId, spaceExists, findSpaceBySlug })
-    const req = { params: { spaceId: 'cascade-club' } }
+    const req = { params: { spaceId: 'venue-c' } }
     const next = vi.fn()
-    await middleware(req, {}, next, 'cascade-club')
+    await middleware(req, {}, next, 'venue-c')
     expect(req.params.spaceId).toBe('cascade')
     expect(next).toHaveBeenCalledWith()
   })
@@ -94,8 +94,8 @@ describe('the :spaceId param, through a real router', () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'space-id-param-'))
     store = createSpaceStore({ spacesDir: tmpDir, blankScene: { objects: [] } })
 
-    await store.saveSpaceMeta('cascade', store.buildMeta('cascade', { label: 'Cascade Club', isPublic: true }))
-    await store.upsertSpaceMeta('cascade', { slug: 'cascade-club' })
+    await store.saveSpaceMeta('cascade', store.buildMeta('cascade', { label: 'Venue C', isPublic: true }))
+    await store.upsertSpaceMeta('cascade', { slug: 'venue-c' })
     await store.saveSpaceMeta('other', store.buildMeta('other', { label: 'Other' }))
 
     const router = express.Router()
@@ -150,10 +150,10 @@ describe('the :spaceId param, through a real router', () => {
   })
 
   it('a slug resolves to the space, and the response carries the real id', async () => {
-    const r = await hit('/api/spaces/cascade-club')
+    const r = await hit('/api/spaces/venue-c')
     expect(r.status).toBe(200)
     expect(r.body.space.id).toBe('cascade')
-    expect(r.body.space.slug).toBe('cascade-club')
+    expect(r.body.space.slug).toBe('venue-c')
   })
 
   it('an id always wins — a slug can never shadow another space\'s real id', async () => {
@@ -177,7 +177,7 @@ describe('the :spaceId param, through a real router', () => {
   })
 
   it('a project-scoped route resolves the space through a slug too', async () => {
-    const r = await hit('/api/spaces/cascade-club/projects')
+    const r = await hit('/api/spaces/venue-c/projects')
     expect(r.status).toBe(200)
     expect(r.body.projects).toEqual([{ spaceId: 'cascade', projectId: 'p1' }])
   })

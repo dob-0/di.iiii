@@ -248,7 +248,7 @@ export default function MakeSurface({ projectId, spaceId }) {
     const isEmpty = entities.length === 0 && !state.loading
 
     // Whose room this is. The project's own title and nothing else — the camp's
-    // projects are named for the children (`ՄԱՐԳԱՐԻՏԱ · Margarita`), while the
+    // projects are named for the children (`ԱՆՈՒՆ Ա · Name A`), while the
     // id is an address somebody typed into a phone once. A room that calls a
     // child TEAM 3 is a room that belongs to the camp rather than to them.
     //

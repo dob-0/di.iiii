@@ -78,10 +78,10 @@ describe('2: the drawing leaves the real unit\'s takeover intact', () => {
   })
 })
 
-describe('3: labels come only from the live binding map (reika map shape)', () => {
-  // The REAL reika map: midi.maps of the show copy of 2026-11-27 07:31 (100 rows), saved in reikaMap.fixture.json.
+describe('3: labels come only from the live binding map (sample-night map shape)', () => {
+  // The REAL sample-night map: midi.maps of the show copy of 2026-11-27 07:31 (100 rows), saved in sampleNightMap.fixture.json.
   const map = {}
-  for (const r of JSON.parse(fs.readFileSync(path.join(__dirname, 'reikaMap.fixture.json'), 'utf8')).maps) map[r.key] = { type: r.type, ch: r.ch, num: r.num }
+  for (const r of JSON.parse(fs.readFileSync(path.join(__dirname, 'sampleNightMap.fixture.json'), 'utf8')).maps) map[r.key] = { type: r.type, ch: r.ch, num: r.num }
   const looks = Array.from({ length: 60 }, (_, i) => ({ id: 'l' + i, name: 'Look ' + i }))
   const v = D.apc40View({ map, looks, cues: [], state: {}, page: 0, activeId: '' })
   it('names only bound functions, with the scene keys as the show binds them', () => {

@@ -36,9 +36,9 @@ describe('StudioProjectsPanel', () => {
     it('lists projects, marks the current and live ones, and opens a sibling', async () => {
         listProjects.mockResolvedValue([
             { id: 'br-id-ge-field', title: 'the field' },
-            { id: 'br-id-ge-hosq', title: 'hosq one-pager' }
+            { id: 'br-id-ge-camp', title: 'camp one-pager' }
         ])
-        getServerSpace.mockResolvedValue({ publishedProjectId: 'br-id-ge-hosq' })
+        getServerSpace.mockResolvedValue({ publishedProjectId: 'br-id-ge-camp' })
 
         render(<StudioProjectsPanel spaceId="br-id-ge" currentProjectId="br-id-ge-field" />)
 
@@ -46,8 +46,8 @@ describe('StudioProjectsPanel', () => {
         expect(current).toHaveAttribute('aria-current', 'page')
         expect(await screen.findByText('live')).toBeInTheDocument()
 
-        await userEvent.click(screen.getByRole('button', { name: /hosq one-pager/ }))
-        expect(navigateToStudioPath).toHaveBeenCalledWith('/br-id-ge/studio/projects/br-id-ge-hosq')
+        await userEvent.click(screen.getByRole('button', { name: /camp one-pager/ }))
+        expect(navigateToStudioPath).toHaveBeenCalledWith('/br-id-ge/studio/projects/br-id-ge-camp')
 
         navigateToStudioPath.mockClear()
         await userEvent.click(current)

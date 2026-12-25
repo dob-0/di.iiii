@@ -35,7 +35,9 @@ You may read any file to understand what to build or deploy. You do not edit pro
 
 ## Current Deployment Architecture — Elite Knowledge
 
-Production DNS (`diiii.xyz`) is fully cut over to a **Hetzner VPS running Docker + Caddy**.
+**Which host serves the site is the repository variable `DEPLOY_TARGET`; read it live (`gh variable list`).**
+`mac` (set 2026-09-27): no SSH, the standby host fetches the merged commit and builds it itself
+(`scripts/standby/build-runtime.sh`). `vps`: the **Hetzner VPS running Docker + Caddy**, described below.
 cPanel is a disabled, documented fallback only (see below) — do not treat it as the live path.
 
 **The deploy pipeline is wired up and verified (2026-07-16).** Both `deploy-vps.yml` (production,
@@ -44,18 +46,16 @@ end-to-end runs — GitHub secrets/variables are set (`VPS_HOST`, `VPS_SSH_USER`
 `VPS_DEPLOY_PATH`, `VPS_DEV_DEPLOY_PATH`, `REGISTRY_USER`, `VPS_BASE_URL`,
 `VPS_DEV_BASE_URL`). Both workflows `git checkout <deployed-sha> -- <tracked compose/Caddy
 files>` before restarting the stack, so config drift on the host is caught automatically, not
-just image updates. There is still no `release.json`/git-commit stamp anywhere in the build, so
-`/api/health` can't confirm what's running purely from that endpoint — cross-check with `gh run
-list --workflow=deploy-vps.yml` and the run's `head_sha` if in doubt.
+just image updates. The build stamps the deployed commit into `/serverXR/api/health` (`release.gitCommit`); check there what runs.
 
 ### Frontend + Backend (VPS, Docker Compose)
 
 - **Hosting:** Hetzner VPS (~2 vCPU / 4GB), Docker Compose stack: `client` (nginx serving Vite's
   `dist/`), `server` (Node/Express), `caddy` (TLS termination + reverse proxy, `profile: https`).
-- **Deploy trigger:** push to `main` → `.github/workflows/deploy-vps.yml` builds `dii-server`/
+- **Deploy trigger (`DEPLOY_TARGET=vps`):** a merge to `main` → `.github/workflows/deploy-vps.yml` builds `dii-server`/
   `dii-client` images, pushes to GHCR, SSHes into the VPS, syncs tracked config, `docker compose
   pull && up -d`, reloads Caddy.
-- **Dev tier:** push to `dev` → `deploy-vps-dev.yml` — same VPS, a separate low-resource
+- **Dev tier (`DEPLOY_TARGET=vps`):** a merge to `dev` → `deploy-vps-dev.yml` — same VPS, a separate low-resource
   Compose project (`docker-compose.dev.yml`, project `dii-dev`) in its own checkout dir (`/opt/di.iiii-dev`),
   fronted by production's Caddy via a second site block at `dev.diiii.xyz` (its only address;
   the legacy name `staging.di-studio.xyz` was switched off 2026-09-16).
@@ -96,13 +96,12 @@ Why: `serverXR/src/sharedRuntime.js` loads `../../shared` which resolves to `/sh
 dev → main
 ```
 
-- Routine feature work: start on `dev`
-- Production deploy: merge `dev` into `main` and push — triggers `deploy-vps.yml`
-- Dev-tier deploy: push to `dev` — triggers `deploy-vps-dev.yml`
-- Emergency hotfix only: work directly on `main`
+- Never push straight to `dev` or `main`; work on your own branch from `dev`
+- Dev-tier deploy: a pull request merged into `dev` triggers `deploy-vps-dev.yml`
+- Production deploy: a pull request from `dev` merged into `main` on the owner's word triggers `deploy-vps.yml`
+- Emergency hotfix: a small branch from `main`, its own pull request, then the same fix into `dev`
 - Note: `main` currently has a "changes must go through a PR" branch protection rule that direct
-  pushes bypass with an admin warning — a real PR flow for `main` is still an open item, not yet
-  the enforced norm
+  pushes can bypass with an admin warning — do not use that bypass
 
 ---
 
@@ -111,7 +110,7 @@ dev → main
 ### VPS Deploy Workflows (live, verified)
 
 `deploy-vps.yml` (production, push to `main`) and `deploy-vps-dev.yml` (the dev tier, push to
-`dev`) both: build+push images to GHCR, SSH into the VPS, `docker compose pull && up -d`, then
+`dev`) both: build+push images to GHCR and, when `DEPLOY_TARGET=vps`, SSH into the VPS, `docker compose pull && up -d`, then
 run `scripts/smoke-check.mjs` (shared smoke check for both the VPS and cPanel paths, renamed
 from `smoke-check-cpanel.mjs` since it was never cPanel-specific) against the deployed host.
 

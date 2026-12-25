@@ -19,8 +19,8 @@ describe('a space card’s door', () => {
         // The bug: /{work} bare is the coded piece — RootApp resolves it before
         // the space router sees it — so the bare path could never open the rows
         // the space actually holds.
-        expect(buildSpaceDoorPath({ id: SHADOWED, publishedProjectId: 'alla-virabyan' }))
-            .toBe(`/${SHADOWED}/p/alla-virabyan`)
+        expect(buildSpaceDoorPath({ id: SHADOWED, publishedProjectId: 'sample-user-e3' }))
+            .toBe(`/${SHADOWED}/p/sample-user-e3`)
     })
 
     it('leaves a space no work shadows exactly where it was', () => {

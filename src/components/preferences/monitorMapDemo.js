@@ -1,6 +1,6 @@
 // A made-up Monitor map of 65 nodes (3 tiers, 8 machines, 20 agents, 14 spaces, 6 shows, 14 repos) for the overlap
 // check and its test: the same shape the server's buildMap sends, with long and short names.
-const words = ['aylmo', 'studio-mac', 'di-mac', 'r-di', 'ponyo', 'eter', 'kiara', 'platina', 'moxir', 'cinema-house', 'bassiani', 'light-festival', 'muth', 'projector-room', 'hosq']
+const words = ['amber', 'north-desk', 'kettle', 'fig', 'otter', 'reed', 'maple', 'granite', 'lumen', 'sample-hall', 'harbour', 'winter-gallery', 'moss', 'long-test-room', 'kiwi']
 const name = (kind, i) => `${kind === 'agent' ? 'chat' : kind === 'repo' ? 'repo' : kind === 'show' ? 'show' : 'space'}-${words[i % words.length]}-${i}`
 
 export const demoMap = (total = 65) => {

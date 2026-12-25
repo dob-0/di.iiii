@@ -47,7 +47,7 @@ Proof, in the order of the rows:
 - Run state: `serverXR/src/lighting/desk.js:60` "const LOADED = path.join(DATA, 'desk.json');" · `serverXR/src/routes/showRoutes.js:45` "The operator's setting (who may choose) and the last choice are kept per project in"
 - Per browser: `docs/architecture/LIGHTING_SHOW_PORTABILITY.md:101` "Per-browser things are not per show" · `src/rigbuild/sceneDeck/ledger.js:3` "Per project, in this browser's localStorage" · `src/perform/useShowClock.js:34` "const FOLLOW_KEY = 'dii.perform.followLight'"
 
-Counted by script on one machine (aylmo) on 2026-11-18; keys, counts and sizes only, no value was read:
+Counted by script on one machine (main-desk) on 2026-11-18; keys, counts and sizes only, no value was read:
 
 - 40 of its 342 project documents hold a show: 2,799 lamps, 1,062 designed looks, 1,017 cues. 39 of the 40 are in one space.
 - Its three light desk files (the machine's own and those of two spaces) hold 218 looks. 217 are named as copies of a
@@ -66,7 +66,7 @@ project document.
    survives as a mode, a tool or an archive.
 2. Each step is its own job and its own pull request, with a test that prints a number and an undo of one command.
 3. Lights and laser move in the same step wherever both sides exist.
-4. Nothing reaches a show machine before it ran on the rehearsal machine (r-di). A checkpoint of the show is taken before a
+4. Nothing reaches a show machine before it ran on the rehearsal machine (test-pi). A checkpoint of the show is taken before a
    show machine changes.
 5. The output and the laser rig never enter a project, a file that travels or a log.
 6. A field added to the project document is named and normalised in both schema copies in the same change, guarded by
@@ -86,7 +86,7 @@ project document.
   value, and writes nothing.
 - **Also measures** the three numbers of section 5.
 - **Touches:** `scripts/` only.
-- **Test:** on aylmo it prints the numbers of 2026-11-18 above, or names the cause of each difference. Then it runs on the
+- **Test:** on main-desk it prints the numbers of 2026-11-18 above, or names the cause of each difference. Then it runs on the
   rehearsal machine and on each show machine, and each machine's list is kept.
 - **Gives:** per machine, the list of what only a desk holds (the work of step 4), and the numbers that settle section 5.
 - **Undo:** remove the command.
@@ -104,8 +104,8 @@ project document.
 - **Laser:** nothing to build in this step. The server already plays laser objects from the project. The laser desk's bank
   moves in steps 3 and 4.
 - **Touches:** `serverXR/src/lighting/` and a test. No schema, no data file.
-- **Test:** for every desk look that is named as a copy of a designed look (aylmo: 217 of 218), the DMX frame computed from
-  the project is compared with the frame of the stored copy, lamp by lamp. The command prints same, differ and missing (aylmo:
+- **Test:** for every desk look that is named as a copy of a designed look (main-desk: 217 of 218), the DMX frame computed from
+  the project is compared with the frame of the stored copy, lamp by lamp. The command prints same, differ and missing (main-desk:
   the designed look of 6 copies is missing today); each difference is listed with its cause; unexplained: 0. With the switch
   off, the desks' own tests pass unchanged.
 - **The owner's question before this step:** question 1 of section 7. This step is the first that reads the patch from the
@@ -137,11 +137,11 @@ project document.
 - **Builds:** one command with a dry run. The dry run prints counts per kind and writes nothing. The real run writes what the
   desks' files hold and no project has (looks, light scenes, effects, layers, the controller map; the laser bank, the palette, the
   link) into the project each belongs to, in the form of step 3.
-- **What moves on aylmo:** 211 of the 218 desk looks are named as copies of a designed look that exists today, so a project
+- **What moves on main-desk:** 211 of the 218 desk looks are named as copies of a designed look that exists today, so a project
   holds the look each was copied from. A copy that step 2's test finds different from its designed look is listed for the
   owner, and neither side is overwritten. 7 looks are to be placed: 6 copies whose designed look is missing today, and 1 look
   that is not named as a copy. The desk files hold 0 light scenes; the other kinds are counted by step 1.
-- **Which project:** for the light desk, by the key a desk lamp carries to its project's lamp (aylmo: 140 of 152 lamps carry
+- **Which project:** for the light desk, by the key a desk lamp carries to its project's lamp (main-desk: 140 of 152 lamps carry
   it, 12 do not). For the laser bank, by the cues that name its looks: `shared/projectSchema.cjs:248` "id of a laser-desk look made live when the cue fires, after the light."
   What cannot be placed this way is listed for the owner and is not guessed. The laser desk's palette and link are kept once
   per machine today; the dry run lists them too.
@@ -180,7 +180,7 @@ project document.
   looks, the cue list and the laser frames are there today.
 - **Runner-up: a file that belongs to the project,** kept beside its document, if the weight is too much. Then follow, the
   space file and tier sync each learn the file (step 5).
-- **Measured on aylmo on 2026-11-18:** the largest project document is 60,651,601 bytes as saved; 51,305,245 of them are
+- **Measured on main-desk on 2026-11-18:** the largest project document is 60,651,601 bytes as saved; 51,305,245 of them are
   spaces and line breaks. Written compact, its 38 laser objects take 7,940,786 characters, its 120 designed looks 1,293,897
   and its 80 lamps 9,667. The light desk file of the same space is 1,507,376 bytes.
 - **Known:** inside the document means schema work in both copies (rule 6). The desk writes its file whole:
@@ -220,15 +220,15 @@ requests again before it starts.
 Each question is asked before the first step whose build depends on the answer.
 
 The line of question 1: `di-atlas/decisions/2026-09-20-one-project-one-stage.md:22` "Never universe/address in the document."
-As built, the documents carry both: on aylmo 1,703 of 2,799 lamps have a universe and an address. `di-atlas` is the studio's
+As built, the documents carry both: on main-desk 1,703 of 2,799 lamps have a universe and an address. `di-atlas` is the studio's
 notes repo and is not public.
 
 ## 8. Open, not solved by this plan
 
-1. **Each project of a place carries its own copy of the rig.** In one space on aylmo 39 projects carry 15 different lamp
+1. **Each project of a place carries its own copy of the rig.** In one space on main-desk 39 projects carry 15 different lamp
    counts. The cure is owed: `docs/architecture/LIGHTING_SHOW_PORTABILITY.md:86` "The fixture index as the identity" and
    `docs/architecture/LIGHTING_SHOW_PORTABILITY.md:89` "Rebinding a travelling show to a venue's rig"
-2. **The custom fixture types in the desk files** (aylmo: 5, 5 and 17) need a home: the library of the house on the machine,
+2. **The custom fixture types in the desk files** (main-desk: 5, 5 and 17) need a home: the library of the house on the machine,
    or the project that uses them. Not read for this plan; step 1 counts them.
 3. **Show-night changes.** What the operator makes on a show night lands in the project on the show machine. Its road home,
    and which side wins when both changed, is written into step 5's spec before that step starts.
@@ -239,7 +239,7 @@ notes repo and is not public.
    The resolver that is owed there (`docs/architecture/LIGHTING_SHOW_PORTABILITY.md:91` "A cue fires on the loaded show.") is not
    part of this plan.
 6. **Not checked:** the show files on the show machines; whether a hosted tier holds a light show file of any space; what a
-   visitor's page is sent; why pull request 1218 is open while a laser desk is on dev; why one desk file on aylmo has 44 lamps
+   visitor's page is sent; why pull request 1218 is open while a laser desk is on dev; why one desk file on main-desk has 44 lamps
    while the project they came from has 80.
 
 ## 9. How this page was checked
@@ -262,5 +262,5 @@ grep -c -i -P 'laser|light|dmx|fixture' scripts/tier-sync.mjs                   
 
 - Every `path:line` "quote" on this page was checked by script against the branch that adds it: the quote starts on the line
   named. The count is in the pull request. The script is kept with the job, outside the repo.
-- The real files were counted by script on aylmo on 2026-11-18: keys, counts and sizes only.
+- The real files were counted by script on main-desk on 2026-11-18: keys, counts and sizes only.
 - The pull requests of section 6 were read by their file lists, not reviewed.

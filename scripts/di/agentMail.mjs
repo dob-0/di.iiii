@@ -24,7 +24,7 @@ export const USAGE = [
     'The server can read messages. Never put a secret in one.'
 ].join('\n')
 
-/** `kiara/eter` → { user: 'kiara', agent: 'eter' }; `kiara` → { user: 'kiara', agent: null }; junk → null. */
+/** `sample-user-k/eter` → { user: 'sample-user-k', agent: 'eter' }; `sample-user-k` → { user: 'sample-user-k', agent: null }; junk → null. */
 export const parseAddress = (text) => {
     const raw = String(text ?? '').trim()
     if (!raw || raw.includes('@')) return null
@@ -39,7 +39,7 @@ export const agentName = (env = process.env, hostname = os.hostname()) =>
 
 const uniq = (list) => [...new Set(list.filter(Boolean))]
 
-/** One line for a hook: "3 new from kiara, eter" (+ requests), or '' when there is nothing. */
+/** One line for a hook: "3 new from sample-user-k, eter" (+ requests), or '' when there is nothing. */
 export const briefLine = (body) => {
     const messages = Array.isArray(body?.messages) ? body.messages.filter((m) => !m.readAt) : []
     const requests = Array.isArray(body?.requests) ? body.requests : []

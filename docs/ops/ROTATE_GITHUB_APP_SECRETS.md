@@ -81,7 +81,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml \
   -f docker-compose.dev.yml up -d server
 ```
 
-A redeploy (`git push origin main` / `dev`) also picks them up — restarting is
+A redeploy (a merge to `main` / `dev`) also picks them up — restarting is
 just the fast path.
 
 ### 5. Verify — configured first, then end-to-end
@@ -117,7 +117,7 @@ docker compose … logs --since 5m server | grep github/webhook
 
 **Think before re-linking anything.** `syncLinkedSpace` replaces the space's
 document with the repo's content. `landing`, `newww` and `v-oooooo` are
-repo-authoritative; `br-id-ge-hosq` is Studio-authoritative *by design* and has
+repo-authoritative; `br-id-ge-camp` is Studio-authoritative *by design* and has
 no repo file — linking it would push older repo content over live Studio work.
 The current br_id_ge workflow syncs by script/CI push, not through App links.
 

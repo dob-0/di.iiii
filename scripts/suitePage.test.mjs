@@ -1,4 +1,4 @@
-// Regression guard for public/suite/index.html — the page hosq (and anyone else)
+// Regression guard for public/suite/index.html — the page a partner (and anyone else)
 // takes the di.iiii wordmark from. Plain string checks on the served source, not a
 // full render: cheap, and catches exactly the two defect classes this file has
 // already shipped once — a CSS text-transform silently uppercasing a lowercase-only

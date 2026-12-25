@@ -105,7 +105,7 @@ export const viewpoints = (hall, rig) => {
         // The backdrop machine close, from the floor front-left, as the owner's
         // ground photo sees it (1c3956d1): square, to sit beside a crop of it.
         press: { position: [(stage.axis ?? 0) - 3.2, eye, stage.wall + stage.into * 7.5], target: [(stage.axis ?? 0) + 1.7, 3.0, stage.wall - stage.into * 1.2], fov: 60, size: [1000, 1000] },
-        // Up into the space frame beside a column row, like photo 021 (S24
+        // Up into the space frame beside a column row, like photo 021 (phone
         // ultra-wide, 90 deg square): the module, the star nodes, a lantern.
         roofup: { position: [-(g.column_row_x_m?.[1] ?? 12) + 5, 1.5, 3], target: [-(g.column_row_x_m?.[1] ?? 12) - 2, 11.5, -7], fov: 90, size: [1000, 1000] }
     }
@@ -126,7 +126,7 @@ export const viewpoints = (hall, rig) => {
     return views
 }
 
-// The CPU package on aylmo runs hot (a known cooler problem): before each
+// The CPU package on main-desk runs hot (a known cooler problem): before each
 // browser, wait until it is under 85 C (--max-cpu-c). `sensors` missing = no check.
 const cpuC = () => {
     try {
@@ -195,7 +195,7 @@ const main = async () => {
     const gpu = Boolean(args.gpu)
     // --gpu: a HEADED Chromium on the NVIDIA card: PRIME render offload for GL,
     // EGL and Vulkan, and ANGLE on Vulkan — the combination that reached the
-    // RTX 3080 on aylmo (ANGLE-on-GL fails there with "Invalid visual ID").
+    // RTX 3080 on main-desk (ANGLE-on-GL fails there with "Invalid visual ID").
     // Never headless on the GPU (known to hang this machine), and never the
     // software renderer for a full hall: SwiftShader drove the CPU to 100 C
     // on 2026-09-27. A run that does not get the GPU stops.

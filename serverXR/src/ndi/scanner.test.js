@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 const require = createRequire(import.meta.url)
 const { createSourceRegistry, isEmptyChange } = require('./scanner.js')
 
-const TD = { name: 'AYLMO (td_out_windows)', address: '192.168.15.53:5961' }
+const TD = { name: 'MAIN-DESK (td_out_windows)', address: '192.168.15.53:5961' }
 const OBS = { name: 'WIN (OBS)', address: '192.168.15.20:5962' }
 
 describe('the NDI source registry', () => {

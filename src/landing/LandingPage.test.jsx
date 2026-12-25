@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../components/GridFloorBackground.jsx', () => ({ default: () => <div data-testid="mock-grid-bg" /> }))
 const serverConfigState = vi.hoisted(() => ({ current: {} }))
@@ -32,6 +32,11 @@ const internalLinksTo = (fragment) => screen.getAllByRole('link').filter((link) 
     const href = link.getAttribute('href') || ''
     return href.startsWith('/') && href.includes(fragment)
 })
+
+// These tests pin the CLASSIC front page, which is kept whole and still served
+// at /?landing=classic (2026-11-29). The new default page: landingSignature.test.jsx.
+beforeEach(() => { window.history.replaceState(null, '', '/?landing=classic') })
+afterEach(() => { window.history.replaceState(null, '', '/') })
 
 describe('LandingPage CTA routing', () => {
     it('sends no door at the browser-local node canvas', () => {

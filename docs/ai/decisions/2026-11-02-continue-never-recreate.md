@@ -6,7 +6,7 @@ A **place** is ONE space with its **projects** inside. A **job** is ONE project,
 
 ## What the audit found
 Source: `~/work/agent-reports-2026-11-02/AUDIT-DUPLICATES.md` (read 2026-11-02; project contents not read, "same job" judged from titles and slugs).
-- 34 spaces and 324 projects on the installed di; two spaces for one place (`cinema-house`, then `cinema-house-3d`, made to route around a taken name).
+- 34 spaces and 324 projects on the installed di; two spaces for one place (`sample-hall`, then `sample-hall-3d`, made to route around a taken name).
 - 14 moxir projects that are versions of one (v1.0…v2.11, scenes v2…v7), 3 with identical titles.
 - 77 / 58 / 12 worktrees in the three repos' families, mostly dated restarts (`stage/copyN`, `land/batch-<date>`).
 - Cause: nothing at creation time asked "does this exist?".

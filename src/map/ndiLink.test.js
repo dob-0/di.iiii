@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NDI_NOT_HERE, fetchNdiScan, ndiApiUrl, ndiScanLine, ndiStreamUrl, ndiTrouble, presentNdiSources, probeNdi, watchNdiScan } from './ndiLink.js'
 
 // The one wire to the NDI® receiver on this machine. Nothing here needs a
-// runtime — CI has none and neither does aylmo — so every answer is a fake
+// runtime — CI has none and neither does main-desk — so every answer is a fake
 // `fetch`, which is also the only way to state the hosted case at all.
 
 const answer = (body, { ok = true, json = true, status = 200 } = {}) => ({
@@ -25,8 +25,8 @@ describe('where the receiver is', () => {
         // another one would make the wall depend on a rig that is usually
         // absent — and would be a connect-anywhere relay besides.
         expect(ndiApiUrl('api/summary')).toBe('http://localhost:3000/ndi/api/summary')
-        expect(ndiStreamUrl({ name: 'AYLMO (td_out_windows)', maxWidth: 1280 }))
-            .toBe('http://localhost:3000/ndi/in.mjpg?name=AYLMO+%28td_out_windows%29&w=1280')
+        expect(ndiStreamUrl({ name: 'MAIN-DESK (td_out_windows)', maxWidth: 1280 }))
+            .toBe('http://localhost:3000/ndi/in.mjpg?name=MAIN-DESK+%28td_out_windows%29&w=1280')
     })
 
     it('leaves the width off when it is not a width', () => {
@@ -103,7 +103,7 @@ describe('why there is no picture', () => {
     it('matches a fragment the way the server does, so the desk and the wall agree', async () => {
         const call = route({
             'api/summary': answer({ available: true }),
-            'api/sources': answer({ available: true, sources: [{ name: 'AYLMO (td_out_windows)', address: '10.0.0.2:5961' }] }),
+            'api/sources': answer({ available: true, sources: [{ name: 'MAIN-DESK (td_out_windows)', address: '10.0.0.2:5961' }] }),
             'api/stats': answer({ receivers: [] })
         })
         // "td_out" resolves — so the answer is about the receiver, not the name.
@@ -114,10 +114,10 @@ describe('why there is no picture', () => {
         // Step 1 made the receiver name the address it dialled and say whether
         // the session was ever opened — two different jobs at the rig. That
         // sentence goes to the surface verbatim.
-        const detail = 'connected to "AYLMO (td_out_windows)" at 192.168.15.53:5961 but no picture in 8 s'
+        const detail = 'connected to "MAIN-DESK (td_out_windows)" at 192.168.15.53:5961 but no picture in 8 s'
         const call = route({
             'api/summary': answer({ available: true }),
-            'api/sources': answer({ available: true, sources: [{ name: 'AYLMO (td_out_windows)' }] }),
+            'api/sources': answer({ available: true, sources: [{ name: 'MAIN-DESK (td_out_windows)' }] }),
             'api/stats': answer({ receivers: [{ name: 'td_out', state: 'connecting', detail }] })
         })
         expect(await ndiTrouble({ name: 'td_out', fetchImpl: call })).toEqual({ ready: true, settled: false, detail })
@@ -129,7 +129,7 @@ describe('the autoscan, from a page', () => {
     const RUNNING = {
         state: 'running', count: 1, reason: null, how: null,
         sources: [
-            { name: 'AYLMO (td_out)', address: '10.0.0.2:5961', present: true, firstSeen: 1, lastSeen: 2, goneSince: null },
+            { name: 'MAIN-DESK (td_out)', address: '10.0.0.2:5961', present: true, firstSeen: 1, lastSeen: 2, goneSince: null },
             { name: 'WIN (OBS)', address: '10.0.0.3:5962', present: false, firstSeen: 1, lastSeen: 1, goneSince: 2 }
         ]
     }
@@ -154,7 +154,7 @@ describe('the autoscan, from a page', () => {
     })
 
     it('presentNdiSources: only what is on the network now', () => {
-        expect(presentNdiSources(RUNNING)).toEqual([{ name: 'AYLMO (td_out)', address: '10.0.0.2:5961' }])
+        expect(presentNdiSources(RUNNING)).toEqual([{ name: 'MAIN-DESK (td_out)', address: '10.0.0.2:5961' }])
         expect(presentNdiSources(null)).toEqual([])
     })
 

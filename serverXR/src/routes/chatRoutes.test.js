@@ -20,15 +20,15 @@ const makeRes = () => ({
 
 const SPACES = [
     { id: 'main', label: 'The studio', kind: 'normal' },
-    { id: 'dilijan', label: 'Dilijan', kind: 'normal' },
+    { id: 'camp', label: 'Camp', kind: 'normal' },
     { id: 'elsewhere', label: 'Elsewhere', kind: 'normal' },
     { id: 'sandbox-abc', label: 'A scratch pad', kind: 'sandbox' }
 ]
 
 const LINES = {
-    main: [{ text: 'the door code is 4417', userName: 'Gevorg', timestamp: 3000 }],
-    dilijan: [{ text: 'x'.repeat(400), userName: 'Emilya', timestamp: 9000 }],
-    'main#staff': [{ text: 'do not put the code in the open room', userName: 'Gevorg', timestamp: 5000 }]
+    main: [{ text: 'the door code is 4417', userName: 'Alex', timestamp: 3000 }],
+    camp: [{ text: 'x'.repeat(400), userName: 'Sample User B', timestamp: 9000 }],
+    'main#staff': [{ text: 'do not put the code in the open room', userName: 'Alex', timestamp: 5000 }]
 }
 
 const setup = () => {
@@ -59,9 +59,9 @@ describe('the list the app opens on', () => {
     })
 
     it('lists only the rooms this account can walk into', async () => {
-        const res = await call(setup().routes['get /api/chat/rooms'], account(['main', 'dilijan']))
+        const res = await call(setup().routes['get /api/chat/rooms'], account(['main', 'camp']))
         expect(res.statusCode).toBe(200)
-        expect(res.body.rooms.map((room) => room.spaceId).sort()).toEqual(['dilijan', 'main'])
+        expect(res.body.rooms.map((room) => room.spaceId).sort()).toEqual(['camp', 'main'])
     })
 
     // A sandbox is one person's scratch space. Listing every one of them buries
@@ -72,9 +72,9 @@ describe('the list the app opens on', () => {
     })
 
     it('carries one line of preview, cut to a preview', async () => {
-        const res = await call(setup().routes['get /api/chat/rooms'], account(['dilijan']))
+        const res = await call(setup().routes['get /api/chat/rooms'], account(['camp']))
         const [room] = res.body.rooms
-        expect(room.lastBy).toBe('Emilya')
+        expect(room.lastBy).toBe('Sample User B')
         expect(room.lastText.length).toBe(140)
     })
 
@@ -89,7 +89,7 @@ describe('the list the app opens on', () => {
     // nobody has ever used.
     it('puts the room last spoken in at the top, and the silent ones underneath', async () => {
         const res = await call(setup().routes['get /api/chat/rooms'], account([], { isUnrestricted: true }))
-        expect(res.body.rooms.map((room) => room.spaceId)).toEqual(['dilijan', 'main', 'elsewhere'])
+        expect(res.body.rooms.map((room) => room.spaceId)).toEqual(['camp', 'main', 'elsewhere'])
     })
 
     it('survives a room whose history cannot be read', async () => {

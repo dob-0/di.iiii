@@ -6,7 +6,7 @@ import MonitorVersions from './MonitorVersions.jsx'
 const A = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678'
 const B = 'b1b2c3d4e5f60718293a4b5c6d7e8f9012345678'
 const snap = {
-  tiers: { rows: [{ id: 'dev', commit: A, builtAt: '2026-11-20T10:00:00Z', status: 200, behindDev: 0 }, { id: 'local:aylmo', commit: B, status: 200, behindDev: 2 }] },
+  tiers: { rows: [{ id: 'dev', commit: A, builtAt: '2026-11-20T10:00:00Z', status: 200, behindDev: 0 }, { id: 'local:main-desk', commit: B, status: 200, behindDev: 2 }] },
   parts: {
     packedAt: '2026-11-20T09:00:00Z',
     rows: [
@@ -21,7 +21,7 @@ describe('MonitorVersions', () => {
   it('shows machines against dev and one card per part with past versions newest first', () => {
     const { container } = render(<MonitorVersions snap={snap} />)
     expect(container.querySelectorAll('[data-machine-version]').length).toBe(2)
-    expect(container.querySelector('[data-machine-version="local:aylmo"]').textContent).toContain('2 behind dev')
+    expect(container.querySelector('[data-machine-version="local:main-desk"]').textContent).toContain('2 behind dev')
     const light = container.querySelector('[data-part-versions="light"]')
     expect([...light.querySelectorAll('[data-version]')].map((e) => e.getAttribute('data-version'))).toEqual(['a1b2c3d4e', 'b1b2c3d4e'])
     expect(light.textContent).toContain('running')

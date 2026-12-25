@@ -582,8 +582,20 @@ a.map-action { display: inline-flex; align-items: center; text-decoration: none;
 .map-stage-mesh { position: absolute; top: 0; left: 0; pointer-events: none; transition: opacity 0s linear; }
 .map-stage-mesh .map-crossfade-layer { overflow: visible; }
 .map-mesh-canvas { position: absolute; display: block; }
+/* The one-canvas painter (stageBatch.js): every plain slice of the stage in
+   one picture. Hidden until it draws; it shows itself and hides the slice
+   canvases in the same frame. */
+.map-stage-canvas { position: absolute; top: 0; left: 0; display: block; pointer-events: none; visibility: hidden; }
 
-/* The frame relay's hidden pages (frameRelay.jsx): inside the stage and
-   scaled to it, never off-screen, so the browser keeps animating them. */
-.map-relay-rack { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; }
+/* The frame relay's hidden pages (mediaRack.js): inside the stage, never
+   off-screen, so the browser keeps animating them. NOT opacity 0: Chrome
+   treats a fully transparent cross-origin frame as hidden and throttles its
+   animation frames (measured 12-04: 1 fps alone, 25-50 fps uneven in the
+   desk and on /out, where the same page alone ran 120). A 1 px window at 1%
+   keeps the page counted as visible and adds nothing anyone can see; the
+   pages themselves are still laid out at full size (overflow clips them).
+   Measured: 85-120 fps relayed instead of 25-50. */
+.map-relay-rack { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; pointer-events: none; opacity: 0.01; }
+/* The desk's shared rack (MapRackHost.jsx) sits outside every stage. */
+.map-relay-rack-shared { position: fixed; z-index: 0; }
 .map-relay-source { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; }

@@ -7,7 +7,7 @@ import { getCardBox } from './cardGeometry.js'
 // cardHeight). A tool that lays a project out in rows at fixed y (di-atlas
 // production-new: "rooms row 400", then 600) guessed one height; when the
 // Pricing text card grew it covered "Across the night" (owner, dev.diiii.xyz,
-// space hayfilm, 2026-10-05, ledger N146/N164).
+// a production space, 2026-10-05, ledger N146/N164).
 //
 // separateCards keeps every card where it is unless it overlaps a card above it,
 // and only then moves it DOWN to that card's real bottom + gap. Columns do not

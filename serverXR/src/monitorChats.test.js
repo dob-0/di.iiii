@@ -9,7 +9,7 @@ const { chatsBlock, sanitizeChats, CHATS_MAX, CHATS_STALE_MS } = require('./moni
 const NOW = 1_800_000_000_000
 const sec = (agoMs = 0) => (NOW - agoMs) / 1000
 const chat = (n, over = {}) => ({ title: `chat ${n}`, name: `c${n}`, sessionId: `sid-${n}`, status: 'idle', group: 'idle', idleMinutes: n, you: { time: 1, text: 'PRIVATE OWNER WORDS' }, says: { first: `says ${n}` }, asks: [], error: null, ...over })
-const live = (chats, host = 'aylmo', agoMs = 5000) => [{ host, source: { v: 2, generatedAt: sec(agoMs), chats } }]
+const live = (chats, host = 'main-desk', agoMs = 5000) => [{ host, source: { v: 2, generatedAt: sec(agoMs), chats } }]
 
 describe('chats block', () => {
   it('groups ask > working > idle and counts all of them', () => {
@@ -42,7 +42,7 @@ describe('chats block', () => {
   })
 
   it('an old source is stale (rows kept, flagged), never live and never empty-well', () => {
-    const b = chatsBlock(live([chat(1)], 'aylmo', CHATS_STALE_MS + 1000), { now: NOW })
+    const b = chatsBlock(live([chat(1)], 'main-desk', CHATS_STALE_MS + 1000), { now: NOW })
     expect(b).toMatchObject({ state: 'stale', ok: false })
     expect(b.rows).toHaveLength(1)
     expect(b.heardSecondsAgo).toBeGreaterThan(120)
@@ -62,9 +62,9 @@ describe('chats block', () => {
   })
 
   it('cleaning twice keeps everything (a report is cleaned on arrival and again on the way out)', () => {
-    const once = sanitizeChats({ generatedAt: sec(), chats: [chat(1, { group: 'ask', asks: ['!! Say done.'], error: 'x' })] }, 'aylmo')
-    expect(sanitizeChats(once, 'aylmo')).toEqual(once)
-    const b = chatsBlock([{ host: 'aylmo', source: once }], { now: NOW })
+    const once = sanitizeChats({ generatedAt: sec(), chats: [chat(1, { group: 'ask', asks: ['!! Say done.'], error: 'x' })] }, 'main-desk')
+    expect(sanitizeChats(once, 'main-desk')).toEqual(once)
+    const b = chatsBlock([{ host: 'main-desk', source: once }], { now: NOW })
     expect(b.rows[0]).toMatchObject({ says: 'says 1', asks: ['!! Say done.'], failed: true, idleMinutes: 1 })
   })
 
@@ -100,5 +100,19 @@ describe('chats block', () => {
       expect(b.rows[0].steps).toBe(null)
       expect(b.rows[0].leftBehind).toBe(false)
     }
+  })
+})
+
+describe('the Chats tab fields', () => {
+  it('keeps lead, ask with picks, an http(s) page, context and pane; drops the rest', () => {
+    const out = sanitizeChats({ chats: [
+      { sessionId: 's1', title: 'Job A', lead: 'Lead chat', ask: { question: '?? Merge it now?', picks: ['Yes', 'No', '', 'Later', 'Never', 'Five'] }, page: 'http://tree.diiii.localhost/yes', context: 91234.4, pane: true },
+      { sessionId: 's2', title: 'Job B', ask: { question: '?? One pick only', picks: ['Yes'] }, page: 'javascript:alert(1)', context: 'x', pane: 'yes' }
+    ] }, 'host-a')
+    const [a, b] = out.chats
+    expect(a).toMatchObject({ lead: 'Lead chat', ask: { question: '?? Merge it now?', picks: ['Yes', 'No', 'Later', 'Never'] }, page: 'http://tree.diiii.localhost/yes', context: 91234, pane: true })
+    expect(b).toMatchObject({ lead: null, ask: { question: '?? One pick only', picks: [] }, page: null, context: null, pane: false })
+    // cleaning twice keeps them
+    expect(sanitizeChats(out, 'host-a').chats[0]).toMatchObject({ ask: a.ask, page: a.page, pane: true })
   })
 })

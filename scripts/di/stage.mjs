@@ -3,7 +3,7 @@
  *
  * The owner's stage box was hand-made: a hosts-file line, a .cmd with two
  * Chrome kiosks at fixed positions, a powercfg change, and an every-minute
- * keep-alive task. `docs/architecture/RIG.md` called it "hand-made on asuz, not
+ * keep-alive task. `docs/architecture/RIG.md` called it "hand-made on team-laptop, not
  * in the product". This is the product.
  *
  *   di stage join <space> --from <url>   one autostart entry, one supervisor

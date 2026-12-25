@@ -1,7 +1,7 @@
 /**
- * Where is the install called `ponyo-k7q2`? — one function, three routes.
+ * Where is the install called `show-laptop-k7q2`? — one function, three routes.
  *
- * `di follow <space> --from ponyo-k7q2` (design doc docs/ai/team-sync-by-network-name.md §8):
+ * `di follow <space> --from show-laptop-k7q2` (design doc docs/ai/team-sync-by-network-name.md §8):
  *   1. the beacon on this wifi — works with the internet cut;
  *   2. DNS of `<label>.<zone>` — the broker's record (loopback while the owner is
  *      not sharing, which is no route and is skipped);

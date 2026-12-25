@@ -46,7 +46,7 @@ const isPrivateHost = (host) => {
 export function resolveDeployMode({ hostname = '', local = null } = {}) {
     const host = String(hostname || '').toLowerCase().replace(/^\[/, '').replace(/\]$/, '')
     // The server's own word wins when it has spoken. A `di up` install reached
-    // over a tailnet name (aylmo.tail1234.ts.net) is indistinguishable from a
+    // over a tailnet name (main-desk.tail1234.ts.net) is indistinguishable from a
     // public host by address alone, and it is exactly the case where being
     // told "hosted" would be a lie.
     if (local === true) return MODE_LOCAL

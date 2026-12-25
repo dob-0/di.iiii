@@ -21,7 +21,7 @@ import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js'
 
 // The defaults, each a choice stated:
 export const EXPOSURE_KEY = 0.02 //  the log-average the gain aims the frame at, before the
-//                                   room's own exposure. 0.045 was tried (PONYO, Known · full,
+//                                   room's own exposure. 0.045 was tried (SHOW-LAPTOP, Known · full,
 //                                   Floor): it opened "Columns from below" ×3 and showed the
 //                                   whole hall flat under the work light — a lit warehouse, not
 //                                   a show. 0.02 opens dark looks gently and keeps them dark.

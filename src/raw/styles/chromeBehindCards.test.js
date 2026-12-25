@@ -1,5 +1,5 @@
 // The wordmark and the zoom strip are canvas chrome; the cards are the core.
-// Seen on dev (space hayfilm, MOCT Raw page, 2026-10): the di mark and the zoom
+// Seen on dev (a production space's Raw page, 2026-10): the di mark and the zoom
 // box drew OVER cards. The rule: both chrome layers sit strictly below the
 // stage that holds the cards. A card dragged under them covers them.
 import { readFileSync } from 'node:fs'

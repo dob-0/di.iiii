@@ -75,13 +75,13 @@ describe('picture operators', () => {
     })
 
     it('runs an operator here only when it belongs to anywhere or to this machine', () => {
-        expect(runsHere({ machine: '' }, 'aylmo-id')).toBe(true)
+        expect(runsHere({ machine: '' }, 'main-desk-id')).toBe(true)
         expect(runsHere({}, null)).toBe(true)
-        expect(runsHere({ machine: 'aylmo-id' }, 'aylmo-id')).toBe(true)
-        expect(runsHere({ machine: 'asuz-id' }, 'aylmo-id')).toBe(false)
+        expect(runsHere({ machine: 'main-desk-id' }, 'main-desk-id')).toBe(true)
+        expect(runsHere({ machine: 'team-laptop-id' }, 'main-desk-id')).toBe(false)
         // Before this page knows which machine it is on, a pinned operator waits
         // rather than opening the wrong camera.
-        expect(runsHere({ machine: 'asuz-id' }, null)).toBe(false)
+        expect(runsHere({ machine: 'team-laptop-id' }, null)).toBe(false)
     })
 
     it('has a Clip In fed from a video like Camera In, its file picked from the project', () => {
@@ -216,7 +216,7 @@ describe('Send Out — a picture leaving the machine', () => {
     })
 
     it('keeps a text parameter a string — trimmed, capped at 200, never a number', () => {
-        expect(resolveTopParams('top.send', { name: '  AYLMO (di test)  ' })).toEqual({ name: 'AYLMO (di test)' })
+        expect(resolveTopParams('top.send', { name: '  MAIN-DESK (di test)  ' })).toEqual({ name: 'MAIN-DESK (di test)' })
         expect(resolveTopParams('top.send', {})).toEqual({ name: '' })
         expect(resolveTopParams('top.send', { name: 42 })).toEqual({ name: '' })
         expect(resolveTopParams('top.send', { name: 'x'.repeat(300) }).name).toHaveLength(200)

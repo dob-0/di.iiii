@@ -122,7 +122,7 @@ Host, SNI and the certificate check every time (the address pin, VERIFIED):
 3. **the last address that worked** (stored with the follow).
 Offline on one wifi: step 1 is enough; certificate checks need no internet. Owed measurement from
 `one-local-address.md` §9.6: two machines, internet cut. Any machine can be the hub: the follow engine already
-carries ops and files both ways (VERIFIED, CURRENT.md "Follow"); a chain dob → show-laptop → kiara works because each
+carries ops and files both ways (VERIFIED, CURRENT.md "Follow"); a chain dob → show-laptop → sample-user-k works because each
 install is both. Across the internet: out of scope — the dev tier, or Tailscale with `--at` (VERIFIED, exists).
 
 ## 9. What `di status` prints (PROPOSAL)

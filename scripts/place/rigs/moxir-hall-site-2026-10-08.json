@@ -71,7 +71,7 @@
       "trolley": "NOT SEEN: crane_trolley_x_m keeps the earlier layer's value",
       "moved_seen": "no: the same place in 164131 t=218 s (16:45), 165313/165319 (16:53), 170604 (17:06); 183913 (18:39) shows no crane over z ~5",
       "photos": "20261008_170604.jpg (c1, c2), 20261008_165313.jpg (c6), 20261008_164131.mp4 t=218 s (c5)",
-      "by": "agent photo analysis of the owner's 2026-10-08 Galaxy S24 media (session 014FYCkghfEarsbPeE6R5ki8)",
+      "by": "agent photo analysis of the owner's 2026-10-08 phone media (session 014FYCkghfEarsbPeE6R5ki8)",
       "basis": "FROM PHOTOS 2026-10-08",
       "show_position": "NOT here: a design choice for the stage step (the owner is painting the new stage position)."
     },
@@ -85,7 +85,7 @@
       "decision": "Kept at z -22.2 (the 2026-09-29 photo-007 metrology) and today's read recorded beside it, because: (1) today's read is LOW confidence - a rough cross-ratio on 4 left-row consoles in 183913, a dark frame (EV100 1.4, 8 vanishing-point segments, camera rotation only, no fitted position); photo 007 was a fitted read in daylight with a Monte Carlo range; (2) -22.2 lies 1.8 m outside today's range, less than the one-bay (6 m) anchor doubt of today's read; (3) no move was seen; (4) nearer the stage is the conservative side for any beam into the far half. The show position is a design choice (v1.0 plan A1 rolls it to -41).",
       "owed": "a fitted view of the far crane (or a laser along the floor) on the next visit",
       "photos": "20261008_183913.jpg (c3, c4)",
-      "by": "agent photo analysis of the owner's 2026-10-08 Galaxy S24 media (session 014FYCkghfEarsbPeE6R5ki8)",
+      "by": "agent photo analysis of the owner's 2026-10-08 phone media (session 014FYCkghfEarsbPeE6R5ki8)",
       "basis": "FROM PHOTOS 2026-10-08 (low confidence)"
     },
     "pendant_lamps": {
@@ -111,7 +111,7 @@
       "treat_as": "the band y >= 9.0 m over x -12..12, z -5..25 is possibly occupied (a lit lamp reads off-node, at x ~2.7 +-2): no beam, truss or crane hook path through it without a look",
       "laser_margin": "every lamp seen is >= 1.8 m above the laser lines (5.0-7.45 m)",
       "photos": "20261008_170604.jpg (l1, l2), 20261008_183913.jpg (l3)",
-      "by": "agent photo analysis of the owner's 2026-10-08 Galaxy S24 media (session 014FYCkghfEarsbPeE6R5ki8)",
+      "by": "agent photo analysis of the owner's 2026-10-08 phone media (session 014FYCkghfEarsbPeE6R5ki8)",
       "basis": "FROM PHOTOS 2026-10-08"
     },
     "white_bags": {
@@ -136,14 +136,14 @@
       "modelled": "NOT as massing (movable; the established rule of the 10-07 layer and the show-cleared layer: cleared_not_modelled). The box above is for checks and the stage step.",
       "show": "cleared before the show (owner 2026-10-08: \"they will be moved before the show\")",
       "photos": "20261008_170604.jpg (c1, m1)",
-      "by": "agent photo analysis of the owner's 2026-10-08 Galaxy S24 media (session 014FYCkghfEarsbPeE6R5ki8)",
+      "by": "agent photo analysis of the owner's 2026-10-08 phone media (session 014FYCkghfEarsbPeE6R5ki8)",
       "basis": "FROM PHOTOS 2026-10-08"
     },
     "cabin": {
       "present": "no: its model place (x -12..-9, z 30.7-35.3) is in view of 170604 and holds only a ~0.7 m white block, timber and boards",
       "modelled": "removed here (massing_remove prefab-cabin): the as-found hall no longer has it; the show-cleared layer names it too (hall.py notes it as already gone)",
       "photos": "20261008_170604.jpg",
-      "by": "agent photo analysis of the owner's 2026-10-08 Galaxy S24 media (session 014FYCkghfEarsbPeE6R5ki8)",
+      "by": "agent photo analysis of the owner's 2026-10-08 phone media (session 014FYCkghfEarsbPeE6R5ki8)",
       "basis": "SEEN in photos (absence) 2026-10-08"
     },
     "plus_x_side": {
@@ -227,7 +227,7 @@
       },
       "limits": "one fitted view; the gallery's x is not fixed by it; the bias correction assumes the residual error is linear in z over z 20-38 (a method written here, unvalidated); the tie-off window on the +x column at grid z 6 (3.2-3.6 m, MOXIR.md) now meets the gallery's SE end at 5.1-7.4 m, not a rack at 3-4.5: re-check it in the stage step",
       "photos": "20261008_170604.jpg (m1), 20261008_165313.jpg (c6), 20261008_164131.mp4 t=190 s (m4), 20261008_165547.mp4 t=46 s (m6)",
-      "by": "agent photo analysis of the owner's 2026-10-08 Galaxy S24 media (session 014FYCkghfEarsbPeE6R5ki8)",
+      "by": "agent photo analysis of the owner's 2026-10-08 phone media (session 014FYCkghfEarsbPeE6R5ki8)",
       "basis": "FROM PHOTOS 2026-10-08 (LOW)"
     }
   },

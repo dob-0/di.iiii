@@ -108,6 +108,23 @@ describe('the sitemap', () => {
       expect(xml).toContain('<loc>https://dev.diiii.xyz/wiki/what-is-a-space</loc><lastmod>2026-10-20</lastmod>')
     })
 
+    // Public check 2026-11-29: the build's hand-kept list still named two private
+    // spaces; a crawler following them met a sign-in wall, and the names leaked.
+    it('drops a built entry for a space the records know as private, sandbox or archived', async () => {
+      const built = parseBuiltSitemap(`<urlset>
+  <url><loc>https://diiii.xyz/cascade</loc></url>
+  <url><loc>https://diiii.xyz/cascade/inside</loc></url>
+  <url><loc>https://diiii.xyz/old</loc></url>
+  <url><loc>https://diiii.xyz/sandbox-abc</loc></url>
+  <url><loc>https://diiii.xyz/wcc</loc></url>
+  <url><loc>https://diiii.xyz/wiki/cascade</loc></url>
+</urlset>`)
+      const got = locs(await buildSitemap({ origin: 'https://diiii.xyz', spaces: SPACES, projectsFor, builtEntries: built }))
+      for (const gone of ['/cascade', '/cascade/inside', '/old', '/sandbox-abc']) expect(got).not.toContain(`https://diiii.xyz${gone}`)
+      expect(got).toContain('https://diiii.xyz/wcc')
+      expect(got).toContain('https://diiii.xyz/wiki/cascade')
+    })
+
     it('is served with the built file read through loadBuilt, and never caches a missing one', async () => {
       const serve = async (loadBuilt) => {
         const app = express()

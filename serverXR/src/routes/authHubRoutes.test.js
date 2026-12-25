@@ -55,7 +55,7 @@ const browserReq = (extra = {}) => ({ protocol: 'https', baseUrl: '/serverXR', g
 const res = () => { const r = { headers: [], redirect: vi.fn(), append: vi.fn((k, v) => r.headers.push(v)), status: vi.fn(() => r), json: vi.fn(), set: vi.fn() }; return r }
 
 // Step 1+2: the local server sends the browser to the hub; the hub, after Google, mints a pass.
-function signInAtHub(local, hub, { user = { provider: 'google', provider_id: '1181', email: 'g@x', display_name: 'Gevorg' }, returnTo = '/moxir' } = {}) {
+function signInAtHub(local, hub, { user = { provider: 'google', provider_id: '1181', email: 'g@x', display_name: 'Alex' }, returnTo = '/sample-show' } = {}) {
     const r1 = res()
     last(local.router.routes['get /api/auth/google'])(browserReq({ query: { returnTo } }), r1)
     const toHub = new URL(r1.redirect.mock.calls[0][0])
@@ -77,9 +77,9 @@ describe('sign-in hub, end to end', () => {
 
         const r3 = res()
         await last(local.router.routes['get /api/auth/hub/callback'])(browserReq({ query: { pass: new URL(back).searchParams.get('pass') }, get: (h) => (h === 'host' ? 'local.thedi.studio' : h === 'cookie' ? cookie : '') }), r3, (e) => { throw e })
-        expect(local.upsertUserImpl).toHaveBeenCalledWith(expect.objectContaining({ provider: 'google', providerId: '1181', displayName: 'Gevorg' }))
+        expect(local.upsertUserImpl).toHaveBeenCalledWith(expect.objectContaining({ provider: 'google', providerId: '1181', displayName: 'Alex' }))
         expect(local.setAuthSessionCookie).toHaveBeenCalledWith(r3, 'session-for-local-1')
-        expect(r3.redirect).toHaveBeenCalledWith('/moxir?auth=ok')
+        expect(r3.redirect).toHaveBeenCalledWith('/sample-show?auth=ok')
     })
 
     it('the same pass cannot be used twice', async () => {

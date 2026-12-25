@@ -5,7 +5,6 @@ import { createTapTracker } from '../utils/useDoubleTap.js'
 import { dragClamp, edgePanVelocity } from '../utils/dragClamp.js'
 import {
     CARD_BODY_FONT_PX,
-    CARD_CONTENT_GROUP_HEIGHT,
     CARD_CONTENT_LINE_HEIGHT,
     CARD_WIDTH,
     HEADER_HEIGHT,
@@ -22,7 +21,7 @@ import {
     cardSizeOf,
     cardWidth,
     hasCardPicture,
-    summarizeCardContent
+    summaryPreviewLayout
 } from '../utils/cardGeometry.js'
 import { isPictureType, pictureIdOf } from '../../project/tops/vjDeck.js'
 import TopThumbnail from './TopThumbnail.jsx'
@@ -81,8 +80,25 @@ const FRAME_MAX_ZOOM = 1.6
 // asserts this and must not be deleted.
 // Keyed to ON-SCREEN size (audit §3.7): a card's text is CARD_BODY_FONT_PX units
 // tall, so it is 11 screen px — the floor — at 11 / 13 of a zoom.
-const LOD_FULL = LEGIBLE_SCREEN_PX / CARD_BODY_FONT_PX  // below: the summary (title, group names, counts)
-const LOD_SUMMARY = 0.5   // below: the title alone, counter-scaled to stay 11px
+const LOD_FULL = LEGIBLE_SCREEN_PX / CARD_BODY_FONT_PX  // below: the summary (title, rows one line each at 11px on screen)
+const LOD_SUMMARY = 0.5   // below: no ports; title and rows counter-scaled to stay 11px
+// Under LOD_SUMMARY a card keeps its rows only while it is at least this wide
+// on screen (about 4 characters and an ellipsis at 11px); narrower, the title alone.
+const SUMMARY_MIN_SCREEN_WIDTH = 40
+// The counter-scaled title's largest size in graph units: it stays 11px on screen
+// down to 11/36 ≈ 0.31 and fills the 44-unit header without clipping (was 28).
+const HEADER_TITLE_MAX_PX = 36
+// Further out than that (owner N8821: at the farthest zoom the cards were blank
+// boxes), the title keeps 11px on screen by growing past the header: it is laid
+// over the card's top, one line with an ellipsis, never taller than the card,
+// and the rows below it start under it. Nothing about the card's box moves.
+const FAR_TITLE_LINE = 1.15
+export const farTitleLayout = (zoom, cardH) => {
+    const want = LEGIBLE_SCREEN_PX / zoom
+    if (want <= HEADER_TITLE_MAX_PX) return { fontSize: want, overflow: 0, far: false }
+    const fontSize = Math.min(want, (cardH - 4) / FAR_TITLE_LINE)
+    return { fontSize, overflow: Math.max(0, 2 + fontSize * FAR_TITLE_LINE - HEADER_HEIGHT), far: true }
+}
 const LOD_BLOCK = 0.18    // below: a solid block, no text at all
 // Stops the markup flickering when a pinch hovers exactly on a threshold.
 const LOD_HYSTERESIS = 0.02
@@ -145,18 +161,25 @@ function CardContentLines({ content, top }) {
     )
 }
 
-// The summary tier's body: group names with their row counts, never the rows.
-// It sits in the same box CardContentLines would fill, so nothing moves.
-function CardSummaryLines({ content, top }) {
+// The summary tier's body: the card's own rows, one line each, counter-scaled
+// so they stay LEGIBLE_SCREEN_PX on screen, as many as the box holds; what did
+// not fit is counted at the end of the last line (summaryPreviewLayout). It
+// sits in the same box CardContentLines would fill, so nothing moves.
+function CardSummaryLines({ content, room, top, zoom }) {
+    const preview = summaryPreviewLayout(content, LEGIBLE_SCREEN_PX / (CARD_BODY_FONT_PX * zoom), room)
+    if (!preview) return null
+    const fontSize = `${CARD_BODY_FONT_PX * preview.scale}px`
     return (
         <ul className="raw-graph-node-content is-summary" style={{ top }}>
-            {summarizeCardContent(content.lines, content.more).map((line, i) => (
+            {preview.lines.map((line, i) => (
                 <li
                     key={i}
-                    className="raw-graph-node-content-line is-group"
-                    style={{ height: CARD_CONTENT_GROUP_HEIGHT, lineHeight: `${CARD_CONTENT_GROUP_HEIGHT}px` }}
+                    className={`raw-graph-node-content-line is-${line.kind}`}
+                    style={{ height: line.height, lineHeight: `${line.height}px`, fontSize }}
+                    title={line.text}
                 >
-                    {line}
+                    <span className="raw-graph-node-content-text">{line.text}</span>
+                    {line.more ? <span className="raw-graph-node-content-count">+{line.more}</span> : null}
                 </li>
             ))}
         </ul>
@@ -630,17 +653,18 @@ export default function RawGraphSurface({
     }
 
     /**
-     * Fit the graph: everything in view, top-left aligned, 24px in, never
-     * magnified past 100% (openingView.js). There is no floor and no "showing N
-     * of M": what is too small to read answers with fewer words, not with a
-     * partial view (semantic zoom, lodTierForZoom).
+     * Fit the graph, top-left aligned, 24px in, never magnified past 100%
+     * (openingView.js). The opening fits the width but never below the legible
+     * zoom (11/13, since 2026-12-07); `everything` is the overview, where what is
+     * too small to read answers with fewer words (lodTierForZoom), never
+     * "showing N of M".
      */
     const fitGraph = ({ everything = false } = {}) => {
         if (!cardsInView.length) return
         const box = visibleBox()
         if (!box) return
         const all = withExtraBounds(boundsOf(cardsInView))
-        const view = openingView({ bounds: all, box, everything, surfaceWidth: containerRef.current?.getBoundingClientRect?.().width, minZoom: GRAPH_MIN_ZOOM, maxZoom: GRAPH_MAX_ZOOM })
+        const view = openingView({ bounds: all, box, everything, minZoom: GRAPH_MIN_ZOOM, maxZoom: GRAPH_MAX_ZOOM })
         applyViewport(view.panX, view.panY, view.zoom)
         lastFitViewportRef.current = { ...viewportRef.current }
         lastBoxRef.current = box
@@ -815,7 +839,7 @@ export default function RawGraphSurface({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [fitSignal])
 
-    // A window that changes size keeps its cards (NOPA audit F1, 2026-10-02:
+    // A window that changes size keeps its cards (Nodes audit F1, 2026-10-02:
     // 2560 -> 1200 left 2 of 8 cards on screen). Untouched since the last fit,
     // the view fits again — it was a fit, and the fit is what the person saw.
     // Moved by hand, it keeps the zoom and keeps the same graph point in the
@@ -1103,7 +1127,7 @@ export default function RawGraphSurface({
         if (!wire) return null
         const point = clientPointToGraphPoint(clientX, clientY)
         // A fingertip is not a cursor: double the snap for touch releases
-        // (the S24 audit's "flick fails silently" was largely endpoint
+        // (the phone audit's "flick fails silently" was largely endpoint
         // accuracy against a 36px radius and ~19-physical-px dots).
         const radius = (PORT_DROP_RADIUS_PX * (touch ? 2 : 1)) / viewportRef.current.zoom
         let best = null
@@ -1566,7 +1590,7 @@ export default function RawGraphSurface({
             // On a coarse pointer the docked inspector is ABOUT to appear
             // (creating selects the new card), covering the lower band of the
             // canvas — reserve that band now or the card lands occluded (3 of
-            // 3 creations on the S24 audit: cube invisible, ports behind the
+            // 3 creations on the phone audit: cube invisible, ports behind the
             // zoom bar, door behind the zoom bar).
             const coarsePointer = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches
             const reservedBottom = Math.max(Math.max(0, bottomInset), coarsePointer ? rect.height * 0.45 : 0)
@@ -1960,6 +1984,7 @@ export default function RawGraphSurface({
                             editBoxHeight = have + editGrow
                         }
                         const h = baseH + editGrow
+                        const farTitle = farTitleLayout(zoom, h)
                         const isSelected = node.id === selectedNodeId
                         const typeDef = getNodeType(node.typeId)
                         const showPorts = tier === 'full' || tier === 'summary'
@@ -2062,14 +2087,15 @@ export default function RawGraphSurface({
                                         </button>
                                     )}
                                     <span className="raw-graph-node-icon" />
-                                    {tier !== 'block' ? (
-                                        <span
-                                            className="raw-graph-node-label"
-                                            // Under the summary tier the title is all that is left, so it
-                                            // is counter-scaled to stay 11px on screen.
-                                            style={tier === 'header' ? { fontSize: `${Math.min(LEGIBLE_SCREEN_PX / zoom, 28)}px` } : undefined}
-                                        >{getNodeCardTitle(node)}</span>
-                                    ) : null}
+                                    {/* Zoomed out (every tier but full) the title is counter-scaled
+                                        to stay 11px on screen; far out it lies over the card's top
+                                        (farTitleLayout), so no card is ever a blank box (N8821). */}
+                                    <span
+                                        className={`raw-graph-node-label${tier !== 'full' && farTitle.far ? ' is-far' : ''}`}
+                                        style={tier === 'full' ? undefined : farTitle.far
+                                            ? { fontSize: `${farTitle.fontSize}px`, lineHeight: FAR_TITLE_LINE }
+                                            : { fontSize: `${farTitle.fontSize}px` }}
+                                    >{getNodeCardTitle(node)}</span>
                                     {onOpenInStudio && node.typeId === 'geom.geo' && tier !== 'block' ? (
                                         // The header's own small glyph button (the ● toggle's
                                         // class), so the card keeps its exact geometry.
@@ -2123,13 +2149,26 @@ export default function RawGraphSurface({
                                     {/* What the card holds — a List's rows under their
                                         groups, a Text's first lines. Below the ports and any
                                         picture, inside the height cardHeight already gave it. */}
-                                    {tier === 'summary' && !isEditing && getNodeCardLines(node) ? (
-                                        <CardSummaryLines
-                                            content={cardContentLayout(node)}
-                                            top={cardPortRows(node, portScopeNodes) * PORT_ROW_HEIGHT
-                                                + (hasCardPicture(node.typeId) ? TOP_PICTURE_HEIGHT + 4 : 0)}
-                                        />
-                                    ) : null}
+                                    {/* Zoomed out (summary and header tiers) the rows stay, one
+                                        line each at 11px on screen, while the card is wide enough
+                                        on screen for a readable line (owner N8813). */}
+                                    {(tier === 'summary' || ((tier === 'header' || tier === 'block') && cardWidth(node) * zoom >= SUMMARY_MIN_SCREEN_WIDTH))
+                                        && !isEditing && getNodeCardLines(node) ? (() => {
+                                        const below = cardPortRows(node, portScopeNodes) * PORT_ROW_HEIGHT
+                                            + (hasCardPicture(node.typeId) ? TOP_PICTURE_HEIGHT + 4 : 0)
+                                        // Under LOD_SUMMARY the ports and the picture are not drawn: the
+                                        // rows start right under the title (a far title reaches below
+                                        // the header), in the room those left free.
+                                        const top = tier === 'summary' ? below : farTitle.overflow
+                                        return (
+                                            <CardSummaryLines
+                                                content={getNodeCardLines(node, { unlimited: true })}
+                                                room={cardHeight(node, portScopeNodes) - cardMinHeight(node, portScopeNodes) + below - top}
+                                                zoom={zoom}
+                                                top={top}
+                                            />
+                                        )
+                                    })() : null}
                                     {showPorts && isEditing ? (
                                         <textarea
                                             className="raw-graph-node-edit"
@@ -2315,9 +2354,16 @@ export default function RawGraphSurface({
                         >
                             <header className="raw-graph-node-header">
                                 <span className="raw-graph-node-icon" />
-                                {tier !== 'block' ? (
-                                    <span className="raw-graph-node-label">{card.label}</span>
-                                ) : null}
+                                {/* titled at every tier, 11px on screen like a node's (N8821) */}
+                                {(() => {
+                                    const t = farTitleLayout(zoom, card.height || cardHeight(card, null))
+                                    return (
+                                        <span
+                                            className={`raw-graph-node-label${tier !== 'full' && t.far ? ' is-far' : ''}`}
+                                            style={tier === 'full' ? undefined : { fontSize: `${t.fontSize}px`, ...(t.far ? { lineHeight: FAR_TITLE_LINE } : {}) }}
+                                        >{card.label}</span>
+                                    )
+                                })()}
                                 {tier === 'full' ? (
                                     <span className="raw-graph-node-category" style={{ color: card.familyColor }}>object</span>
                                 ) : null}

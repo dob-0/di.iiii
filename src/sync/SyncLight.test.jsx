@@ -19,7 +19,7 @@ const status = (over = {}, files = {}) => ({
     spaceId: 'moxir',
     now: NOW,
     follows: {
-        host: { name: 'ponyo' }, status: 'following', hostAnswering: true, hostRefused: false, lastAnswerAt: NOW - 500, latencyMs: 120,
+        host: { name: 'show-laptop' }, status: 'following', hostAnswering: true, hostRefused: false, lastAnswerAt: NOW - 500, latencyMs: 120,
         lastEditAt: NOW - 4000, clashes: 0, clashTimes: [], lastError: null,
         files: { pending: 0, failed: 0, carried: 3, bytesPending: 0, ...files }, ...over
     },
@@ -42,12 +42,12 @@ describe('the sync light in the bar', () => {
         expect(document.querySelector('.spanel')).toBeNull()
     })
 
-    it('says SYNCED · PONYO · 0.1 S with a green lamp, and tells the bar it is there', () => {
+    it('says SYNCED · SHOW-LAPTOP · 0.1 S with a green lamp, and tells the bar it is there', () => {
         show(status())
         const shown = vi.fn()
         render(<SyncLight space="moxir" onShown={shown} />)
         const chip = document.querySelector('.slight')
-        expect(chip.textContent).toBe('SYNCED · PONYO · 0.1 S')
+        expect(chip.textContent).toBe('SYNCED · SHOW-LAPTOP · 0.1 S')
         expect(chip.className).toContain('slight--ok')
         expect(shown).toHaveBeenLastCalledWith(true)
     })
@@ -56,17 +56,17 @@ describe('the sync light in the bar', () => {
         show(status({}, { pending: 2 }))
         render(<SyncLight space="moxir" />)
         const text = document.querySelector('.slight').textContent
-        expect(text).toBe('SYNCING · PONYO · 2 FILES COMING')
+        expect(text).toBe('SYNCING · SHOW-LAPTOP · 2 FILES COMING')
         expect(text).not.toMatch(/SYNCED/)
         expect(document.querySelector('.slight').className).toContain('slight--warn')
     })
 
-    it('says PONYO NOT ANSWERING · 2 MIN, and the panel says nothing is lost', () => {
+    it('says SHOW-LAPTOP NOT ANSWERING · 2 MIN, and the panel says nothing is lost', () => {
         show(status({ hostAnswering: false, status: 'waiting', lastAnswerAt: NOW - 120_000 }))
         render(<SyncLight space="moxir" />)
-        expect(document.querySelector('.slight').textContent).toBe('PONYO NOT ANSWERING · 2 MIN')
+        expect(document.querySelector('.slight').textContent).toBe('SHOW-LAPTOP NOT ANSWERING · 2 MIN')
         fireEvent.click(document.querySelector('.slight'))
-        expect(document.querySelector('.spanel').textContent).toContain('Edits made here wait and cross when ponyo is back. Nothing is lost; nothing needs doing.')
+        expect(document.querySelector('.spanel').textContent).toContain('Edits made here wait and cross when show-laptop is back. Nothing is lost; nothing needs doing.')
     })
 
     it('opens a panel with the sketch’s rows and its two buttons', () => {
@@ -75,7 +75,7 @@ describe('the sync light in the bar', () => {
         fireEvent.click(document.querySelector('.slight'))
         const panel = document.querySelector('.spanel')
         expect(panel.textContent).toContain('THIS SPACE IS ALSO ON')
-        expect(panel.textContent).toContain('ponyo — host')
+        expect(panel.textContent).toContain('show-laptop — host')
         expect(panel.textContent).toContain('live · last edit 4 s ago')
         expect(panel.textContent).toContain('files still coming')
         expect(panel.textContent).toContain("1 — host's version kept")
@@ -101,7 +101,7 @@ describe('the sync light in the bar', () => {
         show(status())
         api.issueJoinCode.mockResolvedValue({
             id: 'c1', code: 'AMBER · DESK · NINE · RIVER', words: ['amber', 'desk', 'nine', 'river'],
-            expiresAt: NOW + 600_000, now: NOW, ttlSeconds: 600, machine: 'aylmo', addresses: ['http://192.168.1.9:3000'], lan: true
+            expiresAt: NOW + 600_000, now: NOW, ttlSeconds: 600, machine: 'main-desk', addresses: ['http://192.168.1.9:3000'], lan: true
         })
         render(<SyncLight space="moxir" />)
         fireEvent.click(document.querySelector('.slight'))

@@ -29,6 +29,26 @@ export function isEmbedRequest(search) {
     return new URLSearchParams(raw).get('embed') === '1'
 }
 
+// True when this page is shown inside a frame that is not di itself: every
+// ancestor up to the top must be on this page's own origin (di's hub card
+// frames the page view and may keep values; any other site may not).
+// Reading a cross-origin ancestor's location throws, which counts as framed.
+export function isFramedByOthers(win = typeof window !== 'undefined' ? window : null) {
+    if (!win) return false
+    try {
+        if (win.top === win.self) return false
+        const own = win.location.origin
+        let w = win
+        while (w !== w.top) {
+            w = w.parent
+            if (w.location.origin !== own) return true
+        }
+        return false
+    } catch {
+        return true
+    }
+}
+
 // The message a preview iframe posts to its host once it has PIXELS on it.
 // Both sides import this name so the string can never drift apart.
 export const PREVIEW_READY_MESSAGE = 'dii:preview-ready'

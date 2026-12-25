@@ -1,6 +1,6 @@
 # Signing in from the terminal: `di login`
 
-**Decision.** The owner, 2026-10-07: "we need cli login in di.iiii — Taron works in the Claude CLI and wants to push
+**Decision.** The owner, 2026-10-07: "we need cli login in di.iiii — Sample User D works in the Claude CLI and wants to push
 something to a space, needs to log in, and every time has to go with the browser — so let's make that."
 
 **Before.** A person on a terminal had no way to be *themselves* on a hosted di.iiii. To push into one space they went to the
@@ -28,7 +28,7 @@ as them, in their own spaces, with no browser trip. The login is listed in the b
 ## The flow
 
 1. `di login` asks `POST /api/auth/device/start` (no login needed, rate limited) with a machine label such as
-   `taron-laptop (di 0.4.17)`. The answer: `deviceCode` (kept by the terminal, never shown), `userCode` (`BDFG-HJKL`, shown),
+   `sample-user-d-laptop (di 0.4.17)`. The answer: `deviceCode` (kept by the terminal, never shown), `userCode` (`BDFG-HJKL`, shown),
    `expiresIn` 600 s, `interval` 5 s, `verificationPath` `/device`.
 2. The terminal prints "open `https://dev.diiii.xyz/device` and type `BDFG-HJKL`" (and opens the browser when the machine has a
    display; `--no-open` to skip). It polls `POST /api/auth/device/token` every `interval` seconds.
@@ -90,6 +90,8 @@ editor, no unrestricted reach: the person's own and scoped spaces) and the termi
 | every route the **catalogue** marks `reach: 'public'` (`serverXR/src/catalogue`): opening a space, minting an invite, deleting a project or a space, changing a space's settings | SPEC_agent_door §6: "never public. There is no flag that lifts this for a key." It goes back to the person in the browser. |
 | the platform settings below root (`REFUSED_BELOW_ROOT`) | Same as a di.bo member. |
 
+**The owner doors (owner 2026-12-07, N8781/N8783/N8798: "i dont want to do the manually steps").** Four `reach: public` moves pass the gate for a terminal login, on a space the caller owns (the route handler still checks ownership): mint an invite (`POST /api/spaces/:spaceId/invites`), rename the space or its blurb (`PATCH /api/spaces/:spaceId` with only `label`/`blurb` in the body), let go of its keep (`PATCH` with only `permanent: false`; the handler lets the owner clear it; the key can never set it), move the space to the trash (`DELETE /api/spaces/:spaceId`, 30 days to restore). Never: anything that makes a space public, purge, owner change, making a space permanent, keys, accounts. Each pass logs `[cli-token] owner-door`. Off again with `DI_CLI_OWNER_DOORS=off`. Code: `ownerDoorFor` in `serverXR/src/cliTokenGate.js`.
+
 Two routes under `/api/auth/` are the exception, for itself only: `GET /api/auth/cli/whoami` and `DELETE /api/auth/cli/token`
 (a login ends itself). Realtime sockets do not accept it. No response to such a request carries a session cookie. Every write is
 logged once with the token id, never the token.
@@ -104,7 +106,7 @@ logged once with the token id, never the token.
 | Two polls both receive the token | The device row is consumed and the token inserted in one synchronous step; the second poll finds it spent. |
 | A guest or a bot approves | Approval needs a cookie session of a real account. A guest, a sync key, a di.bo token or another terminal token cannot (the gate refuses `/api/auth/**` to the last two). |
 | Cross-site request approves | The session cookie is `SameSite=Lax` and the body must be JSON; a cross-site form cannot carry either. |
-| A stolen token file | 0600 file; only a hash on the server; ends by idle expiry or revoke; and it can never publish, delete, mint keys or touch accounts. |
+| A stolen token file | 0600 file; only a hash on the server; ends by idle expiry or revoke; and it can never publish, delete, mint keys or touch accounts by itself (a few such steps may be *asked* for and then wait for the person's own yes: [APPROVE_TAP.md](APPROVE_TAP.md)). |
 | The label lies | It is text the machine chose; the page shows it as plain text beside the address and the time, and never as the person's name. |
 
 ## Where it lives
@@ -130,7 +132,7 @@ guards: serverXR/src/cliLoginStore.test.js, serverXR/src/cliTokenGate.test.js, s
 ## Connecting a machine — `di connect` (2026-11-22)
 
 **Why.** Keys were one per space (`di invite` on the host, a four-word join code). A person with six spaces on dev had a machine that
-followed one. Measured on studio-mac 2026-11-22: local Main had 0 projects, dev's Main had 6, only one space followed.
+followed one. Measured on studio-laptop 2026-11-22: local Main had 0 projects, dev's Main had 6, only one space followed.
 
 **Method.** The same device grant (RFC 8628) with a `scope`: `POST /api/auth/device/start` takes `{ scope: 'connect' }` (default `login`).
 No second flow: the same codes, limits, ten minutes, `/device` page.
@@ -177,7 +179,7 @@ last a year; there is no per-key expiry choice yet.
 
 ## Not validated, and owed
 
-- **Not seen on Taron's machine, or on any machine but this one.** Windows file permissions for the credentials file are
+- **Not seen on Sample User D's machine, or on any machine but this one.** Windows file permissions for the credentials file are
   not tested. Marked unvalidated until a person has used it for real.
 - Terminals are not ended by a password reset or "sign out everywhere" (that bump does not reach `cli_tokens`).
 - `di follow` still asks for a sync key by itself; `di connect` (above) is the one-login way to get them.

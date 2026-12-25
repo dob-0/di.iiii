@@ -82,7 +82,7 @@ const startFollows = ({ dataDir, port, basePath = '/serverXR', selfToken = null,
         const local = side({ base: selfBase(port, basePath, tlsName), spaceId, token: selfToken, servername: tlsName })
         // entry.address is the ADDRESS PIN written by `di follow --at` — the
         // name in entry.remote keeps doing its job, the socket goes here.
-        // A followed NAME (`di follow … --from ponyo-k7q2`): the pin is not stored but
+        // A followed NAME (`di follow … --from show-laptop-k7q2`): the pin is not stored but
         // found — first from the last address that worked, and again whenever a
         // request gets no answer (beacon, DNS, last address; nameResolver.js).
         const remote = side({ base: entry.remote, spaceId: entry.spaceId || spaceId, token: entry.token, address: entry.address || entry.name?.lastAddress || null })

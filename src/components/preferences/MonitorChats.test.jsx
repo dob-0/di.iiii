@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import MonitorChats, { chatIssues, idleLabel } from './MonitorChats.jsx'
 import { heroState } from './MonitorOverview.jsx'
 
-const row = (id, group, over = {}) => ({ id, title: `Chat ${id}`, group, status: group === 'working' ? 'busy' : 'idle', says: '++ did a thing', asks: [], idleMinutes: 4, failed: false, host: 'aylmo', ...over })
+const row = (id, group, over = {}) => ({ id, title: `Chat ${id}`, group, status: group === 'working' ? 'busy' : 'idle', says: '++ did a thing', asks: [], idleMinutes: 4, failed: false, host: 'main-desk', ...over })
 const block = (rows, over = {}) => ({ ok: true, state: 'live', heardSecondsAgo: 3, counts: { ask: rows.filter((r) => r.group === 'ask').length, working: rows.filter((r) => r.group === 'working').length, idle: rows.filter((r) => r.group === 'idle').length, total: rows.length }, rows, truncated: 0, ...over })
 const ASK = row('a', 'ask', { asks: ['!! Say done.'] })
 
@@ -72,12 +72,12 @@ describe('chats in the needs-you strip', () => {
     })
 
     it('a chat with a step list shows its bar, done of total and percent; left behind is red and has its own filter', () => {
-        const steps = { done: 2, total: 5, open: ['Rehearse on r-di', 'Put it on the Mac', 'Third'] }
+        const steps = { done: 2, total: 5, open: ['Rehearse on test-pi', 'Put it on the Mac', 'Third'] }
         const rows = [row('l', 'idle', { steps, leftBehind: true }), row('q', 'idle', { steps: { done: 5, total: 5, open: [] } }), row('n', 'idle')]
         const { container } = render(<MonitorChats chats={block(rows, { counts: { ask: 0, working: 0, idle: 3, left: 1, total: 3 } })} />)
         const card = container.querySelector('[data-chat-id="l"]')
         expect(card.querySelector('[data-chat-steps="2/5"]').textContent).toContain('2/5 · 40%')
-        expect(card.textContent).toContain('open: Rehearse on r-di; Put it on the Mac…')
+        expect(card.textContent).toContain('open: Rehearse on test-pi; Put it on the Mac…')
         expect(card.textContent).toContain('left behind')
         expect(card.className).toContain('tone-danger')
         expect(container.querySelector('[data-chat-id="q"]').className).not.toContain('tone-danger')

@@ -718,7 +718,7 @@ const main = async () => {
     }
     if (mode === 'mark-only' || args.apply) {
         // The version row's chip reads the production's VERSION LIST (`<set>-versions`), not this document: the copy's entry
-        // was still titled with the beta's long name ("Known · full · the cut, movers on the ground · PONYO 10-04"). Its title
+        // was still titled with the beta's long name ("Known · full · the cut, movers on the ground · SHOW-LAPTOP 10-04"). Its title
         // becomes "MOXIR v1.0"; its status is not changed (promoting a version is the owner's call).
         const variant = doc.entities.find((e) => e.id === 'rig-show')?.components?.rigVariant
         const listId = variant?.set ? `${variant.set}-versions` : null

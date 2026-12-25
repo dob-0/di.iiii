@@ -49,7 +49,7 @@ const createNearby = ({ now = Date.now, ttlMs = NEARBY_TTL_MS, max = NEARBY_MAX 
     }
     const previous = store.get(id)
     // A machine broadcasts on every interface, so one id arrives from several
-    // addresses (measured 2026-09-24: aylmo from 192.168.88.231, 10.0.0.122
+    // addresses (measured 2026-09-24: main-desk from 192.168.88.231, 10.0.0.122
     // and its tailscale 100.67.x, in turn). Showing the latest made the row
     // flicker between them; the address shown is the first one still heard,
     // and a machine that really moved shows its new address once the old one
@@ -124,7 +124,7 @@ const describeVisibility = ({
   room = null
 } = {}) => {
   // A loopback bind is reachable when a front door on this machine publishes it
-  // (2026-09-24: aylmo's gateway put Caddy on :443 and di on 127.0.0.1:443, and
+  // (2026-09-24: main-desk's gateway put Caddy on :443 and di on 127.0.0.1:443, and
   // this said "private" while win paired with it through the door). The door
   // has to SAY so — DI_BEHIND_PROXY=1 — because a loopback bind with nothing in
   // front of it announces a copy nobody can reach.

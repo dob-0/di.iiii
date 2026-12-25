@@ -21,7 +21,7 @@ const { createSpaceHistory, describeCounts } = require('./spaceHistory.js')
 const { actorFromAuthState, serverActor } = require('./opActor.js')
 
 const DAY = 24 * 60 * 60 * 1000
-const EMILYA = actorFromAuthState({ type: 'session', subject: 'user-emilya', label: 'Emilya', role: 'editor' })
+const SAMPLE_USER_B = actorFromAuthState({ type: 'session', subject: 'user-sample-user-b', label: 'Sample User B', role: 'editor' })
 const OWNER = actorFromAuthState({ type: 'session', subject: 'user-owner', label: 'Owner', role: 'editor' })
 
 let tmpDir
@@ -47,14 +47,14 @@ afterEach(() => {
 describe('restore points', () => {
     it('records why and by whom, and lists newest first', async () => {
         const t0 = Date.parse('2026-09-16T10:00:00.000Z')
-        await store.takeRestorePoint('wcc', { reason: 'before-change', actor: EMILYA, now: t0 })
+        await store.takeRestorePoint('wcc', { reason: 'before-change', actor: SAMPLE_USER_B, now: t0 })
         await store.takeRestorePoint('wcc', { reason: 'before-scene-replace', actor: OWNER, now: t0 + 1000 })
         const list = await store.listSpaceSnapshots('wcc')
         expect(list.map((s) => s.reason)).toEqual(['before-scene-replace', 'before-change'])
         expect(list[1]).toMatchObject({
             id: '2026-09-16T10-00-00-000Z',
             takenAt: '2026-09-16T10:00:00.000Z',
-            actor: { subject: 'user-emilya', type: 'session', label: 'Emilya' },
+            actor: { subject: 'user-sample-user-b', type: 'session', label: 'Sample User B' },
             objects: 1
         })
     })
@@ -142,12 +142,12 @@ describe('bursts', () => {
         tick(60_000)
         expect(await history.beforeChange('wcc', OWNER)).toBeNull() // same person, same burst
         tick(60_000)
-        const point = await history.beforeChange('wcc', EMILYA) // a different person
-        expect(point).toMatchObject({ reason: 'before-change', actor: { subject: 'user-emilya' } })
+        const point = await history.beforeChange('wcc', SAMPLE_USER_B) // a different person
+        expect(point).toMatchObject({ reason: 'before-change', actor: { subject: 'user-sample-user-b' } })
         tick(60_000)
-        expect(await history.beforeChange('wcc', EMILYA)).toBeNull()
+        expect(await history.beforeChange('wcc', SAMPLE_USER_B)).toBeNull()
         tick(11 * 60_000)
-        expect(await history.beforeChange('wcc', EMILYA)).toBeTruthy() // came back after a pause
+        expect(await history.beforeChange('wcc', SAMPLE_USER_B)).toBeTruthy() // came back after a pause
     })
 
     it('always takes one before a whole replace, even mid-burst', async () => {
@@ -160,9 +160,9 @@ describe('bursts', () => {
 
     it('rebuilds the last author from the op log after a restart', async () => {
         const { history, now } = makeHistory()
-        await store.appendOpsHistory('wcc', [{ opId: 'a', type: 'addObject', payload: { object: { id: 'x' } }, version: 2, timestamp: now() }], 500, 0, EMILYA)
-        // A fresh process (this history object) sees Emilya was last, a moment ago.
-        expect(await history.beforeChange('wcc', EMILYA)).toBeNull()
+        await store.appendOpsHistory('wcc', [{ opId: 'a', type: 'addObject', payload: { object: { id: 'x' } }, version: 2, timestamp: now() }], 500, 0, SAMPLE_USER_B)
+        // A fresh process (this history object) sees Sample User B was last, a moment ago.
+        expect(await history.beforeChange('wcc', SAMPLE_USER_B)).toBeNull()
         expect(await history.beforeChange('wcc', OWNER)).toBeTruthy()
     })
 })
@@ -176,20 +176,20 @@ describe('change summary', () => {
             op('addObject', { object: { id: 'i1', type: 'image' } }, 2, t),
             op('addObject', { object: { id: 'i2', type: 'image' } }, 3, t + 1000),
             op('deleteObject', { objectId: 'floor' }, 4, t + 2000)
-        ], 500, 0, EMILYA)
+        ], 500, 0, SAMPLE_USER_B)
         await projectStore.ensureProject(spacesDir, 'wcc', 'page', { title: 'Page' })
         await projectStore.appendProjectOps(spacesDir, 'wcc', 'page', [
             op('setProjectMeta', { patch: { title: 'New title' } }, 1, t + 3000)
-        ], 500, 0, EMILYA)
+        ], 500, 0, SAMPLE_USER_B)
         await store.appendOpsHistory('wcc', [op('updateObject', { objectId: 'i1', patch: {} }, 5, t + 4000)], 500, 0, OWNER)
-        // Emilya again, after a long pause: a second burst of hers.
-        await store.appendOpsHistory('wcc', [op('addObject', { object: { id: 'b' } }, 6, t + 60 * 60_000)], 500, 0, EMILYA)
+        // Sample User B again, after a long pause: a second burst of hers.
+        await store.appendOpsHistory('wcc', [op('addObject', { object: { id: 'b' } }, 6, t + 60 * 60_000)], 500, 0, SAMPLE_USER_B)
 
         const groups = history.summarizeChanges('wcc', { since: t - 1 })
-        expect(groups.map((g) => g.actor.label)).toEqual(['Emilya', 'Owner', 'Emilya'])
+        expect(groups.map((g) => g.actor.label)).toEqual(['Sample User B', 'Owner', 'Sample User B'])
         expect(groups[0].counts).toMatchObject({ added: 2, removed: 1, titleChanges: 1, addedKinds: { image: 2 } })
         expect(groups[0].projects).toEqual([{ id: 'page', title: 'Page' }])
-        expect(groups[0].text).toBe('Emilya · wcc (scene, Page) · +2 images, 1 object removed, title changed')
+        expect(groups[0].text).toBe('Sample User B · wcc (scene, Page) · +2 images, 1 object removed, title changed')
         expect(groups[2].text).toContain('+1 object')
     })
 
@@ -234,7 +234,7 @@ describe('the notice to the inner bot', () => {
 
     it('is off by default', async () => {
         const { history, sent, edit } = setup({ enabled: false })
-        await edit(EMILYA, 'a')
+        await edit(SAMPLE_USER_B, 'a')
         await history.flushAll()
         expect(history.noticesEnabled()).toBe(false)
         expect(sent).toHaveLength(0)
@@ -242,8 +242,8 @@ describe('the notice to the inner bot', () => {
 
     it('sends ONE signed notice per non-owner burst, carrying the point to undo to', async () => {
         const { history, sent, edit } = setup()
-        await edit(EMILYA, 'a')
-        await edit(EMILYA, 'b')
+        await edit(SAMPLE_USER_B, 'a')
+        await edit(SAMPLE_USER_B, 'b')
         const pointBefore = (await store.listSpaceSnapshots('wcc'))[0]
         await history.flushAll()
         await history.flushAll()
@@ -256,8 +256,8 @@ describe('the notice to the inner bot', () => {
         expect(payload).toMatchObject({
             kind: 'content.changed',
             space: { id: 'wcc', label: 'WCC', ownerUserId: 'user-owner' },
-            actor: { subject: 'user-emilya', type: 'session', label: 'Emilya' },
-            summary: { text: 'Emilya · WCC (scene) · +2 images', counts: { added: 2 } },
+            actor: { subject: 'user-sample-user-b', type: 'session', label: 'Sample User B' },
+            summary: { text: 'Sample User B · WCC (scene) · +2 images', counts: { added: 2 } },
             link: 'https://diiii.xyz/wcc',
             undo: { snapshotId: pointBefore.id, method: 'POST', path: '/api/content-changes/undo', body: { spaceId: 'wcc', snapshotId: pointBefore.id } }
         })
@@ -265,11 +265,11 @@ describe('the notice to the inner bot', () => {
 
     it('closes the previous burst when someone else starts', async () => {
         const { sent, edit } = setup()
-        await edit(EMILYA, 'a')
+        await edit(SAMPLE_USER_B, 'a')
         await edit(OWNER, 'b')
         await new Promise((r) => setTimeout(r, 20))
         expect(sent).toHaveLength(1)
-        expect(JSON.parse(sent[0].body).actor.subject).toBe('user-emilya')
+        expect(JSON.parse(sent[0].body).actor.subject).toBe('user-sample-user-b')
     })
 
     it('says nothing about the owner, a server change, a sandbox or the Open Space', async () => {
@@ -279,7 +279,7 @@ describe('the notice to the inner bot', () => {
         await edit(serverActor('undo'), 'b')
         await history.flushAll()
         await store.upsertSpaceMeta('wcc', { kind: 'global' })
-        await edit(EMILYA, 'c')
+        await edit(SAMPLE_USER_B, 'c')
         await history.flushAll()
         expect(sent).toHaveLength(0)
     })
@@ -293,8 +293,8 @@ describe('the notice to the inner bot', () => {
             httpRequest: async () => { throw new Error('ECONNREFUSED') },
             logger: { warn: () => {} }
         })
-        await history.beforeChange('wcc', EMILYA)
-        await store.appendOpsHistory('wcc', [{ opId: 'z', type: 'addObject', payload: { object: { id: 'z' } }, version: 2, timestamp: Date.now() }], 500, 0, EMILYA)
+        await history.beforeChange('wcc', SAMPLE_USER_B)
+        await store.appendOpsHistory('wcc', [{ opId: 'z', type: 'addObject', payload: { object: { id: 'z' } }, version: 2, timestamp: Date.now() }], 500, 0, SAMPLE_USER_B)
         await expect(history.flushAll()).resolves.toBeUndefined()
     })
 })

@@ -1884,7 +1884,7 @@ check('a desk that started empty never quietly replaces a show that turned up', 
 // Inside di.iiii a space owns its own show, beside its scene, and the desk runs one show
 // at a time like a console. The machine's own show stays where it always was.
 
-const spaceDesk = async (known = { lab: 'Lab', hosq: 'Hosq camp' }) => {
+const spaceDesk = async (known = { lab: 'Lab', camp: 'Sample camp' }) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'desk-spaces-'));
   const data = path.join(root, 'lighting');
   const spacesDir = path.join(root, 'spaces');
@@ -1994,7 +1994,7 @@ check('the rig stays with the machine: output survives a change of show and is s
     assert.ok(!('output' in JSON.parse(fs.readFileSync(d.spaceShow('lab'), 'utf8'))));
     const machine = JSON.parse(fs.readFileSync(d.machineShow, 'utf8'));
     assert.deepStrictEqual(machine.output.targets, ['2.0.0.10'], 'the change under OUTPUT went into the machine\'s own file');
-    await d.post('/api/show/open', { space: 'hosq' });
+    await d.post('/api/show/open', { space: 'camp' });
     assert.deepStrictEqual((await d.get('/api/state')).body.output.targets, ['2.0.0.10'], 'and loading another show left it alone');
   } finally { await d.stop(); }
 });
@@ -2028,11 +2028,11 @@ check('a space that is not here, or a name that is not a space, loads nothing', 
 check('a keyed page is refused a write while another show is loaded', async () => {
   const d = await spaceDesk();
   try {
-    await d.post('/api/show/open', { space: 'hosq' });
+    await d.post('/api/show/open', { space: 'camp' });
     const w = await d.post('/space/lab/api/fixtures/add', { profile: 'rgb', count: 1 });
     assert.strictEqual(w.status, 409);
     assert.strictEqual(w.body.code, 'other-show');
-    assert.match(w.body.error, /Hosq camp's show, not lab's/);
+    assert.match(w.body.error, /Sample camp's show, not lab's/);
     assert.strictEqual((await d.get('/api/state')).body.fixtures.length, 0, 'the write landed nowhere');
   } finally { await d.stop(); }
 });
@@ -2309,7 +2309,7 @@ check('show file: replacing the show in a space keeps the rig out of that space\
     assert.strictEqual(lab.fixtures.length, 2);
     assert.ok(!('output' in lab), 'a space\'s show never carries the rig');
     assert.strictEqual(JSON.stringify(d.desk.state.output), rig);
-    const wrong = await d.post('/space/hosq/api/snapshots', { name: 'x' });
+    const wrong = await d.post('/space/camp/api/snapshots', { name: 'x' });
     assert.strictEqual(wrong.status, 409, 'a page for another space cannot snapshot or import into this show');
     assert.strictEqual(wrong.body.code, 'other-show');
   } finally { await d.stop(); }

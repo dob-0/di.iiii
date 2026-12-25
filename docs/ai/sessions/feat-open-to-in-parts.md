@@ -6,7 +6,7 @@
 
 ## Why
 
-`platina.diiii` is 843 MB. dev.diiii.xyz sits behind Cloudflare, which refuses any single request body over 100 MB (see `feat-place-add-sources-2026-10-04.md`, "Cloudflare 413 above 100 MB"; the server's own cap is `MAX_UPLOAD_MB`, default 100). The CLI answered "platina.diiii is bigger than dev.diiii.xyz takes over the wire". Each part here is its own request, well under the limit.
+`venue-b.diiii` is 843 MB. dev.diiii.xyz sits behind Cloudflare, which refuses any single request body over 100 MB (see `feat-place-add-sources-2026-10-04.md`, "Cloudflare 413 above 100 MB"; the server's own cap is `MAX_UPLOAD_MB`, default 100). The CLI answered "venue-b.diiii is bigger than dev.diiii.xyz takes over the wire". Each part here is its own request, well under the limit.
 
 ## How
 

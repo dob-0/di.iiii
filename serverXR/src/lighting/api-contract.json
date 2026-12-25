@@ -1087,6 +1087,54 @@
     },
     {
       "method": "POST",
+      "path": "api/submasters",
+      "class": "c",
+      "reply": {
+        "ok": "boolean",
+        "submasters": "array"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/submaster",
+      "class": "c",
+      "reply": {
+        "ok": "boolean",
+        "submaster": "object"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/live",
+      "class": "c",
+      "reply": {
+        "ok": "boolean",
+        "live": "object"
+      },
+      "node": {
+        "status": 404,
+        "body": {
+          "error": "string"
+        },
+        "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "POST",
       "path": "api/show/open",
       "class": "c",
       "reply": {
@@ -1387,6 +1435,25 @@
           "error": "string"
         },
         "text": "404 with a JSON body"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "api/scenes/replace",
+      "class": "a",
+      "reply": {
+        "ok": "boolean"
+      },
+      "probe": {
+        "body": {
+          "scenes": [
+            {
+              "id": "probe-replace",
+              "name": "probe",
+              "fixtures": []
+            }
+          ]
+        }
       }
     }
   ],

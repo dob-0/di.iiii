@@ -10,7 +10,7 @@
 - 390 px picture of the local home on the dev stack showed the 12 px rung had broken the door row (`.lh-doors`): "Phones & headsets" broke in two, "What is di.iiii?" was cut at the right edge. Fixed in `src/landing/localHome.css` (row wraps, each door nowrap); guard `brandTokens.test.js` "the local-home door row" (fails on the round-1 CSS); known-fixes round-2 line. After: all 7 doors visible on 2 rows, `overflowEls` 1 to 0.
 - Proof (outside the repo, `agent-reports-2026-10-28/ux-fix/S05-round2/`): after pictures of `/`, `/wiki`, `/terms`, `/for-apps` at 1440 and 390 (`after-fixed/`, door-row bug in `after/`); before pictures are the audit capture at 4ef52d1b7 (`ux-audit/capture/shots/wiki/phone.png` and others). `metrics.log` holds the numbers.
 - `scripts/verify-surfaces.mjs --mobile-only` (the body of `npm run verify:surfaces:mobile`, run through a CDP adapter on the agent-screen browser, pages `/ /wiki /terms /for-apps`, 5 devices): 15/20 ok, overflow 0 on all 20; the 5 problems are 404s of `/serverXR/api/resolve/<slug>` on `/` (the installed di answers the same 404, `curl .../resolve/main`), not CSS.
-- Not seen: Studio hub and rig build (the dev stack's data has no `cinema-house` / `scene-house`, both pages say Not found); `/spaces` (hangs the agent browser, ledger N1413); the owner's look at `--ui-border` .30 to .42 (brighter control edges on 245 uses) is still owed to him.
+- Not seen: Studio hub and rig build (the dev stack's data has no `sample-hall` / `scene-house`, both pages say Not found); `/spaces` (hangs the agent browser, ledger N1413); the owner's look at `--ui-border` .30 to .42 (brighter control edges on 245 uses) is still owed to him.
 
 ## 2026-10-29 — independent review (judge)
 

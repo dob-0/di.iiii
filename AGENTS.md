@@ -32,8 +32,6 @@ Full company guide: [docs/ai/roles/README.md](docs/ai/roles/README.md).
 ## Models and Context
 
 ```text
-Haiku  → single-file edits, lint fixes, small tests, lookups
-Sonnet → feature work, layout bugs, multi-file changes
 Opus   → all chats and helpers; owner choice 2026-11-29   ← DEFAULT
 ```
 
@@ -53,7 +51,7 @@ Compressed; the full version is the operating contract.
 - Fixed a bug? The same change ships a `docs/ai/known-fixes.md` entry AND a regression guard (test or executable contract). The fix alone is not "done".
 - Verified it? Not until you looked at it in a real browser, desktop **and** phone (see Validation). A screenshot you never opened is not verification.
 
-## Local Run (aylmo)
+## Local Run (main-desk)
 
 - Start a dev server ONLY with `di-dev up <tree>` (`--api scratch` for a throwaway serverXR); `di-dev ls` shows every tree, port and owner; `di-dev doctor` explains a broken one; `di-dev down <tree>` stops it. Never `npm run dev`, `npx vite`, `nohup`, `systemd-run` or `pkill`.
 - Addresses are always `diiii.localhost`: own installed di `http://diiii.localhost/<space>/<slug>`, a tree `http://<tree>.diiii.localhost/`, index `http://stacks.diiii.localhost/`. Never a bare port.
@@ -96,7 +94,7 @@ unit test. Full standard, and the techniques that do NOT work here:
 ## Release & Fork Sync
 
 - Three tiers: local · dev · prod. `dev` branch → the dev tier, dev.diiii.xyz (rehearsal) · `main` branch → prod, diiii.xyz (live). The tier and the branch share the name `dev`; say "the dev tier" when you mean the server. Identifiers say `dev` too (`deploy-vps-dev.yml`, `docker-compose.dev.yml`, `DEV_*`) — see [docs/ai/vocabulary.md](docs/ai/vocabulary.md).
-- Branch flow `dev -> main`, promote only after the dev tier is verified. Don't start routine work on `main`; use `main` directly only for emergency hotfixes.
+- Branch flow `dev -> main`, promote only after the dev tier is verified. Don't start routine work on `main`; an emergency hotfix is a small branch from `main` with its own PR.
 - Fork work lands on a task branch (`feat/…`, `fix/…`, `chore/…`), never the fork's `main`/`dev`. Pushing a task branch triggers `.github/workflows/auto-pr.yml`, which opens/updates a PR to `dob-0/di.iiii`'s `dev`. A push to the fork's `main`/`dev` does NOT notify upstream. A fresh fork must enable Actions once (GitHub disables fork workflows by default) and set an `UPSTREAM_PR_TOKEN` secret before auto-PR can run.
 - Upstream (dob-side) agents: review incoming fork PRs against `dev` (`gh pr checkout <n>`, validate, merge to `dev`); promote `dev -> main` only when asked.
 - Full contract: [docs/ai/parallel-agents.md](docs/ai/parallel-agents.md).

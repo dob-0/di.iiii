@@ -1,6 +1,6 @@
 # Spec — URL Architecture and Tree Addressing
 
-Status: **DRAFT — plan only, no code.** Needs product-owner (Gevorg) sign-off before
+Status: **DRAFT — plan only, no code.** Needs product-owner sign-off before
 any implementation, because Stage 2 touches the project schema and Stage 0 touches
 Caddy/DNS on the VPS.
 Owner: Technical Architect to sequence. Backend/API (cookie scope, resolve endpoint),

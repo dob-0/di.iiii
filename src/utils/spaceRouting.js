@@ -26,6 +26,11 @@ export const SPACE_CONTENTS_SEGMENT = 'projects'
 // camera, the walk, the stills, and the wall they land on.
 export const APP_PAGE_SCAN = 'scan'
 export const SCAN_SEGMENT = 'scan'
+// `/{space}/create` — anyone signed in to the space makes pictures (later 3D,
+// video, voice) with open models on a rented GPU (src/create/CreateSurface.jsx).
+// Owner 2026-12-06: "di open tools and everyone can login and create".
+export const APP_PAGE_CREATE = 'create'
+export const CREATE_SEGMENT = 'create'
 export const APP_PAGE_PRIVACY = 'privacy'
 export const APP_PAGE_TERMS = 'terms'
 // The workshop — /tools (src/tools/ToolsRoom.jsx). The one address that leads to
@@ -45,6 +50,11 @@ export const APP_PAGE_SHOOT = 'shoot'
 // /serverXR/api/spaces/device and /serverXR/api/projects/device answer 404 on prod
 // (diiii.xyz) and on the dev tier (the local install was not running to ask).
 export const APP_PAGE_DEVICE = 'device'
+// The approve tap — /yes (src/pages/YesPage.jsx): a step one of your own terminal logins
+// asked for and may not do alone (a door-opening move) waits here for your yes, with what
+// happens and the undo. Checked before reserving, 2026-12-11: /serverXR/api/spaces/yes,
+// /projects/yes and /resolve/yes answer 404 on diiii.xyz and dev.diiii.xyz.
+export const APP_PAGE_YES = 'yes'
 // How a person connects an assistant to di.iiii — /ai/setup (src/pages/AiSetupPage.jsx).
 // The rest of /ai/ is serverXR's (the markdown files and the context an assistant
 // reads, serverXR/src/aiPublic.js and aiContext.js), so only /ai/setup is a page here.
@@ -66,6 +76,7 @@ export const RESERVED_APP_SEGMENTS = [
     // /serverXR/api/resolve/shoot 404 on diiii.xyz and dev.diiii.xyz.
     APP_PAGE_SHOOT,
     APP_PAGE_DEVICE,
+    APP_PAGE_YES,
     APP_PAGE_AI,
     // The language codes (src/i18n/languages.js): /hy/… and /ru/… are language forms of an address.
     ...LANGUAGE_CODES,
@@ -105,6 +116,10 @@ export const RESERVED_APP_SEGMENTS = [
     // /serverXR/api/projects/scan both answer 404 on prod (diiii.xyz), on the
     // dev tier and on the local install — nothing holds the word anywhere.
     SCAN_SEGMENT,
+    // `/{space}/create` — making with open models (src/create/). Reserved for the
+    // same reason 'scan' is. Checked before reserving, 2026-12-07: /serverXR/api/spaces/create
+    // and /serverXR/api/projects/create answer 404 on diiii.xyz, dev.diiii.xyz and the local install.
+    CREATE_SEGMENT,
     // `/{space}/perform/{projectId}` — the Perform line (src/perform/). Reserved
     // for the same reason 'make' and 'scan' are. Checked before reserving,
     // 2026-09-24: /serverXR/api/spaces/perform and /serverXR/api/projects/perform
@@ -220,7 +235,7 @@ export const getPlatformRedirect = (locationLike = null) => {
     const first = segments[0].toLowerCase()
     // The space's own list of projects is a visitor's page: served here.
     if (first === SPACE_CONTENTS_SEGMENT) return null
-    if (isPreferencesPageSegment(first) || first === SCAN_SEGMENT) return spacePath(segments)
+    if (isPreferencesPageSegment(first) || first === SCAN_SEGMENT || first === CREATE_SEGMENT) return spacePath(segments)
     if (isReservedAppSegment(first)) return `${origin}/${segments.join('/')}${search}`
     if (segments.length >= 2 && isProjectToolSegment(segments[segments.length - 1])) return spacePath(segments)
     return null
@@ -272,9 +287,9 @@ export const buildVanityProjectPath = (spaceSlugOrId, projectSlugOrId) => {
 
 // The tool doorway: append one word to a project's link and it opens in that tool.
 //
-//   /wcc/alla-virabyan          the project, published
-//   /wcc/alla-virabyan/studio   the same project, open in Studio
-//   /wcc/alla-virabyan/raw      the same project, open in the node editor
+//   /wcc/sample-user-e3          the project, published
+//   /wcc/sample-user-e3/studio   the same project, open in Studio
+//   /wcc/sample-user-e3/raw      the same project, open in the node editor
 //
 // An ALIAS, never a canonical address. RootApp resolves the slug and then rewrites
 // the bar to the lane's own path, so no new permanent URL is minted and nothing new
@@ -333,14 +348,24 @@ export const isToolsPageSegment = (value = '') => (value || '').trim().toLowerCa
 export const isForAppsPageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_FOR_APPS
 export const isShootPageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_SHOOT
 export const isDevicePageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_DEVICE
+export const isYesPageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_YES
 export const isAiPageSegment = (value = '') => (value || '').trim().toLowerCase() === APP_PAGE_AI
 export const isSpaceContentsSegment = (value = '') => (value || '').trim().toLowerCase() === SPACE_CONTENTS_SEGMENT
 export const isScanSegment = (value = '') => (value || '').trim().toLowerCase() === SCAN_SEGMENT
+export const isCreateSegment = (value = '') => (value || '').trim().toLowerCase() === CREATE_SEGMENT
 
 export const buildSpaceContentsPath = (spaceId) => {
     const prefix = getAppBasePrefix()
     if (!spaceId) return prefix ? `${prefix}/` : '/'
     return hostRelative(`${prefix}/${spaceId}/${SPACE_CONTENTS_SEGMENT}`.replace(/\/{2,}/g, '/'))
+}
+
+// `/{space}/create` — making with open models, always inside one space: what is
+// made is kept in that space's files.
+export const buildCreatePath = (spaceId) => {
+    const prefix = getAppBasePrefix()
+    if (!spaceId) return prefix ? `${prefix}/` : '/'
+    return `${prefix}/${spaceId}/${CREATE_SEGMENT}`.replace(/\/{2,}/g, '/')
 }
 
 // `/{space}/scan` — one shape and no default space. A scan is always of ONE
@@ -447,6 +472,12 @@ export const getAppLocationState = (locationLike = null) => {
                 spaceId: null
             }
         }
+        if (isYesPageSegment(segment) && !relative.split('/')[1]) {
+            return {
+                page: APP_PAGE_YES,
+                spaceId: null
+            }
+        }
         if (isAiPageSegment(segment) && (relative.split('/')[1] || '').toLowerCase() === AI_SETUP_SEGMENT && !relative.split('/')[2]) {
             return {
                 page: APP_PAGE_AI_SETUP,
@@ -481,6 +512,12 @@ export const getAppLocationState = (locationLike = null) => {
             // rule below would otherwise read "scan" as the name of a project.
             // The first segment has to be a space and not a lane word, so
             // `/raw/scan` and `/studio/scan` are not somebody's place.
+            if (segments.length === 2 && !isReservedAppSegment(segment) && isCreateSegment(segments[1])) {
+                return {
+                    page: APP_PAGE_CREATE,
+                    spaceId: segment
+                }
+            }
             if (segments.length === 2 && !isReservedAppSegment(segment) && isScanSegment(segments[1])) {
                 return {
                     page: APP_PAGE_SCAN,

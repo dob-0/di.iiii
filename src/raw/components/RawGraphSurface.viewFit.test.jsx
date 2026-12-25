@@ -4,13 +4,16 @@ import RawGraphSurface from './RawGraphSurface.jsx'
 import { createNode } from '../../project/nodeRegistry.js'
 import { CARD_WIDTH, cardHeight } from '../utils/cardGeometry.js'
 
-// The NOPA audit (2026-10-02, di-atlas-nopa/audits/2026-10-02-raw-nodes-nopa-bugs.md)
+// The Nodes audit (2026-10-02, a private audit note of a production project)
 // measured three ways the Nodes view loses its cards:
 //   F1 a window resized 2560 -> 1200 kept the 2560 view: 2 of 8 cards on screen;
 //   F2 a view that never fitted (or fitted before the cards arrived) can show none;
 //   F3 on a 390px phone, Fit stopped at its 34% floor with cards off the edge.
-// Each test below lays out the NOPA shape — three Scene cards over five List
+// Each test below lays out the audited project's shape — three Scene cards over five List
 // cards, 480 graph units apart — and counts the cards inside the canvas.
+// Since 2026-12-07 (owner, N8712) an untouched view opens and re-fits at the legible
+// zoom at least (11/13): what does not fit continues to the right and below, never
+// lost — the first card stands top-left and the canvas is never empty.
 
 const makeNode = (id, graphX, graphY) => ({
     ...createNode('value.number', { graphX, graphY }),
@@ -19,7 +22,7 @@ const makeNode = (id, graphX, graphY) => ({
     graphY
 })
 
-const NOPA_LIKE = [
+const AUDIT_SHAPE = [
     makeNode('bar', 0, 0), makeNode('studio', 480, 0), makeNode('projector', 960, 0),
     makeNode('night', 0, 340), makeNode('gear', 480, 340), makeNode('people', 960, 340),
     makeNode('todo', 1440, 340), makeNode('budget', 1920, 340)
@@ -60,23 +63,31 @@ const countCards = (container, nodes) => {
     return { inside, touching }
 }
 
+// The first card (graph 0,0) stands 24 px from the canvas's top-left corner.
+const firstCardTopLeft = (container) => {
+    const vp = viewOf(container)
+    return Math.abs(vp.panX - 24) < 1e-6 && Math.abs(vp.panY - 24) < 1e-6
+}
+
 const resizeTo = (width, height) => {
     setRect(width, height)
     act(() => { window.dispatchEvent(new Event('resize')) })
 }
 
-describe('the Nodes view keeps its cards on screen (NOPA audit F1–F3)', () => {
+describe('the Nodes view keeps its cards on screen (Nodes audit F1–F3)', () => {
     it('F1: re-fits on a window resize when the person has not moved the view', () => {
         setRect(2400, 1200)
-        const { container } = render(<RawGraphSurface nodes={NOPA_LIKE} edges={[]} />)
-        expect(countCards(container, NOPA_LIKE).inside).toBe(8)
+        const { container } = render(<RawGraphSurface nodes={AUDIT_SHAPE} edges={[]} />)
+        expect(countCards(container, AUDIT_SHAPE).inside).toBe(8)
         resizeTo(1150, 620)
-        expect(countCards(container, NOPA_LIKE).inside).toBe(8)
+        expect(viewOf(container).zoom).toBeCloseTo(11 / 13, 6)
+        expect(firstCardTopLeft(container)).toBe(true)
+        expect(countCards(container, AUDIT_SHAPE).inside).toBeGreaterThanOrEqual(2)
     })
 
     it('F1: after a zoom by hand, a resize keeps the same point in the middle', () => {
         setRect(2400, 1200)
-        const { container, getByRole } = render(<RawGraphSurface nodes={NOPA_LIKE} edges={[]} />)
+        const { container, getByRole } = render(<RawGraphSurface nodes={AUDIT_SHAPE} edges={[]} />)
         fireEvent.click(getByRole('button', { name: 'Zoom in' }))
         const before = viewOf(container)
         const centreBefore = { x: (1200 - before.panX) / before.zoom, y: (600 - before.panY) / before.zoom }
@@ -86,29 +97,31 @@ describe('the Nodes view keeps its cards on screen (NOPA audit F1–F3)', () => 
         const centreAfter = { x: (575 - after.panX) / after.zoom, y: (310 - after.panY) / after.zoom }
         expect(centreAfter.x).toBeCloseTo(centreBefore.x, 3)
         expect(centreAfter.y).toBeCloseTo(centreBefore.y, 3)
-        expect(countCards(container, NOPA_LIKE).touching).toBeGreaterThan(0)
+        expect(countCards(container, AUDIT_SHAPE).touching).toBeGreaterThan(0)
     })
 
     it('F2: a canvas that had no size when the cards arrived fits once it gets one', () => {
         setRect(0, 0)
-        const { container } = render(<RawGraphSurface nodes={NOPA_LIKE} edges={[]} />)
+        const { container } = render(<RawGraphSurface nodes={AUDIT_SHAPE} edges={[]} />)
         resizeTo(1150, 620)
-        expect(countCards(container, NOPA_LIKE).inside).toBe(8)
+        expect(viewOf(container).zoom).toBeCloseTo(11 / 13, 6)
+        expect(firstCardTopLeft(container)).toBe(true)
+        expect(countCards(container, AUDIT_SHAPE).inside).toBeGreaterThanOrEqual(2)
     })
 
     it('F2: cards that arrive after the first fit, all off screen, are brought into view', () => {
         setRect(1150, 620)
         const first = [makeNode('seed', 0, 0)]
         const { container, rerender } = render(<RawGraphSurface nodes={first} edges={[]} />)
-        const far = NOPA_LIKE.map((node) => ({ ...node, graphX: node.graphX + 6000, graphY: node.graphY + 4000 }))
+        const far = AUDIT_SHAPE.map((node) => ({ ...node, graphX: node.graphX + 6000, graphY: node.graphY + 4000 }))
         rerender(<RawGraphSurface nodes={far} edges={[]} />)
         expect(countCards(container, far).touching).toBeGreaterThan(0)
     })
 
     it('F3: on a 390px phone, Fit brings every card into view', () => {
         setRect(390, 700)
-        const { container, getByRole } = render(<RawGraphSurface nodes={NOPA_LIKE} edges={[]} />)
+        const { container, getByRole } = render(<RawGraphSurface nodes={AUDIT_SHAPE} edges={[]} />)
         fireEvent.click(getByRole('button', { name: 'Fit graph' }))
-        expect(countCards(container, NOPA_LIKE).inside).toBe(8)
+        expect(countCards(container, AUDIT_SHAPE).inside).toBe(8)
     })
 })

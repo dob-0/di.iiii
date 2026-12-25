@@ -8,7 +8,7 @@
  * intercepts GET /api/projects/<id>/document, as cue-frames.mjs does) — its air (renderSettings.atmosphere: the haze state),
  * its cue list (one cue: the look asked for, held), and its camera (the view). The server keeps the room as epic-build made it.
  *
- * Run on aylmo, on the real GPU, under the browser lock (the agent screen, never the owner's):
+ * Run on main-desk, on the real GPU, under the browser lock (the agent screen, never the owner's):
  *   di-dev up <tree> --api scratch            # the tree's scratch stack holding the rooms (epic-build.mjs --rig … --apply)
  *   timeout 600 di-test-browser run scripts/place/moxir-v2-true-frames.cjs --plan <plan.json> --out <dir> [--only <name,…>]
  * plan.json: { base: 'http://<tree>.diiii.localhost', query: 'measure&ev100=2.84&scale=0.02&bounce=1', size: [1440, 900],

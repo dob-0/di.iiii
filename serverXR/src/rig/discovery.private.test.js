@@ -29,7 +29,7 @@ const boot = ({ mode, room = null, key = null } = {}) => {
     const nearby = createNearby({ now: () => 0 })
     const sayHello = vi.fn(async () => null)
     const discovery = createDiscovery({
-        identity: { id: 'self', name: 'ponyo' },
+        identity: { id: 'self', name: 'show-laptop' },
         release: '0.5.0',
         room,
         key,
@@ -54,7 +54,7 @@ describe('private mode', () => {
         const { json, address, port } = socket.sends[0]
         expect(address).toBe('192.168.88.255')
         expect(port).toBe(47600)
-        expect(json).toEqual({ rig: 1, t: 'private', machine: { id: 'self', name: 'ponyo' }, release: '0.5.0', sentAt: 1000 })
+        expect(json).toEqual({ rig: 1, t: 'private', machine: { id: 'self', name: 'show-laptop' }, release: '0.5.0', sentAt: 1000 })
     })
 
     it('a 0.4.x reader (id required, `t` never read) drops the beacon as malformed instead of filing a member', () => {
@@ -67,11 +67,11 @@ describe('private mode', () => {
 
     it('hears an open copy as nearby, never files it as a member and never dials it', async () => {
         const { socket, members, nearby, sayHello, discovery } = boot({ mode: 'private' })
-        socket.emit('message', packet({ rig: 1, t: 'here', id: 'aylmo-id', name: 'aylmo', release: '0.4.16', room: null, port: 443, base: '/serverXR', sentAt: 1 }), { address: '192.168.88.231' })
+        socket.emit('message', packet({ rig: 1, t: 'here', id: 'main-desk-id', name: 'main-desk', release: '0.4.16', room: null, port: 443, base: '/serverXR', sentAt: 1 }), { address: '192.168.88.231' })
         expect(members.list()).toEqual([])
         await tick()
         expect(sayHello).not.toHaveBeenCalled()
-        expect(nearby.list()).toEqual([expect.objectContaining({ id: 'aylmo-id', name: 'aylmo', address: '192.168.88.231', open: true, via: 'here' })])
+        expect(nearby.list()).toEqual([expect.objectContaining({ id: 'main-desk-id', name: 'main-desk', address: '192.168.88.231', open: true, via: 'here' })])
         expect(discovery.stats().heardWhilePrivate).toBe(1)
     })
 })
@@ -79,10 +79,10 @@ describe('private mode', () => {
 describe('open mode hearing a private beacon', () => {
     it('lists it as nearby and private, never as a member, never dials it', () => {
         const { socket, members, nearby, sayHello, discovery } = boot({ mode: 'open' })
-        socket.emit('message', packet({ rig: 1, t: 'private', machine: { id: 'ponyo-id', name: 'ponyo' }, release: '0.5.0', sentAt: 1 }), { address: '192.168.88.125' })
+        socket.emit('message', packet({ rig: 1, t: 'private', machine: { id: 'show-laptop-id', name: 'show-laptop' }, release: '0.5.0', sentAt: 1 }), { address: '192.168.88.125' })
         expect(members.list()).toEqual([])
         expect(sayHello).not.toHaveBeenCalled()
-        expect(nearby.list()).toEqual([expect.objectContaining({ id: 'ponyo-id', name: 'ponyo', address: '192.168.88.125', open: false, via: 'beacon' })])
+        expect(nearby.list()).toEqual([expect.objectContaining({ id: 'show-laptop-id', name: 'show-laptop', address: '192.168.88.125', open: false, via: 'beacon' })])
         expect(discovery.stats().heardPrivate).toBe(1)
     })
 
@@ -94,8 +94,8 @@ describe('open mode hearing a private beacon', () => {
 
     it('a private copy that opens up moves from nearby to the member list', async () => {
         const { socket, members, nearby, sayHello } = boot({ mode: 'open' })
-        socket.emit('message', packet({ rig: 1, t: 'private', machine: { id: 'p', name: 'ponyo' }, sentAt: 1 }), { address: '192.168.88.125' })
-        socket.emit('message', packet({ rig: 1, t: 'here', id: 'p', name: 'ponyo', room: null, port: 4000, base: '/serverXR', sentAt: 2 }), { address: '192.168.88.125' })
+        socket.emit('message', packet({ rig: 1, t: 'private', machine: { id: 'p', name: 'show-laptop' }, sentAt: 1 }), { address: '192.168.88.125' })
+        socket.emit('message', packet({ rig: 1, t: 'here', id: 'p', name: 'show-laptop', room: null, port: 4000, base: '/serverXR', sentAt: 2 }), { address: '192.168.88.125' })
         expect(nearby.list()).toEqual([])
         expect(members.list().map((m) => m.machine.id)).toEqual(['p'])
         await tick()

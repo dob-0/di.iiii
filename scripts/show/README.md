@@ -21,11 +21,14 @@ machine over ssh (`host`), or on the show machine itself (`"host": "local"` or `
 
 ## The venue profile
 
-One file per venue: `scripts/show/venues/<id>.json` (reviewed seeds), overridden by `~/.di/data/show/venues/<id>.json`
-on a machine, or by `--venues-dir` / `DI_VENUES_DIR`. Each value resolves **flag > DI_* env > venue file > built-in
+One file per venue, first hit wins: `--venues-dir` / `DI_VENUES_DIR`, then `~/.di/data/show/venues/<id>.json` on the
+operator's machine, then the private layer (`~/work/di-atlas-live/venues/data/show-profiles/`, the studio's private repo
+checkout kept current on every machine of ours; `DI_PRIVATE_VENUES_DIR` names another place), then `scripts/show/venues/<id>.json`
+(the repo's made-up seed). Each value resolves **flag > DI_* env > venue file > built-in
 default** (twelve-factor config; Ansible inventories; Kustomize overlays: RESEARCH-left-behind G15). Built-in defaults
 hold platform values only; `lib/lintDefaults.mjs` fails the tests when a production name, an address or an id from any
-venue file, a tailnet address or a Telegram group id appears in this tree outside `venues/`.
+venue file it can find (all the folders above, so the real ones too where the private layer is checked out), a tailnet
+address or a Telegram group id appears in this tree outside `venues/`.
 
 | key | meaning | default |
 |---|---|---|
@@ -44,9 +47,9 @@ Flags and env: `--host` `DI_SHOW_HOST` · `--local` · `--user` `DI_SHOW_USER` �
 `--backups` `DI_SHOW_BACKUPS` · `--marker` `DI_VENUE_MARKER` · `--soak` `DI_SHOW_SOAK_S` · `--interval`
 `DI_SHOW_SOAK_INTERVAL_S` · `--temp-nogo` `DI_SHOW_TEMP_NOGO_C` · `--session` `DI_SESSION`.
 
-Seeds: `projector-room` (from the night of 31 Oct; its host and user stay out of this public repo: the operator's machine
-keeps them in `~/.di/data/show/venues/projector-room.json` or passes `DI_SHOW_HOST`) and `cinema-house` (7 Nov; built
-from di-atlas `venues/cinema-house-2026-11-07.md`, cited; every unknown is null). Both are `confirmed: false`.
+Seed: `sample-stage`, one made-up example with the full shape (`confirmed: false`). Real venue files are private
+data: they live in the studio's private repo (read through the private-layer folder above) or on the operator's machine
+(`~/.di/data/show/venues/`), never here.
 
 ## The GO lines (lib/goLines.mjs)
 
@@ -131,7 +134,7 @@ failed, 2 refused before any write. Against a live desk, take `di show checkpoin
 
 - The 60 s soak, the 10 s interval, 85/90 C, 600 s kernel window: our numbers, no source (RESEARCH-show-safety 3 found
   none for a soak). Replace the soak by "until the temperature slope is below x C/min or N minutes" once load-in data sets x and N.
-- Never run against the real stage machine yet: the probe and the checkpoint ran here on aylmo against a temporary di home
+- Never run against the real stage machine yet: the probe and the checkpoint ran here on main-desk against a temporary di home
   and a local HTTP server (`checkpoint.test.mjs`). GO must be seen once on the real machine, in daylight, by the owner.
 - `journalctl -k` as the ssh user needs read access to the kernel log; when it is missing GO says so (NO-GO), it does not count zero.
 

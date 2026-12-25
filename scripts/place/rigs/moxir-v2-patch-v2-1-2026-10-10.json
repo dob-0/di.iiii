@@ -148,7 +148,7 @@
   {
    "type": "ext-lc-ultra-mk2",
    "units": 6,
-   "what": "6 \u00d7 LaserCube Ultra MK2 7.5 W (the owner's, from hosq)",
+   "what": "6 \u00d7 LaserCube Ultra MK2 7.5 W (the owner's, from camp)",
    "how": "LAN only, through di Nodes: the LaserCube's own UDP protocol \u2014 port 45456 alive, 45457 commands, 45458 point data. No DMX, no Art-Net, no universe, no address.",
    "owner": "N460.2, 2026-10-09 20:32",
    "source": "serverXR/src/laser/lasercubeProtocol.js \u2014 reverse-engineered from the open lasercube-core crate, unconfirmed on a real Ultra MK2 until the real-cube test (#847)",

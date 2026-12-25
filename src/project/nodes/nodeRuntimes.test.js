@@ -1206,10 +1206,10 @@ describe('view.text — what the note says, on a wire', () => {
 
     it('feeds a Scene title (the owner\'s case: Text OUT → something)', () => {
         const doc = {
-            nodes: [node('t', 'view.text', { content: 'NOPA x MOCT' }), node('w', 'universe.world')],
+            nodes: [node('t', 'view.text', { content: 'Night x Club' }), node('w', 'universe.world')],
             edges: [edge('t', 'text', 'w', 'title')]
         }
-        expect(evalPort(doc, 'w', 'title')).toBe('NOPA x MOCT')
+        expect(evalPort(doc, 'w', 'title')).toBe('Night x Club')
     })
 })
 

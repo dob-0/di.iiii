@@ -94,7 +94,7 @@ These are not immediate tasks. They are directions to preserve headroom for:
 
 ## Voices That Count
 
-Decisions that touch the non-negotiables need the voice of the product owner (Gevorg). Don't redesign auth, storage format, publish model, or the decentralization path from a single task prompt.
+Decisions that touch the non-negotiables need the voice of the product owner. Don't redesign auth, storage format, publish model, or the decentralization path from a single task prompt.
 
 ---
 

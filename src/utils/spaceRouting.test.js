@@ -60,14 +60,14 @@ describe('spaceRouting', () => {
     })
 
     it('builds direct project link paths', () => {
-        expect(buildPublicProjectPath('br_id_ge', 'br-id-ge-hosq')).toBe('/br_id_ge/p/br-id-ge-hosq')
+        expect(buildPublicProjectPath('br_id_ge', 'br-id-ge-camp')).toBe('/br_id_ge/p/br-id-ge-camp')
     })
 
     it('parses /:space/p/:projectId as a direct project link', () => {
-        expect(getAppLocationState(new URL('https://example.com/br_id_ge/p/br-id-ge-hosq'))).toEqual({
+        expect(getAppLocationState(new URL('https://example.com/br_id_ge/p/br-id-ge-camp'))).toEqual({
             page: 'editor',
             spaceId: 'br_id_ge',
-            projectId: 'br-id-ge-hosq'
+            projectId: 'br-id-ge-camp'
         })
 
         expect(getAppLocationState(new URL('https://example.com/br_id_ge/p/'))).toEqual({
@@ -322,7 +322,7 @@ describe('the scan address', () => {
         })
 
         it('drops the space segment when it is the slug rather than the id', () => {
-            expect(buildShareUrl({ spaceId: 'taronx', spaceSlug: 'taron', domain: 'yokozo.xyz', path: '/taron/x' }))
+            expect(buildShareUrl({ spaceId: 'taronx', spaceSlug: 'sample-user-d', domain: 'yokozo.xyz', path: '/sample-user-d/x' }))
                 .toBe('https://yokozo.xyz/x')
         })
 

@@ -74,7 +74,7 @@ describe('cardContentHeight', () => {
         expect(cardContentHeight(n)).toBe(6 * ONE + CARD_CONTENT_GROUP_HEIGHT + 8)
     })
 
-    // Owner 2026-10-02 on the NOPA To do card: "text in a row is invisible,
+    // Owner 2026-10-02 on a production's To do card: "text in a row is invisible,
     // it goes out of the window" — every row was cut to one line. A long row
     // now takes the lines it needs (up to CARD_CONTENT_MAX_WRAP), and the card
     // reserves them, so nothing is drawn over the next card or a port.

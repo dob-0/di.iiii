@@ -10,7 +10,7 @@ Stacks on #1388 (`perf/midi-led-instant-2026-11-27`): merge that first.
 - Blackout (SCENE LAUNCH 5) is now a toggle (owner N7276: he hit it twice by accident and could not undo it from the controller): a press posts `api/master {blackout: !current}` through midiSend (ARM gate); the LED is red on, dim off; drawn label and legend read "Blackout on/off". The B key stays one-way. `midiBlackoutToggle` in panicKeys.js; the page's last send wins for 2.5 s over a stale poll.
 - Under 640 px wide the drawing is hidden, the legend stays.
 
-## Checked (test copy `di-dev up apc40-drawn --api scratch`, copy of the Reika checkpoint 2026-11-26-222045, output disabled; live desk and music page untouched)
+## Checked (test copy `di-dev up apc40-drawn --api scratch`, copy of the Sample Night checkpoint 2026-11-26-222045, output disabled; live desk and music page untouched)
 - vitest `serverXR/src/lighting`: 13 files, 126 tests pass (apc40draw.test.js: 17 new; panicKeys row 17 rewritten for the toggle).
 - Pictures at 1534x830, 1536x864 (eDP-1 2560x1440 at 1.667), 1280x720, 900x800, 390x800: 48 labels, 0 cut, 0 outside, 0 side text cut; smallest label drawn 6.2 px (1534), 6.6 px (1536) for the longest look names; full names in the legend title/hover.
 - Safe click: no POST, text "(not armed - nothing sent)". Armed click: one `api/looks/fire`, pad turns red.

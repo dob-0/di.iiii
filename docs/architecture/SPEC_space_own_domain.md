@@ -5,13 +5,13 @@ Status: **building** on `feat/space-own-domain-2026-10-07`. This is item 3c of
 `SPEC_url_architecture_and_tree_addressing.md`.
 
 The owner signed it off on 2026-10-07. His words:
-- *"I want a connection, so Taron can work on diiii.xyz/taronx and yokozo.xyz updates; yokozo.xyz belongs to Taron, so
-  the control is in Taron's account."*
+- *"I want a connection, so Sample User D can work on diiii.xyz/taronx and yokozo.xyz updates; yokozo.xyz belongs to Sample User D, so
+  the control is in Sample User D's account."*
 - *"Move many things to the server side, so we don't repeat the work."*
 
 ## What it is
 
-- A space owner types a domain into the space's settings. Taron, signed in on diiii.xyz, types `yokozo.xyz` for `taronx`.
+- A space owner types a domain into the space's settings. Sample User D, signed in on diiii.xyz, types `yokozo.xyz` for `taronx`.
 - **The server does the rest.** It registers the domain with Cloudflare, Cloudflare issues the certificate, and the
   settings show the one DNS record the domain still needs. When that record is in place, the domain switches on by
   itself. Nobody runs a command per domain.
@@ -60,7 +60,7 @@ The pieces:
   **active** domain on a **public** space; anything else answers `null`, and the platform renders as it does today.
 - The client puts the space segment back in front of the path before routing, so `/x` is read as `/<space>/x`, and the
   public link builders leave it out again. Routing itself is unchanged.
-- The crawler preview cards (`/og`) use the same lookup, so a link to yokozo.xyz shows Taron's space, not the platform.
+- The crawler preview cards (`/og`) use the same lookup, so a link to yokozo.xyz shows Sample User D's space, not the platform.
 
 ## Who may do what
 

@@ -1,11 +1,11 @@
 # Nodes UI: fill the screen, cards that show their content, joints (2026-10-02)
 
-Owner, 2026-10-02, on the NOPA x MOCT project in Nodes: *"optimize the UI of Raw, also UX — it's too bad
+Owner, 2026-10-02, on the Night x Club project in Nodes: *"optimize the UI of Raw, also UX — it's too bad
 use of the space and hard to work with"*. After the sketches (local `lab/p/nodes-ui-sketch-2026-10-02`,
 source di-atlas `decisions/sketches/2026-10-02-nodes-ui.html`): *"all 5 plus the node thing"*. The node
 thing, after a first wrong reading (joint visuals), is: *"a scene can have the inputs … connected things there, objects for example, or some other info, and things which can be in the scene in future"*.
 
-Measured on his screen (2560 × 1440, scale 1, Zen), project `hayfilm-nopa-2026-10-03`, six nodes:
+Measured on his screen (2560 × 1440, scale 1, Zen), project `club-night-2026-10-03`, six nodes:
 
 | # | Now (measured) | Change |
 |---|---|---|
@@ -28,4 +28,4 @@ size, placement and what the card shows change.
    Before and after screenshots with the measured coverage of A and the row text width of D.
 3. Browser runs under the shared lock, only below 85 °C, never with SwiftShader.
 
-Order: E → A → B → D (the ⋯ menu, incl. Stage ▸) → F (row stage + Scene card lists its rows) → C. Then on the NOPA project: give the three artists their stage from People.
+Order: E → A → B → D (the ⋯ menu, incl. Stage ▸) → F (row stage + Scene card lists its rows) → C. Then on the audited project: give the three artists their stage from People.

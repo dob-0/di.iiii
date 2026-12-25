@@ -68,7 +68,7 @@ describe('GET /api/rig/events', () => {
     // sinks.isBlackout() (the only getter the D interface exposes) is a bare boolean, so
     // the connect-time snapshot can report `on` but not who last asked — 'from' is only
     // known for a live 'blackout' event, not a point-in-time read. See the build report.
-    sinks.setBlackout(true, { id: 'm1', name: 'aylmo' })
+    sinks.setBlackout(true, { id: 'm1', name: 'main-desk' })
     const srv = await startServer(sinks, (req, res, next) => next())
     const { status, headers, events } = await readSse(srv, { wantAtLeast: 1 })
     expect(status).toBe(200)
@@ -99,10 +99,10 @@ describe('GET /api/rig/events', () => {
     const promise = readSse(srv, { wantAtLeast: 2 })
     // Give the request a moment to connect before flipping state.
     await new Promise((resolve) => setTimeout(resolve, 50))
-    sinks.setBlackout(true, { id: 'm2', name: 'asuz' })
+    sinks.setBlackout(true, { id: 'm2', name: 'team-laptop' })
     const { events } = await promise
     expect(events[0]).toEqual({ event: 'blackout', data: { on: false, from: null } })
-    expect(events[1]).toEqual({ event: 'blackout', data: { on: true, from: { id: 'm2', name: 'asuz' } } })
+    expect(events[1]).toEqual({ event: 'blackout', data: { on: true, from: { id: 'm2', name: 'team-laptop' } } })
   })
 
   it('streams reload and show-page from cue events', async () => {

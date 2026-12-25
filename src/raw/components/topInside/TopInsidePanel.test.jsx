@@ -4,14 +4,14 @@ import TopInsidePanel from './TopInsidePanel.jsx'
 import { reportTop } from '../../../project/tops/topReports.js'
 import { TOP_OPERATORS } from '../../../project/tops/topOperators.js'
 
-const camera = (values = {}) => ({ id: 'cam-1', typeId: 'top.camera', label: 'Camera In', values: { machine: 'asuz', ...values } })
-const machines = [{ id: 'asuz', name: 'asuz', self: false, scripts: false }, { id: 'pc', name: 'aylmo', self: true, scripts: true }]
+const camera = (values = {}) => ({ id: 'cam-1', typeId: 'top.camera', label: 'Camera In', values: { machine: 'team-laptop', ...values } })
+const machines = [{ id: 'team-laptop', name: 'team-laptop', self: false, scripts: false }, { id: 'pc', name: 'main-desk', self: true, scripts: true }]
 
 describe('inside a picture operator', () => {
     it('shows where it runs and the real camera, and turns a control into constraints', () => {
         const onPatchValues = vi.fn()
         const { container } = render(<TopInsidePanel node={camera()} machines={machines} onPatchValues={onPatchValues} />)
-        expect(container.querySelector('.raw-top-inside-where').textContent).toBe('runs on asuz')
+        expect(container.querySelector('.raw-top-inside-where').textContent).toBe('runs on team-laptop')
         act(() => reportTop('cam-1', {
             camera: {
                 label: 'USB2.0 HD UVC WebCam',
@@ -56,8 +56,8 @@ describe('inside a picture operator', () => {
         const node = { id: 'send-1', typeId: 'top.send', label: 'Send Out', values: { machine: 'pc', name: 'di test' } }
         const { container } = render(<TopInsidePanel node={node} machines={machines} onPatchValues={vi.fn()} />)
         expect(screen.getByText('di test')).toBeTruthy()
-        act(() => reportTop('send-1', { send: { state: 'unavailable', reason: 'not-installed', how: 'Install NDI Tools from ndi.video on aylmo.', frames: 0, dropped: 0 } }))
-        expect(screen.getByText(/Install NDI Tools from ndi\.video on aylmo\./).className).toBe('raw-top-inside-dim')
+        act(() => reportTop('send-1', { send: { state: 'unavailable', reason: 'not-installed', how: 'Install NDI Tools from ndi.video on main-desk.', frames: 0, dropped: 0 } }))
+        expect(screen.getByText(/Install NDI Tools from ndi\.video on main-desk\./).className).toBe('raw-top-inside-dim')
         expect(container.querySelector('.raw-top-inside-error')).toBeNull()
         expect(screen.getByText(/NDI® is a registered trademark of Vizrt NDI AB\./)).toBeTruthy()
         expect(container.querySelector('a[href="https://ndi.video"]').textContent).toBe('ndi.video')

@@ -4,6 +4,7 @@ import ReactDOM from 'react-dom/client'
 import RootApp from './RootApp.jsx'
 import { ensureRuntimeConsole } from './services/runtimeConsole.js'
 import { suppressNativeDrag } from './utils/suppressNativeDrag.js'
+import { installTextSelection } from './utils/textSelection.js'
 import { trackEvent } from './utils/track.js'
 import { watchPreviewPaint } from './utils/previewMode.js'
 import { getInitialSpaceIdFromLocation, getPlatformRedirect } from './utils/spaceRouting.js'
@@ -12,6 +13,7 @@ import { installPreloadRecovery } from './utils/preloadRecovery.js'
 
 ensureRuntimeConsole()
 suppressNativeDrag()
+installTextSelection()
 installPreloadRecovery()
 
 // A space on its own domain (docs/architecture/SPEC_space_own_domain.md): on

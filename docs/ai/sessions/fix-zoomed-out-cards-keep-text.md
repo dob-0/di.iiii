@@ -1,0 +1,7 @@
+## 2026-12-07 — zoomed out, a card keeps its text (N8725)
+
+- The owner zoomed out on a picks board (3 columns of List cards) and every card showed only "HOLDS · 5 / MY PICK · 2 / YOUR PICK · 1": the summary tier (zoom 0.48 to 11/13) drew group names with counts and never the rows. Measured on his 1536x864 screens: two wheel notches back, 0 text lines.
+- The summary tier now draws the card's own rows, one line each with an ellipsis, counter-scaled so they stay 11 px on screen, as many as the card's box holds (`summaryPreviewLayout` in cardGeometry.js). Headings keep their counts; what did not fit is "+N" at the end of the last line, never alone; when the box is short the headings go before the rows. The title is counter-scaled in this tier too.
+- Card geometry is unchanged at every tier; the tier-invariance fixture now holds a List and a Text card. A sweep test checks real small cards at every summary zoom: at least one line of text, nothing past the card's edge.
+- Same board after: 40 to 50 text lines at zoom 0.51 to 0.83, no card without text, 0 lines past a card, 0 overlaps (1536x864 at scale 1.25 and 1.67).
+- Open: a card resized to its smallest shows no text when zoomed out (it has no box for it, as in the full tier); rows whose group was renamed away count under the last heading (older); the full row list is rebuilt per card on each zoom change (fine for boards, not measured for 500-row lists).

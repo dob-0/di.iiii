@@ -1,6 +1,6 @@
 # The laser desk has two layouts: Grid (new default) and Classic (kept whole)
 
-Date: 2026-10-31 · Place: Hayfilm MOCT, Projector Room, doors 22:00 · Stage code: `c19a83534` · Branch: `feat/laser-desk-layout-2026-10-31`.
+Date: 2026-10-31 · Place: a club night in a projector room, doors 22:00 · Stage code: `c19a83534` · Branch: `feat/laser-desk-layout-2026-10-31`.
 
 ## The ask
 

@@ -425,7 +425,7 @@ describe('ESM/CJS mirror equivalence', () => {
           type: 'portal',
           components: {
             reference: {
-              spaceId: 'wcc', projectId: 'alla-virabyan', mode: 'embed', label: 'Alla Virabyan',
+              spaceId: 'wcc', projectId: 'sample-user-e3', mode: 'embed', label: 'Sample User E3',
               labelColor: '#000000', labelPlate: false, labelFont: 'helvetica'
             }
           }

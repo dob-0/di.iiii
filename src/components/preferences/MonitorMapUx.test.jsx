@@ -12,9 +12,9 @@ import { SectionNav } from './PreferencesShared.jsx'
 const map = {
     nodes: [
         { id: 'tier:dev', kind: 'tier', label: 'dev', state: 'ok' },
-        { id: 'machine:studio-mac', kind: 'machine', label: 'studio-mac', state: 'ok' }
+        { id: 'machine:studio-laptop', kind: 'machine', label: 'studio-laptop', state: 'ok' }
     ],
-    edges: [{ from: 'machine:studio-mac', to: 'tier:dev', kind: 'runs' }]
+    edges: [{ from: 'machine:studio-laptop', to: 'tier:dev', kind: 'runs' }]
 }
 beforeEach(() => { window.localStorage.clear(); window.localStorage.setItem('di.monitor.map.view', '2d') })
 afterEach(() => { cleanup(); window.localStorage.clear(); document.body.style.overflow = '' })
@@ -85,7 +85,7 @@ describe('map: nodes can be moved in 2D', () => {
         window.localStorage.setItem('di.monitor.map.pos', JSON.stringify({ 'machine:gone': { x: 1, y: 1 } }))
         const onPick = vi.fn()
         const { container } = render(<MonitorMap map={map} selectedId={null} onPick={onPick} narrow={false} />)
-        const node = () => container.querySelector('[data-map-node="machine:studio-mac"]')
+        const node = () => container.querySelector('[data-map-node="machine:studio-laptop"]')
         const before = node().getAttribute('transform')
         fireEvent.pointerDown(node(), { pointerId: 1, button: 0, clientX: 100, clientY: 100 })
         fireEvent.pointerMove(node(), { pointerId: 1, clientX: 160, clientY: 140 })
@@ -94,7 +94,7 @@ describe('map: nodes can be moved in 2D', () => {
         fireEvent.click(node())
         expect(node().getAttribute('transform')).not.toBe(before)
         expect(onPick).not.toHaveBeenCalled()
-        expect(JSON.parse(window.localStorage.getItem('di.monitor.map.pos'))['machine:studio-mac']).toBeTruthy()
+        expect(JSON.parse(window.localStorage.getItem('di.monitor.map.pos'))['machine:studio-laptop']).toBeTruthy()
         fireEvent.click(container.querySelector('[data-map-tool="reset"]'))
         expect(node().getAttribute('transform')).toBe(before)
     })

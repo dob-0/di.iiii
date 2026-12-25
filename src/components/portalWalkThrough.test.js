@@ -19,7 +19,7 @@ const portal = (id, x, z, reference = {}, extra = {}) => ({
     type: 'portal',
     components: {
         transform: { position: [x, 0, z], rotation: [0, 0, 0], scale: [1, 1, 1], ...(extra.transform || {}) },
-        reference: { mode: 'portal', spaceId: 'dilijan', projectId: 'room-3', label: id, ...reference },
+        reference: { mode: 'portal', spaceId: 'camp', projectId: 'room-3', label: id, ...reference },
         ...(extra.components || {})
     }
 })

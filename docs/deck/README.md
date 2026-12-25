@@ -42,3 +42,5 @@ For humans and AI agents:
 
 - treat this folder as supporting context, not the canonical source of product or deploy truth
 - if the repo architecture changes, update the root README or architecture docs first
+
+> **2026-11-29:** the PDF left the public repo (public check, owner N8195). The copy is kept privately in the owner's backups; ask him for it.

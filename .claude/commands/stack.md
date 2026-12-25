@@ -1,5 +1,5 @@
 ---
-description: Local stack status — every di-dev tree, port, owner and health (aylmo)
+description: Local stack status — every di-dev tree, port, owner and health (main-desk)
 allowed-tools: Bash(di-dev ls:*), Bash(di-dev doctor:*), Bash(curl:*), Bash(git branch:*)
 ---
 

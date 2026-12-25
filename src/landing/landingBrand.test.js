@@ -80,7 +80,8 @@ describe('landing brand (spec v2)', () => {
     })
 
     it('the cyan dot of the React landing stays (lp-dot)', () => {
-        expect(jsx.match(/di<span className="lp-dot">\.<\/span>iiii/g)?.length).toBe(3)
+        // 3 on the classic page (nav, hero, footer) + 1 in the new page's bar.
+        expect(jsx.match(/di<span className="lp-dot">\.<\/span>iiii/g)?.length).toBe(4)
         expect(rules.find((r) => r.sel === '.lp-dot')?.body).toMatch(/color:\s*var\(--di-cyan\)/)
     })
 

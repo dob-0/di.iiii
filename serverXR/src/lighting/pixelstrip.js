@@ -71,7 +71,7 @@ const PIXEL_STRIP_TYPE = Object.freeze({
   },
   provenance: {
     basis: 'DATASHEET',
-    note: 'universe cut and channel order follow the WLED docs (E1.31 / Art-Net realtime) and E1.31/E1.11; counts, order and address of the Hayfilm strip are NOT known yet (rig survey owed)',
+    note: 'universe cut and channel order follow the WLED docs (E1.31 / Art-Net realtime) and E1.31/E1.11; counts, order and address of a venue strip are NOT known yet (rig survey owed)',
     accessed: '2026-10-22',
   },
 });

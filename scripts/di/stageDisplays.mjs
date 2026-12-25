@@ -331,7 +331,7 @@ export const boundsMatch = (actual, wanted, slack = 2) => {
 }
 
 /**
- * THE UNITS, measured rather than assumed (aylmo, 2026-09-21, Xft.dpi 144):
+ * THE UNITS, measured rather than assumed (main-desk, 2026-09-21, Xft.dpi 144):
  * Chromium's `--window-position`/`--window-size` and its CDP window bounds
  * are one unit, CSS pixels — a 2560×1440 panel at 150% came back as
  * 1707×960 — while xrandr is device pixels. The page's own

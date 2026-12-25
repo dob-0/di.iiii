@@ -11,6 +11,8 @@ const SPACE_PROJECT_ORDER = {
     // Client-side spaceId stays underscore (`br_id_ge`, the raw URL segment) --
     // only the server slugifies to hyphens for on-disk paths. Keying this
     // hyphenated made the whole ordering silently inert.
+    // These are live project ids, not labels: renaming one here drops that project's place.
+    // A rename moves with the data (the live-id job), never here alone.
     br_id_ge: ['landing', 'newww', 'br-id-ge-graph', 'br-id-ge-field',
         'br-id-ge-hosq', 'br-id-ge-jam', 'br-id-ge-guide',
         'ops-board', 'v-oooooo', 'br-id-ge-lab']

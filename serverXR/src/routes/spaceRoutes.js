@@ -475,7 +475,9 @@ function registerSpaceRoutes(router, {
       // Owners self-serve label/visibility/publish target; kind and permanent
       // change platform behavior (guest entry, retention) and stay admin-only.
       const isAdminCaller = !config.requireAuth || (req.authState?.role === 'admin')
-      if (!isAdminCaller && (kind !== undefined || permanent !== undefined)) {
+      // The owner may let go of his own space's keep (permanent -> false; owner 2026-12-07, N8799 "clear all test scan"),
+      // so it can go to the trash; after creation only an admin makes a space permanent.
+      if (!isAdminCaller && (kind !== undefined || (permanent !== undefined && permanent !== false))) {
         return res.status(403).json({ error: 'Only an admin can change kind or permanent.' })
       }
       // Ownership was write-once: set from the session that created the space
@@ -679,10 +681,18 @@ function registerSpaceRoutes(router, {
         logger.warn(`[bundle] export of ${spaceId} failed: ${output}`)
         return res.status(500).json({ error: 'Could not save this space to a file.' })
       }
-      res.download(file, `${spaceId}.diiii`, () => {
-        fsp.rm(workDir, { recursive: true, force: true }).catch(() => {})
-      })
+      // The callback runs after this handler has let go of `workDir`, so it
+      // keeps the path itself. Reading `workDir` there removed nothing, and
+      // every save left a whole copy of the space in the temp folder.
+      const handedOver = workDir
       workDir = null
+      res.download(file, `${spaceId}.diiii`, (error) => {
+        fsp.rm(handedOver, { recursive: true, force: true }).catch(() => {})
+        // Refused before a byte went out (a range the file does not have, a
+        // file that is gone): nobody else answers the browser then. A browser
+        // that went away by itself is no fault, and nobody is there to answer.
+        if (error && !res.headersSent && error.code !== 'ECONNABORTED') next(error)
+      })
     } catch (error) {
       next(error)
     } finally {

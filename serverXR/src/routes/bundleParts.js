@@ -335,10 +335,15 @@ const registerBundleParts = (router, {
     try {
       const upload = await open(req, res)
       if (!upload) return
+      // Asked before the file is read: a job that ends while it is being read was not cut off.
+      const wasRunning = running.has(upload.id)
       const status = await readJson(path.join(upload.dir, 'status.json'))
       if (!status) return res.json({ state: 'receiving', parts: upload.meta.parts })
+      // The job writes its result first and puts its files away after, and DELETE answers 409 until
+      // it has. So the result is told only once this upload can be cleared.
+      if (isEnded(status) && running.has(upload.id)) return res.json({ state: 'importing' })
       // A job that was running when the server stopped is not running now.
-      if (!isEnded(status) && !running.has(upload.id)) {
+      if (!isEnded(status) && !wasRunning && !running.has(upload.id)) {
         return res.json({ state: 'failed', httpStatus: 500, error: 'The server restarted while opening that file. Nothing was opened; send it again.', code: 'interrupted' })
       }
       res.json(status)

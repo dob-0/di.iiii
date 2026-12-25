@@ -46,8 +46,8 @@ describe('send — what it decides before touching anything', () => {
     })
 
     it('passes the person through, so an approver sees whose work it is', () => {
-        expect(plan(['wcc', '--from', 'Emilya']).proposeArgv).toEqual(
-            expect.arrayContaining(['--from', 'Emilya'])
+        expect(plan(['wcc', '--from', 'Sample User B']).proposeArgv).toEqual(
+            expect.arrayContaining(['--from', 'Sample User B'])
         )
     })
 

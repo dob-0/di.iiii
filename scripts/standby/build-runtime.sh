@@ -28,7 +28,7 @@ REPO=https://github.com/dob-0/di.iiii.git
 case "$(uname -s)-$(uname -m)" in
   # macOS ships bash 3.2 (no associative arrays), hence one case arm per platform
   Darwin-arm64) plat=darwin-arm64 node_sha256=8294b7aa9b03997481c06babf1e8b270c859358f27da57a11509afe537ac381d ;;
-  # r-di (Raspberry Pi 3 B+, Debian 13 aarch64), added 2026-10-08. Hash from nodejs.org SHASUMS256.txt over HTTPS;
+  # test-pi (Raspberry Pi 3 B+, Debian 13 aarch64), added 2026-10-08. Hash from nodejs.org SHASUMS256.txt over HTTPS;
   # the release-keys signature of that file is NOT yet checked for this line (owed, as the macOS line was).
   Linux-aarch64) plat=linux-arm64 node_sha256=d28c8a5bf0a808f0ed434a1dce8c54ae98f0371c0bd86ac58abc613f73e6643f ;;
   *) echo "no pinned Node hash for $(uname -s)-$(uname -m); add one here" >&2; exit 2 ;;

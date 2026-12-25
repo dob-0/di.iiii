@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # rehearse-nginx.sh <di.iiii checkout> <nginx-bin> — the same with a REAL nginx: nginx -t of the old and new block, then the new
 # block served on scratch ports 18781/18741 (a stub upstream logs what reaches it); every process it starts is stopped by PID.
-# nginx-conf.sh finds mime.types as Homebrew lays it out (<prefix>/bin/nginx -> <prefix>/etc/nginx/mime.types). On Debian (r-di),
+# nginx-conf.sh finds mime.types as Homebrew lays it out (<prefix>/bin/nginx -> <prefix>/etc/nginx/mime.types). On Debian (test-pi),
 # give it that layout with two links: <x>/bin/nginx -> /usr/sbin/nginx and <x>/etc/nginx/mime.types -> /etc/nginx/mime.types.
 set -euo pipefail
 W=${1:?worktree}; NGX=${2:?nginx binary}

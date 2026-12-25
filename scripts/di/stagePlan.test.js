@@ -154,9 +154,9 @@ describe('the kiosk', () => {
         // Found on the first real run: a second launch into the same profile
         // hands the URL to the first browser and exits, so a child handle says
         // "dead" about a browser that is very much alive.
-        expect(pidFromSingletonLock('aylmo-216858')).toBe(216858)
+        expect(pidFromSingletonLock('main-desk-216858')).toBe(216858)
         expect(pidFromSingletonLock('some-host-name-7')).toBe(7)
-        for (const value of ['', null, 'aylmo', 'aylmo-0', 'aylmo-x']) {
+        for (const value of ['', null, 'main-desk', 'main-desk-0', 'main-desk-x']) {
             expect(pidFromSingletonLock(value), String(value)).toBe(null)
         }
     })
@@ -327,8 +327,8 @@ describe('which project this one screen shows', () => {
     })
 
     it('builds the out url the way src/map/mapRouting.js does', () => {
-        expect(outUrl({ base: 'https://local.thedi.studio', spaceId: 'dilijan', projectId: 'wall' }))
-            .toBe('https://local.thedi.studio/dilijan/map/wall/out')
+        expect(outUrl({ base: 'https://local.thedi.studio', spaceId: 'camp', projectId: 'wall' }))
+            .toBe('https://local.thedi.studio/camp/map/wall/out')
         expect(outUrl({ base: 'https://h/', spaceId: 'a b', projectId: 'c/d' })).toBe('https://h/a%20b/map/c%2Fd/out')
     })
 })

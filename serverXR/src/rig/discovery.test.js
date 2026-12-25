@@ -86,7 +86,7 @@ describe('sign / verify', () => {
 
 describe('createDiscovery', () => {
     const baseOpts = () => ({
-        identity: { id: 'self-1', name: 'aylmo' },
+        identity: { id: 'self-1', name: 'main-desk' },
         release: '0.5.0',
         room: null,
         port: 4000,
@@ -115,7 +115,7 @@ describe('createDiscovery', () => {
         expect(socket.sends[0].address).toBe('192.168.88.255') // lo is internal, never targeted
         expect(socket.sends[0].port).toBe(47600)
         expect(socket.sends[0].json).toMatchObject({
-            rig: 1, t: 'here', id: 'self-1', name: 'aylmo', release: '0.5.0',
+            rig: 1, t: 'here', id: 'self-1', name: 'main-desk', release: '0.5.0',
             room: null, port: 4000, base: '/serverXR', sentAt: 1000
         })
 

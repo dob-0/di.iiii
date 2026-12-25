@@ -2,7 +2,7 @@
 
 Owner N7308: "audit and check that u can fast it more". Goal: an APC40 pad press feels instant, rig light and pad LED.
 
-## Measured (scratch copy of the Reika checkpoint 2026-11-27-034941, base dev b9b667bb, output disabled, host load ~13 on 16 cores)
+## Measured (scratch copy of the Sample Night checkpoint 2026-11-27-034941, base dev b9b667bb, output disabled, host load ~13 on 16 cores)
 Tools (in the repo, re-runnable): `serverXR/src/lighting/tools/pressLatency.mjs <desk url>` (server links: send, reply, first pushed DMX frame, event-loop probe, state refresh) and `tools/pressLatencyPage.cjs` (page links, run with `di-test-browser run`, fake APC40 output, the page's own midiSend). n = 20 presses each, 1.5-2.2 s apart.
 
 | link | median ms | p95 ms |

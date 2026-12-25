@@ -92,17 +92,17 @@ describe('canAccessSpace: null/undefined spaces semantics', () => {
 })
 
 describe('per-space authority: owner and trusted', () => {
-  const meta = { id: 'wcc', ownerUserId: 'emilya', trustedUserIds: ['taron'] }
+  const meta = { id: 'wcc', ownerUserId: 'sample-user-b', trustedUserIds: ['sample-user-d'] }
   const session = (subject) => ({ type: 'session', authenticated: true, subject, role: 'editor', spaces: ['wcc'] })
 
   it('the owner is the owner, and is trusted', () => {
-    expect(isSpaceOwnerState(session('emilya'), meta)).toBe(true)
-    expect(isSpaceTrustedState(session('emilya'), meta)).toBe(true)
+    expect(isSpaceOwnerState(session('sample-user-b'), meta)).toBe(true)
+    expect(isSpaceTrustedState(session('sample-user-b'), meta)).toBe(true)
   })
 
   it('a trusted person is trusted but not the owner', () => {
-    expect(isSpaceOwnerState(session('taron'), meta)).toBe(false)
-    expect(isSpaceTrustedState(session('taron'), meta)).toBe(true)
+    expect(isSpaceOwnerState(session('sample-user-d'), meta)).toBe(false)
+    expect(isSpaceTrustedState(session('sample-user-d'), meta)).toBe(true)
   })
 
   it('scope alone grants neither — reaching a space is not deciding it', () => {
@@ -111,13 +111,13 @@ describe('per-space authority: owner and trusted', () => {
   })
 
   it('only a session can hold either: tokens, guests and sync keys never do', () => {
-    expect(isSpaceOwnerState({ type: 'token', subject: 'emilya', role: 'admin' }, meta)).toBe(false)
-    expect(isSpaceTrustedState({ type: 'token', subject: 'taron', role: 'admin' }, meta)).toBe(false)
-    expect(isSpaceTrustedState(session('guest:taron'), { ...meta, trustedUserIds: ['guest:taron'] })).toBe(false)
+    expect(isSpaceOwnerState({ type: 'token', subject: 'sample-user-b', role: 'admin' }, meta)).toBe(false)
+    expect(isSpaceTrustedState({ type: 'token', subject: 'sample-user-d', role: 'admin' }, meta)).toBe(false)
+    expect(isSpaceTrustedState(session('guest:sample-user-d'), { ...meta, trustedUserIds: ['guest:sample-user-d'] })).toBe(false)
   })
 
   it('a space with no owner and no list trusts nobody', () => {
-    expect(isSpaceTrustedState(session('emilya'), { id: 'orphan' })).toBe(false)
-    expect(isSpaceTrustedState(session('emilya'), null)).toBe(false)
+    expect(isSpaceTrustedState(session('sample-user-b'), { id: 'orphan' })).toBe(false)
+    expect(isSpaceTrustedState(session('sample-user-b'), null)).toBe(false)
   })
 })

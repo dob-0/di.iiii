@@ -80,6 +80,7 @@ describe('StudioPresentationSurface', () => {
         // Without escape, tabs opened by preview content inherit the sandbox's
         // opaque origin and white-screen (module loads become cross-origin).
         expect(iframe?.getAttribute('sandbox')).toContain('allow-popups-to-escape-sandbox')
+        expect(iframe?.getAttribute('sandbox')).toContain('allow-downloads')
         expect(viewportPropsSpy).not.toHaveBeenCalled()
     })
 
@@ -101,7 +102,7 @@ describe('StudioPresentationSurface', () => {
         on.unmount()
     })
 
-    // Owner 2026-11-27: the Reika page opened in Studio kept its live tiles empty;
+    // Owner 2026-11-27: the Sample Night page opened in Studio kept its live tiles empty;
     // the Studio frame now answers the page's desk reads like the public view.
     it('answers a code page read from its own frame through the read bridge', async () => {
         const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ live: 1 }) }))

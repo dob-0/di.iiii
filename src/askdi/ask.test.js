@@ -94,7 +94,7 @@ describe('Ask di index', () => {
         expect(bad(`sk-${'a'.repeat(30)}`)).toBe(1)
         expect(bad('password = hunter2hunter2hunter2')).toBe(1)
         expect(bad('see /home/dob/work/x')).toBe(1)
-        expect(bad('host 100.107.177.72')).toBe(1)
+        expect(bad('host 100.64.0.7')).toBe(1)
         expect(bad('plain public words')).toBe(0)
     })
 

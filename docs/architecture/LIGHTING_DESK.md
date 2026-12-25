@@ -181,7 +181,7 @@ once on every mutating route) goes to every listener — output ON or OFF:
 - nothing changed → nothing sent; `: ka` every 15 s; `?u=0,5` listens to those universes only;
   at most 32 listeners (503 after); a listener over 256 KB behind is skipped and re-keyed.
 - Headers `text/event-stream`, `no-store, no-transform`, `x-accel-buffering: no`. Caddy streams it
-  as it comes (measured through the aylmo front door: ≈40 frames/s, not buffered).
+  as it comes (measured through the main-desk front door: ≈40 frames/s, not buffered).
 
 Tests: `tests/test-stream.js` (delta runs, key + meta on connect, a fader move is one delta within
 the POST, silence when idle, `?u`, meta once per change, a reconnect starts from a key frame, 40
@@ -383,7 +383,7 @@ its offset, pages/BindIndex), E1.31 root/framing/DMP layers and each discard rul
 blackout wins, input-only universe appears); then real UDP on loopback on private ports
 (ArtDmx, E1.31 unicast, our own CID refused, ArtPoll answered, foreign source dropped).
 
-End to end on aylmo (2026-09-28, serverXR on :4371, Linux, wlp0s20f3 192.168.88.231),
+End to end on main-desk (2026-09-28, serverXR on :4371, Linux, wlp0s20f3 192.168.88.231),
 with `tests/dmx-send.js` as the console:
 
 - Received and applied: sACN unicast on loopback; sACN multicast on the LAN

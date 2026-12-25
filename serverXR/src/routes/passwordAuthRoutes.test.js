@@ -92,12 +92,12 @@ describe('registering a first-party account', () => {
 
     it('creates an account and signs the person straight in', async () => {
         const res = await call(ctx.router.routes['post /api/auth/password/register'], {
-            body: { email: 'Gevorg@Example.com ', password: 'a good long password', displayName: 'Gevorg' }
+            body: { email: 'Alex@Example.com ', password: 'a good long password', displayName: 'Alex' }
         })
         expect(res.statusCode).toBe(201)
         expect(res.body.authenticated).toBe(true)
         // Normalized on the way in: one address is one account, whatever the caps.
-        expect(ctx.store.findPasswordUserByEmail('gevorg@example.com')).toBeTruthy()
+        expect(ctx.store.findPasswordUserByEmail('alex@example.com')).toBeTruthy()
     })
 
     // The rule the whole file is built on.

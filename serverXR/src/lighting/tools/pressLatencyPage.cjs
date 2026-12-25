@@ -1,5 +1,5 @@
 // The page half of the press latency bench: what a pad press costs inside the desk page.
-//   DESK_URL=http://127.0.0.1:4327/light/space/reika/ di-test-browser run serverXR/src/lighting/tools/pressLatencyPage.cjs
+//   DESK_URL=http://127.0.0.1:4327/light/space/sample-night/ di-test-browser run serverXR/src/lighting/tools/pressLatencyPage.cjs
 // Runs on a SCRATCH desk with output off. It arms the page, puts a fake APC40 output on it, and presses look pad k through
 // the page's own midiSend (the call the pad handler makes). Per press it records:
 //   queue    midiSend -> the POST api/looks/fire leaves the page (the 40 ms timer, and any earlier press still in flight)

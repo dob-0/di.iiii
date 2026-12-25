@@ -66,14 +66,14 @@ describe('the NDI manager and its child', () => {
     const sub = manager.subscribe({ name: 'td_out', onState: (s) => seen.push(s) })
     last().ready()
     const id = last().opens()[0].id
-    last().state(id, 'connecting', 'no connection to "AYLMO (td_out_windows)" at 192.168.15.53:5961 after 5 s', 'AYLMO (td_out_windows)', '192.168.15.53:5961')
+    last().state(id, 'connecting', 'no connection to "MAIN-DESK (td_out_windows)" at 192.168.15.53:5961 after 5 s', 'MAIN-DESK (td_out_windows)', '192.168.15.53:5961')
     await wait(10)
 
     const r = manager.stats().receivers[0]
     expect(r.state).toBe('connecting')
     expect(r.detail).toContain('no connection')
     expect(r.address).toBe('192.168.15.53:5961')
-    expect(r.source).toBe('AYLMO (td_out_windows)')
+    expect(r.source).toBe('MAIN-DESK (td_out_windows)')
     expect(seen.at(-1).address).toBe('192.168.15.53:5961')
     expect(sub.receiver().address).toBe('192.168.15.53:5961')
     sub.unsubscribe()
@@ -87,7 +87,7 @@ describe('the NDI manager and its child', () => {
     await wait(10)
     const id = last().opens()[0].id
     last().ready()
-    last().state(id, 'connecting', 'no connection to "AYLMO (td_out_windows)" at 192.168.15.53:5961 after 5 s', 'AYLMO (td_out_windows)', '192.168.15.53:5961')
+    last().state(id, 'connecting', 'no connection to "MAIN-DESK (td_out_windows)" at 192.168.15.53:5961 after 5 s', 'MAIN-DESK (td_out_windows)', '192.168.15.53:5961')
     const result = await pending
     expect(result.error).toBe('timeout')
     expect(result.state).toBe('connecting')
@@ -232,8 +232,8 @@ describe('the NDI manager and its child', () => {
     expect(await pending).toMatchObject({ available: true, version: 'NDI SDK WIN64 6.3.2.0', reason: null })
 
     const list = manager.getSources({ waitMs: 200 })
-    last().sources([{ name: 'AYLMO (td_out)', address: '10.0.0.2:5961' }])
-    expect(await list).toMatchObject({ available: true, sources: [{ name: 'AYLMO (td_out)', address: '10.0.0.2:5961' }] })
+    last().sources([{ name: 'MAIN-DESK (td_out)', address: '10.0.0.2:5961' }])
+    expect(await list).toMatchObject({ available: true, sources: [{ name: 'MAIN-DESK (td_out)', address: '10.0.0.2:5961' }] })
   })
 
   it('reports no-koffi from the probe alone, without ever forking', async () => {
@@ -274,7 +274,7 @@ describe('the NDI manager and its child', () => {
 // net now"). One long-lived child with one finder; the parent folds each list into the
 // registry and tells its listeners what appeared and what left.
 describe('the NDI autoscan', () => {
-  const TD = { name: 'AYLMO (td_out_windows)', address: '192.168.15.53:5961' }
+  const TD = { name: 'MAIN-DESK (td_out_windows)', address: '192.168.15.53:5961' }
   const OBS = { name: 'WIN (OBS)', address: '192.168.15.20:5962' }
 
   const scanBuild = (overrides = {}) => build({ scanSettleMs: 0, ...overrides })

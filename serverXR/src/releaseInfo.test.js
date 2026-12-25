@@ -55,7 +55,7 @@ describe('an installed server finds its release.json one folder above serverXR',
   const install = path.join(tmp, 'install')
   fs.mkdirSync(path.join(install, 'serverXR'), { recursive: true })
   fs.writeFileSync(path.join(install, 'release.json'), JSON.stringify({ version: '0.4.4-dev.abc', gitCommit: 'a'.repeat(40) }))
-  it('reads <install>/release.json when serverXR/release.json is absent (the "commit unknown" on aylmo)', () => {
+  it('reads <install>/release.json when serverXR/release.json is absent (the "commit unknown" on main-desk)', () => {
     expect(loadReleaseInfo(path.join(install, 'serverXR'))).toMatchObject({ version: '0.4.4-dev.abc', gitCommit: 'a'.repeat(40) })
   })
   it('prefers serverXR/release.json when both exist, and says empty when neither does', () => {

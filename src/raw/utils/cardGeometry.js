@@ -71,7 +71,7 @@ export const cardHeight = (node, scopeNodes = null) => {
 // The content lines a List or Text card shows (getNodeCardLines), BELOW the
 // ports and any picture, for the same reason the picture is: no port moves.
 //
-// A row WRAPS (owner 2026-10-02 on the NOPA To do card: "text in a row is
+// A row WRAPS (owner 2026-10-02 on a production's To do card: "text in a row is
 // invisible, it goes out of the window" — 24 of 51 lines were cut to one line
 // with an ellipsis). Each row takes as many lines as the browser needs, up to
 // CARD_CONTENT_MAX_WRAP; a longer row ends in an ellipsis and reads in full in
@@ -115,25 +115,58 @@ export const cardContentLayout = (node) => {
     return { lines, more: content.more, moreHeight, height }
 }
 
-// The summary tier's lines: each group's name with its row count, or one line
-// for rows with no group and for a Text. Rows themselves are never drawn.
-export const summarizeCardContent = (lines = [], more = 0) => {
-    const out = []
-    let current = null
-    let loose = 0
-    for (const line of lines) {
-        if (line.kind === 'group') {
-            current = { name: line.text, count: 0 }
-            out.push(current)
-        } else if (current) {
-            current.count += 1
-        } else {
-            loose += 1
+// The summary tier (zoomed out below the legible floor, 11/13 down to 1/2):
+// the card's OWN lines, one line each and cut with an ellipsis, drawn `scale`
+// times larger in graph units so they stay LEGIBLE_SCREEN_PX on screen — as
+// many as the card's box holds (owner 2026-12-07 N8725: zoomed out, the cards
+// showed only their counts and no text). A group heading carries its row
+// count. The rows come first: a box with room for no row under its first
+// heading drops the headings; what did not fit is counted on the last line
+// ("+N"), never on a line of its own, so a card with text always shows text.
+// `content` is { lines, more } — getNodeCardLines(node, { unlimited: true });
+// `room` is cardHeight − cardMinHeight. A scale below 1 is read as 1.
+// The list's inset (raw.css .raw-graph-node-content: 3px padding + 1px border).
+const SUMMARY_LIST_INSET = 4
+export const summaryPreviewLayout = (content, scale = 1, room = 0) => {
+    if (!content?.lines?.length) return null
+    const s = Math.max(1, Number(scale) || 1)
+    const lineHeight = CARD_CONTENT_LINE_HEIGHT * s
+    // the box under the ports, down to the card's edge (its foot included)
+    const space = Math.max(0, room) - SUMMARY_LIST_INSET + CARD_FOOT
+    const counts = new Map()
+    let current = -1
+    content.lines.forEach((line, i) => {
+        if (line.kind === 'group') { current = i; counts.set(i, 0) } else if (current >= 0) counts.set(current, counts.get(current) + 1)
+    })
+    const withHeadings = content.lines.map((line, i) => (line.kind === 'group'
+        ? { kind: 'group', text: `${line.text} · ${counts.get(i)}`, height: lineHeight }
+        : { kind: line.kind, text: line.text, height: lineHeight }))
+    const rowsOnly = withHeadings.filter((line) => line.kind !== 'group')
+    const total = rowsOnly.length + (content.more || 0)
+    const pack = (items) => {
+        const out = []
+        let used = 0
+        for (const item of items) {
+            if (used + item.height > space) break
+            out.push(item)
+            used += item.height
         }
+        // a heading may end the list: it says its count, and "+N" rides on it
+        return out
     }
-    const summary = out.map((g) => `${g.name} · ${g.count}`)
-    if (loose + more > 0 && !out.length) summary.push(`${loose + more} ${lines.some((l) => l.kind === 'line') ? 'lines' : 'rows'}`)
-    return summary
+    let lines = pack(withHeadings)
+    if (!lines.some((line) => line.kind !== 'group')) lines = pack(rowsOnly)
+    if (!lines.length && rowsOnly.length && space >= CARD_BODY_FONT_PX * s) {
+        // a box shorter than a line but taller than the text still shows its first row
+        lines = [{ ...rowsOnly[0], height: space }]
+    }
+    const shown = lines.filter((line) => line.kind !== 'group').length
+    const more = Math.max(0, total - shown)
+    if (more > 0 && lines.length) {
+        const last = lines[lines.length - 1]
+        lines = [...lines.slice(0, -1), { ...last, more }]
+    }
+    return { lines, more, scale: s }
 }
 
 // A resized card draws as many of its lines as the room it was given holds,

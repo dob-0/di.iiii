@@ -47,6 +47,16 @@ describe('presentationPreviewDocument', () => {
         expect(d2.window.pwned).toBeUndefined()
     })
 
+    it('puts the bridge secret on window.diiBridgeSecret, not enumerable (review of #1432, S1)', async () => {
+        const { JSDOM } = await import('jsdom')
+        const html = buildPresentationPreviewDocument('<p>x</p>', '', '', '', 'abc123')
+        const dom = new JSDOM(html, { runScripts: 'dangerously' })
+        expect(dom.window.diiBridgeSecret).toBe('abc123')
+        expect(Object.keys(dom.window)).not.toContain('diiBridgeSecret')
+        const none = new JSDOM(buildPresentationPreviewDocument('<p>x</p>'), { runScripts: 'dangerously' })
+        expect(none.window.diiBridgeSecret).toBeUndefined()
+    })
+
     it('hands the shell query down to the srcdoc page, which has no URL of its own', () => {
         const result = buildPresentationPreviewDocument('<main>Field</main>', '?just=bkyi')
 

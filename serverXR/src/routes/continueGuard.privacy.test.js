@@ -59,7 +59,7 @@ describe('a private project of another user is not named in project_exists_simil
 describe('a private space of another user is not named in space_exists_similar', () => {
   let ctx
   const spaces = [
-    { id: 'cinema-house', label: 'Cinema House', isPublic: false, kind: 'normal' },
+    { id: 'sample-hall', label: 'Sample Hall', isPublic: false, kind: 'normal' },
     { id: 'open-hall', label: 'Open Hall', isPublic: true, kind: 'normal' }
   ]
   beforeEach(async () => {
@@ -82,8 +82,8 @@ describe('a private space of another user is not named in space_exists_similar',
   const post = (body) => fetch(`${ctx.base}/api/spaces`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
   it('never names the private space', async () => {
-    const text = await (await post({ label: 'Cinema House 3D' })).text()
-    expect(text).not.toMatch(/cinema-house|space_exists_similar/)
+    const text = await (await post({ label: 'Sample Hall 3D' })).text()
+    expect(text).not.toMatch(/sample-hall|space_exists_similar/)
   })
   it('still names a public one', async () => {
     const res = await post({ label: 'Open Hall 3D' })

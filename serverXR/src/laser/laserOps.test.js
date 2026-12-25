@@ -408,10 +408,10 @@ describe('only this machine\'s own page may drive the lasers', () => {
 
     it('the install\'s DI_LOCAL_NAME and a named HOST are its own names', async () => {
         process.env.DI_LOCAL_NAME = 'studio.localhost'
-        process.env.HOST = 'aylmo.lan'
+        process.env.HOST = 'main-desk.lan'
         const { raw } = await startWithCors()
         expect((await raw('POST', '/blackout', {}, { host: 'studio.localhost', origin: 'http://studio.localhost' })).status).toBe(200)
-        expect((await raw('POST', '/blackout', {}, { host: 'aylmo.lan:4000', origin: 'http://aylmo.lan:4000' })).status).toBe(200)
+        expect((await raw('POST', '/blackout', {}, { host: 'main-desk.lan:4000', origin: 'http://main-desk.lan:4000' })).status).toBe(200)
         expect((await raw('POST', '/blackout', {}, { host: 'other.localhost', origin: 'http://other.localhost' })).body.error).toBe('foreign host')
     })
 

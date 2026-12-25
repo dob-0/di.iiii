@@ -1,6 +1,6 @@
-# feat-deck-ref-effects — the Platina look effects (2026-11-10)
+# feat-deck-ref-effects — the Venue B look effects (2026-11-10)
 
-Owner: "look to Platina refs and make the same effects". Five new picture operators, usable in any deck effect stack (layer or master). Built on `feat-deck-effects.md`; operators in `src/project/tops/topOperators.js`, offered in `vjDeck.js` `EFFECT_TYPES` (the panel reads that list, no panel change).
+Owner: "look to Venue B refs and make the same effects". Five new picture operators, usable in any deck effect stack (layer or master). Built on `feat-deck-effects.md`; operators in `src/project/tops/topOperators.js`, offered in `vjDeck.js` `EFFECT_TYPES` (the panel reads that list, no panel change).
 
 ## What the references show (frames extracted with ffmpeg, looked at, 2026-11-10)
 

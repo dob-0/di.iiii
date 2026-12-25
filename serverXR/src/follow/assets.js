@@ -48,7 +48,7 @@ const DEFAULT_RETRY_FAILED_AFTER_MS = 5 * 60_000
 // 5 minutes and whenever the 10-minute comparison names it. Its bytes may simply be
 // on their way: an upload's op reaches the host on the op loop before the bytes do,
 // so a follower can see the name first. A longer wait would make such a file late
-// (review of PR #1143). What changed (DSC-2, aylmo 2026-10-26: 56 lines per 10 min
+// (review of PR #1143). What changed (DSC-2, main-desk 2026-10-26: 56 lines per 10 min
 // for 28 such files) is only what is SAID: one line when a file is first found held
 // nowhere, one when that ends, nothing on the tries in between.
 const HELD_NOWHERE = 'neither machine holds this file'
@@ -64,7 +64,7 @@ const STALE_PART_MS = 60 * 60_000
 // THE OTHER DI.IIII AS A WHOLE. When it stops answering — switched off, the
 // link down, or a tunnel in front of it answering in its place — no file can
 // cross, and asking about each one on its own turned one outage into thousands
-// of asks and lines a minute (aylmo, 2026-10-09: Cloudflare answered 530 for
+// of asks and lines a minute (main-desk, 2026-10-09: Cloudflare answered 530 for
 // dev.diiii.xyz for hours while it moved house; 1,400 "could not be carried"
 // lines and 5,100 asks on this install's own file routes a minute). So once
 // this many asks in a row get no answer of their own, the chase stops, says so

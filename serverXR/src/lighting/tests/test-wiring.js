@@ -76,7 +76,8 @@ check('every class a button in the markup carries is known to the code or the st
 });
 
 check('every /api call the interface makes has a route on the server', () => {
-  const routes = new Set([...server.matchAll(/'(?:GET|POST) (\/api\/[^']+)'/g)].map((m) => m[1]));
+  // pixelmap.js serves the video layer's routes beside desk.js (undo posts /api/video back).
+  const routes = new Set([...(server + fs.readFileSync(path.join(ROOT, '../pixelmap.js'), 'utf8')).matchAll(/'(?:GET|POST) (\/api\/[^']+)'/g)].map((m) => m[1]));
   // midiSend() is the MIDI page's own coalescing queue — it reaches the same routes as
   // post()/fetch() and has to be checked the same way, or a renamed route goes dead only
   // for the hardware controller, which is the surface nobody is watching while it breaks.

@@ -1,7 +1,7 @@
 // What the machines on this desk can show, read for the map.
 //
 // A stream surface names an input ("OBS Virtual Camera") and an NDI® surface
-// names a source ("AYLMO (td_out_windows)"); each machine looks for it among
+// names a source ("MAIN-DESK (td_out_windows)"); each machine looks for it among
 // its OWN. So the question the desk has to answer is never "does this machine
 // have it" but "does ANY machine showing this space have it" — and when none
 // does, to say so on the desk, before it is a black rectangle on a wall in

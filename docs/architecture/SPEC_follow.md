@@ -125,9 +125,9 @@ space"; "a follow starts from now and never silently erases work only the follow
 - Loopback, two real servers (PROGRESS.md): ~25 ms host→follower, ~97 ms follower→host.
 - Through an 80 ms-each-way delay proxy, follow running inside the following server, edits alternating as soon as
   the last one landed (2026-10-04, `followIntegration.test.js` "edit after edit"): before the latches every crossing
-  but the first 20.7–21.1 s, after 745–1090 ms. Not yet re-measured on aylmo ↔ dev.diiii.xyz.
-- aylmo (Arch, follower, 0.4.16-rigbuilder.14) ↔ ponyo (Windows, host, 0.4.16-connect.4) over Tailscale, 2026-10-01,
-  space `sync-test-1001`: 3 edits each way through the API, aylmo→ponyo 202 / 877 / 109 ms, ponyo→aylmo 135 / 128 /
+  but the first 20.7–21.1 s, after 745–1090 ms. Not yet re-measured on main-desk ↔ dev.diiii.xyz.
+- main-desk (Arch, follower, 0.4.16-rigbuilder.14) ↔ show-laptop (Windows, host, 0.4.16-connect.4) over Tailscale, 2026-10-01,
+  space `sync-test-1001`: 3 edits each way through the API, main-desk→show-laptop 202 / 877 / 109 ms, show-laptop→main-desk 135 / 128 /
   119 ms; both ended at version 8 with the same 8 entities. One < 8 s "not answering" blip, self-recovered, cause
   not known. Measured before the 2026-10-01 fixes.
 
@@ -287,8 +287,8 @@ Owner-approved sketches A + C (`/home/dob/Downloads/di-sync-ui/sketches.html`, 2
 - In the space's bar (`SurfaceBar`) whenever the bar knows a space. It is drawn only when this install follows the
   space or has been called in on by a follower; otherwise it renders nothing, and a visitor is told nothing.
 - Facts come from `GET /api/spaces/:spaceId/sync`; the words are made in the browser by `src/sync/syncLight.js`.
-  Follower: `SYNCED · PONYO · 0.1 S`, `PONYO NOT ANSWERING · 2 MIN`, `SYNCING · PONYO · 3 FILES COMING`,
-  `2 FILES FAILED · PONYO`, `CONNECTING · PONYO`, `PONYO REFUSED THIS MACHINE` (a revoked key), `PONYO · NEEDS A LOOK`.
+  Follower: `SYNCED · SHOW-LAPTOP · 0.1 S`, `SHOW-LAPTOP NOT ANSWERING · 2 MIN`, `SYNCING · SHOW-LAPTOP · 3 FILES COMING`,
+  `2 FILES FAILED · SHOW-LAPTOP`, `CONNECTING · SHOW-LAPTOP`, `SHOW-LAPTOP REFUSED THIS MACHINE` (a revoked key), `SHOW-LAPTOP · NEEDS A LOOK`.
   **"SYNCED" is said in exactly one case** — the host answered, no file is pending or failed, the follower is
   `following`, and nothing is in `lastError`. `syncLight.test.js` walks all 1,152 combinations of those inputs.
   Host: `SHARED · NAME · LIVE` / `NAME NOT ANSWERING · 2 MIN`. The host cannot know about files or clashes, so it
@@ -333,7 +333,7 @@ Owner-approved sketches A + C (`/home/dob/Downloads/di-sync-ui/sketches.html`, 2
 ### Measured
 
 - Two real installs on loopback (`joinIntegration.test.js`, 2026-10-01): join to `SYNCED` in ~150 ms; host
-  round trip 2-3 ms, shown as "<0.1 S". Real Tailscale numbers are owed — the 2026-10-01 aylmo<->ponyo run
+  round trip 2-3 ms, shown as "<0.1 S". Real Tailscale numbers are owed — the 2026-10-01 main-desk<->show-laptop run
   (above) measured 109-877 ms for edits, which this light does not claim to reproduce.
 
 ### Not done (owed)

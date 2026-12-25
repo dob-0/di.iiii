@@ -288,7 +288,7 @@ function MapStreamSource({ name, effect = null, label, width, height }) {
 // receives it (serverXR/src/ndi), hands over JPEG frames as
 // multipart/x-mixed-replace, and this draws them in an <img>.
 //
-// The ref is the source's NAME — "AYLMO (td_out_windows)", or any fragment of
+// The ref is the source's NAME — "MAIN-DESK (td_out_windows)", or any fragment of
 // it — for exactly the reason the stream surface stores a label: the mapping
 // is made on the desk and resolved on the wall's machine, and an address
 // belongs to whichever interface the SENDER decided to advertise that night.

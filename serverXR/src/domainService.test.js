@@ -68,7 +68,7 @@ describe('adding a domain', () => {
     it('registers it with Cloudflare and says what DNS is still owed', async () => {
         const cloudflare = fakeCloudflare()
         const service = createDomainService({ cloudflare, platformSuffixes: PLATFORM, logger: quiet })
-        const { domain } = await service.add({ spaceMeta: PUBLIC, hostname: 'https://Yokozo.xyz/', addedBy: 'taron' })
+        const { domain } = await service.add({ spaceMeta: PUBLIC, hostname: 'https://Yokozo.xyz/', addedBy: 'sample-user-d' })
         expect(cloudflare.create).toHaveBeenCalledWith('yokozo.xyz')
         expect(domain).toMatchObject({ hostname: 'yokozo.xyz', spaceId: 'taronx', state: 'pending', live: false, connected: true })
         expect(domain.records).toEqual([

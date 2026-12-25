@@ -148,8 +148,14 @@ describe('APC40 map-all round 2 (#1404 review)', () => {
     expect(P.groupBase(null, null, 0.15, 0.15)).toBeCloseTo(1, 6)
     // the desk dimmed the group to 20 % while SOLO sits at 100 %
     expect(P.groupBase(0.9, 0.9, 0.2, 1)).toBeCloseTo(0.2, 6)
-    expect(app).toContain('mp.groupBase(midiLive.base[key], midiLive.wrote[key], live, fac0)')
-    expect(app).toContain('midiLive.wrote[key] = sum / g.ids.length / 255')
+    // Since the N7670 fix the group level is a desk group fader (apc-<key>) and SOLO is its own (apc-solo), so the
+    // base is divided by the crossfader factor alone and `wrote` is that fader's level.
+    expect(app).toContain('mp.groupBase(midiLive.base[key], midiLive.wrote[key], live, xf)')
+    expect(app).toContain('midiLive.wrote[key] = v / 255')
+    // and the page's mirror takes the new level at once, so a press before the next poll reads it (review r1 MUST 2)
+    expect(app).toContain('const sm = midiSub(mp.groupSubId(g)); if (sm) sm.level = v;')
+    // and a poll that left before the fader's post reached the desk keeps the page's own group faders (review r2)
+    expect(app).toMatch(/askedAt < submastersTouchedAt \|\| midiFlushing \|\| \[\.\.\.midiPending\.keys\(\)\]\.some\(\(k\) => k\.startsWith\('api\/submaster:'\)\)\)\) next\.submasters = S\.submasters/)
     // the fader and the release set the base themselves (fresh), so they are not re-read
     expect(app).toContain('applyLevels([g.key], [g.key])')
   })

@@ -11,9 +11,11 @@ const DEFAULT_TITLE = 'di.iiii — public spaces on the open web'
 describe('pageTitle: route -> tab title (F125)', () => {
     const table = [
         ['studio-spaces', {}, 'Spaces — Studio — di.iiii'],
-        ['studio-hub', { space: 'hayfilm' }, 'Projects — hayfilm — Studio — di.iiii'],
-        ['studio-project', { project: 'Manifesto', space: 'hayfilm' }, 'Manifesto — Studio — hayfilm — di.iiii'],
-        ['studio-project', { space: 'hayfilm' }, 'Project — Studio — hayfilm — di.iiii'],
+        ['studio-hub', { space: 'sample-venue' }, 'Projects — sample-venue — Studio — di.iiii'],
+        ['studio-project', { project: 'Manifesto', space: 'sample-venue' }, 'Manifesto — Studio — sample-venue — di.iiii'],
+        ['studio-project', { space: 'sample-venue' }, 'Project — Studio — sample-venue — di.iiii'],
+        ['raw-project', { project: 'Manifesto', space: 'sample-venue' }, 'Manifesto — Nodes — sample-venue — di.iiii'],
+        ['map-project', { project: 'Manifesto', space: 'sample-venue' }, 'Manifesto — Projection — sample-venue — di.iiii'],
         ['studio-director', { space: 'main' }, 'Director — main — Studio — di.iiii'],
         ['chat', {}, 'Chat — di.iiii'],
         ['tools', {}, 'Tools — di.iiii'],
@@ -33,7 +35,7 @@ describe('pageTitle: route -> tab title (F125)', () => {
 
     it('an unknown route has no title (the page keeps its own)', () => {
         expect(pageTitle('nope')).toBeNull()
-        expect(Object.keys(PAGE_TITLES)).toHaveLength(7)
+        expect(Object.keys(PAGE_TITLES)).toHaveLength(9)
     })
 })
 
@@ -41,6 +43,8 @@ describe('every surface names itself and has one heading', () => {
     it.each([
         ['../studio/StudioApp.jsx', 'pageTitle('],
         ['../studio/components/StudioEditor.jsx', "pageTitle('studio-project'"],
+        ['../raw/components/RawEditor.jsx', "pageTitle('raw-project'"],
+        ['../map/MapSurface.jsx', "pageTitle('map-project'"],
         ['../chat/ChatHomeSurface.jsx', "pageTitle('chat')"],
         ['../kit/KitPage.jsx', "pageTitle('tools')"],
         ['../components/PreferencesPage.jsx', "pageTitle('admin'"]

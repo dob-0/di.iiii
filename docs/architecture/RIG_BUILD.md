@@ -799,7 +799,7 @@ Found and fixed on the way:
 - **A harness workaround, named:** ANGLE/Vulkan under PRIME refuses a WebGL2 context asked for
   with `powerPreference: 'high-performance'` (probed: `'default'` gives one). LiveProjectScene's
   Canvas asks r3f's default, `'high-performance'`; StudioViewport asks `'default'`. The GPU
-  runs rewrote the hint in the page. Whether the owner's own browser on aylmo hits this is
+  runs rewrote the hint in the page. Whether the owner's own browser on main-desk hits this is
   **unverified** — if it does, walk mode is dark there for every space, and the fix is
   LiveProjectScene asking `'default'` (the Studio's choice).
 - A real phone and a real mouse (pointer lock on his Wayland desktop; the drag-look fallback
@@ -1692,7 +1692,7 @@ between the committed and the built hall (`spec.hall` still points at the 09-28 
 
 ### 15.13 The bridle limit is checked on every built pick (`scripts/rigbuild/bridle-limit.test.js`, 2026-10-01)
 
-Found by the PONYO audit (2026-10-01), checked here with `pickGeometry`: `bridle.max_included_deg` (120°, Donovan,
+Found by the SHOW-LAPTOP audit (2026-10-01), checked here with `pickGeometry`: `bridle.max_included_deg` (120°, Donovan,
 *Entertainment Rigging* 2002) was used ONCE, in `versions.mjs craneCut`, to derive the trim from the girder height of the hall
 in use then — the 09-28 guess, 8.15 m, which the versions file and the rig files still point at. The high pick (u 5.25 m,
 apex 7.56 m) sits at 119.1° there (legs 0.99 × the load). Against the measured 09-29 hall (girder underside 7.95 m) the clamps
@@ -2011,7 +2011,7 @@ and asking it for trials, frames or Art-Net is refused with that reason.
 
 Before, the poll alone added up to 100 ms. The room drew 60–61 fps throughout (the 60 Hz cap) with the
 stream at 40 frames/s. Strobe: the desk at 13.57 Hz → 13.5 cone pulses/s counted over 2 s of drawn frames.
-Limits: one machine (sender, desk and browser on aylmo, loopback/LAN address — no wifi between); the
+Limits: one machine (sender, desk and browser on main-desk, loopback/LAN address — no wifi between); the
 NVIDIA GPU, not the owner's Flatpak Chromium on the Intel iGPU (14–19 fps in this room, §15/preview note),
 where a frame is 50–70 ms and latency grows by about that. Frames: `~/Downloads/moxir-visualiser/`.
 
@@ -2019,7 +2019,7 @@ where a frame is 50–70 ms and latency grows by about that. Frames: `~/Download
 
 The real channel lists from the rental house / UPlight (then `assume-modes.mjs --back`); gobo, prism,
 frost and haze drawn; a base yaw per lamp (pan 0's direction is the default face); a wheel's spin drawn;
-the stream on a real console and a real wifi second machine (ponyo, the owner's run); the iGPU numbers.
+the stream on a real console and a real wifi second machine (show-laptop, the owner's run); the iGPU numbers.
 
 ## 19. The show patch — planned, not "next free" (MOXIR Minimal, 2026-09-29)
 

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Every route off the front page other than Step inside is a real page change.
 // Each one used to cut: the featured exhibitions held ~1 s of black before the
@@ -27,6 +27,11 @@ const pressed = (name) => {
     fireEvent.click(link)
     return entered.calls.at(-1)
 }
+
+// These tests pin the CLASSIC front page, which is kept whole and still served
+// at /?landing=classic (2026-11-29). The new default page: landingSignature.test.jsx.
+beforeEach(() => { window.history.replaceState(null, '', '/?landing=classic') })
+afterEach(() => { window.history.replaceState(null, '', '/') })
 
 describe('the front page routes', () => {
     beforeEach(() => {

@@ -6,11 +6,14 @@ import {
     sanitizeReadBody,
     stripQuery
 } from './codePageReadBridge.js'
+import { pageUsesBridgeSecret } from './codePageFrameSecret.js'
+
+const SECRET = '0123456789abcdef0123456789abcdef'
 
 function setup({ fetchImpl, timeoutMs } = {}) {
     const frame = { postMessage: vi.fn() }
     const fetchMock = fetchImpl || vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ live: 1 }) }))
-    const handle = createCodePageReadBridge({ getFrameWindow: () => frame, fetchImpl: fetchMock, timeoutMs })
+    const handle = createCodePageReadBridge({ getFrameWindow: () => frame, getSecret: () => SECRET, fetchImpl: fetchMock, timeoutMs })
     const send = (data, source = frame, origin = 'null') => handle({ source, data, origin })
     return { frame, fetchMock, send }
 }
@@ -103,6 +106,28 @@ describe('codePageReadBridge', () => {
         await send(read('/light/api/dmx'), frame, 'https://evil.example')
         expect(fetchMock).not.toHaveBeenCalled()
         expect(frame.postMessage).not.toHaveBeenCalled()
+    })
+
+    it('takes the right secret, refuses a wrong one; a page that uses the secret gets no secretless reads (review of #1432, S1)', async () => {
+        const { frame, fetchMock, send } = setup()
+        await send({ ...read('/light/api/dmx', 'ok'), secret: SECRET })
+        expect(frame.postMessage.mock.calls.at(-1)[0]).toMatchObject({ id: 'ok', ok: true })
+        await send({ ...read('/light/api/dmx', 'bad'), secret: 'nope' })
+        expect(frame.postMessage.mock.calls.at(-1)[0]).toMatchObject({ id: 'bad', ok: false, status: 403, error: 'refused' })
+        // a page written before the secret (its code never names it): served as before
+        await send(read('/light/api/dmx', 'old'))
+        expect(frame.postMessage.mock.calls.at(-1)[0]).toMatchObject({ id: 'old', ok: true })
+        expect(fetchMock).toHaveBeenCalledTimes(2)
+
+        const strictFrame = { postMessage: vi.fn() }
+        const strictFetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ live: 1 }) }))
+        const strict = createCodePageReadBridge({
+            getFrameWindow: () => strictFrame, getSecret: () => SECRET, fetchImpl: strictFetch,
+            requireSecret: () => pageUsesBridgeSecret('<script>parent.postMessage({ secret: window.diiBridgeSecret })</script>')
+        })
+        await strict({ source: strictFrame, origin: 'null', data: read('/light/api/dmx', 'nav') })
+        expect(strictFrame.postMessage.mock.calls.at(-1)[0]).toMatchObject({ id: 'nav', ok: false, error: 'refused' })
+        expect(strictFetch).not.toHaveBeenCalled()
     })
 
     it('state and summary leave the host without targets, LAN addresses, serial ports or scenes', () => {

@@ -7,7 +7,7 @@
 //   node scripts/solid-walls/forest-fixture.mjs --api ... --slug forest-walls-off --off      # the same forest, walls not solid
 //   add --trees 400 for a bigger forest (the build-time measurement)
 //
-// On aylmo the API is the scratch serverXR of `di-dev up <tree> --api scratch` (`di-dev ls` shows its port).
+// On main-desk the API is the scratch serverXR of `di-dev up <tree> --api scratch` (`di-dev ls` shows its port).
 // Method: the project is made through the same two routes the app uses: POST a project into a space, PUT its document.
 import { isMainModule } from '../lib/isMainModule.mjs'
 

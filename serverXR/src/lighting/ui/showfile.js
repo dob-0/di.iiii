@@ -1,5 +1,5 @@
 'use strict';
-/* global S, $, $$, say, post, esc, pullState, askThen, paintKeyPanel, sceneHotkeys:writable, deskKeymap:writable -- defined by app.js, loaded first */
+/* global S, $, $$, say, post, esc, pullState, askThen, paintKeyPanel, sceneHotkeys:writable, deskKeymap:writable, undoClear -- defined by app.js, loaded first */
 // The Show file panel (from the studio desk, 2026-09-24; ported 2026-11-23) — her ask: "the show
 // file option to save show and then export". Export the whole show as one file, import one back
 // (with a preview of what changes, and Undo), and named snapshots kept beside the show.
@@ -129,6 +129,7 @@
     if (!r || r.error) { say(`Import failed — ${(r && r.error) || 'the desk did not answer'}. Nothing changed.`, true); $('#sfApply').disabled = false; return; }
     const n = withBrowser ? writeBrowser(pendingFile.doc.browser) : 0;
     undo = { ...r.undo, what: `Imported ${pendingFile.name}`, at: Date.now() };
+    if (typeof undoClear === 'function') undoClear();   // Ctrl+Z history was for the show before the import
     pendingFile = null;
     paintPreview();
     say(`${r.summary}${n ? ' · key mappings taken' : ''} — Undo import is in the Show file panel`);
@@ -142,6 +143,7 @@
     const r = await post('api/snapshots/restore', { id: u.id });
     if (!r || r.error) { say(`Undo failed — ${(r && r.error) || 'the desk did not answer'}`, true); return; }
     undo = null;
+    if (typeof undoClear === 'function') undoClear();
     paintUndo();
     say(`Undone — ${u.what.replace(/^Imported/, 'the show is back as it was before importing').replace(/^Restored/, 'back to before restoring')}`);
     await pullState();
@@ -204,6 +206,7 @@
       const r = await post('api/snapshots/restore', { id });
       if (!r || r.error) { say(`Not restored — ${(r && r.error) || 'the desk did not answer'}. Nothing changed.`, true); return; }
       undo = { ...r.undo, what: `Restored "${s.name}"`, at: Date.now() };
+      if (typeof undoClear === 'function') undoClear();   // Ctrl+Z history was for the show before the restore
       paintUndo();
       say(`${r.summary} — ${countLine(r.counts)} · Undo is in the Show file panel`);
       await pullState();

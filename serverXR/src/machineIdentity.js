@@ -1,7 +1,7 @@
 // Which di.iiii this is.
 //
 // Two installs that share a space through a follow each need a name the other
-// side can show ("aylmo", "asuz") and an id that survives a restart, a rename
+// side can show ("main-desk", "team-laptop") and an id that survives a restart, a rename
 // of the machine, and an update — so a browser tab on one machine can address a
 // tab on the other. The id is minted once and kept in DATA_ROOT, beside the
 // work, because `di backup` carries DATA_ROOT and a restored machine should be

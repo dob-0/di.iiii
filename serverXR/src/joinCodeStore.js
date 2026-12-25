@@ -118,7 +118,7 @@ const peekJoinCode = (input, { now = Date.now() } = {}) => {
 
 /**
  * Spend a code: once, atomically, and mint the sync key it stands for.
- * `machineName` only labels the key ("join · AYLMO") so the host's list of
+ * `machineName` only labels the key ("join · MAIN-DESK") so the host's list of
  * keys can say whose it is.
  * @returns {{ spaceId: string, token: string, keyId: string } | null}  null = invalid, whatever the reason
  */

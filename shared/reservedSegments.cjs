@@ -39,9 +39,12 @@ const APP_SEGMENTS = [
     // Checked before reserving (2026-10-07): /serverXR/api/spaces/device and
     // /serverXR/api/projects/device answer 404 on diiii.xyz and dev.diiii.xyz.
     'device',
+    'yes', // the approve tap (src/pages/YesPage.jsx), 2026-12-11
     // `/{space}/scan` — the phone collecting a place. Checked on all three
     // tiers before reserving (2026-09-22): nothing answers to the word.
     'scan',
+    // `/{space}/create` — making with open models (src/create/).
+    'create',
     // `/{space}/perform/{project}` — the Perform line. Checked on all three
     // tiers before reserving (2026-09-24): nothing answers to the word.
     'perform',

@@ -40,8 +40,8 @@ Copy this, fill it in, append it under "Core Solutions":
 
 These apply to every AI agent working in this repo, regardless of task.
 
-### Start every session by reading PROGRESS.md
-It is the handoff log. It tells you what is done, what is broken, and what the easy wins are. Starting without it means repeating work or breaking something that was just fixed.
+### Search PROGRESS.md, never read it whole
+It is the handoff log and it is megabytes long. `CURRENT.md` holds the state now; for history, `grep` PROGRESS.md for your area before you start. Skipping that means repeating work or breaking something that was just fixed.
 
 ### Check `git status` before creating files
 Look at the `??` (untracked) list. Files from a previous uncommitted session may already exist. Creating them again produces a conflict or a silent overwrite. Check first, create only if missing.
@@ -124,7 +124,7 @@ filter you remember to update.
 
 **How:**
 1. **Backend (exists):** `POST /api/open-calls/:callId/applications` — public, rate-limited, permissive CORS for sandboxed iframes. Admin `GET`/`PATCH` (status: new/shortlist/accepted/declined + notes) behind `requireAdminAlways`. Store: `serverXR/src/openCallStore.js`.
-2. **Review board (exists):** `/admin → Open Call` tab — add the new call to the `OPEN_CALLS` list in `OpenCallSection.jsx`; chips/filters/notes/CSV come free.
+2. **Review board (exists):** `/admin → Open Call` tab — a call appears by itself once it has received something (`GET /api/open-calls`), with every field it was sent and any inline pictures; add it to `OPEN_CALLS` / `PAYLOAD_LABELS` in `OpenCallSection.jsx` only for a nicer name and field labels.
 3. **Keeping the organizers' Google Form as canonical collector:** extract field entry IDs from `FB_PUBLIC_LOAD_DATA_` in the form's viewform HTML; **validate them via a prefill URL** (`viewform?entry.X=TEST` — the value echoes back if the ID is right) so you never test-submit into their spreadsheet; POST to `formResponse` with `mode: 'no-cors'` (response is opaque — enforce required fields client-side). Date questions submit as `entry.X_year/_month/_day`. Labels stay verbatim in the source language.
 4. **Dual-write semantics:** Google is canonical, serverXR is the review copy — success if either write lands, so neither system's downtime blocks an applicant.
 
@@ -295,11 +295,11 @@ If `git status` shows unstaged edits you didn't make, assume another agent is mi
 **How — the never-brick workflow when a limit is near or hit mid-task:**
 1. Stop starting new subtasks.
 2. Finish or revert the current file-level edit so the tree is coherent.
-3. Commit WIP locally on `dev` with a clear `wip:` message — never push.
-4. Update CURRENT.md's Open section with exact resume state: what's done, what's next, which files are mid-flight.
-Resume the next window from CURRENT.md, not from memory.
+3. Commit WIP on your own branch with a clear `wip:` message — never on `dev`.
+4. Write the exact resume state in your branch's session note (`docs/ai/sessions/<branch>.md`): what's done, what's next, which files are mid-flight.
+Resume the next window from that note, not from memory.
 
-**Files:** `CURRENT.md` (Open section = resume state), `docs/ai/roles/model-routing.md` (cheapest-adequate-model routing).
+**Files:** `docs/ai/sessions/` (resume state), `docs/ai/roles/model-routing.md` (one model for all work; tables for a small plan).
 
 ### Valuable perks and conventions get codified the same session they appear — never left only in chat
 
@@ -889,7 +889,7 @@ const stop = async () => {
 
 **Rule:** For any linked project (e.g. `br_id_ge`), a page/doc/rider is not "done" when it exists as a file in a repo — it is done when it is synced into a di.iiii space as a **Project** the user can open in Studio and edit directly (text, layout, assets) without touching a code editor or repo. Repos (public or ops) are file sources and CI/Pages mirrors only; di.iiii Studio is the editing surface. When adding or changing content that a linked project owns, update its `di-space*.json` manifest and run the sync script in the same change, not as an afterthought.
 
-**Why:** di.iiii is the user's own platform — the whole point of building it is that authoring happens inside it, not scattered across local files he has to ask an agent to open. The br_id_ge-ops architecture makes this explicit: hosq/jam/rider/graph drafts live in the ops repo as source, but `scripts/sync-ops.sh` pushes each one into a project inside the single public space `br_id_ge`, specifically so the user can open Studio and edit it live. `scripts/graduate.sh` then promotes an approved draft to the public repo/Pages mirror for sharing — sharing is the repo's job, editing is Studio's job. Treating a repo file as the finished artifact skips the reason di.iiii exists.
+**Why:** di.iiii is the user's own platform — the whole point of building it is that authoring happens inside it, not scattered across local files he has to ask an agent to open. The br_id_ge-ops architecture makes this explicit: camp/jam/rider/graph drafts live in the ops repo as source, but `scripts/sync-ops.sh` pushes each one into a project inside the single public space `br_id_ge`, specifically so the user can open Studio and edit it live. `scripts/graduate.sh` then promotes an approved draft to the public repo/Pages mirror for sharing — sharing is the repo's job, editing is Studio's job. Treating a repo file as the finished artifact skips the reason di.iiii exists.
 
 **How:** New or changed content for a linked project → (1) edit the source file, (2) confirm/add its entry in the project's `di-space*.json` manifest, (3) run the sync command (`sync-ops.sh` / `sync-space.mjs` / equivalent), (4) tell the user which Studio project now holds it so they can open and adjust it themselves. Never treat "I edited the HTML file" as the end state for content the user needs to iterate on visually.
 
@@ -897,9 +897,9 @@ const stop = async () => {
 
 ### Once a project is Studio-edited, the repo sync becomes one-way and dangerous — stop pushing, or build the pull first
 
-**Rule:** The moment the user starts editing a synced project's content live in Studio (user command 2026-07-13, br_id_ge hosq), that project's Studio document — not the repo file — is the source of truth. `space-sync.mjs`/`sync-ops.sh`-style sync scripts in this codebase are **push-only** (repo → space `PUT`, no read-back). Re-running one of them against a Studio-edited project silently overwrites the user's live edits with the stale repo file — there is no warning, no diff, no undo. Until a project has an explicit pull/export tool (Studio document → repo file), do not: (a) hand-edit that project's repo source file, or (b) run the push-sync against it. Direct the user to edit in Studio instead, and treat the repo copy as stale until someone builds the missing pull direction.
+**Rule:** The moment the user starts editing a synced project's content live in Studio (user command 2026-07-13, br_id_ge camp), that project's Studio document — not the repo file — is the source of truth. `space-sync.mjs`/`sync-ops.sh`-style sync scripts in this codebase are **push-only** (repo → space `PUT`, no read-back). Re-running one of them against a Studio-edited project silently overwrites the user's live edits with the stale repo file — there is no warning, no diff, no undo. Until a project has an explicit pull/export tool (Studio document → repo file), do not: (a) hand-edit that project's repo source file, or (b) run the push-sync against it. Direct the user to edit in Studio instead, and treat the repo copy as stale until someone builds the missing pull direction.
 
-**Why:** Same content, two editable copies, one-directional sync = a data-loss trap the instant editing moves off the repo. This was caught before it bit anyone (br_id_ge hosq rider, 2026-07-13) only because the user said out loud that Studio should be authoritative going forward — nothing in the sync tooling itself would have surfaced the conflict.
+**Why:** Same content, two editable copies, one-directional sync = a data-loss trap the instant editing moves off the repo. This was caught before it bit anyone (br_id_ge camp rider, 2026-07-13) only because the user said out loud that Studio should be authoritative going forward — nothing in the sync tooling itself would have surfaced the conflict.
 
 **How:** If a linked project genuinely needs both a Studio-editable copy and a repo mirror (e.g. for git history or CI/Pages), the fix is a real pull command — `GET` the space document content and write it back to the repo file — not a convention to "just remember not to sync." Until that exists, keep the set of Studio-authoritative projects small and explicit (documented per-repo, e.g. `br_id_ge-ops/AGENTS.md`), and treat any push-sync script as scoped to repo-authoritative projects only.
 

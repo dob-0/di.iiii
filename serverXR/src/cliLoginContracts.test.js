@@ -249,9 +249,10 @@ describe('what a terminal login is', () => {
         const as = bearer(body.token, json)
         const refused = [
             ['PATCH', '/api/spaces/ann-space', { isPublic: true }],
-            ['DELETE', '/api/spaces/ann-space', null],
+            ['PATCH', '/api/spaces/ann-space', { permanent: true }],
+            ['PATCH', '/api/spaces/ann-space', { label: 'x', isPublic: true }],
             ['DELETE', '/api/projects/anything', null],
-            ['POST', '/api/spaces/ann-space/invites', { label: 'x' }],
+            ['POST', '/api/spaces/ann-space/purge', null],
             ['POST', '/api/spaces/ann-space/sync-keys', { label: 'x' }],
             ['POST', '/api/spaces/ann-space/domains', { hostname: 'example.com' }],
             ['GET', '/api/users', null],
@@ -269,12 +270,101 @@ describe('what a terminal login is', () => {
             expect(res.status, `${method} ${route}`).toBe(403)
             expect((await res.json()).error, `${method} ${route}`).toBe('not_through_cli')
         }
+        // The owner doors (invite, rename, trash) pass the gate, but the handler still asks who owns the space: a key
+        // whose person does not own it is refused there, whatever that person's role in the browser.
+        for (const [method, route, payload] of [
+            ['POST', '/api/spaces/ann-space/invites', { label: 'x' }],
+            ['PATCH', '/api/spaces/ann-space', { label: 'renamed' }],
+            ['DELETE', '/api/spaces/ann-space', null]
+        ]) {
+            const res = await fetch(`${server.baseUrl}${route}`, { method, headers: as, body: payload === null ? undefined : JSON.stringify(payload) })
+            expect(res.status, `${method} ${route}`).toBe(403)
+        }
         // The reasons are written for a person, and name the rule.
-        const sample = await (await fetch(`${server.baseUrl}/api/spaces/ann-space`, { method: 'DELETE', headers: as })).json()
+        const sample = await (await fetch(`${server.baseUrl}/api/spaces/ann-space`, { method: 'PATCH', headers: as, body: JSON.stringify({ isPublic: true }) })).json()
         expect(sample.rule).toContain('reach: public')
         expect(sample.reason.length).toBeGreaterThan(30)
         // The space is still there.
         expect((await fetch(`${server.baseUrl}/api/spaces/ann-space/projects`, { headers: bearer(API_TOKEN) })).status).toBe(200)
+    })
+
+    it('lets the owner\'s own key invite, rename, let go of the keep and trash a space the owner made — nothing more', async () => {
+        const { server, ann } = await setup()
+        const made = await post(server, '/api/spaces', { slug: 'ann-own', label: 'Ann own', permanent: true }, ann)
+        expect(made.status).toBe(201)
+        const { body } = await signIn(server, ann, { label: 'ann-laptop' })
+        const as = bearer(body.token, json)
+        const call = (method, route, payload) => fetch(`${server.baseUrl}${route}`, { method, headers: as, body: payload === undefined ? undefined : JSON.stringify(payload) })
+        expect((await call('POST', '/api/spaces/ann-own/invites', { label: 'for a friend' })).status).toBe(201)
+        expect((await call('PATCH', '/api/spaces/ann-own', { label: 'Ann renamed', blurb: 'a short line' })).status).toBe(200)
+        // Never public, never a keep set, never an owner change through the key.
+        for (const payload of [{ isPublic: true }, { permanent: true }, { label: 'x', isPublic: true }, { ownerUserId: 'ben' }]) {
+            const res = await call('PATCH', '/api/spaces/ann-own', payload)
+            expect(res.status, JSON.stringify(payload)).toBe(403)
+            expect((await res.json()).error, JSON.stringify(payload)).toBe('not_through_cli')
+        }
+        expect((await call('POST', '/api/spaces/ann-own/purge')).status).toBe(403)
+        // Another person's space stays shut.
+        expect((await call('POST', '/api/spaces/ben-space/invites', { label: 'x' })).status).toBe(403)
+        expect((await call('DELETE', '/api/spaces/ben-space')).status).toBe(403)
+        const kept = await call('PATCH', '/api/spaces/ann-own', { permanent: false })
+        expect(kept.status).toBe(200)
+        expect((await call('DELETE', '/api/spaces/ann-own')).status).toBe(200)
+        expect((await fetch(`${server.baseUrl}/api/spaces/ann-own`, { headers: bearer(API_TOKEN) })).status).toBe(404)
+        const doors = server.logs().split('\n').filter((line) => line.includes('[cli-token] owner-door'))
+        expect(doors.length).toBeGreaterThanOrEqual(4)
+    })
+
+    it('asks for a door step instead of stopping; the person\'s own yes runs it; four words reach only the asking login, once (APPROVE_TAP.md)', async () => {
+        const { server, ann } = await setup()
+        expect((await post(server, '/api/spaces', { slug: 'ann-own', label: 'Ann own', permanent: true }, ann)).status).toBe(201)
+        const project = await post(server, '/api/spaces/ann-own/projects', { title: 'Old wiki', slug: 'old-wiki', source: 'studio-v3' }, ann)
+        expect(project.status).toBe(201)
+        const { body } = await signIn(server, ann, { label: 'ann-laptop' })
+        const as = (extra = {}) => bearer(body.token, { ...json, ...extra })
+        // A yes needs a person who signed in in person (`via: 'signin'`), as approving a machine does.
+        const { value: inPerson } = createAuthSessionValue({
+            secret: SESSION_SECRET, session: { subject: 'ann', label: 'ann', role: 'editor', spaces: ['ann-space'], tokenVersion: 0, via: 'signin' }
+        })
+        const annInPerson = { Cookie: `dii_serverxr_session=${inPerson}` }
+
+        // Without the header: the 403 it always was.
+        expect((await fetch(`${server.baseUrl}/api/projects/old-wiki`, { method: 'DELETE', headers: as() })).status).toBe(403)
+        // With it: 202 and an ask; the project is still there.
+        const asked = await fetch(`${server.baseUrl}/api/projects/old-wiki`, { method: 'DELETE', headers: as({ 'X-Di-Ask': 'yes' }) })
+        expect(asked.status).toBe(202)
+        const ask = await asked.json()
+        expect((await fetch(`${server.baseUrl}/api/projects/old-wiki`, { headers: bearer(API_TOKEN) })).status).toBe(200)
+        // The terminal cannot list or decide it; the person sees it on /yes.
+        expect((await fetch(`${server.baseUrl}/api/asks`, { headers: as() })).status).toBe(403)
+        const listed = await (await fetch(`${server.baseUrl}/api/asks`, { headers: annInPerson })).json()
+        const mine = listed.asks.find((a) => a.id === ask.ask.id)
+        expect(mine.what).toBe('Put "Old wiki" in the trash')
+        expect((await post(server, `/api/auth/cli/asks/${ask.ask.id}`, { pickup: ask.pickup }, as())).status).toBe(200)
+        const yes = await post(server, `/api/asks/${ask.ask.id}/decision`, { intentHash: mine.intentHash, approve: true }, annInPerson)
+        expect(await yes.json()).toMatchObject({ status: 'approved', executed: true })
+        expect((await fetch(`${server.baseUrl}/api/projects/old-wiki`, { headers: bearer(API_TOKEN) })).status).toBe(404)
+        expect((await (await post(server, `/api/auth/cli/asks/${ask.ask.id}`, { pickup: ask.pickup }, as())).json()).status).toBe('done')
+
+        // Four words for a machine to follow the space: made only when the asking login picks them up.
+        const wordsAsk = await (await fetch(`${server.baseUrl}/api/spaces/ann-own/join-codes`, { method: 'POST', headers: as({ 'X-Di-Ask': 'yes' }), body: '{}' })).json()
+        const listed2 = await (await fetch(`${server.baseUrl}/api/asks`, { headers: annInPerson })).json()
+        const wordsRow = listed2.asks.find((a) => a.id === wordsAsk.ask.id)
+        await post(server, `/api/asks/${wordsAsk.ask.id}/decision`, { intentHash: wordsRow.intentHash, approve: true }, annInPerson)
+        const got = await (await post(server, `/api/auth/cli/asks/${wordsAsk.ask.id}`, { pickup: wordsAsk.pickup }, as())).json()
+        expect(got.status).toBe('done')
+        expect(got.result.words).toHaveLength(4)
+        expect((await (await post(server, `/api/auth/cli/asks/${wordsAsk.ask.id}`, { pickup: wordsAsk.pickup }, as())).json()).status).toBe('expired_token')
+        expect(server.logs()).not.toContain(got.result.words.join(' '))
+    })
+
+    it('shuts the owner doors again with one switch', async () => {
+        const { server, ann } = await setup({ DI_CLI_OWNER_DOORS: 'off' })
+        expect((await post(server, '/api/spaces', { slug: 'ann-own', label: 'Ann own' }, ann)).status).toBe(201)
+        const { body } = await signIn(server, ann, { label: 'ann-laptop' })
+        const res = await post(server, '/api/spaces/ann-own/invites', { label: 'x' }, bearer(body.token))
+        expect(res.status).toBe(403)
+        expect((await res.json()).error).toBe('not_through_cli')
     })
 
     it('can say who it is and end itself — the only two things it may ask under /api/auth', async () => {

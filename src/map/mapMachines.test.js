@@ -11,7 +11,7 @@ import {
 } from './mapMachines.js'
 import { matchStreamDevice } from './MapSourceView.jsx'
 
-const desk = { id: 'm1', name: 'aylmo', self: true, pages: 1, devices: [
+const desk = { id: 'm1', name: 'main-desk', self: true, pages: 1, devices: [
     { kind: 'camera', id: 'a', label: 'HD Webcam' },
     { kind: 'screen', id: 's', label: 'Screen', width: 2560, height: 1440 }
 ] }
@@ -20,7 +20,7 @@ const stage = { id: 'm2', name: 'win', self: false, pages: 2, devices: [
     { kind: 'camera', id: 'c', label: 'OBS Virtual Camera' },
     { kind: 'screen', id: 's', label: 'Screen', width: 1920, height: 1080 },
     { kind: 'mic', id: 'm', label: 'OBS Virtual Camera' },
-    { kind: 'ndi', id: 'AYLMO (td_out_windows)', label: 'AYLMO (td_out_windows)' },
+    { kind: 'ndi', id: 'MAIN-DESK (td_out_windows)', label: 'MAIN-DESK (td_out_windows)' },
     { kind: 'ndi', id: 'WIN (OBS)', label: 'WIN (OBS)' }
 ] }
 
@@ -73,7 +73,7 @@ describe('inputs across the machines on a desk', () => {
         expect(describeMachine(stage)).toEqual({
             id: 'm2', name: 'win', pages: 2, screens: ['1920×1080'],
             inputs: ['Integrated Camera (13d3:56b2)', 'OBS Virtual Camera'],
-            ndi: ['AYLMO (td_out_windows)', 'WIN (OBS)']
+            ndi: ['MAIN-DESK (td_out_windows)', 'WIN (OBS)']
         })
     })
 
@@ -93,9 +93,9 @@ describe('inputs across the machines on a desk', () => {
 
 describe('NDI sources across the machines on a desk', () => {
     it('finds a source on the machine whose receiver can see it, by a fragment', () => {
-        expect(ndiOnMachine(stage, 'td_out')).toBe('AYLMO (td_out_windows)')
-        expect(ndiOnMachine(stage, 'AYLMO (td_out_windows)')).toBe('AYLMO (td_out_windows)')
-        // The source is CALLED aylmo and is seen by win — a name says nothing
+        expect(ndiOnMachine(stage, 'td_out')).toBe('MAIN-DESK (td_out_windows)')
+        expect(ndiOnMachine(stage, 'MAIN-DESK (td_out_windows)')).toBe('MAIN-DESK (td_out_windows)')
+        // The source is CALLED main-desk and is seen by win — a name says nothing
         // about which machine is showing it, which is the whole point.
         expect(ndiOnMachine(desk, 'td_out')).toBe('')
     })
@@ -110,10 +110,10 @@ describe('NDI sources across the machines on a desk', () => {
 
     it('lists every source once, with the machines that see it', () => {
         expect(ndiSourceOptions([desk, stage])).toEqual([
-            { label: 'AYLMO (td_out_windows)', on: ['win'] },
+            { label: 'MAIN-DESK (td_out_windows)', on: ['win'] },
             { label: 'WIN (OBS)', on: ['win'] }
         ])
-        // aylmo has no NDI runtime, so it contributes nothing at all.
+        // main-desk has no NDI runtime, so it contributes nothing at all.
         expect(ndiSourceOptions([desk])).toEqual([])
     })
 
@@ -156,8 +156,8 @@ describe('which display shows this mapping — the desk picker', () => {
         const { showOptions } = await import('./mapMachines.js')
         expect(showOptions([desk, win]).map((option) => option.label)).toEqual([
             'any screen',
-            'aylmo · this machine · all screens',
-            'aylmo · this machine · Screen 2560×1440',
+            'main-desk · this machine · all screens',
+            'main-desk · this machine · Screen 2560×1440',
             'win · all screens',
             'win · Built-in screen 1920×1080',
             'win · Optoma 1280×800'
@@ -176,9 +176,9 @@ describe('which display shows this mapping — the desk picker', () => {
 
     it('shows what the document says even when that machine is not on the desk right now', async () => {
         const { showOptions, showValue } = await import('./mapMachines.js')
-        const show = { machine: 'gone-machine-id', name: 'asuz', screen: { label: 'HDMI-1', index: 0, size: [1920, 1080] } }
+        const show = { machine: 'gone-machine-id', name: 'team-laptop', screen: { label: 'HDMI-1', index: 0, size: [1920, 1080] } }
         const options = showOptions([desk], show)
-        expect(options.at(-1)).toEqual({ value: showValue(show), label: 'asuz · HDMI-1 — not on the desk now' })
+        expect(options.at(-1)).toEqual({ value: showValue(show), label: 'team-laptop · HDMI-1 — not on the desk now' })
         // And it round-trips as itself rather than snapping to "any".
         expect(options.some((option) => option.value === showValue(show))).toBe(true)
     })

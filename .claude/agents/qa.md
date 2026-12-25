@@ -1,7 +1,7 @@
 ---
 name: qa
 description: QA/Test Engineer — tests, lint, validation. Use to write or fix tests, run the test suite, or verify a task is provably done.
-model: sonnet
+model: inherit
 tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 

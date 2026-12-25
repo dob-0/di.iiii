@@ -125,7 +125,7 @@ def render(src, out, show_at):
         countdown = f'{h} h {m:02d} min to 18:00'
     else:
         countdown = 'show time'
-    title = next((ln[2:].strip() for ln in board.splitlines() if ln.startswith('# ')), 'ReA global view')
+    title = next((ln[2:].strip() for ln in board.splitlines() if ln.startswith('# ')), 'Global view')
     needs_html = ''.join(f'<div class="mark needs"><span class="badge">!!</span><span><b>{esc(n)}</b> · {inline(t)}</span></div>' for n, t in needs) or '<div class="mark done"><span class="badge">++</span><span>nothing waits on you right now</span></div>'
     claims_html = ''.join(f'<div class="mark run"><span class="badge">..</span><span><b>{esc(n)}</b> changes {inline(t)}</span></div>' for n, t in claims)
     doc = f'''<!doctype html>
@@ -161,7 +161,7 @@ code{{background:#161616;padding:0 4px;font-size:13px}}
 .lane .grid{{display:grid;grid-template-columns:max-content 1fr;gap:3px 10px;font-size:14px}}.k{{color:var(--mute);font-size:12px;padding-top:2px}}.v.needs{{color:var(--needs);font-weight:600}}
 .foot{{color:var(--mute);font-size:12px;margin-top:30px;border-top:1px solid var(--line);padding-top:8px}}
 </style></head><body>
-<div class="bar"><span class="brand">di.iiii · ReA global view</span><span class="meta">{esc(countdown)} · rendered {now:%H:%M:%S} · refreshes every 20 s</span></div>
+<div class="bar"><span class="brand">di.iiii · global view</span><span class="meta">{esc(countdown)} · rendered {now:%H:%M:%S} · refreshes every 20 s</span></div>
 <main>
 <div class="strip"><h4>needs you</h4>{needs_html}{claims_html}</div>
 <h2 id="lanes">Lanes ({len(lanes)} chats)</h2>

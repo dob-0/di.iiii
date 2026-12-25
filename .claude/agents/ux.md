@@ -1,7 +1,7 @@
 ---
 name: ux
 description: UI/UX Engineer — CSS, layout, visual surfaces, Beta and Studio components. Use for any pixel-level, styling, or JSX render work.
-model: haiku
+model: inherit
 tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 

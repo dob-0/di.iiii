@@ -85,10 +85,10 @@ const main = async () => {
     const wantCues = args.cues ? String(args.cues).split(',').map((n) => Number(n) - 1) : null
     const sharp = (await import('sharp')).default
     const { chromium } = await import('playwright')
-    // On Windows (ponyo): the installed Chrome, headless, on ANGLE's Direct3D 11 — the
+    // On Windows (show-laptop): the installed Chrome, headless, on ANGLE's Direct3D 11 — the
     // laptop's own GPU; Playwright's bundled Chromium is not installed there.
     // Elsewhere: a HEADED Chromium on the NVIDIA card through PRIME render offload, ANGLE on
-    // Vulkan — the combination that reached the RTX 3080 on aylmo (rig-look.mjs).
+    // Vulkan — the combination that reached the RTX 3080 on main-desk (rig-look.mjs).
     const browser = process.platform === 'win32' ? await chromium.launch({
         channel: 'chrome',
         headless: true,

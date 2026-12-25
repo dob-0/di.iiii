@@ -82,7 +82,7 @@ describe('publishing my own device', () => {
 
 describe('looking somebody up', () => {
     const people = {
-        u2: { id: 'u2', display_name: 'Someone', spaces: ['dilijan'], isUnrestricted: false },
+        u2: { id: 'u2', display_name: 'Someone', spaces: ['camp'], isUnrestricted: false },
         u3: { id: 'u3', display_name: 'A stranger', spaces: ['elsewhere'], isUnrestricted: false },
         owner: { id: 'owner', display_name: 'The owner', spaces: [], isUnrestricted: true }
     }
@@ -91,7 +91,7 @@ describe('looking somebody up', () => {
     it('hands over the keys of somebody you share a space with', async () => {
         const router = setup({ people, devices })
         const res = await call(router.routes['get /api/dm/devices/:userId'], {
-            authState: account('u1', ['dilijan']), params: { userId: 'u2' }
+            authState: account('u1', ['camp']), params: { userId: 'u2' }
         })
         expect(res.statusCode).toBe(200)
         expect(res.body.devices[0].publicKey).toBe(KEY)
@@ -101,7 +101,7 @@ describe('looking somebody up', () => {
     it('refuses somebody you share nothing with', async () => {
         const router = setup({ people, devices })
         const res = await call(router.routes['get /api/dm/devices/:userId'], {
-            authState: account('u1', ['dilijan']), params: { userId: 'u3' }
+            authState: account('u1', ['camp']), params: { userId: 'u3' }
         })
         expect(res.statusCode).toBe(404)
     })
@@ -110,10 +110,10 @@ describe('looking somebody up', () => {
     it('answers a stranger and a person who does not exist identically', async () => {
         const router = setup({ people, devices })
         const stranger = await call(router.routes['get /api/dm/devices/:userId'], {
-            authState: account('u1', ['dilijan']), params: { userId: 'u3' }
+            authState: account('u1', ['camp']), params: { userId: 'u3' }
         })
         const nobody = await call(router.routes['get /api/dm/devices/:userId'], {
-            authState: account('u1', ['dilijan']), params: { userId: 'does-not-exist' }
+            authState: account('u1', ['camp']), params: { userId: 'does-not-exist' }
         })
         expect(stranger.statusCode).toBe(nobody.statusCode)
         expect(stranger.body).toEqual(nobody.body)
@@ -135,7 +135,7 @@ describe('looking somebody up', () => {
     it('hands over public keys and nothing else about the person', async () => {
         const router = setup({ people, devices })
         const res = await call(router.routes['get /api/dm/devices/:userId'], {
-            authState: account('u1', ['dilijan']), params: { userId: 'u2' }
+            authState: account('u1', ['camp']), params: { userId: 'u2' }
         })
         expect(Object.keys(res.body).sort()).toEqual(['devices', 'label', 'userId'])
         expect(JSON.stringify(res.body)).not.toMatch(/email|password|token/i)
@@ -159,29 +159,29 @@ describe('taking a device back', () => {
 // can I actually reach — so it must not answer it more generously.
 describe('who I can start a conversation with', () => {
     const people = {
-        u1: { id: 'u1', display_name: 'Me', spaces: ['dilijan'], isUnrestricted: false },
-        u2: { id: 'u2', display_name: 'Someone', spaces: ['dilijan'], isUnrestricted: false },
+        u1: { id: 'u1', display_name: 'Me', spaces: ['camp'], isUnrestricted: false },
+        u2: { id: 'u2', display_name: 'Someone', spaces: ['camp'], isUnrestricted: false },
         u3: { id: 'u3', display_name: 'A stranger', spaces: ['elsewhere'], isUnrestricted: false }
     }
     const devices = { u2: [{ id: 'd2', publicKey: KEY }] }
 
     it('lists the people I share a space with, and not the ones I do not', async () => {
         const router = setup({ people, devices })
-        const res = await call(router.routes['get /api/dm/people'], { authState: account('u1', ['dilijan']) })
+        const res = await call(router.routes['get /api/dm/people'], { authState: account('u1', ['camp']) })
         expect(res.statusCode).toBe(200)
         expect(res.body.people.map((p) => p.userId)).toEqual(['u2'])
     })
 
     it('never lists me back to myself', async () => {
         const router = setup({ people, devices })
-        const res = await call(router.routes['get /api/dm/people'], { authState: account('u1', ['dilijan']) })
+        const res = await call(router.routes['get /api/dm/people'], { authState: account('u1', ['camp']) })
         expect(res.body.people.some((p) => p.userId === 'u1')).toBe(false)
     })
 
     // A name that leads to a spinner is worse than a name marked as not ready.
     it('says whether somebody has ever opened a private conversation', async () => {
-        const router = setup({ people: { ...people, u4: { id: 'u4', display_name: 'New', spaces: ['dilijan'] } }, devices })
-        const res = await call(router.routes['get /api/dm/people'], { authState: account('u1', ['dilijan']) })
+        const router = setup({ people: { ...people, u4: { id: 'u4', display_name: 'New', spaces: ['camp'] } }, devices })
+        const res = await call(router.routes['get /api/dm/people'], { authState: account('u1', ['camp']) })
         expect(res.body.people.find((p) => p.userId === 'u2').reachable).toBe(true)
         expect(res.body.people.find((p) => p.userId === 'u4').reachable).toBe(false)
     })
@@ -194,7 +194,7 @@ describe('who I can start a conversation with', () => {
 
     it('hands over a label and nothing else about the person', async () => {
         const router = setup({ people, devices })
-        const res = await call(router.routes['get /api/dm/people'], { authState: account('u1', ['dilijan']) })
+        const res = await call(router.routes['get /api/dm/people'], { authState: account('u1', ['camp']) })
         expect(Object.keys(res.body.people[0]).sort()).toEqual(['label', 'reachable', 'userId'])
         expect(JSON.stringify(res.body)).not.toMatch(/email|password|token|spaces/i)
     })

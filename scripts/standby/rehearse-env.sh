@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # rehearse-env.sh <di.iiii checkout> — rehearse a change to scripts/standby/server-env.mjs and nginx-conf.sh on a box that is not
-# the Mac (r-di first, owner's rule 2026-10-08): the origin/dev copies against the working tree, in a scratch dir, no nginx needed.
+# the Mac (test-pi first, owner's rule 2026-10-08): the origin/dev copies against the working tree, in a scratch dir, no nginx needed.
 # The checkout needs the ref origin/dev and the files the scripts read (the two scripts, docker-compose*.yml, nginx.conf).
 # First used for languages S13a (2026-10-29): results in the session note docs/ai/sessions/fix-ux-s13a-page-route-on-mac.md.
 set -euo pipefail

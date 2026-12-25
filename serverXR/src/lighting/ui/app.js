@@ -65,10 +65,15 @@ let tool = 'select';
 let snap = true;
 try { snap = localStorage.getItem('lightdeskSnap') !== '0'; } catch (e) { /* private mode: on */ }
 // The stage viewport: pan in screen pixels, zoom 0.01-4 — wide enough to fit a rig
-// spread across the whole WORLD bound, not just the old fixed room. Setup and Control share
-// one (views.desk), so those two stay the same picture. The Stage page (the big workspace,
-// stagepage.js) has its own too: designing there must not move the grid on Control.
-const views = { desk: { x: 0, y: 0, zoom: 1 }, touch: { x: 0, y: 0, zoom: 1 }, stage: { x: 0, y: 0, zoom: 1 } };
+// spread across the whole WORLD bound, not just the old fixed room. One per page: Setup,
+// Control, the Stage page and Touch each keep their own pan, zoom, light size and tool, so
+// zooming or picking the hand on one never moves another (Emily, 2026-11-27: "I want those
+// 3 visualisations independent" — Setup and Control used to share one view, and the tool
+// was one switch for every page). The rig itself (positions, selection) stays one rig.
+const views = { setup: { x: 0, y: 0, zoom: 1 }, control: { x: 0, y: 0, zoom: 1 }, touch: { x: 0, y: 0, zoom: 1 }, stage: { x: 0, y: 0, zoom: 1 } };
+// Select or Hand, per view. `tool` is the open page's, which is what every stage handler
+// (app.js, objects.js, markers.js) reads — only the open page's stage takes a pointer.
+const tools = { setup: 'select', control: 'select', stage: 'select' };
 // Matches desk.js's WORLD — how far a fixture can be dragged from the room. Wide enough
 // that arranging a real rig never hits an edge; the server clamps to the same bound
 // regardless of what this page sends, so this is a UX courtesy, not the actual limit.
@@ -77,8 +82,13 @@ let spaceHeld = false;   // Space + drag pans, like every canvas tool she uses
 // The stage modules from the studio desk (objects.js, markers.js, video.js) ask for the view
 // of the stage they draw on: viewOf(el) → {x, y, zoom}. Every stage helper resolves the view
 // for the stage element it was handed.
-const viewOf = (el) => (!el || !el.closest ? views.desk
-  : el.closest('#touchStage') ? views.touch : el.closest('.stagepage') ? views.stage : views.desk);
+// The view a stage element belongs to, by name: the page it sits on.
+const viewName = (el) => {
+  const pg = el && el.closest && el.closest('.page');
+  const name = pg && pg.dataset.page;
+  return views[name] ? name : 'control';
+};
+const viewOf = (el) => views[viewName(el)];
 const slidersOf = (el) => $$('.zoom').filter((z) => viewOf(z) === viewOf(el));
 // ONE grid step, in world units, shared by the lines the stage draws, the drag snap, the
 // arrange tools and the objects and labels. It used to be three: lines every 40 screen px,
@@ -87,21 +97,26 @@ const slidersOf = (el) => $$('.zoom').filter((z) => viewOf(z) === viewOf(el));
 const GRID = 0.05;
 // eslint-disable-next-line no-unused-vars -- read by objects.js and markers.js
 const snapv = (v) => Math.round(Math.round(v / GRID) * GRID * 1e6) / 1e6;
-// The stage view each stage element belongs to, by name — the key its light size is kept under.
-const viewName = (el) => (!el || !el.closest ? 'desk'
-  : el.closest('#touchStage') ? 'touch' : el.closest('.stagepage') ? 'stage' : 'desk');
 // Light size: how big the lights are drawn, per view, kept in THIS browser (never in the show —
 // the Touch box on a phone wants small lights, the Stage page on a monitor wants big ones).
 // 1 = the size the lights have always had (the studio desk's 34 x 30 px).
 const NODE_SIZES = [0.5, 0.65, 0.8, 1, 1.25, 1.6, 2, 2.5];
-const nodeSize = { desk: 1, stage: 1, touch: 1 };
+const nodeSize = { setup: 1, control: 1, stage: 1, touch: 1 };
 for (const k of Object.keys(nodeSize)) {
-  try { const n = parseFloat(localStorage.getItem('lightdeskNodeSize.' + k)); if (NODE_SIZES.includes(n)) nodeSize[k] = n; } catch (e) { /* private mode */ }
+  try {
+    // Setup and Control were one view ('desk') until 2026-11-27: each starts from that size.
+    const saved = localStorage.getItem('lightdeskNodeSize.' + k) ?? ((k === 'setup' || k === 'control') ? localStorage.getItem('lightdeskNodeSize.desk') : null);
+    const n = parseFloat(saved);
+    if (NODE_SIZES.includes(n)) nodeSize[k] = n;
+  } catch (e) { /* private mode */ }
 }
 // When this page last posted the stage objects / the stage labels (set by objects.js and
 // markers.js): a poll asked for before that cannot know about it and must not put the old
 // list back — a drag posts the whole list many times a second.
 let objectsPostedAt = 0;
+// When this page last changed a group fader (its APC40 / K2 faders): a poll asked before then, or one landing while such a
+// change still waits in the MIDI queue, keeps the page's own group faders (review r2: else the poll brings the old level back).
+let submastersTouchedAt = 0;
 let markersPostedAt = 0;
 let autoWhite = false;
 let attrTab = 'Color';
@@ -248,11 +263,380 @@ function emitterMix(role) {
 
 async function post(url, body) {
   touchedAt = Date.now();
+  const step = undoMark(url, body);
   try {
     const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
-    return await r.json();
+    const reply = await r.json();
+    // A saved scene's id is only known from the desk's answer: the undo step holds that id,
+    // so its Ctrl+Z takes out exactly the scene she saved and nothing another client added.
+    if (step && reply && reply.scene && reply.scene.id && /scenes\/save$/.test(url)) undoTouch(step, 'scenes', [reply.scene.id]);
+    return reply;
   } catch (e) { return { error: String(e) }; }
 }
+
+// ---- Undo / redo: Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y --------------------------------------
+// Ported from the studio desk (OneDrive\Desktop\studio, public/app.js) on 2026-11-27, when
+// Emily found Ctrl+Z did nothing here: this desk had no undo at all. All of it lives in
+// the page, so it needs no server change: every edit it puts back has a route already.
+//
+// A step is one gesture: the edits that arrive within 700 ms of each other (a fader drag,
+// a colour pick, a group move) undo together. The "before" picture is a copy taken while
+// the desk was quiet, because every edit path here changes S first and THEN posts, so a
+// copy taken at post time would already hold the change. It is refreshed on every quiet
+// poll and whenever a step closes, so an edit made on another device (the phone, a script)
+// becomes part of the picture rather than being undone by her Ctrl+Z.
+//
+// Covered: fixture values and on/off, limits, stage positions, master, held channels, the
+// rig and per-light FX, LFOs, audio settings, chase hold/fade/steps, scenes (save, update,
+// rename, follow, delete), containers, stage objects and labels, colour FX, favourites
+// and palettes, sets, the video box. Not covered: patching (add/remove/readdress a
+// fixture, which asks first), tempo and Tap, blackout (a panic key, not an edit), layers.
+const UNDO_MAX = 40;
+const undoStack = [];
+const redoStack = [];
+let undoOpen = null;      // the step still collecting edits, until 700 ms of quiet
+let undoTimer = null;
+let undoQuiet = null;     // how the desk looked when it was last quiet
+let undoApplying = false;
+let undoShowKey = null;   // the show the history belongs to; another show starts a fresh one
+const undoCopy = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
+const undoSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// The rig effect without the tempo: Tap and the BPM field are transport, never undone.
+const undoRigFx = (fx) => { if (!fx) return null; const { bpm, epoch, ...rest } = fx; return rest; };
+// Scenes as the desk stores them. `live` and `missing` are worked out per poll from the patch,
+// not part of the scene, and would make every scene look changed.
+let undoScenesJson = '';
+let undoScenesCopy = [];
+function undoScenes() {
+  const list = (S.scenes || []).map((s) => { const { live, missing, ...rest } = s; return rest; });
+  const j = JSON.stringify(list);
+  if (j !== undoScenesJson) { undoScenesJson = j; undoScenesCopy = JSON.parse(j); }
+  return undoScenesCopy;   // shared between snapshots while nothing changes; never mutated
+}
+const UNDO_VIDEO_KEYS = ['x', 'y', 'w', 'h', 'mix', 'sample', 'anim', 'lfo', 'bright', 'contrast', 'speed', 'loopIn', 'loopOut'];
+function undoVideo(v) {
+  if (!v) return null;
+  const out = {};
+  for (const k of UNDO_VIDEO_KEYS) if (v[k] !== undefined) out[k] = undoCopy(v[k]);
+  return out;
+}
+function editSnapshot() {
+  return {
+    fixtures: S.fixtures.map((f) => ({ id: f.id, on: f.on, values: { ...f.values }, limits: { ...(f.limits || {}) }, x: f.x, y: f.y, fx: f.fx ? f.fx.mode : null })),
+    master: S.master,
+    raw: { ...(S.raw || {}) },
+    fx: undoRigFx(S.fx),
+    lfos: undoCopy(S.lfos || []),
+    audioCfg: undoCopy(S.audioCfg || null),
+    chase: { holdMs: S.chase.holdMs, fadeMs: S.chase.fadeMs, sceneIds: [...(S.chase.sceneIds || [])] },
+    scenes: undoScenes(),
+    banks: undoCopy(S.banks || []),
+    objects: undoCopy(S.objects || []),
+    markers: undoCopy(S.markers || []),
+    colorFx: undoCopy(S.colorFx || null),
+    colors: undoCopy(S.colors || null),
+    sets: undoCopy(S.sets || null),
+    video: undoVideo(S.video),
+  };
+}
+function undoRefreshQuiet() { if (S && !undoOpen && !undoApplying) undoQuiet = editSnapshot(); }
+function undoClear() {
+  undoStack.length = 0; redoStack.length = 0;
+  clearTimeout(undoTimer); undoOpen = null;
+  undoQuiet = null;
+}
+// A step puts back ONLY her own edit. Another tab, the phone or a script can write the show
+// between her edit and her Ctrl+Z (on 2026-11-27 a session wiped the scenes and readdressed a
+// light through the API), and a step that restored its whole "before" picture would have
+// brought all of that back. So each step keeps WHERE it touched (a part of the show, and for
+// the lights which ones), compares its own before and after there only, and writes those
+// differences into the desk as it is NOW, merging lists by id. Everything else stays.
+const UNDO_ALL = true;
+function undoTouch(step, dom, ids) {
+  const cur = step.touch.get(dom);
+  if (cur === UNDO_ALL) return;
+  if (ids == null || ids === UNDO_ALL) { step.touch.set(dom, UNDO_ALL); return; }
+  const set = cur || new Set();
+  for (const id of ids) set.add(id);
+  step.touch.set(dom, set);
+}
+// Which posts are an edit, and what each one touches. A blackout is a panic key; Start/Stop
+// of the chase is transport; tempo (Tap, BPM) is transport too.
+const UNDO_ROUTES = {
+  'api/fixture': (b, t) => { if (b.values != null) t('values', [b.id]); if (b.on != null) t('on', [b.id]); },
+  'api/fixtures/all': (b, t) => { if (b.values != null) t('values'); if (b.on != null) t('on'); },
+  'api/fixtures/limits': (b, t) => t('limits', b.ids || []),
+  'api/fixtures/move': (b, t) => t('pos', (b.moves || []).map((m) => m.id)),
+  'api/master': (b, t) => { if (b.master != null) t('master'); },
+  'api/raw': (b, t) => t('raw'),
+  'api/fx': (b, t) => {
+    if (Array.isArray(b.ids)) { t('ffx', b.ids); return; }
+    if (['mode', 'depth', 'spatial', 'exclude', 'enabled'].some((k) => b[k] != null)) t('fx');
+    if (b.all) t('ffx');
+  },
+  'api/lfos': (b, t) => t('lfos'),
+  'api/audiocfg': (b, t) => t('audioCfg'),
+  'api/chase': (b, t) => { if (b.holdMs != null || b.fadeMs != null || Array.isArray(b.sceneIds)) t('chase'); },
+  // A recall changes the look as a whole: the lights, the effects, the held channels.
+  'api/scenes/recall': (b, t) => { for (const d of ['values', 'on', 'fx', 'ffx', 'lfos', 'audioCfg', 'colorFx', 'objects', 'raw']) t(d); },
+  // Scenes by id: a step only ever adds, edits or brings back the scenes she touched. A save's
+  // id arrives with the desk's answer (see post()); until then the step holds no scene.
+  'api/scenes/save': (b, t) => t('scenes', []),
+  'api/scenes/update': (b, t) => t('scenes', [b.id]),
+  'api/scenes/follow': (b, t) => t('scenes', [b.id]),
+  'api/scenes/remove': (b, t) => { t('scenes', Array.isArray(b.ids) ? b.ids : [b.id]); t('chase'); },   // the desk drops it from the chase too
+  'api/scenes/replace': (b, t) => { t('scenes'); t('chase'); },
+  'api/banks': (b, t) => t('banks'),
+  'api/objects': (b, t) => t('objects'),
+  'api/markers': (b, t) => t('markers'),
+  'api/colorfx': (b, t) => t('colorFx'),
+  'api/colors': (b, t) => t('colors'),
+  'api/sets': (b, t) => t('sets'),
+  'api/video': (b, t) => { if (UNDO_VIDEO_KEYS.some((k) => b[k] != null)) t('video'); },
+};
+// A step closes 700 ms after its last post. Its "after" is the page's picture then, and it is
+// read again from the desk on the next quiet poll (`settle`): a scene recall, for one, changes
+// the lights on the desk without changing the page first, so only the desk knows the after.
+function undoClose() {
+  if (undoOpen) { undoOpen.after = editSnapshot(); undoOpen.settle = true; undoOpen = null; }
+  undoRefreshQuiet();
+}
+function undoSettle() {
+  if (undoOpen || undoApplying) return;
+  const top = undoStack[undoStack.length - 1];
+  if (top && top.settle) { top.after = editSnapshot(); top.settle = false; }
+}
+function undoMark(url, body) {
+  if (undoApplying || !S) return;
+  const route = UNDO_ROUTES[String(url).replace(/^\//, '')];
+  if (!route) return;
+  const hits = [];
+  route(body || {}, (dom, ids) => hits.push([dom, ids]));
+  if (!hits.length) return;
+  if (!undoOpen) {
+    undoOpen = { before: undoQuiet || editSnapshot(), after: null, touch: new Map() };
+    undoStack.push(undoOpen);
+    if (undoStack.length > UNDO_MAX) undoStack.shift();
+    redoStack.length = 0;   // a new edit after an undo forks the history; the old branch goes
+  }
+  for (const [dom, ids] of hits) undoTouch(undoOpen, dom, ids);
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(undoClose, 700);
+  return undoOpen;
+}
+// Undo a step's change to a list, by id, on the list as it is now: what the step added goes,
+// what it edited goes back to how it was, what it removed comes back after the neighbour it
+// followed, and a step that reordered puts the order back. Items it never touched stay.
+// `only` (a Set of ids) limits it to those items: the scenes a step knows it touched.
+function undoMergeList(cur, target, changed, idOf = (x) => x && x.id, only = null) {
+  const tMap = new Map(target.map((x) => [idOf(x), x]));
+  const cMap = new Map(changed.map((x) => [idOf(x), x]));
+  const mine = (id) => !only || only.has(id);
+  const out = cur
+    .filter((x) => !(mine(idOf(x)) && cMap.has(idOf(x)) && !tMap.has(idOf(x))))
+    .map((x) => {
+      const id = idOf(x);
+      return mine(id) && tMap.has(id) && cMap.has(id) && !undoSame(tMap.get(id), cMap.get(id)) ? tMap.get(id) : x;
+    });
+  target.forEach((x, i) => {
+    const id = idOf(x);
+    if (!mine(id) || cMap.has(id) || out.some((y) => idOf(y) === id)) return;
+    let at = 0;
+    for (let j = i - 1; j >= 0; j--) {
+      const k = out.findIndex((y) => idOf(y) === idOf(target[j]));
+      if (k !== -1) { at = k + 1; break; }
+    }
+    out.splice(at, 0, x);
+  });
+  const tOrder = target.map(idOf).filter((id) => cMap.has(id));
+  const cOrder = changed.map(idOf).filter((id) => tMap.has(id));
+  if (!only && !undoSame(tOrder, cOrder)) {
+    const shared = new Set(tOrder);
+    const slots = [];
+    out.forEach((x, i) => { if (shared.has(idOf(x))) slots.push(i); });
+    const present = new Set(out.map(idOf));
+    const order = tOrder.filter((id) => present.has(id));
+    const byId = new Map(out.map((x) => [idOf(x), x]));
+    slots.forEach((slot, k) => { out[slot] = byId.get(order[k]); });
+  }
+  return out;
+}
+// The keys of an object that differ between the step's two pictures, with the target's value.
+function undoPatch(target, changed) {
+  const patch = {};
+  const t = target || {}, c = changed || {};
+  for (const k of new Set([...Object.keys(t), ...Object.keys(c)])) if (!undoSame(t[k], c[k])) patch[k] = undoCopy(t[k]);
+  return patch;
+}
+// Take the desk from `changed` back to `target`, only where `touch` says the step reached.
+// Scenes go first: the chase and the containers name scenes, and the desk drops names it does
+// not know. Returns the desk's refusals, said on the status line by undoStep.
+async function undoApply(target, changed, touch) {
+  const errors = [];
+  const note = (r) => { if (r && r.error) errors.push(r.error); return r; };
+  const has = (d) => touch.has(d);
+  const reaches = (d, id) => { const s = touch.get(d); return s === UNDO_ALL || !!(s && s.has(id)); };
+  if (has('scenes')) {
+    const cur = (S.scenes || []).map((s) => { const { live, missing, ...rest } = s; return rest; });
+    const only = touch.get('scenes');
+    const merged = undoMergeList(cur, target.scenes, changed.scenes, undefined, only === UNDO_ALL ? null : only);
+    if (!undoSame(merged, cur)) note(await post('api/scenes/replace', { scenes: merged }));
+  }
+  const posts = [];
+  const moves = [];
+  const fxBack = new Map();   // per-light effect to put back → its lights
+  const tFix = new Map(target.fixtures.map((f) => [f.id, f]));
+  const cFix = new Map(changed.fixtures.map((f) => [f.id, f]));
+  for (const f of S.fixtures) {
+    const t = tFix.get(f.id), c = cFix.get(f.id);
+    if (!t || !c) continue;   // patched or unpatched since: not this step's to touch
+    const values = {};
+    if (reaches('values', f.id)) {
+      for (const k of new Set([...Object.keys(t.values), ...Object.keys(c.values)])) {
+        if (t.values[k] !== c.values[k]) values[k] = t.values[k] ?? 0;
+      }
+    }
+    const on = reaches('on', f.id) && t.on !== c.on ? t.on : null;
+    if (Object.keys(values).length || on != null) {
+      Object.assign(f.values, values);
+      const body = { id: f.id, values };
+      if (on != null) { f.on = on; body.on = on; }
+      posts.push(post('api/fixture', body).then(note));
+    }
+    if (reaches('limits', f.id)) {
+      const lim = undoPatch(t.limits, c.limits);
+      if (Object.keys(lim).length) { f.limits = { ...(f.limits || {}), ...lim }; posts.push(post('api/fixtures/limits', { ids: [f.id], limits: lim }).then(note)); }
+    }
+    if (reaches('pos', f.id) && (t.x !== c.x || t.y !== c.y)) { f.x = t.x; f.y = t.y; moves.push({ id: f.id, x: t.x, y: t.y }); }
+    if (reaches('ffx', f.id) && t.fx !== c.fx) {
+      const mode = t.fx || 'rig';
+      if (!fxBack.has(mode)) fxBack.set(mode, []);
+      fxBack.get(mode).push(f.id);
+      if (t.fx) f.fx = { mode: t.fx }; else delete f.fx;
+    }
+  }
+  if (moves.length) { placeStages(); posts.push(post('api/fixtures/move', { moves }).then(note)); }
+  // The rig effect before the per-light ones, and never with {all}, which would clear those.
+  if (has('fx')) {
+    const patch = undoPatch(target.fx, changed.fx);
+    if (Object.keys(patch).length) { S.fx = { ...S.fx, ...patch }; note(await post('api/fx', patch)); }
+  }
+  for (const [mode, ids] of fxBack) posts.push(post('api/fx', { mode, ids }).then(note));
+  if (has('master') && target.master !== changed.master) { S.master = target.master; posts.push(post('api/master', { master: target.master }).then(note)); }
+  if (has('raw')) {
+    const channels = [];
+    for (const k of new Set([...Object.keys(target.raw), ...Object.keys(changed.raw)])) {
+      if (target.raw[k] === changed.raw[k]) continue;
+      const [u, c] = k.split(':').map(Number);
+      channels.push({ universe: u, channel: c, value: target.raw[k] ?? null });   // null lets go of the hold
+      if (target.raw[k] == null) delete S.raw[k]; else S.raw[k] = target.raw[k];
+    }
+    if (channels.length) posts.push(post('api/raw', { channels }).then(note));
+  }
+  // LFOs carry no id, so a step that changed them puts the list back whole.
+  if (has('lfos') && !undoSame(target.lfos, changed.lfos)) { S.lfos = undoCopy(target.lfos); posts.push(post('api/lfos', { lfos: target.lfos }).then(note)); }
+  if (has('audioCfg')) {
+    const patch = undoPatch(target.audioCfg, changed.audioCfg);
+    if (Object.keys(patch).length) { S.audioCfg = { ...(S.audioCfg || {}), ...patch }; posts.push(post('api/audiocfg', patch).then(note)); }
+  }
+  if (has('chase')) {
+    const body = {};
+    if (target.chase.holdMs !== changed.chase.holdMs) body.holdMs = target.chase.holdMs;
+    if (target.chase.fadeMs !== changed.chase.fadeMs) body.fadeMs = target.chase.fadeMs;
+    const cur = S.chase.sceneIds || [];
+    const ids = undoMergeList(cur, target.chase.sceneIds, changed.chase.sceneIds, (x) => x);
+    if (!undoSame(ids, cur)) body.sceneIds = ids;
+    if (Object.keys(body).length) { Object.assign(S.chase, body); posts.push(post('api/chase', body).then(note)); }
+  }
+  for (const [dom, route, key] of [['banks', 'api/banks', 'banks'], ['objects', 'api/objects', 'objects'], ['markers', 'api/markers', 'markers'], ['sets', 'api/sets', 'sets']]) {
+    if (!has(dom)) continue;
+    const cur = S[key] || [];
+    const merged = undoMergeList(cur, target[dom] || [], changed[dom] || []);
+    if (!undoSame(merged, cur)) { S[key] = merged; posts.push(post(route, { [key]: merged }).then(note)); }
+  }
+  if (has('colorFx')) {
+    const patch = undoPatch(target.colorFx, changed.colorFx);
+    if (Object.keys(patch).length) { S.colorFx = { ...(S.colorFx || {}), ...patch }; posts.push(post('api/colorfx', patch).then(note)); }
+  }
+  if (has('colors')) {
+    const patch = undoPatch(target.colors, changed.colors);
+    if (Object.keys(patch).length) { S.colors = { ...(S.colors || {}), ...patch }; posts.push(post('api/colors', patch).then(note)); }
+  }
+  // The video box's place and mix only: undo never switches the video on or off behind her back.
+  if (has('video') && S.video) {
+    const patch = undoPatch(target.video, changed.video);
+    if (Object.keys(patch).length) { Object.assign(S.video, patch); posts.push(post('api/video', patch).then(note)); }
+  }
+  await Promise.all(posts);
+  return errors;
+}
+// What a step changed, in words, for the status line: "Undone" alone left her guessing what a
+// Ctrl+Z had taken back (2026-11-27: three new scenes went, and it looked like undo did nothing).
+function undoWhat(target, changed, touch) {
+  const parts = [];
+  const lights = (n) => `${n} light${n === 1 ? '' : 's'}`;
+  const tFix = new Map(target.fixtures.map((f) => [f.id, f]));
+  const cFix = new Map(changed.fixtures.map((f) => [f.id, f]));
+  const count = (dom, differs) => {
+    const s = touch.get(dom);
+    if (!s) return 0;
+    const ids = s === UNDO_ALL ? [...cFix.keys()] : [...s];
+    return ids.filter((id) => tFix.has(id) && cFix.has(id) && differs(tFix.get(id), cFix.get(id))).length;
+  };
+  let n;
+  if ((n = count('values', (a, b) => !undoSame(a.values, b.values)) || count('on', (a, b) => a.on !== b.on))) parts.push(`the values on ${lights(n)}`);
+  if ((n = count('limits', (a, b) => !undoSame(a.limits, b.limits)))) parts.push(`the limits on ${lights(n)}`);
+  if ((n = count('pos', (a, b) => a.x !== b.x || a.y !== b.y))) parts.push(`where ${lights(n)} sit`);
+  if ((n = count('ffx', (a, b) => a.fx !== b.fx))) parts.push(`the FX on ${lights(n)}`);
+  if (touch.has('scenes')) {
+    const s = touch.get('scenes');
+    const mine = (id) => s === UNDO_ALL || s.has(id);
+    const tS = new Map(target.scenes.map((x) => [x.id, x]));
+    const cS = new Map(changed.scenes.map((x) => [x.id, x]));
+    const q = (x) => `"${x.name}"`;
+    const out = changed.scenes.filter((x) => mine(x.id) && !tS.has(x.id)).map(q);
+    const back = target.scenes.filter((x) => mine(x.id) && !cS.has(x.id)).map(q);
+    const edit = target.scenes.filter((x) => mine(x.id) && cS.has(x.id) && !undoSame(x, cS.get(x.id))).map(q);
+    if (out.length) parts.push(`scene${out.length === 1 ? '' : 's'} ${out.join(', ')} taken out`);
+    if (back.length) parts.push(`scene${back.length === 1 ? '' : 's'} ${back.join(', ')} back`);
+    if (edit.length) parts.push(`scene${edit.length === 1 ? '' : 's'} ${edit.join(', ')} as before`);
+  }
+  const named = [['master', 'master'], ['raw', 'held channels'], ['fx', 'the rig FX'], ['lfos', 'LFOs'], ['audioCfg', 'audio'],
+    ['chase', 'the chase'], ['banks', 'containers'], ['objects', 'stage objects'], ['markers', 'labels'], ['colorFx', 'colour FX'],
+    ['colors', 'favourites'], ['sets', 'sets'], ['video', 'the video box']];
+  for (const [dom, word] of named) if (touch.has(dom) && !undoSame(target[dom], changed[dom])) parts.push(word);
+  return parts.join(', ');
+}
+async function undoStep(from, to, label) {
+  if (undoApplying) return;
+  if (undoOpen) { clearTimeout(undoTimer); undoClose(); }   // a gesture still open closes now
+  // Not settled yet: ask the desk first, so the step knows what its edit really did there.
+  const top = from[from.length - 1];
+  if (top && top.settle) {
+    const wait = 750 - (Date.now() - touchedAt);   // a poll inside the busy window keeps the page's own lights
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    undoApplying = true;
+    try { await pullState(); } finally { undoApplying = false; }
+    top.after = editSnapshot(); top.settle = false;
+  }
+  const entry = from.pop();
+  if (!entry) { say(label === 'Undo' ? 'Nothing to undo' : 'Nothing to redo'); return; }
+  if (!entry.after) entry.after = editSnapshot();
+  to.push({ before: entry.after, after: entry.before, touch: entry.touch });
+  const what = undoWhat(entry.before, entry.after, entry.touch);
+  undoApplying = true;
+  undoApply(entry.before, entry.after, entry.touch).then((failed) => {
+    undoApplying = false;
+    undoQuiet = editSnapshot();
+    structSig = '';
+    pullState();
+    if (failed.length) say(`${label} was only partly done — ${failed.join('; ')}`, true);
+  }, (err) => { undoApplying = false; say(`${label} failed — ${(err && err.message) || err}`, true); });
+  say(what ? `${label === 'Undo' ? 'Undone' : 'Redone'}: ${what}${label === 'Undo' ? ' — Ctrl+Y puts it back' : ''}`
+    : `${label === 'Undo' ? 'Undone' : 'Redone'} — nothing in it had changed`);
+}
+const undo = () => undoStep(undoStack, redoStack, 'Undo');
+const redo = () => undoStep(redoStack, undoStack, 'Redo');
 
 const pending = new Map();
 let flushTimer = null;
@@ -295,6 +679,39 @@ function say(text, bad) {
   // expires is one you stop seeing, which is how the offline banner went wrong.
   sayTimer = setTimeout(() => { s.hidden = true; s.classList.remove('bad'); }, bad ? 9000 : 4000);
 }
+
+// The status line FLOATS. It used to sit between the header and the page, so every message
+// pushed the whole desk down ~14 px for four seconds and a second quick click landed where the
+// button had been (found 2026-11-27: Reverse then Mirror on the WLED tab, Mirror missed).
+// Now it never takes space: on a wide screen it sits in the empty middle of the header's tool
+// row, right of Save scene; where that row has no room (a phone) it lies over the top edge of
+// the page. Clicks go through it either way.
+function placeStatusStrip() {
+  const s = $('#statusStrip');
+  if (s.hidden) return;
+  const hb = document.querySelector('header').getBoundingClientRect();
+  const save = $('#saveNow');
+  const sb = save && save.offsetParent ? save.getBoundingClientRect() : null;
+  let right = hb.right - 8;
+  if (sb) {
+    for (const p of $$('header .pills > *')) {
+      if (p.hidden || !p.offsetParent) continue;
+      const r = p.getBoundingClientRect();
+      if (Math.abs(r.top - sb.top) < sb.height && r.left > sb.right) right = Math.min(right, r.left - 12);
+    }
+  }
+  const left = sb ? sb.right + 16 : 0;
+  s.classList.add('floating');
+  if (sb && right - left >= 260) {
+    s.classList.add('inbar');
+    Object.assign(s.style, { left: left + 'px', top: sb.top + 'px', width: (right - left) + 'px', height: sb.height + 'px', lineHeight: sb.height + 'px' });
+  } else {
+    s.classList.remove('inbar');
+    Object.assign(s.style, { left: '0px', top: hb.bottom + 'px', width: '100%', height: '', lineHeight: '' });
+  }
+}
+new MutationObserver(placeStatusStrip).observe($('#statusStrip'), { attributes: true, attributeFilter: ['hidden'], childList: true, characterData: true });
+window.addEventListener('resize', placeStatusStrip);
 
 // A single dropped fetch — a lid closing, a wifi blip — is not an offline server, and a
 // banner that latches on forever trains you to ignore the banner.
@@ -353,6 +770,7 @@ async function pullState() {
     if (S && askedAt < banksPostedAt) next.banks = S.banks;
     if (S && askedAt < objectsPostedAt) next.objects = S.objects;
     if (S && askedAt < markersPostedAt) next.markers = S.markers;
+    if (S && S.submasters && (askedAt < submastersTouchedAt || midiFlushing || [...midiPending.keys()].some((k) => k.startsWith('api/submaster:')))) next.submasters = S.submasters;
     const busy = !!S && (stageDragging || Date.now() - touchedAt < 700);
     const first = !S;
     if (busy) {
@@ -379,6 +797,16 @@ async function pullState() {
     // Not held back by the busy guard: it is the desk's own fact, not a fader this page is dragging.
     if (next.onAir) applyOnAir(next.onAir, askedAt);
     else if (!busy) layersAskedAt = askedAt;
+    // A scene was picked by hand somewhere (this page, a key, another surface): the K2 look went back to the scene's.
+    // Not while the controller is mid-gesture: this reply may predate a move still on its way, so wait a poll.
+    const k2Seq = next.live ? next.live.seq : null;
+    if (k2Seq != null && k2SeenSeq != null && k2Seq !== k2SeenSeq && !busy) k2SceneReset(next.live);
+    if (k2Seq != null && (k2SeenSeq == null || !busy)) k2SeenSeq = k2Seq;
+    // Undo history belongs to one show: opening another (or a space's) starts it fresh.
+    const showKey = next.show ? `${next.show.space || ''}|${next.show.file || ''}` : '';
+    if (undoShowKey !== null && showKey !== undoShowKey) undoClear();
+    undoShowKey = showKey;
+    if (!busy) { undoSettle(); undoRefreshQuiet(); }   // the last step's "after", and the "before" for the next
     // The desk's clock, so stage objects and the video box are drawn where the engine has them
     // (objects.js objClockSample; the server stamps serverNow on every state).
     if (Number.isFinite(next.serverNow) && typeof window.objClockSample === 'function') window.objClockSample(next.serverNow, askedAt, Date.now());
@@ -2015,6 +2443,83 @@ function fader(role, value, profileName) {
   </div>`;
 }
 
+/* ---- WLED effects: their own Effect tab, only with a WLED selected ---- */
+// Her ask, 2026-11-27: the WLED's motion effects as named buttons on an Effect tab of their own
+// beside Dimmer / Color / Beam ("like beam color other effect panel, put effects there"),
+// "effect without any colour, so I will choose the colour" — 15 motion effects and None, no
+// strobe or blink. The numbers are WLED 0.15.1 effect ids (checked live at
+// http://4.3.2.1/json/eff); on the "WLED effect 15ch" profile aux1 is the effect channel.
+// A press sets the effect, palette "* Color 1" (aux3 = 2) so palette effects use only her
+// colour, and colours 2 and 3 black (aux5–aux10) so the background stays dark. It never touches
+// her colour (r/g/b, on the Color tab), the brightness, the speed, the intensity, or the
+// Reverse / Mirror switches (aux4 bits 16 / 32), which all live on this same tab.
+const WLED_PROFILE = 'WLED effect 15ch';
+// Her first 16 stay first, as they were; the rest (her "add more effects also", same day) come in
+// three labelled groups. Every id checked live against the strip's /json/eff by emily-39: all of
+// them draw one colour from "* Color 1" over black — no strobe or blink, no rainbow or random hue,
+// no 2D, no sound.
+const WLED_FX_GROUPS = [
+  ['Effect', [['None', 0], ['Breathe', 2], ['Wipe', 3], ['Sweep', 6], ['Scan', 10], ['Scan Dual', 11],
+    ['Theater', 13], ['Running', 15], ['Android', 27], ['Chase', 28], ['Scanner', 40], ['Lighthouse', 41],
+    ['Loading', 47], ['Multi Comet', 59], ['Meteor', 76], ['Sinelon', 92]]],
+  ['Move', [['Saw', 16], ['Chase 2', 37], ['Scanner Dual', 60], ['Sinelon Dual', 93], ['Meteor Smooth', 77],
+    ['Rolling Balls', 48], ['Bouncing Balls', 91], ['Juggle', 64], ['Tetrix', 44], ['Drip', 96], ['Popcorn', 95],
+    ['Rain', 43], ['Ripple', 79], ['Dancing Shadows', 112], ['Washing Machine', 113]]],
+  ['Twinkle', [['Twinkle', 17], ['Twinklefox', 80], ['Sparkle', 20], ['Sparkle Dark', 21], ['Dissolve', 18],
+    ['Fairy', 49], ['Fireworks', 42], ['Spots', 85]]],
+  ['Pulse / flame', [['Fade', 12], ['Heartbeat', 100], ['Candle', 88], ['Fire Flicker', 45], ['Phased', 105],
+    ['Perlin Move', 147], ['Flow', 110]]],
+];
+const WLED_FX = WLED_FX_GROUPS.flatMap(([, list]) => list);
+const WLED_FX_ROLES = ['aux1', 'speed', 'aux2', 'aux4'];   // effect, effect speed, intensity, options
+const WLED_OPTS = [['Reverse', 16], ['Mirror', 32]];
+const wledSelected = () => selectedFixtures().filter((f) => f.profile === WLED_PROFILE);
+function wledFxBlock() {
+  // Reverse / Mirror sit in the head row, so 46 effects never push them out of sight.
+  const button = ([n, v]) => `<button class="wfx" data-fx="${v}"
+      title="${esc(n)}${v ? ` (WLED effect ${v}): only your colour moves` : ': solid, no motion'}. Your colour, brightness and speed stay.">${esc(n)}</button>`;
+  return `<div class="wledcol" id="wledFx">
+    <div class="favhead wledhead"><span>Effect</span>
+      <span class="wledopts" id="wledOpts">${WLED_OPTS.map(([n, bit]) => `<button class="wopt" data-bit="${bit}" title="${n} the effect on the strip">${n}</button>`).join('')}</span>
+    </div>
+    ${WLED_FX_GROUPS.map(([label, list], i) => `${i ? `<div class="favhead"><span>${esc(label)}</span></div>` : ''}
+      <div class="wledfx">${list.map(button).join('')}</div>`).join('')}
+  </div>`;
+}
+function paintWledFx() {
+  const box = $('#wledFx');
+  if (!box) return;
+  const f = wledSelected()[0];
+  const fx = f ? f.values.aux1 : null;
+  const opt = f ? (f.values.aux4 | 0) : 0;
+  for (const b of $$('.wfx', box)) b.classList.toggle('is-active', +b.dataset.fx === fx);
+  for (const b of $$('#wledOpts .wopt')) b.classList.toggle('is-active', !!(opt & +b.dataset.bit));
+}
+function wireWledFx() {
+  const box = $('#wledFx');
+  if (!box) return;
+  const send = (patchOf, what) => {
+    const list = wledSelected();
+    for (const f of list) { const p = patchOf(f); Object.assign(f.values, p); queueFixture(f.id, { values: p }); }
+    paintWledFx(); syncAttr(true);
+    say(`${what} on ${list.length === 1 ? list[0].name : list.length + ' WLEDs'}`);
+  };
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('.wfx');
+    if (!b) return;
+    const patch = { aux1: +b.dataset.fx, aux3: 2, aux5: 0, aux6: 0, aux7: 0, aux8: 0, aux9: 0, aux10: 0 };
+    send(() => patch, `${b.textContent}: your colour, brightness and speed stay`);
+  });
+  $('#wledOpts').addEventListener('click', (e) => {
+    const b = e.target.closest('.wopt');
+    if (!b) return;
+    const bit = +b.dataset.bit;
+    const on = !b.classList.contains('is-active');
+    send((f) => ({ aux4: on ? ((f.values.aux4 | 0) | bit) : ((f.values.aux4 | 0) & ~bit) }), `${b.textContent} ${on ? 'on' : 'off'}`);
+  });
+  paintWledFx();
+}
+
 /* ---- colour palettes + favourites (Color tab; from the studio desk) ---- */
 
 const swatch = (hex, extra) => `<button class="sw${extra || ''}" data-hex="${hex}" style="background:${hex}" title="${hex}"></button>`;
@@ -2151,6 +2656,11 @@ function wirePalette() {
 function buildAttr() {
   if (!S) return;
   const roles = selectedRoles();
+  // A WLED's effect channels go to their own Effect tab — but only when the fixture that
+  // carries the role is the WLED: a Cameo's speed stays under Beam.
+  const sf = selectedFixtures();
+  const wledRole = (role) => WLED_FX_ROLES.includes(role) && sf.some((f) => f.profile === WLED_PROFILE)
+    && sf.filter((f) => profileOf(f).channels.includes(role)).every((f) => f.profile === WLED_PROFILE);
   // Route every role to a tab. Known ones go where TABS says; anything else is placed by
   // its server-published kind, so a new emitter lands in COLOR rather than in the junk
   // drawer, and only genuinely miscellaneous channels end up in OTHER.
@@ -2161,7 +2671,8 @@ function buildAttr() {
     // `speed` is generic — on a par it sets the strobe rate, on a head it can mean pan/tilt
     // speed. Put it with the strobe when there is one, so a dimmer/strobe/speed par keeps
     // its pair together; otherwise leave it in Other rather than misfiling it under Beam.
-    const name = role === 'speed' && roles.includes('strobe') ? 'Beam'
+    const name = wledRole(role) ? 'Effect'
+      : role === 'speed' && roles.includes('strobe') ? 'Beam'
       : known ? known[0]
       : kind === 'emitter' ? 'Color'
       : kind === 'level' ? 'Dimmer'
@@ -2169,7 +2680,9 @@ function buildAttr() {
     if (!byTab.has(name)) byTab.set(name, []);
     byTab.get(name).push(role);
   }
-  const tabs = [...TABS.map(([n]) => n), 'Other'].filter((n) => byTab.has(n)).map((n) => [n, byTab.get(n)]);
+  const order = TABS.map(([n]) => n);
+  order.splice(order.indexOf('Beam') + 1, 0, 'Effect');
+  const tabs = [...order, 'Other'].filter((n) => byTab.has(n)).map((n) => [n, byTab.get(n)]);
   const sig = attrTab + '|' + roles.join(',') + '|' + sel.size;
   if (sig === attrSig) return;
   attrSig = sig;
@@ -2222,7 +2735,9 @@ function buildAttr() {
   if (attrTab === 'Position') {
     html += `<div class="xypad" id="xypad"><div class="dot" style="left:50%;top:50%"></div></div>`;
   }
-  html += `<div class="faders">${active.map((r) => {
+  if (attrTab === 'Effect') html += wledFxBlock();
+  // On the Effect tab the effect (aux1) and the switches (aux4) are the buttons above, not faders.
+  html += `<div class="faders">${active.filter((r) => attrTab !== 'Effect' || (r !== 'aux1' && r !== 'aux4')).map((r) => {
     // the holder is the fixture the value is READ from, so its profile is the one whose
     // channel names apply — a laser's "Size X" must not be labelled by the wash next to it
     const h = holderOf(r);
@@ -2301,6 +2816,7 @@ function buildAttr() {
     sq.addEventListener('pointerup', () => { down = false; });
     wirePalette();
   }
+  if (attrTab === 'Effect') wireWledFx();
 
   const pad = $('#xypad');
   if (pad) {
@@ -2348,6 +2864,7 @@ function syncAttr(force) {
       el.querySelector('.chip').style.background = base;
     }
   }
+  paintWledFx();   // the running WLED effect stays lit as polls and other devices change it
   const pad = $('#xypad');
   if (pad) {
     const mover = fixtures.find((f) => profileOf(f).channels.includes('pan')) || first;
@@ -2658,11 +3175,26 @@ function wireLimits() {
   const track = $('#dimTrack');
   track.style.touchAction = 'none';   // dragging the limit handles must not scroll the pane
   let dragging = null;
-  const grab = (which) => (e) => { dragging = which; e.preventDefault(); track.setPointerCapture(e.pointerId); };
+  // Two handles on the same spot (a light limited to one level: top = bottom = 0% on her
+  // Cameos, 2026-11-27) were stuck: only the handle drawn on top could be pressed, and it
+  // could not pass the other. Now, when they overlap, the first movement decides which one
+  // moves — up takes the top limit, down the bottom one — so a drag always opens the range.
+  const grab = (which) => (e) => {
+    e.preventDefault();
+    track.setPointerCapture(e.pointerId);
+    const h = track.getBoundingClientRect().height || 1;
+    const overlap = Math.abs(dimLimits.max - dimLimits.min) / 255 * h < 12;   // a handle is 12 px tall
+    dragging = overlap ? { pick: true, y: e.clientY } : which;
+  };
   $('#dimMaxH').addEventListener('pointerdown', grab('max'));
   $('#dimMinH').addEventListener('pointerdown', grab('min'));
   track.addEventListener('pointermove', (e) => {
     if (!dragging) return;
+    if (dragging.pick) {
+      const dy = e.clientY - dragging.y;
+      if (Math.abs(dy) < 3) return;   // still a press
+      dragging = dy < 0 ? 'max' : 'min';
+    }
     const r = track.getBoundingClientRect();
     const v = Math.round(clamp(1 - (e.clientY - r.top) / r.height, 0, 1) * 255);
     if (dragging === 'max') dimLimits.max = Math.max(v, dimLimits.min);
@@ -4140,12 +4672,14 @@ function initMidi() {
 // Everything else (faders, knobs, the desk-function pads) stays behind the ARM gate on
 // the MIDI page, because a physical fader's resting position is not a decision.
 function onMidiMessage(e) {
-  const [a, b, c] = e.data;
+  const [a, , c] = e.data;
+  let b = e.data[1];
   midiPageMessage(e);
   // Released: the APC40 darkens a pad it lit under the finger. Forget it and paint it back.
   if ((a & 0xf0) === 0x80 || ((a & 0xf0) === 0x90 && c === 0)) { midiLedSent.delete(b); midiPaintLights(); }
   if ((a & 0xf0) !== 0x90 || c === 0) return;            // note-on only, below here
   const ch = (a & 0x0f) + 1;
+  b = midiFoldK2(b).num;   // the same pad on every K2 layer, as the MIDI page reads it
   if (popMode === 'midicap' && bindSceneId != null) {
     // steal the pad from whatever held it, one pad per scene
     for (const k of Object.keys(midiMap)) {
@@ -4273,7 +4807,7 @@ $('#miDelete').addEventListener('click', () => {
   // The right-clicked scene is part of a multi-selection: the delete takes the whole selection.
   const many = sceneSel.has(sc.id) ? [...sceneSel].filter((id) => S.scenes.some((x) => x.id === id)) : [];
   if (many.length > 1) {
-    askThen(`Delete ${many.length} scenes? This cannot be undone.`, 'Delete', () => {
+    askThen(`Delete ${many.length} scenes? Ctrl+Z brings them back.`, 'Delete', () => {
       post('api/scenes/remove', { ids: many }).then((r) => {
         if (r && r.error) { say(`delete did not reach the desk — ${r.error}`, true); pullState(); return; }
         for (const id of many) { const nm = (S.scenes.find((x) => x.id === id) || {}).name; const k = nm && hotkeyOf(nm); if (k) delete sceneHotkeys[k]; }
@@ -4287,7 +4821,7 @@ $('#miDelete').addEventListener('click', () => {
     });
     return;
   }
-  askThen(`Delete the scene "${sc.name}"? This cannot be undone.`, 'Delete', () => {
+  askThen(`Delete the scene "${sc.name}"? Ctrl+Z brings it back.`, 'Delete', () => {
   const who = sc.name, id = sc.id;
   post('api/scenes/remove', { id }).then((r) => {
     if (r && r.error) { say(`delete did not reach the desk — ${r.error}`, true); pullState(); return; }
@@ -6038,6 +6572,7 @@ function renderAll(busy) {
     safeBuild('buildAttr', buildAttr);
     if (document.activeElement !== $('#master')) $('#master').value = S.master;
     $('#masterOut').textContent = Math.round(S.master / 255 * 100) + '%';
+    paintSubNote();
     paintBlackout(S.blackout, ['#blackout']);
     if (document.activeElement !== $('#chaseHold')) $('#chaseHold').value = (S.chase.holdMs / 1000).toFixed(1);
     if (document.activeElement !== $('#chaseFade')) $('#chaseFade').value = (S.chase.fadeMs / 1000).toFixed(1);
@@ -6048,18 +6583,9 @@ function renderAll(busy) {
     $('#chaseCount').textContent = nsteps ? `${nsteps} scene${nsteps === 1 ? '' : 's'}` : 'no scenes yet';
   }
   if (page === 'touch') safeBuild('buildTouch', buildTouch);
-  // The Touch stage is a glance at the whole rig, so it opens framed. It has its own view
-  // (see `views`), so this fit never moves the Control or Stage page's picture. On a cold
-  // load (#touch on a phone) the page shows before the first state lands, so the fit waits
-  // for it: a few tries, a quarter second apart, then gives up quietly.
-  if (page === 'touch') {
-    const tryFit = (left) => {
-      const st = $('#touchStage .stage');
-      if (S && st && st.clientWidth) fitStage(st);
-      else if (left > 0) setTimeout(() => tryFit(left - 1), 250);
-    };
-    requestAnimationFrame(() => tryFit(20));
-  }
+  // Each small stage opens framed, ONCE — this runs on every poll, and a fit here on every
+  // poll was what threw away her zoom on Touch. See fitFirstTime.
+  fitFirstTime(page);
   if (page === 'stage' && window.stagePageRender) safeBuild('stagePageRender', window.stagePageRender);   // stagepage.js
   if (page === 'fader') safeBuild('buildFaders', buildFaders);
 
@@ -6092,6 +6618,14 @@ let midiBank = 0;
 let midiTargets = [];
 let midiSig = '';
 let midiKnobBank = null;           // the device-knob bank (MIDI channel) last heard
+// XONE:K2 layers (2026-11-27, read off Emily's K2): Layer adds 36, then 72, to every button's note. The page folds
+// that back so one binding works on all three layers, and keeps which layer the press came from (1..3) for the
+// container pads, where Layer pages through the container 16 scenes at a time.
+let midiNoteLayer = 1;
+const midiIsK2 = () => !!(midiInput && /xone:?\s*k2/i.test(midiInput.name || ''));
+// Group faders this page is moving: id -> {level, pan, tilt}. Read instead of S while armed (the slow poll holds
+// values back mid-gesture, as it does for the master); emptied on arm so it never starts from an old session.
+const midiSubs = {};
 const midiPickup = {};           // target key -> true while waiting to be caught
 const midiLastVal = {};          // target key -> last incoming 0..1
 const midiSeenCC = new Set();
@@ -6265,6 +6799,52 @@ function buildMidiTargets() {
   const pad = (key, label, apply) => T.push({ key, label, kind: 'note', apply });
   const fixtures = (S && S.fixtures) || [];
   const chansOf = (f) => ((S.profiles[f.profile] || {}).channels || []);
+  // An endless knob (the K2's encoders): dev's relative target (a cc with rel: true, stepped by midiPatch.relDelta),
+  // plus a text for the value column, since it has no position of its own.
+  const rel = (key, label, step, text) => T.push({ key, label, kind: 'cc', rel: true, read: () => 0, apply: () => {}, step, text });
+
+  // GROUP FADERS (2026-11-27, Emily's K2): on top of the scene, like the master (engine.js subFrame). Pulled down,
+  // the scene keeps running darker; pushed back up, it is the scene as saved. No fixture value is written.
+  const subs = (S && S.submasters) || [];
+  if (subs.length) {
+    T.push({ group: 'Group faders  (on top of the scene)' });
+    for (const s of subs) {
+      if (s.id === 'strobe') continue;   // the strobe column has its own STROBE DIMMER
+      if (s.id.startsWith('apc-')) continue;   // the APC40's own group faders sit on its track faders
+      cc('sub:' + s.id, `${s.name}  fader  (${s.fixtureIds.length})`, () => midiSubGet(s.id, 'level') / 255,
+        (u) => midiSubSet(s.id, { level: Math.round(u * 255) }));
+      // The beams fader and the LED knob go back to full on every scene picked by hand, and waiting to be caught up
+      // there read as "not working" (her words, 11-28): these two act at once from wherever the control sits.
+      if (s.id === 'beams' || s.id === 'led') T[T.length - 1].noPickup = true;
+    }
+  }
+
+  // ENDLESS KNOBS: each step moves from wherever the desk is now, so there is nothing to catch.
+  T.push({ group: 'Endless knobs' });
+  if (midiSub('beams')) {
+    // Every beam by the same amount, on top of the scene's own pan/tilt and LFOs, so a fan keeps its shape.
+    rel('rpan', 'Beams pan  (moves every beam)',
+      (d) => midiSubSet('beams', { pan: clamp(midiSubGet('beams', 'pan') + d, -255, 255) }),
+      () => midiSigned(midiSubGet('beams', 'pan')));
+    rel('rtilt', 'Beams tilt  (moves every beam)',
+      (d) => midiSubSet('beams', { tilt: clamp(midiSubGet('beams', 'tilt') + d, -255, 255) }),
+      () => midiSigned(midiSubGet('beams', 'tilt')));
+  }
+  // Tempo and depth start from the desk's own fields, not a mirror: a Tap (on screen or on the K2) changes the
+  // tempo behind this page's back, and the next turn must go on from there instead of jumping back.
+  // Tempo does what the BPM field does: the chase steps once a beat.
+  rel('rbpm', 'FX tempo  (1 bpm a step)', (d) => {
+    const bpm = clamp(Math.round((+$('#bpm').value || midiLive.fxBpm) + d), 20, 300);
+    $('#bpm').value = bpm; midiLive.fxBpm = bpm;
+    midiSend('api/fx', { bpm });
+    midiSend('api/chase', { holdMs: Math.round(60000 / bpm) });
+  }, () => (+$('#bpm').value || midiLive.fxBpm) + ' bpm');
+  rel('rdepth', 'FX depth', (d) => {
+    const depth = clamp(Math.round((+$('#fxDepth').value || 0) + d * 4), 0, 255);
+    $('#fxDepth').value = depth; midiLive.fxDepth = depth;
+    $('#fxDepthOut').textContent = Math.round(depth / 255 * 100) + '%';
+    midiSend('api/fx', { depth });
+  }, () => Math.round((+$('#fxDepth').value || 0) / 2.55) + '%');
 
   T.push({ group: 'Faders & knobs' });
 
@@ -6348,7 +6928,7 @@ function buildMidiTargets() {
     T.push({ group: 'Groups  (left truss · right truss · back bars)' });
     for (const g of groups) {
       const ids = g.ids;
-      cc(`grp:${g.key}:dim`, `${g.label} dimmer  (${ids.length})`, () => mp.groupDimRead((S && S.fixtures) || [], g),   // the desk's values at catch time, never the copy taken at build
+      cc(`grp:${g.key}:dim`, `${g.label} dimmer  (${ids.length})`, () => mp.groupSubRead((S && S.submasters) || [], g),   // the desk's group fader at catch time, never the copy taken at build
         (u) => { midiLive.base[g.key] = u; applyLevels([g.key], [g.key]); });
       pad(`grp:${g.key}:on`, `${g.label} on / off  (a press flips it)`, () => {
         if (!midiArmed) return;
@@ -6480,6 +7060,7 @@ function buildMidiTargets() {
     const soloIds = () => { const out = new Set(); for (const n of midiLive.solo) for (const f of colFx(n)) out.add(f.id); return out; };
     // A group's level = its fader x the crossfader (by side) x solo; the fader's own value is remembered per group.
     function applyLevels(keys, fresh) {
+      if (!apcSubsReady(() => applyLevels(keys, fresh))) return;
       const solo = soloIds();
       // Blind: a desk-side change the page does not mirror is in flight (midiBlind). The press is remembered and applied from the
       // desk's own values once the poll has brought them; only a fader (fresh) sets its own base and goes out now.
@@ -6489,18 +7070,64 @@ function buildMidiTargets() {
         const g = gById[key]; if (!g) continue;
         // The base is what the fader last set; when the desk moved the group since (scene recall, its own fader) the live
         // level is the base, so a SOLO / A-B / crossfader press never writes an old level back (F1, #1404 review).
-        const live = mp.groupDimRead((S && S.fixtures) || [], g);
-        const fac0 = g.ids.length ? mp.xfadeFactor(midiLive.side[key], midiLive.xf) * mp.soloFactor(solo, g.ids[0]) : 1;
-        midiLive.base[key] = fresh && fresh.includes(key) ? midiLive.base[key] : mp.groupBase(midiLive.base[key], midiLive.wrote[key], live, fac0);
-        let sum = 0;
-        for (const id of g.ids) {
-          const v = Math.round(255 * midiLive.base[key] * mp.xfadeFactor(midiLive.side[key], midiLive.xf) * mp.soloFactor(solo, id));
-          sum += v;
-          const f = fxById(id); if (f && f.values) f.values.dimmer = v;
-          midiSend('api/fixture', { id, values: { dimmer: v } }, 'api/fixture:' + id);
-        }
-        if (g.ids.length) midiLive.wrote[key] = sum / g.ids.length / 255;
+        // The group's level is a desk GROUP FADER (`apc-<key>`, engine.js subFrame): a multiplier on top of whatever plays,
+        // like the master. It used to be written into the lamps' dimmers, which a running look overwrites, so the fader
+        // did nothing under a look (owner N7670). Solo is its own group fader (`apc-solo`, below): levels multiply.
+        const live = mp.groupSubRead((S && S.submasters) || [], g);
+        const xf = mp.xfadeFactor(midiLive.side[key], midiLive.xf);
+        midiLive.base[key] = fresh && fresh.includes(key) ? midiLive.base[key] : mp.groupBase(midiLive.base[key], midiLive.wrote[key], live, xf);
+        const v = Math.round(255 * midiLive.base[key] * xf);
+        midiSubSet(mp.groupSubId(g), { level: v });
+        // The page's mirror follows at once, as the lamps' dimmers did before: until the next poll a crossfader, A/B or
+        // SOLO press and the pickup read this level, never the one before the move (#1404 F1; review r1 MUST 2).
+        const sm = midiSub(mp.groupSubId(g)); if (sm) sm.level = v;
+        midiLive.wrote[key] = v / 255;
       }
+      apcSoloApply(solo);
+    }
+    // The APC40's desk group faders: one per truss group + `apc-solo` (the lamps a SOLO leaves at SOLO_REST). Made on the
+    // desk the first time a fader moves while ARMED, kept with the show like the K2's; the K2 preset keeps them.
+    let apcSubsBusy = null;
+    let apcSubsGaveUp = false;   // the desk kept refusing this list (its limits): one try per page build, no loop
+    function apcSubsWant() {
+      const want = colKeys.filter((k) => gById[k]).map((k) => ({ id: mp.groupSubId(gById[k]), name: `APC ${gById[k].label}`, fixtureIds: gById[k].ids }));
+      want.push({ id: 'apc-solo', name: 'APC solo (the others)', fixtureIds: null });
+      return want;
+    }
+    function apcSubsReady(retry) {
+      const have = new Map(((S && S.submasters) || []).map((s) => [s.id, s]));
+      const want = apcSubsWant();
+      const isStale = (m) => want.some((w) => { const h = m.get(w.id); return !h || (w.fixtureIds && h.fixtureIds.join(',') !== w.fixtureIds.join(',')); });
+      if (!isStale(have)) return true;
+      if (!midiArmed || midiLiveWait || apcSubsBusy || apcSubsGaveUp) return false;
+      const ids = new Set(want.map((w) => w.id));
+      // Every other group fader (the K2's) goes back as this page last moved it, so a whole-list post never snaps it back.
+      const list = ((S && S.submasters) || []).filter((s) => !ids.has(s.id)).map((s) => ({ ...s, ...(midiSubs[s.id] || {}) })).concat(want.map((w) => {
+        const h = have.get(w.id) || {};
+        return { level: 255, pan: 0, tilt: 0, ...h, ...(midiSubs[w.id] || {}), id: w.id, name: w.name, fixtureIds: w.fixtureIds || h.fixtureIds || [] };
+      }));
+      submastersTouchedAt = Date.now();
+      apcSubsBusy = post('api/submasters', { submasters: list }).then((r) => {
+        if (!r || r.error) { midiFlash('APC group faders not made — ' + ((r && r.error) || 'no answer')); return; }
+        S.submasters = r.submasters || list;
+        // Kept as asked, ids AND lamps (the desk trims past 16 faders, 512 lamps or long ids): else one try, no loop.
+        if (isStale(new Map(S.submasters.map((s) => [s.id, s])))) { apcSubsGaveUp = true; midiFlash('APC group faders not kept by the desk (too many group faders?)'); return; }
+        if (retry) retry();
+      }).finally(() => { apcSubsBusy = null; });
+      return false;
+    }
+    function apcSoloApply(solo) {
+      const rest = new Set();
+      if (solo && solo.size) for (const k of colKeys) for (const id of ((gById[k] || {}).ids || [])) if (!solo.has(id)) rest.add(id);
+      const cur = midiSub('apc-solo');
+      const ids = [...rest];
+      if (cur && cur.fixtureIds.join(',') === ids.join(',')) return;
+      if (!midiArmed || midiLiveWait) return;
+      submastersTouchedAt = Date.now();
+      // No solo = the fader goes back to full, so the rail under the master says "solo" only while one is on.
+      const list = ((S && S.submasters) || []).map((s) => (s.id === 'apc-solo'
+        ? { ...s, fixtureIds: ids, level: ids.length ? Math.round(255 * mp.SOLO_REST) : 255 } : { ...s, ...(midiSubs[s.id] || {}) }));
+      post('api/submasters', { submasters: list }).then((r) => { if (r && !r.error) S.submasters = r.submasters || list; });
     }
     const allKeys = () => colKeys.filter((k) => gById[k]);
     cc('xfade', 'Crossfader  (side A <-> side B of the three groups; centre = both full)', () => midiLive.xf,
@@ -6669,21 +7296,334 @@ function buildMidiTargets() {
     });
   }
 
+  // The pushes of the endless knobs, and the container the pads play (the one open on the Control page).
+  if (midiSub('beams')) {
+    pad('rpan0', 'Beams pan  back to the scene', () => midiSubSet('beams', { pan: 0 }));
+    pad('rtilt0', 'Beams tilt  back to the scene', () => midiSubSet('beams', { tilt: 0 }));
+  }
+  pad('tap', 'Tap tempo', () => { if (midiArmed) $('#tapBtn').click(); });
+  pad('depthfull', 'FX depth  full', () => midiSetDepth(255));
+  pad('contprev', 'Container  previous', () => midiStepContainer(-1));
+  pad('contnext', 'Container  next', () => midiStepContainer(1));
+  for (let i = 0; i < 16; i++) {
+    pad('kpad:' + i, `Container pad ${i + 1}  (K2 Layer 2: +16 · Layer 3: pick a container)`, () => midiContainerPad(i));
+  }
+
+  // THE K2 LAYOUT (2026-11-27, the picture Emily confirmed): the live layer on top of the scene, column by column.
+  // Held buttons act while pressed and let go on release (note-off).
+  const hold = (key, label, down, up) => T.push({ key, label, kind: 'note', apply: down, up });
+  const k2cc = (key, label, target, field, toVal, fromVal) => T.push({ key, label, kind: 'cc',
+    read: () => fromVal(k2Get(target, field)), apply: (u) => k2Set(target, { [field]: toVal(u) }) });
+  const byte = (u) => Math.round(u * 255);
+
+  if (midiSub('strobe')) {
+    T.push({ group: 'K2 · 1 Strobe  (Thunder Wash)' });
+    rel('k2:strobeColour', 'Strobe colour  (red pink violet blue white)', (d) => k2StepColour('strobe', d),
+      () => k2ColourName(k2Get('strobe', 'colour')));
+    pad('k2:strobeWhite', 'Strobe colour → white', () => { k2Idx.strobe = 4; k2Set('strobe', { colour: [255, 255, 255] }); });
+    k2cc('k2:strobeSpeed', 'Strobe speed  (1 → 30 a second)', 'strobe', 'speed', (u) => Math.round(11 + u * 239), (v) => (v - 11) / 239);
+    k2cc('k2:strobeFlash', 'Strobe flash length', 'strobe', 'flash', byte, (v) => v / 255);
+    k2cc('k2:strobeWhiteIn', 'Strobe white in the colour', 'strobe', 'white', byte, (v) => v / 255);
+    k2cc('k2:strobeLevel', 'STROBE DIMMER', 'strobe', 'level', byte, (v) => v / 255);
+    for (const [key, label, kind] of [['k2:holdWhite', 'WHITE strobe, dimmer 80  (hold)', 'white'],
+      ['k2:holdSoft', 'WHITE strobe soft, dimmer 40  (hold)', 'soft'], ['k2:holdColour', 'COLOUR strobe full  (hold)', 'colour']]) {
+      hold(key, label, () => k2HoldDown(key, 'strobe', { hold: kind }), () => k2HoldUp(key, 'strobe', { hold: null }));
+    }
+  }
+  for (const [g, nm] of [['bulbs', 'Bulbs'], ['beams', 'Beams']]) {
+    if (!midiSub(g)) continue;
+    T.push({ group: `K2 · ${g === 'bulbs' ? 2 : 3} ${nm}` });
+    rel(`k2:${g}Colour`, `${nm} colour  (red pink violet blue cyan)`, (d) => k2StepColour(g, d),
+      () => { const c = k2Get(g, 'colour'); return c ? k2ColourName(c) : 'scene'; });
+    pad(`k2:${g}Scene`, `${nm} colour → back to the scene`, () => { k2Idx[g] = -1; k2Set(g, { colour: null }); });
+    if (g === 'bulbs') {
+      k2cc('k2:bulbsMotion', 'Bulbs motion amount  (0 = still)', 'bulbs', 'motion', (u) => u, (v) => v);
+      // A selector, not a level: the knob's place IS the effect, so it never waits to be caught.
+      T.push({ key: 'k2:bulbsFx', label: 'Bulbs effect  (off · shine · ping-pong · breath · once)', kind: 'cc', noPickup: true,
+        read: () => k2FxUnit(k2Get('bulbs', 'fx')), apply: (u) => k2PickFx('bulbs', u) });
+    }
+    if (g === 'beams') {
+      // Full right is the scene's own zoom again, so the knob always has a way home.
+      k2cc('k2:beamsZoom', 'Beam zoom  (full right = the scene)', 'beams', 'zoom', (u) => (u >= 0.98 ? null : byte(u)), (v) => (v == null ? 1 : v / 255));
+      k2cc('k2:beamsRing', 'Ring glow', 'beams', 'ring', byte, (v) => v / 255);
+    }
+    k2cc(`k2:${g}White`, `${nm} colour → white`, g, 'white', (u) => u, (v) => v);
+    pad(`k2:${g}Mute`, `${nm} on / off`, () => {
+      if (!midiArmed) return;
+      const off = !k2Get(g, 'mute');
+      k2Set(g, { mute: off }); say(`K2: ${nm} ${off ? 'OFF' : 'on'}`, off);
+    });
+    hold(`k2:${g}Strobe`, g === 'beams' ? 'Beams strobe one by one, 3 a second  (hold)' : `${nm} strobe 3 a second  (hold)`,
+      () => k2HoldDown(`k2:${g}Strobe`, g, { strobe: true }), () => k2HoldUp(`k2:${g}Strobe`, g, { strobe: false }));
+    hold(`k2:${g}Flash`, `${nm} WHITE chase, one ${g === 'bulbs' ? 'column at a time, dimmer 80' : 'beam at a time'}  (hold)`,
+      () => k2HoldDown(`k2:${g}Flash`, g, { flash: true }), () => k2HoldUp(`k2:${g}Flash`, g, { flash: false }));
+  }
+  T.push({ group: 'K2 · 4 Whole room' });
+  k2cc('k2:roomMotion', 'Scene LFO depth  (0 = everything still)', 'room', 'motion', (u) => u, (v) => v);
+  k2cc('k2:roomStrobe', 'Colour strobe on everything  (3 a second)', 'room', 'strobe', (u) => u, (v) => v);
+  pad('k2:blackout', 'BLACKOUT  (press again = back)', k2Blackout);
+  pad('k2:nextColour', 'Next colour  (whole room)', k2NextColour);
+  pad('k2:turn', 'Colour turn red ↔ cyan  on / off', () => {
+    if (!midiArmed) return;
+    const on = !k2Get('room', 'turn');
+    k2Set('room', { turn: on }); say('K2: colour turn ' + (on ? 'ON' : 'off'));
+  });
+
+  // Her K2's own sections first in the mapping table; the generic targets follow.
+  const k2At = T.findIndex((t) => t.group && t.group.startsWith('K2 ·'));
+  if (k2At > 0) T.unshift(...T.splice(k2At));
   midiTargets = T;
 }
+
+// ---- group faders, containers ---------------------------------------------------
+function midiSub(id) { return ((S && S.submasters) || []).find((s) => s.id === id) || null; }
+function midiSubGet(id, k) {
+  const neutral = k === 'level' ? 255 : 0;
+  const m = midiSubs[id];
+  if (midiArmed && m && m[k] != null) return m[k];
+  const s = midiSub(id);
+  return s && Number.isFinite(s[k]) ? s[k] : neutral;
+}
+function midiSubSet(id, patch) {
+  if (!midiArmed || !midiSub(id)) return;
+  midiSubs[id] = Object.assign(midiSubs[id] || {}, patch);
+  submastersTouchedAt = Date.now();
+  midiSend('api/submaster', Object.assign({ id }, midiSubs[id]), 'api/submaster:' + id);
+  paintSubNote();
+}
+const midiSigned = (v) => (v > 0 ? '+' + v : String(v));
+// "FX depth full" is the depth knob turned all the way: same field, same post.
+function midiSetDepth(depth) {
+  if (!midiArmed) return;
+  $('#fxDepth').value = depth; midiLive.fxDepth = depth;
+  $('#fxDepthOut').textContent = Math.round(depth / 255 * 100) + '%';
+  midiSend('api/fx', { depth });
+}
+
+// The pads play the container open on the Control page, in its own order: pad 1 is its first scene. On a K2,
+// layer 2 plays scenes 17-32 and layer 3 plays 33-48 of the same container.
+function midiContainerPad(i) {
+  if (!midiArmed || !S) return;
+  // Layer 3 (her layout): the grid picks the container instead, pad 1 = the first tab on the Control page.
+  if (midiNoteLayer === 3) {
+    const list = banks().map((b) => b.id);
+    if (unfiledIds().length) list.push(UNFILED);
+    if (!list[i]) { say(`K2: there is no container ${i + 1}`); return; }
+    setBankView(list[i]);
+    const now = currentContainer();
+    say(`K2 pads → ${now ? now.name : '—'}  (Layer back to 1 to play it)`);
+    return;
+  }
+  const cur = currentContainer();
+  if (!cur) { say('K2: no container is open', true); return; }
+  const ids = cur.sceneIds.filter((id) => S.scenes.some((s) => s.id === id));
+  const n = (midiNoteLayer - 1) * 16 + i;
+  const sc = S.scenes.find((s) => s.id === ids[n]);
+  if (!sc) { say(`K2: ${cur.name} has no scene ${n + 1}`); return; }
+  midiSend('api/scenes/recall', { id: sc.id }, 'recall');
+  k2SceneReset();
+  say(`K2 → ${sc.name}`);
+}
+
+function midiStepContainer(dir) {
+  if (!midiArmed || !S) return;
+  const list = banks().map((b) => b.id);
+  if (unfiledIds().length) list.push(UNFILED);
+  if (!list.length) return;
+  const cur = currentContainer();
+  let i = list.indexOf(cur ? cur.id : null);
+  i = i < 0 ? 0 : (i + dir + list.length) % list.length;
+  setBankView(list[i]);
+  const now = currentContainer();
+  say(`K2 pads → ${now ? now.name : '—'}`);
+}
+
+// The rail under the master says when a group fader or the K2's live layer is not where a scene expects it, so a
+// pulled-down fader or a forgotten mute can never look like a broken scene. Silent when nothing is changed.
+function paintSubNote() {
+  const el = $('#subNote');
+  if (!el) return;
+  const parts = [];
+  for (const s of (S && S.submasters) || []) {
+    if (s.id === 'strobe') continue;   // no fader of its own: the K2's strobe column says it below
+    const lvl = midiSubGet(s.id, 'level'), pan = midiSubGet(s.id, 'pan'), tilt = midiSubGet(s.id, 'tilt');
+    if (lvl < 255) parts.push(`${s.name} ${Math.round(lvl / 2.55)}%`);
+    if (pan) parts.push(`${s.name} pan ${midiSigned(pan)}`);
+    if (tilt) parts.push(`${s.name} tilt ${midiSigned(tilt)}`);
+  }
+  for (const id of ['bulbs', 'beams', 'led']) {
+    const nm = { bulbs: 'Bulbs', beams: 'Beams', led: 'LED' }[id];
+    const c = k2Get(id, 'colour');
+    if (c && !k2Get('room', 'turn')) parts.push(`${nm} ${k2ColourName(c)}`);
+    if (k2Get(id, 'mute')) parts.push(`${nm} OFF`);
+    if (k2Get(id, 'white') > 0) parts.push(`${nm} white ${Math.round(k2Get(id, 'white') * 100)}%`);
+    if (k2Get(id, 'motion') < 1) parts.push(`${nm} motion ${Math.round(k2Get(id, 'motion') * 100)}%`);
+    if (k2Get(id, 'zoom') != null) parts.push(`${nm} zoom ${Math.round(k2Get(id, 'zoom') / 2.55)}%`);
+    if (k2Get(id, 'ring') > 0) parts.push(`${nm} ring ${Math.round(k2Get(id, 'ring') / 2.55)}%`);
+    if (k2Get(id, 'fx')) parts.push(`${nm} ${K2_FX_NAME[k2Get(id, 'fx')] || k2Get(id, 'fx')}`);
+  }
+  if (k2Get('room', 'motion') < 1) parts.push(`LFO depth ${Math.round(k2Get('room', 'motion') * 100)}%`);
+  if (k2Get('room', 'strobe') > 0) parts.push(`colour strobe ${Math.round(k2Get('room', 'strobe') * 100)}%`);
+  if (k2Get('room', 'turn')) parts.push('colour turn ON');
+  if (k2Get('strobe', 'level') > 0) parts.push(`STROBE ${Math.round(k2Get('strobe', 'level') / 2.55)}%`);
+  const html = parts.map(esc).join('<br>');
+  el.hidden = !parts.length;
+  if (el.innerHTML !== html) el.innerHTML = html;
+}
+
+// ---- the K2 live layer (live.js on the desk) ------------------------------------
+// What Emily's K2 plays on top of the scene: the strobe column (Thunder Wash), colours, motion depth, mutes, held
+// flashes. The desk keeps it on the engine, never in the show. This page keeps a mirror of what it sent while armed,
+// for soft takeover, and reads the desk's own `S.live` otherwise.
+const K2_STROBE_COLS = [['red', [255, 0, 0]], ['pink', [255, 0, 170]], ['violet', [141, 0, 170]], ['blue', [0, 0, 255]], ['white', [255, 255, 255]]];
+const K2_COLS = [['red', [255, 0, 0]], ['pink', [255, 0, 170]], ['violet', [141, 0, 170]], ['blue', [0, 0, 255]], ['cyan', [0, 210, 255]]];
+const K2_DEFAULT = { room: { motion: 1, strobe: 0, turn: false }, strobe: { level: 0, speed: 120, colour: [255, 255, 255], white: 0, flash: 128 },
+  group: { colour: null, white: 0, motion: 1, zoom: null, ring: 0, mute: false, fx: null } };
+const k2Mirror = { room: {}, strobe: {}, bulbs: {}, beams: {}, led: {} };
+const K2_LIVE_ROUTE = 'api/live';
+const k2Holds = new Map();          // binding key -> { target, body } while the button is down
+const k2Idx = { strobe: 4, bulbs: -1, beams: -1, led: -1, room: -1 };   // where each colour knob is in its list
+let k2BlackAt = 0;
+let k2SeenSeq = null;               // the desk's live.seq last seen: it moves on every scene picked by hand
+
+// A scene picked by hand puts the K2's look back to the scene's own (desk: live.js resetLook). Forget this page's copy
+// of it, so a toggle reads the desk again and the colour knobs start from the scene; the look knobs then act at once
+// from wherever they sit, rather than waiting to be caught. Faders, the strobe column and held buttons are untouched.
+const K2_LOOK_KEYS = ['k2:bulbsMotion', 'k2:bulbsWhite', 'k2:bulbsFx', 'k2:beamsWhite', 'k2:beamsZoom', 'k2:beamsRing',
+  'k2:roomMotion', 'k2:roomStrobe'];
+// With no argument the look is neutral (this page just picked a scene, so the desk will reset it the same way); with
+// the desk's own S.live it is copied from there (a scene picked somewhere else).
+function k2SceneReset(src) {
+  const look = { colour: null, white: 0, motion: 1, zoom: null, ring: 0, mute: false, fx: null };
+  for (const g of ['bulbs', 'beams', 'led']) {
+    const d = src && src.groups && src.groups[g];
+    for (const f of Object.keys(look)) k2Mirror[g][f] = d && d[f] !== undefined ? d[f] : look[f];
+    const c = k2Mirror[g].colour;
+    k2Idx[g] = c ? K2_COLS.findIndex(([, v]) => v.join() === c.join()) : -1;
+  }
+  const room = { motion: 1, strobe: 0, turn: false };
+  for (const f of Object.keys(room)) k2Mirror.room[f] = src && src.room && src.room[f] !== undefined ? src.room[f] : room[f];
+  k2Idx.room = -1;
+  for (const k of K2_LOOK_KEYS) { midiPickup[k] = false; delete midiLastVal[k]; }
+  // The beams fader and the LED knob went back to full on the desk. They act at once (noPickup, her ask 11-28), so the
+  // first move sets the level from wherever the control sits. With no `src` the desk's answer is not in yet: hold full.
+  for (const id of ['beams', 'led']) {
+    if (!midiSub(id)) continue;
+    if (src) { if (midiSubs[id]) delete midiSubs[id].level; } else midiSubs[id] = Object.assign(midiSubs[id] || {}, { level: 255 });
+    const k = 'sub:' + id;
+    midiPickup[k] = false; delete midiLastVal[k];
+  }
+  paintSubNote();
+}
+// The bulbs' effect knob: five equal stretches, left to right.
+const K2_FX = [null, 'shine', 'pingpong', 'breath', 'once'];
+const K2_FX_NAME = { shine: 'shine', pingpong: 'ping-pong', breath: 'breath', once: 'once' };
+const k2FxUnit = (fx) => (K2_FX.indexOf(fx || null) + 0.5) / K2_FX.length;
+function k2PickFx(g, u) {
+  if (!midiArmed) return;
+  const fx = K2_FX[Math.min(K2_FX.length - 1, Math.floor(u * K2_FX.length))];
+  if (fx === (k2Get(g, 'fx') || null)) return;   // still inside the same stretch: nothing new ('once' fires on the way in)
+  k2Set(g, { fx });
+  say(`K2: ${g} effect → ${fx ? K2_FX_NAME[fx] : 'off (the scene)'}`);
+}
+
+function k2Get(target, field) {
+  const m = k2Mirror[target];
+  if (midiArmed && m && m[field] !== undefined) return m[field];
+  const live = S && S.live;
+  const src = live ? (target === 'room' ? live.room : target === 'strobe' ? live.strobe : live.groups && live.groups[target]) : null;
+  if (src && src[field] !== undefined) return src[field];
+  const d = target === 'room' ? K2_DEFAULT.room : target === 'strobe' ? K2_DEFAULT.strobe : K2_DEFAULT.group;
+  return d[field];
+}
+function k2Set(target, patch, key) {
+  if (!midiArmed) return;
+  Object.assign(k2Mirror[target], patch);
+  midiSend('api/live', Object.assign({ target }, patch), 'api/live:' + (key || target));
+  paintSubNote();
+}
+const k2ColourName = (c) => {
+  const hit = [...K2_COLS, ...K2_STROBE_COLS].find(([, v]) => v.join() === (c || []).join());
+  return hit ? hit[0] : 'colour';
+};
+
+// A held button: the press goes out at once and again every second while it stays down; the desk lets go 2.5 s after
+// the last one by itself. Release sends `up` — or, for the strobe's three holds, the one still held.
+function k2HoldDown(key, target, down) {
+  if (!midiArmed) return;
+  k2Holds.set(key, { target, body: down });
+  k2Set(target, down, 'hold:' + key);
+}
+function k2HoldUp(key, target, up) {
+  if (!k2Holds.delete(key)) return;
+  const other = [...k2Holds.entries()].find(([, h]) => h.target === target && 'hold' in h.body && 'hold' in up);
+  k2Set(target, other ? other[1].body : up, 'hold:' + key);
+}
+setInterval(() => {
+  if (!midiArmed) return;
+  for (const [k, h] of k2Holds) midiSend('api/live', Object.assign({ target: h.target }, h.body), 'api/live:hold:' + k);
+}, 1000);
+// Arming: the group faders and the K2 live layer start from the desk, not from what an old session left in the mirrors.
+function k2ArmReset() {
+  for (const k of Object.keys(midiSubs)) delete midiSubs[k];
+  for (const t of Object.keys(k2Mirror)) k2Mirror[t] = {};
+}
+// Disarming lets go of every held button at once — straight to the desk, since the queue drops everything while safe.
+function k2ReleaseAll() {
+  const offs = { strobe: { hold: null } };
+  for (const [, h] of k2Holds) {
+    const off = h.target === 'strobe' ? offs.strobe : ('flash' in h.body ? { flash: false } : { strobe: false });
+    fetch(K2_LIVE_ROUTE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ target: h.target }, off)) }).catch(() => {});
+  }
+  k2Holds.clear();
+}
+
+// Colour knobs: one detent = one colour. A group starts on the scene's own colours (-1); the first step either way
+// lands on the list, and the push goes back to the scene. The strobe's list ends on white, which its push picks.
+function k2StepColour(target, d) {
+  const list = target === 'strobe' ? K2_STROBE_COLS : K2_COLS;
+  const n = list.length;
+  let i = k2Idx[target];
+  i = i < 0 ? (d > 0 ? 0 : n - 1) : (i + (d > 0 ? 1 : -1) + n) % n;
+  k2Idx[target] = i;
+  if (target === 'strobe') k2Set('strobe', { colour: list[i][1] });
+  else { k2Set(target, { colour: list[i][1] }); if (k2Get('room', 'turn')) k2Set('room', { turn: false }); }
+  say(`K2: ${target === 'strobe' ? 'Strobe' : target} → ${list[i][0]}`);
+}
+function k2NextColour() {
+  if (!midiArmed) return;
+  const i = k2Idx.room = (k2Idx.room + 1) % K2_COLS.length;
+  for (const g of ['bulbs', 'beams', 'led']) { k2Idx[g] = i; k2Set(g, { colour: K2_COLS[i][1] }); }
+  if (k2Get('room', 'turn')) k2Set('room', { turn: false });
+  say('K2: whole room → ' + K2_COLS[i][0]);
+}
+// Blackout from the K2 is a toggle (her layout: press = dark, press again = back). Read from the desk unless this
+// page pressed it in the last two seconds, so a quick second press is not undone by a poll that has not caught up.
+function k2Blackout() {
+  if (!midiArmed || !S) return;
+  const cur = Date.now() - k2BlackAt < 2000 ? midiLive.blackout : !!S.blackout;
+  midiLive.blackout = !cur; k2BlackAt = Date.now();
+  midiSend('api/master', { blackout: !cur });
+  say(cur ? 'K2: blackout OFF' : 'K2: BLACKOUT', !cur);
+}
+// The strobe speed knob covers the Thunder Wash's whole strobe range, 11..250 = about 1 to 30 flashes a second
+// (her call: the strobe at the back may go past the room's 3-a-second rule; bulbs and beams never do).
+const k2SpeedHz = (v) => 1 + (v - 11) / 239 * 29;
 
 // ---- device presets ---------------------------------------------------------
 // The wizard maps whatever you wiggle, in the order you wiggle it. That is the right
 // answer for an unknown controller and the wrong one for a controller whose layout is
-// fixed and known: on a K2 the four faders are always CC16-19, and having to sweep them
-// in the correct order to get the obvious assignment is a chore, not a feature.
+// fixed and known. A preset is a plain list of [control -> target key], matched on the
+// port NAME, because that is the only thing a browser can tell us about the hardware.
 //
-// A preset is therefore a plain list of [control -> target key]. Matched on the port
-// NAME, because that is the only thing a browser can tell us about the hardware.
-//
-// The XONE:K2 map below is not from a manual — it was read off this rig's own device
-// with aseqdump: channel 1, knobs on CC 4-15 in three rows of four, faders on CC 16-19
-// (all four confirmed swept end to end), encoders from CC 20, switches on notes 12-42.
+// XONE:K2, read off Emily's own K2 on 2026-11-27 (every control once, then Layer):
+//   MIDI channel 2 by default here (the preset takes whatever channel the K2 has been seen on);
+//   4 endless knobs CC 0-3 (1 = a step clockwise, 127 = a step back), their pushes notes 52-55;
+//   12 knobs CC 4-7 / 8-11 / 12-15; 12 buttons above the faders notes 48-51 / 44-47 / 40-43;
+//   4 faders CC 16-19; the 4x4 grid under them notes 36-39 / 32-35 / 28-31 / 24-27, top row first.
+//   Layer adds 36, then 72, to every button (midiFoldK2 folds it back) and sends 12 / 16 / 20 itself.
+// The preset that was here came off a different K2: channel 1, and blackout / chase / FX on 12 / 16 / 20,
+// which are all the Layer button. On this K2 it mapped nothing that answered.
 const MIDI_PRESETS = [{
   match: /apc\s*40/i,
   name: 'Akai APC40 mkII',
@@ -6692,37 +7632,31 @@ const MIDI_PRESETS = [{
 }, {
   match: /xone:?\s*k2/i,
   name: 'Allen & Heath XONE:K2',
-  // ch is 1-based here, the way the device reports it and the mapping table shows it.
-  build: () => {
+  groups: true,
+  // Her confirmed layout (2026-11-27, K2-plan-light-desk.png). Each column, top to bottom: endless knob (and its
+  // push), knob, button, knob, button, knob, button, fader. Master stays on screen only; fader 4 is faulty on her K2
+  // (stops at 91, drifts), so it is left unbound and the LED level sits on the knob above it.
+  build: (ch) => {
     const out = [];
-    const cc = (num, key) => out.push({ key, type: 'cc', ch: 1, num });
-    const note = (num, key) => out.push({ key, type: 'note', ch: 1, num });
-
-    // The four faders are the four things you hold during a set.
-    cc(16, 'master');
-    cc(17, 'alldim');
-    cc(18, 'fxdepth');
-    cc(19, 'fxbpm');           // speed, under the right hand
-
-    // Bottom knob row: how the chase moves.
-    cc(12, 'hold');
-    cc(13, 'fade');
-
-    // The rest of the knobs go to the fixture channels that are actually worth a knob —
-    // a laser's pattern and rotation, not eight identical par dimmers. Whatever the rig
-    // has, in the order the target list already offers it; a smaller rig simply uses fewer.
-    const knobs = [14, 15, 8, 9, 10, 11, 4, 5, 6, 7];
-    const wanted = midiTargets
-      .filter((t) => t.key && t.kind === 'cc' && t.key.startsWith('ch:'))
-      .map((t) => t.key);
-    knobs.forEach((n, i) => { if (wanted[i]) cc(n, wanted[i]); });
-
-    // Switches: the three you reach for without looking, then scene pads.
-    note(12, 'blackout');
-    note(16, 'chaseon');
-    note(20, 'fxon');
-    [24, 25, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41]
-      .forEach((n, i) => note(n, 'scene:' + i));
+    const cc = (num, key) => out.push({ key, type: 'cc', ch, num });
+    const note = (num, key) => out.push({ key, type: 'note', ch, num });
+    const column = (enc, push, k1, b1, k2, b2, k3, b3, fader, [e, p, a, x, b, y, c, z, f]) => {
+      if (e) cc(enc, e); if (p) note(push, p);
+      if (a) cc(k1, a); if (x) note(b1, x);
+      if (b) cc(k2, b); if (y) note(b2, y);
+      if (c) cc(k3, c); if (z) note(b3, z);
+      if (f) cc(fader, f);
+    };
+    column(0, 52, 4, 48, 8, 44, 12, 40, 16, ['k2:strobeColour', 'k2:strobeWhite', 'k2:strobeSpeed', 'k2:holdWhite',
+      'k2:strobeFlash', 'k2:holdSoft', 'k2:strobeWhiteIn', 'k2:holdColour', 'k2:strobeLevel']);
+    column(1, 53, 5, 49, 9, 45, 13, 41, 17, ['k2:bulbsColour', 'k2:bulbsScene', 'k2:bulbsMotion', 'k2:bulbsStrobe',
+      'k2:bulbsWhite', 'k2:bulbsMute', 'k2:bulbsFx', 'k2:bulbsFlash', 'sub:bulbs']);
+    column(2, 54, 6, 50, 10, 46, 14, 42, 18, ['k2:beamsColour', 'k2:beamsScene', 'k2:beamsZoom', 'k2:beamsStrobe',
+      'k2:beamsWhite', 'k2:beamsMute', 'k2:beamsRing', 'k2:beamsFlash', 'sub:beams']);
+    column(3, 55, 7, 51, 11, 47, 15, 43, 19, ['rbpm', 'tap', 'k2:roomMotion', 'k2:blackout',
+      'k2:roomStrobe', 'k2:nextColour', 'sub:led', 'k2:turn', null]);
+    // The grid: the open container's scenes, reading order; Layer 2 = the next 16, Layer 3 = pick a container.
+    [36, 37, 38, 39, 32, 33, 34, 35, 28, 29, 30, 31, 24, 25, 26, 27].forEach((n, i) => note(n, 'kpad:' + i));
     return out;
   },
 }];
@@ -6731,7 +7665,34 @@ function midiPresetFor(portName) {
   return MIDI_PRESETS.find((p) => p.match.test(String(portName || ''))) || null;
 }
 
-function midiApplyPreset() {
+// The channel the controller has actually been heard on, or null.
+function midiSeenChannel() {
+  const any = [...midiSeenCC, ...midiSeenNote][0];
+  return any ? +any.split(':')[0] : null;
+}
+
+// The K2's groups, read off the patch. The studio's master Dimmer (a fixture that is one dimmer channel and nothing
+// else) is in none of them, ever: nothing on the K2 may reach the room's real master. Bulbs are the plain colour
+// lights; a static light with a strobe channel (the Thunder Wash) is the K2's strobe column, never a bulb.
+function k2GroupsFromPatch() {
+  const fx = (S && S.fixtures) || [];
+  const chans = (f) => ((S.profiles[f.profile] || {}).channels || []);
+  const isRoomMaster = (f) => { const c = chans(f); return c.length === 1 && c[0] === 'dimmer'; };
+  const mover = (f) => chans(f).includes('pan') || chans(f).includes('tilt');
+  const led = (f) => !mover(f) && /wled|pixel|strip/i.test(f.profile + ' ' + f.name);
+  const use = fx.filter((f) => !isRoomMaster(f));
+  const old = new Map(((S && S.submasters) || []).map((s) => [s.id, s]));
+  const keep = (id, name, list) => Object.assign({ level: 255, pan: 0, tilt: 0 }, old.get(id) || {},
+    { id, name, fixtureIds: list.map((f) => f.id) });
+  return [
+    keep('bulbs', 'Bulbs', use.filter((f) => !mover(f) && !led(f) && !chans(f).includes('strobe'))),
+    keep('beams', 'Beams', use.filter(mover)),
+    keep('led', 'LED', use.filter(led)),
+    keep('strobe', 'Strobe', use.filter((f) => !mover(f) && !led(f) && chans(f).includes('strobe'))),
+  ].filter((s) => s.fixtureIds.length);
+}
+
+async function midiApplyPreset() {
   // The open input if there is one, otherwise whatever the picker is showing — so the
   // preset can be applied from the name alone, before MIDI access has been granted.
   const sel = $('#miInputs');
@@ -6742,17 +7703,28 @@ function midiApplyPreset() {
     midiFlash(`no preset for "${port || 'this device'}" — use the wizard`);
     return;
   }
-  buildMidiTargets();                       // 'ch:' targets depend on the current patch
+  if (preset.groups) {
+    const list = k2GroupsFromPatch().concat(((S && S.submasters) || []).filter((s) => s.id.startsWith('apc-')));
+    const r = await post('api/submasters', { submasters: list });
+    if (r && r.error) { midiFlash('group faders not made — ' + r.error); return; }
+    S.submasters = (r && r.submasters) || list;
+  }
+  buildMidiTargets();                       // group faders and 'ch:' targets depend on the current patch
   const known = new Set(midiTargets.filter((t) => t.key).map((t) => t.key));
+  const ch = midiSeenChannel() || 2;
+  // A preset is the whole layout: what an older layout bound and this one does not is let go. Scenes bound to a pad
+  // by hand (recall:) stay.
+  for (const k of Object.keys(midiMap)) if (!k.startsWith('recall:')) delete midiMap[k];
   let n = 0;
-  for (const b of preset.build()) {
-    if (!known.has(b.key)) continue;        // a rig with no laser has no laser channels
+  for (const b of preset.build(ch)) {
+    if (!known.has(b.key)) continue;        // a rig with no movers has no pan knob
     midiAssign(b.key, b.type, b.ch, b.num);
     n++;
   }
-  midiDraw(); midiDrawSceneGrid();
+  midiDraw(); midiDrawSceneGrid(); paintSubNote();
   midiPrefSet({ preset: preset.name });
-  midiFlash(`${preset.name}: ${n} controls mapped`);
+  const g = (S.submasters || []).map((s) => `${s.name} ${s.fixtureIds.length}`).join(', ');
+  midiFlash(`${preset.name}: ${n} controls on channel ${ch}${g ? ' · group faders: ' + g : ''}`);
 }
 
 // Look pages. The page change never touches the rig (no midiSend), so it works armed or not.
@@ -6830,14 +7802,19 @@ function midiPageMessage(e) {
     midiHandle('cc', ch, b, clamp(c / 127, 0, 1), c);
     midiMonitor('cc', `ch${mpad(ch, 2)}  CC ${mpad(b, 3)}   ${mpad(c, 3)}${midiBar(c / 127)}`);
   } else if (type === 0x90 && c > 0) {                    // note on
-    midiSeenNote.add(ch + ':' + b);
+    // A K2's Layer 2 / 3 notes fold back onto layer 1 (midiFoldK2), so one binding works on all three layers.
+    const k = midiFoldK2(b);
+    midiNoteLayer = k.layer;
+    midiSeenNote.add(ch + ':' + k.num);
     if (midiApc) midiApc.live({ type: 'note', ch, num: b, down: true });
-    midiHandle('note', ch, b, 1);
-    midiMonitor('note', `ch${mpad(ch, 2)}  NOTE ${mpad(b, 3)} on  vel ${mpad(c, 3)}`);
+    midiHandle('note', ch, k.num, 1);
+    midiMonitor('note', `ch${mpad(ch, 2)}  NOTE ${mpad(k.num, 3)} on  vel ${mpad(c, 3)}${k.layer > 1 ? `   (layer ${k.layer}, sent ${b})` : ''}`);
   } else if (type === 0x80 || (type === 0x90 && c === 0)) {
-    midiMonitor('other', `ch${mpad(ch, 2)}  NOTE ${mpad(b, 3)} off`);
+    const k = midiFoldK2(b);
+    midiMonitor('other', `ch${mpad(ch, 2)}  NOTE ${mpad(k.num, 3)} off`);
     if (midiApc) midiApc.live({ type: 'note', ch, num: b, down: false });
-    midiRelease(ch, b);
+    midiRelease(ch, k.num);   // a held button lets go
+
   } else if (type === 0xe0) {                             // pitch bend — some faders use it
     const v = ((c << 7) | b) / 16383;
     midiHandle('bend', ch, 0, v);
@@ -6850,6 +7827,7 @@ function midiPageMessage(e) {
 }
 
 // A pad let go. Only a hit (a target with up()) cares; everything else fires on the press.
+// The K2's held buttons (WHITE strobe, Bulbs strobe …) are such targets too: they let go here.
 function midiRelease(ch, num) {
   if (midiLearnRow || midiWizardOn || midiSceneLearn) return;
   const key = midiKeyFor('note', ch, num);
@@ -6857,6 +7835,15 @@ function midiRelease(ch, num) {
   if (t && t.up) t.up();
   // ACTIVATOR: a press flips it, on the note-on, whatever the press length (owner N7276; R3-I4: the old "flip again on a
   // note-off of 600 ms or more" turned every long press back). The note-off of a momentary button never flips.
+}
+
+// The K2's buttons sit on notes 24-55 in layer 1, 60-91 in layer 2 and 96-127 in layer 3; Layer itself sends
+// 12 / 16 / 20 and is never folded. Any other controller passes through untouched.
+function midiFoldK2(n) {
+  if (!midiIsK2()) return { num: n, layer: 1 };
+  if (n >= 96) return { num: n - 72, layer: 3 };
+  if (n >= 60) return { num: n - 36, layer: 2 };
+  return { num: n, layer: 1 };
 }
 
 function midiHandle(type, ch, num, unit, raw) {
@@ -6901,7 +7888,7 @@ function midiHandle(type, ch, num, unit, raw) {
     midiKnobBank = ch;
   }
   // soft takeover: ignore until the physical control crosses the desk's value
-  if (midiPickup[key]) {
+  if (midiPickup[key] && !t.noPickup) {
     const target = t.read ? t.read() : 0;
     if (!Number.isFinite(target)) { midiLastVal[key] = unit; return; }   // never catch on a target that is not a number (N1)
     const prev = midiLastVal[key];
@@ -7101,7 +8088,7 @@ function midiDraw() {
     const b = midiMap[t.key];
     if (b) n++;
     const bind = b
-      ? (midiPickup[t.key]
+      ? (midiPickup[t.key] && !t.rel && !t.noPickup
         ? `<span class="mibind pickup">catch → ${midiPct(t)}</span>`
         : `<span class="mibind">${midiDescribe(b)}</span>`)
       : '<span class="mibind none">—</span>';
@@ -7139,6 +8126,7 @@ function midiDescribe(b) {
 const midiPct = (t) => (t.read ? Math.round(t.read() * 100) + '%' : '—');
 function midiValText(t) {
   if (t.kind === 'note') return '';
+  if (t.rel) return t.text ? t.text() : '';
   const v = midiLastVal[t.key];
   return v == null ? '—' : Math.round(v * 100) + '%';
 }
@@ -7466,6 +8454,7 @@ function midiSetArmed(on, byClaim) {
       const tg = midiTargets.find((x) => x.key === k);
       if (midiMap[k].type !== 'note' && !(tg && tg.rel)) { midiPickup[k] = true; delete midiLastVal[k]; }
     }
+    k2ArmReset();   // group faders and the K2 live layer start from the desk, not an old session
     midiDraw();
     midiLedSent.clear();
     midiPaintLights();   // full repaint
@@ -7475,6 +8464,7 @@ function midiSetArmed(on, byClaim) {
     midiLiveWait = false;
     // what is still queued is dropped, except a hit's release: it must still reach the rig
     for (const k of [...midiPending.keys()]) if (!k.startsWith('hold:') && k !== 'cfx:hit') midiPending.delete(k);
+    k2ReleaseAll();   // a K2 button held down while disarming must not stay held
     midiOnAirStop();
     // Another tab took over: it owns the lights now, so ours stay as the claimer painted them.
     if (byClaim) midiLedSent.clear(); else midiLedsOff();
@@ -7673,6 +8663,7 @@ function showPage(name) {
   $$('.page').forEach((p) => p.classList.toggle('is-active', p.dataset.page === page));
   structSig = ''; attrSig = '';
   if (page === 'setup') setupNeedFit = true;
+  tool = tools[page] || 'select';   // each page keeps its own Select / Hand
   // Opening MIDI re-reads the show's map, so a layout mapped on the laptop is already
   // there on the phone. Skipped mid-edit: a pending save is newer than the server.
   if (page === 'midi' && !midiSaveTimer) loadMidiMap();
@@ -7776,11 +8767,14 @@ $$('.addGroupBtn').forEach((b) => b.addEventListener('click', () => {
   post('api/groups/add', { name: `${S.groups.length + 1} - ${selectedFixtures()[0].profile}`, ids: [...sel] }).then(pullState);
 }));
 
-// stage toolbars (both pages)
+// Stage toolbars: Select / Hand is this page's own — the other pages keep theirs.
 $$('.tool[data-tool]').forEach((b) => b.addEventListener('click', () => {
-  tool = b.dataset.tool;
-  $$('.tool[data-tool]').forEach((x) => x.classList.toggle('is-active', x.dataset.tool === tool));
-  $$('.stage').forEach((s) => s.classList.toggle('hand', tool === 'hand'));
+  const name = viewName(b);
+  tools[name] = b.dataset.tool;
+  tool = tools[name];
+  const pane = b.closest('.stagepane');
+  $$('.tool[data-tool]', pane).forEach((x) => x.classList.toggle('is-active', x.dataset.tool === tools[name]));
+  stageFor(b).classList.toggle('hand', tools[name] === 'hand');
 }));
 // Snap to grid: one switch for every stage, remembered in this browser. Not an arrange tool —
 // it only decides where a light, label or object lands when it is dropped.
@@ -7836,6 +8830,26 @@ function zoomAt(stage, cx, cy, nz) {
   placeStages();
 }
 const stageFor = (el) => el.closest('.stagepane').querySelector('.stage');
+// Setup, Control and Touch frame the rig the first time they are seen with lights on them;
+// after that the view is hers until she presses Fit. (Touch used to re-frame on EVERY poll,
+// so a zoom snapped back out 1.5 s later; Setup and Control never framed at all and opened
+// on the rig crammed into a corner.) The Stage page does the same in stagepage.js (spFit).
+// On a cold load the page can show before the first state, so it tries for a few seconds.
+const viewFitted = { setup: false, control: false, touch: false };
+const viewFitting = { setup: false, control: false, touch: false };
+function fitFirstTime(name) {
+  if (!(name in viewFitted) || viewFitted[name] || viewFitting[name]) return;
+  viewFitting[name] = true;
+  const tryFit = (left) => {
+    const st = document.querySelector(`.page[data-page="${name}"] .stage`);
+    if (S && S.fixtures.length && st && st.clientWidth && page === name) {
+      fitStage(st);
+      viewFitted[name] = true; viewFitting[name] = false;
+    } else if (left > 0 && page === name) setTimeout(() => tryFit(left - 1), 250);
+    else viewFitting[name] = false;
+  };
+  requestAnimationFrame(() => tryFit(20));
+}
 // Frame every fixture with some margin. This is also the rescue: whatever the pan and
 // zoom have done, one press brings the whole rig back on screen.
 // Setup map full screen: the whole .bottom-split (map + Aim panel) goes full screen so the Aim
@@ -8413,6 +9427,14 @@ document.addEventListener('keydown', (e) => {
   // mode) every key; in menu/rename/fade mode keys still bubble here, and a key pressed
   // with focus on a menu row must not fire a shortcut — so stand down entirely.
   if (bindTarget != null) return;
+  // Undo / redo. Before the input guard for sliders and checkboxes (a dragged fader keeps
+  // focus until it changes), but a field she is TYPING in keeps the browser's own text undo.
+  // e.code as well as e.key, so it works on the Russian and Armenian layouts too.
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !isTypingTarget(e.target)) {
+    const k = (e.key || '').toLowerCase();
+    if (e.code === 'KeyZ' || k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+    if (e.code === 'KeyY' || k === 'y') { e.preventDefault(); redo(); return; }
+  }
   if (/input|select|textarea/i.test(e.target.tagName)) return;
   if (e.key === ' ') { spaceHeld = true; e.preventDefault(); document.body.classList.add('space'); }
   if (e.key === 'Escape') { if (!$('#builder').hidden) { closeBuilder(); return; } sel.clear(); paintSelection(); }
@@ -8690,7 +9712,8 @@ function applyTouchStage() {
   pane.parentElement.classList.toggle('stage-folded', tsFolded);
   $('#tsFold').textContent = tsFolded ? '▴' : '▾';
   $('#tsFold').title = tsFolded ? 'Open the stage' : 'Collapse the stage';
-  if (!tsFolded && S) requestAnimationFrame(() => fitStage($('#touchStage .stage')));
+  // Opening the fold keeps the view she had; a stage never framed yet frames now.
+  if (!tsFolded && S) requestAnimationFrame(() => { if (viewFitted.touch) placeStages(); else fitFirstTime('touch'); });
 }
 $('#tsFold').addEventListener('click', () => {
   tsFolded = !tsFolded;

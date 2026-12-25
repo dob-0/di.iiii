@@ -157,7 +157,7 @@ describe('judging a sample', () => {
         expect(L.loadVenueWatch(f).usb.mode).toBe('warn')
     })
 
-    it('link lines: tailscale direct or DERP and handshake age (field names as aylmo tailscale prints them)', () => {
+    it('link lines: tailscale direct or DERP and handshake age (field names as main-desk tailscale prints them)', () => {
         const now = Date.parse('2026-11-01T02:00:00Z')
         const doc = { BackendState: 'Running', Self: { Online: true }, Peer: { a: { HostName: 'door', Online: true, Active: true, CurAddr: '', Relay: 'fra', LastHandshake: '2026-11-01T01:59:50Z' }, b: { HostName: 'other', Active: true, CurAddr: '10.0.0.2:41641', Relay: 'fra', LastHandshake: '0001-01-01T00:00:00Z' } } }
         const t = L.parseTailscale(doc, 'door', now)
@@ -419,7 +419,7 @@ describe('the watch as it runs', () => {
         const mean = (a) => Math.round((a.reduce((x, y) => x + y, 0) / a.length) * 100) / 100
         console.log(`stage watch, measured on ${os.hostname()}: ALERT ${latencyMs} ms after the first flood line; own CPU (steady ticks) idle mean ${mean(idleCpu)} % (max ${Math.max(...idleCpu)}), at the night rate mean ${mean(floodCpu)} % (max ${Math.max(...floodCpu)}); ${flood.seq} lines replayed`)
         expect(mean(idleCpu)).toBeLessThan(2)
-        // At the night's rate (verify F): a REGRESSION bound, not the plan's 2 % bar. Measured on aylmo 2026-11-01, the mean
+        // At the night's rate (verify F): a REGRESSION bound, not the plan's 2 % bar. Measured on main-desk 2026-11-01, the mean
         // was 1.57-2.35 % over 13 runs (old and new code alike), so 2 % is not met reliably there: an open row (README).
         expect(mean(floodCpu)).toBeLessThan(3)
     }, 40000)

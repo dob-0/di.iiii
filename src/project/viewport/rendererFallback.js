@@ -5,7 +5,7 @@ import * as THREE from 'three'
 // `powerPreference` is a HINT (WebGL 2.0 spec, WebGLContextAttributes): a browser
 // may honour it, ignore it — or, as Chromium does on a Linux laptop with an NVIDIA
 // card under ANGLE/Vulkan, return NO context at all for 'high-performance' while
-// 'default' and 'low-power' work (measured on aylmo, 2026-10-01: the owner's own
+// 'default' and 'low-power' work (measured on main-desk, 2026-10-01: the owner's own
 // browser drew nothing on the front room). React Three Fiber asks for
 // 'high-performance' unless told otherwise, and three.js throws when getContext
 // returns null, so the whole canvas went black.

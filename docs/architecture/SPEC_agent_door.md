@@ -110,7 +110,8 @@ A generalised sync key. A person signed in with a **session** mints an **agent k
   a list of spaces, and a reach ceiling of `read` or `private`.
 - **Never public.** A `public` move (open a space, mint an invite, delete) is refused to every
   agent key. It goes back to the person in the app, or through the approval gate. There is no flag
-  that lifts this for a key.
+  that lifts this for a key. Exception by the owner's word (2026-12-07): a terminal login of the space's owner may invite, let go of the keep of,
+  rename and trash that space (CLI_LOGIN.md, "The owner doors"); still never public, purge or keys.
 - **Never a root.** A key cannot mint, list or revoke keys, change accounts, roles or config, or
   answer an approval. Those demand a session.
 - **Leaves a name on everything.** Every op it writes carries author = the person, via = the key's

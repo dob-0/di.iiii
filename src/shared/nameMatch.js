@@ -5,16 +5,16 @@
 // by the sender — neither can be written down on the desk and still mean
 // anything on the machine that draws the wall. So a `stream` surface stores
 // what the input is CALLED ("OBS Virtual Camera") and an `ndi` surface stores
-// the source's NAME ("AYLMO (td_out_windows)"), and each machine resolves that
+// the source's NAME ("MAIN-DESK (td_out_windows)"), and each machine resolves that
 // text against its own list when it draws.
 //
 // The rule: trimmed and case-insensitive, an EXACT name first, then the first
-// one that CONTAINS it — so "td_out" is enough for "AYLMO (td_out_windows)",
+// one that CONTAINS it — so "td_out" is enough for "MAIN-DESK (td_out_windows)",
 // and a source genuinely called "td" still wins over a longer name that merely
 // contains those two letters.
 //
 // Exact-first is not a nicety. On a rig where one sender is called "td" and
-// another "AYLMO (td_out_windows)", a plain "contains" would hand the wall
+// another "MAIN-DESK (td_out_windows)", a plain "contains" would hand the wall
 // whichever the finder happened to list first, and it would change between
 // nights.
 //

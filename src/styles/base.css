@@ -29,6 +29,13 @@
 
     /* ── canonical design tokens ── */
     --di-cyan: #4df9ff;
+    /* The front page (2026-11-29, owner-approved sketch): its sub line, its
+       quiet mono words, the rule between index rows, and the room's own blue
+       behind the still while it loads. */
+    --di-front-sub: #c9ccd2;
+    --di-front-dim: #8a8f98;
+    --di-front-rule: #1f1f1f;
+    --di-room-blue: #0000a8;
     --di-cyan-dim: rgba(77, 249, 255, 0.1);
     --di-cyan-border: rgba(77, 249, 255, 0.3);
     --di-black: #000;
@@ -312,6 +319,19 @@ body,
     -webkit-user-select: none;
     user-select: none;
     -webkit-touch-callout: none;
+}
+
+/* With a mouse the words of a page can be chosen and copied, as on any page
+   (owner 2026-12-25). A surface that is dragged keeps its own user-select: none,
+   and utils/textSelection.js stops a choice that starts with a drag, on a
+   control or on empty space. Fingers keep the rule above: a drag is a drag. */
+@media (hover: hover) and (pointer: fine) {
+    html,
+    body,
+    #root {
+        -webkit-user-select: auto;
+        user-select: auto;
+    }
 }
 
 input,

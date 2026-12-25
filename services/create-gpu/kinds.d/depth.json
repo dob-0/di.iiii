@@ -1,0 +1,35 @@
+{
+  "key": "depth",
+  "label": "Depth",
+  "model": {
+    "id": "depth-anything/DA3MONO-LARGE",
+    "revision": "f465978e618db8cc79c83b8bbf24964857db1875",
+    "licence": "apache-2.0",
+    "use": "public and commercial use allowed",
+    "card_url": "https://huggingface.co/depth-anything/DA3MONO-LARGE",
+    "checked": "2026-12-07",
+    "runtime": "ComfyUI Comfy-Org/ComfyUI@237920dcce5b5c100e91789f9058c486ceeb60cc",
+    "files_card_url": "https://huggingface.co/Comfy-Org/Depth-Anything-3",
+    "files_licence": "apache-2.0",
+    "files": [
+      {
+        "repo": "Comfy-Org/Depth-Anything-3",
+        "revision": "8265be070134dc7459217308cdc03109bde199b0",
+        "path": "geometry_estimation/depth_anything_3_mono_large.safetensors",
+        "sha256": "9b44eda5bedba5b4e125686fdb79d1db309c1b9785277576eb930f885b008f96",
+        "folder": "geometry_estimation",
+        "gb": 1.34
+      }
+    ],
+    "use_source": "public and commercial (card: \"| **License** | Apache 2.0 |\"); DA3-LARGE (1.0) and GIANT/NESTED are CC BY-NC 4.0 = refused"
+  },
+  "gpu": "T4",
+  "input": "picture",
+  "output": "image/png",
+  "prompt": "none",
+  "options": {},
+  "endpoint": "di-create-depth",
+  "timeout_s": 60,
+  "order": 5,
+  "group": "Pictures"
+}

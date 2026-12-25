@@ -56,8 +56,8 @@ describe('subscribe', () => {
         subscribe('http://localhost:4000', { onBlackout, onReload, onShowPage })
         const source = FakeEventSource.instances[0]
 
-        source.emit('blackout', { on: true, from: { id: 'm1', name: 'aylmo' } })
-        expect(onBlackout).toHaveBeenCalledWith({ on: true, from: { id: 'm1', name: 'aylmo' } })
+        source.emit('blackout', { on: true, from: { id: 'm1', name: 'main-desk' } })
+        expect(onBlackout).toHaveBeenCalledWith({ on: true, from: { id: 'm1', name: 'main-desk' } })
 
         source.emit('reload', {})
         expect(onReload).toHaveBeenCalledWith({})

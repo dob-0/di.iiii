@@ -4,8 +4,8 @@
  *
  * The words come from the owner-approved sketch (2026-10-01):
  *
- *     SYNCED · PONYO · 0.1 S            — live, how fast
- *     PONYO NOT ANSWERING · 2 MIN       — and for how long
+ *     SYNCED · SHOW-LAPTOP · 0.1 S            — live, how fast
+ *     SHOW-LAPTOP NOT ANSWERING · 2 MIN       — and for how long
  *
  * and one rule above all the others: THE WORD "SYNCED" IS SAID IN EXACTLY ONE
  * CASE — the host answered, nothing is waiting, no file is on its way or stuck,

@@ -14,7 +14,7 @@ Manual v1.0 (NOHD numbers in docs/moxir/MOXIR.md §NOHD); driven live by di on 2
   `docs/ai/sessions/feat-laser-show-player-2026-10-17.md` §04:5x.
 - Owed: path smoothing on the host like TD's Laser CHOP (step, corner hold, blanking delays) — ledger N641.
 
-## What TouchDesigner really sends — TESTED 2026-10-17 06:40 (relay on aylmo, cube 1, ledger N946)
+## What TouchDesigner really sends — TESTED 2026-10-17 06:40 (relay on main-desk, cube 1, ledger N946)
 
 Measured with a transparent UDP relay (`agent-reports-2026-10-17/td_tap.mjs`: TD's copy for cube 1 addressed to
 10.42.0.1, every packet logged and forwarded to 10.42.0.44 unchanged; log `td-to-cube-tap-2026-10-17.log`), 25 s of

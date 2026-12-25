@@ -197,7 +197,8 @@ const SPACE_EXCEPTIONS = {
 }
 
 const FONT_EXCEPTIONS = {
-    'landing/landing.css': ['1.8rem', '2.6rem', '5rem', '10rem', '0.95rem', '1.1rem'],
+    // 56px, 30px, 28px: the front page's h1 (desktop, phone) and index names (2026-11-29 sketch).
+    'landing/landing.css': ['1.8rem', '2.6rem', '5rem', '10rem', '0.95rem', '1.1rem', '56px', '30px', '28px'],
     'make/makeSurface.css': ['30px', '34px', '40px', '16px', '27px', '26px'],
     'pages/legal.css': ['1.7rem', '2.4rem', '0.85em'],
     'PresentationCanvas.css': ['26px', '42px'],

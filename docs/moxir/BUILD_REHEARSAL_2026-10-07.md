@@ -1,10 +1,10 @@
 # MOXIR Known · full (flipped cut): build rehearsal on scratch, 2026-10-07
 
 What this is: the exact commands that built the **Known · full** version of the MOXIR show (the cut hung
-**flipped**, high end house left, plus Emilya's safety fixes; draft PR #816, branch
+**flipped**, high end house left, plus Sample User B's safety fixes; draft PR #816, branch
 `feat/moxir-truss-flip-2026-10-07` at `e9f0703e`) into a throwaway di.iiii stack, so the owner can walk it
 before anything touches dev. It is also the rehearsal of the same build on dev. Nothing was written to dev
-or to the installed di on aylmo: the installed di (`https://local.thedi.studio/serverXR`) was only read
+or to the installed di on main-desk: the installed di (`https://local.thedi.studio/serverXR`) was only read
 with GET, and every write went to the scratch serverXR on `127.0.0.1:4323`.
 
 Method: RIG_BUILD.md §15 (versions as projects) and §15.11 (copies), using the repo's own scripts. No
@@ -149,12 +149,12 @@ The same order applies with `--api https://dev.diiii.xyz/serverXR` and the dev t
 `--from-api` (the hall's project is already on dev). The front door is set the same way or in the space's
 settings. Two things to decide first:
 
-1. Dev already holds a `moxir-hall-known-full` (the PONYO 10-04 copy). Keep that as a labelled copy first
-   (`copy-version.mjs --to moxir-hall-known-full-ponyo-1004 --label "PONYO 10-04"`). Then read how
+1. Dev already holds the show's Known · full hall project (the SHOW-LAPTOP 10-04 copy). Keep that as a labelled copy first
+   (`copy-version.mjs` with `--to` a new id for that copy and `--label "SHOW-LAPTOP 10-04"`). Then read how
    load-version's create step treats a project that already exists before running it.
 2. The owner says whether known-full is listed as a candidate or the chosen version.
 
-After that, the installed di on aylmo follows dev (the "dev and local stay one" rule).
+After that, the installed di on main-desk follows dev (the "dev and local stay one" rule).
 
 Session note, 2026-10-07: rehearsal run by an agent. All writes went to scratch `127.0.0.1:4323` only, and
 local was read with GET only. The scratch stack is left running.

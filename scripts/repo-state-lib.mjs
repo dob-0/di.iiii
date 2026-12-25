@@ -39,7 +39,7 @@ export const isFoldBranch = (name) => typeof name === 'string' && FOLD_BRANCH_PA
 // it must not have to leave a note of its own: that note would sit on dev, and the
 // pre-push gate refuses every push from a dev checkout while the directory is not empty
 // -- and CI's land job cannot push to protected dev, so nothing folds it until the next
-// hand fold (2026-10-01: PONYO's tag push refused by chore-fold-notes-after-686.md).
+// hand fold (2026-10-01: SHOW-LAPTOP's tag push refused by chore-fold-notes-after-686.md).
 // land/* branches carry real notes and keep needing one.
 export const FOLD_NOTES_BRANCH_PATTERN = /^chore\/fold-notes-/
 

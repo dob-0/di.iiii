@@ -2540,6 +2540,13 @@ describe('open-call application contracts', () => {
         expect(listed.applications[0].status).toBe('new')
         expect(listed.applications[0].payload.why).toBe('City and Time')
 
+        expect([401, 403]).toContain((await fetch(`${server.baseUrl}/api/open-calls`)).status)
+        const callsRes = await fetch(`${server.baseUrl}/api/open-calls`, { headers: withAuth(server.apiToken) })
+        expect(callsRes.status).toBe(200)
+        expect((await callsRes.json()).calls).toEqual([
+            { callId: 'beyond_form', total: 1, fresh: 1, latestAt: listed.applications[0].createdAt }
+        ])
+
         const patchRes = await fetch(`${server.baseUrl}/api/open-calls/beyond_form/applications/${submitted.id}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json', ...withAuth(server.apiToken) },
@@ -3161,6 +3168,54 @@ describe('saving and opening a space as a file', () => {
         expect(bytes[1]).toBe(0x8b)
     })
 
+    // Every save used to leave a whole copy of the space in the temp folder for
+    // good, from 2026-08-19 on: the callback that removes it read a variable the
+    // handler had already set to null.
+    it('leaves no copy of the space in the temp folder once the file is handed over', async () => {
+        const server = await startServer({ requireAuth: false })
+        // A name of its own finds this test's copies in the shared temp folder.
+        // (A private TMPDIR would not do: Node ignores it when its binary
+        // carries file capabilities, as it does on a desk that may use port 80.)
+        const spaceId = `handed-over-${process.pid}-${Date.now()}`
+        const made = await fetch(`${server.baseUrl}/api/spaces`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ label: spaceId, permanent: true })
+        })
+        expect(made.ok).toBe(true)
+        const copies = () => fs.readdirSync(os.tmpdir())
+            .filter(name => name.startsWith('di-bundle-') && fs.existsSync(path.join(os.tmpdir(), name, `${spaceId}.diiii`)))
+
+        // Read to the end, and asked for its headers only.
+        const response = await fetch(`${server.baseUrl}/api/spaces/${spaceId}/bundle`)
+        expect(response.status).toBe(200)
+        expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(0)
+        expect((await fetch(`${server.baseUrl}/api/spaces/${spaceId}/bundle`, { method: 'HEAD' })).status).toBe(200)
+
+        // Refused before a byte goes out: the browser still gets an answer.
+        const refused = await fetch(`${server.baseUrl}/api/spaces/${spaceId}/bundle`, {
+            headers: { Range: 'bytes=99999999999-' },
+            signal: AbortSignal.timeout(5000)
+        })
+        expect(refused.status).toBe(416)
+
+        // Called off while the file is still being made: nobody is left to
+        // answer, and it is no fault of the server.
+        const calledOff = new AbortController()
+        const gone = fetch(`${server.baseUrl}/api/spaces/${spaceId}/bundle`, { signal: calledOff.signal }).catch(error => error.name)
+        await fetch(`${server.baseUrl}/api/health`)
+        calledOff.abort()
+        expect(await gone).toBe('AbortError')
+        // This save begins later than the one called off, so it also ends later.
+        expect((await (await fetch(`${server.baseUrl}/api/spaces/${spaceId}/bundle`)).arrayBuffer()).byteLength).toBeGreaterThan(0)
+        const { events } = await (await fetch(`${server.baseUrl}/api/events`)).json()
+        expect(events.filter(event => JSON.stringify(event).includes('aborted'))).toEqual([])
+
+        const deadline = Date.now() + 3000
+        while (copies().length && Date.now() < deadline) await wait(50)
+        expect(copies()).toEqual([])
+    })
+
     it('opens a saved file back into a space', async () => {
         const server = await startServer({ requireAuth: false })
         await fetch(`${server.baseUrl}/api/spaces`, {
@@ -3476,7 +3531,7 @@ describe('sign in with Telegram', () => {
 describe('di.bo acting as a person (act-token)', () => {
     const SECRET = 'test-bot-secret'
     const withTelegram = { TELEGRAM_LOGIN_SECRET: SECRET, OAUTH_CALLBACK_BASE_URL: 'https://example.test' }
-    const PERSON = 'tg-emilya'
+    const PERSON = 'tg-sample-user-b'
     const TG_ID = '207260649'
 
     const readRows = (server, sql, ...params) => {
@@ -3495,7 +3550,7 @@ describe('di.bo acting as a person (act-token)', () => {
         const now = Date.now()
         writeDb(server, `
             INSERT INTO users (id, provider, provider_id, email, display_name, role, spaces, created_at, updated_at)
-            VALUES (?, 'telegram', ?, NULL, 'Emilya', 'editor', ?, ?, ?)
+            VALUES (?, 'telegram', ?, NULL, 'Sample User B', 'editor', ?, ?, ?)
         `, PERSON, TG_ID, JSON.stringify(['tg-mine']), now, now)
         return server
     }
@@ -3561,7 +3616,7 @@ describe('di.bo acting as a person (act-token)', () => {
         })
         expect(ops.status).toBe(200)
         const rows = readRows(server, "SELECT actor, actor_type, actor_label FROM space_ops WHERE space_id = 'tg-mine' AND data LIKE '%via-dibo-1%'")
-        expect(rows).toEqual([{ actor: PERSON, actor_type: 'di.bo', actor_label: 'Emilya via di.bo' }])
+        expect(rows).toEqual([{ actor: PERSON, actor_type: 'di.bo', actor_label: 'Sample User B via di.bo' }])
 
         // And the server's log has one line per write: who, through what, where,
         // how it ended. Written on the response's finish, so it can land a beat
@@ -3647,7 +3702,7 @@ describe('di.bo acting as a person (act-token)', () => {
         expect((await fetch(`${server.baseUrl}/api/spaces/tg-mine/projects`, { headers: as(live.token) })).status).toBe(401)
     })
 
-    // The owner, 2026-10-07: "make me root, Emilya admin, and make the right
+    // The owner, 2026-10-07: "make me root, Sample User B admin, and make the right
     // privileges" (actTokenTier.js). Three admin ACCOUNTS, three tiers: the
     // tier, not the account, decides how far di.bo reaches, and only downward.
     it('reaches by tier — root, admin, member — and never past the account', async () => {
@@ -4022,7 +4077,7 @@ describe('a space\'s contents', () => {
 // the inner bot as one signed notice with an Undo. See spaceHistory.js.
 describe('space history: authors, restore points, notices', () => {
     const OWNER = 'hist-owner'
-    const EDITOR = 'hist-emilya'
+    const EDITOR = 'hist-sample-user-b'
 
     const setupSpace = async (server, spaceId = 'hist-space') => {
         await createSpaceWithScene(server, { spaceId, scene: { objects: [{ id: 'floor' }], assets: [] } })
@@ -4063,7 +4118,7 @@ describe('space history: authors, restore points, notices', () => {
     }
 
     // ── the steward: the owner's word is final inside their space ───────────
-    const TARON = 'hist-taron'
+    const SAMPLE_USER_D = 'hist-sample-user-d'
     const armedGate = async (bot) => startServer({
         requireAuth: true,
         extraEnv: { APPROVAL_GATE_ENABLED: 'true', APPROVAL_BOT_URL: bot.url, APPROVAL_SHARED_SECRET: 'steward-gate-secret' }
@@ -4089,26 +4144,26 @@ describe('space history: authors, restore points, notices', () => {
     it('steward: trusting someone carries scope with it, and the list is the owner\'s business', async () => {
         const server = await startServer({ requireAuth: true })
         const { spaceId, owner, editor } = await setupSpace(server)
-        seedAccount(server, TARON) // exists, reaches nothing yet
-        expect(readRows(server, 'SELECT spaces FROM users WHERE id = ?', TARON)[0].spaces).toBe('[]')
+        seedAccount(server, SAMPLE_USER_D) // exists, reaches nothing yet
+        expect(readRows(server, 'SELECT spaces FROM users WHERE id = ?', SAMPLE_USER_D)[0].spaces).toBe('[]')
 
         // Only the owner (or an admin) manages the list — being in scope is not being the owner.
-        expect((await patchSpace(server, spaceId, { Cookie: editor }, { trustedUserIds: [TARON] })).status).toBe(403)
+        expect((await patchSpace(server, spaceId, { Cookie: editor }, { trustedUserIds: [SAMPLE_USER_D] })).status).toBe(403)
         // Shape and existence are checked; a guest cookie is not an account.
-        expect((await patchSpace(server, spaceId, { Cookie: owner }, { trustedUserIds: 'taron' })).status).toBe(400)
+        expect((await patchSpace(server, spaceId, { Cookie: owner }, { trustedUserIds: 'sample-user-d' })).status).toBe(400)
         expect((await patchSpace(server, spaceId, { Cookie: owner }, { trustedUserIds: ['guest:someone'] })).status).toBe(400)
         expect((await patchSpace(server, spaceId, { Cookie: owner }, { trustedUserIds: ['nobody-here'] })).status).toBe(404)
 
-        const trusted = await patchSpace(server, spaceId, { Cookie: owner }, { trustedUserIds: [TARON, TARON] })
+        const trusted = await patchSpace(server, spaceId, { Cookie: owner }, { trustedUserIds: [SAMPLE_USER_D, SAMPLE_USER_D] })
         expect(trusted.status).toBe(200)
-        await expect(trusted.json()).resolves.toMatchObject({ space: { trustedUserIds: [TARON] } })
-        expect(JSON.parse(readRows(server, 'SELECT spaces FROM users WHERE id = ?', TARON)[0].spaces)).toContain(spaceId)
+        await expect(trusted.json()).resolves.toMatchObject({ space: { trustedUserIds: [SAMPLE_USER_D] } })
+        expect(JSON.parse(readRows(server, 'SELECT spaces FROM users WHERE id = ?', SAMPLE_USER_D)[0].spaces)).toContain(spaceId)
 
         // The owner and an admin see the list; a visitor who merely reaches the space does not.
         const asOwner = await (await fetch(`${server.baseUrl}/api/spaces/${spaceId}`, { headers: { Cookie: owner } })).json()
-        expect(asOwner.space.trustedUserIds).toEqual([TARON])
+        expect(asOwner.space.trustedUserIds).toEqual([SAMPLE_USER_D])
         const asAdmin = await (await fetch(`${server.baseUrl}/api/spaces/${spaceId}`, { headers: withAuth(server.apiToken) })).json()
-        expect(asAdmin.space.trustedUserIds).toEqual([TARON])
+        expect(asAdmin.space.trustedUserIds).toEqual([SAMPLE_USER_D])
         const asVisitor = await (await fetch(`${server.baseUrl}/api/spaces/${spaceId}`, { headers: { Cookie: editor } })).json()
         expect(asVisitor.space).not.toHaveProperty('trustedUserIds')
 
@@ -4124,7 +4179,7 @@ describe('space history: authors, restore points, notices', () => {
             opId: 'forged-1',
             type: 'addObject',
             actor: { subject: 'someone-else', label: 'Not me' },
-            payload: { object: { id: 'emilya-cube' } }
+            payload: { object: { id: 'sample-user-b-cube' } }
         }])
         const spaceRows = readRows(server, "SELECT actor, actor_type, actor_label, data FROM space_ops WHERE space_id = ? AND data LIKE '%forged-1%'", spaceId)
         expect(spaceRows).toHaveLength(1)
@@ -4167,18 +4222,18 @@ describe('space history: authors, restore points, notices', () => {
 
         await postOps(server, spaceId, owner, [{ type: 'addObject', payload: { object: { id: 'owner-1' } } }])
         await postOps(server, spaceId, owner, [{ type: 'addObject', payload: { object: { id: 'owner-2' } } }])
-        await postOps(server, spaceId, editor, [{ type: 'addObject', payload: { object: { id: 'emilya-1' } } }])
-        await postOps(server, spaceId, editor, [{ type: 'addObject', payload: { object: { id: 'emilya-2' } } }])
+        await postOps(server, spaceId, editor, [{ type: 'addObject', payload: { object: { id: 'sample-user-b-1' } } }])
+        await postOps(server, spaceId, editor, [{ type: 'addObject', payload: { object: { id: 'sample-user-b-2' } } }])
 
         let snapshots = await listSnapshots(server, spaceId, owner)
-        // Newest first: Emilya's first change, then the owner's first (the API
+        // Newest first: Sample User B's first change, then the owner's first (the API
         // token's PUT at setup is a third author, and a whole replace).
         expect(snapshots.slice(0, 2).map((s) => [s.reason, s.actor?.subject])).toEqual([
             ['before-change', EDITOR],
             ['before-change', OWNER]
         ])
         expect(snapshots.some((s) => s.reason === 'before-scene-replace')).toBe(true)
-        // Emilya's point is the room before her: the owner's two objects, not hers.
+        // Sample User B's point is the room before her: the owner's two objects, not hers.
         expect(snapshots[0].objects).toBe(3)
 
         const project = await createServerProject(server, spaceId, { title: 'Doc', slug: 'hist-doc' })
@@ -4199,7 +4254,7 @@ describe('space history: authors, restore points, notices', () => {
         const server = await startServer({ requireAuth: true })
         const { spaceId, owner, editor } = await setupSpace(server)
 
-        await postOps(server, spaceId, editor, [{ type: 'addObject', payload: { object: { id: 'emilya-1' } } }])
+        await postOps(server, spaceId, editor, [{ type: 'addObject', payload: { object: { id: 'sample-user-b-1' } } }])
         await postOps(server, spaceId, owner, [{ type: 'addObject', payload: { object: { id: 'owner-after' } } }])
         const beforeEmilya = (await listSnapshots(server, spaceId, owner))
             .find((s) => s.reason === 'before-change' && s.actor?.subject === EDITOR)
@@ -4231,7 +4286,7 @@ describe('space history: authors, restore points, notices', () => {
         const scene = await sceneVersion(server, spaceId, owner)
         const ids = scene.scene.objects.map((o) => o.id)
         expect(ids).toContain('floor')
-        expect(ids).not.toContain('emilya-1')
+        expect(ids).not.toContain('sample-user-b-1')
         expect(ids).not.toContain('owner-after')
 
         const after = await listSnapshots(server, spaceId, owner)
@@ -4319,7 +4374,7 @@ describe('space history: authors, restore points, notices', () => {
             await postOps(server, spaceId, owner, [{ type: 'addObject', payload: { object: { id: 'owner-1' } } }])
             await postOps(server, spaceId, editor, [{ type: 'addObject', payload: { object: { id: 'e1', type: 'image' } } }])
             await postOps(server, spaceId, editor, [{ type: 'addObject', payload: { object: { id: 'e2', type: 'image' } } }])
-            // Someone else starts: Emilya's burst is over, and its notice goes.
+            // Someone else starts: Sample User B's burst is over, and its notice goes.
             await postOps(server, spaceId, owner, [{ type: 'updateObject', payload: { objectId: 'owner-1', patch: {} } }])
 
             // Wait for the notice itself. Had the burst split, an earlier
@@ -4327,7 +4382,7 @@ describe('space history: authors, restore points, notices', () => {
             // sit in bot.received (or fail the summary text below); there is
             // nothing to sleep for.
             await bot.waitFor((r) => r.path === '/content-changed' && JSON.parse(r.body).actor?.subject === EDITOR, 'editor notice')
-            // Only Emilya's: the API token that seeded the scene is another
+            // Only Sample User B's: the API token that seeded the scene is another
             // non-owner author, and may get a notice of its own.
             const notices = bot.received.filter((r) => r.path === '/content-changed' && JSON.parse(r.body).actor?.subject === EDITOR)
             expect(notices).toHaveLength(1)

@@ -286,7 +286,7 @@ def cmd_crops(a):
 
 
 def guard_ultrawide(name):
-    """Refuse a pinhole fit on a raw ultra-wide frame. 024 (Galaxy S24 ultra-wide, 13 mm-eq) was fitted raw on
+    """Refuse a pinhole fit on a raw ultra-wide frame. 024 (phone ultra-wide, 13 mm-eq) was fitted raw on
     2026-09-28 and came out at 37 px: its lines curve. Undistort first (undistort_plumb.py -> <stem>-undist.png)."""
     if '-undist' in name:
         return

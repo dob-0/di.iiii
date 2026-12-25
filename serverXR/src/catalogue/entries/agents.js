@@ -59,7 +59,7 @@ module.exports = [
   },
   {
     route: "POST /api/monitor/report",
-    summary: "a machine sends its own monitor panels (and, from aylmo, the open ledger asks); kept in memory, stale after 120 s",
+    summary: "a machine sends its own monitor panels (and, from main-desk, the open ledger asks); kept in memory, stale after 120 s",
     reach: "private",
     role: "guest",
     agent: false,
@@ -88,6 +88,158 @@ module.exports = [
     role: "guest",
     agent: false,
     note: "the owner only (MONITOR_OWNER_USER_IDS on the dev tier; others 404), a browser session, a terminal login is refused; 2000 characters, 30 per hour; 404 on prod."
+  },
+  {
+    route: "GET /api/monitor/models",
+    summary: "the owner's models on his Colab for Monitor → Models: units left, units per hour now, each group's state (running, starting, stopped), card, rate and rows; through di-models on the main server",
+    reach: "read",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Read every 8 s at most (cache); keys stay on the main server."
+  },
+  {
+    route: "GET /api/monitor/usage",
+    summary: "the owner's AI use for Monitor → Usage: each plan login's weeks (meter readings, resets, early resets), every machine's chats and helpers by hour with login, model and title, keys, Colab and credits; through di-usage on the main server",
+    reach: "read",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Read once a minute at most (cache); no message text; keys stay on the main server."
+  },
+  {
+    route: "POST /api/monitor/models/:group/start",
+    summary: "starts one group of his Colab models on use (di-models start → colab-llm.sh wake); the idle timer stops it after 20 quiet minutes",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Group from an allow-list; fixed argument list, no shell; 12 starts, stops and tries a minute (429). Spends his Colab units: his own use only (Colab's terms)."
+  },
+  {
+    route: "POST /api/monitor/models/:group/stop",
+    summary: "stops one group of his Colab models now (di-models stop → colab-llm.sh down); refused while it starts",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Group from an allow-list; fixed argument list, no shell; 12 a minute (429)."
+  },
+  {
+    route: "POST /api/monitor/models/:group/try",
+    summary: "sends his words to one running model and returns its answer (di-models try; words on stdin, 4000 characters)",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Group from an allow-list; the words go on stdin, never a command line; the answer key never leaves the main server; 12 a minute (429)."
+  },
+  {
+    route: "GET /api/monitor/ring",
+    summary: "the tool ring at the owner's pointer for Admin → Tool ring: its settings, the starting set, the installed programs it can hold, and whether the running ring has these settings; through di-tool-ring on this computer",
+    reach: "read",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). 240 calls a minute (429)."
+  },
+  {
+    route: "PUT /api/monitor/ring",
+    summary: "saves the tool ring's settings (which tools, order, names, the button that opens it); the ring takes them at once",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). di-tool-ring checks them: built-in tools, web addresses, installed programs and desktop numbers only, never a command; settings on stdin, fixed argument list, no shell; the save before is kept."
+  },
+  {
+    route: "POST /api/monitor/ring/draw",
+    summary: "a picture of the ring as these settings make it, drawn by the ring's own code, with the place of each tile; saves nothing",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Settings on stdin, fixed argument list, no shell; 240 calls a minute (429)."
+  },
+  {
+    route: "POST /api/monitor/ring/back",
+    summary: "goes back to the tool ring's settings before the last save; a second time goes forward again",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Fixed argument list, no shell."
+  },
+  {
+    route: "GET /api/monitor/term",
+    summary: "the agent chats running on this computer's di-chat tmux socket: name, title, folder, size, watchers, ended",
+    reach: "read",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage)."
+  },
+  {
+    route: "GET /api/monitor/term/stacks",
+    summary: "the dev stacks di-dev lists, for the Chats tab's page pane",
+    reach: "read",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage)."
+  },
+  {
+    route: "POST /api/monitor/term/stacks/:tree/up",
+    summary: "starts one dev stack by its tree name through di-dev up",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Tree name checked (letters, digits, dot, dash, underscore); fixed argument list, no shell."
+  },
+  {
+    route: "POST /api/monitor/term/start",
+    summary: "starts a new background chat (di-chat --bg) in a folder a chat already uses",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Name and folder checked; fixed argument list, no shell."
+  },
+  {
+    route: "POST /api/monitor/term/:name/type",
+    summary: "types one line into that chat's own pane as keys, then Enter (his answer, never a paste)",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). One line, control characters removed, length capped."
+  },
+  {
+    route: "POST /api/monitor/term/:name/close",
+    summary: "closes that chat the way it closes itself (/exit)",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage)."
+  },
+  {
+    route: "POST /api/monitor/term/:name/keys",
+    summary: "sends raw keys from the page's terminal to a chat the page is watching",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Only to an open watch of this page; size capped."
+  },
+  {
+    route: "POST /api/monitor/term/:name/size",
+    summary: "sets the size of a watched chat when this page leads it (another client keeps its own size)",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage)."
+  },
+  {
+    route: "GET /api/monitor/term/:name/watch",
+    summary: "the chat's pane as server-sent events: first screen, live bytes, size and end",
+    reach: "read",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). At most 6 watches: at the cap the oldest makes room and is told why; heartbeat every 20 s."
+  },
+  {
+    route: "POST /api/monitor/term/:name/unwatch",
+    summary: "ends this page's watch of a chat when the page leaves it (frees it even if a proxy keeps the stream open)",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the local tier only (dev and prod answer the unknown-route 404), Monitor admin gate, a browser on this same computer at di's own address with nothing in between (DI_ALLOW_LAN_DEVICES does not open it), di's own page only (Sec-Fetch-Site same-origin, requireOwnPage). Only an open watch of this chat, by its id."
   },
   {
     route: "GET /api/agent-board/session/:sessionId",

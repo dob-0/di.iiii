@@ -106,7 +106,7 @@ const CATCH_UP_MAX_MS = 100
 // second set), 80 ms 3 of 3; without it no value 40-120 passed (the misses were ticks of 26-46 ms
 // against a 20 ms queue, not stalls longer than the lead). So 60 is the smallest that passes.
 const LEAD_MS = 60
-// Emilya's name for the same thing (PR #1218 topped the cube up to CUSHION_MS = 100): one pacing, dev's LEAD_MS; the alias keeps her name.
+// Sample User B's name for the same thing (PR #1218 topped the cube up to CUSHION_MS = 100): one pacing, dev's LEAD_MS; the alias keeps her name.
 const CUSHION_MS = LEAD_MS
 const INFO_POLL_MS = 1000
 const SHUTDOWN_WAIT_MS = 250

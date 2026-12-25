@@ -52,9 +52,15 @@ describe('the sitemap', async () => {
 
     it('keeps every URL the hand-kept file had', () => {
         for (const p of ['/', '/spaces', '/open', '/network', '/wiki', '/suite', '/wcc', '/br_id_ge',
-            '/beyond-form', '/algovrithm', '/dilijan', '/azd', '/platform-recordar', '/cascade', '/the-light-put-back']) {
+            '/beyond-form', '/algovrithm', '/azd', '/platform-recordar']) {
             expect(locs.has(`https://diiii.xyz${p}`), p).toBe(true)
         }
+    })
+
+    // Public check 2026-11-29: both are private on diiii.xyz — a crawler met a
+    // sign-in wall, and the sitemap named them to anyone.
+    it('names no private space', () => {
+        for (const p of ['/cascade', '/the-light-put-back']) expect(locs.has(`https://diiii.xyz${p}`), p).toBe(false)
     })
 
     it('escapes what XML needs escaped and drops a date that is not one', () => {

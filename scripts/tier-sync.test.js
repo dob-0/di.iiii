@@ -75,7 +75,7 @@ describe('planSync', () => {
     it('never plans to remove what only the destination has', () => {
         const plan = planSync({
             source: { main: ['a'] },
-            destination: { main: ['a', 'b', 'c'], dilijan: ['camp'] }
+            destination: { main: ['a', 'b', 'c'], camp: ['camp'] }
         })
         expect(plan).toEqual([])
     })
@@ -140,18 +140,18 @@ describe('planAudit', () => {
     // The blindness this whole mode exists to end: planSync sees nothing here,
     // because both tiers hold the same slug.
     it('sees the same slug holding different work', () => {
-        const source = { dilijan: { welcome: sig(0) } }
-        const destination = { dilijan: { welcome: sig(265) } }
+        const source = { camp: { welcome: sig(0) } }
+        const destination = { camp: { welcome: sig(265) } }
         expect(planSync({
-            source: { dilijan: ['welcome'] },
-            destination: { dilijan: ['welcome'] }
+            source: { camp: ['welcome'] },
+            destination: { camp: ['welcome'] }
         })).toEqual([])
 
         const audit = planAudit({ source, destination })
         expect(audit.missing).toEqual([])
         expect(audit.extra).toEqual([])
         expect(audit.differs).toHaveLength(1)
-        expect(audit.differs[0]).toMatchObject({ spaceId: 'dilijan', projectId: 'welcome' })
+        expect(audit.differs[0]).toMatchObject({ spaceId: 'camp', projectId: 'welcome' })
         expect(audit.differs[0].source.entities).toBe(0)
         expect(audit.differs[0].destination.entities).toBe(265)
     })
@@ -181,8 +181,8 @@ describe('planAudit', () => {
             entities: [{ components: { media: { assetId: id } } }]
         })
         const audit = planAudit({
-            source: { dilijan: { welcome: withAsset('a'.repeat(64)) } },
-            destination: { dilijan: { welcome: withAsset('b'.repeat(64)) } }
+            source: { camp: { welcome: withAsset('a'.repeat(64)) } },
+            destination: { camp: { welcome: withAsset('b'.repeat(64)) } }
         })
         expect(audit.differs).toEqual([])
         expect(audit.readdressed).toHaveLength(1)
@@ -197,8 +197,8 @@ describe('planAudit', () => {
             entities: [{ components: { media: { assetId: id } } }]
         })
         const audit = planAudit({
-            source: { dilijan: { welcome: photo('a'.repeat(64), 'day2-01_photo.jpg') } },
-            destination: { dilijan: { welcome: photo('b'.repeat(64), 'day3-09_photo.jpg') } }
+            source: { camp: { welcome: photo('a'.repeat(64), 'day2-01_photo.jpg') } },
+            destination: { camp: { welcome: photo('b'.repeat(64), 'day3-09_photo.jpg') } }
         })
         expect(audit.readdressed).toEqual([])
         expect(audit.differs).toHaveLength(1)
@@ -221,17 +221,17 @@ describe('planAudit', () => {
 describe('planChanged', () => {
     const sig = (n) => documentSignature({ entities: Array.from({ length: n }, (_, i) => ({ id: `e${i}` })) })
     const audit = (differs, missing = []) => ({ missing, extra: [], differs, readdressed: [] })
-    const row = (projectId, a, b) => ({ spaceId: 'dilijan', projectId, source: sig(a), destination: sig(b) })
+    const row = (projectId, a, b) => ({ spaceId: 'camp', projectId, source: sig(a), destination: sig(b) })
 
     it('pushes what is missing and what only the source changed', () => {
         const r = row('welcome', 5, 3)
         const { push, refuse } = planChanged({
             audit: audit([r], [{ spaceId: 'open', projectId: 'new-thing', source: sig(1) }]),
             // the destination is exactly what we last synced there
-            baseline: { 'dilijan/welcome': r.destination.shape }
+            baseline: { 'camp/welcome': r.destination.shape }
         })
         expect(refuse).toEqual([])
-        expect(push.map((p) => `${p.spaceId}/${p.projectId}`)).toEqual(['open/new-thing', 'dilijan/welcome'])
+        expect(push.map((p) => `${p.spaceId}/${p.projectId}`)).toEqual(['open/new-thing', 'camp/welcome'])
         expect(push[1].why).toBe('changed here')
     })
 
@@ -242,7 +242,7 @@ describe('planChanged', () => {
         const r = row('welcome', 5, 3)
         const { push, refuse } = planChanged({
             audit: audit([r]),
-            baseline: { 'dilijan/welcome': sig(9).shape }   // destination moved since then
+            baseline: { 'camp/welcome': sig(9).shape }   // destination moved since then
         })
         expect(push).toEqual([])
         expect(refuse).toHaveLength(1)
@@ -481,7 +481,7 @@ describe('an overwrite that removes media is counted, and refused without the ex
 describe('applySkip', () => {
     const plan = [
         { spaceId: 'br-id-ge', createSpace: false, projects: ['n2-seed', 'ops-board'] },
-        { spaceId: 'dilijan', createSpace: false, projects: ['camp', 'desk'] },
+        { spaceId: 'camp', createSpace: false, projects: ['camp', 'desk'] },
         { spaceId: 'aaa', createSpace: true, projects: ['name'] }
     ]
 
@@ -490,7 +490,7 @@ describe('applySkip', () => {
     })
 
     it('holds back a whole space, and never creates a space left with nothing', () => {
-        const out = applySkip(plan, ['aaa', 'dilijan/camp', 'dilijan/desk'])
+        const out = applySkip(plan, ['aaa', 'camp/camp', 'camp/desk'])
         expect(out.map((item) => item.spaceId)).toEqual(['br-id-ge'])
     })
 

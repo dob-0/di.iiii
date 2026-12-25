@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cascadeCoincidentWindows, pickEscapeWindow } from './windowCascade.js'
 
-// NOPA audit F8 (2026-10-02): Gear, People, To do and Budget each opened on
+// Nodes audit F8 (2026-10-02): Gear, People, To do and Budget each opened on
 // the same saved spot, one exactly on top of the next, so only the last one
 // could be seen and nothing said three more were under it.
 describe('cascadeCoincidentWindows', () => {

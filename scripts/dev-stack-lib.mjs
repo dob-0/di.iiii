@@ -157,7 +157,7 @@ export const classifyAttach = (health, serverRoot) => {
         attach: false,
         message: `the port is held by ${who}, not by this checkout (${serverRoot}). `
             + 'Attaching would edit a database this tree does not own. '
-            + 'Use another port (VITE_API_BASE_URL=http://localhost:<free port>/serverXR), `di-dev up <tree>` on aylmo, '
+            + 'Use another port (VITE_API_BASE_URL=http://localhost:<free port>/serverXR), `di-dev up <tree>` on main-desk, '
             + 'or `di down` the owner yourself. Nothing was started or stopped.'
     }
 }

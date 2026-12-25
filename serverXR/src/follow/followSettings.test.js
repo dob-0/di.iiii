@@ -7,25 +7,25 @@ const { planSettings, readSettings } = require('./followSettings.js')
 const space = (over = {}) => ({ label: 'Laser', isPublic: false, publishedProjectId: null, ...over })
 
 describe('planSettings — the space address (N1279)', () => {
-    const at = (over = {}) => space({ id: 'dilijan', slug: 'dilijan', ...over })
+    const at = (over = {}) => space({ id: 'camp', slug: 'camp', ...over })
 
     it('carries the address the host chose, apart from the patch', () => {
-        const { patch, slug } = planSettings({ host: at({ slug: 'dilijan-camp' }), local: at() })
-        expect(slug).toBe('dilijan-camp')
+        const { patch, slug } = planSettings({ host: at({ slug: 'sample-camp' }), local: at() })
+        expect(slug).toBe('sample-camp')
         expect(patch).toEqual({})
     })
 
     it('a host with no chosen address never clears this copy\'s', () => {
-        expect(planSettings({ host: at(), local: at({ slug: 'dilijan-camp' }) }).slug).toBe(null)
-        expect(planSettings({ host: at({ slug: null }), local: at({ slug: 'dilijan-camp' }) }).slug).toBe(null)
+        expect(planSettings({ host: at(), local: at({ slug: 'sample-camp' }) }).slug).toBe(null)
+        expect(planSettings({ host: at({ slug: null }), local: at({ slug: 'sample-camp' }) }).slug).toBe(null)
     })
 
     it('nothing to carry when both already agree', () => {
-        expect(planSettings({ host: at({ slug: 'dilijan-camp' }), local: at({ slug: 'dilijan-camp' }) }).slug).toBe(null)
+        expect(planSettings({ host: at({ slug: 'sample-camp' }), local: at({ slug: 'sample-camp' }) }).slug).toBe(null)
     })
 
     it('readSettings keeps the id and the slug', () => {
-        expect(readSettings({ space: { id: 'dilijan', slug: 'dilijan-camp', label: 'D' } })).toMatchObject({ id: 'dilijan', slug: 'dilijan-camp' })
+        expect(readSettings({ space: { id: 'camp', slug: 'sample-camp', label: 'D' } })).toMatchObject({ id: 'camp', slug: 'sample-camp' })
     })
 })
 

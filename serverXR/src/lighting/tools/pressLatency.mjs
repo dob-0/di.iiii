@@ -2,7 +2,7 @@
 // Press latency bench for the light desk (measure the server half of "a pad press feels instant").
 //
 //   node serverXR/src/lighting/tools/pressLatency.mjs <desk base url> [--n 20] [--gap 1500] [--burst 4] [--out file.json]
-//   e.g. http://127.0.0.1:4327/light/space/reika/        (a di-dev scratch desk with output OFF; never the live desk)
+//   e.g. http://127.0.0.1:4327/light/space/sample-night/        (a di-dev scratch desk with output OFF; never the live desk)
 //
 // Each press fires a look through POST api/looks/fire, alternating between looks, and times:
 //   post     send -> reply (the client's wire + the server's time for the route)

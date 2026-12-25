@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createMembers } from './members.js'
 
 const hello = (overrides = {}) => ({
-    machine: { id: 'm-1', name: 'asuz' },
+    machine: { id: 'm-1', name: 'team-laptop' },
     release: '0.5.0',
     part: 'stage',
     room: null,
@@ -21,7 +21,7 @@ describe('createMembers', () => {
         const entry = members.upsert(hello(), { address: '192.168.88.10', via: 'hello' })
 
         expect(entry).toEqual({
-            machine: { id: 'm-1', name: 'asuz' },
+            machine: { id: 'm-1', name: 'team-laptop' },
             release: '0.5.0',
             part: 'stage',
             room: null,

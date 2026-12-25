@@ -22,6 +22,7 @@ const { onThisMachine: onThisMachineDefault } = require('./onThisMachine')
 const { httpRequest } = require('../httpClient')
 const { viaFollower, isPeerId, serverKey } = require('./hub')
 const { isGuestSubject } = require('../authAccess')
+const { mergeThings } = require('./things')
 
 // Same test the rest of the server uses to tell a stranger from an owner or a
 // trusted collaborator (see authAccess.js, index.js) — never invented fresh
@@ -37,10 +38,19 @@ const isGuestActor = (authState) => Boolean(authState) && (authState.type === 'g
 // peer's name (the client already reads `peer.machineName || peer.machineId.slice(0, 8)`,
 // its existing fallback for "no name was ever given" — a guest sees that same
 // honest shrug, never the name a person picked).
+// The same for what a machine read of its own hardware (screens by name,
+// keyboards, USB, graphics, …): an anonymous visitor to a public space is an
+// "editor" here, and never needs to know what is plugged into the owner's
+// machines. What the page itself listed (its cameras, mics, its one screen)
+// travels as before.
 const redactForGuest = ({ machine, peers, ...rest }) => ({
     ...rest,
     machine: machine ? { ...machine, name: null } : machine,
-    peers: (peers || []).map((peer) => ({ ...peer, machineName: null }))
+    peers: (peers || []).map((peer) => ({
+        ...peer,
+        machineName: null,
+        ...(Array.isArray(peer.devices) ? { devices: peer.devices.filter((device) => device?.from !== 'machine') } : {})
+    }))
 })
 
 const MAX_WAIT_SECONDS = 25
@@ -104,7 +114,11 @@ function registerMachineRoutes(router, {
     normalizeSpaceId = (value) => value,
     spaceExists = null,
     forward = forwardOverHttp,
-    onThisMachine = onThisMachineDefault
+    onThisMachine = onThisMachineDefault,
+    // What this machine itself has (things.js): screens, capture cards, MIDI,
+    // USB, graphics, keyboard and mouse. Null on a hosted tier: a server in a
+    // data centre has nothing of the owner's to share.
+    machineThings = null
 }) {
     const requireSpaceEditor = async (req, res, next) => {
         try {
@@ -140,12 +154,13 @@ function registerMachineRoutes(router, {
         return messages
     }
 
-    router.post('/api/spaces/:spaceId/machines/hello', requireSpaceEditor, (req, res) => {
+    router.post('/api/spaces/:spaceId/machines/hello', requireSpaceEditor, async (req, res) => {
         const spaceId = req.machineSpaceId
         const me = machine()
         const { peerId, role = null, devices = [], projects = null, capture = null } = req.body || {}
         const away = !onThisMachine(req)
-        const result = hub.hello(spaceId, { peerId, role, devices, projects, capture, away, machine: me })
+        const all = !away && machineThings ? mergeThings(devices, await machineThings()) : devices
+        const result = hub.hello(spaceId, { peerId, role, devices: all, projects, capture, away, machine: me })
         if (result.error) return res.status(result.status).json({ error: result.error })
         // `away`: this page's browser is not on this machine — it must not act
         // as this machine (onThisMachine.js).

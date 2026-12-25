@@ -1,7 +1,7 @@
 #!/bin/sh
 # pack-preview.sh — build a preview artifact on THIS machine without cooking it.
 #
-# aylmo's CPU package sits at 92-100 °C under a full build (its cooler is the fault; it has hard-locked
+# main-desk's CPU package sits at 92-100 °C under a full build (its cooler is the fault; it has hard-locked
 # twice under load). This runs `npm run di:pack` on one core at the lowest priority and PAUSES the whole
 # build (SIGSTOP on its process group) while the package is at or above --pause-at, resuming it (SIGCONT)
 # once it is at or below --resume-at. A build that ends while paused is resumed first, never left stopped.

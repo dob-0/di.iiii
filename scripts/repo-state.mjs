@@ -197,7 +197,7 @@ const getUnmergedBranches = () => {
 
 // `currentOnly` describes just the checkout this runs in. The push gate
 // (start-check --code-only) reads nothing else, and enriching every worktree
-// costs a `git status` + merge/upstream checks per worktree: on aylmo
+// costs a `git status` + merge/upstream checks per worktree: on main-desk
 // (204 di.iiii worktrees, a laptop with a fan fault) that held the CPU at
 // 95-100 °C for minutes on every push (measured 2026-10-02).
 const getEnrichedWorktrees = ({ currentOnly = false } = {}) => {

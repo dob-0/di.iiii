@@ -126,13 +126,13 @@ describe('the file picker on a video/image source', () => {
 
 describe('picking an NDI source by name', () => {
     const MACHINES = [
-        { id: 'm1', name: 'aylmo', self: true, devices: [{ kind: 'camera', id: 'a', label: 'HD Webcam' }] },
+        { id: 'm1', name: 'main-desk', self: true, devices: [{ kind: 'camera', id: 'a', label: 'HD Webcam' }] },
         {
             id: 'm2',
             name: 'win',
             self: false,
             devices: [
-                { kind: 'ndi', id: 'AYLMO (td_out_windows)', label: 'AYLMO (td_out_windows)' },
+                { kind: 'ndi', id: 'MAIN-DESK (td_out_windows)', label: 'MAIN-DESK (td_out_windows)' },
                 { kind: 'ndi', id: 'WIN (OBS)', label: 'WIN (OBS)' }
             ]
         }
@@ -150,7 +150,7 @@ describe('picking an NDI source by name', () => {
     it('suggests every source any machine can see, with the machine that sees it', () => {
         const { container } = inspector('')
         const options = [...container.querySelectorAll('#map-ndi-sources option')]
-        expect(options.map((option) => option.value)).toEqual(['AYLMO (td_out_windows)', 'WIN (OBS)'])
+        expect(options.map((option) => option.value)).toEqual(['MAIN-DESK (td_out_windows)', 'WIN (OBS)'])
         expect(options[0].textContent).toBe('win')
     })
 

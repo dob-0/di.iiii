@@ -51,7 +51,7 @@ describe('the identification card a new surface is born showing', () => {
     })
 
     it('draws nothing above 40% brightness, and nothing near white', () => {
-        const { container } = render(<MapTestPattern pattern="card" width={640} height={360} label="ԳՈՌ" />)
+        const { container } = render(<MapTestPattern pattern="card" width={640} height={360} label="ԱՆՈՒՆ" />)
         const inks = inksOf(container)
         expect(inks.length).toBeGreaterThan(2)
         inks.forEach(({ value, channels }) => {
@@ -63,21 +63,21 @@ describe('the identification card a new surface is born showing', () => {
     it('is warm — every ink it draws has more red in it than blue', () => {
         // "Warm colours only" is the other half of the rule. A dim BLUE card
         // would pass the brightness check and still break the instruction.
-        const { container } = render(<MapTestPattern pattern="card" width={640} height={360} label="ԳՈՌ" />)
+        const { container } = render(<MapTestPattern pattern="card" width={640} height={360} label="ԱՆՈՒՆ" />)
         inksOf(container).forEach(({ value, channels: [r, , b] }) => {
             expect(r, `${value} is not a warm colour`).toBeGreaterThanOrEqual(b)
         })
     })
 
     it('says which surface it is, so several can be aimed one at a time', () => {
-        const { container } = render(<MapTestPattern pattern="card" width={640} height={360} label="ԳՈՌ" />)
-        expect(container.querySelector('text')?.textContent).toBe('ԳՈՌ')
+        const { container } = render(<MapTestPattern pattern="card" width={640} height={360} label="ԱՆՈՒՆ" />)
+        expect(container.querySelector('text')?.textContent).toBe('ԱՆՈՒՆ')
     })
 })
 
 describe('the alignment grid', () => {
     it('is still full white on black — the person on the ladder needs it bright', () => {
-        const { container } = render(<MapTestPattern pattern="grid" width={640} height={360} label="ԳՈՌ" />)
+        const { container } = render(<MapTestPattern pattern="grid" width={640} height={360} label="ԱՆՈՒՆ" />)
         const inks = inksOf(container)
         expect(inks.some(({ value }) => value.toLowerCase() === '#ffffff')).toBe(true)
         expect(inks.some(({ value }) => value.toLowerCase() === '#000000')).toBe(true)

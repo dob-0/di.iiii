@@ -1,0 +1,51 @@
+{
+  "key": "upscale",
+  "label": "Sharpen",
+  "model": {
+    "id": "ByteDance-Seed/SeedVR2-3B",
+    "revision": "37255ff8cccfb01071b87f635a5948ca8d53117c",
+    "licence": "apache-2.0",
+    "use": "public and commercial use allowed",
+    "card_url": "https://huggingface.co/ByteDance-Seed/SeedVR2-3B",
+    "checked": "2026-12-07",
+    "runtime": "ComfyUI Comfy-Org/ComfyUI@237920dcce5b5c100e91789f9058c486ceeb60cc",
+    "files_card_url": "https://huggingface.co/Comfy-Org/SeedVR2",
+    "files_licence": "apache-2.0",
+    "files": [
+      {
+        "repo": "Comfy-Org/SeedVR2",
+        "revision": "a31b4bb015e3c4c5e0f518cfbe071c808e3929ce",
+        "path": "diffusion_models/seedvr2_3b_fp16.safetensors",
+        "sha256": "98669fd2c06df5eca88baf68cd5c478775c8e61fc110e598c52b350145ea2660",
+        "folder": "diffusion_models",
+        "gb": 6.78
+      },
+      {
+        "repo": "Comfy-Org/SeedVR2",
+        "revision": "a31b4bb015e3c4c5e0f518cfbe071c808e3929ce",
+        "path": "vae/seedvr2_ema_vae_fp16.safetensors",
+        "sha256": "20678548f420d98d26f11442d3528f8b8c94e57ee046ef93dbb7633da8612ca1",
+        "folder": "vae",
+        "gb": 0.5
+      }
+    ],
+    "use_source": "public and commercial (card: \"SeedVR and SeedVR2 are licensed under the Apache 2.0.\")"
+  },
+  "gpu": "L4",
+  "input": "picture",
+  "output": "image/png",
+  "prompt": "none",
+  "options": {
+    "scale": {
+      "choices": [
+        2,
+        4
+      ],
+      "default": 2
+    }
+  },
+  "endpoint": "di-create-upscale",
+  "timeout_s": 300,
+  "order": 3,
+  "group": "Pictures"
+}

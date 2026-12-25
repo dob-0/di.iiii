@@ -38,7 +38,7 @@ const { SPACES } = vi.hoisted(() => ({
         // the platform's own space: named in data like any other (spaces/main/di-space.space.json)
         platform: { id: 'main', slug: 'di-iiii', label: 'Home', publishedProjectId: 'p' },
         // a space with a name and an address of its own
-        named: { id: 'dilijan', slug: 'dilijan-camp', label: 'Dilijan As A Screen', publishedProjectId: 'p' },
+        named: { id: 'camp', slug: 'sample-camp', label: 'Sample Camp As A Screen', publishedProjectId: 'p' },
         // a space nobody named
         unnamed: { id: 'queerlab', slug: 'queer-lab', label: '', publishedProjectId: 'p' }
     }
@@ -407,7 +407,7 @@ describe('the bar says one name per space, on every surface', () => {
 
     const NAME_SPACES = [
         { name: 'the platform\'s own space', space: SPACES.platform, typed: ['main', 'di-iiii'], says: 'di.iiii · Home', link: '/di-iiii' },
-        { name: 'a named space', space: SPACES.named, typed: ['dilijan', 'dilijan-camp'], says: 'di.iiii · Dilijan As A Screen', link: '/dilijan-camp' },
+        { name: 'a named space', space: SPACES.named, typed: ['camp', 'sample-camp'], says: 'di.iiii · Sample Camp As A Screen', link: '/sample-camp' },
         { name: 'a space nobody named', space: SPACES.unnamed, typed: ['queerlab', 'queer-lab'], says: 'di.iiii · queer-lab', link: '/queer-lab' }
     ]
 

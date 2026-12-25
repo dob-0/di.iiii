@@ -7,7 +7,7 @@ const NEW = ['top.freeze', 'top.silhouette', 'top.lineart', 'top.glitch', 'top.p
 const playing = () => trigger(setClip(createDeck({ layers: 1, columns: 1 }), 0, 0, { kind: 'asset', asset: 'a1' }), 0, 0)
 const expand = (deck) => expandDeck({ id: 'D', type: 'vj.deck', values: { deck } }, [])
 
-describe('Platina look effects', () => {
+describe('Venue B look effects', () => {
     it.each(NEW)('%s is offered by the deck, with main params that exist on the operator', (type) => {
         expect(EFFECT_TYPE_IDS).toContain(type)
         const main = effectMainParams(type)

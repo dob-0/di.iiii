@@ -71,8 +71,8 @@ describe('spaceStore ownership + quota counting', () => {
 
     it('persists the trusted list, de-duplicated, and reads an empty one as []', async () => {
         const store = await makeStore()
-        await store.saveSpaceMeta('wcc', store.buildMeta('wcc', { ownerUserId: 'emilya', trustedUserIds: ['taron', 'taron', ' ', 'ani'] }))
-        expect((await store.loadSpaceMeta('wcc')).trustedUserIds).toEqual(['taron', 'ani'])
+        await store.saveSpaceMeta('wcc', store.buildMeta('wcc', { ownerUserId: 'sample-user-b', trustedUserIds: ['sample-user-d', 'sample-user-d', ' ', 'ani'] }))
+        expect((await store.loadSpaceMeta('wcc')).trustedUserIds).toEqual(['sample-user-d', 'ani'])
 
         // PATCH-style update replaces the list; omitting it keeps it.
         await store.upsertSpaceMeta('wcc', { trustedUserIds: ['ani'] })

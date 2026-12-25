@@ -123,7 +123,7 @@ address).
 |---|---|---|
 | **Sandbox hand-off** `promoteGuestSandbox` (`index.js:854-889`) | At sign-in, moves the guest sandbox with its projects, ops and files onto the account's sandbox, marks it permanent, and fixes each project's space id. Runs for GitHub, Google, Telegram, password and magic link. | automatic, in the browser |
 | `.diiii` file (export `GET /api/spaces/:id/bundle`, import `POST /api/spaces/bundle`) | The whole space: scene, op log, projects, files. | the person: export from Spaces or `di save`; import needs an account |
-| Per-space sync key + `di follow` (`follow/follower.js`) | Copies a space between two servers, both ways, through the op log. | CLI, install to install. Proven on asuz↔aylmo; **carries no files yet**; untested over the internet |
+| Per-space sync key + `di follow` (`follow/follower.js`) | Copies a space between two servers, both ways, through the op log. | CLI, install to install. Proven on team-laptop↔main-desk; **carries no files yet**; untested over the internet |
 | `di link` / `di sync` | Records a remote and a key; reports what differs. | CLI; writes nothing |
 | `tier-sync`, `space-pull`, `local-mirror`, `space-sync` | Move spaces between local, staging and prod. | developers only, admin tokens |
 
@@ -254,7 +254,7 @@ would:
 4. Have the install store it through the existing `di link`, and start the
    existing **follower** against that address.
 
-From then on edits travel both ways, as asuz↔aylmo already proved.
+From then on edits travel both ways, as team-laptop↔main-desk already proved.
 
 **What this is NOT:**
 - Not a new sync engine. The follower and op log are the engine.

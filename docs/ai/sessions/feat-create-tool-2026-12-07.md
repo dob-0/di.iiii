@@ -1,0 +1,8 @@
+## 2026-12-07 — Create: anyone signed in makes with open models (pictures, 3D, video, sound) on a rented GPU
+
+- Owner 2026-12-06/07: "di open tools and everyone can login and create", "we dont sell", "where is the other agents 3d, voice and other others all possible". Not on Colab: its terms forbid giving others access, sold or not.
+- New page `/{space}/create` (src/create/): kinds in three groups (Pictures: make, change, sharpen, cut out, depth · 3D and video · Sound: voice, music, to text, clean), a starting file (upload or one made here), words, each kind's own options, results shown by type, a consent tick before copying a voice.
+- New routes `GET|POST /api/spaces/:spaceId/create` (serverXR/src/createRoutes.js, createStore.js): editors of the space make; a per-person daily share (DI_CREATE_DAILY_MAX, default 20) counted only on success; the GPU is called with Modal proxy auth (DI_CREATE_MODAL_URL with `{endpoint}`, DI_CREATE_MODAL_KEY, DI_CREATE_MODAL_SECRET); the result is saved as a space asset with words, person, kind, model and GPU seconds. Off (kinds not ready, POST 503) when the key is missing.
+- GPU side `services/create-gpu/`: one Modal app (`app.py`), 11 kinds, each `kinds.d/<key>.json` pinned to a model revision whose licence allows public and commercial use (checked 2026-12-07); ComfyUI pinned where it supports the model. Left out on licence: Hunyuan3D/HunyuanVideo/Foley (region ban), LTX, Stable Audio, MiniMax Music (revenue caps), OmniVoice and DA3-LARGE/GIANT (non-commercial).
+- Not yet run on a GPU: needs the owner's Modal sign-up; model3d also needs an HF token approved for the gated DINOv3 weights.
+- `create` reserved as a space word after checking 404 on diiii.xyz, dev.diiii.xyz and the local install.

@@ -54,7 +54,7 @@ const session = (overrides = {}) => ({
     ...overrides
 })
 
-const signedIn = () => session({ authenticated: true, type: 'session', label: 'Taron' })
+const signedIn = () => session({ authenticated: true, type: 'session', label: 'Sample User D' })
 
 describe('SignInSurface after a sign-in made on it', () => {
     afterEach(() => {
@@ -94,7 +94,7 @@ describe('SignInSurface after a sign-in made on it', () => {
         mockUseAuthSession.mockReturnValue(signedIn())
         render(<SignInSurface onSignedIn={onSignedIn} />)
 
-        expect(await screen.findByText(/You are signed in as Taron/)).toBeInTheDocument()
+        expect(await screen.findByText(/You are signed in as Sample User D/)).toBeInTheDocument()
         expect(onSignedIn).not.toHaveBeenCalled()
         expect(mockAppNavigate).not.toHaveBeenCalled()
     })

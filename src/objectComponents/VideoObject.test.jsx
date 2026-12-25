@@ -72,7 +72,7 @@ describe('VideoObject network cost', () => {
         expect(created[0].getAttribute('src')).toBe('')
     })
 
-    // /wcc/main's meri-andreasyan has three entities on one 12.36MB clip.
+    // /wcc/main's sample-user-d3 has three entities on one 12.36MB clip.
     // Before sharing, that was three downloads of identical bytes.
     it('shares one element across objects with the same source and settings', () => {
         const created = countCreatedVideos()

@@ -27,7 +27,7 @@ const { getSpaceSettings } = await import('../../services/spaceSettings.js')
 describe('DirectorPanelWindow on a server without the piece\'s space', () => {
     it('makes no settings request and says plainly what is missing', async () => {
         vi.clearAllMocks()
-        listServerSpaces.mockResolvedValue([{ id: 'hayfilm' }])
+        listServerSpaces.mockResolvedValue([{ id: 'sample-venue' }])
         render(<DirectorPanelWindow node={{ values: {} }} />)
         expect(await screen.findByTestId('panel')).toBeTruthy()
         expect(getSpaceSettings).not.toHaveBeenCalled()
@@ -48,7 +48,7 @@ describe('DirectorPanelWindow on a server without the piece\'s space', () => {
         await new Promise((resolve) => setTimeout(resolve, 20))
         expect(panelRenders).not.toHaveBeenCalled()
         expect(document.body.textContent).not.toMatch(/no space called/)
-        answer([{ id: 'hayfilm' }])
+        answer([{ id: 'sample-venue' }])
         expect(await screen.findByText(/no space called/)).toBeTruthy()
     })
 

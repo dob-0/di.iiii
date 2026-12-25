@@ -14,6 +14,7 @@ const API = 'https://dev.example/serverXR'
 const LOAD = 'scripts/place/rigs/moxir-versions-2026-10-17.json — scripts/rigbuild/load-version.mjs'
 const v = (id, title, extra = {}) => ({ set: SET, id, title, source: LOAD, ...extra })
 const copyOf = (id) => ({ projectId: `moxir-hall-${id}`, id, label: 'old hall 09-29' })
+const hall = (suffix) => `${PRODUCTION.split('-')[0]}-hall-${suffix}` // the production's space id, read from the builder
 const OLDHALL = ['minimal', 'minimal-cut-movers', 'minimal-halo', 'minimal-halo-heads', 'minimal-xflat', 'minimal-xflat-heads']
 const LIVE = ['minimal', 'minimal-cut-movers', 'minimal-halo', 'minimal-halo-heads', 'minimal-xflat', 'minimal-xflat-heads', 'minimal-ground', 'full-ground']
 
@@ -25,9 +26,9 @@ const moxirOnDev = (overrides = {}) => {
         'moxir-hall-middle': { document: markedDoc(v('middle', 'Middle — the line')) },
         ...Object.fromEntries(LIVE.map((id) => [`moxir-hall-${id}`, { document: markedDoc(v(id, `${id} — words`)) }])),
         ...Object.fromEntries(OLDHALL.map((id) => [`moxir-hall-${id}-oldhall-0929`, { document: markedDoc(v(`${id}-oldhall-0929`, `${id} · old hall 09-29`, { copyOf: copyOf(id) })) }])),
-        // brought from PONYO with copy-version --from-api: from == to, so the mark says it is a copy of itself
-        'moxir-hall-known-full': { document: markedDoc(v('known-full', 'Known · full', { copyOf: { projectId: 'moxir-hall-known-full', id: 'known-full', label: 'PONYO 10-04' } })) },
-        'moxir-hall-known-ground': { document: markedDoc(v('known-ground', 'Known · ground', { copyOf: { projectId: 'moxir-hall-known-ground', id: 'known-ground', label: 'PONYO 10-04' } })) },
+        // brought from SHOW-LAPTOP with copy-version --from-api: from == to, so the mark says it is a copy of itself
+        [hall('known-full')]: { document: markedDoc(v('known-full', 'Known · full', { copyOf: { projectId: hall('known-full'), id: 'known-full', label: 'SHOW-LAPTOP 10-04' } })) },
+        [hall('known-ground')]: { document: markedDoc(v('known-ground', 'Known · ground', { copyOf: { projectId: hall('known-ground'), id: 'known-ground', label: 'SHOW-LAPTOP 10-04' } })) },
         'moxir-sources': { document: markedDoc(null), meta: { visibility: 'private' } },
         'moxir-brief': { document: markedDoc(null), meta: { visibility: 'private' } },
         'moxir-truss': { document: markedDoc(null) },
@@ -73,7 +74,7 @@ describe('build-moxir-versions: MOXIR\'s list, derived from what its projects sa
         expect(by['minimal-xflat'].madeFrom).toBe('minimal') // candidateOf in the versions file
         expect(by['minimal-halo'].madeFrom).toBe('minimal') // a variant's `of`
         expect(by['known-full'].madeFrom).toBe('full')
-        expect(by['known-full'].madeBy.install).toMatch(/another install — the copy's label: "PONYO 10-04"/)
+        expect(by['known-full'].madeBy.install).toMatch(/another install — the copy's label: "SHOW-LAPTOP 10-04"/)
         expect(by.minimal.madeBy.tool).toBe('load-version.mjs')
         expect(by.minimal.rig).toEqual({ file: 'scripts/place/rigs/moxir-2026-10-17-minimal.json', blob: null }) // in git, not pinned
         expect(by.ordered.rig.file).toBe('scripts/place/rigs/moxir-2026-10-17.json')

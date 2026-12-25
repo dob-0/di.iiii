@@ -1,6 +1,6 @@
 /**
  * The CLI's twin of serverXR/src/follow/nameResolver.js: where is the install called
- * `ponyo-k7q2`? beacon on this wifi, then DNS of `<label>.<zone>`, then the last
+ * `show-laptop-k7q2`? beacon on this wifi, then DNS of `<label>.<zone>`, then the last
  * address that worked; every route probed under the name before it is believed.
  * The beacon itself is not a twin: both sides import serverXR/src/follow/beacon.js.
  */

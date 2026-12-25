@@ -13,7 +13,7 @@ describe('blackout', () => {
   it('starts off, flips on setBlackout, and remembers who asked', () => {
     const sinks = createSinks({ logger: { warn: () => {} } })
     expect(sinks.isBlackout()).toBe(false)
-    sinks.setBlackout(true, { id: 'm1', name: 'aylmo' })
+    sinks.setBlackout(true, { id: 'm1', name: 'main-desk' })
     expect(sinks.isBlackout()).toBe(true)
   })
 
@@ -21,11 +21,11 @@ describe('blackout', () => {
     const sinks = createSinks()
     const seen = []
     sinks.onBlackout((payload) => seen.push(payload))
-    sinks.setBlackout(true, { id: 'm1', name: 'aylmo' })
-    sinks.setBlackout(true, { id: 'm2', name: 'asuz' }) // no-op: already on
+    sinks.setBlackout(true, { id: 'm1', name: 'main-desk' })
+    sinks.setBlackout(true, { id: 'm2', name: 'team-laptop' }) // no-op: already on
     sinks.setBlackout(false)
     expect(seen).toEqual([
-      { on: true, from: { id: 'm1', name: 'aylmo' } },
+      { on: true, from: { id: 'm1', name: 'main-desk' } },
       { on: false, from: null }
     ])
   })
@@ -107,9 +107,9 @@ describe('registerBuiltinCues', () => {
     registerBuiltinCues(sinks)
     const seen = []
     sinks.events.on('cue', (payload) => seen.push(payload))
-    const result = await sinks.runCue({ id: 'c1', name: 'reload', args: {}, from: { id: 'm1', name: 'aylmo' } })
+    const result = await sinks.runCue({ id: 'c1', name: 'reload', args: {}, from: { id: 'm1', name: 'main-desk' } })
     expect(result.accepted).toBe(true)
-    expect(seen).toEqual([{ name: 'reload', args: {}, from: { id: 'm1', name: 'aylmo' } }])
+    expect(seen).toEqual([{ name: 'reload', args: {}, from: { id: 'm1', name: 'main-desk' } }])
   })
 
   it('show-page accepts a path and emits it', async () => {
@@ -229,7 +229,7 @@ describe('wireLighting', () => {
     const desk = fakeDesk()
     const getDesk = vi.fn(() => desk)
     wireLighting(sinks, { getDesk }, { dataDir: dataDirWithShow })
-    sinks.setBlackout(true, { id: 'm1', name: 'aylmo' })
+    sinks.setBlackout(true, { id: 'm1', name: 'main-desk' })
     expect(getDesk).toHaveBeenCalledTimes(1)
     expect(desk.state.blackout).toBe(true)
     expect(desk.engine.cancelFade).toHaveBeenCalledTimes(1)

@@ -17,6 +17,7 @@ const { colorFxFrame, colorFxVal, sanitizeColorFx } = require('./colorfx');
 const { objectsFrame, objectsLevelAt, sanitizeObjects, restartOnce } = require('./ui/objcore');
 // Video pixel-mapping (from the studio desk): a light under the picture takes its colour.
 const { pixelVal } = require('./pixelmap');
+const { liveFrame } = require('./live');
 
 // Roles that step, never fade (snapMask).
 const STEP_ROLES = new Set(['color', 'gobo', 'prism', 'rotation', 'frost', 'strobe', 'control', 'aux1', 'aux2']);
@@ -235,6 +236,30 @@ function makeFixture(f = {}) {
 }
 
 function clamp8(v) { return Math.max(0, Math.min(255, Math.round(v))); }
+// Where a profile keeps its dimmer's fine byte, under either name it goes by (see the level role in render), or -1.
+function dimmerFineIndex(channels) {
+  const a = channels.indexOf('dimmerFine');
+  return a >= 0 ? a : channels.indexOf('dimmer_fine');
+}
+
+// Group faders -> fixtureId -> { lvl 0..1, pan, tilt }. A fixture in two groups gets both: levels multiply, offsets
+// add. Null for none, so a desk without group faders renders exactly as before they existed.
+function subFrame(list) {
+  if (!Array.isArray(list) || !list.length) return null;
+  const m = new Map();
+  for (const s of list) {
+    if (!s || !Array.isArray(s.fixtureIds)) continue;
+    const lvl = Number.isFinite(s.level) ? Math.max(0, Math.min(255, s.level)) / 255 : 1;
+    const pan = Number.isFinite(s.pan) ? s.pan : 0;
+    const tilt = Number.isFinite(s.tilt) ? s.tilt : 0;
+    for (const id of s.fixtureIds) {
+      const cur = m.get(id) || { lvl: 1, pan: 0, tilt: 0 };
+      cur.lvl *= lvl; cur.pan += pan; cur.tilt += tilt;
+      m.set(id, cur);
+    }
+  }
+  return m.size ? m : null;
+}
 function mapRange(v, lo, hi) { return lo + (hi - lo) * (v / 255); }
 
 // ---- audio-reactive config --------------------------------------------------
@@ -330,6 +355,13 @@ class Engine {
     const out = new Map();
     for (const u of this.universes()) this.buffer(out, u);
     const master = state.blackout ? 0 : (state.master ?? 255) / 255;
+    // GROUP FADERS (submasters, 2026-11-27, Emily's XONE:K2): fixtureId -> { lvl, pan, tilt }, null when there are
+    // none. The level is one more multiplier at exactly the point the master is applied, so the scene, its LFOs
+    // and its effects keep running under a pulled fader and come back as written when it goes up. pan/tilt are
+    // offsets on the REST position (where head motion also sits), so a fan keeps its shape while the row moves.
+    const subs = subFrame(state.submasters);
+    // The K2 live layer (live.js): held on the engine, never in the show. Null when the controller is doing nothing.
+    const live = liveFrame(this.k2, state, now);
     // FX are one more multiplier on the fixture's level, applied at exactly the point the
     // master is applied — so a fixture with a real dimmer channel gets the effect on that
     // channel and nowhere else, instead of being scaled on its colours as well. Blackout
@@ -427,6 +459,10 @@ class Engine {
       const noFx = generic || (excluded.has(f.profile) && !ownFx(f));
       const lv = lfoMap ? lfoMap.get(f.id) : null;
       const sv = stack ? stack.get(f.id) : null;
+      // The K2 live layer for this light (live.js), or null. `mk` is how much of the scene's movement is let through:
+      // 1 = as saved, 0 = standing still at the scene's own values.
+      const L = live ? live.get(f.id) : null;
+      const mk = L ? L.motion : 1;
       // What this fixture is being told, in order of who has the last word: the layer
       // stack, then an LFO, then the fixture's own stored value. The stack sits on top
       // because a layer IS the thing an operator raised a fader on.
@@ -436,7 +472,11 @@ class Engine {
         // drives the lamp's dimmer and light channels to full for the on-phase of the strobe below (R3-I3).
         if (flashing && (role === 'dimmer' || roleKind(role) === 'emitter')) return 255;
         if (sv && sv[role] != null) return sv[role];
-        if (lv && lv[role] != null) return lv[role];
+        if (lv && lv[role] != null) {
+          if (mk >= 1) return lv[role];
+          const rest = f.values[role] ?? ROLE_DEFAULTS[role] ?? 0;
+          return rest + (lv[role] - rest) * mk;
+        }
         return f.values[role];
       };
       // A light under the video takes its pixel colour, blended over the look by the video's
@@ -444,7 +484,14 @@ class Engine {
       // Then a colour effect recolours whatever the stack, the LFOs, the stored look or the
       // video left there. Order: look → video → colour FX → brightness FX / objects / audio →
       // master, blackout.
-      const val = colorFxVal(cfxFrame, f, pixelVal(state, f, profile, excluded, now, baseVal));
+      const sceneVal = colorFxVal(cfxFrame, f, pixelVal(state, f, profile, excluded, now, baseVal));
+      // The K2 has the last word on the channels it names (a colour, a zoom, a flash), above colour FX and video,
+      // and the ring LEDs can take the beam's own colour. Every other channel is the scene's.
+      const val = !L ? sceneVal : function liveVal(role) {
+        if (L.values && L.values[role] != null) return L.values[role];
+        if (L.ringColour) { const m = /^ring([RGB])\d$/.exec(role); if (m) return liveVal(m[1].toLowerCase()); }
+        return sceneVal(role);
+      };
       const headPT = heads && heads.has(f.id) ? headsPose(heads.get(f.id), profile.channels, val) : null;
       // A test move (testmove.js): a short swing of one desk-side axis, live only, like the flash.
       // Fine bytes of 16-bit pan/tilt are written after the channel loop, over the pass-through.
@@ -452,19 +499,29 @@ class Engine {
       const flash = ident(f.id);
       const level = flash != null ? flash * 255 : (f.on === false ? 0 : (val('dimmer') ?? 255));
       const dim = mapRange(level, lim.dimMin, lim.dimMax) / 255;
-      let lvl = master;
+      const sub = subs ? subs.get(f.id) : null;
+      let lvl = sub ? master * sub.lvl : master;
+      // Every moving multiplier below is let through by `mk` (K2 motion depth): 1 - mk * (1 - m).
+      const soften = (m) => (mk >= 1 ? m : 1 - mk * (1 - m));
+      if (L && L.solo) {
+        // The K2 owns this light (a held flash, the strobe): the master and blackout still reach it; the group fader,
+        // the effects and the scene's motion do not.
+        lvl = master * L.gate;
+      } else {
       // The look's own motion first (lookMotion.js), then the desk's global FX on top, as before; a generic-channel or an
       // excluded profile sits out both. Two STROBES never stack on one lamp: a look that strobes is the one flashing
       // source for its lamps and the global strobe sits out for them, so no lamp flashes faster than fx.js's cap.
       const lm = motion && !noScale ? motion.get(f.id) : null;
-      if (lm) lvl *= lm.level / 255;
+      if (lm) lvl *= soften(lm.level / 255);
       if (fxGroup && !noFx && !(lm && lm.strobe && fxGroup.fx.mode === 'strobe')) {
-        lvl *= fxLevel(flashing ? { ...fxGroup.fx, depth: 255 } : fxGroup.fx, f, fxGroup.order.get(f.id) ?? 0, fxGroup.n, now, fxGroup.bounds) / 255;
+        lvl *= soften(fxLevel(flashing ? { ...fxGroup.fx, depth: 255 } : fxGroup.fx, f, fxGroup.order.get(f.id) ?? 0, fxGroup.n, now, fxGroup.bounds) / 255);
       }
-      if (audioOn && !noScale) lvl *= this.audioMult(state, f, profile, now) / 255;
+      if (audioOn && !noScale) lvl *= soften(this.audioMult(state, f, profile, now) / 255);
       // Objects mask the look like an effect does, with the same exemptions, plus a light
       // held still with its own effect 'none'. Identify beats them, as it beats everything.
-      if (objFrame && !noScale && ownFx(f) !== 'none' && flash == null) lvl *= objectsLevelAt(objFrame, +f.x || 0, +f.y || 0) / 255;
+      if (objFrame && !noScale && ownFx(f) !== 'none' && flash == null) lvl *= soften(objectsLevelAt(objFrame, +f.x || 0, +f.y || 0) / 255);
+      if (L) lvl *= L.gate;
+      }
 
       profile.channels.forEach((role, i) => {
         const ch = f.address - 1 + i;
@@ -477,6 +534,20 @@ class Engine {
         const kind = roleKind(role);
         if (kind === 'level') {
           v = dim * 255 * lvl;
+          // A 16-bit dimmer: its fine byte is part of the SAME level, so coarse + fine/256 is scaled as ONE number by the
+          // master, blackout, group faders, effects and the K2 gate. Profiles name that byte two ways — `dimmerFine` (the
+          // role list) and `dimmer_fine` (older patches) — real shows use each; both are
+          // handled here; passed through, a blackout left coarse 0 + fine N, a faint glow (owner N7671: 119 channels lit).
+          // Written after the loop (fineWrites), over whatever the fine channel's own pass writes.
+          const dfi = role === 'dimmer' ? dimmerFineIndex(profile.channels) : -1;
+          if (dfi >= 0 && f.address - 1 + dfi <= 511) {
+            // A dark coarse (a look at dimmer 0, a lamp switched off) keeps its fine byte dark too, as #1422 had it:
+            // a stored fine byte under a 0 dimmer is a glow, not a level (review r1 MUST 1).
+            const fineIn = flash != null || level < 0.5 ? 0 : clamp8(+(val(profile.channels[dfi]) ?? 0) || 0);
+            const exact = Math.max(0, Math.min(255 + 255 / 256, (dim * 255 + (fineIn / 256) * (lim.dimMax - lim.dimMin) / 255) * lvl));
+            v = Math.floor(exact);
+            (fineWrites || (fineWrites = [])).push([f.address - 1 + dfi, Math.min(255, Math.floor((exact - v) * 256))]);
+          }
         } else if (kind === 'position') {
           // The old engine's value FIRST, exactly (pre-fine-trim): Swap -> desk value -> Invert -> the
           // min/max mapping -> a WHOLE trim (truncated toward 0) clamped to the limits. A show that
@@ -488,6 +559,9 @@ class Engine {
           // 8-bit mirror. A fine value of 0 (a look that writes none) gives exactly the old bytes.
           const src = lim.swapPT ? (role === 'pan' ? 'tilt' : 'pan') : role;
           let raw = (headPT && headPT[src] != null) ? headPT[src] : (val(src) ?? 128);
+          // A group fader's offset is in the desk's own pan/tilt, before invert, like every value the desk shows.
+          const off = sub ? (src === 'pan' ? sub.pan : src === 'tilt' ? sub.tilt : 0) : 0;
+          if (off) raw = Math.max(0, Math.min(255, raw + off));
           const inv = role === 'pan' ? lim.invertPan : lim.invertTilt;
           const fineRole = fineRoleIn(profile.channels, role);
           const fineCh = fineRole ? f.address - 1 + profile.channels.indexOf(fineRole) : -1;
@@ -535,8 +609,16 @@ class Engine {
           // flash its dimmer against a colour that emits almost nothing, which is not a
           // lamp you can find. UV and lime stay out of it — they are not white light.
           const held = (role === 'uv' || role === 'lime') ? 0 : 255;
-          const base = flash != null ? held * flash : (val(role) ?? ROLE_DEFAULTS[role] ?? 0);
+          let base = flash != null ? held * flash : (val(role) ?? ROLE_DEFAULTS[role] ?? 0);
+          // K2 "colour -> white": the colour channels move toward full, so the colour washes out to white.
+          if (L && L.white > 0 && flash == null && (role === 'r' || role === 'g' || role === 'b' || role === 'w')) base += (255 - base) * L.white;
           v = base * (hasDimmerCh ? 1 : lvl * dim);
+        } else if (kind === 'fine' && role.endsWith('Fine') && roleKind(role.slice(0, -4)) === 'level') {
+          // The fine byte of a dimmer (the Cameos' dimmerFine) goes dark with its lamp. Passed through, a stored 255
+          // left the beams glowing at 255/65535 through blackout, a K2 mute and the dark half of every strobe.
+          const base = role.slice(0, -4);
+          const coarse = base === 'dimmer' ? dim * 255 * lvl : (flash != null ? 255 : (val(base) ?? 255)) * dim * lvl;
+          v = coarse < 0.5 ? 0 : (val(role) ?? 0);
         } else {
           v = (headPT && headPT[role] != null) ? headPT[role] : (val(role) ?? ROLE_DEFAULTS[role] ?? 0);   // control and fine pass through
         }

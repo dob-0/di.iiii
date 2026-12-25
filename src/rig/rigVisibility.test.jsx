@@ -6,7 +6,7 @@ import { describeRigRows, readRigVisibility } from './rigVisibility.js'
 // so the panel renders its body, and answer /api/rig/visibility per test.
 let rigAnswer = null
 vi.mock('../project/tops/useMachinePresence.js', () => ({
-    useMachinePresence: () => ({ machine: { id: 'm1', name: 'ponyo' }, machines: [{ id: 'm1', name: 'ponyo', self: true, devices: [], pages: 1 }], link: null })
+    useMachinePresence: () => ({ machine: { id: 'm1', name: 'show-laptop' }, machines: [{ id: 'm1', name: 'show-laptop', self: true, devices: [], pages: 1 }], link: null })
 }))
 vi.mock('../services/apiClient.js', () => ({
     apiFetch: vi.fn(async () => {
@@ -33,17 +33,17 @@ describe('readRigVisibility', () => {
 
 describe('describeRigRows', () => {
     it('private: the honest row, and what it heard', () => {
-        const rows = describeRigRows({ state: 'answer', visibility: { visible: false, nearby: [{ id: 'a', name: 'aylmo', address: '192.168.88.231', open: true }] } })
+        const rows = describeRigRows({ state: 'answer', visibility: { visible: false, nearby: [{ id: 'a', name: 'main-desk', address: '192.168.88.231', open: true }] } })
         expect(rows.map((r) => r.text)).toEqual([
             'this machine is private — other di.iiii on the network can\'t see it · di up --lan',
-            '1 other di.iiii on this network: 192.168.88.231 (aylmo)'
+            '1 other di.iiii on this network: 192.168.88.231 (main-desk)'
         ])
     })
 
     it('open: one row per private copy heard, and nothing at all when there is none', () => {
         expect(describeRigRows({ state: 'answer', visibility: { visible: true, nearby: [] } })).toEqual([])
-        const rows = describeRigRows({ state: 'answer', visibility: { visible: true, nearby: [{ id: 'p', name: 'ponyo', address: '192.168.88.125', open: false }] } })
-        expect(rows.map((r) => r.text)).toEqual(['a di.iiii at 192.168.88.125 (ponyo) is on this network but private'])
+        const rows = describeRigRows({ state: 'answer', visibility: { visible: true, nearby: [{ id: 'p', name: 'show-laptop', address: '192.168.88.125', open: false }] } })
+        expect(rows.map((r) => r.text)).toEqual(['a di.iiii at 192.168.88.125 (show-laptop) is on this network but private'])
     })
 
     it('refused: the page is on another machine and the copy serving it is private', () => {
@@ -67,9 +67,9 @@ describe('the desk shows it', () => {
     })
 
     it('an open copy that heard a private one names it', async () => {
-        rigAnswer = { visible: true, nearby: [{ id: 'p', name: 'ponyo', address: '192.168.88.125', open: false }] }
+        rigAnswer = { visible: true, nearby: [{ id: 'p', name: 'show-laptop', address: '192.168.88.125', open: false }] }
         const { findByText } = render(<DeskPanelWindow spaceId="stage" />)
-        expect(await findByText('a di.iiii at 192.168.88.125 (ponyo) is on this network but private')).toBeTruthy()
+        expect(await findByText('a di.iiii at 192.168.88.125 (show-laptop) is on this network but private')).toBeTruthy()
     })
 
     it('a hosted tier (404): no row', async () => {

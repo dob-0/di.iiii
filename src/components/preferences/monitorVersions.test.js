@@ -9,12 +9,12 @@ describe('machines against dev', () => {
   it('says each machine commit and how it stands, and "commit unknown" stays unknown', () => {
     const snap = { tiers: { rows: [
       { id: 'dev', commit: A, builtAt: '2026-11-20T10:00:00Z', behindDev: 0, status: 200 },
-      { id: 'local:aylmo', commit: B, builtAt: null, behindDev: 3, status: 200 },
+      { id: 'local:main-desk', commit: B, builtAt: null, behindDev: 3, status: 200 },
       { id: 'local:old', commit: null, status: 200 }
     ] } }
-    const [dev, aylmo, old] = buildMachines(snap)
+    const [dev, mainDesk, old] = buildMachines(snap)
     expect(dev).toMatchObject({ name: 'dev', short: 'aaaaaaaaa', built: '2026-11-20', note: 'the reference' })
-    expect(aylmo).toMatchObject({ name: 'local · aylmo', behind: 3, tone: 'warning', note: '3 behind dev', built: null })
+    expect(mainDesk).toMatchObject({ name: 'local · main-desk', behind: 3, tone: 'warning', note: '3 behind dev', built: null })
     expect(old).toMatchObject({ short: null, note: 'commit unknown' })
     expect(buildMachines(null)).toEqual([])
   })

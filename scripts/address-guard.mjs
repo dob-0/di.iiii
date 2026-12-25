@@ -4,7 +4,7 @@
 //
 // Why (2026-11-22): a page forward from di-studio.xyz to diiii.xyz went live while
 // GitHub/Google sign-in still returned to di-studio.xyz. The session cookie is
-// host-only, so every sign-in ended signed out on diiii.xyz and Taron's push got 401.
+// host-only, so every sign-in ended signed out on diiii.xyz and Sample User D's push got 401.
 // The forward was a permanent 301, so his browser kept jumping even after the undo.
 //
 // What it checks, per name in address-guard.names.json:

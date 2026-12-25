@@ -80,10 +80,12 @@ const checks = [
         contentTypeIncludes: 'application/json'
     },
     {
+        // A stranger gets the bare health answer here, not the monitor page
+        // (admins only since the public check of 2026-11-29).
         name: 'server monitor',
         path: '/serverXR/',
         expectedStatuses: [200],
-        contentTypeIncludes: 'text/html',
+        contentTypeIncludes: 'application/json',
         bodyExcludes: ['Index of /serverXR/']
     },
     {

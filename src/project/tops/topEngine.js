@@ -13,7 +13,7 @@
 //
 // A remote operator is not computed here. Its picture arrives as video (see
 // setRemoteVideo) and every wire out of it reads that — which is how a patch
-// spans two machines: asuz's Camera In, analysed on the PC, back to asuz.
+// spans two machines: team-laptop's Camera In, analysed on the PC, back to team-laptop.
 //
 // Nothing here knows about React, the project document or the network sync.
 

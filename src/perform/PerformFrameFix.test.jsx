@@ -46,7 +46,7 @@ const lightPosts = () => posts.filter((p) => p.path.startsWith('/light/'))
 const laserBlackouts = () => posts.filter((p) => p.path === '/laser/desk/api/blackout').map((p) => p.body)
 
 describe('Master with another space’s Light desk', () => {
-    const other = { ...ownLight, show: 'platina' }
+    const other = { ...ownLight, show: 'venue-b' }
 
     it('never sends blackout or master to the light, says "other show", and still blacks out deck and laser', async () => {
         const ctx = ctxWith()

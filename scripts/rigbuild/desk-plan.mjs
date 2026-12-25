@@ -298,7 +298,7 @@ const csv = (rows, cols) => [cols.join(','), ...rows.map((r) => cols.map((c) => 
 const liveShowPath = (data, space) => path.join(data, 'spaces', space, 'lighting', 'show.json')
 
 // Where the installed desk may answer: the one given, the install's own port (di.env PORT;
-// 443 on aylmo, behind the gateway) over http and https, and the front door. A gateway answering
+// 443 on main-desk, behind the gateway) over http and https, and the front door. A gateway answering
 // 502/503/504 means di behind it is down. Any other answer means di runs, and its desk would save
 // over the file (or load it half-way). Returns what answered, or null.
 const deskCandidates = (desk, data) => {

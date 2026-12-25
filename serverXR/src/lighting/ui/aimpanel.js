@@ -158,7 +158,9 @@ const aimPanelTrim = (f, k) => +(lim(f)[k]) || 0;
     $('#apLight').addEventListener('click', light);
     let stored = null;
     try { stored = localStorage.getItem('aimPatchHidden'); } catch (e) { /* none */ }
-    patchHidden(stored == null ? window.innerHeight < 1200 : stored === '1', false);
+    // Open unless this browser folded it: the patch list is where a rig is built and read (owner, 2026-12-04: "we need
+    // keep light patch list"). It used to start folded on any window under 1200 px tall, which is every laptop.
+    patchHidden(stored === '1', false);
     $('#apPatchToggle').addEventListener('click', () => patchHidden(!document.querySelector('.page[data-page="setup"]').classList.contains('patch-min'), true));
 
     const stage = document.querySelector('.page[data-page="setup"] .stage');

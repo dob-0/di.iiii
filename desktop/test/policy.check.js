@@ -24,6 +24,18 @@ test('--url (both spellings) and DI_DESKTOP_URL give a custom channel, flags bea
     assert.equal(p.resolveTarget(['--url', 'https://diiii.xyz/wiki'], {}).channel, 'prod')
 })
 
+test('one show app: a dev copy opens in the main local di; --test is the one test app', () => {
+    const c = p.resolveTarget(['--url', 'http://copy-a.diiii.localhost/space/x'], {})
+    assert.deepEqual([c.channel, c.origin, c.url, c.copy], ['local', 'http://diiii.localhost', 'http://copy-a.diiii.localhost/space/x', true])
+    assert.ok(p.isAllowedUrl(c.url, c.allowed), 'the copy is trusted in the main app')
+    assert.equal(p.resolveTarget(['--url', 'http://two.diiii.localhost/'], {}).channel, 'local')
+    const t1 = p.resolveTarget(['--test', '--url', 'http://copy-a.diiii.localhost/'], {})
+    const t2 = p.resolveTarget(['--url', 'http://127.0.0.1:5173/'], { DI_DESKTOP_TEST: '1' })
+    assert.deepEqual([t1.channel, t2.channel, t1.origin], ['test', 'test', 'http://copy-a.diiii.localhost'])
+    // plain mode trusts no copies: a copy stays an app of its own there
+    assert.match(p.resolveTarget(['--plain', '--url', 'http://copy-a.diiii.localhost/'], {}).channel, /^custom-/)
+})
+
 test('bad or conflicting input is an error, never a silent pick', () => {
     for (const argv of [['--dev', '--local'], ['--url'], ['--url', 'file:///etc/passwd'], ['--url', 'javascript:alert(1)'], ['--url', 'https://u:p@diiii.xyz']]) {
         assert.ok(p.resolveTarget(argv, {}).error, JSON.stringify(argv))
@@ -96,4 +108,65 @@ test('DevTools port guard: any switch spelling Chromium accepts is refused', () 
     assert.match(p.refuseCdp({ argv: ['/remote-debugging-port=9333'], isPackaged: true, platform: 'win32' }), /debugging port/, '/x on win32')
     assert.match(p.refuseCdp({ argv: ['-x'], hasSwitch: (n) => n === 'remote-debugging-port', isPackaged: true, platform: 'darwin' }), /debugging port/, "Chromium's own parser")
     assert.equal(p.refuseCdp({ argv: ['--remote-debugging-portal'], isPackaged: true, platform: 'win32' }), null, 'a longer name is another switch')
+})
+
+test('build stamp: CI file, test double, none', () => {
+    const fs = require('node:fs')
+    const os = require('node:os')
+    const path = require('node:path')
+    const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'di-build-')), 'build.json')
+    fs.writeFileSync(f, JSON.stringify({ commit: 'abc', time: '2026-12-18T20:00:00Z' }))
+    assert.deepEqual(p.readBuild({ env: {}, file: f }), { commit: 'abc', time: '2026-12-18T20:00:00Z', ref: '' })
+    assert.deepEqual(p.readBuild({ env: { DI_DESKTOP_BUILD: '{"commit":"x","time":"2026-12-19T00:00:00Z"}', DI_DESKTOP_DATA_DIR: '/tmp/x' }, file: f }).commit, 'x')
+    assert.equal(p.readBuild({ env: { DI_DESKTOP_BUILD: '{"commit":"x","time":"2099-01-01T00:00:00Z"}' }, file: f }).commit, 'abc', 'the double needs a scratch profile')
+    assert.equal(p.readBuild({ env: {}, file: f + '.none' }), null)
+    assert.equal(p.readBuild({ env: { DI_DESKTOP_BUILD: '{"time":"not a time"}', DI_DESKTOP_DATA_DIR: '/tmp/x' } }), null)
+})
+
+test('takeover: the main app is never restarted; a newer build is armed for its quit', () => {
+    const old = { commit: 'a', time: '2026-12-18T19:00:00Z' }
+    const neu = { commit: 'b', time: '2026-12-18T20:00:00Z', ref: 'dev' }
+    const wish = (build, url = 'http://diiii.localhost/') => ({ build, url, exe: '/x/di.AppImage', args: ['--local'] })
+    const o = 'http://diiii.localhost'
+    const r = (mine, w, held = false) => { const x = p.takeoverOf({ channel: 'local', mine, wish: w, mineOrigin: o, held }); return [x.take, x.arm] }
+    assert.deepEqual(r(old, wish(neu)), [false, true], 'newer: armed, not restarted')
+    assert.deepEqual(r(old, wish(neu), true), [false, true], 'held or not, the main app runs on')
+    assert.deepEqual(r(neu, wish(old)), [false, false])
+    assert.deepEqual(r(neu, wish(neu)), [false, false])
+    assert.deepEqual(r(null, wish(neu)), [false, true], 'a stamped build beats one from the source tree')
+    assert.deepEqual(r(old, wish(null)), [false, false])
+    assert.deepEqual(r(old, { url: o }), [false, false], 'an older app as the new start: handed over')
+    // a pull request's build never becomes the show app
+    assert.deepEqual(r(old, wish({ commit: 'c', time: '2026-12-18T21:00:00Z', ref: 'fix/x' })), [false, false])
+    assert.match(p.takeoverOf({ channel: 'local', mine: old, wish: wish({ commit: 'c', time: '2026-12-18T21:00:00Z', ref: 'fix/x' }), mineOrigin: o }).why, /--test/)
+})
+
+test('takeover: each new test start replaces the test app; the same one again is handed over', () => {
+    const b = { commit: 'a', time: '2026-12-18T19:00:00Z' }
+    const w = (build, url) => ({ build, url, exe: '/x/di.AppImage', args: ['--test', '--url', url] })
+    const o = 'http://one.diiii.localhost'
+    const t = (wish, held = false, mine = b) => p.takeoverOf({ channel: 'test', mine, wish, mineOrigin: o, held }).take
+    assert.equal(t(w(b, 'http://two.diiii.localhost/')), true, 'another address')
+    assert.equal(t(w({ commit: 'c', time: '2026-12-18T18:00:00Z' }, o + '/')), true, 'another build, even an older one')
+    assert.equal(t(w(b, o + '/space/x')), false, 'same build, same address')
+    assert.equal(t(w(null, o + '/'), false, null), false, 'two starts from the source tree')
+    assert.equal(t(w(b, 'http://two.diiii.localhost/'), true), false, 'a locked desk or a show in the test app holds it')
+})
+
+test('full browser: any http/https page is a web page; a password in the address, file: and javascript: are not', () => {
+    const p = require('../src/policy')
+    assert.equal(p.isWebUrl('https://mail.google.com/mail/u/0/'), true)
+    assert.equal(p.isWebUrl('http://example.org'), true)
+    for (const bad of ['file:///etc/passwd', 'javascript:alert(1)', 'https://u:p@example.org/', 'di-offline://x', '', null]) assert.equal(p.isWebUrl(bad), false, String(bad))
+    assert.equal(p.isPermissionGranted('fullscreen', 'https://example.org/', p.resolveTarget([], {}).allowed), true)
+    assert.equal(p.isPermissionGranted('midi', 'https://example.org/', p.resolveTarget([], {}).allowed), false)
+    assert.equal(p.isPermissionGranted('notifications', 'https://diiii.xyz/', p.resolveTarget([], {}).allowed), false)
+})
+
+test('the screen awake and the list of screens: di gets both, another site only the first', () => {
+    const { allowed } = p.resolveTarget([], {})
+    for (const perm of ['screen-wake-lock', 'window-management']) assert.equal(p.isPermissionGranted(perm, 'https://diiii.xyz/', allowed), true, perm)
+    assert.equal(p.isPermissionGranted('screen-wake-lock', 'https://example.org/', allowed), true)
+    assert.equal(p.isPermissionGranted('window-management', 'https://example.org/', allowed), false)
+    assert.equal(p.isPermissionGranted('system-wake-lock', 'https://diiii.xyz/', allowed), false)
 })

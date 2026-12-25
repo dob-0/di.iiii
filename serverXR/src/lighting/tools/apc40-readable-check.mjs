@@ -1,6 +1,6 @@
 // Readability check of the drawn APC40 (apc40draw.js): headless Chromium, no window, against a SCRATCH desk on loopback
 // (ARTNET_OFFLINE=1, own data dir; never diiii.localhost or a shared desk). At each size it loads the 100-row map
-// (reikaMap.fixture.json), pages through every look page and measures, as RENDERED on screen (computed font-size x the stage's
+// (sampleNightMap.fixture.json), pages through every look page and measures, as RENDERED on screen (computed font-size x the stage's
 // real scale, read from the DOM, not from the component's own report):
 //   - the smallest pad name and the smallest leader label: must be >= FLOOR (11 px)
 //   - pads cut (a name or its short form still overflowing its pad), leader labels cut
@@ -32,7 +32,7 @@ const sizes = (process.argv.length > 4 ? process.argv.slice(4) : ['1534x830', '1
 }
 fs.mkdirSync(out, { recursive: true })
 const api = async (p, body) => (await fetch(base + p, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : undefined)).json()
-const map = JSON.parse(fs.readFileSync(new URL('../reikaMap.fixture.json', import.meta.url), 'utf8'))
+const map = JSON.parse(fs.readFileSync(new URL('../sampleNightMap.fixture.json', import.meta.url), 'utf8'))
 await api('api/midi', { midi: { maps: map.maps } })
 
 const browser = await chromium.launch({ headless: true })

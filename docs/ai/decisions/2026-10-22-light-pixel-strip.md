@@ -5,7 +5,7 @@ Part of Light v3 wave 1, step 1.3 (`agent-reports-2026-10-22/light-one/PLAN.md` 
 ## What it is
 One lamp type, `pixel-strip`: N RGB (or RGBW) pixels in a line, a colour order, a start universe and address, drawn on the stage as a line and shown on Touch.
 It is a **setting set, never a rig**: pixel count, order, start, cut, layout and the receiver's address all have defaults (`DEFAULTS`) and none is a constant.
-The Hayfilm strip's real count, order and address are not known yet (rig survey, PLAN step 1.1); until then it is whatever it is told to be.
+A venue strip's real count, order and address are not known yet (rig survey, PLAN step 1.1); until then it is whatever it is told to be.
 
 ## Method (sources)
 - A pixel is `order.length` channels (3 RGB, 4 RGBW). A universe holds 512 slots (E1.11), so 170 RGB or 128 RGBW pixels; a pixel is never split across universes, the rest of the universe is unused. WLED docs, "E1.31 / Art-Net realtime".

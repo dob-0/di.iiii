@@ -82,8 +82,11 @@ describe('the front door\'s view mode', () => {
     })
 })
 
-describe('the flat front page (UX S15, F138)', () => {
-    beforeEach(() => { bgProps.current = null })
+// The classic front page (/?landing=classic) keeps its flat rule; the new default
+// page stands in the live room (landingSignature.test.jsx).
+describe('the flat front page (UX S15, F138), classic', () => {
+    beforeEach(() => { bgProps.current = null; window.history.replaceState(null, '', '/?landing=classic') })
+    afterEach(() => { window.history.replaceState(null, '', '/') })
 
     it('starts no room while idle, and the door still brings it', async () => {
         render(<LandingPage />)

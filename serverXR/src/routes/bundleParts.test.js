@@ -3,14 +3,14 @@ import fs from 'node:fs'
 import { createHash } from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { registerBundleParts } from './bundleParts.js'
 
 // The route handlers called directly through a fake router, with the disk
 // reading (statfs) and the clock injected: expiry, free-space refusal, who owns
 // an upload, and that parts are deleted while joining.
 let dir
-afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }) })
+afterEach(() => { vi.restoreAllMocks(); fs.rmSync(dir, { recursive: true, force: true }) })
 
 const setup = (options = {}, importBundleFile = async () => {}) => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'di-parts-unit-'))
@@ -139,6 +139,65 @@ describe('bundle parts', () => {
         expect(status.state).toBe('done')
         expect(imports).toBe(1)
     })
+
+    // Both ends of the same moment: the job has written its result and still puts its files away.
+    describe('the end of the job', () => {
+        const GET = 'get /api/spaces/bundle/uploads/:id'
+        const DELETE = 'delete /api/spaces/bundle/uploads/:id'
+        const text = '0123456789'
+        const door = () => { let open; const shut = new Promise((r) => { open = r }); return { open, shut } }
+        const ready = async () => {
+            const made = setup({ statfs: async () => ({ bavail: 1e12, bsize: 1 }) }, async (req, res) => { res.status(201).json({ spaceId: 'x' }) })
+            const res = respond()
+            await made.handlers[START](startReq('u1', { size: 10, sha256: sha(text), name: 'x.diiii' }), res, (e) => { throw e })
+            const id = res.body.uploadId
+            for (const [n, piece] of [[1, '0123'], [2, '4567'], [3, '89']]) fs.writeFileSync(path.join(made.root, id, `part-00000${n}`), piece)
+            const req = { authState: { type: 'session', subject: 'u1' }, params: { id }, body: {} }
+            const call = async (route) => { const got = respond(); await made.handlers[route](req, got, (e) => { throw e }); return got }
+            return { call, statusFile: path.join(made.root, id, 'status.json'), finish: () => call('post /api/spaces/bundle/uploads/:id/finish') }
+        }
+
+        it('says done only once the upload can be cleared', async () => {
+            const { call, finish, statusFile } = await ready()
+            const cleaning = door()
+            const mayClean = door()
+            const rm = fs.promises.rm
+            vi.spyOn(fs.promises, 'rm').mockImplementation(async (file, options) => {
+                if (String(file).endsWith('joined.diiii')) { cleaning.open(); await mayClean.shut }
+                return rm(file, options)
+            })
+            expect((await finish()).code).toBe(202)
+            await cleaning.shut
+            expect(JSON.parse(fs.readFileSync(statusFile, 'utf8')).state).toBe('done')
+            expect((await call(GET)).body).toEqual({ state: 'importing' })
+            expect((await call(DELETE)).code).toBe(409)
+            mayClean.open()
+            await vi.waitFor(async () => { expect((await call(GET)).body).toMatchObject({ state: 'done', spaceId: 'x' }) }, { timeout: 5000, interval: 10 })
+            expect((await call(DELETE)).code).toBe(200)
+        })
+
+        it('a job that ends while its state is being read is not told as cut off', async () => {
+            const { call, finish, statusFile } = await ready()
+            const importing = door()
+            const mayImport = door()
+            const writeFile = fs.promises.writeFile
+            vi.spyOn(fs.promises, 'writeFile').mockImplementation(async (file, data, ...rest) => {
+                await writeFile(file, data, ...rest)
+                if (file === statusFile && JSON.parse(data).state === 'importing') { importing.open(); await mayImport.shut }
+            })
+            expect((await finish()).code).toBe(202)
+            await importing.shut
+            const readFile = fs.promises.readFile
+            vi.spyOn(fs.promises, 'readFile').mockImplementationOnce(async (...args) => readFile(...args)).mockImplementationOnce(async (...args) => {
+                const read = await readFile(...args)
+                mayImport.open()
+                // The whole end of the job passes before this reader goes on.
+                await vi.waitFor(async () => { expect((await call(GET)).body.state).toBe('done') }, { timeout: 5000, interval: 10 })
+                return read
+            })
+            expect((await call(GET)).body).toEqual({ state: 'importing' })
+        })
+    })
 })
 
 // A proposal sent in parts runs the same submit the one-POST route runs. The
@@ -148,7 +207,7 @@ describe('bundle parts: kind proposal', () => {
     const DISK = { statfs: async () => ({ bavail: 1e12, bsize: 1 }) }
     const FINISH = 'post /api/spaces/bundle/uploads/:id/finish'
     const text = '0123456789'
-    const proposalBody = (proposal = {}) => ({ size: 10, sha256: sha(text), name: 'platina.diiii', kind: 'proposal', proposal: { spaceId: 'platina', mode: 'propose', ...proposal } })
+    const proposalBody = (proposal = {}) => ({ size: 10, sha256: sha(text), name: 'venue-b.diiii', kind: 'proposal', proposal: { spaceId: 'venue-b', mode: 'propose', ...proposal } })
     const fakeProposals = () => {
         const state = { created: [], calls: [] }
         state.proposals = {
@@ -187,11 +246,11 @@ describe('bundle parts: kind proposal', () => {
         const fake = fakeProposals()
         let imports = 0
         const { handlers, root } = setup({ ...DISK, proposals: fake.proposals }, async () => { imports += 1 })
-        const out = await sendAll(handlers, root, 'u1', proposalBody({ from: 'Emilya', overwriteNewer: true }))
+        const out = await sendAll(handlers, root, 'u1', proposalBody({ from: 'Sample User B', overwriteNewer: true }))
         expect(out.finish.code).toBe(202)
         expect(out.status).toMatchObject({ state: 'done', httpStatus: 202, status: 'pending_approval', approvalId: 'ap1' })
-        expect(fake.calls).toEqual([{ spaceId: 'platina', content: text, fields: { mode: 'propose', from: 'Emilya', overwriteNewer: true, dryRun: false, acceptLoss: null } }])
-        expect(fake.created).toEqual(['platina'])
+        expect(fake.calls).toEqual([{ spaceId: 'venue-b', content: text, fields: { mode: 'propose', from: 'Sample User B', overwriteNewer: true, dryRun: false, acceptLoss: null } }])
+        expect(fake.created).toEqual(['venue-b'])
         expect(imports).toBe(0)
     })
 

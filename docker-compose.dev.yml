@@ -31,7 +31,7 @@ services:
       # key across environments would let a dev-tier session cookie be
       # replayed against production if CORS/cookie scoping ever slipped.
       # The dev tier takes a whole space file over the wire (`di open FILE --to
-      # https://dev.diiii.xyz`; platina.diiii was 843 MB, owner row N3847). The
+      # https://dev.diiii.xyz`; venue-b.diiii was 843 MB, owner row N3847). The
       # base file's 100 MB stays for production. Guard: scripts/uploadLimit.test.js.
       MAX_UPLOAD_MB: ${DEV_MAX_UPLOAD_MB:-2048}
       REQUIRE_AUTH: ${DEV_REQUIRE_AUTH:-true}
@@ -69,6 +69,11 @@ services:
       # token minted here would open a crossing on production.
       TUNNEL_SHARED_SECRET: ${DEV_TUNNEL_SHARED_SECRET:-}
       TUNNEL_BOT_USERNAME: ${DEV_TUNNEL_BOT_USERNAME:-}
+      # Editions: unset = off. See docker-compose.yml.
+      MOONPAY_COMMERCE_PUBLIC_KEY: ${DEV_MOONPAY_COMMERCE_PUBLIC_KEY:-}
+      MOONPAY_COMMERCE_SECRET_KEY: ${DEV_MOONPAY_COMMERCE_SECRET_KEY:-}
+      EDITIONS_MOONPAY_PER_MINUTE: ${DEV_EDITIONS_MOONPAY_PER_MINUTE:-}
+      EDITIONS_CHECK_MS: ${DEV_EDITIONS_CHECK_MS:-}
       MESH_PROTECTED_NODE_PREFIXES: ${DEV_MESH_PROTECTED_NODE_PREFIXES:-}
       # room history switch-on, dev tier (allow-list — see production file)
       MESH_HISTORY_CHANNELS: ${DEV_MESH_HISTORY_CHANNELS:-}

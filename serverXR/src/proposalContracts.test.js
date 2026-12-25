@@ -171,14 +171,14 @@ describe('a file for an existing space is a proposal', () => {
         expect(bot.received).toHaveLength(0)
 
         // A proposal: nothing written, one message to the bot.
-        const sent = await propose(tgt, fileB, { mode: 'propose', from: 'Emilya' })
+        const sent = await propose(tgt, fileB, { mode: 'propose', from: 'Sample User B' })
         expect(sent.status).toBe(202)
         expect(sent.body.status).toBe('pending_approval')
         expect(bot.received).toHaveLength(1)
         const pending = bot.received[0].body
         expect(bot.received[0].url).toBe('/approvals')
         expect(pending).toMatchObject({ kind: 'content.apply', id: sent.body.approvalId, server: 'https://dev.example.test/serverXR' })
-        expect(pending.summary).toContain('From: Emilya')
+        expect(pending.summary).toContain('From: Sample User B')
         expect((await documentOf(tgt, page)).entities).toHaveLength(1)
         expect((await fetch(`${tgt.baseUrl}/api/projects/${extra}`)).status).toBe(404)
 

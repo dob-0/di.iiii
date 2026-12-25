@@ -112,7 +112,10 @@ import { buildPerformPath } from '../../perform/performRouting.js'
 import { buildObjectCards, buildScopeItems, thingBandBounds } from '../utils/objectCards.js'
 import { DEFAULT_PROJECT_SPACE_ID, createProject, updateProjectDocument, uploadProjectAsset } from '../../project/services/projectsApi.js'
 import { saveAssetFromFile } from '../../storage/assetStore.js'
-import { describeRejectedFiles, partitionDroppedFiles, resolveDropScopeId } from '../utils/dropAsset.js'
+import { isTypingTarget } from '../input/keymap.js'
+import useDocumentTitle from '../../hooks/useDocumentTitle.js'
+import { pageTitle } from '../../hooks/pageTitles.js'
+import { carriesWords, describeRejectedFiles, partitionDroppedFiles, readDroppedWords, resolveDropScopeId } from '../utils/dropAsset.js'
 import { RAW_NARROW_VIEWPORT, RAW_WINDOW_MINIMIZED_HEIGHT, RAW_WINDOW_PADDING, clampWindowFrame, getBottomReserve, getGraphEdgeInsets, getScopeMarkerTop, getWorkspaceTopInset, centreWindowFrame, placeNewWindowFrame, selectMountedPanelNodes } from '../utils/windowLayout.js'
 import { CARD_WIDTH, cardHeight, getCardBox } from '../utils/cardGeometry.js'
 import { settleCardStacks } from '../utils/cardStacks.js'
@@ -131,6 +134,7 @@ import {
     getDefaultNodeScale,
     getAvailableScales
 } from '../utils/deviceDetection.js'
+import { PAGE_SANDBOX } from '../../utils/pageFramePermissions.js'
 
 const DISPLAY_NAME_KEY = 'dii.raw.displayName'
 const NODE_SCALE_KEY = 'dii.raw.nodeScale'
@@ -215,7 +219,7 @@ function BrowserPanelWindow({ node }) {
             <iframe
                 title={title}
                 src={url}
-                sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals"
+                sandbox={PAGE_SANDBOX}
             />
         </div>
     )
@@ -301,7 +305,7 @@ export default function RawEditor({
     })
     const { frameOf, setLocalFrame: setLayoutFrame, forgetNodes: forgetWindowFrames } = workspaceLayout
     // The windows the person opened or raised in this session, oldest first —
-    // the ones Escape may close, front-most first (NOPA audit F8). A window
+    // the ones Escape may close, front-most first (Nodes audit F8). A window
     // the project opened with is its arrangement; Escape leaves it alone.
     const touchedWindowIdsRef = useRef([])
     const setLocalFrame = useCallback((nodeId, patch = {}) => {
@@ -409,7 +413,7 @@ export default function RawEditor({
     })
     // Which card is selected is this viewer's, never the project's: the
     // selection half of every batch is held here and only the rest is synced
-    // (see utils/localSelection.js — NOPA audit F4). Wrapped BELOW the history,
+    // (see utils/localSelection.js — Nodes audit F4). Wrapped BELOW the history,
     // so an undo's inverse ops are split the same way.
     const [localSelectedNodeId, setLocalSelectedNodeId] = useState(null)
     const applySharedOps = useCallback((ops = [], options = {}) => {
@@ -428,6 +432,10 @@ export default function RawEditor({
     const document = state.document
     const isLocalWorkspace = !projectId
     const resolvedSpaceId = spaceId || document.projectMeta?.spaceId || DEFAULT_PROJECT_SPACE_ID
+    // The tab says which project, as Studio's does; quiet until its name is known.
+    useDocumentTitle(!isLocalWorkspace && document.projectMeta?.title
+        ? pageTitle('raw-project', { project: document.projectMeta.title, space: resolvedSpaceId })
+        : null)
     // The one bar, on a project's canvas (the bare canvas draws its own, in
     // BlankNodeWorkspaceApp). Read here, drawn below once chrome is known.
     const localInstall = useLocalInstall()
@@ -840,7 +848,7 @@ export default function RawEditor({
             // Depth 1 IS the root ([null]) — the old `> 0` guard was always
             // true, so Back at root navigated to stack index -1 and rendered
             // a false-empty canvas that read as total data loss on a phone
-            // (the document was intact all along; measured on the S24).
+            // (the document was intact all along; measured on the phone).
             if (scopeDepthRef.current > 1) {
                 navigateUpRef.current()
                 window.history.pushState({ rawScope: true }, '')
@@ -1408,7 +1416,7 @@ export default function RawEditor({
                 const values = buildNodeValuesForType(typeId, {}, place, { workspaceTop, topZIndex })
                 // Fan them out so a multi-file drop doesn't stack cards.
                 const graphX = (place.graphX ?? 280) - (ROOT_WORLD_CARD_WIDTH / 2) + (index * 32)
-                const graphY = Math.max(20, (place.graphY ?? 160) - (ROOT_WORLD_CARD_HEIGHT / 2) + (index * 32))
+                const graphY = (place.graphY ?? 160) - (ROOT_WORLD_CARD_HEIGHT / 2) + (index * 32)
                 if (values.frame) {
                     values.frame = placeFrameForNewNode(values.frame, { typeId, graphX, graphY, values }, place)
                 }
@@ -1453,6 +1461,20 @@ export default function RawEditor({
         })
     }, [applyLocalOps, currentScopeId, placeFrameForNewNode, projectId, topZIndex, workspaceTop])
 
+    // Words or a link dropped on the canvas: a Text or a Browser at the drop.
+    const handleWordsDropped = useCallback(({ typeId, values: given }, place, dropScopeId) => {
+        setDropState({ over: false, busy: false, notice: '' })
+        const values = { ...buildNodeValuesForType(typeId, {}, place, { workspaceTop, topZIndex }), ...given }
+        const graphX = place.graphX - (ROOT_WORLD_CARD_WIDTH / 2)
+        const graphY = place.graphY - (ROOT_WORLD_CARD_HEIGHT / 2)
+        if (values.frame) values.frame = placeFrameForNewNode(values.frame, { typeId, graphX, graphY, values }, place)
+        const node = createNode(typeId, { values, graphX, graphY, parentId: dropScopeId, createdBy: currentAuthor(displayName) })
+        if (!node) return
+        const ops = [{ type: 'createNode', payload: { node } }]
+        if (dropScopeId === currentScopeId) ops.push({ type: 'setWorkspaceState', payload: { patch: { selectedNodeId: node.id } } })
+        applyLocalOps(ops, { activityMessage: typeId === 'view.browser' ? 'Brought in a link.' : 'Brought in some words.' })
+    }, [applyLocalOps, currentScopeId, displayName, placeFrameForNewNode, topZIndex, workspaceTop])
+
     // The inspector's "＋" on an asset port: same storage as a drop, but the
     // node already exists, so this only fills that port in.
     const handlePickAssetFile = useCallback(async (file, field) => {
@@ -1479,15 +1501,19 @@ export default function RawEditor({
         }
     }, [applyLocalOps, projectId, scopedSelectedNode])
 
+    // Files, or words and links dragged from any page. Words over a field are the field's.
+    const isDropForCanvas = (event) => Array.from(event.dataTransfer?.types || []).includes('Files')
+        || (carriesWords(event.dataTransfer) && !isTypingTarget(event.target))
+
     const handleSurfaceDragEnter = (event) => {
-        if (!Array.from(event.dataTransfer?.types || []).includes('Files')) return
+        if (!isDropForCanvas(event)) return
         event.preventDefault()
         dropDepthRef.current += 1
         setDropState((prev) => (prev.over ? prev : { ...prev, over: true }))
     }
 
     const handleSurfaceDragOver = (event) => {
-        if (!Array.from(event.dataTransfer?.types || []).includes('Files')) return
+        if (!isDropForCanvas(event)) return
         // Without this the browser navigates away to the dropped file — the
         // default that makes an unhandled drop look like a crash.
         event.preventDefault()
@@ -1501,7 +1527,8 @@ export default function RawEditor({
 
     const handleSurfaceDrop = (event) => {
         const files = event.dataTransfer?.files
-        if (!files?.length) return
+        const words = isTypingTarget(event.target) ? null : readDroppedWords(event.dataTransfer)
+        if (!files?.length && !words) return
         event.preventDefault()
         dropDepthRef.current = 0
         const scopeId = resolveDropScopeId(
@@ -1510,7 +1537,17 @@ export default function RawEditor({
             event.clientY,
             currentScopeId
         )
-        handleFilesDropped(files, { graphX: event.clientX, graphY: event.clientY }, scopeId)
+        // The place on the canvas, wherever it is moved and zoomed to (the same
+        // step as a pin or an unpin). Another room's panel has its own view.
+        const vp = scopeId === currentScopeId ? graphViewport : null
+        const place = vp?.zoom
+            ? {
+                graphX: (event.clientX - (vp.originLeft || 0) - vp.panX) / vp.zoom,
+                graphY: (event.clientY - (vp.originTop || 0) - vp.panY) / vp.zoom
+            }
+            : { graphX: event.clientX, graphY: event.clientY }
+        if (words) handleWordsDropped(words, place, scopeId)
+        else handleFilesDropped(files, place, scopeId)
     }
 
     // Every palette-creatable node type in one graph, with the maths chain
@@ -2630,7 +2667,7 @@ export default function RawEditor({
         return () => window.removeEventListener('keydown', handler)
     }, [])
 
-    // Escape closes the front window the person opened (NOPA audit F8) —
+    // Escape closes the front window the person opened (Nodes audit F8) —
     // before it clears a selection or leaves a level. Capture phase with
     // preventDefault, and it yields to anything that already took the key (an
     // open menu, the help sheet, a marked wire), so it slots into the one
@@ -2840,7 +2877,7 @@ export default function RawEditor({
     const windowSpaceFor = (frame) => panelWindowSpace(frame, graphViewport)
     // Windows that would open exactly on top of another are cascaded down and
     // right, in document order, so the one that keeps its spot never changes
-    // when a click reorders the pile (NOPA audit F8: four Lists, one spot).
+    // when a click reorders the pile (Nodes audit F8: four Lists, one spot).
     const windowCascade = cascadeCoincidentWindows(
         visibleViewNodes.map((node, index) => {
             const frame = frameOf(node)
@@ -3289,7 +3326,7 @@ export default function RawEditor({
         </>
     ) : null
     // In the one bar the place continues where the project's name ends
-    // (audit §3.3): "Hayfilm · MOCT club night › To do", then ← Back.
+    // (audit §3.3): "Sample Venue · Club Night › To do", then ← Back.
     const insideTrail = navStack.length > 1 ? (
         <span className="raw-bar-trail">
             {navStack.slice(1).map((scopeId, i) => {
