@@ -1414,3 +1414,11 @@ body.is-landing .account-btn-wrapper {
         margin: 0 var(--di-space-4) var(--di-space-2) 0;
     }
 }
+
+/* The shared SiteBar on the front page (2026-11-29): laid over the room, no
+   ground and no rule of its own, exactly where .lp-sig-bar stood. */
+.di-site-bar.lp-sig-bar {
+    position: absolute;
+    background: none;
+    border-bottom: 0;
+}

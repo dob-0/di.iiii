@@ -113,7 +113,7 @@ export default function AccountButton({ authState, onLogout, inline = false }) {
     return (
         <>
             <Box
-                className="account-btn-wrapper"
+                className={`account-btn-wrapper${inline ? "" : " account-btn-wrapper--floating"}`}
                 onClick={handleOpen}
                 sx={inline ? {
                     position: 'static',

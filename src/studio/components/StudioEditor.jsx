@@ -1604,6 +1604,16 @@ export default function StudioEditor({ projectId, spaceId = DEFAULT_PROJECT_SPAC
             onClearLiveProject={handleClearLiveProject}
             onMakeSpacePublic={handleMakeSpacePublic}
             />
+            {/* An empty room says its one first step, in the middle (new look, 2026-11-29). */}
+            {!state.loading && !state.loadError && !insideGeo && entities.length === 0 ? (
+                <div className="studio-empty-first" role="note">
+                    <p className="studio-empty-first__line">This project is empty.</p>
+                    <button type="button" className="studio-empty-first__go" onClick={() => handleCreateEntity('box')}>
+                        Add a box
+                    </button>
+                    <p className="studio-empty-first__more">or a light, a shape or a file from Create on the left</p>
+                </div>
+            ) : null}
             </main>
             <AssetOptimizationDialog
                 prompt={assetOptimizationPrompt}

@@ -160,6 +160,7 @@ export default function PasswordSignIn({ onSignedIn, resetToken = null, canMail 
 
             <Button
                 type="submit"
+                className="di-signin-submit"
                 variant="outlined"
                 size="small"
                 disabled={busy || (needsIdentifier && !identifier.trim()) || (needsPassword && !password)}

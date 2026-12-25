@@ -2,11 +2,18 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AuthGate, { SignInSurface } from './AuthGate.jsx'
 import { OUT_OF_SCOPE_EXPLAIN } from './authGateScope.js'
+import { resetLookMemory } from '../styles/look.js'
+
+// These tests pin the classic look's cards (2026-11-29, N8230): the new look's
+// not-found page is one sentence and quiet links, tested in 'AuthGate new look'.
+beforeEach(() => { window.localStorage.setItem('di.look', 'classic'); resetLookMemory() })
+afterEach(() => { window.localStorage.removeItem('di.look'); resetLookMemory() })
 
 const mockUseAuthSession = vi.fn()
 
 vi.mock('../hooks/useAuthSession.js', () => ({
-    default: () => mockUseAuthSession()
+    default: () => mockUseAuthSession(),
+    announceSessionChanged: () => {}
 }))
 
 const providersState = vi.hoisted(() => ({ current: { github: false, google: false } }))
@@ -14,8 +21,22 @@ const providersState = vi.hoisted(() => ({ current: { github: false, google: fal
 vi.mock('../services/apiClient.js', () => ({
     hasServerApi: true,
     getApiAuthProviders: () => Promise.resolve(providersState.current),
-    getOAuthUrl: () => ''
+    getOAuthUrl: () => '',
+    logoutApiSession: () => mockLogout()
 }))
+
+const mockLogout = vi.fn(() => Promise.resolve())
+
+// A desk or an embed frames the page: the provider must open in a tab (review-2 M3).
+const framedState = vi.hoisted(() => ({ current: false }))
+vi.mock('../utils/oauthNavigate.js', async (importOriginal) => {
+    const real = await importOriginal()
+    return {
+        ...real,
+        isFramed: () => framedState.current,
+        startOAuth: (url, options = {}) => real.startOAuth(url, { framed: framedState.current, ...options })
+    }
+})
 
 vi.mock('../services/serverSpaces.js', () => ({
     supportsServerSpaces: true,
@@ -586,5 +607,140 @@ describe('gate cards stay reachable in a short window', () => {
         mockUseAuthSession.mockReturnValue(signedOutSession())
         render(<SignInSurface />)
         expectScrollableFrame()
+    })
+})
+
+describe('AuthGate new look', () => {
+    beforeEach(() => { window.localStorage.removeItem('di.look'); resetLookMemory() })
+    afterEach(() => { mockUseAuthSession.mockReset(); mockAppNavigate.mockReset() })
+
+    it('a mistyped address is one sentence, one door to the front page, and quiet links', async () => {
+        mockUseAuthSession.mockReturnValue(localSession())
+        render(<AuthGate requiredSpaceId="ghost">editor</AuthGate>)
+        const line = await screen.findByTestId('closed-door-uniform')
+        expect(line.textContent).toMatch(/Nothing is open at “ghost”\. There is no space with that address\./)
+        expect(screen.getByTestId('not-found-simple')).toBeInTheDocument()
+        const link = (name) => screen.getByText(name).closest('a')
+        expect(link('Go to the front page')).toHaveAttribute('href', '/')
+        expect(link('spaces')).toHaveAttribute('href', '/spaces')
+        expect(link('help')).toHaveAttribute('href', '/wiki')
+        expect(screen.queryByText('See spaces')).not.toBeInTheDocument()
+        fireEvent.click(link('spaces'))
+        expect(mockAppNavigate).toHaveBeenCalledWith('/spaces')
+    })
+})
+
+// Review-2 M3: the new look's plain not-found page is only for the TRUE not-found
+// case (a local install). Hosted, a private space that exists — and, by P13, a
+// missing one, which must look the same to a stranger — keeps every door.
+describe('AuthGate new look: a private space keeps its door', () => {
+    beforeEach(() => { window.localStorage.removeItem('di.look'); resetLookMemory() })
+    afterEach(() => {
+        mockUseAuthSession.mockReset(); mockAppNavigate.mockReset(); mockLogout.mockClear()
+        providersState.current = { github: false, google: false }
+        framedState.current = false
+    })
+
+    const wrongAccount = () => ({ ...scopedElsewhereSession(['open', 'sandbox-guestfa58']), type: 'user', label: 'dob' })
+
+    it('signed in on the wrong account: the sentence, Sign out, the inline sign-in, Open Space and the sandbox', async () => {
+        providersState.current = { github: true, google: true }
+        const session = wrongAccount()
+        mockUseAuthSession.mockReturnValue(session)
+        render(<AuthGate requiredSpaceId="secret">editor</AuthGate>)
+        const line = await screen.findByTestId('closed-door-uniform')
+        expect(line.textContent).toMatch(/Nothing is open at “secret”\. It may not exist, or it may be private\./)
+        expect(screen.getByTestId('closed-door-account').textContent).toMatch(/Signed in as dob\./)
+        expect(await screen.findByRole('button', { name: /Continue with GitHub/ })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /Continue with Google/ })).toBeInTheDocument()
+        fireEvent.click(screen.getByText('Open Space'))
+        expect(mockAppNavigate).toHaveBeenCalledWith('/open')
+        fireEvent.click(screen.getByText('Your private sandbox'))
+        expect(mockAppNavigate).toHaveBeenCalledWith('/sandbox-guestfa58')
+        // Sign out, in the column and in the shared bar.
+        const signOuts = screen.getAllByRole('button', { name: 'Sign out' })
+        expect(signOuts.length).toBe(2)
+        fireEvent.click(signOuts[0])
+        await waitFor(() => expect(mockLogout).toHaveBeenCalledTimes(1))
+        await waitFor(() => expect(session.refresh).toHaveBeenCalled())
+    })
+
+    it('a missing space shows the same doors as a private one (P13: no tell for a stranger)', async () => {
+        providersState.current = { github: true, google: false }
+        mockUseAuthSession.mockReturnValue(wrongAccount())
+        const a = render(<AuthGate requiredSpaceId="secret">editor</AuthGate>)
+        await screen.findByRole('button', { name: /Continue with GitHub/ })
+        const doorsOf = () => [...document.querySelectorAll('.di-door-column a, .di-door-column button')].map((n) => n.textContent)
+        const privateDoors = doorsOf()
+        a.unmount()
+        render(<AuthGate requiredSpaceId="ghost">editor</AuthGate>)
+        await screen.findByRole('button', { name: /Continue with GitHub/ })
+        expect(doorsOf()).toEqual(privateDoors)
+    })
+
+    it('inside a frame, the provider opens in a tab and the door waits for the session, as before', async () => {
+        framedState.current = true
+        providersState.current = { github: true, google: false }
+        const open = vi.spyOn(window, 'open').mockReturnValue({})
+        try {
+            mockUseAuthSession.mockReturnValue(wrongAccount())
+            render(<AuthGate requiredSpaceId="secret">editor</AuthGate>)
+            fireEvent.click(await screen.findByRole('button', { name: /Continue with GitHub/ }))
+            expect(open).toHaveBeenCalledTimes(1)
+            expect(open.mock.calls[0][1]).toBe('_blank')
+            expect(await screen.findByText(/Signing in continues in the new tab/)).toBeInTheDocument()
+        } finally {
+            open.mockRestore()
+        }
+    })
+
+    it('the bar\'s "Sign in" carries the space asked for, and opens a tab when framed', async () => {
+        framedState.current = true
+        window.history.replaceState(null, '', '/secret')
+        try {
+            mockUseAuthSession.mockReturnValue({ ...scopedElsewhereSession(['open']), type: 'guest' })
+            render(<AuthGate requiredSpaceId="secret">editor</AuthGate>)
+            await screen.findByTestId('closed-door-uniform')
+            const signIn = screen.getByText('Sign in', { selector: 'nav.di-site-bar a' })
+            expect(signIn).toHaveAttribute('href', '/login?next=%2Fsecret')
+            expect(signIn).toHaveAttribute('target', '_blank')
+        } finally {
+            window.history.replaceState(null, '', '/')
+        }
+    })
+
+    it('a local install keeps the plain not-found page: one door to the front page, no sign-in', async () => {
+        mockUseAuthSession.mockReturnValue(localSession())
+        render(<AuthGate requiredSpaceId="ghost">editor</AuthGate>)
+        await screen.findByTestId('closed-door-uniform')
+        expect(screen.getByText('Go to the front page').closest('a')).toHaveAttribute('href', '/')
+        expect(screen.queryByTestId('closed-door-signin')).not.toBeInTheDocument()
+    })
+})
+
+describe('/login return path (review-2 M3)', () => {
+    afterEach(() => { mockUseAuthSession.mockReset(); mockAppNavigate.mockReset() })
+
+    it('signed in with nowhere to return: "Go in" goes to the front page, as before', async () => {
+        mockUseAuthSession.mockReturnValue({ ...signedOutSession(), authenticated: true, type: 'user', label: 'dob' })
+        render(<SignInSurface />)
+        fireEvent.click(await screen.findByRole('button', { name: 'Go in' }))
+        expect(mockAppNavigate).toHaveBeenCalledWith('/')
+    })
+
+    it('new look, signed in: the bar carries Sign out and "Go in" is the 44px door (12-01 picture walk)', async () => {
+        window.localStorage.removeItem('di.look'); resetLookMemory()
+        mockUseAuthSession.mockReturnValue({ ...signedOutSession(), authenticated: true, type: 'user', label: 'dob' })
+        render(<SignInSurface />)
+        expect(await screen.findByRole('button', { name: 'Go in' })).toHaveClass('di-signin-submit')
+        expect(screen.getByText('Sign out', { selector: 'nav.di-site-bar button' })).toBeInTheDocument()
+    })
+
+    it('new look, a guest: no "Sign in" word in the bar of the sign-in page itself', async () => {
+        window.localStorage.removeItem('di.look'); resetLookMemory()
+        mockUseAuthSession.mockReturnValue(signedOutSession())
+        const { container } = render(<SignInSurface />)
+        await waitFor(() => expect(container.querySelector('nav.di-site-bar')).not.toBeNull())
+        expect(screen.queryByText('Sign in', { selector: 'nav.di-site-bar a' })).not.toBeInTheDocument()
     })
 })

@@ -29,6 +29,10 @@ import EstateSection from './preferences/EstateSection.jsx'
 import AppVisitorsSection from './preferences/AppVisitorsSection.jsx'
 import ToolRingSection, { callRing } from './preferences/ToolRingSection.jsx'
 import ConnectedMachines from './ConnectedMachines.jsx'
+import LookSwitch from './LookSwitch.jsx'
+import SiteBar from './siteBar/SiteBar.jsx'
+import { SIGN_IN_SEGMENT } from '../utils/spaceRouting.js'
+import { useLookPreference } from '../styles/look.js'
 
 const isLocalAddress = (host) => host === 'localhost' || host === '127.0.0.1' || host.endsWith('.localhost')
 
@@ -224,6 +228,7 @@ export default function PreferencesPage({ onNavigateToEditor }) {
     } = usePreferencesData({ onNavigateToEditor })
 
     const auth = useAuthSession()
+    const { look } = useLookPreference()
 
     const quickActions = managementButtons.filter((button) => QUICK_ACTION_KEYS.includes(button.key))
     const recentLogEntries = runtimePreviewEntries.slice(0, 5)
@@ -232,6 +237,27 @@ export default function PreferencesPage({ onNavigateToEditor }) {
     // from landing on a console where every panel errors. Your own spaces are
     // managed from /studio instead.
     if (hasServerApi && auth.requireAuth && !auth.loading && auth.role !== 'admin') {
+        // The new look (2026-11-29, finding public.md B admin 1): the shared bar,
+        // one line, and the door that fits who is here: a guest is sent to sign
+        // in, not to "my spaces" they do not have. Classic keeps the card below.
+        if (look !== 'classic') {
+            const member = auth.authenticated && auth.type !== 'guest'
+            return (
+                <div className="preferences-page di-door-page">
+                    <SiteBar />
+                    <div className="di-door-column">
+                        <p className="di-door-line">Admins only.</p>
+                        {member ? (
+                            <button type="button" className="di-door-primary" onClick={() => navigateToStudioPath(buildSpacesPath())}>
+                                Go to my spaces
+                            </button>
+                        ) : (
+                            <a className="di-door-primary" href={`/${SIGN_IN_SEGMENT}`}>Sign in</a>
+                        )}
+                    </div>
+                </div>
+            )
+        }
         return (
             <div className="preferences-page">
                 <div className="preferences-gate">
@@ -325,6 +351,8 @@ export default function PreferencesPage({ onNavigateToEditor }) {
                 </div>
 
                 <div className="preferences-topbar-actions">
+                    {/* This device's look (src/styles/look.js): the new look, or the classic one kept as a mode. */}
+                    <LookSwitch />
                     <button type="button" className="toggle-button" onClick={() => onNavigateToEditor?.(sync?.spaceId)}>Back to the space</button>
                     {!isAdminSection && isSceneSection && (
                         <>

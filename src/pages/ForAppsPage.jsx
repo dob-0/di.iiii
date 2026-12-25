@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { useKeyboardPageScroll } from '../hooks/useKeyboardPageScroll.js'
 import useDocumentTitle from '../hooks/useDocumentTitle.js'
 import './legal.css'
+import SiteBar from '../components/siteBar/SiteBar.jsx'
 
 // The door sign for programs — apps, scripts, crawlers and AIs. The server's 429
 // and 403 answers to programs point here (serverXR/src/appVisitors.js), and so do
@@ -25,14 +26,22 @@ export default function ForAppsPage() {
 
     return (
         <div className="legal-root" data-page="for-apps" ref={rootRef}>
-            <nav className="legal-nav">
-                <a href="/" className="legal-nav-logo">di<span className="legal-dot">.</span>iiii</a>
-                <div className="legal-nav-links">
-                    <a href="/" className="legal-nav-link">← Home</a>
-                    <a href="/wiki" className="legal-nav-link">Wiki</a>
-                    <a href="/terms" className="legal-nav-link">Terms</a>
-                </div>
-            </nav>
+            <SiteBar
+                links={<>
+                    <a href="/wiki" className="di-site-link">Wiki</a>
+                    <a href="/terms" className="di-site-link">Terms</a>
+                </>}
+                classic={(
+                <nav className="legal-nav">
+                    <a href="/" className="legal-nav-logo">di<span className="legal-dot">.</span>iiii</a>
+                    <div className="legal-nav-links">
+                        <a href="/" className="legal-nav-link">← Home</a>
+                        <a href="/wiki" className="legal-nav-link">Wiki</a>
+                        <a href="/terms" className="legal-nav-link">Terms</a>
+                    </div>
+                </nav>
+                )}
+            />
 
             <header className="legal-header">
                 <p className="legal-eyebrow">for apps, scripts and AIs</p>

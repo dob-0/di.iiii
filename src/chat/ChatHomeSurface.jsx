@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
     Box, CircularProgress, Dialog, IconButton, InputBase, List, ListItemButton,
-    Stack, ThemeProvider, Tooltip, Typography
+    Stack, Tooltip, Typography
 } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
 import CloseIcon from '@mui/icons-material/Close'
 import LockIcon from '@mui/icons-material/Lock'
 import GroupsIcon from '@mui/icons-material/Groups'
 import ShieldIcon from '@mui/icons-material/ShieldOutlined'
-import { diTheme } from '../styles/muiTheme.js'
+import { DiThemeProvider } from '../styles/muiTheme.js'
 import useAuthSession from '../hooks/useAuthSession.js'
 import { appNavigate } from '../utils/appNavigate.js'
 import { buildChatPath, buildPrivateChatPath } from './chatRouting.js'
@@ -181,7 +181,7 @@ export default function ChatHomeSurface() {
     useDocumentTitle(pageTitle('chat'))
 
     return (
-        <ThemeProvider theme={diTheme}>
+        <DiThemeProvider>
             <Box component="main" sx={{
                 position: 'fixed',
                 inset: 0,
@@ -352,6 +352,6 @@ export default function ChatHomeSurface() {
                     </Box>
                 </Dialog>
             </Box>
-        </ThemeProvider>
+        </DiThemeProvider>
     )
 }

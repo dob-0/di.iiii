@@ -75,3 +75,35 @@
     .askdi { padding: var(--di-space-4); }
     .askdi-go { flex: 1 1 100%; }
 }
+
+/* ── The new look (2026-11-29, N8230; finding public.md B wiki 1-2) ──
+   Above is the classic look, unchanged. Here: no tinted panel, the box is one
+   line under the title, examples are mono text links, the answer links white. */
+:root:not([data-look="classic"]) .askdi {
+    border: 0;
+    border-top: 1px solid var(--di-front-rule);
+    background: none;
+    padding-left: 0;
+    padding-right: 0;
+}
+:root:not([data-look="classic"]) .askdi-input { border-color: var(--di-front-rule); }
+:root:not([data-look="classic"]) .askdi-input:focus { border-color: var(--di-cyan); }
+:root:not([data-look="classic"]) .askdi-go { border-color: var(--di-cyan); }
+:root:not([data-look="classic"]) .askdi-go:hover { background: none; color: var(--di-cyan); }
+:root:not([data-look="classic"]) .askdi-example {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    font-family: var(--di-mono);
+    color: var(--di-front-dim);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+}
+:root:not([data-look="classic"]) .askdi-example:hover { background: none; color: var(--di-text); }
+:root:not([data-look="classic"]) .askdi-note,
+:root:not([data-look="classic"]) .askdi-empty,
+:root:not([data-look="classic"]) .askdi-source { color: var(--di-front-dim); }
+:root:not([data-look="classic"]) .askdi-result { border-top-color: var(--di-front-rule); }
+:root:not([data-look="classic"]) .askdi-link { color: var(--di-text); text-decoration-thickness: 1px; }
+:root:not([data-look="classic"]) .askdi-link:hover { color: var(--di-cyan); }

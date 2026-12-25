@@ -17,7 +17,7 @@
     border: 1px solid transparent;
     border-radius: var(--di-radius);
     background: transparent;
-    color: rgba(255,255,255,0.68);
+    color: rgba(var(--di-white-rgb), 0.68);
     font: inherit;
     font-weight: 700;
     padding: var(--di-space-2) var(--di-space-2);
@@ -25,7 +25,7 @@
 }
 
 .mobile-nav-button.is-active {
-    background: rgba(255,255,255,0.03);
+    background: rgba(var(--di-white-rgb), 0.03);
     border-color: rgba(var(--di-cyan-rgb), 0.22);
     color: var(--di-text);
     box-shadow: none;
@@ -46,8 +46,8 @@
     height: 18px;
     padding: 0 var(--di-space-1);
     border-radius: var(--di-radius);
-    background: rgba(255,255,255,0.08);
-    color: rgba(255,255,255,0.72);
+    background: rgba(var(--di-white-rgb), 0.08);
+    color: rgba(var(--di-white-rgb), 0.72);
     font-size: var(--di-text-2);
     font-weight: 700;
     line-height: 18px;

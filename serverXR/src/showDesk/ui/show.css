@@ -355,3 +355,29 @@ body.showdesk[data-bank="rows"] .cubecard .sizestrip > b { font: 500 12px var(--
 .statusline .stageline[data-state="warn"] { color: var(--warn); }
 .statusline .stageline[data-state="alert"] { color: var(--danger); font-weight: 700; }
 .statusline .stageline[data-state="off"] { font-style: italic; font-weight: 400; }
+
+/* ===================== the new look (2026-11-29, N8231) =====================
+   The show desk wears the Laser desk's sheet (../laser/desk.css: tokens, buttons, the stops, the ARMED block); these
+   rules only take away what is left of the grey slabs and boxes here: pads are words on hairlines, the strips are 1px
+   rules on black, the current desk is a cyan underline. No size changes (showDesk.test.js adds the rows up), and
+   html[data-look="classic"] draws the desk exactly as before. */
+html:not([data-look="classic"]) .deskswitch a { border-color: transparent; background: none; }
+html:not([data-look="classic"]) .deskswitch a:hover { border-color: var(--line); }
+html:not([data-look="classic"]) .deskswitch a[aria-current="page"] { box-shadow: none; color: var(--text); border-color: transparent; border-bottom-color: var(--accent); }
+html:not([data-look="classic"]) .onnow .nowlaser:not(.is-armed) { border-color: transparent; }
+/* On here is the same filled danger block as the Laser desk's ARMED, at the top line's own size (it must not push "what is on" into an ellipsis). */
+html:not([data-look="classic"]) .onnow .nowlaser.is-armed { font-size: var(--now-font); padding: var(--now-pad); letter-spacing: .04em; }
+html:not([data-look="classic"]) .status { border-color: var(--rule); }
+html:not([data-look="classic"]) .pad { background: none; border-color: var(--rule); }
+html:not([data-look="classic"]) .pad:hover:not(:disabled) { border-color: var(--line); }
+html:not([data-look="classic"]) .shapes .shapepad,
+html:not([data-look="classic"]) .effects .effectpad { border-color: transparent; }
+html:not([data-look="classic"]) .shapes .shapepad:hover:not(:disabled),
+html:not([data-look="classic"]) .effects .effectpad:hover:not(:disabled) { border-color: var(--line); }
+html:not([data-look="classic"]) .pad.is-on:not(.colourpad) { box-shadow: none; border-color: var(--accent); color: var(--accent); }
+html:not([data-look="classic"]) .strip { background: none; border-color: var(--rule); }
+html:not([data-look="classic"]) .masterstrip { background: none; }
+html:not([data-look="classic"]) body.showdesk[data-bank="rows"] .cubecard { background: none; border-color: var(--rule); }
+html:not([data-look="classic"]) .showscenes .scenebtn { background: none; border-color: var(--rule); }
+html:not([data-look="classic"]) .cubecard .onoff button.is-on { color: var(--accent); border-color: var(--accent); }
+html:not([data-look="classic"]) .xypad { border-color: var(--rule); }

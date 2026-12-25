@@ -1,17 +1,24 @@
 /* THE SHOW PAGE — /{space}/show/{project} (ShowSurface.jsx, RIG_BUILD.md §24).
    A phone in a dark hall first: black, one column, cards a thumb can hit (≥ 64 px),
    rectangles only (0–2 px corners, the house rule), cyan for the one live thing,
-   the cue's own colours (ember, ash) as small squares. No WebGL, no images. */
+   the cue's own colours (ember, ash) as small squares. No WebGL, no images.
+   The new look (2026-11-29, owner N8231): spine tokens, cyan (not the ember red) as the
+   one live thing, square corners, no glow, and the bricks fill the screen's width.
+   The ember look is kept whole under <html data-look="classic"> (block below). */
 
 .show-page {
-    --show-bg: #000;
-    --show-card: #0a0a0a;
-    --show-text: #ece9e2; /* ash white */
-    --show-muted: rgba(255, 255, 255, 0.55);
-    --show-faint: rgba(255, 255, 255, 0.14);
-    --show-accent: #ff3b3b; /* ember red: the one live thing */
-    --show-accent-dim: rgba(255, 59, 59, 0.16);
-    --show-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+    --show-bg: var(--di-black);
+    --show-card: var(--di-surface);
+    --show-text: var(--di-text);
+    --show-muted: var(--di-front-dim);
+    --show-faint: rgba(var(--di-white-rgb), 0.14);
+    --show-rule: var(--di-front-rule);
+    --show-accent: var(--di-cyan); /* the one live thing */
+    --show-accent-dim: rgba(var(--di-cyan-rgb), 0.12);
+    --show-danger: var(--di-danger); /* a status (the link dropped), never decoration */
+    --show-mono: var(--di-mono);
+    --show-sans: var(--di-sans);
+    --show-max: none;
     /* base.css pins html/body/#root (position: fixed; height: 100%) for the 3D room, so this
        page scrolls ITSELF: its own height and overflow, as the scenes page does (scenes.css).
        Blocker found 2026-10-09: cues below the first screen could not be reached. */
@@ -21,15 +28,16 @@
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
     box-sizing: border-box;
-    max-width: 720px;
+    max-width: var(--show-max);
     margin: 0 auto;
-    padding: 0 16px calc(32px + env(safe-area-inset-bottom));
+    padding: 0 var(--show-side, 16px) calc(32px + env(safe-area-inset-bottom));
     background: var(--show-bg);
     color: var(--show-text);
-    font: 16px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font: 16px/1.4 var(--show-sans);
 }
+@media (min-width: 900px) { .show-page { --show-side: 32px; } }
 
-html:has(.show-page), body:has(.show-page) { background: #000; }
+html:has(.show-page), body:has(.show-page) { background: var(--di-black); }
 
 .show-page *, .show-page *::before, .show-page *::after { box-sizing: border-box; }
 .show-page a { color: var(--show-accent); }
@@ -47,7 +55,7 @@ html:has(.show-page), body:has(.show-page) { background: #000; }
     text-transform: lowercase;
 }
 .show-top__title { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.show-top__mark { width: 8px; height: 8px; border-radius: 0; background: #ff3b3b; box-shadow: 0 0 8px #ff3b3b; flex: 0 0 auto; }
+.show-top__mark { width: 8px; height: 8px; border-radius: 0; background: var(--show-accent); flex: 0 0 auto; }
 .show-top__project { color: var(--show-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 0.04em; }
 .show-link {
     flex: 0 0 auto;
@@ -56,12 +64,12 @@ html:has(.show-page), body:has(.show-page) { background: #000; }
     min-height: 44px;
     padding: 0 12px;
     border: 1px solid var(--show-faint);
-    border-radius: 2px;
+    border-radius: 0;
     text-decoration: none;
 }
 
 
-.show-operator { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--show-faint); border-radius: 2px; background: var(--show-card); }
+.show-operator { margin: 10px 0; padding: 10px 0; border: 0; border-top: 1px solid var(--show-rule); border-bottom: 1px solid var(--show-rule); border-radius: 0; background: none; }
 .show-operator__label { display: block; font-family: var(--show-mono); font-size: 0.75rem; letter-spacing: 0.12em; color: var(--show-muted); margin-bottom: 8px; }
 .show-operator__more summary::-webkit-details-marker { display: none; }
 .show-operator__more summary::before { content: '+'; width: 1.5ch; color: var(--show-accent); }
@@ -69,7 +77,7 @@ html:has(.show-page), body:has(.show-page) { background: #000; }
 .show-operator__more summary { min-height: 44px; display: flex; align-items: center; margin-top: 4px; font-family: var(--show-mono); font-size: 0.75rem; letter-spacing: 0.06em; color: var(--show-muted); cursor: pointer; }
 .show-operator__note { margin: 8px 0 0; font-size: 0.8rem; color: var(--show-muted); }
 .show-operator__note code { font-family: var(--show-mono); color: var(--show-text); }
-.show-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border: 1px solid var(--show-faint); border-radius: 2px; }
+.show-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border: 1px solid var(--show-faint); border-radius: 0; }
 .show-seg button {
     min-height: 44px;
     padding: 0 4px;
@@ -86,12 +94,12 @@ html:has(.show-page), body:has(.show-page) { background: #000; }
 .show-seg button.is-on { background: var(--show-accent-dim); color: var(--show-accent); box-shadow: inset 0 0 0 1px var(--show-accent); }
 
 .show-notice { margin: 8px 0; padding: 8px 10px; border-left: 2px solid var(--show-accent); font-size: 0.9rem; color: var(--show-text); background: var(--show-card); }
-.show-notice.is-error { border-left-color: #ff3b3b; }
+.show-notice.is-error { border-left-color: var(--show-danger); }
 
 
 .show-swatch { display: inline-flex; gap: 2px; }
-.show-swatch span { width: 14px; height: 14px; border-radius: 0; border: 1px solid rgba(255, 255, 255, 0.25); }
-.show-swatch .is-dark { background: #000; }
+.show-swatch span { width: 14px; height: 14px; border-radius: 0; border: 1px solid rgba(var(--di-white-rgb), 0.25); }
+.show-swatch .is-dark { background: var(--di-black); }
 
 .show-foot { margin-top: 28px; }
 .show-name { display: grid; gap: 6px; font-family: var(--show-mono); font-size: 0.75rem; letter-spacing: 0.1em; color: var(--show-muted); }
@@ -99,10 +107,10 @@ html:has(.show-page), body:has(.show-page) { background: #000; }
     min-height: 44px;
     padding: 0 10px;
     border: 1px solid var(--show-faint);
-    border-radius: 2px;
+    border-radius: 0;
     background: var(--show-card);
     color: var(--show-text);
-    font: 16px/1.2 system-ui, sans-serif; /* 16 px: iOS does not zoom into it */
+    font: 16px/1.2 var(--show-sans); /* 16 px: iOS does not zoom into it */
 }
 .show-empty { padding: 40px 0; color: var(--show-muted); text-align: center; }
 
@@ -115,13 +123,13 @@ html:has(.show-page), body:has(.show-page) { background: #000; }
     position: sticky;
     top: 0;
     z-index: 3;
-    margin: 0 -16px;
+    margin: 0 calc(var(--show-side, 16px) * -1);
     min-height: 44px;
     display: flex;
     align-items: center;
-    padding: 6px 16px;
-    background: #ff3b3b;
-    color: #000;
+    padding: 6px var(--show-side, 16px);
+    background: var(--show-danger);
+    color: var(--di-black);
     font: 700 0.85rem/1.25 var(--show-mono);
 }
 .show-operator__note a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; }
@@ -130,11 +138,13 @@ html:has(.show-page), body:has(.show-page) { background: #000; }
 
 /* THE BRICKS — one scene, one big button: its name and its colours, nothing else */
 .show-top__title { margin: 0; font: inherit; }
-.show-top__project { font: 600 0.95rem/1.2 system-ui, sans-serif; letter-spacing: 0.02em; color: var(--show-text); }
+.show-top__project { font: 600 0.95rem/1.2 var(--show-sans); letter-spacing: 0.02em; color: var(--show-text); }
 button.show-link { background: transparent; color: var(--show-accent); font: 600 0.8rem/1 var(--show-mono); letter-spacing: 0.06em; cursor: pointer; }
 button.show-link[aria-expanded="true"] { background: var(--show-accent-dim); }
 .show-bricks { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 @media (min-width: 640px) { .show-bricks { grid-template-columns: repeat(3, 1fr); } }
+/* A wide screen is filled, not a 720 px column in the middle: as many 220 px bricks as fit. */
+@media (min-width: 1100px) { .show-bricks { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); } }
 .show-brick__button {
     position: relative;
     width: 100%;
@@ -149,7 +159,7 @@ button.show-link[aria-expanded="true"] { background: var(--show-accent-dim); }
     color: var(--show-text);
     background: var(--show-card);
     border: 1px solid var(--show-faint);
-    border-radius: 2px;
+    border-radius: 0;
     font: inherit;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -161,7 +171,7 @@ button.show-link[aria-expanded="true"] { background: var(--show-accent-dim); }
 .show-brick.is-live .show-brick__button { background: var(--show-accent-dim); border-color: var(--show-accent); box-shadow: inset 0 0 0 2px var(--show-accent); opacity: 1; }
 .show-brick.is-laser .show-brick__button { border-style: dashed; color: var(--show-muted); }
 .show-brick__name { font-size: 1.05rem; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
-.show-brick__tag { position: absolute; top: 8px; right: 8px; padding: 2px 6px; border: 1px solid currentColor; border-radius: 2px; font: 600 0.75rem/1.2 var(--show-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--show-accent); }
+.show-brick__tag { position: absolute; top: 8px; right: 8px; padding: 2px 6px; border: 1px solid currentColor; border-radius: 0; font: 600 0.75rem/1.2 var(--show-mono); letter-spacing: 0.06em; color: var(--show-accent); }
 .show-brick__tag.is-laser { color: var(--show-muted); }
 .show-swatch span { width: 22px; height: 22px; }
 .show-notice.is-blocked { border-left-color: var(--show-muted); color: var(--show-muted); }
@@ -169,3 +179,26 @@ button.show-link[aria-expanded="true"] { background: var(--show-accent-dim); }
 .show-switch input { width: 24px; height: 24px; accent-color: var(--show-accent); }
 .show-operator .show-name { margin-top: 8px; }
 .show-operator .show-link { margin-top: 8px; }
+
+/* THE CLASSIC LOOK — the ember show page as it was on 2026-11-29, every value kept. */
+:root[data-look="classic"] .show-page {
+    --show-bg: #000;
+    --show-card: #0a0a0a;
+    --show-text: #ece9e2; /* ash white */
+    --show-muted: rgba(255, 255, 255, 0.55);
+    --show-faint: rgba(255, 255, 255, 0.14);
+    --show-accent: #ff3b3b; /* ember red: the one live thing */
+    --show-accent-dim: rgba(255, 59, 59, 0.16);
+    --show-danger: #ff3b3b;
+    --show-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+    --show-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --show-max: 720px;
+    --show-side: 16px;
+}
+:root[data-look="classic"] .show-top__mark { box-shadow: 0 0 8px #ff3b3b; }
+:root[data-look="classic"] .show-brick__tag { letter-spacing: 0.12em; text-transform: uppercase; }
+:root[data-look="classic"] .show-operator { padding: 10px 12px; border: 1px solid var(--show-faint); border-radius: 2px; background: var(--show-card); }
+:root[data-look="classic"] .show-bricks { grid-template-columns: 1fr 1fr; }
+@media (min-width: 640px) { :root[data-look="classic"] .show-bricks { grid-template-columns: repeat(3, 1fr); } }
+:root[data-look="classic"] .show-link, :root[data-look="classic"] .show-seg, :root[data-look="classic"] .show-name input,
+:root[data-look="classic"] .show-brick__button, :root[data-look="classic"] .show-brick__tag { border-radius: 2px; }

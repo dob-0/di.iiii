@@ -38,7 +38,8 @@ import { buildAssetMap } from '../../project/viewport/buildAssetMap.js'
 import { createPivotDrag, getSelectionCentroid } from '../utils/multiTransform.js'
 import { sameTransform } from '../utils/transformDelta.js'
 import { hasTimelineTracks, sampleTimeline, applyTimelinePose } from '../../project/viewport/timelinePlayback.js'
-import { defaultWorldState } from '../../shared/projectSchema.js'
+import { useLookInEffect } from '../../styles/look.js'
+import { screenGround } from '../utils/sceneGround.js'
 import { animationSeed, applyAnimation, authoredAnimation } from '../../project/viewport/entityAnimation.js'
 import { applyProximity, resolveProximity } from '../../project/viewport/entityProximity.js'
 import {
@@ -815,12 +816,14 @@ function StudioSceneContent({
     // Same fog semantics as LiveProjectScene: colour falls back to the
     // background, `enabled: false` switches it off.
     const fog = document.worldState?.fog
+    // The ground on screen: the default navy is black in the new look (sceneGround.js); the saved value is untouched.
+    const ground = screenGround(document.worldState?.backgroundColor, useLookInEffect())
     const arrivalLights = arrivalLightsOf(document.worldState)
     // Shadows from the room: off unless this space asked for them. The arrival
     // frame and walk mode read the same switch (shadowCasting.js).
     const shadowCasting = resolveShadowCasting(document.renderSettings)
     const fogAuthored = Boolean(fog) && fog.enabled !== false
-    const fogColor = fog?.color || document.worldState?.backgroundColor || defaultWorldState.backgroundColor
+    const fogColor = fog?.color || ground
     const fogNear = fog?.near ?? 8
     const fogFar = fog?.far ?? 50
 
@@ -836,7 +839,7 @@ function StudioSceneContent({
             <LaserView entities={document.entities} />
             <ShaderWarmup />
             <ShadowCasting enabled={shadowCasting.enabled} mapSize={shadowCasting.mapSize} />
-            <color attach="background" args={[document.worldState?.backgroundColor || defaultWorldState.backgroundColor]} />
+            <color attach="background" args={[ground]} />
             {/* Authored fog reached walk mode only. A room composed with
                 atmosphere therefore had none in the frame a visitor ARRIVES on
                 and gained it a click later — the same document, two answers.

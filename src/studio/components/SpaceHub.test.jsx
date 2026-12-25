@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SpaceHub, { resetSpaceCardPosters } from './SpaceHub.jsx'
 import { SPACE_CARD_PREVIEWS_KEY } from '../utils/spaceCardMode.js'
 import { WORKS } from '../../works/works.js'
+import { resetLookMemory } from '../../styles/look.js'
 
 // Several tests here render the thirteen-card hub, which mounts thirteen preview
 // iframes and waits for them to report; two of them already ask waitFor for 8s.
@@ -175,6 +176,12 @@ describe('SpaceHub', () => {
         sandboxSummary = null
         projectTitlesById = {}
         localStorage.clear()
+        // These tests pin the classic look, which opens on the Grid. The new look
+        // (2026-11-29) opens on the List; its own tests are in 'SpaceHub new look'.
+        // Set AFTER the clear above: set before it, the clear wiped it and every
+        // test ran on the List (why picking the grid first did not help).
+        localStorage.setItem('di.look', 'classic')
+        resetLookMemory()
         // The tests below are about the 'live' card mode (a hidden app per card
         // takes the picture). The calm-still default has its own tests at the end.
         localStorage.setItem(SPACE_CARD_PREVIEWS_KEY, 'live')
@@ -1514,6 +1521,87 @@ describe('SpaceHub', () => {
             } finally {
                 vi.unstubAllGlobals()
             }
+        })
+    })
+
+    // The new look (2026-11-29, N8230): the hub opens on the List and carries the
+    // shared site bar; a saved Grid choice still wins, and classic keeps the Grid.
+    describe('SpaceHub new look', () => {
+        const spacesNow = () => ([{ id: 'mine', label: 'Mine', isOwner: true, isPublic: true, publishedProjectId: 'p1' }])
+        beforeEach(() => {
+            localStorage.removeItem('di.look')
+            resetLookMemory()
+        })
+
+        it('opens on the List with no saved view, and shows the shared bar', async () => {
+            listServerSpaces.mockResolvedValue(spacesNow())
+            render(<SpaceHub />)
+            await waitFor(() => expect(rowOf('mine')).toBeTruthy())
+            expect(cardOf('mine')).toBeNull()
+            expect(screen.getByRole('button', { name: 'List' }).getAttribute('aria-pressed')).toBe('true')
+            expect(document.querySelector('nav.di-site-bar')).toBeTruthy()
+        })
+
+        it('keeps a saved Grid choice', async () => {
+            localStorage.setItem('di_spaces_view', 'grid')
+            listServerSpaces.mockResolvedValue(spacesNow())
+            render(<SpaceHub />)
+            await waitFor(() => expect(cardOf('mine')).toBeTruthy())
+            expect(rowOf('mine')).toBeNull()
+        })
+
+        // Review-2 S12: the List is now the first view, so its rows keep the grid's
+        // warning, its Make public / Copy doors and the front-door mark, as quiet words.
+        it('List rows keep "Not public", Make public, Copy and the front-door mark', async () => {
+            getServerConfig.mockResolvedValue({ defaultSpaceId: 'mine' })
+            const writeText = vi.fn(() => Promise.resolve())
+            Object.assign(navigator, { clipboard: { writeText } })
+            listServerSpaces.mockResolvedValue([
+                { id: 'mine', label: 'Mine', isOwner: true, isPublic: true, publishedProjectId: 'p1' },
+                { id: 'drafts', label: 'Drafts', isOwner: true, isPublic: false, publishedProjectId: 'p2' }
+            ])
+            render(<SpaceHub />)
+            await waitFor(() => expect(rowOf('drafts')).toBeTruthy())
+            const drafts = rowOf('drafts')
+            expect(drafts.textContent).toContain('Not public — visitors will see a login wall, not the project.')
+            expect(within(drafts).getByRole('button', { name: 'Make public' })).toBeTruthy()
+            const mine = rowOf('mine')
+            await waitFor(() => expect(mine.textContent).toContain('front door'))
+            expect(mine.textContent).not.toContain('Not public')
+            fireEvent.click(within(mine).getByRole('button', { name: 'Copy' }))
+            await waitFor(() => expect(writeText).toHaveBeenCalled())
+        })
+
+        it('classic list rows stay exactly as before: no new words', async () => {
+            localStorage.setItem('di.look', 'classic')
+            localStorage.setItem('di_spaces_view', 'list')
+            resetLookMemory()
+            getServerConfig.mockResolvedValue({ defaultSpaceId: 'mine' })
+            listServerSpaces.mockResolvedValue([
+                { id: 'mine', label: 'Mine', isOwner: true, isPublic: true, publishedProjectId: 'p1' },
+                { id: 'drafts', label: 'Drafts', isOwner: true, isPublic: false, publishedProjectId: 'p2' }
+            ])
+            render(<SpaceHub />)
+            await waitFor(() => expect(rowOf('drafts')).toBeTruthy())
+            expect(rowOf('drafts').textContent).not.toContain('Not public')
+            expect(rowOf('mine').textContent).not.toContain('front door')
+            expect(within(rowOf('mine')).queryByRole('button', { name: 'Copy' })).toBeNull()
+        })
+
+        it('a page that drew the one bar already (siteBar={false}) gets no second bar', async () => {
+            listServerSpaces.mockResolvedValue(spacesNow())
+            render(<SpaceHub siteBar={false} />)
+            await waitFor(() => expect(rowOf('mine')).toBeTruthy())
+            expect(document.querySelector('nav.di-site-bar')).toBeNull()
+        })
+
+        it('classic still opens on the Grid, without the shared bar', async () => {
+            localStorage.setItem('di.look', 'classic')
+            resetLookMemory()
+            listServerSpaces.mockResolvedValue(spacesNow())
+            render(<SpaceHub />)
+            await waitFor(() => expect(cardOf('mine')).toBeTruthy())
+            expect(document.querySelector('nav.di-site-bar')).toBeNull()
         })
     })
 })

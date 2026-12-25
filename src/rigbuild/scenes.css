@@ -106,3 +106,48 @@
 
 .rigscenes-foot { position: sticky; bottom: 0; background: var(--sc-bg); border-top: 1px solid var(--sc-tx); padding: 8px 0 calc(8px + var(--di-mode-mark-clearance, 0px)); margin-top: 16px; z-index: 5; }
 /* The tier chip (ModeMark, bottom-left) is fixed above the page: the bar reserves its height so UNDO / RESTORE / MARK stay clear of it. */
+
+/* ── New look (2026-11-29): COLOURS ONLY — the owner-approved layout is untouched. The deck reads the
+   house tokens: black ground, white words, grey rule, the house mono; the lit/primary state is the one
+   cyan (a line and cyan words), not a white fill; square corners. The classic block brings back each old value. ── */
+.rigscenes-page,
+.rigscenes {
+    --sc-bg: var(--di-black);
+    --sc-panel: var(--di-black);
+    --sc-line: rgba(var(--di-white-rgb), 0.22);
+    --sc-tx: var(--di-text);
+    --sc-dim: var(--di-front-dim);
+    font-family: var(--di-mono);
+}
+.rigscenes button,
+.rigscenes input[type='range'],
+.rigscenes input[type='color'],
+.rigscenes-mark, .rigscenes-preview, .rigscenes-box { border-radius: 0; }
+.rigscenes input[type='range']::-webkit-slider-thumb { border-radius: 0; }
+.rigscenes input[type='range']::-moz-range-thumb { border-radius: 0; }
+.rigscenes button[aria-pressed='true'],
+.rigscenes button[aria-selected='true'],
+.rigscenes button.is-primary { background: var(--di-cyan-wash); color: var(--di-cyan); border-color: var(--di-cyan); }
+.rigscenes button:hover:not(:disabled) { border-color: var(--di-cyan); }
+.rigscenes :focus-visible { outline-color: var(--di-cyan); }
+
+:root[data-look="classic"] .rigscenes-page,
+:root[data-look="classic"] .rigscenes {
+    --sc-bg: #0b0b0b;
+    --sc-panel: #141414;
+    --sc-line: #3a3a3a;
+    --sc-tx: #e8e8e8;
+    --sc-dim: #9a9a9a;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+:root[data-look="classic"] .rigscenes button,
+:root[data-look="classic"] .rigscenes input[type='range'],
+:root[data-look="classic"] .rigscenes input[type='color'],
+:root[data-look="classic"] .rigscenes-mark, :root[data-look="classic"] .rigscenes-preview, :root[data-look="classic"] .rigscenes-box { border-radius: 2px; }
+:root[data-look="classic"] .rigscenes input[type='range']::-webkit-slider-thumb { border-radius: 2px; }
+:root[data-look="classic"] .rigscenes input[type='range']::-moz-range-thumb { border-radius: 2px; }
+:root[data-look="classic"] .rigscenes button[aria-pressed='true'],
+:root[data-look="classic"] .rigscenes button[aria-selected='true'],
+:root[data-look="classic"] .rigscenes button.is-primary { background: var(--sc-tx); color: var(--sc-bg); border-color: var(--sc-tx); }
+:root[data-look="classic"] .rigscenes button:hover:not(:disabled) { border-color: var(--sc-tx); }
+:root[data-look="classic"] .rigscenes :focus-visible { outline-color: #fff; }

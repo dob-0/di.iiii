@@ -1156,3 +1156,32 @@
 @media (pointer: coarse) {
     .ssh-card-btn, .ssh-space-inside a, .ssh-live-url, .ssh-space-open { min-height: 44px; display: inline-flex; align-items: center; }
 }
+
+/* ── The new look (2026-11-29, N8230; findings public.md B spaces 1-4, A3) ──
+   Everything above is the classic look, unchanged. The shared SiteBar carries
+   the wordmark, so the "di.iiii" eyebrow goes; the page stands on the front
+   page's ground with 1px rules; cards (the Grid mode) lose their fill; the
+   LIVE and FRONT DOOR chips become dim mono words (status colour is for
+   status, and with every space live it told nothing); the guest note is one
+   dim line with no box. */
+:root:not([data-look="classic"]) .ssh-root { background: var(--di-black); }
+:root:not([data-look="classic"]) .ssh-eyebrow { display: none; }
+:root:not([data-look="classic"]) .ssh-top-row { border-bottom-color: var(--di-front-rule); }
+:root:not([data-look="classic"]) .ssh-guest-banner {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--di-front-dim);
+}
+:root:not([data-look="classic"]) .ssh-space-card { background: none; border-color: var(--di-front-rule); }
+:root:not([data-look="classic"]) .ssh-space-card:hover,
+:root:not([data-look="classic"]) .ssh-space-card:focus-visible { background: none; border-color: var(--di-front-dim); }
+:root:not([data-look="classic"]) .ssh-badge-demo,
+:root:not([data-look="classic"]) .ssh-badge-live,
+:root:not([data-look="classic"]) .ssh-badge-main {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: var(--di-mono);
+    color: var(--di-front-dim);
+}

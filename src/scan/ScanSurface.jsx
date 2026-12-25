@@ -714,6 +714,7 @@ function CameraScan({ spaceId, arReady = 'no', arProblem = '', onStartAr = null 
                         aria-label={recording ? 'Stop the walk' : 'Start the walk'}
                     >
                         <span className="scan-record-mark" />
+                        <span className="scan-record-word" aria-hidden="true">{recording ? 'Stop' : 'Start the walk'}</span>
                     </button>
                     <button
                         className="scan-btn scan-btn-wide"

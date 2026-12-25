@@ -1,9 +1,10 @@
 /* global __APP_VERSION__, __DI_WORKS__ */
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { Box, Button, Stack, ThemeProvider, Typography } from '@mui/material'
-import { diTheme } from '../styles/muiTheme.js'
+import { Box, Button, Stack, Typography } from '@mui/material'
+import { DiThemeProvider } from '../styles/muiTheme.js'
 import { useKeyboardPageScroll } from '../hooks/useKeyboardPageScroll.js'
 import { buildWikiPath, SIGN_IN_SEGMENT } from '../utils/spaceRouting.js'
+import SiteBar from '../components/siteBar/SiteBar.jsx'
 import { getServerConfig } from '../services/serverSpaces.js'
 import { buildSpacesPath } from '../studio/utils/studioRouting.js'
 import { flyInside, REST_POSE } from './enterFlight.js'
@@ -856,10 +857,16 @@ function LandingPageInner() {
             {!entered && (classic
                 ? <LandingClassicNav studioHref={studioHref} openDoor={openDoor} />
                 : (
-                    <nav className="lp-sig-bar">
-                        <a href="/" className="lp-sig-mark">di<span className="lp-dot">.</span>iiii</a>
-                        <a href={`/${SIGN_IN_SEGMENT}`} className="lp-sig-signin">Sign in</a>
-                    </nav>
+                    // The one shared bar (SiteBar); the front page lays it over the room.
+                    <SiteBar
+                        className="lp-sig-bar"
+                        classic={(
+                            <nav className="lp-sig-bar">
+                                <a href="/" className="lp-sig-mark">di<span className="lp-dot">.</span>iiii</a>
+                                <a href={`/${SIGN_IN_SEGMENT}`} className="lp-sig-signin">Sign in</a>
+                            </nav>
+                        )}
+                    />
                 ))}
 
             {/* ── HERO ─────────────────────────────────────────── */}
@@ -929,8 +936,8 @@ function LandingPageInner() {
 // eagerly by the router (2026-07-17 perf audit).
 export default function LandingPage() {
     return (
-        <ThemeProvider theme={diTheme}>
+        <DiThemeProvider>
             <LandingPageInner />
-        </ThemeProvider>
+        </DiThemeProvider>
     )
 }

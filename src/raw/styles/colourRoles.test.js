@@ -46,8 +46,9 @@ describe('raw colour roles', () => {
     })
 
     it('takes the card\'s edge and icon from the node\'s family', () => {
-        expect(block('.raw-graph-node-card')).toMatch(/--card-family/)
-        expect(block('.raw-graph-node-icon')).toMatch(/--card-family/)
+        // New look (2026-11-29): the family is a thin edge only; classic keeps the family icon too.
+        expect(block('.raw-graph-node-card')).toMatch(/inset 2px 0 0 var\(--card-family\)/)
+        expect(css).toMatch(/:root\[data-look="classic"\] \.raw-graph-node-icon \{ border: 3px solid var\(--card-family\); \}/)
     })
 
     it('keeps cyan for interaction, on the card that is selected', () => {

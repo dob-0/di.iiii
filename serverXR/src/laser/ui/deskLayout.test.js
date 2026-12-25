@@ -117,11 +117,28 @@ describe('the signature', () => {
   })
   it('nothing the Grid CSS hides is without its words: the one display:none is the Stage hint, which is in the Stage section title', () => {
     const hidden = gridRules.filter((r) => /display:\s*none/.test(r.declarations)).map((r) => r.selector)
-    expect(hidden).toEqual([`${SCOPE} .stage > .panehead .muted`])
+    // The second is no new hiding: it is Classic's own ".editor.is-empty .editbody { display: none }" said again at Grid's
+    // weight, so the empty Edit pane shows its help sentence and not the controls under it (the overlap, 2026-11-29).
+    expect(hidden).toEqual([`${SCOPE} .stage > .panehead .muted`, `${SCOPE} .editor.is-empty > .editbody`])
+    expect(css).toMatch(/\.editor\.is-empty \.editbody \{ display: none; \}/)
     const hint = doc.querySelector('.stage > .panehead .muted').textContent.trim()
     expect(hint.length).toBeGreaterThan(20)
     expect(doc.querySelector('section.stage').getAttribute('title')).toBe(hint)
   })
+})
+
+describe('the empty Edit pane (the overlap bug, desks.md §2 #1, 2026-11-29)', () => {
+  // jsdom has no layout, but it does resolve the cascade for display: the Grid rule that makes .editbody a grid
+  // (0,3,1) used to outrank the is-empty rule (0,3,0), so the help sentence sat on top of the controls.
+  const mount = (empty) => {
+    const html = document.documentElement
+    html.setAttribute('data-layout', 'grid')
+    document.head.innerHTML = `<style>${css.replace(/@media[^{]*\{/g, '@media all {')}</style>`
+    document.body.innerHTML = `<section class="editor pane${empty ? ' is-empty' : ''}"><p class="empty">Click a name to edit</p><div class="editbody"><div class="group">Colour</div></div></section>`
+    return getComputedStyle(document.querySelector('.editbody')).display
+  }
+  it('no look open: the controls are not drawn (only the help sentence is)', () => { expect(mount(true)).toBe('none') })
+  it('a look open: the controls are a grid', () => { expect(mount(false)).toBe('grid') })
 })
 
 describe('the layout switch in the page', () => {

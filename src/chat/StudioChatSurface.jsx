@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Badge, Box, Button, Dialog, IconButton, InputBase, Snackbar, Stack, ThemeProvider, Tooltip, Typography } from '@mui/material'
+import { Badge, Box, Button, Dialog, IconButton, InputBase, Snackbar, Stack, Tooltip, Typography } from '@mui/material'
 import LockIcon from '@mui/icons-material/Lock'
 import CloseIcon from '@mui/icons-material/Close'
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward'
@@ -8,7 +8,7 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import DeleteSweepIcon from '@mui/icons-material/DeleteSweep'
 import IosShareIcon from '@mui/icons-material/IosShare'
 import PushPinIcon from '@mui/icons-material/PushPin'
-import { diTheme } from '../styles/muiTheme.js'
+import { DiThemeProvider } from '../styles/muiTheme.js'
 import useAuthSession from '../hooks/useAuthSession.js'
 import useSpaceChat from './useSpaceChat.js'
 import { buildChatHomePath, buildChatPath, buildPrivateChatPath } from './chatRouting.js'
@@ -337,7 +337,7 @@ export default function StudioChatSurface({ spaceId = 'main' }) {
     const typing = typingLine(typingNames)
 
     return (
-        <ThemeProvider theme={diTheme}>
+        <DiThemeProvider>
             <Box sx={{
                 position: 'fixed',
                 inset: 0,
@@ -791,6 +791,6 @@ export default function StudioChatSurface({ spaceId = 'main' }) {
                     sx={{ '& .MuiSnackbarContent-root': { fontSize: 13 } }}
                 />
             </Box>
-        </ThemeProvider>
+        </DiThemeProvider>
     )
 }

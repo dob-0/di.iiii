@@ -28,3 +28,18 @@
 .rignext-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 .rignext-note { margin: 0; color: var(--soft); }
+
+/* New look (2026-11-29): the next step is the one cyan line on the page (not a filled block);
+   a second choice is a quiet grey line. Classic keeps the page's ink fill and ink lines. */
+.rignext-btn { border-color: var(--ui-border); }
+.rignext-btn.is-primary { background: transparent; color: var(--di-cyan); border-color: var(--di-cyan); }
+.rignext-btn.is-primary:hover { background: var(--di-cyan-wash); }
+.rignext-btn:focus-visible { outline-color: var(--di-cyan); }
+:root[data-look="classic"] .rignext-btn { border-color: var(--ink); }
+:root[data-look="classic"] .rignext-btn.is-primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+:root[data-look="classic"] .rignext-btn.is-primary:hover { background: var(--ink); }
+:root[data-look="classic"] .rignext-btn:focus-visible { outline-color: var(--ink); }
+@media print {
+    .rignext-btn { border-color: var(--ink); }
+    .rignext-btn.is-primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+}

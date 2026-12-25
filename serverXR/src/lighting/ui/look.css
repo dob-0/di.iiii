@@ -1,0 +1,36 @@
+/* The desks' share of the platform look (2026-11-29, owner N8230/N8231: "fix the design in every UI, light show
+   studio every desk"). The Light, Laser and Show desks do not load src/styles/base.css (they are served by serverXR
+   on their own, also on a show machine with no network and no web build), so the few spine tokens they use are
+   repeated here with the SAME values; deskLook.test.js fails the day one of them drifts from base.css.
+   The two typefaces are served from this folder (two woff2 files next to it, copies of public/fonts — same bytes, checked by the same
+   test; OFL-1.1, public/fonts/README.md has the provenance; flat, not a folder: the node desk bundle reads ui/ as one flat list), so the desks render Inter and JetBrains Mono offline.
+   Loaded by lighting/ui/index.html, laser/ui/index.html (as ../light/look.css) and showDesk/ui/index.html. */
+@font-face {
+  font-family: 'Inter';
+  src: url('inter-latin-wght-normal.woff2') format('woff2-variations');
+  font-weight: 100 900; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('jetbrains-mono-latin-wght-normal.woff2') format('woff2-variations');
+  font-weight: 100 800; font-style: normal; font-display: swap;
+}
+:root {
+  --di-cyan: #4df9ff;
+  --di-cyan-rgb: 77, 249, 255;
+  --di-front-sub: #c9ccd2;
+  --di-front-dim: #8a8f98;
+  --di-front-rule: #1f1f1f;
+  --di-black: #000;
+  --di-surface: #0a0a0a;
+  --di-surface-2: #111114;
+  --di-surface-3: #17171b;
+  --di-text: #fff;
+  --di-danger: #f25f5c;
+  --di-danger-rgb: 242, 95, 92;
+  --di-success: #4df9c0;
+  --di-warning: #ffb347;
+  --di-white-rgb: 255, 255, 255;
+  --di-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  --di-sans: 'Inter', 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}

@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { LOOK_STORAGE_KEY, resetLookMemory } from '../styles/look.js'
 
 import AiSetupPage, { COMMANDS, LEVELS, NO_KEY_ADDRESSES, TOOLS } from './AiSetupPage.jsx'
 import { APP_PAGE_AI_SETUP, getAppLocationState, isReservedAppSegment } from '../utils/spaceRouting.js'
@@ -63,5 +64,30 @@ describe('/ai/setup — connecting an assistant', () => {
         render(<AiSetupPage />)
         const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'))
         expect(hrefs).toEqual(expect.arrayContaining(['/ai/setup.md', '/for-apps', '/wiki/api-and-agents', 'mailto:info@thedi.studio']))
+    })
+})
+
+// Review-2 S11: the new look puts the start line first; classic keeps it exactly
+// where it was, inside "any assistant, no key", after the address list.
+describe('/ai/setup — where the start line stands', () => {
+    afterEach(() => { localStorage.removeItem(LOOK_STORAGE_KEY); resetLookMemory() })
+    const startPre = (container) => [...container.querySelectorAll('pre')].find((p) => p.textContent === COMMANDS.start)
+
+    it('classic: inside the first section, after the address list (as before)', () => {
+        localStorage.setItem(LOOK_STORAGE_KEY, 'classic'); resetLookMemory()
+        const { container } = render(<AiSetupPage />)
+        const pre = startPre(container)
+        const section = pre.closest('section')
+        expect(section.querySelector('h2').textContent).toBe('any assistant, no key')
+        expect(section.querySelector('ul').compareDocumentPosition(pre) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(container.querySelector('.legal-start')).toBeNull()
+    })
+
+    it('new look: its own first section, before the levels', () => {
+        const { container } = render(<AiSetupPage />)
+        const pre = startPre(container)
+        expect(pre.closest('section').classList.contains('legal-start')).toBe(true)
+        expect(container.querySelector('main section')).toBe(pre.closest('section'))
+        expect([...container.querySelectorAll('pre')].filter((p) => p.textContent === COMMANDS.start)).toHaveLength(1)
     })
 })

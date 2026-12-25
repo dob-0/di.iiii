@@ -146,9 +146,67 @@ describe('preferences draws a shadow only with a reason', () => {
     it('draws no blurred glow (a shadow with a blur radius)', () => {
         const css = read('styles/preferences.css').replace(/\/\*[\s\S]*?\*\//g, '')
         const glows = [...css.matchAll(/box-shadow\s*:\s*([^;]+);/g)]
-            .map((m) => m[1].trim())
+            .map((m) => resolveNew(m[1].trim()))
             .filter((v) => v !== 'none' && !/^inset\b/.test(v) && !/^0 0 0 \d+px\b/.test(v))
         expect(glows).toEqual([])
+    })
+})
+
+// The new look (2026-11-29, N8230: "minimal sterile and cool"): flat. Widened from
+// preferences.css to every shared stylesheet in src/styles, so a drop shadow, a
+// gradient or glass cannot come back into the new look. The old look's literals
+// live in look-classic.css, which is the one file this does not read.
+const baseCss = read('styles/base.css')
+const workspaceCss = read('styles/workspace.css')
+const declaredNew = (name) => (baseCss.match(new RegExp(`^\\s*${name}:\\s*([^;]+);`, 'm'))
+    || workspaceCss.match(new RegExp(`^\\s*${name}:\\s*([^;]+);`, 'm')))?.[1].trim()
+function resolveNew(value, hops = 0) {
+    const m = /^var\((--[a-z0-9-]+)\)$/.exec(value)
+    if (!m || hops > 4) return value
+    const v = declaredNew(m[1])
+    return v === undefined ? value : resolveNew(v, hops + 1)
+}
+const sharedSheets = () => {
+    const out = []
+    const walk = (dir) => {
+        for (const entry of readdirSync(path.join(SRC, dir), { withFileTypes: true })) {
+            const rel = `${dir}/${entry.name}`
+            if (entry.isDirectory()) walk(rel)
+            else if (entry.name.endsWith('.css') && entry.name !== 'look-classic.css') out.push(rel)
+        }
+    }
+    walk('styles')
+    // review-1 SHOULD-5: the two shared sheets outside src/styles
+    out.push('ViewPanel.css', 'PresentationCanvas.css')
+    return out
+}
+
+describe('the new look is flat in every shared stylesheet', () => {
+    it.each(sharedSheets())('%s: no drop shadow, gradient or blur once its tokens resolve', (rel) => {
+        // a rule scoped to :root[data-look="classic"] is the old look, kept on purpose
+        const css = read(rel).replace(/\/\*[\s\S]*?\*\//g, '')
+            .replace(/:root\[data-look="classic"\][^{]*\{[^}]*\}/g, '')
+        const bad = []
+        for (const m of css.matchAll(/(?:^|[\s;{])(box-shadow|text-shadow|filter|backdrop-filter|-webkit-backdrop-filter|background(?:-image)?)\s*:\s*([^;]+);/g)) {
+            const prop = m[1]
+            const value = resolveNew(m[2].trim())
+            if (/^(?:box-shadow)$/.test(prop)) {
+                // a line drawn with a shadow (inset, or a 0-blur ring) is a line; a blurred one is a glow
+                // every layer (commas outside brackets) is inset or a 0-blur ring
+                const layers = value.split(/,(?![^(]*\))/).map((s) => s.trim())
+                const isLine = value === 'none' || layers.every((l) => /^inset\b/.test(l) || /^0 0 0 (?:0|\d+px)\b/.test(l))
+                if (!isLine) bad.push(`${prop}: ${value}`)
+            } else if (/backdrop-filter/.test(prop) || prop === 'text-shadow') {
+                if (value !== 'none') bad.push(`${prop}: ${value}`)
+            } else if (prop === 'filter') {
+                // a glow or a blur is an effect; grayscale, brightness, invert are not
+                if (/drop-shadow|blur\(/.test(value)) bad.push(`${prop}: ${value}`)
+            } else if (/gradient\(/.test(value) && !/transparent\)?$|, transparent\)|rgba\(var\(--di-cyan-rgb\), 0\)/.test(value)) {
+                // the one gradient kept: a moving sweep on a busy bar (transparent ends), a state, not a fill
+                bad.push(`${prop}: ${value}`)
+            }
+        }
+        expect(bad).toEqual([])
     })
 })
 
@@ -190,10 +248,16 @@ describe('sliders: a rectangle thumb on a hit box a finger can find', () => {
             }
             for (const track of ['::-webkit-slider-runnable-track', '::-moz-range-track']) {
                 const body = rule(css, `${input}${track}`)
-                const alphas = [...body.matchAll(/rgba\(255,\s*255,\s*255,\s*([\d.]+)\)/g)].map((m) => Number(m[1]))
-                expect(alphas.length, track).toBeGreaterThan(0)
-                const brightest = over([255, 255, 255, Math.max(...alphas)], SURFACE)
-                expect(ratio(THUMB, brightest), `${track} vs thumb`).toBeGreaterThanOrEqual(3)
+                // The track is a role token (--di-fill-track): measure its value in
+                // the new look (base.css) and in the classic look (look-classic.css).
+                expect(body, track).toMatch(/background:\s*var\(--di-fill-track\)/)
+                for (const sheet of ['styles/base.css', 'styles/look-classic.css']) {
+                    const value = read(sheet).match(/--di-fill-track:\s*([^;]+);/)?.[1] ?? ''
+                    const alphas = [...value.matchAll(/rgba\(255,\s*255,\s*255,\s*([\d.]+)\)/g)].map((m) => Number(m[1]))
+                    expect(alphas.length, `${sheet} ${track}`).toBeGreaterThan(0)
+                    const brightest = over([255, 255, 255, Math.max(...alphas)], SURFACE)
+                    expect(ratio(THUMB, brightest), `${sheet} ${track} vs thumb`).toBeGreaterThanOrEqual(3)
+                }
             }
             expect(ratio(THUMB, SURFACE)).toBeGreaterThanOrEqual(3)
         })

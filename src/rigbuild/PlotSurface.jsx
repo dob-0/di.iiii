@@ -32,7 +32,7 @@ import { countWords, libraryWithShow } from './rental.js'
 import { rigProgress } from './rigProgress.js'
 import RigBar from './RigSteps.jsx'
 import useLocalInstall from '../hooks/useLocalInstall.js'
-import PlotDrawing, { FREE_END_WORDS, SCREEN_SIZES } from './PlotDrawing.jsx'
+import PlotDrawing, { FREE_END_WORDS, PlotInk, SCREEN_INK, SCREEN_SIZES } from './PlotDrawing.jsx'
 import { usePieceAssets } from './usePieceAssets.js'
 import './plot.css'
 
@@ -117,8 +117,8 @@ function Symbol({ shape, letter, size = 16 }) {
     const r = size * 0.36
     return (
         <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true" className="rigplot-symbol">
-            <path d={shapePath(shape, size / 2, size / 2, r)} fill={shape === 'bar' ? '#111' : '#fff'} stroke="#111" strokeWidth="1.2" />
-            {letter ? <text x={size / 2} y={size / 2 + r * 0.35} fontSize={r * 1.1} textAnchor="middle" dominantBaseline="central">{letter}</text> : null}
+            <path d={shapePath(shape, size / 2, size / 2, r)} fill={shape === 'bar' ? SCREEN_INK.ink : SCREEN_INK.paper} stroke={SCREEN_INK.ink} strokeWidth="1.2" />
+            {letter ? <text x={size / 2} y={size / 2 + r * 0.35} fontSize={r * 1.1} textAnchor="middle" dominantBaseline="central" fill={SCREEN_INK.text}>{letter}</text> : null}
         </svg>
     )
 }
@@ -134,8 +134,8 @@ function KeyBlock({ model }) {
                 {model.key.map((k) => (
                     <li key={k.type}><Symbol shape={k.shape} letter={k.letter} /><span className="rigplot-mono">{k.code} ×{k.n} · {k.mode}{k.rental ? ` · ${countWords(k.rental)}` : ''}</span></li>
                 ))}
-                <li><svg width="16" height="16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" fill="none" stroke="#111" strokeDasharray="3 2" /></svg><span className="rigplot-mono">! conflict — see the inspector</span></li>
-                {model.freeEnds?.length ? <li><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="#fff" stroke="#111" strokeDasharray="3 2" /></svg><span className="rigplot-mono">{FREE_END_WORDS}</span></li> : null}
+                <li><svg width="16" height="16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" fill="none" stroke={SCREEN_INK.ink} strokeDasharray="3 2" /></svg><span className="rigplot-mono">! conflict — see the inspector</span></li>
+                {model.freeEnds?.length ? <li><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill={SCREEN_INK.paper} stroke={SCREEN_INK.ink} strokeDasharray="3 2" /></svg><span className="rigplot-mono">{FREE_END_WORDS}</span></li> : null}
             </ul>
         </section>
     )
@@ -729,6 +729,7 @@ export default function PlotSurface({ spaceId, projectId, readOnly = false, libr
             <svg
                 ref={svgRef}
                 className="rigplot-svg"
+                fill={SCREEN_INK.text}
                 viewBox={v.join(' ')}
                 role="application"
                 aria-label={`Lighting plot of ${title}`}
@@ -742,14 +743,16 @@ export default function PlotSurface({ spaceId, projectId, readOnly = false, libr
                 onDragOver={(e) => { e.preventDefault(); if (dragTool.current && !readOnly) setGhost(placementPose(toPlan(e), dragTool.current)) }}
                 onDrop={(e) => { e.preventDefault(); const t = dragTool.current; dragTool.current = null; setGhost(null); if (t) place(placementPose(toPlan(e), t)) }}
             >
-                <rect x={v[0]} y={v[1]} width={v[2]} height={v[3]} fill="#fff" />
+                <rect x={v[0]} y={v[1]} width={v[2]} height={v[3]} fill={SCREEN_INK.paper} />
                 {state.hasLoaded ? (
+                    <PlotInk.Provider value={SCREEN_INK}>
                     <PlotDrawing model={model} u={u} view={v} selected={selectedSet} onHidden={setHidden}>
                         {ghostModel?.res ? <Ghost ghost={ghost} u={u} model={model} options={options} /> : null}
                         {ghostModel?.run ? <RunGhost run={ghost.run} u={u} /> : null}
-                        {marquee ? <rect x={Math.min(marquee[0], marquee[2])} y={Math.min(marquee[1], marquee[3])} width={Math.abs(marquee[2] - marquee[0])} height={Math.abs(marquee[3] - marquee[1])} fill="rgba(0,0,0,0.04)" stroke="#111" strokeWidth={u} strokeDasharray={`${4 * u} ${3 * u}`} /> : null}
+                        {marquee ? <rect x={Math.min(marquee[0], marquee[2])} y={Math.min(marquee[1], marquee[3])} width={Math.abs(marquee[2] - marquee[0])} height={Math.abs(marquee[3] - marquee[1])} fill="var(--plot-marquee, rgba(0,0,0,0.04))" stroke={SCREEN_INK.ink} strokeWidth={u} strokeDasharray={`${4 * u} ${3 * u}`} /> : null}
                         {measure ? <MeasureLine m={measure} u={u} /> : null}
                     </PlotDrawing>
+                    </PlotInk.Provider>
                 ) : null}
             </svg>
             {!state.hasLoaded ? <p className="rigplot-loading">Reading the rig…</p> : null}
@@ -888,7 +891,7 @@ function Ghost({ ghost, u, model, options }) {
         const shape = model.table.get(ghost.type) || { shape: 'circle' }
         return (
             <g pointerEvents="none">
-                <path d={shapePath(shape.shape, res.position[0], res.position[2], SCREEN_SIZES.symbol * u)} fill="none" stroke="#111" strokeWidth={u} strokeDasharray={dash} />
+                <path d={shapePath(shape.shape, res.position[0], res.position[2], SCREEN_SIZES.symbol * u)} fill="none" stroke={SCREEN_INK.ink} strokeWidth={u} strokeDasharray={dash} />
                 <text x={res.position[0] + 10 * u} y={res.position[2] - 8 * u} fontSize={9 * u} className="rigplot-mono">{res.to.grid ? 'floor · grid' : res.hung ? `hang · ${res.to.point}` : 'on the deck'}</text>
             </g>
         )
@@ -898,7 +901,7 @@ function Ghost({ ghost, u, model, options }) {
     const d = piece.category === 'truss' ? 0.29 : piece.category === 'tower' ? 0.8 : piece.size[2]
     return (
         <g pointerEvents="none" transform={`translate(${res.position[0]} ${res.position[2]}) rotate(${(-res.yaw * 180) / Math.PI})`}>
-            <rect x={-w / 2} y={-d / 2} width={w} height={d} fill="rgba(0,0,0,0.05)" stroke="#111" strokeWidth={u * 1.2} strokeDasharray={dash} />
+            <rect x={-w / 2} y={-d / 2} width={w} height={d} fill="var(--plot-ghost, rgba(0,0,0,0.05))" stroke={SCREEN_INK.ink} strokeWidth={u * 1.2} strokeDasharray={dash} />
             <text x={0} y={-d / 2 - 6 * u} fontSize={9 * u} textAnchor="middle" className="rigplot-mono">{`${piece.label}${ghost.height ? ` · h ${ghost.height}` : piece.category === 'truss' ? ` · h ${options.trussHeight}` : ''}`}</text>
         </g>
     )
@@ -910,7 +913,7 @@ function RunGhost({ run, u }) {
         <g pointerEvents="none">
             {run.map((s, i) => {
                 const l = PIECES[s.kind].length
-                return <rect key={i} x={-l / 2} y={-0.145} width={l} height={0.29} fill="rgba(0,0,0,0.06)" stroke="#111" strokeWidth={u * 1.2} strokeDasharray={`${4 * u} ${3 * u}`} transform={`translate(${s.position[0]} ${s.position[2]}) rotate(${(-s.yaw * 180) / Math.PI})`} />
+                return <rect key={i} x={-l / 2} y={-0.145} width={l} height={0.29} fill="var(--plot-ghost-run, rgba(0,0,0,0.06))" stroke={SCREEN_INK.ink} strokeWidth={u * 1.2} strokeDasharray={`${4 * u} ${3 * u}`} transform={`translate(${s.position[0]} ${s.position[2]}) rotate(${(-s.yaw * 180) / Math.PI})`} />
             })}
             <text x={run.at(-1).position[0]} y={run.at(-1).position[2] - 12 * u} fontSize={10 * u} className="rigplot-mono">{`${formatMetres(total)} · h ${run[0].position[1]} · ${run.map((s) => PIECES[s.kind].length).join('+')}`}</text>
         </g>
@@ -921,11 +924,11 @@ function MeasureLine({ m, u }) {
     const len = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1])
     const mid = [(m.a[0] + m.b[0]) / 2, (m.a[1] + m.b[1]) / 2]
     return (
-        <g pointerEvents="none" stroke="#111" strokeWidth={u * 1.2}>
+        <g pointerEvents="none" stroke={SCREEN_INK.ink} strokeWidth={u * 1.2}>
             <line x1={m.a[0]} y1={m.a[1]} x2={m.b[0]} y2={m.b[1]} strokeDasharray={`${6 * u} ${3 * u}`} />
-            {[m.a, m.b].map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={3 * u} fill="#fff" />)}
-            <rect x={mid[0] - 30 * u} y={mid[1] - 20 * u} width={60 * u} height={14 * u} fill="#fff" stroke="none" />
-            <text x={mid[0]} y={mid[1] - 9.5 * u} fontSize={10.5 * u} textAnchor="middle" stroke="none" fill="#111" className="rigplot-mono">{formatMetres(len)}</text>
+            {[m.a, m.b].map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={3 * u} fill={SCREEN_INK.paper} />)}
+            <rect x={mid[0] - 30 * u} y={mid[1] - 20 * u} width={60 * u} height={14 * u} fill={SCREEN_INK.paper} stroke="none" />
+            <text x={mid[0]} y={mid[1] - 9.5 * u} fontSize={10.5 * u} textAnchor="middle" stroke="none" fill={SCREEN_INK.ink} className="rigplot-mono">{formatMetres(len)}</text>
         </g>
     )
 }

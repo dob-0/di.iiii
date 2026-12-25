@@ -32,6 +32,7 @@ export default function SpaceContentsBadge({ spaceId = null, count = 0 }) {
             aria-label={`Everything in this space — ${count} things`}
         >
             <span className="made-with-di-mark" aria-hidden="true">▤</span>
+            <span className="made-with-di-word" aria-hidden="true">Contents {count}</span>
             <span className="made-with-di-text">Everything in this space</span>
             <span className="made-with-di-cta">— {count}</span>
         </a>

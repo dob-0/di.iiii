@@ -6,6 +6,9 @@ import { WIKI_ARTICLES, WIKI_CATEGORIES } from './wikiContent.js'
 import './wiki.css'
 import AskDi from '../askdi/AskDi.jsx'
 import SurfaceBar from '../components/SurfaceBar.jsx'
+import SiteBar from '../components/siteBar/SiteBar.jsx'
+import { useLookPreference } from '../styles/look.js'
+import { buildStudioProjectPath } from '../studio/utils/studioRouting.js'
 import { isEmbedRequest } from '../utils/previewMode.js'
 import useLocalInstall from '../hooks/useLocalInstall.js'
 import { buildWikiArticlePath, buildWikiPath } from '../utils/spaceRouting.js'
@@ -61,6 +64,7 @@ export default function WikiPage({ articleId = null }) {
     // visitors (LandingPage avoids it for exactly that reason) — accepted here
     // to reuse the one canonical role check rather than invent a second.
     const { role } = useAuthSession()
+    const { look } = useLookPreference()
     // The lighting desk only exists where di.iiii is actually running, so the
     // bar offers it only there.
     const localInstall = useLocalInstall()
@@ -136,9 +140,28 @@ export default function WikiPage({ articleId = null }) {
                 sections and linked to none of them; its own way home was a
                 fourth name ("← Home") for the screen three other surfaces
                 already called three other things. One bar, one set of names. */}
-            <SurfaceBar here="wiki" space={lastProject.space} project={lastProject.project} isLocalInstall={localInstall.isLocal} hidden={isEmbed}>
-                {role === 'admin' && <a className="sbar-link" href="/admin">Admin</a>}
-            </SurfaceBar>
+            {look === 'classic' ? (
+                <SurfaceBar here="wiki" space={lastProject.space} project={lastProject.project} isLocalInstall={localInstall.isLocal} hidden={isEmbed}>
+                    {role === 'admin' && <a className="sbar-link" href="/admin">Admin</a>}
+                </SurfaceBar>
+            ) : !isEmbed && (
+                // The new look: the one public bar (SiteBar), not the Studio strip.
+                // Read from a project, the bar keeps the way back to it (review-2 S10):
+                // the project's name opens it again in the Studio.
+                <SiteBar
+                    wrap
+                    links={<>
+                        {lastProject.space && lastProject.project && (
+                            <a href={buildStudioProjectPath(lastProject.project, lastProject.space)} className="di-site-link" data-testid="wiki-back-to-project">
+                                Back to {lastProject.project}
+                            </a>
+                        )}
+                        <a href="/spaces" className="di-site-link">Spaces</a>
+                        <a href="/wiki" className="di-site-link" aria-current="page">Wiki</a>
+                        {role === 'admin' && <a href="/admin" className="di-site-link">Admin</a>}
+                    </>}
+                />
+            )}
 
             <header className="wiki-header">
                 <p className="wiki-eyebrow">Help &amp; Wiki</p>
@@ -146,15 +169,27 @@ export default function WikiPage({ articleId = null }) {
                 <p className="wiki-lede">
                     Guides for spaces, access, editing, and the API.
                 </p>
-                <input
-                    type="search"
-                    className="wiki-search"
-                    placeholder="Search the wiki…"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    aria-label="Search the wiki"
-                />
-                <AskDi />
+                {look === 'classic' ? (
+                    <>
+                        <input
+                            type="search"
+                            className="wiki-search"
+                            placeholder="Search the wiki…"
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                            aria-label="Search the wiki"
+                        />
+                        <AskDi />
+                    </>
+                ) : (
+                    // One box: typing filters the articles below, Enter asks di.
+                    <AskDi
+                        question={query}
+                        onQuestionChange={setQuery}
+                        label="Search the wiki"
+                        placeholder="Search the wiki, or ask a question"
+                    />
+                )}
             </header>
 
             <div className="wiki-layout">

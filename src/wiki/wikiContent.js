@@ -131,6 +131,18 @@ export const WIKI_ARTICLES = [
         updated: '2026-10-20'
     },
     {
+        id: 'the-look',
+        category: 'Getting started',
+        title: 'The look: new and classic',
+        summary: 'di.iiii is drawn flat and quiet: no glow, no glass, no gradients. The look it had before 29 November 2026 is still there as “classic”.',
+        body: [
+            'Since 29 November 2026 the buttons, panels, menus and lists are flat: a thin grey edge, a faint grey wash when you point at something, and the cyan only where something is chosen. Panels have no drop shadow and no frosted blur behind them.',
+            'The look from before is kept as “classic”, not removed. Add ?look=classic to any address and di.iiii remembers it on this browser; ?look=new switches back. In Preferences, the row “Look: New · Classic” does the same with one press. Menus and notices follow the switch on the next page load; everything else changes at once.'
+        ],
+        tags: ['look', 'style', 'design', 'classic', 'theme', 'flat', 'minimal'],
+        updated: '2026-11-29'
+    },
+    {
         id: 'spaces-and-projects',
         category: 'Getting started',
         title: 'Spaces & projects',

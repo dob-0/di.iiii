@@ -5,7 +5,26 @@
    in build mode as on its own page. */
 
 .rigequip-inv, .rigequip-order, .rigequip-modal, .rigequip-sheet {
-    --ink: #111; --soft: #5f5f5f; --faint: #8a8a8a; --rule: #cfcdc7; --paper: #fff; --desk: #f2f1ee;
+    /* New look (2026-11-29): a dark sheet on screen; paper only in print and in classic (below). */
+    --ink: var(--di-text);
+    --soft: var(--di-front-sub);
+    --faint: var(--di-front-dim);
+    --rule: var(--di-front-rule);
+    --paper: var(--di-black);
+    --desk: var(--di-black);
+    --sheet-line-w: 1px;
+    --sheet-line: 1px solid var(--di-front-rule);
+    --sheet-ctl: 1px solid var(--ui-border);
+    --sheet-ctl-strong: 1px solid var(--ui-border);
+    --sheet-dash: var(--di-front-dim);
+    --sheet-on-bg: transparent;
+    --sheet-on-ink: var(--di-cyan);
+    --sheet-on-line: var(--di-cyan);
+    --sheet-on-dim: var(--di-front-dim);
+    --sheet-sel: var(--di-cyan);
+    --sheet-bar: var(--di-cyan);
+    --sheet-veil: rgba(var(--di-black-rgb), 0.86);
+    --sheet-radius: 0;
     color: var(--ink);
     font: 13px/1.35 var(--di-sans, system-ui, sans-serif);
 }
@@ -18,15 +37,15 @@
 .rigequip-inv__adds { display: inline-flex; gap: 6px; }
 .rigequip-inv__sum { margin-left: auto; font-size: 12px; }
 .rigequip-close {
-    font: 20px/1 var(--di-mono, monospace); min-width: 44px; min-height: 44px; border: 1.5px solid var(--ink);
-    background: var(--paper); color: var(--ink); border-radius: 2px; cursor: pointer; flex: 0 0 auto;
+    font: 20px/1 var(--di-mono, monospace); min-width: 44px; min-height: 44px; border: var(--sheet-ctl-strong);
+    background: var(--paper); color: var(--ink); border-radius: var(--sheet-radius); cursor: pointer; flex: 0 0 auto;
 }
 .rigequip-link { font: inherit; color: var(--ink); background: none; border: 0; padding: 0 0 0 8px; text-decoration: underline; cursor: pointer; min-height: 32px; }
 .rigequip-inv__body { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
 .rigequip-inv.has-card .rigequip-inv__body { grid-template-columns: minmax(0, 1fr) minmax(360px, 440px); }
 .rigequip-inv__grid { overflow-y: auto; min-height: 0; padding: 12px 16px 24px; }
-.rigequip-inv__card { overflow-y: auto; min-height: 0; border-left: 1.5px solid var(--ink); background: var(--paper); }
-.rigequip-said { margin: 0 0 10px; padding: 6px 10px; border: 1px dashed var(--ink); background: var(--paper); font-size: 12px; }
+.rigequip-inv__card { overflow-y: auto; min-height: 0; border-left: var(--sheet-line); background: var(--paper); }
+.rigequip-said { margin: 0 0 10px; padding: 6px 10px; border: 1px dashed var(--sheet-dash); background: var(--paper); font-size: 12px; }
 
 /* a group and its tiles */
 .rigequip-group { margin: 0 0 18px; }
@@ -35,11 +54,11 @@
 .rigequip-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
 .rigequip-tile {
     display: grid; grid-template-rows: auto auto auto auto; gap: 2px; align-content: start; text-align: left; padding: 6px 8px 8px;
-    background: var(--paper); color: var(--ink); border: 1px solid var(--rule); border-radius: 2px; cursor: pointer; font: inherit;
+    background: var(--paper); color: var(--ink); border: 1px solid var(--rule); border-radius: var(--sheet-radius); cursor: pointer; font: inherit;
     min-height: 44px; min-width: 0; user-select: none; touch-action: manipulation;
 }
-.rigequip-tile.is-taken { border: 1.5px solid var(--ink); }
-.rigequip-tile.is-selected { outline: 2px solid var(--ink); outline-offset: 1px; }
+.rigequip-tile.is-taken { border: var(--sheet-line); }
+.rigequip-tile.is-selected { outline: 2px solid var(--sheet-sel); outline-offset: 1px; }
 .rigequip-tile.is-owed { border-style: dashed; }
 .rigequip-tile__name { font-weight: 700; font-size: 12.5px; line-height: 1.2; min-width: 0; overflow-wrap: anywhere; }
 .rigequip-tile__code { font-size: 12px; color: var(--soft); overflow-wrap: anywhere; }
@@ -85,31 +104,31 @@
 .rigequip-specs .is-owed dd { font-weight: 700; }
 .rigequip-sources ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 12px; }
 .rigequip-sources a { color: var(--ink); overflow-wrap: anywhere; }
-.rigequip-sources li:target { outline: 1.5px solid var(--ink); }
+.rigequip-sources li:target { outline: var(--sheet-line); }
 
 /* the stepper — a thumb's worth each */
-.rigequip-stepper { display: inline-flex; align-items: stretch; border: 1.5px solid var(--ink); border-radius: 2px; background: var(--paper); }
+.rigequip-stepper { display: inline-flex; align-items: stretch; border: var(--sheet-ctl-strong); border-radius: var(--sheet-radius); background: var(--paper); }
 .rigequip-stepper__btn { min-width: 44px; min-height: 44px; font: 20px/1 var(--di-mono, monospace); border: 0; background: var(--paper); color: var(--ink); cursor: pointer; }
 .rigequip-stepper__btn:disabled { color: var(--faint); cursor: default; }
 .rigequip-stepper__n { width: 52px; text-align: center; border: 0; border-left: 1px solid var(--rule); border-right: 1px solid var(--rule); font-size: 16px; color: var(--ink); background: var(--paper); }
 
 /* the preview */
-.rigequip-preview { margin: 6px 0 0; border: 1.5px solid var(--ink); background: #0b0b0e; }
+.rigequip-preview { margin: 6px 0 0; border: var(--sheet-line); background: #0b0b0e; }
 .rigequip-preview > div:first-child { height: 200px; }
 .rigequip-preview.is-empty { height: auto; min-height: 60px; display: grid; place-items: center; color: var(--paper); font-size: 12px; padding: 12px; }
-.rigequip-preview__foot { display: flex; justify-content: space-between; align-items: center; padding: 2px 8px; font-size: 12px; background: var(--paper); border-top: 1px solid var(--ink); }
+.rigequip-preview__foot { display: flex; justify-content: space-between; align-items: center; padding: 2px 8px; font-size: 12px; background: var(--paper); border-top: var(--sheet-ctl); }
 
 /* the hotbar inside the inventory */
-.rigequip-hotbar { list-style: none; margin: 0; padding: 8px 16px max(8px, env(safe-area-inset-bottom)); display: flex; gap: 4px; overflow-x: auto; border-top: 1.5px solid var(--ink); background: var(--paper); }
-.rigequip-hotbar__slot { flex: 0 0 auto; min-width: 84px; min-height: 52px; display: grid; align-content: center; gap: 1px; padding: 4px 8px; border: 1.5px solid var(--ink); border-radius: 2px; font-size: 12px; position: relative; }
+.rigequip-hotbar { list-style: none; margin: 0; padding: 8px 16px max(8px, env(safe-area-inset-bottom)); display: flex; gap: 4px; overflow-x: auto; border-top: var(--sheet-line); background: var(--paper); }
+.rigequip-hotbar__slot { flex: 0 0 auto; min-width: 84px; min-height: 52px; display: grid; align-content: center; gap: 1px; padding: 4px 8px; border: var(--sheet-ctl-strong); border-radius: var(--sheet-radius); font-size: 12px; position: relative; }
 .rigequip-hotbar__slot.is-empty { border-style: dashed; color: var(--faint); }
 .rigequip-hotbar__slot.is-target { background: var(--desk); }
 .rigequip-hotbar__key { position: absolute; right: 4px; top: 2px; font-size: 12px; color: var(--soft); }
-.rigequip-ghost { position: fixed; z-index: 90; pointer-events: none; padding: 4px 8px; border: 1.5px solid var(--ink); background: var(--paper); font-size: 12px; }
+.rigequip-ghost { position: fixed; z-index: 90; pointer-events: none; padding: 4px 8px; border: var(--sheet-ctl-strong); background: var(--paper); font-size: 12px; }
 
 /* dialogs */
 .rigequip-modal { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(17, 17, 17, 0.35); padding: 16px; }
-.rigequip-modal__box { background: var(--paper); border: 1.5px solid var(--ink); padding: 14px 16px; width: min(520px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; }
+.rigequip-modal__box { background: var(--paper); border: var(--sheet-line); padding: 14px 16px; width: min(520px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; }
 .rigequip-modal__box--wide { width: min(980px, 100%); }
 .rigequip-modal__said { margin: 0 0 12px; }
 .rigequip-modal__acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
@@ -129,7 +148,7 @@
 .rigequip-ofl__col { min-width: 0; }
 .rigequip-ofl__list { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow-y: auto; border: 1px solid var(--rule); }
 .rigequip-ofl__list button { display: flex; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; text-align: left; padding: 4px 8px; border: 0; border-bottom: 1px solid var(--rule); background: var(--paper); color: var(--ink); font: inherit; cursor: pointer; }
-.rigequip-ofl__list button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
+.rigequip-ofl__list button[aria-pressed='true'] { background: var(--sheet-on-bg); color: var(--sheet-on-ink); border-color: var(--sheet-on-line); }
 .rigequip-ofl__list .rigplot-mono { font-size: 12px; color: inherit; opacity: 0.7; }
 .rigequip-ofl__modes { margin: 4px 0; padding: 0 0 0 16px; font-size: 12px; }
 
@@ -141,16 +160,16 @@
 .rigequip-inv.is-phone .rigequip-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .rigequip-inv.is-phone .rigequip-inv__adds .rigcards-btn { min-height: 44px; }
 .rigequip-inv.is-phone.has-card .rigequip-inv__body { grid-template-columns: minmax(0, 1fr); }
-.rigequip-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; max-height: 88vh; overflow-y: auto; background: var(--paper); border-top: 1.5px solid var(--ink); box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.18); padding-bottom: env(safe-area-inset-bottom); }
+.rigequip-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; max-height: 88vh; overflow-y: auto; background: var(--paper); border-top: var(--sheet-line); box-shadow: none; padding-bottom: env(safe-area-inset-bottom); }
 .rigequip-card.is-phone .rigequip-pic--card img { max-height: 220px; }
 @media (max-width: 760px), (max-height: 500px) {
     .rigequip-ofl { grid-template-columns: minmax(0, 1fr); }
     .rigequip-ofl__list { max-height: 28vh; }
     .rigequip-modal { padding: 0; place-items: end stretch; }
-    .rigequip-modal__box { width: 100%; max-height: 92vh; border-width: 1.5px 0 0; }
+    .rigequip-modal__box { width: 100%; max-height: 92vh; border-width: var(--sheet-line-w) 0 0; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
-    .rigequip-sheet { left: auto; top: 0; width: min(420px, 60vw); max-height: none; border-top: 0; border-left: 1.5px solid var(--ink); }
+    .rigequip-sheet { left: auto; top: 0; width: min(420px, 60vw); max-height: none; border-top: 0; border-left: var(--sheet-line); }
     .rigequip-inv.is-phone .rigequip-tiles { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 }
 
@@ -160,15 +179,15 @@
 .rigequip-order__terms .rigplot-field { margin: 0; }
 .rigequip-order__terms input[type='date'] { min-height: 36px; }
 .rigequip-totals { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; margin: 0 0 12px; }
-.rigequip-totals div { background: var(--paper); border: 1px solid var(--ink); padding: 6px 10px; }
+.rigequip-totals div { background: var(--paper); border: var(--sheet-ctl); padding: 6px 10px; }
 .rigequip-totals b { display: block; font: 700 16px var(--di-mono, monospace); }
 .rigequip-totals span { font-size: 12px; color: var(--soft); }
 .rigequip-table { width: 100%; border-collapse: collapse; background: var(--paper); font-size: 12px; }
 .rigequip-table th, .rigequip-table td { border-bottom: 1px solid var(--rule); padding: 5px 6px; text-align: left; vertical-align: top; }
-.rigequip-table th { font: 700 12px var(--di-mono, monospace); letter-spacing: 0.06em; text-transform: uppercase; border-bottom: 1.5px solid var(--ink); position: sticky; top: 0; background: var(--paper); }
+.rigequip-table th { font: 700 12px var(--di-mono, monospace); letter-spacing: 0.06em; text-transform: uppercase; border-bottom: var(--sheet-line); position: sticky; top: 0; background: var(--paper); }
 .rigequip-table td.n, .rigequip-table th.n { text-align: right; font-family: var(--di-mono, monospace); white-space: nowrap; }
 .rigequip-table tr.is-group td { font: 700 12px var(--di-mono, monospace); letter-spacing: 0.06em; text-transform: uppercase; background: var(--desk); }
-.rigequip-table tfoot td { font-weight: 700; border-top: 1.5px solid var(--ink); }
+.rigequip-table tfoot td { font-weight: 700; border-top: var(--sheet-line); }
 .rigequip-owed { margin: 12px 0 0; padding: 8px 12px; border: 1.5px dashed var(--ink); background: var(--paper); }
 .rigequip-owed h3 { margin: 0 0 4px; font: 700 12px var(--di-mono, monospace); letter-spacing: 0.08em; text-transform: uppercase; }
 .rigequip-owed ul { margin: 0; padding: 0 0 0 16px; font-size: 12px; }
@@ -178,7 +197,7 @@
 @media (max-width: 760px) {
     .rigequip-table { display: none; }
     .rigequip-lines { display: grid; gap: 6px; }
-    .rigequip-line { background: var(--paper); border: 1px solid var(--ink); padding: 8px 10px; display: grid; gap: 4px; }
+    .rigequip-line { background: var(--paper); border: var(--sheet-ctl); padding: 8px 10px; display: grid; gap: 4px; }
     .rigequip-line__head { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; }
     .rigequip-line__meta { font-size: 12px; color: var(--soft); }
 }
@@ -255,12 +274,12 @@
 .rigequip-pic__kind { font-weight: 700; color: var(--ink); }
 .rigequip-pic figcaption a { color: var(--soft); overflow-wrap: anywhere; }
 .rigequip-gallery { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 8px; }
-.rigequip-gallery__dot { width: 52px; height: 52px; min-width: 44px; min-height: 44px; padding: 2px; border: 1px solid var(--rule); background: var(--paper); border-radius: 2px; cursor: pointer; }
+.rigequip-gallery__dot { width: 52px; height: 52px; min-width: 44px; min-height: 44px; padding: 2px; border: 1px solid var(--rule); background: var(--paper); border-radius: var(--sheet-radius); cursor: pointer; }
 .rigequip-gallery__dot.is-on { border: 2px solid var(--ink); }
 .rigequip-gallery__dot img { width: 100%; height: 100%; object-fit: contain; aspect-ratio: auto; }
 .rigequip-verified { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; padding: 8px 16px; border-bottom: 1px solid var(--rule); font-size: 12px; }
-.rigequip-verified__badge { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 1px 6px; border: 1.5px solid var(--ink); }
-.rigequip-verified.is-confirmed .rigequip-verified__badge { background: var(--ink); color: var(--paper); }
+.rigequip-verified__badge { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 1px 6px; border: var(--sheet-line); }
+.rigequip-verified.is-confirmed .rigequip-verified__badge { background: var(--sheet-on-bg); color: var(--sheet-on-ink); border-color: var(--sheet-on-line); }
 .rigequip-verified.is-equivalent .rigequip-verified__badge { border-style: dashed; }
 .rigequip-verified.is-unknown .rigequip-verified__badge { border-style: dashed; border-color: var(--faint); color: var(--soft); }
 .rigequip-verified__ev { font-size: 12px; color: var(--soft); }
@@ -285,4 +304,61 @@
         min-height: var(--di-touch-target, 44px);
         min-width: var(--di-touch-target, 44px);
     }
+}
+
+/* The classic look and every printout: the paper sheet exactly as it was (white, ink, 1.5px). */
+:root[data-look="classic"] .rigequip-inv,
+:root[data-look="classic"] .rigequip-order,
+:root[data-look="classic"] .rigequip-modal,
+:root[data-look="classic"] .rigequip-sheet {
+    --ink: #111;
+    --soft: #5f5f5f;
+    --faint: #8a8a8a;
+    --rule: #cfcdc7;
+    --paper: #fff;
+    --desk: #f2f1ee;
+    --sheet-line-w: 1.5px;
+    --sheet-line: 1.5px solid var(--ink);
+    --sheet-ctl: 1px solid var(--ink);
+    --sheet-ctl-strong: 1.5px solid var(--ink);
+    --sheet-dash: var(--ink);
+    --sheet-on-bg: var(--ink);
+    --sheet-on-ink: var(--paper);
+    --sheet-on-line: var(--ink);
+    --sheet-on-dim: #cfcdc7;
+    --sheet-sel: var(--ink);
+    --sheet-bar: var(--ink);
+    --sheet-veil: rgba(255, 255, 255, 0.86);
+    --sheet-radius: 2px;
+}
+@media print {
+    .rigequip-inv,
+    .rigequip-order,
+    .rigequip-modal,
+    .rigequip-sheet {
+    --ink: #111;
+    --soft: #5f5f5f;
+    --faint: #8a8a8a;
+    --rule: #cfcdc7;
+    --paper: #fff;
+    --desk: #f2f1ee;
+    --sheet-line-w: 1.5px;
+    --sheet-line: 1.5px solid var(--ink);
+    --sheet-ctl: 1px solid var(--ink);
+    --sheet-ctl-strong: 1.5px solid var(--ink);
+    --sheet-dash: var(--ink);
+    --sheet-on-bg: var(--ink);
+    --sheet-on-ink: var(--paper);
+    --sheet-on-line: var(--ink);
+    --sheet-on-dim: #cfcdc7;
+    --sheet-sel: var(--ink);
+    --sheet-bar: var(--ink);
+    --sheet-veil: rgba(255, 255, 255, 0.86);
+    --sheet-radius: 2px;
+    }
+}
+
+/* ── classic look (data-look="classic"): the old values, kept exactly ── */
+:root[data-look="classic"] .rigequip-sheet {
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.18);
 }

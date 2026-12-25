@@ -6,8 +6,14 @@ import './askdi.css'
 // page. The index loads when the box is first used (dynamic import), not before.
 const EXAMPLES = ['How do I join a space?', 'What is di.iiii?', 'How do I support the work?', 'Where are the works?']
 
-export default function AskDi() {
-    const [question, setQuestion] = useState('')
+// One box (new look, 2026-11-29, finding public.md B wiki 1): the wiki passes its
+// own search words in, so the same input filters the list as you type and asks
+// on Enter. Without the props it is the classic standalone box.
+export default function AskDi({ question: givenQuestion, onQuestionChange, label = 'Your question', placeholder = 'How do I join a space?' } = {}) {
+    const [ownQuestion, setOwnQuestion] = useState('')
+    const oneBox = typeof onQuestionChange === 'function'
+    const question = oneBox ? (givenQuestion || '') : ownQuestion
+    const setQuestion = oneBox ? onQuestionChange : setOwnQuestion
     const [state, setState] = useState({ phase: 'idle', results: [], asked: '' })
     const engine = useRef(null)
     const inputId = useId()
@@ -30,18 +36,18 @@ export default function AskDi() {
     const submit = (e) => { e.preventDefault(); run(question) }
 
     return (
-        <section className="askdi" aria-labelledby={`${inputId}-h`} data-testid="ask-di">
+        <section className={`askdi${oneBox ? ' askdi--one-box' : ''}`} aria-labelledby={`${inputId}-h`} data-testid="ask-di">
             <h2 className="askdi-title" id={`${inputId}-h`}>Ask di</h2>
             <p className="askdi-note">Type a question. The answer comes from di.iiii&rsquo;s own pages, on your device; nothing you type is sent anywhere.</p>
             <form className="askdi-form" onSubmit={submit} role="search">
-                <label className="askdi-label" htmlFor={inputId}>Your question</label>
+                <label className="askdi-label" htmlFor={inputId}>{label}</label>
                 <input
                     id={inputId}
                     className="askdi-input"
                     type="search"
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
-                    placeholder="How do I join a space?"
+                    placeholder={placeholder}
                     autoComplete="off"
                 />
                 <button className="askdi-go" type="submit">Ask</button>

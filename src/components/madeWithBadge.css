@@ -109,3 +109,18 @@
 .made-with-di--contents {
     left: 44px;
 }
+
+/* ── The new look (2026-11-29, N8230; finding public.md B space 6) ──
+   The exhibitions are the artists' designs and are not restyled; only di's
+   own corner marks take the look: a mono word ("di.iiii", "Contents 69")
+   instead of an unlabelled glyph, a little brighter so people find it.
+   Classic keeps the glyph exactly as it was. */
+.made-with-di-word { display: none; }
+:root:not([data-look="classic"]) .made-with-di-word { display: inline; }
+:root:not([data-look="classic"]) .made-with-di-mark { display: none; }
+:root:not([data-look="classic"]) .made-with-di { opacity: 0.8; }
+:root:not([data-look="classic"]) .made-with-di:hover,
+:root:not([data-look="classic"]) .made-with-di:focus-visible { opacity: 1; }
+/* The word is wider than the 14px glyph: the contents mark moves past it
+   (measured overlap 1 on /main and /network before this rule). */
+:root:not([data-look="classic"]) .made-with-di--contents { left: 88px; }

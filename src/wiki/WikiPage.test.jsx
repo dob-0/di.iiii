@@ -1,5 +1,6 @@
 import React from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
+import { resetLookMemory } from '../styles/look.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import WikiPage from './WikiPage.jsx'
 
@@ -116,8 +117,11 @@ describe('WikiPage backdrop (F138)', () => {
     beforeEach(() => {
         window.history.replaceState(null, '', '/wiki')
         Element.prototype.scrollIntoView = vi.fn()
+        // The Studio strip on the wiki is the classic look's bar (2026-11-29).
+        localStorage.setItem('di.look', 'classic')
+        resetLookMemory()
     })
-    afterEach(() => { Element.prototype.scrollIntoView = realScroll })
+    afterEach(() => { Element.prototype.scrollIntoView = realScroll; localStorage.removeItem('di.look'); resetLookMemory() })
 
     it('starts no canvas by default; ?scene=1 brings the 3D backdrop back', async () => {
         const { container, unmount } = render(<WikiPage />)
@@ -135,12 +139,40 @@ describe('WikiPage backdrop (F138)', () => {
 })
 
 describe('WikiPage bar keeps the project', () => {
+    // The Studio strip (SurfaceBar) is the classic look's bar (2026-11-29).
+    beforeEach(() => { localStorage.setItem('di.look', 'classic'); resetLookMemory() })
+    afterEach(() => { localStorage.removeItem('di.look'); resetLookMemory() })
+
     it('the bar links go back to the last visited project', () => {
         window.sessionStorage.setItem('dii.lastProject', JSON.stringify({ space: 'lab', project: 'show' }))
         const { container } = render(<WikiPage />)
         const nodes = [...container.querySelectorAll('.sbar-link')].find((a) => a.textContent === 'Nodes')
         expect(nodes?.getAttribute('href')).toContain('show')
         window.sessionStorage.clear()
+    })
+
+    it('the new look keeps the way back to the last project (review-2 S10)', () => {
+        localStorage.removeItem('di.look'); resetLookMemory()
+        window.sessionStorage.setItem('dii.lastProject', JSON.stringify({ space: 'lab', project: 'show' }))
+        try {
+            const { container } = render(<WikiPage />)
+            const back = container.querySelector('nav.di-site-bar [data-testid="wiki-back-to-project"]')
+            expect(back?.textContent).toBe('Back to show')
+            expect(back?.getAttribute('href')).toContain('show')
+            expect(back?.getAttribute('href')).toContain('lab')
+        } finally {
+            window.sessionStorage.clear()
+        }
+    })
+
+    it('the new look shows the one public bar (Spaces, Wiki) instead of the Studio strip', () => {
+        localStorage.removeItem('di.look'); resetLookMemory()
+        const { container } = render(<WikiPage />)
+        const bar = container.querySelector('nav.di-site-bar')
+        expect(bar).toBeTruthy()
+        expect(container.querySelector('.sbar-link')).toBeNull()
+        const wiki = [...bar.querySelectorAll('a')].find((a) => a.textContent === 'Wiki')
+        expect(wiki?.getAttribute('aria-current')).toBe('page')
     })
 })
 

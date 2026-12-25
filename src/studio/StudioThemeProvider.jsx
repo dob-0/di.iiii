@@ -1,5 +1,6 @@
 import { CssBaseline, GlobalStyles, ThemeProvider, createTheme } from '@mui/material'
 import { DI_FONT_FAMILY } from '../styles/muiTheme.js'
+import { useLookInEffect } from '../styles/look.js'
 import { DI_CYAN, DI_SUCCESS, DI_SURFACE, DI_SURFACE_2 } from '../styles/brandColors.js'
 import './styles/studio.css'
 
@@ -62,10 +63,26 @@ export const studioThemeOptions = {
 
 const studioTheme = createTheme(studioThemeOptions)
 
+// The new look (2026-11-29, review-1 SHOULD-4): no drop shadow on any elevation
+// (Studio's menus, popovers, dialogs) and a flat drawer. Classic is the theme above.
+export const studioThemeNewOptions = {
+    ...studioThemeOptions,
+    shadows: Array(25).fill('none'),
+    components: {
+        ...studioThemeOptions.components,
+        MuiDrawer: { styleOverrides: { paper: { backgroundColor: DI_SURFACE_2, backgroundImage: 'none' } } }
+    }
+}
+const studioThemeNew = createTheme(studioThemeNewOptions)
+export function studioThemeForLook(look) {
+    return look === 'classic' ? studioTheme : studioThemeNew
+}
+
 
 export default function StudioThemeProvider({ children }) {
+    const look = useLookInEffect()
     return (
-        <ThemeProvider theme={studioTheme}>
+        <ThemeProvider theme={studioThemeForLook(look)}>
             <CssBaseline />
             <GlobalStyles styles={{
                 html: { backgroundColor: 'var(--di-surface)', height: '100%' },

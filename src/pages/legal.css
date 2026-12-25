@@ -170,3 +170,61 @@
 @media (max-width: 520px) {
     .legal-root { padding: 0 var(--di-space-4) var(--di-space-8); }
 }
+
+/* ── The new look (2026-11-29, N8230; findings public.md B legal 1-2, A4) ──
+   Everything above is the classic look, kept as it was: these rules apply only
+   when <html> is NOT data-look="classic". The bar is the shared SiteBar, full
+   width; the text keeps its reading measure but stands on the front page's
+   left gutter instead of a centred 720px column. Cyan is the one accent: links
+   are white with a 1px underline, headings white, eyebrows dim mono. */
+:root:not([data-look="classic"]) .legal-root { padding: 0 0 64px; }
+:root:not([data-look="classic"]) .legal-header,
+:root:not([data-look="classic"]) .legal-content,
+:root:not([data-look="classic"]) .legal-footer {
+    max-width: none;
+    margin-left: 0;
+    margin-right: 0;
+    padding-left: var(--di-space-8);
+    padding-right: var(--di-space-8);
+}
+:root:not([data-look="classic"]) .legal-header { margin-top: var(--di-space-7); }
+:root:not([data-look="classic"]) .legal-content > * { max-width: 68ch; }
+:root:not([data-look="classic"]) .legal-eyebrow { color: var(--di-front-dim); }
+:root:not([data-look="classic"]) .legal-section h2 { color: var(--di-text); }
+:root:not([data-look="classic"]) .legal-section p,
+:root:not([data-look="classic"]) .legal-section li { color: var(--di-text); }
+:root:not([data-look="classic"]) .legal-section code { background: none; padding: 0; }
+:root:not([data-look="classic"]) .legal-section pre {
+    background: none;
+    border: 1px solid var(--di-front-rule);
+}
+:root:not([data-look="classic"]) .legal-section a,
+:root:not([data-look="classic"]) .legal-updated a {
+    color: var(--di-text);
+    text-decoration-thickness: 1px;
+}
+:root:not([data-look="classic"]) .legal-section a:hover,
+:root:not([data-look="classic"]) .legal-updated a:hover { color: var(--di-cyan); }
+:root:not([data-look="classic"]) .legal-lede,
+:root:not([data-look="classic"]) .legal-updated,
+:root:not([data-look="classic"]) .legal-footer-note { color: var(--di-front-dim); }
+:root:not([data-look="classic"]) .legal-footer {
+    margin: var(--di-space-5) var(--di-space-8) 0;
+    padding-left: 0;
+    padding-right: 0;
+    border-top-color: var(--di-front-rule);
+}
+@media (max-width: 700px) {
+    :root:not([data-look="classic"]) .legal-header,
+    :root:not([data-look="classic"]) .legal-content,
+    :root:not([data-look="classic"]) .legal-footer {
+        padding-left: var(--di-space-4);
+        padding-right: var(--di-space-4);
+    }
+    :root:not([data-look="classic"]) .legal-footer {
+        margin-left: var(--di-space-4);
+        margin-right: var(--di-space-4);
+        padding-left: 0;
+        padding-right: 0;
+    }
+}

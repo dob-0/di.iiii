@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { useKeyboardPageScroll } from '../hooks/useKeyboardPageScroll.js'
 import useDocumentTitle from '../hooks/useDocumentTitle.js'
 import './legal.css'
+import SiteBar from '../components/siteBar/SiteBar.jsx'
 
 // Written from docs/ai/privacy-data-inventory.md — a code audit, every claim
 // traced to source. If the code changes, this page must change with it.
@@ -21,14 +22,22 @@ export default function PrivacyPage() {
 
     return (
         <div className="legal-root" data-page="privacy" ref={rootRef}>
-            <nav className="legal-nav">
-                <a href="/" className="legal-nav-logo">di<span className="legal-dot">.</span>iiii</a>
-                <div className="legal-nav-links">
-                    <a href="/" className="legal-nav-link">← Home</a>
-                    <a href="/wiki" className="legal-nav-link">Wiki</a>
-                    <a href="/terms" className="legal-nav-link">Terms</a>
-                </div>
-            </nav>
+            <SiteBar
+                links={<>
+                    <a href="/wiki" className="di-site-link">Wiki</a>
+                    <a href="/terms" className="di-site-link">Terms</a>
+                </>}
+                classic={(
+                <nav className="legal-nav">
+                    <a href="/" className="legal-nav-logo">di<span className="legal-dot">.</span>iiii</a>
+                    <div className="legal-nav-links">
+                        <a href="/" className="legal-nav-link">← Home</a>
+                        <a href="/wiki" className="legal-nav-link">Wiki</a>
+                        <a href="/terms" className="legal-nav-link">Terms</a>
+                    </div>
+                </nav>
+                )}
+            />
 
             <header className="legal-header">
                 <p className="legal-eyebrow">legal</p>

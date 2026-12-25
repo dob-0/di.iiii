@@ -23,9 +23,10 @@
     font-size: var(--di-text-1);
     letter-spacing: var(--di-label-tracking);
     text-transform: var(--di-label-case);
-    color: rgba(255,255,255,0.75);
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 -1px 2px rgba(0,0,0,0.25);
+    color: rgba(var(--di-white-rgb), 0.75);
 }
+/* the soft text shadow is the old look only (review-1 SHOULD-5: the new look is flat) */
+:root[data-look="classic"] .cluster-label { text-shadow: 0 1px 2px rgba(var(--di-black-rgb), 0.7), 0 -1px 2px rgba(var(--di-black-rgb), 0.25); }
 
 .control-buttons {
     display: flex;
@@ -45,14 +46,14 @@
     margin-left: var(--di-space-2);
     font-size: var(--di-text-1);
     letter-spacing: var(--di-label-tracking);
-    color: rgba(255,255,255,0.65);
+    color: rgba(var(--di-white-rgb), 0.65);
 }
 
 .toggle-button.active {
-    background: linear-gradient(135deg, var(--ui-accent-strong), var(--ui-accent));
-    border-color: rgba(255,255,255,0.35);
+    background: var(--di-fill-accent);
+    border-color: rgba(var(--di-white-rgb), 0.35);
     color: var(--di-text);
-    box-shadow: 0 8px 18px rgba(var(--di-cyan-rgb), 0.35);
+    box-shadow: var(--di-shadow-toggle-active);
 }
 
 .slider-cluster .slider-row {
@@ -164,17 +165,17 @@
     padding: var(--di-space-2) var(--di-space-3);
     border-radius: var(--di-radius);
     background: var(--di-surface-3);
-    border-color: rgba(255, 255, 255, 0.12);
-    color: rgba(255, 255, 255, 0.86);
-    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.18);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
+    border-color: rgba(var(--di-white-rgb), 0.12);
+    color: rgba(var(--di-white-rgb), 0.86);
+    box-shadow: var(--di-shadow-hidden-ui);
+    -webkit-backdrop-filter: var(--di-glass-hidden-ui);
+    backdrop-filter: var(--di-glass-hidden-ui);
     text-shadow: none;
 }
 
 .hidden-ui-xr-button:hover {
     background: var(--di-surface-4);
-    border-color: rgba(255, 255, 255, 0.18);
+    border-color: rgba(var(--di-white-rgb), 0.18);
 }
 
 .hidden-ui-xr-button:disabled {
@@ -202,14 +203,14 @@
     width: 12px;
     height: 12px;
     border-radius: var(--di-radius);
-    border: 2px solid rgba(255,255,255,0.92);
-    background: linear-gradient(135deg, var(--ui-accent), var(--ui-success));
-    box-shadow: 0 0 0 4px rgba(var(--di-cyan-rgb), 0.16);
+    border: 2px solid rgba(var(--di-white-rgb), 0.92);
+    background: var(--di-fill-cursor-dot);
+    box-shadow: var(--di-shadow-cursor-dot);
 }
 
 .collaboration-cursor-label {
     padding: var(--di-space-1) var(--di-space-2);
-    border: 1px solid rgba(255,255,255,0.12);
+    border: 1px solid rgba(var(--di-white-rgb), 0.12);
     border-radius: var(--di-radius);
     background: var(--di-scrim-strong);
     color: var(--ui-text-primary);
@@ -217,7 +218,7 @@
     font-weight: 600;
     letter-spacing: 0.03em;
     white-space: nowrap;
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+    box-shadow: var(--di-shadow-cursor-label);
 }
 
 
