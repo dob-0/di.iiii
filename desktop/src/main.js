@@ -13,6 +13,7 @@ const { createMediaStore } = require('./mediaStore')
 const { SCHEME: OFFLINE_SCHEME, offlineUrl, serveOffline } = require('./offlineProtocol')
 const { SCHEME: APP_SCHEME, TOOLBAR_URL, serveApp } = require('./appProtocol')
 const { createDiWindow } = require('./diWindow')
+const { createPageActions } = require('./pageActions')
 const { crashDelaysFrom } = require('./crashRetry')
 const { createQuitGuard } = require('./quitGuard')
 const { hasUnsaved } = require('./unsaved')
@@ -465,6 +466,9 @@ if (cdpRefusal) {
         }
         const screenOfWindow = (w) => screens.matching(w.win.getBounds())
         const screensOf = (w) => describeScreens(screens.all(), { primaryId: screens.primary().id, currentId: w && !w.win.isDestroyed() ? screenOfWindow(w).id : null })
+            // a screen that shows a page full (a show window)
+            .map((s) => ({ ...s, show: Boolean(showOn(s.id)) }))
+        const showOn = (id) => diWindows.find((w) => !w.win.isDestroyed() && w.isShow() && screenOfWindow(w).id === id) || null
 
         const startDiWindows = () => {
             // The toolbar's own key or Enter is a person's input: the system
@@ -475,6 +479,21 @@ if (cdpRefusal) {
             // Show mode neither reads nor writes the tabs of last time: the
             // keeper is on once a normal di window is open, and keeps those only.
             let normalSeen = false
+            // The right-click lines (pageActions.js). DI_DESKTOP_SAVE_DIR: a test double
+            // (an unpacked app only) for the system's save question.
+            const closedTabs = []
+            const pageActions = createPageActions({
+                electron,
+                saveDir: app.isPackaged ? '' : process.env.DI_DESKTOP_SAVE_DIR || '',
+                note: noteQuestion,
+                allTabs: () => diWindows.filter((w) => live(w) && !w.isShow()).flatMap((w) => w.model.ids().map((id) => ({
+                    contents: w.contentsOf(id),
+                    title: w.model.view().tabs.find((tab) => tab.id === id).title,
+                    // di's own pages only: another site never gets a person's picture by looking like an editor
+                    di: isAllowedUrl(w.model.get(id).url, target.allowed),
+                    show: () => { if (live(w)) { w.showTab(id); w.focus() } }
+                }))).filter((tab) => tab.di && tab.contents)
+            })
             keeper = createSessionKeeper({ file: sessionFile, enabled: () => normalSeen, snapshot: () => diWindows.filter((w) => !w.win.isDestroyed() && !w.isShow()).map((w) => w.snapshot()) })
 
         // The other Esc rule (escRule.js), for the test of both settings: an
@@ -501,6 +520,11 @@ if (cdpRefusal) {
                     screensOf,
                     displayOf: (bounds) => screens.matching(bounds),
                     onMoveTab: moveTab,
+                    pageActions,
+                    closedTabs,
+                    openOutside: openExternal,
+                    onOpenOnScreen: openOnScreen,
+                    onShowFull: showFull,
                     onChange: () => keeper.changed(),
                     onForgetMedia: () => mediaStore.clear(),
                     // the last window closing: its tabs are what comes back next
@@ -515,6 +539,7 @@ if (cdpRefusal) {
                         if (i !== -1) diWindows.splice(i, 1)
                         if (!keeper.isDone()) keeper.changed()
                         mainWindow = firstDi() ? firstDi().win : null
+                        if (closed.isShow()) diWindows.forEach((w) => w.resend())
                     }
                 })
                 diWindows.push(w)
@@ -543,6 +568,27 @@ if (cdpRefusal) {
                 }
                 const size = from.win.isDestroyed() ? { width: 1440, height: 900 } : from.win.getNormalBounds()
                 makeWindow({ adopt: moved, bounds: centreOn(display, size) })
+            }
+
+            // A link on another screen: a tab in the di window there, else a new window.
+            const openOnScreen = (from, url, screenId) => {
+                const display = screens.all().find((d) => d.id === screenId)
+                if (!display) return
+                const there = diWindows.find((w) => w !== from && live(w) && !w.isShow() && screenOfWindow(w).id === display.id)
+                if (there) {
+                    there.openTab(url)
+                    there.focus()
+                } else makeWindow({ bounds: centreOn(display, from.win.getNormalBounds()), tabs: [{ url }] })
+            }
+            // A page full on a screen: a di page in show mode (locked, the screen
+            // stays awake; Ctrl+Shift+F11 leaves), any other site in a di window in
+            // full screen (F11 leaves). Never over a page that is shown there now.
+            const showFull = (url, screenId) => {
+                const display = screens.all().find((d) => d.id === screenId)
+                if (!display || showOn(display.id)) return
+                if (isAllowedUrl(url, target.allowed)) makeWindow({ show: true, bounds: { ...display.bounds }, tabs: [{ url }] })
+                else makeWindow({ bounds: { ...display.bounds }, fullScreen: true, tabs: [{ url }] })
+                diWindows.forEach((w) => w.resend())
             }
 
             // An address from another start: a di address of this profile, else the home.

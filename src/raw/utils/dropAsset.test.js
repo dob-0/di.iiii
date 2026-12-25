@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+    carriesWords,
     describeRejectedFiles,
     partitionDroppedFiles,
     pickNodeTypeForFile,
+    readDroppedWords,
     resolveDropScopeId
 } from './dropAsset.js'
 
@@ -102,5 +104,25 @@ describe('describeRejectedFiles', () => {
             Array.from({ length: 12 }, (_, i) => file(`f${i}.txt`))
         )
         expect(message).toContain('and 9 more')
+    })
+})
+
+describe('readDroppedWords', () => {
+    const drag = (data) => ({ types: Object.keys(data), getData: (type) => data[type] || '' })
+    it('chosen words become a Text', () => {
+        expect(readDroppedWords(drag({ 'text/plain': ' Doors at 21:00 ' }))).toEqual({ typeId: 'view.text', values: { content: 'Doors at 21:00' } })
+    })
+    it('a link becomes a Browser, from a link list or from a bare address', () => {
+        const browser = { typeId: 'view.browser', values: { url: 'https://example.com/a' } }
+        expect(readDroppedWords(drag({ 'text/uri-list': '# from a page\r\nhttps://example.com/a', 'text/plain': 'https://example.com/a' }))).toEqual(browser)
+        expect(readDroppedWords(drag({ 'text/plain': 'https://example.com/a' }))).toEqual(browser)
+    })
+    it('a script address is only words, never a page that opens', () => {
+        expect(readDroppedWords(drag({ 'text/uri-list': 'javascript:alert(1)', 'text/plain': 'javascript:alert(1)' })).typeId).toBe('view.text')
+    })
+    it('files, and the app\'s own drags, are not words', () => {
+        expect(carriesWords(drag({ Files: '1', 'text/plain': 'a.png' }))).toBe(false)
+        expect(readDroppedWords(drag({ 'application/x-dii-asset': 'a1' }))).toBeNull()
+        expect(readDroppedWords(drag({ 'text/plain': '  ' }))).toBeNull()
     })
 })
