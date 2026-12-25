@@ -2266,3 +2266,10 @@ Guard: `scripts/di/cliRouting.test.js` "`di update` with something it does not k
 **Cause:** di shows code pages in a sandboxed frame whose list had no `allow-downloads`, so the browser drops the download silently. The list was also written out by hand in four files.
 **Fix:** one list, `PAGE_SANDBOX` in `src/utils/pageFramePermissions.js`, with `allow-downloads`, used by the public page, the Studio preview, the space preview and the raw editor's Browser window. A `?preview=1` page (hub card, map surface) does not get it (`publicPageSandbox`), so nothing can save or ask over a wall.
 Guard: `pageFramePermissions.test.js`, and the `allow-downloads` lines in `PublicProjectViewer.test.jsx`, `StudioPresentationSurface.test.jsx` and `PresentationCanvas.test.jsx`.
+
+### 2026-12-25 — A file sent in parts said "done" before it could be cleared
+
+**Symptom:** `bundlePartsContracts.test.js` failed now and then: `DELETE` right after `done` answered 409, not 200. A sender that clears at once was refused the same way.
+**Cause:** the import job in `serverXR/src/routes/bundleParts.js` writes its result before it removes its files, and `GET` told the result in between.
+**Fix:** `GET` says `importing` until the upload can be cleared. It also asks whether the job runs before it reads the state, so a job that ends in between is not told as cut off by a restart.
+Guard: `serverXR/src/routes/bundleParts.test.js` "the end of the job".
