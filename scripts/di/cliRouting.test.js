@@ -15,7 +15,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { BARE_FLAGS, COMMANDS, parseArgs } from './cli.mjs'
+import { BARE_FLAGS, COMMANDS, parseArgs, UPDATE_FLAGS } from './cli.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const CLI = path.join(HERE, 'cli.mjs')
@@ -79,6 +79,30 @@ describe('the version', () => {
         const result = di(emptyHome(), ['--version'])
         expect(result.out.trim()).toBe('not installed')
         expect(result.code).toBe(0)
+    })
+})
+
+describe('`di update` with something it does not know', () => {
+    it('refuses, says what it takes, and touches nothing', () => {
+        for (const extra of ['--check', '--chanel', '-h', 'check']) {
+            const home = installedHome()
+            const result = di(home, ['update', extra])
+            expect(result.timedOut, extra).toBe(false)
+            expect(result.code, extra).toBe(1)
+            expect(result.err, extra).toContain(`no such option: ${extra}. Nothing was installed`)
+            expect(result.err, extra).toContain('--channel')
+            // No lock, no download folder, no changed state: as it was before.
+            expect(fs.readdirSync(home).sort(), extra).toEqual(['current', 'state.json', 'versions'])
+            expect(fs.readdirSync(path.join(home, 'versions')), extra).toEqual(['7.7.7-test'])
+        }
+    })
+
+    it('still takes every option the timer, a release and the show tools pass', () => {
+        for (const flag of ['channel', 'from', 'rollback', 'force', 'allow-downgrade', 'auto', 'verbose']) expect(UPDATE_FLAGS.has(flag), flag).toBe(true)
+        // And one all the way through: no build to go back to is its own answer, not a refused option.
+        const result = di(installedHome(), ['update', '--rollback', '--verbose'])
+        expect(result.out + result.err).not.toContain('no such option')
+        expect(result.out).toContain('nothing to roll back to')
     })
 })
 
