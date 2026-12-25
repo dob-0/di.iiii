@@ -24,7 +24,9 @@ const LOOK = `(() => (${JSON.stringify(PLACES)}).find((p) => document.querySelec
 
 // The same drop a person makes by hand, in the middle of the place: the
 // editor's own code takes it in, with its own undo, its own refusals.
-const dropCode = (selector, given) => `(() => {
+const dropCode = (selector, given, origin) => `(() => {
+    // the tab may have gone to another site on its way here
+    if (location.origin !== ${JSON.stringify(origin)}) return false
     const place = document.querySelector(${JSON.stringify(selector)})
     if (!place) return false
     const given = ${JSON.stringify(given)}
@@ -78,6 +80,8 @@ const createPageActions = ({ electron, allTabs = () => [], saveDir = '', note = 
             return check(bytes, type, src)
         }
         if (!isWebUrl(src) && !/^data:image\//i.test(src)) throw new Error('no picture address')
+        const inside = /^data:(image\/[^;,]+)[^,]*?(;base64)?,(.*)$/is.exec(src)
+        if (inside) return check(inside[2] ? Buffer.from(inside[3], 'base64') : Buffer.from(decodeURIComponent(inside[3])), inside[1], src)
         const headers = {}
         // what a page sends for a picture on another site: its address without the path
         const page = String(params.frameURL || params.pageURL || '')
@@ -102,7 +106,13 @@ const createPageActions = ({ electron, allTabs = () => [], saveDir = '', note = 
             const raw = atob(${JSON.stringify(picture.bytes.toString('base64'))})
             const bytes = new Uint8Array(raw.length)
             for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i)
-            const drawn = await createImageBitmap(new Blob([bytes], { type: ${JSON.stringify(picture.type)} }))
+            const drawn = await createImageBitmap(new Blob([bytes], { type: ${JSON.stringify(picture.type)} })).catch(async () => {
+                // a drawing (svg)
+                const image = new Image()
+                image.src = 'data:${picture.type};base64,' + btoa(raw)
+                await image.decode()
+                return image
+            })
             const canvas = document.createElement('canvas')
             canvas.width = drawn.width; canvas.height = drawn.height
             canvas.getContext('2d').drawImage(drawn, 0, 0)
@@ -145,7 +155,7 @@ const createPageActions = ({ electron, allTabs = () => [], saveDir = '', note = 
             const tabs = allTabs().filter((tab) => tab.contents !== self && !tab.contents.isDestroyed())
             const seen = await Promise.all(tabs.map((tab) => withTime(tab.contents.executeJavaScriptInIsolatedWorld(WORK_WORLD, [{ code: LOOK }]), LOOK_MS, null)))
             return tabs.map((tab, i) => ({ ...tab, place: seen[i] })).filter((tab) => tab.place && Array.isArray(tab.place.takes))
-                .map((tab) => ({ key: tab.contents.id, title: tab.title, takes: tab.place.takes, place: PLACES.find((p) => p.selector === tab.place.selector), show: tab.show, contents: tab.contents }))
+                .map((tab) => ({ key: tab.contents.id, title: tab.title, takes: tab.place.takes, place: PLACES.find((p) => p.selector === tab.place.selector), show: tab.show, contents: tab.contents, origin: new URL(tab.contents.getURL()).origin }))
                 .filter((work) => work.place)
         },
         // Into the editor the person chose, which then comes forward.
@@ -160,7 +170,7 @@ const createPageActions = ({ electron, allTabs = () => [], saveDir = '', note = 
                 // the picture took its time: the tab may show another site by now
                 if (work.contents.isDestroyed() || !allTabs().some((tab) => tab.contents === work.contents)) throw new Error('not an editor now')
                 work.show()
-                const taken = await work.contents.executeJavaScriptInIsolatedWorld(WORK_WORLD, [{ code: dropCode(work.place.selector, given) }], true)
+                const taken = await work.contents.executeJavaScriptInIsolatedWorld(WORK_WORLD, [{ code: dropCode(work.place.selector, given, work.origin) }], true)
                 if (taken !== true) throw new Error('not taken')
             } catch { say(win, 'It could not be put in your work.') }
         }

@@ -33,6 +33,15 @@ export const pressMeaning = (target, { pointerType = 'mouse', styleOf = (node) =
     return hasOwnWords(element) ? 'words' : 'none'
 }
 
+// A press on an element's own scrollbar scrolls; it picks nothing.
+const onScrollbar = (event) => {
+    const node = event.target
+    if (!node?.getBoundingClientRect || !node.clientWidth) return false
+    if (node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight) return false
+    const box = node.getBoundingClientRect()
+    return event.clientX > box.left + node.clientLeft + node.clientWidth || event.clientY > box.top + node.clientTop + node.clientHeight
+}
+
 const chosenWords = (view) => {
     const chosen = view.getSelection?.()
     return chosen && !chosen.isCollapsed && String(chosen).trim() ? chosen : null
@@ -46,7 +55,7 @@ export function installTextSelection(view = window, options = {}) {
         // A press on a surface or a control (a row of a list, a button) may leave
         // the old words chosen: the next Ctrl+C would copy them, not the object
         // just picked. A finger chooses and lets go by the browser's own rules.
-        if (press !== 'words' && event.button === 0 && event.pointerType !== 'touch' && !isTypingTarget(doc.activeElement)) chosenWords(view)?.removeAllRanges()
+        if (press !== 'words' && event.button === 0 && event.pointerType !== 'touch' && !event.shiftKey && !onScrollbar(event) && !isTypingTarget(doc.activeElement)) chosenWords(view)?.removeAllRanges()
     }
     // the choice by keys (Ctrl+A) comes with no press
     const onKey = (event) => {

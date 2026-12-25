@@ -631,6 +631,8 @@ $('more').addEventListener('click', showMore)
 document.addEventListener('contextmenu', (event) => event.preventDefault())
 
 bar.onState((next) => {
+    // another tab is open now: the edit of the address of the one before ends
+    if (heldField && state && state.open && next.open && state.open.id !== next.open.id) { closeMenu(); endEdit() }
     state = next
     if (state.focusAddress) {
         state.focusAddress = false

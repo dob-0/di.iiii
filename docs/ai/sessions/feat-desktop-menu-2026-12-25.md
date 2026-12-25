@@ -1,4 +1,4 @@
-# The di app's right-click lists, and words that can be chosen (2026-12-25)
+## The di app's right-click lists, and words that can be chosen (2026-12-25)
 
 Owner: "yes we need to all that.. by example now i can;t select and copy or to the other staff in our app so fix and make them all".
 
@@ -8,3 +8,5 @@ Owner: "yes we need to all that.. by example now i can;t select and copy or to t
 - A project's Nodes and Projection tabs carry its name.
 - A press on the drawn list takes the focus from the page (measured with a real mouse: a name field closed before Paste). While the list is open over a field the page keeps its focus by `Emulation.setFocusEmulationEnabled`.
 - The Browser node shows a di page white: its frame is closed off on purpose (`PAGE_SANDBOX`), as before.
+- A picture in a frame of its own process (a di code page, another site) is copied from its bytes: `copyImageAt` does not reach there. Electron's context-menu params lose `frame` in a copy (`{ ...params }`).
+- Not here: a pop-up window (a sign-in) has no toolbar, so no list; its keys work.

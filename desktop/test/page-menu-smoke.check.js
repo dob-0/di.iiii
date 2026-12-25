@@ -31,7 +31,8 @@ const start = async (t) => {
         const at = req.url.split('?')[0]
         if (at === '/cat.png') { res.writeHead(200, { 'content-type': 'image/png' }); return res.end(PNG) }
         if (at === '/cat.webp') { res.writeHead(200, { 'content-type': 'image/webp' }); return res.end(WEBP) }
-        if (at === '/framed') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end('<!doctype html><style>*{margin:0}img{width:300px;height:200px}</style><img src="/cat.' + (req.url.includes('webp') ? 'webp' : 'png') + '">' + (req.url.includes('made') ? '<script>fetch("/cat.png").then(r=>r.blob()).then(b=>{document.querySelector("img").src=URL.createObjectURL(b)})</script>' : '')) }
+        if (at === '/cat.svg') { res.writeHead(200, { 'content-type': 'image/svg+xml' }); return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><rect width="40" height="30" fill="red"/></svg>') }
+        if (at === '/framed') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end('<!doctype html><style>*{margin:0}img{width:300px;height:200px}</style><img src="/cat.' + (req.url.includes('webp') ? 'webp' : req.url.includes('svg') ? 'svg' : 'png') + '">' + (req.url.includes('made') ? '<script>fetch("/cat.png").then(r=>r.blob()).then(b=>{document.querySelector("img").src=URL.createObjectURL(b)})</script>' : '')) }
         res.writeHead(200, { 'content-type': 'text/html' })
         res.end(at === '/hall' ? EDITOR('raw-surface-shell') : at === '/map' ? EDITOR('map-desk') : at === '/page' ? PAGE : `<!doctype html><title>${at}</title>${at}`)
     })
@@ -273,7 +274,7 @@ test('a picture in a frame of its own process (a di code page, another site) is 
     const save = S.withTmp()
     const run = await S.launch(`${A}/plain`, { DI_DESKTOP_SAVE_DIR: save })
     try {
-        for (const [name, src, box] of [['sandboxed', `${A}/framed`, 'allow-scripts'], ['another site', `${B}/framed`, null], ['a webp picture', `${B}/framed?webp`, null], ['made in the frame', `${B}/framed?made`, null]]) {
+        for (const [name, src, box] of [['sandboxed', `${A}/framed`, 'allow-scripts'], ['another site', `${B}/framed`, null], ['a webp picture', `${B}/framed?webp`, null], ['a drawing', `${B}/framed?svg`, null], ['made in the frame', `${B}/framed?made`, null]]) {
             await run.page.evaluate(([u, b]) => new Promise((done) => {
                 document.body.innerHTML = '<iframe id="f" style="width:300px;height:200px;border:0"></iframe>'
                 const f = document.getElementById('f')

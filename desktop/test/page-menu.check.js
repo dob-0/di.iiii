@@ -100,7 +100,7 @@ test('a picture\'s file name: its own, with the ending of what it is, never a pa
 test('put in my work: a tab that shows another site by now gets nothing', async () => {
     let open = true
     const got = []
-    const contents = (name) => ({ id: name, isDestroyed: () => false, executeJavaScriptInIsolatedWorld: async (world, [{ code }]) => { got.push([name, code.includes('dragenter')]); return code.includes('dragenter') ? true : PLACES[0] } })
+    const contents = (name) => ({ id: name, getURL: () => 'https://a.test/hall', isDestroyed: () => false, executeJavaScriptInIsolatedWorld: async (world, [{ code }]) => { got.push([name, code.includes('dragenter')]); return code.includes('dragenter') ? true : PLACES[0] } })
     const hall = contents('hall')
     const said = []
     const actions = createPageActions({ electron: { clipboard: {}, dialog: {}, app: {} }, saveDir: '/unused', note: (line) => said.push(line), allTabs: () => (open ? [{ contents: hall, title: 'Hall', show: () => {} }] : []) })
