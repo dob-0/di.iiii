@@ -25,6 +25,7 @@
 const { roleKind } = require('./roles');
 const { sanitizeHeads } = require('./headMotion');
 const { sanitizeMotion } = require('./lookMotion');
+const { sanitizeMoves, applyMoves, trackedAxes, fadePosition } = require('./moveTrack');
 
 // What a look is allowed to set. A mask keeps a colour palette from moving the heads,
 // and lets a layer own the beam while another owns intensity.
@@ -116,6 +117,7 @@ function sanitizeLook(look) {
   if (!steps.length) return null;
   const heads = sanitizeHeads(look.heads);
   const motion = sanitizeMotion(look.motion);
+  const moves = sanitizeMoves(look.moves);
   return {
     id: look.id.slice(0, 40),
     name: String(look.name || 'Look').slice(0, 60),
@@ -143,6 +145,8 @@ function sanitizeLook(look) {
     ...(heads ? { heads } : {}),
     // The levels this look moves (lookMotion.js): fx.js's curve on its units, played from the layer's firedAt. Absent = still.
     ...(motion ? { motion } : {}),
+    // The motor paths of this look in 16 bits (moveTrack.js): they take over the steps' pan and tilt. Absent = the steps move the lamps.
+    ...(moves ? { moves } : {}),
     // A designed two-sided look (call and answer: the two sides do different things on purpose). Kept only when it is exactly true,
     // so every other look and show file stays byte-identical. scripts/show/mirror_sync.py leaves such a look as it is.
     ...(look.twoSided === true ? { twoSided: true } : {}),
@@ -321,6 +325,12 @@ function evalLook(look, fixtures, now, { rate = 1, looks = new Map(), bpm = 120,
     }
     if (Object.keys(cell).length) out.set(f.id, cell);
   });
+  // The motor paths (moveTrack.js) over the steps' pan and tilt, on the look's own clock. No fan: a path belongs to one lamp.
+  if (look.moves && kindAllows(look.kind, 'pan')) {
+    const loop = { bpm: look.bpm, measure: look.moves.measure || look.measure, phase: 0, spatial: 'patch' };
+    const on = new Set(chosen.map((f) => f.id));
+    applyMoves(look.moves, stepPosition(loop, 0, 1, now, rate, bpm, null, epoch), out, (id) => on.has(id));
+  }
   return out;
 }
 
@@ -349,12 +359,31 @@ function layerValues(state, fixtures, now, clockBpm, epoch = 0) {
   // Low priority first, so a later write wins for LTP attributes. Ties keep the order
   // the operator put them in — the stack reads top-down on screen, bottom-up here.
   const ordered = [...live].sort((a, b) => a.priority - b.priority);
+  // The axes that hold a 16-bit position (moveTrack.js) so far, fixtureId -> { pan?: fine name, tilt?: fine name }. Stays null
+  // while no running look has motor paths, and then nothing below differs from a desk without them.
+  let tracked = null;
   for (const layer of ordered) {
     if (layer.level <= 0) continue;
-    const values = evalLook(looks.get(layer.lookId), fixtures, now, { rate: layer.rate, looks, bpm: clockBpm, epoch });
+    const look = looks.get(layer.lookId);
+    const values = evalLook(look, fixtures, now, { rate: layer.rate, looks, bpm: clockBpm, epoch });
+    if (look.moves && kindAllows(look.kind, 'pan') && kindAllows(layer.mask, 'pan')) {
+      if (!tracked) tracked = new Map();
+      for (const [id, axes] of trackedAxes(look.moves)) if (values.has(id)) tracked.set(id, { ...tracked.get(id), ...axes });
+    }
     for (const [fixtureId, cell] of values) {
       const target = out.get(fixtureId) || {};
+      const axes = tracked ? tracked.get(fixtureId) : null;
       for (const [role, v] of Object.entries(cell)) {
+        // A tracked axis is ONE position, coarse and fine together: the fader crossfades the two as one number, and a look
+        // above that writes only the coarse byte does not keep the fine byte of the look below.
+        if (axes && (role === axes.pan || role === axes.tilt)) continue;
+        if (axes && axes[role] && kindAllows(layer.mask, role)) {
+          const fine = axes[role];
+          const under = beneath(fixtureId, role, target[role]);
+          const to = [v, cell[fine] || 0];
+          [target[role], target[fine]] = under == null ? to : fadePosition(under, beneath(fixtureId, fine, target[fine]) || 0, to[0], to[1], layer.level);
+          continue;
+        }
         if (!kindAllows(layer.mask, role)) continue;
         const kind = roleKind(role);
         const under = beneath(fixtureId, role, target[role]);
