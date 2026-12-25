@@ -38,6 +38,11 @@ const collapsed = () => Boolean(mode().show || mode().fullScreen || mode().folde
 const menu = $('menu')
 const sub = $('sub')
 let menuOpen = false
+// a right click on the page opened the list: the page keeps the keys (its field
+// stays as it is), and the app sends them here (onMenuKey)
+let fromPage = null
+const isMac = /Mac/.test(navigator.platform)
+const keys = (value) => (isMac ? value.split('+').map((k) => ({ Ctrl: '⌘', Shift: '⇧' }[k] || k)).join('') : value)
 
 const closeMenu = () => {
     if (!menuOpen) return
@@ -49,6 +54,7 @@ const closeMenu = () => {
     menu.replaceChildren()
     sub.replaceChildren()
     bar.send('overlay', false)
+    if (fromPage !== null) { bar.send('pageMenuClosed', fromPage); fromPage = null; return }
     if (collapsed() && !inside && !editing) scheduleHide()
 }
 
@@ -82,6 +88,7 @@ const item = (row) => {
     node.setAttribute('role', 'menuitem')
     if (row.pick) node.classList.add('pick')
     if (row.disabled) node.setAttribute('aria-disabled', 'true')
+    if (row.line) node.dataset.line = '1'
     if (row.lock) node.appendChild(icon('i-lock', 'lk'))
     if (row.mark) node.appendChild(text('cp', row.mark))
     node.appendChild(text('t', row.label))
@@ -98,6 +105,7 @@ const item = (row) => {
         if (row.disabled) return
         row.act(node)
     })
+    node.addEventListener('mouseenter', () => unmark())
     if (row.more) node.addEventListener('mouseenter', () => row.act(node))
     else node.addEventListener('mouseenter', () => { if (node.parentElement === menu) closeSub() })
     return node
@@ -110,17 +118,40 @@ const head = (words) => {
     return node
 }
 
-const openMenu = async (rows, x, y, title = '') => {
+// The rows as nodes, with a line before a row that starts a group.
+const nodesOf = (rows) => rows.flatMap((row) => {
+    const node = item(row)
+    if (!row.line) return [node]
+    const line = document.createElement('div')
+    line.className = 'ml'
+    line.setAttribute('role', 'separator')
+    return [line, node]
+})
+// The row the arrows are on: drawn by a class too, as the toolbar page has no
+// focus of its own while the page keeps the keys.
+const unmark = () => document.querySelectorAll('.mi.at').forEach((n) => n.classList.remove('at'))
+const mark = (node) => {
+    unmark()
+    if (!node) return
+    if (fromPage !== null) node.classList.add('at')
+    node.focus()
+    node.scrollIntoView({ block: 'nearest' })
+}
+
+const openMenu = async (rows, x, y, title = '', page = null) => {
     closeMenu()
     menuOpen = true
+    fromPage = page
     clearTimeout(hideTimer)
     bar.send('overlay', true)
     await grown()
-    if (!menuOpen) return
+    if (!menuOpen || fromPage !== page) return
     $('scrim').hidden = false
-    menu.replaceChildren(...(title ? [head(title)] : []), ...rows.map(item))
+    menu.replaceChildren(...(title ? [head(title)] : []), ...nodesOf(rows))
     menu.hidden = false
     place(menu, x, y)
+    // a right click marks no row: the pointer or the arrows do
+    if (page !== null) return
     const first = menu.querySelector('.mi:not([aria-disabled="true"])')
     if (first) first.focus()
 }
@@ -208,18 +239,69 @@ const showTabMenu = (tab, x, y) => {
             act: () => { closeMenu(); bar.send('moveToScreen', { id: tab.id, screen: s.id }) }
         }
     })
+    const others = state.tabs.filter((other) => other.id !== tab.id && !other.locked).length
+    const act = (action, arg) => () => { closeMenu(); bar.send(action, arg) }
+    const full = screens.map((s) => ({
+        label: s.name,
+        pick: true,
+        note: s.show ? 'shows a page now' : s.size,
+        disabled: s.show,
+        hover: s.show ? `${s.name} shows a full page now. End that one first.` : `This page, full, on ${s.name}, ${s.size}`,
+        act: act('showFull', { id: tab.id, screen: s.id })
+    }))
     openMenu([{
+        label: 'Reload', note: keys('Ctrl+R'), disabled: tab.locked, act: act('reloadTab', tab.id)
+    }, {
+        label: 'Open it twice', hover: 'The same page in one more tab', act: act('twice', tab.id)
+    }, {
         label: 'Move to screen',
         more: true,
         hover: 'Move this tab, as it is, to a di window on another screen',
         act: (node) => openSub(node, rows)
     }, {
+        label: 'Show it full on a screen',
+        more: true,
+        hover: 'This page alone, filling a screen',
+        act: (node) => openSub(node, full)
+    }, {
+        label: 'Reopen closed tab', line: true, note: keys('Ctrl+Shift+T'), disabled: !state.canReopen, act: act('reopenTab')
+    }, {
+        label: 'Close the others', disabled: !others, act: act('closeOthers', tab.id)
+    }, {
+        line: true,
         // the only place of this item in the di window: there is no menu row
         label: 'Forget camera & mic answers',
         hover: 'Forget camera and microphone answers: each address asks again next time',
         act: () => { closeMenu(); bar.send('forgetMedia') }
     }], x, y, tab.title)
 }
+
+// A right click on the page: the app says which rows (pageMenu.js), and does
+// what is picked; here they are only drawn.
+bar.onPageMenu((list) => {
+    if (!list) return fromPage === null ? undefined : closeMenu()
+    const rowOf = (row) => ({
+        ...row,
+        more: Boolean(row.rows),
+        act: row.rows ? (node) => openSub(node, row.rows.map(rowOf)) : () => {
+            bar.send('pick', { menu: list.menu, id: row.id, arg: row.arg === undefined ? null : row.arg })
+            closeMenu()
+        }
+    })
+    openMenu(list.rows.map(rowOf), list.x, list.y, list.title || '', list.menu)
+})
+bar.onMenuKey((key) => {
+    if (!menuOpen) return
+    if (key === 'Escape') return closeMenu()
+    if (key === 'Enter' || key === ' ') {
+        const at = document.querySelector('.mi.at')
+        if (!at) return
+        at.click()
+        if (!sub.hidden && at.parentElement === menu) mark(sub.querySelector('.mi:not([aria-disabled="true"])'))
+        return
+    }
+    menuKey(key)
+})
 
 // ---- the bar ----
 // A tab's parts, kept in place while they stay: lock, copy tag, title, close.
@@ -315,7 +397,7 @@ const fitTools = () => {
     const address = $('u')
     const tag = $('tag')
     row.classList.remove('tight', 'bare')
-    if (tag.hidden || editing) return
+    if (tag.hidden || editing || finding()) return
     const edge = row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight)
     const last = [...row.children].filter((n) => !n.hidden).pop()
     const short = () => address.scrollWidth > address.clientWidth || last.getBoundingClientRect().right > edge + 0.5
@@ -354,7 +436,8 @@ const draw = () => {
     hint.hidden = !(m.show && m.hint) || asking
     hint.textContent = m.hint || ''
     if (!showBar) {
-        closeMenu()
+        // the page's own list lies over the page, with or without the bar
+        if (fromPage === null) closeMenu()
         return
     }
 
@@ -373,7 +456,7 @@ const draw = () => {
     }
     if (!editing) $('in').value = open ? open.url : ''
     const tag = $('tag')
-    tag.hidden = editing || !(open && open.tag) || (open && open.locked)
+    tag.hidden = editing || finding() || !(open && open.tag) || (open && open.locked)
     if (open && open.tag) {
         tag.title = open.tag.hover
         tag.querySelector('.rest').textContent = open.tag.rest
@@ -384,18 +467,31 @@ const draw = () => {
     zm.textContent = state.zoom || ''
     zm.title = state.zoom ? `Zoom ${state.zoom}. Click for 100 % (Ctrl+0)` : ''
     $('fsx').hidden = !m.fullScreen
+    drawFind()
     fit()
+}
+
+// ---- find on this page: in the address's place while it is open ----
+const finding = () => Boolean(state && state.find)
+const drawFind = () => {
+    const find = state.find
+    $('find').hidden = !find
+    $('ad').hidden = Boolean(find)
+    if (!find) return
+    $('findN').textContent = !find.text ? '' : find.matches === null ? '' : find.matches ? `${find.at} of ${find.matches}` : 'not on this page'
 }
 
 // ---- revealed: the pointer at the top edge brings the bar over the page ----
 const scheduleHide = () => {
     clearTimeout(hideTimer)
     hideTimer = setTimeout(() => {
-        if (!inside && !editing && !menuOpen && collapsed() && mode().revealed) bar.send('reveal', false)
+        if (!inside && !editing && !finding() && !menuOpen && collapsed() && mode().revealed) bar.send('reveal', false)
     }, HIDE_AFTER_MS)
 }
 let asked = 0
 const pointerIn = () => {
+    // the view covers the window for the page's list: the pointer is not at the edge
+    if (fromPage !== null) return
     clearTimeout(hideTimer)
     inside = true
     // once per 300 ms at most while the app has not answered yet
@@ -415,7 +511,7 @@ document.addEventListener('mouseout', (event) => { if (!event.relatedTarget) poi
 
 const startEdit = () => {
     // The locked live desk's address takes no focus: the desk keeps the keys.
-    if (editing || !state || !state.open || state.open.locked) return
+    if (editing || finding() || !state || !state.open || state.open.locked) return
     editing = true
     $('ad').classList.add('edit')
     $('u').hidden = true
@@ -459,25 +555,29 @@ document.addEventListener('keydown', (event) => {
         if (!$('ask').hidden) return bar.send('answer', false)
         if (menuOpen) return closeMenu()
         if (editing) { endEdit(); return bar.send('focusPage') }
+        if (finding()) return bar.send('findClose')
         return bar.send('escape')
     }
     if (!menuOpen) return
+    if (menuKey(event.key)) event.preventDefault()
+})
+const menuKey = (key) => {
     const live = [...(sub.hidden ? menu : sub).querySelectorAll('.mi:not([aria-disabled="true"])')]
     const at = live.indexOf(document.activeElement)
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.preventDefault()
-        const next = live[(at + (event.key === 'ArrowDown' ? 1 : live.length - 1)) % live.length]
-        if (next) next.focus()
-    } else if (event.key === 'ArrowRight' && sub.hidden && document.activeElement && document.activeElement.classList.contains('mi')) {
+    if (key === 'ArrowDown' || key === 'ArrowUp') {
+        mark(live[at === -1 ? (key === 'ArrowDown' ? 0 : live.length - 1) : (at + (key === 'ArrowDown' ? 1 : live.length - 1)) % live.length])
+        return true
+    }
+    if (key === 'ArrowRight' && sub.hidden && document.activeElement && document.activeElement.querySelector('use[href="#i-right"]')) {
         document.activeElement.click()
-        const first = sub.querySelector('.mi:not([aria-disabled="true"])')
-        if (first) first.focus()
-    } else if (event.key === 'ArrowLeft' && !sub.hidden) {
+        mark(sub.querySelector('.mi:not([aria-disabled="true"])'))
+    } else if (key === 'ArrowLeft' && !sub.hidden) {
         const opener = menu.querySelector('.mi.open')
         closeSub()
-        if (opener) opener.focus()
+        mark(opener)
     }
-})
+    return false
+}
 $('scrim').addEventListener('mousedown', closeMenu)
 $('scrim').addEventListener('contextmenu', (event) => { event.preventDefault(); closeMenu() })
 $('new').addEventListener('click', () => bar.send('newTab'))
@@ -488,6 +588,15 @@ $('fwd').addEventListener('click', () => bar.send('forward'))
 $('reload').addEventListener('click', () => bar.send('reload'))
 $('lockb').addEventListener('click', () => bar.send('unlock'))
 $('zm').addEventListener('click', () => bar.send('zoomReset'))
+$('findIn').addEventListener('input', () => bar.send('findText', $('findIn').value))
+$('findIn').addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    bar.send('findStep', event.shiftKey ? -1 : 1)
+})
+$('findPrev').addEventListener('click', () => bar.send('findStep', -1))
+$('findNext').addEventListener('click', () => bar.send('findStep', 1))
+$('findX').addEventListener('click', () => bar.send('findClose'))
 $('fsx').addEventListener('click', () => bar.send('leaveFullScreen'))
 $('fold').addEventListener('click', () => bar.send('toggleBar'))
 $('more').addEventListener('click', showMore)
@@ -500,6 +609,15 @@ bar.onState((next) => {
         state.focusAddress = false
         draw()
         startEdit()
+        return
+    }
+    if (state.find && state.find.focus) {
+        if (editing) endEdit()
+        draw()
+        const input = $('findIn')
+        input.value = state.find.text
+        input.focus()
+        input.select()
         return
     }
     draw()

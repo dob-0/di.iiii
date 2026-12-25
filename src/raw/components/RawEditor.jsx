@@ -112,7 +112,8 @@ import { buildPerformPath } from '../../perform/performRouting.js'
 import { buildObjectCards, buildScopeItems, thingBandBounds } from '../utils/objectCards.js'
 import { DEFAULT_PROJECT_SPACE_ID, createProject, updateProjectDocument, uploadProjectAsset } from '../../project/services/projectsApi.js'
 import { saveAssetFromFile } from '../../storage/assetStore.js'
-import { describeRejectedFiles, partitionDroppedFiles, resolveDropScopeId } from '../utils/dropAsset.js'
+import { isTypingTarget } from '../input/keymap.js'
+import { carriesWords, describeRejectedFiles, partitionDroppedFiles, readDroppedWords, resolveDropScopeId } from '../utils/dropAsset.js'
 import { RAW_NARROW_VIEWPORT, RAW_WINDOW_MINIMIZED_HEIGHT, RAW_WINDOW_PADDING, clampWindowFrame, getBottomReserve, getGraphEdgeInsets, getScopeMarkerTop, getWorkspaceTopInset, centreWindowFrame, placeNewWindowFrame, selectMountedPanelNodes } from '../utils/windowLayout.js'
 import { CARD_WIDTH, cardHeight, getCardBox } from '../utils/cardGeometry.js'
 import { settleCardStacks } from '../utils/cardStacks.js'
@@ -1454,6 +1455,20 @@ export default function RawEditor({
         })
     }, [applyLocalOps, currentScopeId, placeFrameForNewNode, projectId, topZIndex, workspaceTop])
 
+    // Words or a link dropped on the canvas: a Text or a Browser at the drop.
+    const handleWordsDropped = useCallback(({ typeId, values: given }, place, dropScopeId) => {
+        setDropState({ over: false, busy: false, notice: '' })
+        const values = { ...buildNodeValuesForType(typeId, {}, place, { workspaceTop, topZIndex }), ...given }
+        const graphX = place.graphX - (ROOT_WORLD_CARD_WIDTH / 2)
+        const graphY = Math.max(20, place.graphY - (ROOT_WORLD_CARD_HEIGHT / 2))
+        if (values.frame) values.frame = placeFrameForNewNode(values.frame, { typeId, graphX, graphY, values }, place)
+        const node = createNode(typeId, { values, graphX, graphY, parentId: dropScopeId, createdBy: currentAuthor(displayName) })
+        if (!node) return
+        const ops = [{ type: 'createNode', payload: { node } }]
+        if (dropScopeId === currentScopeId) ops.push({ type: 'setWorkspaceState', payload: { patch: { selectedNodeId: node.id } } })
+        applyLocalOps(ops, { activityMessage: typeId === 'view.browser' ? 'Brought in a link.' : 'Brought in some words.' })
+    }, [applyLocalOps, currentScopeId, displayName, placeFrameForNewNode, topZIndex, workspaceTop])
+
     // The inspector's "＋" on an asset port: same storage as a drop, but the
     // node already exists, so this only fills that port in.
     const handlePickAssetFile = useCallback(async (file, field) => {
@@ -1480,15 +1495,19 @@ export default function RawEditor({
         }
     }, [applyLocalOps, projectId, scopedSelectedNode])
 
+    // Files, or words and links dragged from any page. Words over a field are the field's.
+    const isDropForCanvas = (event) => Array.from(event.dataTransfer?.types || []).includes('Files')
+        || (carriesWords(event.dataTransfer) && !isTypingTarget(event.target))
+
     const handleSurfaceDragEnter = (event) => {
-        if (!Array.from(event.dataTransfer?.types || []).includes('Files')) return
+        if (!isDropForCanvas(event)) return
         event.preventDefault()
         dropDepthRef.current += 1
         setDropState((prev) => (prev.over ? prev : { ...prev, over: true }))
     }
 
     const handleSurfaceDragOver = (event) => {
-        if (!Array.from(event.dataTransfer?.types || []).includes('Files')) return
+        if (!isDropForCanvas(event)) return
         // Without this the browser navigates away to the dropped file — the
         // default that makes an unhandled drop look like a crash.
         event.preventDefault()
@@ -1502,7 +1521,8 @@ export default function RawEditor({
 
     const handleSurfaceDrop = (event) => {
         const files = event.dataTransfer?.files
-        if (!files?.length) return
+        const words = isTypingTarget(event.target) ? null : readDroppedWords(event.dataTransfer)
+        if (!files?.length && !words) return
         event.preventDefault()
         dropDepthRef.current = 0
         const scopeId = resolveDropScopeId(
@@ -1511,7 +1531,9 @@ export default function RawEditor({
             event.clientY,
             currentScopeId
         )
-        handleFilesDropped(files, { graphX: event.clientX, graphY: event.clientY }, scopeId)
+        const place = { graphX: event.clientX, graphY: event.clientY }
+        if (words) handleWordsDropped(words, place, scopeId)
+        else handleFilesDropped(files, place, scopeId)
     }
 
     // Every palette-creatable node type in one graph, with the maths chain
