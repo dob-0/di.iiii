@@ -874,7 +874,8 @@ export const WIKI_ARTICLES = [
                 'Try (on a row) picks that model in the box on the right. Write your words and press Make it: a running model answers at once; a stopped one is started first, and your words wait and go by themselves when it runs.',
                 'Picture, voice, speech to text and music show their card and state; their Start and Try come with the make-server, the next step. 3D is not set up yet.'
             ] },
-            'A button that cannot do something says why in words under it, never a silent grey.'
+            'A button that cannot do something says why in words under it, never a silent grey.',
+            'The same view is a card on the Desk too: double-click the Nodes canvas, type Models, and the card shows the same models, the same Start and Stop and the same box, folded to the card’s width. Like the tab, it works only in your own di on this computer.'
         ],
         tags: ['monitor', 'models', 'colab', 'gpu', 'units', 'text', 'code', 'try'],
         updated: '2026-12-14'

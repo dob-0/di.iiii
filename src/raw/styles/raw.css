@@ -5041,6 +5041,14 @@
 /* The Monitor: a window that watches a texture wire. The canvas letterboxes
    inside whatever frame the window is dragged to. */
 /* The desk: machines and their devices (DeskPanelWindow). */
+/* the Models card (N9473): the Monitor's Models tab inside a card; it scrolls in its frame and folds to its own width */
+.raw-models-panel {
+    position: absolute;
+    inset: 0;
+    overflow: auto;
+    padding: var(--di-space-3);
+}
+
 .raw-desk-panel {
     position: absolute;
     inset: 0;

@@ -82,6 +82,8 @@ describe('MonitorModels', () => {
         expect(code.textContent).toContain('Stop comes once it runs')
         expect(code.textContent).toContain('A100: its rate shows once it runs')
         expect(code.textContent).not.toContain('15.08')
+        // the A100 is not the usual G4: the G4's memory is not shown as the A100's
+        expect(code.querySelector('.models-card-name').textContent).toBe('A100')
     })
 
     it('a start the idle stop does not cover is greyed with its reason', async () => {
@@ -96,5 +98,13 @@ describe('MonitorModels', () => {
         expect(await screen.findByText(/only in your own di on this computer/)).toBeTruthy()
         expect(doorWords({ status: 403, said: 'Same machine only.' })).toMatch(/^Same machine only\. Open http:\/\/diiii\.localhost/)
         expect(doorWords({ status: 200 })).toBeNull()
+    })
+
+    it('on the Desk card (N9473) the same parts say card, not tab', async () => {
+        render(<MonitorModels place="card" load={door({ 'GET /api/monitor/models': status() }).load} />)
+        await screen.findByText('1,803.8')
+        expect(document.querySelector('[data-models-place]').dataset.modelsPlace).toBe('card')
+        expect(document.querySelector('.models-only').textContent).toMatch(/^Only you see this card\./)
+        expect(document.querySelectorAll('[data-models-group] .models-go')).toHaveLength(4)
     })
 })

@@ -25,6 +25,7 @@ import WebcamSourcePanel from './WebcamSourcePanel.jsx'
 import VideoFrameFeed from './VideoFrameFeed.jsx'
 import TopNetworkFeed from './TopNetworkFeed.jsx'
 import DeskPanelWindow from './DeskPanelWindow.jsx'
+import MonitorModels from '../../components/preferences/MonitorModels.jsx'
 import TopInsidePanel from './topInside/TopInsidePanel.jsx'
 import { isTopType } from '../../project/tops/topOperators.js'
 import { DECK_INPUTS, VJ_DECK_TYPE, isPictureType, normalizeDeck, pictureIdOf, setBpm } from '../../project/tops/vjDeck.js'
@@ -2180,6 +2181,10 @@ export default function RawEditor({
                     })}
                 />
             )
+        }
+        if (node.typeId === 'view.models') {
+            // the Monitor's Models tab as a card (N9473): same parts, same feed, same Start/Stop
+            return <div className="raw-models-panel"><MonitorModels place="card" /></div>
         }
         if (node.typeId === 'source.webcam') {
             return <WebcamSourcePanel node={node} onFrameChange={handleFrameOutputChange} />

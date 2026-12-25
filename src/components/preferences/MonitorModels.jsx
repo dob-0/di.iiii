@@ -57,7 +57,7 @@ function Group({ g, left, burning, busy, onStart, onStop, onTry, picked }) {
     return (
         <section className={`models-group tone-${tone}`} data-models-group={g.id} data-state={g.state}>
             <header className="models-card">
-                <span className="models-card-name">{g.onCard || g.card}<i>{g.memory}</i></span>
+                <span className="models-card-name">{g.onCard || g.card}{otherCard ? null : <i>{g.memory}</i>}</span>
                 <span className={`models-state tone-${tone}`}><b aria-hidden="true" />{label}</span>
                 <span className="models-cost">{next ? 'not set up' : rate ? `${otherCard ? units(rate) : rate} units/h` : '— units/h'}<i>{next ? `${g.card} card, ${g.memory}` : otherCard && !rate ? `${g.onCard}: its rate shows once it runs` : hoursLeft(left, rate)}</i></span>
                 <span className="models-start-time">{next ? 'next wave' : startLabel(g)}</span>
@@ -116,7 +116,8 @@ function TryBox({ groups, kind, setKind, words, setWords, waiting, answer, busy,
     )
 }
 
-export default function MonitorModels({ load = call }) {
+// place: 'tab' (Monitor → Models) or 'card' (the Models card on the Desk, N9473): the same parts, data and Start/Stop; only its words name where it is
+export default function MonitorModels({ load = call, place = 'tab' }) {
     const [data, setData] = useState(null)
     const [door, setDoor] = useState(null)
     const [kind, setKind] = useState('Text')
@@ -197,11 +198,11 @@ export default function MonitorModels({ load = call }) {
     const left = Number(data.unitsLeft)
     const selfStop = data.groups.filter((g) => g.idleStop).flatMap((g) => g.rows.map((r) => r.kind))
     return (
-        <div className="models" data-models-tab="">
+        <div className="models" data-models-tab="" data-models-place={place}>
             <div className="models-strip">
                 <span className="models-big" data-models-left="">{data.unitsLeft == null ? '—' : units(data.unitsLeft)}<i>units left</i></span>
                 <span className="models-big" data-models-burn="">{data.burning == null ? '—' : units(data.burning)}<i>units/h now</i></span>
-                <p className="models-only">Only you see this tab. Colab is for your own use; keys stay on {data.server || 'your main server'}. {selfStop.length ? `${selfStop.join(' and ')} stop${selfStop.length === 1 ? 's' : ''} by ${selfStop.length === 1 ? 'itself' : 'themselves'} after ${data.idleStopMins} quiet minutes.` : ''}</p>
+                <p className="models-only">Only you see this {place === 'card' ? 'card' : 'tab'}. Colab is for your own use; keys stay on {data.server || 'your main server'}. {selfStop.length ? `${selfStop.join(' and ')} stop${selfStop.length === 1 ? 's' : ''} by ${selfStop.length === 1 ? 'itself' : 'themselves'} after ${data.idleStopMins} quiet minutes.` : ''}</p>
                 <span className="models-read">Colab read {clock(data.read)}</span>
             </div>
             {said || data.balanceSaid || data.sessionsSaid ? <div className="monitor-note models-said" role="status" data-models-said="">{said || data.balanceSaid || data.sessionsSaid}</div> : null}
