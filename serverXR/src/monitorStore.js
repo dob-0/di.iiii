@@ -18,6 +18,7 @@ const { execFile } = require('node:child_process')
 const { createAgentBoardStore } = require('./agentBoardStore')
 const { sanitizeChats } = require('./monitorChats')
 const { sanitizeCredits } = require('./monitorCredits')
+const { readWorkflowHealth } = require('./monitorWorkflowHealth')
 const { checkWithRetry, createProbeTracker } = require('./monitorProbe')
 
 const CACHE_TTL_MS = 5000
@@ -435,6 +436,13 @@ function createMonitorStore({
     throw new Error('feed needs kind command | file | url')
   }
 
+  // The weekly workflow health numbers (monitorWorkflowHealth.js): the file the weekly health check writes, at its default
+  // place or at the path of a feed { panel: 'workflowHealth', kind: 'file', path } in the config. No file = "no data yet".
+  async function workflowHealth(config) {
+    const feed = (Array.isArray(config.feeds) ? config.feeds : []).find((f) => f.panel === 'workflowHealth' && f.kind === 'file' && f.path)
+    return readWorkflowHealth(feed?.path, home)
+  }
+
   async function feeds(config, panel) {
     const list = (Array.isArray(config.feeds) ? config.feeds : []).filter((f) => f.panel === panel).slice(0, 12)
     const rows = await Promise.all(list.map(async (feed) => {
@@ -582,6 +590,7 @@ function createMonitorStore({
       panel('shows', () => feeds(config, 'shows')),
       panel('chats', () => chats(config)),
       panel('credits', () => credits(config), Math.max(PANEL_CAP_MS, creditsWaitMs + 1000)),
+      panel('workflowHealth', () => workflowHealth(config)),
       // the brain is read where the page is; a machine REPORT to the hub never carries it (the hub drops it, and a one-shot
       // report must not wait on an ssh to the main server)
       ...(reportSpaces ? [] : [panel('brain', brain)])
