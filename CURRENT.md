@@ -13,31 +13,29 @@ No commit SHAs or branch positions below — run `npm run state` for those; see
 
 ## Last session
 
-- physics: every beam stops at the first surface it meets, measured at run time along its current aim
-- the desk's API is written down, and a server can be held to it
-- `npm run desk:bundle`: one command writes what a node build consumes
-- the desk says when it cannot draw a state, reads caps, and the node console is inventoried
-- "This node": the Setup section a hardware node adds (plan step D5)
-- …and 98 more notes, each in full in PROGRESS.md
+- Monitor: Machines brain block, Usage tab (AI week across machines), Models Colab tab, and Chats tab (live tmux terminals, per-chat questions on top, Yes/No taps)
+- `dev:quest`: run the dev server inside a Meta Quest over adb
+- Approve tap (`/yes`), CLI owner doors (`di login` / `di connect`), and `/<space>/create` open models
+- Mapping desk studio effects, zoomed-out readable node cards, and desktop tab/link fixes
+- …and 406 more folded notes, each in full in PROGRESS.md
 
 Full detail: `PROGRESS.md`.
 
 ## What works
 
-Studio (six panels + phone), Raw, WCC, viewer; auth (session-cookie, roles, OAuth-first)
-+ open-space/sandbox grants; Open Jam and vanity links; deploy by push (the host pulls green runs); nightly backups on the serving host, pulled to a second machine.
+Studio (six panels + phone), Raw, WCC, viewer, local personal installs (`http://diiii.localhost/`), Monitor, Approve tap, `/<space>/create`, Follow sync, Lighting/Laser/Mapping desks, auth (session-cookie, roles, OAuth-first) + open-space/sandbox grants, Open Jam and vanity links.
 
 ## Open
 
-- **prod carries the 2026-09-10/11 run** — accounts, rolling sessions, the `iiii` room and its tools, private p2p. Promoted on the owner's word, 2026-09-11. aylmo runs `0.4.16-connect.4` (the layers batch, packed 2026-09-23, `di status`) at https://local.thedi.studio; port 443 comes from setcap on the node binary, which a Node upgrade wipes.
-- **Five projects reference assets no tier holds** — `open/front-room`, `front-room-light`, `look-signal`, `look-night`, `look-paper`, 76–78 each, uuid ids from before content addressing. Found by `npm run assets:audit`, which now gates this class; nobody had ever been told. Beyond Form's 13 are restored (prod had them whole).
-- **`algovrithm` waits on one word** — public, empty and it can never open (`src/algoVrithm/` owns that url before any space lookup, so the row is unreachable by construction: the row goes, or the work becomes a space). `the-light-put-back` is PUBLIC ON PROD and cut 5.34 MB → 0.67 MB (photographs are project assets now, zero CDN requests); its master lives OUTSIDE the repo at `~/di-backups/laser-scratchpad-2026-09-03/page2/`, which is the standing risk on it.
-- **Follow (one space on two installs) carries a project's files both ways** since 2026-09-20 (`serverXR/src/follow/assets.js`; loopback proven only). Still NOT carried: files on the space's own scene, and legacy uuid-id files (`di follows` counts them). No warning when op retention drops something uncarried; no real two-machine transfer yet, and the internet case needs a throwaway space — owner's call.
-- **Open Jam** — `/open_jam` still opens the editor; repointing the in-circulation QR is the owner's call. No repo can own `open-jam` (boot-ensured, and `space-sync.mjs` writes only `mode: 'code'`, so a sync would replace 4983 versions of communal work with a static page): a door page at `/open/jam`, or a new space `jam` the repo masters.
-- Front door seam: the `main` room frames badly on arrival, desktop AND phone (the hardcoded auto-frame `0.8,0.45,1`), and weighs 27.9 MB / 141 requests. Doors audit: only embed-link copy left; the bare PHONE canvas has no visible exit; 3D text at eye level unsolved.
-- Owner items: staging Google OAuth secret parked (memory `reference-leaked-secrets`); per-space byte QUOTA unset; `wcc` still names two things; `main/privacy` unreachable at its own url; `LIVE_API_URL` means staging in six scripts and prod in two. br_id_ge needs a human: rite Act III/V visuals, the prod room's first spoken line, tunnel first-binding.
-- **Dev deploys fold their own notes**, but the bot's fold push is refused by dev's protection (GH006) — it warns and exits 0, so a green run may have done no bookkeeping and `npm run land` still needs a hand, through a PR. **Never push straight to `dev`**: an unlanded note that went that way on 2026-09-11 rode a promotion to main, fired main's gate and skipped the prod deploy for half an hour. Trim this file at every land — the 50-line limit fails the deploy, not the notes.
-- `httpContracts.test.js` flaky (30–51s of the ~97s suite) — rerun before believing a red. `SpaceHub.test.jsx`'s preview-stub case was CI-only flaky and now waits 8s. Green PRs go BEHIND, not CONFLICTING, when dev lands. The spine covers 4 stylesheets and names 5 more as debt in `src/styles/spine.test.js` — adding a file to `SPINE_FILES` without converting it defeats the guard.
+- **Tiers:** `dev.diiii.xyz` tracks `dev` on every green run; live `diiii.xyz` remains on its standby release until promoted on the owner's word. Port 443 on local installs uses `setcap` on the Node binary (a Node upgrade wipes it).
+- **Five projects reference assets no tier holds** — `open/front-room`, `front-room-light`, `look-signal`, `look-night`, `look-paper`, uuid ids from before content addressing (gated by `npm run assets:audit`).
+- **`algovrithm` waits on one word** — `src/algoVrithm/` owns that route before space lookup, making the space row unreachable. `the-light-put-back` is public on prod; its master photographs still live outside the repo.
+- **Follow (`serverXR/src/follow/assets.js`)** carries project files both ways; space-scene files and legacy uuid-id files are still uncarried (`di follows` counts them).
+- **Open Jam** — `/open_jam` still opens the editor; repointing the printed QR or adding a `/open/jam` door waits on the owner.
+- **Front door & UI debt:** `main` room auto-frame (`0.8,0.45,1`) and payload weight; bare phone canvas exit; 3D eye-level text; `main/privacy` url; CSS spine debt in `src/styles/spine.test.js`.
+- **Owner items:** staging Google OAuth secret parked; per-space byte quota unset; `wcc` dual naming; `LIVE_API_URL` inconsistency across scripts.
+- **Dev note folding:** CI's fold push is refused by `dev`'s branch protection (GH006); run `npm run land:branch` (`chore/fold-notes-*`) and open a PR into `dev`. Trim this file at every land — the 50-line limit fails the deploy.
+- **Flaky tests:** `httpContracts.test.js` and CI-only `SpaceHub.test.jsx` preview-stub timing — rerun before trusting a red.
 
 ## Deploy & validation — [docs/ai/known-fixes.md](docs/ai/known-fixes.md), check before any bug hunt
 
