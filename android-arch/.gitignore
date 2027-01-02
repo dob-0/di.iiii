@@ -1,0 +1,12 @@
+.gradle/
+.kotlin/
+build/
+engine/target/
+local.properties
+# Made by build.sh, never committed: the packed Arch and di, the built engine, proot, xterm.js
+app/src/x86/
+app/src/arm/
+app/src/main/assets/terminal/xterm.js
+app/src/main/assets/terminal/xterm.css
+app/src/main/assets/terminal/addon-fit.js
+app/src/main/assets/arch-side/LICENCES

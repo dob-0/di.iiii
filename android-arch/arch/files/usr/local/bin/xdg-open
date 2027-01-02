@@ -1,0 +1,6 @@
+#!/bin/sh
+# Programs in Arch open links with this. The app shows di's own addresses in its di tab and any other in the phone's browser.
+case $1 in
+  http://*|https://*) note=/opt/iiii/open/$$; printf %s "$1" > $note.new && mv $note.new $note.link ;;
+  *) echo "xdg-open: only links to pages open on this phone" >&2; exit 3 ;;
+esac

@@ -1,0 +1,79 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Arch</title>
+<link rel="stylesheet" href="xterm.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden }
+  body { display: flex; flex-direction: column }
+  #screen { flex: 1; min-height: 0; padding: 4px 4px 0 }
+  #keys { display: flex }
+  #keys button { flex: 1 1 auto; padding: 0; height: 48px; border: 0; background: #000; color: #4df9ff; font: 15px monospace }
+  @media (max-height: 240px) { #keys button { height: 36px } }
+  #keys button.held { background: #4df9ff; color: #000 }
+</style>
+<div id="screen"></div>
+<div id="keys">
+  <button data-send="&#27;">esc</button><button data-send="&#9;">tab</button><button id="ctrl">ctrl</button><button id="copy">copy</button><button id="paste">paste</button>
+  <button data-arrow="D">←</button><button data-arrow="A">↑</button><button data-arrow="B">↓</button><button data-arrow="C">→</button>
+</div>
+<script src="xterm.js"></script>
+<script src="addon-fit.js"></script>
+<script>
+  const term = new Terminal({ fontSize: 13, cursorBlink: true, scrollback: 5000, theme: { background: '#000000', foreground: '#e6ffff', cursor: '#4df9ff' } })
+  const fit = new FitAddon.FitAddon()
+  const ctrl = document.getElementById('ctrl')
+  const holdCtrl = (on) => ctrl.classList.toggle('held', on)
+  let ended = false
+
+  term.loadAddon(fit)
+  term.open(document.getElementById('screen'))
+  fit.fit()
+
+  const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+  let replaying = false
+  window.fromShell = (b64) => term.write(bytes(b64), () => phone.drawn())
+  // All that the line said, for a new screen or one that was out of sight. Only what was missed still waits for answers.
+  window.fromPast = (answered, missed) => {
+    term.write('\x1bc', () => { replaying = true })
+    term.write(bytes(answered), () => { replaying = false })
+    term.write(bytes(missed))
+  }
+  window.shellEnded = () => { ended = true; term.write('\r\n\x1b[36mArch closed this line. Press any key for a new one.\x1b[0m\r\n') }
+
+  const send = (text) => {
+    if (ended) { ended = false; term.reset(); return phone.open(term.cols, term.rows) }
+    phone.type(text)
+  }
+  term.onData((text) => {
+    if (replaying) return
+    if (ctrl.classList.contains('held') && text.length === 1) {
+      holdCtrl(false)
+      text = String.fromCharCode(text.toUpperCase().charCodeAt(0) & 31)
+    }
+    send(text)
+  })
+  // What a mouse marked, or else all that is on the screen, with lines too long for it in one piece again.
+  const seen = () => {
+    const { active } = term.buffer
+    const line = (n) => active.getLine(active.viewportY + n)
+    let text = ''
+    for (let n = 0; n < term.rows; n++) text += (n && !line(n)?.isWrapped ? '\n' : '') + (line(n)?.translateToString(!line(n + 1)?.isWrapped) ?? '')
+    return text.trimEnd()
+  }
+  window.ready = () => term.focus()
+  term.onResize(({ cols, rows }) => phone.size(cols, rows))
+  new ResizeObserver(() => { if (document.body.clientHeight) fit.fit() }).observe(document.getElementById('screen'))
+
+  document.getElementById('keys').addEventListener('pointerdown', (e) => {
+    e.preventDefault()
+    const { send: text, arrow } = e.target.dataset
+    if (e.target === ctrl) holdCtrl(!ctrl.classList.contains('held'))
+    else if (e.target.id === 'copy') phone.copy(term.getSelection() || seen())
+    else if (e.target.id === 'paste') term.paste(phone.copied())
+    else if (arrow) send((term.modes.applicationCursorKeysMode ? '\x1bO' : '\x1b[') + arrow)
+    else if (text) send(text)
+    term.focus()
+  })
+  phone.open(term.cols, term.rows)
+</script>

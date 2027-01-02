@@ -1,0 +1,3 @@
+# By its full path: on a machine where `cc` is somebody's own shortcut, the build must still find the compiler.
+[target.x86_64-unknown-linux-gnu]
+linker = "/usr/bin/cc"
