@@ -81,7 +81,8 @@ class EngineService : Service() {
         object : FileObserver(side, MOVED_TO) {
             override fun onEvent(event: Int, name: String?) {
                 if (name == "key") giveKey(note("key"))
-                if (name == "debug") Thread { replace(File(side, "debug-now"), Debugging.asked(this@EngineService)) }.start()
+                val answer = when (name) { "debug" -> Debugging::asked; "debug-ask" -> Debugging::stands; else -> return }
+                Thread { try { replace(File(side, "debug-now"), answer(this@EngineService)) } catch (_: IOException) { } }.start() // a full phone: `phone` says that nobody answered
             }
         }
     }

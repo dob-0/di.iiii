@@ -19,6 +19,7 @@ const STANDS = {
   off: 'Wi-Fi debugging is off.',
   asks: 'Android asks on the screen whether this Wi-Fi is all right. Allow it there, with "Always allow on this network".',
   'no-wifi': 'The phone is on no Wi-Fi now. It goes on with the next one.',
+  'no-dev': 'Developer options are off in Android\'s Settings, and Wi-Fi debugging with them.',
   'no-right': `The app may not turn it on yet. After "phone pair" it may; or once from a computer:\n  adb shell "${RIGHT}; ${AWAKE}"`,
 }
 
@@ -58,13 +59,14 @@ const connect = async () => {
 }
 
 const debug = async (want) => {
+  const note = want ? 'debug' : 'debug-ask' // the first is kept and done, the second is only a question
   const now = () => { try { return fs.readFileSync(`${SIDE}/debug-now`, 'utf8').trim() } catch { return '' } }
   fs.rmSync(`${SIDE}/debug-now`, { force: true })
   // The app sees the note when it takes its place, does it, and says how it stands.
-  fs.writeFileSync(`${SIDE}/debug.new`, `${want ?? (fs.existsSync(`${SIDE}/debug`) ? fs.readFileSync(`${SIDE}/debug`, 'utf8').trim() : 'on')}\n`)
-  fs.renameSync(`${SIDE}/debug.new`, `${SIDE}/debug`)
+  fs.writeFileSync(`${SIDE}/debug.new`, `${want ?? '?'}\n`)
+  fs.renameSync(`${SIDE}/debug.new`, `${SIDE}/${note}`)
   for (let n = 0; n < 50 && !now(); n++) await new Promise((r) => { setTimeout(r, 100) })
-  end(STANDS[now()] ?? 'The iiii app did not answer.', now() in STANDS && now() !== 'no-right' ? 0 : 1)
+  end(STANDS[now()] ?? 'The iiii app did not answer.', now() in STANDS && !['no-right', 'no-dev'].includes(now()) ? 0 : 1)
 }
 
 const main = async ([what, a, b]) => {
@@ -74,7 +76,9 @@ const main = async ([what, a, b]) => {
     if (!/^Successfully paired/m.test(said)) end(said || 'adb did not answer.')
     const me = await connect()
     if (!me) end('Paired. Wi-Fi debugging did not answer now; turn it on in Settings, then type: phone')
-    adb('-s', me, 'shell', `${RIGHT}; ${AWAKE}`)
+    const no = adb('-s', me, 'shell', RIGHT) // says something only when it did not work
+    if (no) end(`Paired. But this phone does not give the app the right to keep Wi-Fi debugging on:\n${no}`)
+    adb('-s', me, 'shell', AWAKE)
     console.log('Paired. "phone" opens the phone\'s shell from now on.')
     return debug('on')
   }

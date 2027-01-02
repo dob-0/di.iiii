@@ -1,12 +1,14 @@
 /**
  * `di chat` — OpenCode in di's look, with the models that run on this machine first.
  *
- * OpenCode (MIT) is fetched once into ~/.di/chat and never touches an OpenCode the person has: its settings,
- * its look and its programs live in that one folder. Its version is pinned, because the look reaches into its screen.
+ * OpenCode (MIT) is fetched once into ~/.di/chat and never touches an OpenCode the person has: its program, its settings,
+ * its talks and its logins live in that one folder. Its version is pinned, because the look reaches into its screen.
  *
  * WHICH MODELS. Whatever answers on this machine: the keeper (`di keeper get`), llama.cpp, Ollama, LM Studio, and any
  * address in DI_CHAT_MODELS (more than one with a comma) — another computer of your own, say. OpenCode's own free
  * models stay in the list under their own name; they run at OpenCode, over the internet.
+ * DI_CHAT_ASK=keeper leaves only the keeper, and only the one di itself started. The phone's app sets it: every app on
+ * a phone can answer on 127.0.0.1, and whoever answers as the model tells Build what to do.
  *
  * SMALL MODELS. OpenCode sends about 19 000 tokens of its own words with each turn. A model with a small window cannot
  * read that, and a phone would need minutes. So they get the `helper`: short words, reads files, changes nothing.
@@ -33,36 +35,46 @@ export const opencodeBuild = ({ platform = process.platform, arch = process.arch
     `@opencode/cli-${platform === 'win32' ? 'windows' : platform}-${arch}${arch === 'x64' ? '-baseline' : ''}${musl ? '-musl' : ''}`
 
 const LOOK = path.join(path.dirname(fileURLToPath(import.meta.url)), 'chat')
+const KEEPER = ['http://127.0.0.1:8099', 'the keeper']
 const KNOWN = [
-    ['http://127.0.0.1:8099', 'the keeper'],
+    KEEPER,
     ['http://127.0.0.1:8090', 'llama.cpp'],
     ['http://127.0.0.1:11434', 'Ollama'],
     ['http://127.0.0.1:1234', 'LM Studio']
 ]
 
-export const chatPaths = (home) => {
+/** Each version has a folder of its own, so the one that works stays until the next one is whole. */
+export const chatPaths = (home, version = OPENCODE) => {
     const root = path.join(paths(home).home, 'chat')
-    const build = path.join(root, 'node_modules', ...opencodeBuild().split('/'))
+    const app = path.join(root, `opencode-${version}`)
     return {
         root,
+        app,
         config: path.join(root, 'config'),
-        program: path.join(build, 'bin', isWindows ? 'opencode.exe' : 'opencode'),
-        ready: path.join(root, 'ready'),
+        // Where OpenCode would put the talks and logins of every OpenCode of this person.
+        own: { XDG_DATA_HOME: path.join(root, 'data'), XDG_STATE_HOME: path.join(root, 'state'), XDG_CACHE_HOME: path.join(root, 'cache') },
+        program: path.join(app, 'node_modules', ...opencodeBuild().split('/'), 'bin', isWindows ? 'opencode.exe' : 'opencode'),
+        ready: path.join(app, 'ready'),
         declined: path.join(root, 'no-keeper')
     }
 }
 
-const wanted = () => `${opencodeBuild()}@${OPENCODE}`
-
 // Not "the folder is there": a download cut off in the middle leaves the folder and half a program.
-export const chatInstalled = (home) => {
-    const { ready, program } = chatPaths(home)
-    try { return fs.readFileSync(ready, 'utf8') === wanted() && fs.existsSync(program) } catch { return false }
+export const chatInstalled = (home, version = OPENCODE) => {
+    const { ready, program } = chatPaths(home, version)
+    return fs.existsSync(ready) && fs.existsSync(program)
 }
+
+const versionsHere = (home) => {
+    const { root } = chatPaths(home)
+    return (fs.existsSync(root) ? fs.readdirSync(root) : []).map((name) => /^opencode-(.+)$/.exec(name)?.[1]).filter(Boolean)
+}
+/** The version that can open now: the pinned one, else the one from before. */
+export const chatHere = (home) => [OPENCODE, ...versionsHere(home)].find((version) => chatInstalled(home, version)) ?? null
 
 /** npm checks every file against the sum in its register. A download that breaks off is tried again. */
 export const getChat = async (home, { tries = 12, wait = 5000, run = runNpm } = {}) => {
-    const { root, ready } = chatPaths(home)
+    const { root, app, ready } = chatPaths(home)
     fs.mkdirSync(root, { recursive: true })
     // One at a time: on a phone it comes by itself after the first start, and a person may open the chat meanwhile.
     const busy = path.join(root, 'getting')
@@ -72,11 +84,13 @@ export const getChat = async (home, { tries = 12, wait = 5000, run = runNpm } = 
     sign()
     const signing = setInterval(sign, 5000)
     try {
-        fs.writeFileSync(path.join(root, 'package.json'), '{ "private": true }\n')
-        fs.rmSync(ready, { force: true })
-        fs.rmSync(path.join(root, 'node_modules'), { recursive: true, force: true })
-        await again(() => run(root), { tries, wait })
-        fs.writeFileSync(ready, wanted())
+        fs.rmSync(app, { recursive: true, force: true })
+        fs.mkdirSync(app)
+        fs.writeFileSync(path.join(app, 'package.json'), '{ "private": true }\n')
+        await again(() => run(app), { tries, wait })
+        fs.writeFileSync(ready, '')
+        // Windows does not let go of a program that is open. It goes the next time.
+        for (const version of versionsHere(home)) if (version !== OPENCODE) try { fs.rmSync(chatPaths(home, version).app, { recursive: true, force: true }) } catch { /* open now */ }
     } finally {
         clearInterval(signing)
         fs.rmSync(busy, { force: true })
@@ -85,12 +99,16 @@ export const getChat = async (home, { tries = 12, wait = 5000, run = runNpm } = 
 
 const runNpm = (root) => new Promise((resolve, reject) => {
     const npm = npmInvocation()
-    const { command, args } = shellSafeSpawnArgs(npm.command, ['install', '--no-audit', '--no-fund', '--loglevel=error', wanted()], { shell: isWindows })
+    const { command, args } = shellSafeSpawnArgs(npm.command, ['install', '--no-audit', '--no-fund', '--loglevel=error', `${opencodeBuild()}@${OPENCODE}`], { shell: isWindows })
     const child = spawn(command, args, { cwd: root, env: npm.env, shell: isWindows, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] })
     let said = ''
     child.stderr.on('data', (chunk) => { said += chunk })
     child.on('error', reject)
-    child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`OpenCode did not come: ${said.trim().split('\n').slice(-2).join(' ') || `npm ended with ${code}`}`))))
+    child.on('close', (code) => {
+        if (code === 0) return resolve()
+        // 404: nobody builds it for this machine. ENOSPC: the disk is full. Asking again changes neither.
+        reject(Object.assign(new Error(`OpenCode did not come: ${said.trim().split('\n').slice(-2).join(' ') || `npm ended with ${code}`}`), { final: /\bE404\b|\bETARGET\b|\bENOSPC\b/.test(said) }))
+    })
 })
 
 /** What one server on this machine has: names, and how much each model can read at once (0 = it did not say). */
@@ -118,9 +136,12 @@ const modelsAt = async ([base, place], ask) => {
     } catch { return { base, place, models: [] } }
 }
 
-export const localModels = async ({ env = process.env, ask = fetch } = {}) => {
-    const more = String(env.DI_CHAT_MODELS || '').split(',').map((s) => s.trim().replace(/\/+$/, '').replace(/\/v1$/, '')).filter(Boolean)
-    const all = [...KNOWN, ...more.map((base) => [base, new URL(base).hostname])]
+/** `keeper`: di's own keeper runs, and has its place (keeperHasItsPlace). */
+export const localModels = async ({ env = process.env, ask = fetch, keeper = false } = {}) => {
+    const more = String(env.DI_CHAT_MODELS || '').split(',').map((s) => s.trim()).filter(Boolean)
+        .map((s) => (/^https?:\/\//.test(s) ? s : `http://${s}`).replace(/\/+$/, '').replace(/\/v1$/, ''))
+    const known = env.DI_CHAT_ASK === 'keeper' ? (keeper ? [KEEPER] : []) : KNOWN
+    const all = [...known, ...more.filter((base) => URL.canParse(base)).map((base) => [base, new URL(base).hostname])]
     return (await Promise.all(all.map((one) => modelsAt(one, ask)))).filter((p) => p.models.length)
 }
 
@@ -183,13 +204,15 @@ export const writeChat = (home, places) => {
 
 /** Opens it in this terminal and answers with its exit code. `args` go to OpenCode as they are: a folder, `run "…"`, `--continue`. */
 export const openChat = (home, args = [], { env = process.env } = {}) => new Promise((resolve, reject) => {
-    const { config, program } = chatPaths(home)
+    const { config, own: folders } = chatPaths(home)
+    const { program } = chatPaths(home, chatHere(home))
     const small = JSON.parse(fs.readFileSync(path.join(config, 'opencode.json'), 'utf8')).default_agent === 'helper'
     const own = args[0] === 'run' ? ['run', '--standalone', ...args.slice(1)] : ['--standalone', ...args]
     const child = spawn(program, own, {
         stdio: 'inherit',
         env: {
             ...env,
+            ...folders,
             OPENCODE_CONFIG_DIR: config,
             OPENCODE_DISABLE_AUTOUPDATE: '1',
             // A project's rules for big agents would fill a small model's window before the first question.

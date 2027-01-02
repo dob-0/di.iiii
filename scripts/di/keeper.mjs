@@ -102,6 +102,7 @@ export const keeperPaths = (home) => {
         models: path.join(root, 'models'),
         model: path.join(root, 'models', MODEL.file),
         pidFile: path.join(p.run, 'keeper.pid'),
+        startFile: path.join(p.run, 'keeper.start'),
         log: path.join(p.logs, 'keeper.log')
     }
 }
@@ -310,6 +311,7 @@ export const startKeeper = async (home, { port = KEEPER_PORT, threads = 4 } = {}
     await fsp.mkdir(paths(home).run, { recursive: true })
     await fsp.mkdir(paths(home).logs, { recursive: true })
     const log = fs.openSync(k.log, 'a')
+    const from = fs.fstatSync(log).size
     const child = spawn(k.server, [
         '-m', k.model,
         '--alias', MODEL.name,
@@ -327,7 +329,28 @@ export const startKeeper = async (home, { port = KEEPER_PORT, threads = 4 } = {}
     child.unref()
     if (!child.pid) return null
     await fsp.writeFile(k.pidFile, String(child.pid))
+    await fsp.writeFile(k.startFile, `${child.pid} ${from}`)
     return keeperStatus(home)
+}
+
+/**
+ * Is it OUR keeper that answers there? Another program may have taken the port first: then `/health` says yes, and ours
+ * has ended or is about to. Ours writes "listening on" into its log only when the port is its own.
+ */
+export const keeperHasItsPlace = async (home, timeoutMs = 60_000) => {
+    const k = keeperPaths(home)
+    const deadline = Date.now() + timeoutMs
+    while (Date.now() < deadline) {
+        const { running, pid } = await keeperStatus(home)
+        if (!running) return false
+        const [started, from] = (await fsp.readFile(k.startFile, 'utf8').catch(() => '')).split(' ').map(Number)
+        if (started !== pid) return true // started by a di from before this note: it would have ended long ago
+        let said = ''
+        for await (const part of fs.createReadStream(k.log, { start: from, encoding: 'utf8' })) said += part
+        if (said.includes('listening on')) return true
+        await new Promise((resolve) => { setTimeout(resolve, 250) })
+    }
+    return false
 }
 
 export const stopKeeper = async (home) => {

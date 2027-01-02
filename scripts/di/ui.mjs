@@ -658,6 +658,8 @@ export const ui = {
         style.dim('it stays in di\'s own folder. an OpenCode of yours is not touched.')
     ].join('\n'),
     chatComing: (seconds) => style.dim(`coming, ${seconds} s`),
+    chatBefore: (version) => `opening the one that is here, OpenCode ${version}.`,
+    chatKeeperSilent: (port) => `the keeper did not start. maybe another program has its place (${port}). ${CMD} keeper status says more.`,
     chatReady: () => `the chat is here. ${CMD} chat opens it.`,
     chatOfferKeeper: (model) => [
         'no model runs on this machine yet.',
@@ -669,7 +671,7 @@ export const ui = {
         '',
         'OpenCode in di\'s look. it finds what already answers here: the keeper, llama.cpp,',
         'Ollama, LM Studio. a small model gets the helper, which reads your files and',
-        'changes nothing. Tab goes to Build, which can change them.',
+        'changes nothing. Tab goes to Build, which can change them, and back.',
         '',
         `  ${CMD} chat              open it here`,
         `  ${CMD} chat FOLDER       open it in a folder`,

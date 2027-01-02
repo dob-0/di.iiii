@@ -32,7 +32,10 @@ object Debugging {
     private const val RESTARTED = 2
     private val wifi = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
 
-    private fun mayTurn(context: Context) = context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
+    private fun hasRight(context: Context) = context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
+    /** Who switched Developer options off switched this off with them. */
+    private fun developer(context: Context) = Settings.Global.getInt(context.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
+    private fun mayTurn(context: Context) = hasRight(context) && developer(context)
     private fun wanted(context: Context) = try { File(context.filesDir, "arch/opt/iiii/debug").readText().trim() != "off" } catch (_: IOException) { true }
     private fun turn(context: Context, on: Boolean) = Settings.Global.putInt(context.contentResolver, SETTING, if (on) 1 else 0)
 
@@ -56,18 +59,29 @@ object Debugging {
         notes.edit().putString("join", join).apply()
     }
 
-    /** `phone debug` in di.stro: does what its note says, now, and answers how it stands. */
+    /** `phone debug` in di.stro: how it stands. */
+    fun stands(context: Context): String {
+        if (!developer(context)) return "no-dev"
+        if (Settings.Global.getInt(context.contentResolver, SETTING, 0) == 1) return "on"
+        return if (!hasRight(context)) "no-right" else if (wanted(context) && !onWifi(context)) "no-wifi" else "off"
+    }
+
+    /** `phone debug on` or `off`: does what the note says, now, and answers how it stands. */
     fun asked(context: Context): String {
-        val on = wanted(context)
-        if (!mayTurn(context)) return "no-right"
         look(context)
-        val networks = context.getSystemService(ConnectivityManager::class.java)
-        @Suppress("DEPRECATION") val onWifi = networks.allNetworks.any { networks.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
-        if (on && !onWifi) return "no-wifi"
+        val on = wanted(context)
+        if (!developer(context)) return "no-dev"
+        if (!hasRight(context)) return "no-right"
+        if (on && !onWifi(context)) return "no-wifi"
         turn(context, on)
         if (!on) return "off"
         Thread.sleep(1500) // on a Wi-Fi that is new to it Android turns it off again at once, and asks the person
-        return if (Settings.Global.getInt(context.contentResolver, SETTING, 0) == 1) "on" else "asks"
+        return stands(context).let { if (it == "off") "asks" else it }
+    }
+
+    private fun onWifi(context: Context): Boolean {
+        val networks = context.getSystemService(ConnectivityManager::class.java)
+        @Suppress("DEPRECATION") return networks.allNetworks.any { networks.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
     }
 
     /** Every quarter of an hour, the shortest Android allows, also after a restart. */
@@ -88,20 +102,21 @@ object Debugging {
 
 class DebuggingJob : JobService() {
     private val main = Handler(Looper.getMainLooper())
-    private var ear: ConnectivityManager.NetworkCallback? = null
+    private val ears = HashMap<Int, ConnectivityManager.NetworkCallback>() // the two jobs may meet after a restart
 
     override fun onStartJob(job: JobParameters): Boolean {
-        ear = Debugging.listen(this)
-        main.postDelayed({ rest(); jobFinished(job, false) }, Debugging.patience())
+        val ear = Debugging.listen(this)
+        ears[job.jobId] = ear
+        main.postDelayed({ rest(job); jobFinished(job, false) }, ear, Debugging.patience())
         return true
     }
 
-    override fun onStopJob(job: JobParameters): Boolean { rest(); return false }
+    override fun onStopJob(job: JobParameters): Boolean { rest(job); return false }
 
-    private fun rest() {
-        main.removeCallbacksAndMessages(null)
-        ear?.let { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
-        ear = null
+    private fun rest(job: JobParameters) {
+        val ear = ears.remove(job.jobId) ?: return
+        main.removeCallbacksAndMessages(ear)
+        getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(ear)
     }
 }
 

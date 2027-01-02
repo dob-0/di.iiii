@@ -42,6 +42,7 @@
     "copy": "select"
   },
   "keybinds": {
+    "agent.cycle": "tab,shift+tab",
     "help.show": "f1",
     "theme.switch": "<leader>y",
     "plugins.list": "none"

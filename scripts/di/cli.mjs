@@ -49,8 +49,8 @@ import { isWindows, paths } from './paths.mjs'
 import { probeAll, probeCanPublishName, probeHealth, probeLanAddresses, probeListen, probePrettyLocalName, probeRig } from './probe.mjs'
 import { publishName, stopName, updateRoomName } from './name.mjs'
 import { maybeRenewName, runName, statusLine as nameStatusLine } from './networkName.mjs'
-import { chatInstalled, chatPaths, getChat, localModels, openChat, writeChat, OPENCODE } from './chat.mjs'
-import { getKeeper, keeperPaths, keeperReady, keeperStatus, removeKeeper, startKeeper, stopKeeper, KEEPER_PORT, LLAMA_BUILD, MODEL } from './keeper.mjs'
+import { chatHere, chatInstalled, chatPaths, getChat, localModels, openChat, writeChat, OPENCODE } from './chat.mjs'
+import { getKeeper, keeperHasItsPlace, keeperPaths, keeperReady, keeperStatus, removeKeeper, startKeeper, stopKeeper, KEEPER_PORT, LLAMA_BUILD, MODEL } from './keeper.mjs'
 import { getNdi, ndiDownloadFor, ndiPaths, ndiStatus, readNdiScan, removeNdi, verifyNdi, watchNdiScanFeed } from './ndi.mjs'
 import * as docker from './runner-docker.mjs'
 import * as node from './runner-node.mjs'
@@ -1685,32 +1685,39 @@ const cmdChat = async () => {
     const here = process.stdin.isTTY && process.stdout.isTTY
 
     if (!chatInstalled(home)) {
+        const before = chatHere(home)
         say(ui.chatGetting(OPENCODE))
         // npm says nothing while it fetches: a line that moves shows it is not stuck.
         const since = Date.now()
         const moving = here && setInterval(() => process.stdout.write(`\r${ui.chatComing(Math.round((Date.now() - since) / 1000))}`), 1000)
-        try { await getChat(home) } catch (error) {
+        const still = () => { clearInterval(moving); if (here) process.stdout.write('\r\x1b[K') }
+        try {
+            await getChat(home, before ? { tries: 1 } : {})
+            still()
+        } catch (error) {
+            still()
             fail(String(error.message || error))
-            process.exitCode = 1
-            return
-        } finally {
-            if (moving) { clearInterval(moving); process.stdout.write('\r\x1b[K') }
+            if (!before || typed[0] === 'get') { process.exitCode = 1; return }
+            say(ui.chatBefore(before))
         }
-        if (typed[0] === 'get') say(ui.chatReady())
+        if (typed[0] === 'get' && !process.exitCode) say(ui.chatReady())
     }
     if (typed[0] === 'get') return
 
-    const wake = async () => { if ((await startKeeper(home))?.running) await keeperReady() }
-    await wake()
-    let places = await localModels()
+    const wake = async () => {
+        const keeper = Boolean(await startKeeper(home)) && await keeperHasItsPlace(home)
+        return localModels({ keeper })
+    }
+    let places = await wake()
     const { declined } = chatPaths(home)
-    if (!places.length && here && !fs.existsSync(declined)) {
+    const installed = (await keeperStatus(home)).installed
+    if (!places.length && installed) say(ui.chatKeeperSilent(KEEPER_PORT))
+    if (!places.length && !installed && here && !fs.existsSync(declined)) {
         say(ui.chatOfferKeeper(MODEL))
         if (await askEnter()) {
             await cmdKeeper({ _: ['keeper', 'get'], flags: {} })
             if (process.exitCode) return
-            await wake()
-            places = await localModels()
+            places = await wake()
         } else {
             await fsp.writeFile(declined, '')
         }

@@ -157,10 +157,10 @@ With none of them it offers the keeper, once. What it does with a model depends 
 
 - **32768 tokens or more:** the chat opens with it, in OpenCode's own Build agent. It can change files.
 - **less, the keeper too:** it opens as **Helper**, which reads and searches files and changes nothing. OpenCode's own instructions alone
-  would fill a small model's window. Build stays one `shift+tab` away, with the model OpenCode picks. That one is **online**: what you type there leaves the machine.
+  would fill a small model's window. Build stays one `tab` away, with the model OpenCode picks. That one is **online**: what you type there leaves the machine.
 
-It has its own settings folder. An OpenCode you already have, with its settings, logins and agents, is neither read nor changed.
-`di uninstall` takes it away with the app.
+Its settings, talks and logins are in `~/.di/chat/` too. An OpenCode you already have is neither read nor changed. `di uninstall` takes that whole
+folder away, the talks with it. A new di may bring a newer OpenCode: the one that is here stays and opens until the new one has come.
 
 ## Work as files
 

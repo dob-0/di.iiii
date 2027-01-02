@@ -223,7 +223,7 @@ test('a page of di says when it has a bar of its own, and the strip does not jum
 })
 
 // `phone` with a phone that is not there: an adb that says what it was asked, and one open port in Android's range.
-const wifiDebugging = (t, { lets = true } = {}) => {
+const wifiDebugging = (t, { lets = true, grants = true } = {}) => {
   const side = mkdtempSync(join(tmpdir(), 'iiii-wifi-'))
   t.after(() => rmSync(side, { recursive: true }))
   copyFileSync(fileURLToPath(new URL('./app/src/main/assets/arch-side/phone', import.meta.url)), join(side, 'phone'))
@@ -231,6 +231,7 @@ const wifiDebugging = (t, { lets = true } = {}) => {
 echo "$*" >> ${side}/asked
 case "$1" in
   devices) echo "List of devices attached" ;;
+  -s) ${grants ? ':' : 'case "$*" in *"pm grant"*) echo "java.lang.SecurityException: not allowed" ;; esac'} ;;
   pair) [ "$3" = 123456 ] && echo "Successfully paired to $2" || echo "Failed: wrong code" ;;
   connect) ${lets ? '[ "$2" = 127.0.0.1:41234 ] && echo "connected to $2" || echo "failed to connect to $2"' : 'echo "failed to authenticate to $2"'} ;;
 esac
@@ -244,7 +245,7 @@ esac
   const asked = () => readFileSync(join(side, 'asked'), 'utf8').trim().split('\n')
   // The app's ear: it hears the note when it takes its place.
   const app = (answer) => {
-    const ear = setInterval(() => { if (existsSync(join(side, 'debug')) && !existsSync(join(side, 'debug-now'))) writeFileSync(join(side, 'debug-now'), answer) }, 20)
+    const ear = setInterval(() => { if (['debug', 'debug-ask'].some((note) => existsSync(join(side, note))) && !existsSync(join(side, 'debug-now'))) writeFileSync(join(side, 'debug-now'), answer) }, 20)
     t.after(() => clearInterval(ear))
   }
   return { side, type, asked, app }
@@ -259,8 +260,22 @@ test('phone debug off is noted for the app, and it says how it stands', async (t
   app('off')
   assert.deepEqual(await type('debug', 'off'), [0, 'Wi-Fi debugging is off.'])
   assert.equal(readFileSync(join(side, 'debug'), 'utf8'), 'off\n')
-  assert.deepEqual(await type('debug'), [0, 'Wi-Fi debugging is off.'])
-  assert.equal(readFileSync(join(side, 'debug'), 'utf8'), 'off\n', 'asking how it stands changes nothing')
+})
+
+test('phone debug only asks: the app gets no note to do something', async (t) => {
+  const { side, type, app } = wifiDebugging(t)
+  app('on')
+  assert.deepEqual(await type('debug'), [0, 'Wi-Fi debugging is on.'])
+  assert.equal(existsSync(join(side, 'debug')), false)
+})
+
+test('phone pair says so when the phone does not give the app the right', async (t) => {
+  const { type, app } = wifiDebugging(t, { grants: false })
+  await androidPort(t)
+  app('on')
+  const [code, said] = await type('pair', '37000', '123456')
+  assert.equal(code, 1)
+  assert.match(said, /SecurityException/)
 })
 
 test('phone pair lets di.stro in and gives the app the right, once', async (t) => {

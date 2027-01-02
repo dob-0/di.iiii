@@ -3,7 +3,7 @@
 // It reaches into OpenCode's own screen, so the version is pinned in ../chat.mjs. If anything here throws, OpenCode's screen stays as it is.
 import { Plugin } from "@opencode/plugin/tui"
 import { readFileSync } from "node:fs"
-import * as coreMod from "@opentui/core"
+import { BoxRenderable, RGBA, TextAttributes, TextRenderable } from "@opentui/core"
 
 const HOME = process.env.HOME ?? ""
 const place = (d?: string) => (!d ? "" : d === HOME ? "" : d.startsWith(HOME + "/") ? "~" + d.slice(HOME.length) : d)
@@ -24,13 +24,32 @@ const BADGE: Record<string, [string, string]> = {
   "!!": ["NEEDS YOU", "#e07070"], "??": ["QUESTION", "#e0a860"], "++": ["DONE", "#9fc46e"], "..": ["NOW", "#d08ab8"],
   "->": ["IDEA", "#5aa8e0"], "==": ["SUMMARY", "#a884c8"], "--": ["LIMIT", "#5c6670"],
 }
+// The mark at the start of a line, drawn as a coloured chip; everything else of the answer stays as it was.
+const badges = (chunks: any[], ctx: any) => {
+  if (ctx.tableCell) return chunks
+  const marks = [...chunks.map((c) => c.text).join("").matchAll(/^(\+\+|\?\?|!!|\.\.|->|==|--) /gm)]
+  let from = 0
+  return chunks.flatMap((c) => {
+    const start = from, out: any[] = []
+    let cut = 0
+    from += c.text.length
+    for (const m of c.code ? [] : marks) {
+      const a = Math.max(m.index - start, cut), b = Math.min(m.index + 2 - start, c.text.length)
+      if (a >= b) continue
+      if (a > cut) out.push({ ...c, text: c.text.slice(cut, a) })
+      out.push({ ...c, text: c.text.slice(a, b), fg: RGBA.fromHex("#0a0e12"), bg: RGBA.fromHex(BADGE[m[1]][1]), attributes: TextAttributes.BOLD })
+      cut = b
+    }
+    if (cut < c.text.length) out.push({ ...c, text: c.text.slice(cut) })
+    return out
+  })
+}
 const k = (n: number) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : Math.round(n / 1e3) + "K")
 
 export default Plugin.define({
   id: "di.ui",
   setup(context) {
     try {
-      let core: any = coreMod
       const unregs: any[] = []
       // Tighten the layout: OpenCode has no padding/margin setting, so the renderer tree is trimmed (fail-open, re-applied as messages arrive).
       const tighten = () => { try {
@@ -49,21 +68,15 @@ export default Plugin.define({
           const top = c14?.parent?.getChildren?.() ?? []; const j = top.indexOf(c14)
           for (let k = Math.max(0, j - 1); k < j; k++) { const x = top[k]; if (x && !(x.getChildren?.().length)) x.height = 0 }
         }
-        // bare marked lines ("++ text"): the mark is drawn as a coloured chip through the markdown highlight hook
-        if (core) {
-          const MK = /^(\+\+|\?\?|!!|\.\.|->|==|--) /
-          const every = (n: any, d: number) => { if (!n || d > 24) return
-            if (n.onHighlight !== undefined && n.syntaxStyle && !n.__di) { n.__di = true
-              const prev = n.onHighlight
-              for (const [mk, [, col]] of Object.entries(BADGE)) { try { n.syntaxStyle.registerStyle("di.b" + mk.charCodeAt(0) + mk.charCodeAt(1), { fg: core.RGBA.fromHex("#0a0e12"), bg: core.RGBA.fromHex(col), bold: true }) } catch {} }
-              n.onHighlight = async (hl: any[], ctx: any) => { try {
-                const base = (await prev?.(hl, ctx)) ?? hl; const out = [...base]; let pos = 0
-                for (const line of String(ctx.content).split("\n")) { const m = MK.exec(line); if (m) out.push([pos, pos + 2, "di.b" + m[1].charCodeAt(0) + m[1].charCodeAt(1)]); pos += line.length + 1 }
-                return out } catch { return hl } }
-              try { n.scheduleHighlights?.() } catch {} }
-            for (const c of (n.getChildren?.() ?? [])) every(c, d + 1) }
-          every(sb?.content ?? sb?.getChildren?.()[0], 0)
-        }
+        // bare marked lines ("++ text"): OpenCode's own hook for answers, added to the one that is there (a search in the talk sets the filter back)
+        const every = (n: any, d: number) => { if (!n || d > 24) return
+          if ("inlineHook" in n) {
+            if (n.inlineHook !== n.__di) { const before = n.inlineHook
+              n.inlineHook = n.__di = (chunks: any[], ctx: any) => badges(before?.(chunks, ctx) ?? chunks, ctx)
+              if (!before) n.inlineHookFilter = [] }
+            if (n.inlineHookFilter && !n.inlineHookFilter.includes("++ ")) n.inlineHookFilter = [...n.inlineHookFilter, ...Object.keys(BADGE).map((mark) => mark + " ")] }
+          for (const c of (n.getChildren?.() ?? [])) every(c, d + 1) }
+        every(sb?.content ?? sb?.getChildren?.()[0], 0)
         const content = sb?.content ?? sb?.getChildren?.()[0]
         for (const m of (content?.getChildren?.() ?? [])) { const isMsg = String(m.id ?? "").startsWith("msg_"); const user = isMsg && String((m.getChildren?.()[0])?.border ?? "").includes("left"); const want = user ? 1 : 0; if (m.marginTop !== want) m.marginTop = want }
         const trim = (n: any, d: number) => { if (!n || d > 4) return; n.paddingTop = 0; n.paddingBottom = 0; for (const c of (n.getChildren?.() ?? [])) trim(c, d + 1) }
@@ -84,7 +97,6 @@ export default Plugin.define({
       } catch {} }
       const timer = setInterval(tighten, 400)
       unregs.push(() => clearInterval(timer))
-      import("@opentui/core").then((c: any) => { core = c }).catch(() => {})
       const status = (sessionID: any) => {
             const s: any = context.data.session.get(sessionID)
             const dir = s?.location?.directory ?? context.location?.directory
@@ -113,16 +125,16 @@ export default Plugin.define({
       try {
         const un = (context as any).markdown.registerCodeBlockRenderer("di", (token: any, render: any) => {
           const lines = String(token?.text ?? "").split("\n").filter((l) => l.trim())
-          if (!core || !lines.length) return render.defaultRender()
+          if (!lines.length) return render.defaultRender()
           const R = (context as any).renderer
-          const col = new core.BoxRenderable(R, { flexDirection: "column" })
+          const col = new BoxRenderable(R, { flexDirection: "column" })
           for (const l of lines) {
             const m = BADGE[l.slice(0, 2)]
-            const row = new core.BoxRenderable(R, { flexDirection: "row" })
+            const row = new BoxRenderable(R, { flexDirection: "row" })
             if (m && l[2] === " ") {
-              row.add(new core.TextRenderable(R, { content: " " + m[0] + " ", fg: "#0a0e12", bg: m[1], flexShrink: 0 }))
-              row.add(new core.TextRenderable(R, { content: " " + l.slice(3), fg: "#c5cad0" }))
-            } else row.add(new core.TextRenderable(R, { content: l, fg: "#c5cad0" }))
+              row.add(new TextRenderable(R, { content: " " + m[0] + " ", fg: "#0a0e12", bg: m[1], flexShrink: 0 }))
+              row.add(new TextRenderable(R, { content: " " + l.slice(3), fg: "#c5cad0" }))
+            } else row.add(new TextRenderable(R, { content: l, fg: "#c5cad0" }))
             col.add(row)
           }
           return col

@@ -5,8 +5,8 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 
-import { chatConfig, chatInstalled, chatPaths, getChat, localModels, opencodeBuild, writeChat, FULL_WINDOW } from './chat.mjs'
-import { streamTo } from './keeper.mjs'
+import { chatConfig, chatHere, chatInstalled, chatPaths, getChat, localModels, openChat, opencodeBuild, writeChat, FULL_WINDOW, OPENCODE } from './chat.mjs'
+import { keeperHasItsPlace, keeperPaths, streamTo } from './keeper.mjs'
 
 const dirs = []
 const servers = []
@@ -29,7 +29,7 @@ describe('which OpenCode comes', () => {
         expect(opencodeBuild({ platform: 'darwin', arch: 'arm64', musl: false })).toBe('@opencode/cli-darwin-arm64')
     })
 
-    const arrive = (at) => { const { program } = chatPaths(at); fs.mkdirSync(path.dirname(program), { recursive: true }); fs.writeFileSync(program, 'x') }
+    const arrive = (at, version) => { const { program } = chatPaths(at, version); fs.mkdirSync(path.dirname(program), { recursive: true }); fs.writeFileSync(program, 'x') }
 
     it('a download cut off in the middle is not taken for a program', async () => {
         const at = home()
@@ -45,6 +45,29 @@ describe('which OpenCode comes', () => {
         await Promise.all([getChat(at, { run, wait: 1 }), getChat(at, { run, wait: 1 })])
         expect(run).toHaveBeenCalledTimes(3)
         expect(fs.readdirSync(chatPaths(at).root)).not.toContain('getting')
+    })
+
+    it('the one that works stays until the next one is whole', async () => {
+        const at = home()
+        arrive(at, '1.0.0')
+        fs.writeFileSync(chatPaths(at, '1.0.0').ready, '')
+        await expect(getChat(at, { run: async () => { throw new Error('no network') }, tries: 1 })).rejects.toThrow()
+        expect([chatInstalled(at), chatHere(at)]).toEqual([false, '1.0.0'])
+        await getChat(at, { run: async () => arrive(at) })
+        expect(chatHere(at)).toBe(OPENCODE)
+        expect(fs.existsSync(chatPaths(at, '1.0.0').app)).toBe(false)
+    })
+
+    it.skipIf(process.platform === 'win32')('keeps its talks and logins away from the person\'s own OpenCode', async () => {
+        const at = home()
+        const { program, ready, root } = chatPaths(at)
+        fs.mkdirSync(path.dirname(program), { recursive: true })
+        fs.writeFileSync(program, `#!/bin/sh\nenv > ${at}/env\nexit 3\n`, { mode: 0o755 })
+        fs.writeFileSync(ready, '')
+        writeChat(at, [])
+        expect(await openChat(at)).toBe(3)
+        const env = Object.fromEntries(fs.readFileSync(`${at}/env`, 'utf8').split('\n').map((line) => line.split('=')))
+        for (const name of ['OPENCODE_CONFIG_DIR', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME']) expect(env[name], name).toContain(root)
     })
 
     it('says what npm said when it never comes', async () => {
@@ -65,6 +88,33 @@ describe('the models of this machine', () => {
         const ask = (url, options) => (url.startsWith(base) ? fetch(url, options) : Promise.reject(new Error('nobody there')))
         const found = await localModels({ env: { DI_CHAT_MODELS: `${base}/v1/` }, ask })
         expect(found.map((p) => p.models)).toEqual([[{ id: 'small:latest', context: 8192 }, { id: 'told', context: 32768 }]])
+    })
+})
+
+describe('on a phone, where any app can answer on 127.0.0.1', () => {
+    const everywhere = async () => new Response(JSON.stringify({ data: [{ id: 'm', context_length: 1_000_000 }] }))
+    const asked = async (keeper, env = {}) => (await localModels({ env: { DI_CHAT_ASK: 'keeper', ...env }, ask: everywhere, keeper })).map((p) => p.place)
+
+    it('only di\'s own keeper is believed, and what the person named', async () => {
+        expect(await asked(false)).toEqual([])
+        expect(await asked(true)).toEqual(['the keeper'])
+        expect(await asked(false, { DI_CHAT_MODELS: '10.0.0.7:8090, not an address' })).toEqual(['10.0.0.7'])
+    })
+
+    it('the keeper has its place only when its own log says so', async () => {
+        const at = home()
+        const { pidFile, startFile, log } = keeperPaths(at)
+        fs.mkdirSync(path.dirname(pidFile), { recursive: true })
+        fs.mkdirSync(path.dirname(log), { recursive: true })
+        fs.writeFileSync(pidFile, String(process.pid))
+        const before = 'srv  llama_server: listening on http://127.0.0.1:8099\n'
+        fs.writeFileSync(log, before)
+        fs.writeFileSync(startFile, `${process.pid} ${before.length}`)
+        expect(await keeperHasItsPlace(at, 300)).toBe(false)
+        fs.appendFileSync(log, before)
+        expect(await keeperHasItsPlace(at, 300)).toBe(true)
+        fs.writeFileSync(pidFile, '999999999')
+        expect(await keeperHasItsPlace(at, 300)).toBe(false)
     })
 })
 
