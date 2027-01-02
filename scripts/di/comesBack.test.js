@@ -5,15 +5,15 @@
 // the update read it as "not running", stopped it all the same and left di off.
 // Here: a real `di update --from` on a real (small) install whose old server
 // takes every request and never answers, as that one did.
-import { afterEach, describe, expect, it } from 'vitest'
-import { execFile, spawnSync } from 'node:child_process'
+import { afterAll, describe, expect, it } from 'vitest'
+import { execFile, spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { getFreePort, MAX_ATTEMPTS } from '../../serverXR/src/testSupport/spawnServer.mjs'
-import { listensToTheRoom, start } from './runner-node.mjs'
+import { listensToTheRoom, start, startTerms } from './runner-node.mjs'
 
 const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), 'cli.mjs')
 const onUnix = process.platform !== 'win32'
@@ -25,8 +25,8 @@ const fs = require('node:fs'), http = require('node:http'), path = require('node
 http.createServer((req, res) => {
     if (${deaf}) return
     res.setHeader('content-type', 'application/json')
-    res.end(req.url.endsWith('/api/config') ? JSON.stringify({ config: { listen: { lan: process.env.HOST === '0.0.0.0', addresses: [] } } }) : '{"ok":true}')
-}).listen(Number(process.env.PORT), process.env.HOST, () => fs.appendFileSync(path.join(process.env.DATA_ROOT, 'started.txt'), '${version} ' + process.env.HOST + '\\n'))
+    res.end(req.url.endsWith('/api/config') ? JSON.stringify({ config: { requireAuth: process.env.REQUIRE_AUTH === 'true', listen: { lan: process.env.HOST === '0.0.0.0', addresses: [] } } }) : '{"ok":true}')
+}).listen(Number(process.env.PORT), process.env.HOST, () => fs.appendFileSync(path.join(process.env.DATA_ROOT, 'started.txt'), '${version} ' + process.env.HOST + (process.env.REQUIRE_AUTH === 'true' ? ' guests' : '') + '\\n'))
 `
 
 const buildAt = (dir, version, opts) => {
@@ -52,7 +52,9 @@ const pidOf = (home) => { try { return Number(fs.readFileSync(path.join(home, 'r
 const lives = (pid) => { try { process.kill(pid, 0); return true } catch { return false } }
 const starts = (home) => { try { return fs.readFileSync(path.join(home, 'data', 'started.txt'), 'utf8').trim().split('\n') } catch { return [] } }
 
-afterEach(async () => {
+const others = []
+afterAll(async () => {
+    for (const other of others) other.kill('SIGKILL')
     for (const home of homes.splice(0)) {
         const pid = pidOf(home)
         if (pid && lives(pid)) { process.kill(pid, 'SIGKILL'); await until(() => !lives(pid)) }
@@ -78,10 +80,10 @@ const newPort = async (at) => {
 
 // The old server, started the way di starts it, without waiting for an answer it never gives. Its own listen line proves the
 // port is its own; one that lost the race for it ends, and is started on another (as testSupport/spawnServer.mjs does).
-const startOld = async (at, host = '127.0.0.1') => {
+const startOld = async (at, host = '127.0.0.1', guests = false) => {
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
         let ended = false
-        void start({ home: at.home, port: at.port, host }).catch(() => { ended = true })
+        void start({ home: at.home, port: at.port, host, guests }).catch(() => { ended = true })
         await until(() => ended || starts(at.home).length === 1)
         if (starts(at.home).length === 1) return pidOf(at.home)
         await newPort(at)
@@ -101,13 +103,19 @@ const di = (home, ...argv) => new Promise((resolve) => {
     execFile(process.execPath, [CLI, ...argv], { env: { ...process.env, DI_HOME: home, NO_COLOR: '1' } }, (error, stdout, stderr) => resolve({ code: error ? error.code : 0, text: stdout + stderr }))
 })
 
-describe.runIf(onUnix)('di comes back after an update', () => {
+const updated = async (at) => {
+    const { code, text } = await di(at.home, 'update', '--from', newBuild(at.home))
+    expect(code, text).toBe(0)
+    expect(fs.realpathSync(path.join(at.home, 'current'))).toMatch(/2\.0\.0$/)
+    return text
+}
+const forgetTerms = (at) => fs.rmSync(path.join(at.home, 'run', 'server.terms.json'))
+
+describe.runIf(onUnix).concurrent('di comes back after an update', () => {
     it('a server too busy to answer the health check is started again, in the new version', async () => {
         const at = await installedHome({ deaf: true })
         const old = await startOld(at)
-        const { code, text } = await di(at.home, 'update', '--from', newBuild(at.home))
-        expect(text).toMatch(/2\.0\.0/)
-        expect(code, text).toBe(0)
+        await updated(at)
         expect(lives(old)).toBe(false)
         expect(starts(at.home)).toEqual(['1.0.0 127.0.0.1', '2.0.0 127.0.0.1'])
         expect(lives(pidOf(at.home))).toBe(true)
@@ -116,10 +124,43 @@ describe.runIf(onUnix)('di comes back after an update', () => {
 
     it('a server that was off stays off', async () => {
         const at = await installedHome({ deaf: false })
-        const { code, text } = await di(at.home, 'update', '--from', newBuild(at.home))
-        expect(code, text).toBe(0)
-        expect(fs.realpathSync(path.join(at.home, 'current'))).toMatch(/2\.0\.0$/)
+        await updated(at)
         expect(starts(at.home)).toEqual([])
+    }, 90000)
+
+    it('off, with an old pid file whose number is another program now: that program lives, di stays off', async () => {
+        const at = await installedHome({ deaf: false })
+        const other = spawn('sleep', ['300'], { stdio: 'ignore' })
+        others.push(other)
+        fs.writeFileSync(path.join(at.home, 'run', 'server.pid'), String(other.pid))
+        const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000) // written before that program started
+        fs.utimesSync(path.join(at.home, 'run', 'server.pid'), yesterday, yesterday)
+        await updated(at)
+        expect(other.exitCode === null && other.signalCode === null).toBe(true)
+        expect(starts(at.home)).toEqual([])
+    }, 90000)
+
+    it('open to the room with visitors as guests: the same after, though it was too busy to say so', async () => {
+        const at = await installedHome({ deaf: true })
+        await startOld(at, '0.0.0.0', true)
+        await updated(at)
+        expect(starts(at.home)).toEqual(['1.0.0 0.0.0.0 guests', '2.0.0 0.0.0.0 guests'])
+    }, 90000)
+
+    it('started by an older di (nothing written down), and it answers: its own word counts, guests too', async () => {
+        const at = await installedHome({ deaf: false })
+        await startOld(at, '0.0.0.0', true)
+        forgetTerms(at)
+        await updated(at)
+        expect(starts(at.home)).toEqual(['1.0.0 0.0.0.0 guests', '2.0.0 0.0.0.0 guests'])
+    }, 90000)
+
+    it.runIf(onLinux)('started by an older di and too busy to answer: back for this machine only, and it says so', async () => {
+        const at = await installedHome({ deaf: true })
+        await startOld(at, '0.0.0.0', true)
+        forgetTerms(at)
+        expect(await updated(at)).toMatch(/back for this machine only/)
+        expect(starts(at.home)).toEqual(['1.0.0 0.0.0.0 guests', '2.0.0 127.0.0.1'])
     }, 90000)
 })
 
@@ -130,13 +171,15 @@ describe.runIf(onLinux)('what a server too busy to answer was open to', () => {
             await startOld(at, host)
             expect(listensToTheRoom(at.home, at.port)).toBe(open)
             expect(listensToTheRoom(at.home, await getFreePort())).toBe(false)
+            expect(startTerms(at.home)).toEqual({ lan: open, guests: false })
         }, 30000)
     }
 })
 
 describe('a start that is only slow', () => {
     // systemd as the machine would answer: the unit runs, nothing ever answers on the port
-    const slowMachine = async () => {
+    // (`died` = how often systemd had to start it again by the time it is asked once more)
+    const slowMachine = async ({ died = 0 } = {}) => {
         const { home, port } = await installedHome({ deaf: true })
         fs.writeFileSync(path.join(home, 'state.json'), JSON.stringify({ mode: 'node', version: '1.0.0', service: { name: 'di-test' } }))
         const unit = path.join(home, 'config', 'systemd', 'user')
@@ -144,7 +187,12 @@ describe('a start that is only slow', () => {
         fs.mkdirSync(path.join(home, 'runtime'))
         fs.writeFileSync(path.join(unit, 'di-test.service'), '[Service]\n')
         const asked = []
-        const run = (args) => { asked.push(args[0]); return { status: 0, stdout: 'ActiveState=active\nSubState=running\nMainPID=4242\nNRestarts=0\n' } }
+        let shown = 0
+        const run = (args) => {
+            asked.push(args[0])
+            if (args[0] === 'show') shown += 1
+            return { status: 0, stdout: `ActiveState=active\nSubState=running\nMainPID=4242\nNRestarts=${shown > 1 ? died : 0}\n` }
+        }
         return { home, port, asked, systemd: { run, usable: true, env: { ...process.env, XDG_CONFIG_HOME: path.join(home, 'config'), XDG_RUNTIME_DIR: path.join(home, 'runtime') } } }
     }
 
@@ -158,5 +206,27 @@ describe('a start that is only slow', () => {
         expect(one.asked).not.toContain('stop')
         expect(given.status).toBe('rejected')
         expect(two.asked).toContain('stop')
+    }, 60000)
+
+    it('dying once at the start is not the end of it when it ran before; three times is', async () => {
+        const [once, typed, broken] = [await slowMachine({ died: 1 }), await slowMachine({ died: 1 }), await slowMachine({ died: 3 })]
+        const [kept, given, gone] = await Promise.allSettled([
+            start({ ...once, patient: true, waitMs: 1500 }),
+            start({ ...typed, waitMs: 1500 }),
+            start({ ...broken, patient: true, waitMs: 1500 })
+        ])
+        expect(kept.value).toMatchObject({ slow: true })
+        expect(once.asked).not.toContain('stop')
+        expect(given.status).toBe('rejected')
+        expect(gone.status).toBe('rejected')
+        expect(broken.asked).toContain('stop')
+    }, 60000)
+
+    it('under systemd too, what this start was told is known without asking the server', async () => {
+        for (const [host, guests] of [['0.0.0.0', true], ['0.0.0.0', false], ['127.0.0.1', false]]) {
+            const at = await slowMachine()
+            await start({ ...at, host, guests, patient: true, waitMs: 300 })
+            expect(startTerms(at.home, at)).toEqual({ lan: host === '0.0.0.0', guests })
+        }
     }, 60000)
 })

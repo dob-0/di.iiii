@@ -104,7 +104,7 @@ const ownAlive = async (home, port) => (await alive(home, port)) && !(await held
 
 /**
  * How this install stands right before a command stops it: `up` = it has to come
- * back after, `lan` = for the phones in the room too.
+ * back after, on the same terms (`lan`, `guests`).
  *
  * The supervisor and the process table are asked, not only the health check. On
  * a laptop too busy to answer within its 2 seconds a running server read as "not
@@ -112,15 +112,22 @@ const ownAlive = async (home, port) => (await alive(home, port)) && !(await held
  * (2027-01-02, a processor at 99 C; di was off until somebody noticed).
  */
 const howItStands = async (home, port) => {
-    if (await heldByStranger(home, port)) return { up: false, lan: false }
-    const ours = runnerFor(home) === node && node.ownsServer(home)
-    if (!ours && !(await alive(home, port))) return { up: false, lan: false }
-    const reach = await probeReach(home, port)
-    return { up: true, lan: reach ? Boolean(reach.lan) : ours && node.listensToTheRoom(home, port) }
+    const off = { up: false, lan: false, guests: false }
+    if (await heldByStranger(home, port)) return off
+    const onNode = runnerFor(home) === node
+    const ours = onNode ? node.ownsServer(home) : await docker.isRunning(home)
+    if (!ours && !(await alive(home, port))) return off
+    const terms = (onNode && node.startTerms(home)) || await probeReach(home, port)
+    if (terms) return { up: true, lan: Boolean(terms.lan), guests: Boolean(terms.guests) }
+    // Nothing says whether visitors were guests: this machine only, and said so.
+    return { up: true, lan: false, guests: false, closed: onNode && node.listensToTheRoom(home, port) }
 }
 
 /** Put it back on the terms it had. A machine that busy is given its time: see `patient` in runner-node. */
-const bringBack = (lan) => cmdUp({ _: [], flags: { 'no-open': true, lan }, comesBack: true })
+const bringBack = async ({ lan, guests, closed }) => {
+    await cmdUp({ _: [], flags: { 'no-open': true, lan, guests }, comesBack: true })
+    if (closed) warn(ui.backForThisMachineOnly())
+}
 const sayNotRunning = async (home, port) => say(await heldByStranger(home, port) ? ui.portTaken(port, await freePortNear(port)) : ui.notRunning())
 
 const requireInstalled = (home) => {
@@ -296,6 +303,12 @@ const cmdUp = async (args) => {
         await updateRoomName(home, cert.name, lan ? probeLanAddresses()[0]?.address : '127.0.0.1')
     }
 
+    // The name does not wait for the server: a phone in the room asks for it as soon as the server answers.
+    const addresses = lan ? probeLanAddresses() : []
+    const named = lan && !cert && await probeCanPublishName()
+        ? await publishName(home, addresses[0]?.address)
+        : null
+
     // Up, but this machine is too busy for it to answer yet: say so, and leave it running.
     if (started?.slow) { say(ui.startedSlow()); return }
 
@@ -313,10 +326,6 @@ const cmdUp = async (args) => {
     // — the one local address's own name, with the port while :80 is not ours —
     // which costs nothing and is asked before it is printed, and failing that
     // we print localhost like we always did.
-    const addresses = lan ? probeLanAddresses() : []
-    const named = lan && !cert && await probeCanPublishName()
-        ? await publishName(home, addresses[0]?.address)
-        : null
     const pretty = cert ? cert.name : (named || await probePrettyLocalName(port))
     const scheme = cert ? 'https' : 'http'
     const prettyUrl = pretty ? `${scheme}://${pretty}${port === 80 || port === 443 ? '' : `:${port}`}` : null
@@ -683,7 +692,7 @@ const cmdOpenFile = async (args, file) => {
     if (!fs.existsSync(resolved)) { fail(`no such file: ${resolved}`); process.exitCode = 1; return }
 
     const port = resolvePort(home)
-    const { up: wasRunning, lan: wasLan } = await howItStands(home, port)
+    const was = await howItStands(home, port)
     const named = args.flags.as || path.basename(resolved).replace(/\.diiii$|\.space-bundle\.tar\.gz$/, '')
 
     // A running server takes the file through its own API, the way the
@@ -691,7 +700,7 @@ const cmdOpenFile = async (args, file) => {
     // an import the server does in place. Two cases still need the stop below:
     // --force, because the space being replaced may be open in one of those
     // tabs; and a file the server will not take over the wire.
-    if (wasRunning && !args.flags.force) {
+    if (was.up && !args.flags.force) {
         const result = await openThroughServer({ home, port, file: resolved, as: args.flags.as })
         if (result.ok) {
             const opened = result.spaceId || named
@@ -705,16 +714,16 @@ const cmdOpenFile = async (args, file) => {
             return
         }
         say(ui.tooLargeForWire(path.basename(resolved)))
-    } else if (wasRunning) {
+    } else if (was.up) {
         say(ui.forceStops())
     }
 
     // Nothing is running, or the file needs the server out of the way:
     // import against the database directly, and put the server back if it was
     // up — the artist asked to open a file, not to manage a server.
-    // `wasLan` was asked before the stop: a `--lan` start comes back as a `--lan`
+    // `was` was asked before the stop: a `--lan` start comes back as a `--lan`
     // start, or the phones in the room drop silently on the restart.
-    if (wasRunning) { try { await runnerFor(home).stop({ home }) } catch { /* already down */ } }
+    if (was.up) { try { await runnerFor(home).stop({ home }) } catch { /* already down */ } }
 
     const toolArgs = ['import', resolved]
     if (args.flags.as) toolArgs.push('--as', args.flags.as)
@@ -724,7 +733,7 @@ const cmdOpenFile = async (args, file) => {
     if (args.flags['accept-loss'] !== undefined) toolArgs.push('--accept-loss', String(args.flags['accept-loss']))
     const code = await runBundleTool(home, toolArgs, { verbose: Boolean(args.flags.verbose) })
 
-    if (wasRunning) await bringBack(wasLan)
+    if (was.up) await bringBack(was)
     if (code !== 0) {
         // The tool has already said what was wrong — a space of that name
         // already here, or a file from a newer di.iiii — and said it in its own
@@ -996,9 +1005,9 @@ const cmdRestore = async (args) => {
     // Out of the way first, like the snapshot path above. A running lighting
     // desk holds its show in memory and writes it back on the next change, so
     // a show restored underneath it would last until the first fader move.
-    const { up: wasRunning, lan: wasLan } = await howItStands(home, resolvePort(home))
-    if (!wasRunning && await heldByStranger(home, resolvePort(home))) say(ui.portTaken(resolvePort(home), await freePortNear(resolvePort(home))))
-    if (wasRunning) { try { await runnerFor(home).stop({ home }) } catch { /* already down */ } }
+    const was = await howItStands(home, resolvePort(home))
+    if (!was.up && await heldByStranger(home, resolvePort(home))) say(ui.portTaken(resolvePort(home), await freePortNear(resolvePort(home))))
+    if (was.up) { try { await runnerFor(home).stop({ home }) } catch { /* already down */ } }
 
     const versionDir = currentVersionDir(home)
     const script = path.join(versionDir, 'scripts', 'install-bundle.mjs')
@@ -1007,7 +1016,7 @@ const cmdRestore = async (args) => {
         env: { ...process.env, DATA_ROOT: paths(home).data }
     })
     const code = await new Promise(resolve => child.on('exit', resolve))
-    if (wasRunning) await bringBack(wasLan)
+    if (was.up) await bringBack(was)
     process.exitCode = code === 0 ? 0 : 1
 }
 
@@ -1228,8 +1237,8 @@ const cmdUpdateLocked = async (args, home) => {
         }
     }
     const runner = runnerFor(home)
-    const { up: wasRunning, lan: wasLan } = await howItStands(home, resolvePort(home))
-    if (!wasRunning && await heldByStranger(home, resolvePort(home))) say(ui.portTaken(resolvePort(home), await freePortNear(resolvePort(home))))
+    const was = await howItStands(home, resolvePort(home))
+    if (!was.up && await heldByStranger(home, resolvePort(home))) say(ui.portTaken(resolvePort(home), await freePortNear(resolvePort(home))))
     try { await runner.stop({ home }) } catch { /* already down */ }
 
     // After the server has stopped (its last write is in the file), before the flip:
@@ -1248,7 +1257,7 @@ const cmdUpdateLocked = async (args, home) => {
             fail(`could not save a snapshot of your work first — nothing has been changed: ${String(error.message || error)}`)
             say(ui.updateFailed(from))
             process.exitCode = 1
-            if (wasRunning) await bringBack(wasLan)
+            if (was.up) await bringBack(was)
             return
         }
     }
@@ -1257,7 +1266,7 @@ const cmdUpdateLocked = async (args, home) => {
         await fsp.rm(staged.partialDir, { recursive: true, force: true }).catch(() => {})
         fail(`another install changed ${from} to ${installedVersion(home)} while this update was stopping the server — nothing has been changed`)
         process.exitCode = 1
-        if (wasRunning) await bringBack(wasLan)
+        if (was.up) await bringBack(was)
         return
     }
     await activate({ home, ...staged, version: release.version, mode: readState(home).mode })
@@ -1267,7 +1276,7 @@ const cmdUpdateLocked = async (args, home) => {
 
     await writeState(home, { lastUpdate: { at: new Date().toISOString(), from, to: release.version, channel: args.flags.from ? 'file' : channel } })
     say(ui.updated(from, release.version))
-    if (wasRunning) await bringBack(wasLan)
+    if (was.up) await bringBack(was)
 }
 
 /**
@@ -1980,8 +1989,8 @@ const cmdService = async (args) => {
         // of the running server, like update and restore do). Seconds down,
         // once, and from then on systemd holds it.
         const port = resolvePort(home)
-        const { up: wasRunning, lan: wasLan } = await howItStands(home, port)
-        if (wasRunning) { try { await node.stop({ home }) } catch { /* already down */ } }
+        const was = await howItStands(home, port)
+        if (was.up) { try { await node.stop({ home }) } catch { /* already down */ } }
 
         let svc
         try {
@@ -1994,11 +2003,11 @@ const cmdService = async (args) => {
         } catch (error) {
             fail(String(error.message || error))
             process.exitCode = 1
-            if (wasRunning) await bringBack(wasLan)
+            if (was.up) await bringBack(was)
             return
         }
-        say(ui.serviceInstalled(svc, wasRunning))
-        if (wasRunning) await bringBack(wasLan)
+        say(ui.serviceInstalled(svc, was.up))
+        if (was.up) await bringBack(was)
         return
     }
 
@@ -2007,10 +2016,10 @@ const cmdService = async (args) => {
         // Asked before the unit goes: removing the supervisor is not a request
         // to stop di.iiii, so a running server comes back, unsupervised.
         const port = resolvePort(home)
-        const { up: wasRunning, lan: wasLan } = isInstalled(home) ? await howItStands(home, port) : { up: false, lan: false }
+        const was = isInstalled(home) ? await howItStands(home, port) : { up: false }
         const svc = await removeService({ home })
         say(svc ? ui.serviceRemoved(svc) : ui.serviceNone())
-        if (wasRunning) await bringBack(wasLan)
+        if (was.up) await bringBack(was)
         return
     }
 

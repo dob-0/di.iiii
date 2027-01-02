@@ -50,13 +50,34 @@ const pidAlive = (pid) => {
 }
 
 /**
+ * The pid file's process, if it is still the one that file was written for. The
+ * file outlives a crash or a reboot and the number is given out again: an
+ * update then took another program for a running di, ended it, and started a di
+ * that was off. Another program = not a di server by its command line, and
+ * started after the file was written.
+ */
+const serverPid = (home) => {
+    const pid = readPid(home)
+    if (!pidAlive(pid)) return null
+    if (isWindows) return pid
+    try {
+        const [, age, args] = /^\s*(\S+)\s+(.*)$/s.exec(spawnSync('ps', ['-p', String(pid), '-o', 'etime=,args='], { encoding: 'utf8' }).stdout)
+        if (args.includes('serverXR/src/index.js')) return pid
+        // [[dd-]hh:]mm:ss
+        const [clock, days = '0'] = age.split('-').reverse()
+        const seconds = Number(days) * 86400 + clock.split(':').reduce((sum, part) => sum * 60 + Number(part), 0)
+        return Date.now() - seconds * 1000 <= fs.statSync(paths(home).pidFile).mtimeMs + 2000 ? pid : null
+    } catch { return pid }
+}
+
+/**
  * Is this install's server up — asked of the supervisor when there is one,
  * else of the pid file.
  */
 export const isRunning = (home, { systemd = null } = {}) => {
     const svc = service.activeService(home, systemd || {})
     if (svc) return service.unitStatus(svc, systemd || {}).active
-    return pidAlive(readPid(home))
+    return serverPid(home) !== null
 }
 
 /**
@@ -198,9 +219,11 @@ const startSupervised = async ({ home, svc, port, host, guests, verbose, patient
             pid: first.mainPid,
             // Died while starting: systemd has either given up, or already
             // started it again — a restart counted during OUR start is a crash.
+            // `patient`: dying once on a busy machine is not the end, systemd
+            // has it up again; the third time it is the build.
             gone: () => {
                 const now = service.unitStatus(svc, opts)
-                return now.state === 'failed' || now.restarts > first.restarts
+                return now.state === 'failed' || now.restarts - first.restarts >= (patient ? 3 : 1)
             },
             tail: async () => service.journalTail(svc, 20)
         })
@@ -213,6 +236,30 @@ const startSupervised = async ({ home, svc, port, host, guests, verbose, patient
         try { await service.stopUnit(svc, opts) } catch { /* reported below */ }
         throw error
     }
+}
+
+const isWildcard = (host) => host === '0.0.0.0' || host === '::'
+const termsFile = (home) => path.join(paths(home).run, 'server.terms.json')
+
+/**
+ * What THIS start was told: open to the room (`--lan`), visitors as guests
+ * (`--guests`). Read from what the start itself wrote, so a server too busy to
+ * answer still says it; the two go together, because open without guests hands
+ * every visitor the owner's whole estate. `null` = not written down (a server
+ * started by a di from before this file).
+ */
+export const startTerms = (home, { systemd = null } = {}) => {
+    const svc = service.activeService(home, systemd || {})
+    if (svc && service.unitStatus(svc, systemd || {}).active) {
+        let told = ''
+        try { told = fs.readFileSync(svc.startEnv, 'utf8') } catch (error) { if (error.code !== 'ENOENT') return null }
+        const says = (name) => new RegExp(`^${name}=['"]?([^'"\\n]*)`, 'm').exec(told)?.[1]
+        return { lan: isWildcard(says('HOST')), guests: says('REQUIRE_AUTH') === 'true' }
+    }
+    try {
+        const told = JSON.parse(fs.readFileSync(termsFile(home), 'utf8'))
+        return told.pid === serverPid(home) ? { lan: told.lan === true, guests: told.guests === true } : null
+    } catch { return null }
 }
 
 export const start = async ({ home, port, host = '127.0.0.1', guests = false, verbose = false, patient = false, waitMs = undefined, systemd = null }) => {
@@ -248,6 +295,7 @@ export const start = async ({ home, port, host = '127.0.0.1', guests = false, ve
 
     child.unref()
     await fsp.writeFile(p.pidFile, String(child.pid))
+    await fsp.writeFile(termsFile(home), JSON.stringify({ pid: child.pid, lan: isWildcard(host), guests: Boolean(guests) }))
 
     if (verbose) process.stdout.write(`[di] pid ${child.pid}, log ${p.serverLog}\n`)
 
@@ -339,18 +387,19 @@ const holdsSocket = (pids, inodes) => pids.some(pid => {
 export const ownsPort = (home, port, opts = {}) => {
     if (!ownsServer(home, opts)) return false
     const inodes = listenerInodes(port)
-    const mine = [readPid(home), ...strayServers(home)].filter(Boolean)
+    const mine = [serverPid(home), ...strayServers(home)].filter(Boolean)
     if (!inodes || !inodes.length || !mine.length) return true
     return holdsSocket(mine, inodes)
 }
 
 /**
- * Is this install's server open to the room (a `--lan` start)? Read from the
- * kernel's own list, for a server too busy to say it itself. Where there is no
- * such list (not Linux) the answer is no: never open a machine on a guess.
+ * Does this install's server listen to the room? Read from the kernel's own
+ * list, for a server that neither answers nor wrote down how it was started.
+ * Only good enough to tell the person: it cannot say whether visitors were
+ * guests, so nothing is opened on it. No such list (not Linux) = false.
  */
 export const listensToTheRoom = (home, port) => {
-    const mine = [readPid(home), ...strayServers(home)].filter(Boolean)
+    const mine = [serverPid(home), ...strayServers(home)].filter(Boolean)
     const wide = (listeners(port) || []).filter((one) => one.wide).map(({ inode }) => inode)
     return mine.length > 0 && wide.length > 0 && holdsSocket(mine, wide)
 }
@@ -366,8 +415,9 @@ export const stop = async ({ home, systemd = null }) => {
 }
 
 const stopDetached = async ({ home }) => {
-    const pid = readPid(home)
+    const pid = serverPid(home)
     const strays = strayServers(home).filter(other => other !== pid)
+    await fsp.rm(termsFile(home), { force: true })
     for (const other of strays) {
         try { process.kill(other, 'SIGTERM') } catch { /* already gone */ }
     }

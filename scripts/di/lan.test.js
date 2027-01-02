@@ -165,9 +165,9 @@ describe('a restart keeps the bind it found', () => {
             // at the file path's own comment rather than at the command.
             ['// Out of the way first, like the snapshot path above', 'const cmdUninstall']]) {
             const body = cli.slice(cli.indexOf(from), cli.indexOf(to))
-            const asked = body.indexOf('const { up: wasRunning, lan: wasLan } = await howItStands(home, ')
+            const asked = body.indexOf('const was = await howItStands(home, ')
             const stopped = body.indexOf('.stop({ home })')
-            const restarted = body.indexOf('await bringBack(wasLan)')
+            const restarted = body.indexOf('await bringBack(was)')
             expect(asked, `${from.slice(0, 40)} never asks`).toBeGreaterThan(-1)
             expect(asked, `${from.slice(0, 40)} asks after stopping`).toBeLessThan(stopped)
             expect(restarted, `${from.slice(0, 40)} restarts without the bind`).toBeGreaterThan(stopped)
