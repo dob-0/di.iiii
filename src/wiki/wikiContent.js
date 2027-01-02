@@ -1420,13 +1420,14 @@ export const WIKI_ARTICLES = [
             { list: [
                 'Turn a tool on or off, rename it, move it up or down. Up to eight tools can be on.',
                 'Add your own: a web page, an installed program or a desktop number.',
-                'Pick the mouse button that opens it, and whether Shift and Super held together open it too.',
+                'Pick what opens it: a thumb button of the mouse, the middle button held, three fingers swiped on a touchpad, one key held (` or Caps Lock), or Shift and Super held together. Each has its own row.',
+                'Over a chat, the clock or a di window the ring can show tools for that place. Always this ring keeps it the same everywhere.',
                 'Nothing changes on the ring until you press Save. Back to the save before returns the last settings; Starting set brings back the tools it came with.'
             ] },
             'The page works only in di on that same computer. di on another address says so here and shows no settings. The same settings are in the Tool ring window, opened from that computer\'s launcher.'
         ],
         tags: ['admin', 'tool ring', 'pointer', 'shortcuts', 'settings'],
-        updated: '2026-12-24'
+        updated: '2027-01-02'
     },
     {
         id: 'agents-board',

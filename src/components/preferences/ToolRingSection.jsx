@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiBaseUrl } from '../../services/apiClient.js'
 import { ModuleSection } from './PreferencesShared.jsx'
 import '../../styles/tool-ring.css'
@@ -19,7 +19,13 @@ const DOES = {
     set: 'Opens the Tool ring window'
 }
 const OWN = [['web', 'Web page'], ['program', 'Program'], ['desk', 'Desktop']]
-const MOUSE = [['front', 'Front thumb button'], ['back', 'Back thumb button'], ['none', 'No mouse button']]
+const MOUSE = [['front', 'Front thumb button'], ['back', 'Back thumb button'], ['none', 'No thumb button']]
+// the other ways to open it, each with its own row. A ring older than a row does not send the setting, so the row stays away
+const WAYS = [
+    ['middle', 'Middle button', 'The middle button held opens the ring', [[true, 'Opens it'], [false, 'Off']]],
+    ['swipe', 'Touchpad', 'A three-finger swipe opens the ring', [[true, 'Three fingers'], [false, 'Off']]],
+    ['key', 'One key', 'The one key that opens the ring when it is held', [['tick', '` held'], ['caps', 'Caps Lock'], ['none', 'Off']]]
+]
 const DRAW_MS = 150
 const RECHECK_MS = 1500
 
@@ -245,6 +251,12 @@ export default function ToolRingSection({ load = callRing }) {
                 <dl className="tool-ring-open">
                     <dt>Opens with</dt>
                     <dd><Choice label="The mouse button that opens the ring" options={MOUSE} value={draft.open.mouse} onPick={(mouse) => setOpen({ mouse })} /></dd>
+                    {WAYS.filter(([key]) => key in draft.open).map(([key, name, label, options]) => (
+                        <Fragment key={key}>
+                            <dt>{name}</dt>
+                            <dd><Choice label={label} options={options} value={draft.open[key]} onPick={(value) => setOpen({ [key]: value })} /></dd>
+                        </Fragment>
+                    ))}
                     <dt>Shift + Super</dt>
                     <dd className="tool-ring-keys">
                         <Choice label="Shift and Super held open the ring" options={[[true, 'Opens it too'], [false, 'Off']]} value={draft.open.keys} onPick={(keys) => setOpen({ keys })} />
@@ -252,6 +264,12 @@ export default function ToolRingSection({ load = callRing }) {
                             <label className="tool-ring-hold">after <input type="range" min={limits.holdMin} max={limits.holdMax} step={20} value={draft.open.hold_ms} aria-label="How long to hold Shift and Super" onChange={(e) => setOpen({ hold_ms: Number(e.target.value) })} /> <span className="mono">{(draft.open.hold_ms / 1000).toFixed(2)} s</span></label>
                         ) : null}
                     </dd>
+                    {'place' in draft ? (
+                        <>
+                            <dt>Over a chat, the clock, di</dt>
+                            <dd><Choice label="What the ring shows over a chat, the clock or a di window" options={[[true, 'Their own tools'], [false, 'Always this ring']]} value={draft.place} onPick={(place) => change({ ...draft, place })} /></dd>
+                        </>
+                    ) : null}
                     <dt>On top</dt>
                     <dd><Choice label="Which tool is on top" options={[['smart', 'The likeliest one'], ['fixed', 'Always number 1']]} value={draft.top} onPick={(top) => change({ ...draft, top })} /></dd>
                 </dl>
