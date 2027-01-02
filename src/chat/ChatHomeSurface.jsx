@@ -16,6 +16,7 @@ import { listRememberedConversations, readRoomSeen } from './privateChatIndex.js
 import { claimManifest } from './claimManifest.js'
 import useDocumentTitle from '../hooks/useDocumentTitle.js'
 import { pageTitle } from '../hooks/pageTitles.js'
+import PhonePlaces from '../components/PhonePlaces.jsx'
 
 // The list the app opens on.
 //
@@ -96,7 +97,7 @@ const Row = ({ onClick, avatar, title, subtitle, meta, unread = false, icon = nu
                 }}>
                     {title}
                 </Typography>
-                <Typography sx={{ fontSize: 11, color: 'var(--ui-text-muted)', flexShrink: 0 }}>
+                <Typography sx={{ fontSize: { xs: 12, sm: 11 }, color: 'var(--ui-text-muted)', flexShrink: 0 }}>
                     {meta}
                 </Typography>
             </Stack>
@@ -184,7 +185,7 @@ export default function ChatHomeSurface() {
         <ThemeProvider theme={diTheme}>
             <Box component="main" sx={{
                 position: 'fixed',
-                inset: 0,
+                inset: '0 0 var(--phone-bar-h, 0px)',
                 display: 'flex',
                 flexDirection: 'column',
                 background: 'var(--ui-bg)',
@@ -271,7 +272,7 @@ export default function ChatHomeSurface() {
                         {conversations.length > 0 && (
                             <Typography sx={{
                                 px: 2, pt: 2, pb: 1,
-                                fontSize: 11,
+                                fontSize: { xs: 12, sm: 11 },
                                 letterSpacing: '0.08em',
                                 textTransform: 'uppercase',
                                 color: 'var(--ui-text-muted)'
@@ -341,7 +342,7 @@ export default function ChatHomeSurface() {
                                 <Avatar label={person.label} tone="var(--ui-accent)" />
                                 <Box sx={{ minWidth: 0, flex: 1 }}>
                                     <Typography sx={{ fontSize: 14, color: 'var(--ui-text-primary)' }}>{person.label}</Typography>
-                                    <Typography sx={{ fontSize: 11, color: 'var(--ui-text-muted)' }}>
+                                    <Typography sx={{ fontSize: { xs: 12, sm: 11 }, color: 'var(--ui-text-muted)' }}>
                                         {person.reachable
                                             ? 'has opened a private conversation before'
                                             : 'has not opened one yet — they must be here too'}
@@ -351,6 +352,7 @@ export default function ChatHomeSurface() {
                         ))}
                     </Box>
                 </Dialog>
+                <PhonePlaces />
             </Box>
         </ThemeProvider>
     )

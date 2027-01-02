@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { useKeyboardPageScroll } from '../hooks/useKeyboardPageScroll.js'
 import useDocumentTitle from '../hooks/useDocumentTitle.js'
 import './legal.css'
+import PhonePlaces from '../components/PhonePlaces.jsx'
 
 const CONTACT_EMAIL = 'info@thedi.studio'
 
@@ -100,6 +101,7 @@ export default function TermsPage() {
                 <span className="legal-footer-brand">di<span className="legal-dot">.</span>iiii</span>
                 <span className="legal-footer-note">terms · thedi.studio</span>
             </footer>
+            <PhonePlaces />
         </div>
     )
 }

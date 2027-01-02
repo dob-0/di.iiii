@@ -307,6 +307,8 @@ export default function RawGraphSurface({
     onResizeNode,
     followViewportLive = true,
     onDoubleClick,
+    // A ref that gets "add a node in the middle of what is seen", for a door that is not on the canvas (the phone's +).
+    addNodeRef = null,
     // Edits a card's one main field in place (a Text's content). Optional: the
     // read-only wrappers pass none and the card behaves exactly as before.
     onEditMainValue = null,
@@ -1638,6 +1640,14 @@ export default function RawGraphSurface({
         }
         onDoubleClick({ clientX: event.clientX, clientY: event.clientY, graphX: clamped.x, graphY: clamped.y })
     }
+    useEffect(() => {
+        if (!addNodeRef) return undefined
+        addNodeRef.current = () => {
+            const rect = containerRef.current?.getBoundingClientRect?.() || { left: 0, top: 0, width: 0, height: 0 }
+            handleSectionDoubleClick({ target: null, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 })
+        }
+        return () => { addNodeRef.current = null }
+    })
 
     // Two taps on a phone must equal a double-click — the browser cannot be
     // trusted to synthesize dblclick from touch (dead on the 08-20 real-phone

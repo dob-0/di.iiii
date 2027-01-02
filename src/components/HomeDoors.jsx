@@ -73,6 +73,12 @@ export function HomeDoorLinks({ home, className = '' }) {
     )
 }
 
+/** The same buttons for a phone: rows behind More on its bar (PhoneBar.jsx), the last one opens the form. */
+export const homeDoorParts = ({ doors, open, toggle }) => (doors ? [
+    ...doors.map((door) => ({ key: `door-${door.id}`, label: door.name, href: door.address, rel: 'noreferrer' })),
+    { key: 'add-button', label: 'Add a button', on: open, onPress: toggle }
+] : [])
+
 function HomeDoorsForm({ home }) {
     const [name, setName] = useState('')
     const [address, setAddress] = useState('')
@@ -169,7 +175,10 @@ function HomeDoorsForm({ home }) {
     )
 }
 
+const intoView = (node) => node?.scrollIntoView?.({ block: 'nearest' })
+
 export function HomeDoorsPanel({ home }) {
     if (!home.doors || !home.open) return null
-    return <div className="sjoin-wrap"><HomeDoorsForm home={home} /></div>
+    // More can be pressed far down the page: the form comes into view.
+    return <div className="sjoin-wrap" ref={intoView}><HomeDoorsForm home={home} /></div>
 }

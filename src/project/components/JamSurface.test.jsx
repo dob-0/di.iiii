@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PHONE_QUERY } from '../../hooks/usePhone.js'
 import { JAM_MINE_STORAGE_KEY } from '../jam/jamOwnership.js'
 import { JAM_PLACEMENT_MAX_DISTANCE } from '../jam/jamPlacement.js'
 
@@ -87,6 +88,20 @@ describe('the jam surface', () => {
         // this surface offers one thing to press.
         expect(screen.getByTestId('walker')).toHaveAttribute('data-mode-controls', 'false')
         expect(screen.getByRole('button', { name: 'Add something' })).toBeInTheDocument()
+    })
+
+    it('on a phone Share and + stand on the one bar, with the way to the other spaces', () => {
+        window.matchMedia = (query) => ({ matches: query === PHONE_QUERY, addEventListener() {}, removeEventListener() {} })
+        mount()
+        const bar = screen.getByRole('navigation', { name: 'Phone bar' })
+        expect(within(bar).getByRole('link', { name: 'Spaces' })).toHaveAttribute('href', '/spaces')
+        expect(within(bar).getByRole('button', { name: 'Share this jam' })).toBeInTheDocument()
+        expect(screen.getAllByRole('button', { name: 'Add something' })).toHaveLength(1)
+        fireEvent.click(within(bar).getByRole('button', { name: 'Add something' }))
+        expect(document.querySelector('.jam-sheet')).toBeInTheDocument()
+        fireEvent.click(within(bar).getByRole('button', { name: 'Add something' }))
+        expect(document.querySelector('.jam-sheet')).not.toBeInTheDocument()
+        delete window.matchMedia
     })
 
     it('hands the walker the document it already has, rather than a second fetch', () => {

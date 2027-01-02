@@ -1302,7 +1302,7 @@ export function MapOutputMonitor({
             <div className="map-monitor-head">
                 <h2>Output</h2>
                 <span className="map-monitor-name"><span className="map-live-dot" aria-hidden="true" /> {output.width}×{output.height}</span>
-                <button type="button" className="map-mini" onClick={onOpenMapping} title="Line the screens up: slices, input, warp, soft edge">Mapping</button>
+                <button type="button" className="map-mini map-to-mapping" onClick={onOpenMapping} title="Line the screens up: slices, input, warp, soft edge">Mapping</button>
                 <button type="button" className="map-mini" onClick={onOpenOutput} title="Open the wall's own window">Open output</button>
             </div>
             <MonitorScreen

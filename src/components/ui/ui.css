@@ -113,7 +113,7 @@
 /* One offset for every floating notice and question: the height of whatever
    fixed bar sits at the bottom of the screen plus the home-bar safe area.
    A shell that draws such a bar sets --di-bottom-offset where it draws it
-   (Studio on a phone: .has-studio-bottom-bar in studio-mobile.css). */
+   (the phone's one bar: .has-phone-bar in components/phoneBar.css). */
 :root {
     --di-bottom-offset: env(safe-area-inset-bottom);
 }

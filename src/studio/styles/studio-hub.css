@@ -606,3 +606,66 @@
     color: var(--di-faint);
     margin-right: auto;
 }
+
+/* ─── ON A PHONE ────────────────────────────────────────────── */
+/* `.has-phone-bar` is there only while the phone's bar is (components/phoneBar.css). One row a project, its name and one
+   line of facts; its dots open the rest. The page's own doors are behind More. */
+.has-phone-bar .studio-hub-root > .MuiContainer-root { padding: var(--di-space-3) var(--di-space-3) var(--di-space-5); }
+
+.has-phone-bar .sh-tool-line,
+.has-phone-bar .sh-secondary-row:not(.is-naming),
+.has-phone-bar .sh-secondary-row.is-naming > :not(.sh-shelf-form) { display: none; }
+
+.has-phone-bar .sh-top-row { padding-bottom: 0; border-bottom: 0; }
+
+.has-phone-bar .sh-new-form { display: flex; flex-wrap: wrap; gap: var(--di-space-2); width: 100%; }
+
+.has-phone-bar .sh-new-input { flex: 1 1 100%; box-sizing: border-box; width: auto; min-height: var(--di-touch-target); font-size: var(--di-text-5); }
+
+.has-phone-bar .sh-new-form .sh-btn-new { flex: 1; }
+
+.has-phone-bar .sh-btn-new { min-height: var(--di-touch-target); }
+
+.has-phone-bar .sh-projects-grid { grid-template-columns: minmax(0, 1fr); }
+
+.has-phone-bar .sh-project-card { min-height: 0; padding: var(--di-space-2) var(--di-space-3); }
+
+.has-phone-bar .sh-project-card--brief { gap: 0; }
+
+.has-phone-bar .sh-project-head { align-items: center; }
+
+.sh-card-dots {
+    order: 1;
+    flex: none;
+    width: var(--di-touch-target);
+    height: var(--di-touch-target);
+    margin-right: calc(-1 * var(--di-space-2));
+    padding: 0;
+    border: 0;
+    border-radius: var(--di-radius);
+    background: none;
+    color: var(--di-text-muted);
+    font: inherit;
+    font-size: var(--di-text-6);
+    line-height: 1;
+    cursor: pointer;
+}
+
+.has-phone-bar .sh-project-open { min-height: var(--di-touch-target); }
+
+/* opened: its two words under the name, each a finger tall, and its selects at full strength */
+.has-phone-bar .sh-project-tools { order: 2; flex: 1 1 100%; }
+
+.has-phone-bar .sh-project-tools button,
+.has-phone-bar .sh-select { flex: 1; min-height: var(--di-touch-target); }
+
+.has-phone-bar .sh-select { max-width: none; color: var(--di-text); }
+
+.has-phone-bar .sh-card-filing { margin-top: 0; opacity: 1; }
+
+/* the facts of a closed row are words in a line, not boxes */
+.sh-project-card--brief .sh-project-meta { gap: var(--di-space-3); padding-bottom: var(--di-space-2); }
+
+.sh-project-card--brief .sh-project-meta > * { padding: 0; border: 0; background: none; }
+
+.has-phone-bar .sh-trash .sh-link { min-height: var(--di-touch-target); }

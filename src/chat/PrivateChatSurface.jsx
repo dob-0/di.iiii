@@ -11,6 +11,7 @@ import { buildChatHomePath } from './chatRouting.js'
 import { rememberConversationName, forgetConversationName } from './privateChatIndex.js'
 import ReplyQuote from './ReplyQuote.jsx'
 import MessageActions, { copyAction, removeAction, replyAction, useLongPress } from './MessageActions.jsx'
+import PhonePlaces from '../components/PhonePlaces.jsx'
 
 // One conversation, two people, nothing in between.
 //
@@ -82,9 +83,9 @@ export default function PrivateChatSurface({ withUserId, withName = null }) {
 
     return (
         <ThemeProvider theme={diTheme}>
-            <Box sx={{
+            <Box className="chat-room" sx={{
                 position: 'fixed',
-                inset: 0,
+                inset: '0 0 var(--phone-bar-h, 0px)',
                 display: 'flex',
                 flexDirection: 'column',
                 background: 'var(--ui-bg)',
@@ -116,7 +117,7 @@ export default function PrivateChatSurface({ withUserId, withName = null }) {
                         <Tooltip title="Read these six words to each other. If they match, nobody is in the middle.">
                             <Typography sx={{
                                 fontFamily: 'var(--di-mono, monospace)',
-                                fontSize: 10,
+                                fontSize: { xs: 12, sm: 10 },
                                 color: 'var(--ui-text-muted)',
                                 textAlign: 'right',
                                 maxWidth: 120,
@@ -134,7 +135,7 @@ export default function PrivateChatSurface({ withUserId, withName = null }) {
                             <Typography sx={{ color: 'var(--ui-text-muted)', fontSize: 13, mb: 1 }}>
                                 Nothing here yet. What you write goes straight to them — di.iiii never sees it.
                             </Typography>
-                            <Typography sx={{ color: 'var(--ui-text-muted)', fontSize: 11, opacity: 0.8 }}>
+                            <Typography sx={{ color: 'var(--ui-text-muted)', fontSize: { xs: 12, sm: 11 }, opacity: 0.8 }}>
                                 It only works while you both have this open, it stays in this browser,
                                 and clearing that clears the conversation.
                             </Typography>
@@ -171,7 +172,7 @@ export default function PrivateChatSurface({ withUserId, withName = null }) {
                                 {message.text === null ? 'a message that could not be opened' : message.text}
                             </Typography>
                             <Stack direction="row" alignItems="center" spacing={0.5}>
-                                <Typography sx={{ fontSize: 10, color: 'var(--ui-text-muted)', flex: 1 }}>
+                                <Typography sx={{ fontSize: { xs: 12, sm: 10 }, color: 'var(--ui-text-muted)', flex: 1 }}>
                                     {TIME.format(new Date(message.at))}
                                 </Typography>
                                 <MessageActions
@@ -262,7 +263,7 @@ export default function PrivateChatSurface({ withUserId, withName = null }) {
                             onClick={() => { forget(); forgetConversationName(withUserId) }}
                             sx={{
                                 mt: 1, background: 'none', border: 0, p: 0, cursor: 'pointer',
-                                fontSize: 11, color: 'var(--ui-text-muted)', textDecoration: 'underline'
+                                fontSize: { xs: 12, sm: 11 }, color: 'var(--ui-text-muted)', textDecoration: 'underline'
                             }}
                         >
                             {/* Only ever this side. Reaching into somebody else's browser
@@ -280,6 +281,7 @@ export default function PrivateChatSurface({ withUserId, withName = null }) {
                     anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
                     sx={{ '& .MuiSnackbarContent-root': { fontSize: 13 } }}
                 />
+                <PhonePlaces />
             </Box>
         </ThemeProvider>
     )

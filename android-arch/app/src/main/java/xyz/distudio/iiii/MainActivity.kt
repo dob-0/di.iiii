@@ -9,6 +9,10 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -16,6 +20,7 @@ import android.os.FileObserver
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import android.webkit.URLUtil
@@ -34,7 +39,7 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 
-/** The window: a start line, then di full size, with one switch to Arch's command line. */
+/** The window: a start line, then di full size, and di.stro's command line (our system, made on Arch) one word away. */
 @SuppressLint("SetTextI18n")
 class MainActivity : Activity() {
     private companion object {
@@ -50,6 +55,8 @@ class MainActivity : Activity() {
     private var di: WebView? = null
     private var terminal: Terminal? = null
     private var inArch = false
+    /** di's page has the phone's bar with "di.stro" on it: then the strip here would be a second one. */
+    private var diHasBar = false
     private var files: ValueCallback<Array<Uri>>? = null
     private var media: PermissionRequest? = null
 
@@ -65,14 +72,23 @@ class MainActivity : Activity() {
         }
         stage = FrameLayout(this).apply { addView(line, MATCH_PARENT, MATCH_PARENT) }
         tabs = LinearLayout(this).apply {
-            addView(tab("di") { choose(arch = false) })
-            addView(tab("Arch") { choose(arch = true) })
+            addView(word("Spaces") { go("spaces") })
+            addView(word("Tools") { go("tools") })
+            addView(word("+") { go("spaces#new") }.apply {
+                contentDescription = "New space"
+                textSize = 20f; setTextColor(Color.BLACK)
+                background = InsetDrawable(ColorDrawable(cyan), dp(3))
+            })
+            addView(word("More") { go("#more") }) // on its side the home page has no More: everything behind it stands in its top line
+            addView(word("di.stro") { choose(arch = true) }.apply {
+                background = LayerDrawable(arrayOf(ColorDrawable(cyan))).apply { setLayerGravity(0, Gravity.TOP or Gravity.FILL_HORIZONTAL); setLayerHeight(0, dp(2)) }
+            })
         }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.BLACK)
             addView(stage, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-            addView(tabs, LinearLayout.LayoutParams(MATCH_PARENT, dp(48)))
+            addView(tabs, LinearLayout.LayoutParams(MATCH_PARENT, dp(56)))
             setOnApplyWindowInsetsListener { v, insets ->
                 if (Build.VERSION.SDK_INT >= 30) {
                     val edge = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
@@ -112,10 +128,11 @@ class MainActivity : Activity() {
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
             allowFileAccess = false
+            userAgentString += " iiii-app/${packageManager.getPackageInfo(packageName, 0).versionName}"
         }
         val pass = UUID.randomUUID().toString()
         val ready = "(${assets.open("phone.js").use { it.reader().readText() }.trim()})('$pass')"
-        web.addJavascriptInterface(Phone(this, pass), "iiiiPhone")
+        web.addJavascriptInterface(Phone(this, pass) { own -> mainExecutor.execute { diHasBar = own; arrange() } }, "iiiiPhone")
         web.setDownloadListener { url, _, disposition, type, _ ->
             web.evaluateJavascript("iiiiSave(${JSONObject.quote(url)}, ${JSONObject.quote(URLUtil.guessFileName(url, disposition, type))})", null)
         }
@@ -123,6 +140,10 @@ class MainActivity : Activity() {
             override fun onPageStarted(view: WebView, url: String, icon: Bitmap?) = view.evaluateJavascript(ready, null)
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (ours(request.url)) return false
+                if (request.url.scheme == "iiii-app") {
+                    if (request.isForMainFrame && request.url.host == "stro") choose(arch = true)
+                    return true
+                }
                 outside(request.url)
                 return true
             }
@@ -131,6 +152,7 @@ class MainActivity : Activity() {
                 stage.removeView(view)
                 view.destroy()
                 di = null
+                diHasBar = false
                 line.text = "Android ended di's page, the phone was short of memory.\nYour work is in di.\n\ntap to open it again"
                 arrange()
                 return true
@@ -160,12 +182,20 @@ class MainActivity : Activity() {
         val page = if (inArch) terminal else di.takeIf { EngineService.state !is EngineService.State.Failed }
         for (one in listOf(di, terminal)) one?.visibility = if (one === page) View.VISIBLE else View.GONE
         line.visibility = if (page == null) View.VISIBLE else View.GONE
-        (tabs.getChildAt(0) as TextView).setTextColor(if (inArch) Color.GRAY else cyan)
-        (tabs.getChildAt(1) as TextView).setTextColor(if (inArch) cyan else Color.GRAY)
+        (tabs.getChildAt(4) as TextView).apply {
+            setTextColor(if (inArch) cyan else Color.GRAY)
+            background.alpha = if (inArch) 255 else 0
+        }
+        // As on di's pages: equal parts, and on a narrow phone each word takes the room it needs.
+        val width = if (resources.configuration.screenWidthDp >= 400) 0 else WRAP_CONTENT
+        for (n in listOf(0, 1, 3, 4)) tabs.getChildAt(n).run {
+            if (layoutParams.width != width) layoutParams = LinearLayout.LayoutParams(width, MATCH_PARENT, 1f)
+        }
         // Sideways with the keyboard up there is no room for the switch: the lines being typed come first.
         val sideways = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val typing = Build.VERSION.SDK_INT >= 30 && tabs.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
-        tabs.visibility = if (!EngineService.archIsHere || typing && sideways) View.GONE else View.VISIBLE
+        val diShowsIt = diHasBar && page != null && page === di
+        tabs.visibility = if (!EngineService.archIsHere || diShowsIt || typing && sideways) View.GONE else View.VISIBLE
     }
 
     private fun choose(arch: Boolean) {
@@ -177,6 +207,16 @@ class MainActivity : Activity() {
             di?.requestFocus()
             getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(stage.windowToken, 0)
         }
+    }
+
+    /** A word of the strip: pressed on di's own page when it stands there too, else its place opens (phone.js). */
+    private fun go(path: String) {
+        choose(arch = false)
+        val web = di
+        if (web == null) {
+            wanted = EngineService.HOME + path
+            if (EngineService.state is EngineService.State.Ready) openDi()
+        } else web.evaluateJavascript("iiiiGo(${JSONObject.quote("/$path")})") { done -> if (done != "true") web.loadUrl(EngineService.HOME + path) }
     }
 
     /** Only the drawing went; the line in Arch runs on, and a new screen shows it again. */
@@ -228,9 +268,10 @@ class MainActivity : Activity() {
 
     private fun ours(url: Uri) = url.scheme == home.scheme && url.authority == home.authority
 
-    private fun tab(name: String, open: () -> Unit) = TextView(this).apply {
-        text = name; textSize = 16f; gravity = Gravity.CENTER
-        layoutParams = LinearLayout.LayoutParams(0, MATCH_PARENT, 1f)
+    /** The strip has the words and the look of the bar on di's own pages (src/components/phoneBar.css): the lit word has a line over it. */
+    private fun word(name: String, open: () -> Unit) = TextView(this).apply {
+        text = name; textSize = 14.4f; setTextColor(Color.GRAY); typeface = Typeface.MONOSPACE; gravity = Gravity.CENTER; maxLines = 1
+        layoutParams = LinearLayout.LayoutParams(dp(if (name == "+") 70 else 0), MATCH_PARENT, if (name == "+") 0f else 1f)
         setOnClickListener { open() }
     }
 
@@ -277,10 +318,21 @@ class MainActivity : Activity() {
         val web = di
         when {
             inArch -> choose(arch = false)
-            web != null && web.canGoBack() -> web.goBack()
-            else -> moveTaskToBack(true)
+            web != null && diHasBar -> {
+                // A page that hangs gives no answer: back leaves the app then, as from any other.
+                var open = true
+                val late = Runnable { open = false; moveTaskToBack(true) }
+                stage.postDelayed(late, 1000)
+                web.evaluateJavascript("iiiiBack()") { closed ->
+                    stage.removeCallbacks(late)
+                    if (open && closed != "true") leave(web)
+                }
+            }
+            else -> leave(web)
         }
     }
+
+    private fun leave(web: WebView?) { if (web != null && web.canGoBack()) web.goBack() else moveTaskToBack(true) }
 
     override fun onDestroy() {
         if (EngineService.onState === ear) EngineService.onState = null

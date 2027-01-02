@@ -17,8 +17,9 @@ import { lightingDeskPath, probeLightingDesk } from './lightingLink.js'
 import { useMachinePresence } from '../project/tops/useMachinePresence.js'
 import { buildStudioProjectPath, navigateToStudioPath } from '../studio/utils/studioRouting.js'
 import SurfaceBar from '../components/SurfaceBar.jsx'
-import DeskPerformSwitch from '../perform/DeskPerformSwitch.jsx'
+import DeskPerformSwitch, { deskPerformDoor } from '../perform/DeskPerformSwitch.jsx'
 import useLocalInstall from '../hooks/useLocalInstall.js'
+import usePhone from '../hooks/usePhone.js'
 import useSpaceIdentity from '../hooks/useSpaceIdentity.js'
 import { isEmbedRequest, isPreviewRequest, signalPreviewReady } from '../utils/previewMode.js'
 import { useLocalFileUrl } from './useLocalFileUrl.js'
@@ -110,6 +111,7 @@ export default function MapSurface({ projectId, spaceId }) {
     // The one bar, above the desk's own. Never on /out — that is MapOutput,
     // the wall's picture, and a bar there would be projected with the work.
     const localInstall = useLocalInstall()
+    const onPhone = usePhone()
     const spaceIdentity = useSpaceIdentity(spaceId)
     const [isEmbed] = useState(() => isEmbedRequest() || isPreviewRequest())
     // The tab says which project; quiet until its name is known.
@@ -642,6 +644,21 @@ export default function MapSurface({ projectId, spaceId }) {
         </>
     )
 
+    // On a phone the head's buttons are on the one bar (components/PhoneBar.jsx); the head keeps the wall's size.
+    const phone = {
+        items: [
+            { key: 'mapping', label: 'Mapping', on: mappingOpen, onPress: () => setMappingOpen((value) => !value) },
+            { key: 'live', label: 'Live', on: live, onPress: () => setLive((value) => !value) }
+        ],
+        more: [
+            { key: 'undo', label: 'Undo', disabled: !canUndo(), onPress: undo },
+            { key: 'redo', label: 'Redo', disabled: !canRedo(), onPress: redo },
+            { key: 'screens', label: 'Screens and machines', on: moreOpen, onPress: () => setMoreOpen((value) => !value) },
+            deskPerformDoor({ current: 'desk', space: spaceId, project: projectId, from: 'map' }),
+            lightingHere && { key: 'lighting', label: 'Light', href: lightingDeskPath({ spaceId, projectId, label: doc?.projectMeta?.title }) }
+        ].filter(Boolean)
+    }
+
     return (
         <MapRackHost>
         <div className="map-desk map-desk-dock" role="region" aria-label="Projection desk" onDragOver={onDeskDragOver} onDrop={onDeskDrop}>
@@ -655,8 +672,9 @@ export default function MapSurface({ projectId, spaceId }) {
                 isLocalInstall={localInstall.isLocal}
                 hidden={isEmbed}
                 layers={barLayers}
+                phone={phone}
             >
-                <DeskPerformSwitch current="desk" space={spaceId} project={projectId} from="map" />
+                {!onPhone && <DeskPerformSwitch current="desk" space={spaceId} project={projectId} from="map" />}
             </SurfaceBar>
             <header className="map-bar">
                 <div className="map-bar-title">

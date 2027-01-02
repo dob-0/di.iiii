@@ -1,5 +1,5 @@
 import { Avatar, Box, Button, CircularProgress, Divider, Popover, Stack, TextField, Tooltip, Typography } from '@mui/material'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
     connectAiKey,
     disconnectAiKey,
@@ -8,6 +8,8 @@ import {
     getOAuthUrl,
     logoutApiSession
 } from '../services/apiClient.js'
+import { useOfferAccount } from './accountDoor.js'
+import usePhone from '../hooks/usePhone.js'
 import { startOAuth } from '../utils/oauthNavigate.js'
 import { telegramSignInUrl } from '../utils/telegramSignIn.js'
 
@@ -35,6 +37,7 @@ const GoogleIcon = () => (
 // `inline`: a cell in a bar, not a float — in the flow, 28px, square (Nodes' one bar, audit §3.3).
 export default function AccountButton({ authState, onLogout, inline = false }) {
     const [anchorEl, setAnchorEl] = useState(null)
+    const onPhone = usePhone()
     const [providers, setProviders] = useState({ github: false, google: false })
     const [loggingOut, setLoggingOut] = useState(false)
     const fetchedRef = useRef(false)
@@ -60,6 +63,8 @@ export default function AccountButton({ authState, onLogout, inline = false }) {
 
     const handleOpen = (e) => setAnchorEl(e.currentTarget)
     const handleClose = () => setAnchorEl(null)
+    const button = useRef(null)
+    useOfferAccount(useCallback(() => setAnchorEl(button.current), []), !inline)
 
     useEffect(() => {
         if (!anchorEl || isGuest) return
@@ -113,7 +118,8 @@ export default function AccountButton({ authState, onLogout, inline = false }) {
     return (
         <>
             <Box
-                className="account-btn-wrapper"
+                ref={button}
+                className={`account-btn-wrapper${inline ? '' : ' account-btn-wrapper--floating'}`}
                 onClick={handleOpen}
                 sx={inline ? {
                     position: 'static',
@@ -184,7 +190,8 @@ export default function AccountButton({ authState, onLogout, inline = false }) {
                 anchorEl={anchorEl}
                 onClose={handleClose}
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+                // On a phone the button stands on the bar (phoneBar.css): what it opens goes up from there.
+                transformOrigin={{ vertical: onPhone ? 'bottom' : 'top', horizontal: 'right' }}
                 PaperProps={{
                     sx: {
                         mt: 0.5,

@@ -68,6 +68,8 @@
     .studio-coach {
         bottom: calc(64px + env(safe-area-inset-bottom));
     }
+
+    .has-phone-bar .studio-coach { bottom: calc(var(--phone-bar-h) + 16px); }
 }
 
 @media (prefers-reduced-motion: no-preference) {

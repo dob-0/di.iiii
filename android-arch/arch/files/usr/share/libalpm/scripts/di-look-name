@@ -1,0 +1,10 @@
+#!/bin/sh
+# di.stro in the system name. ID stays "arch", so every program that asks "is this Arch" still gets yes.
+# di-look-name on | off      (off = the name as Arch ships it; the package runs it when it is removed)
+f=${DI_OS_RELEASE:-/usr/lib/os-release}
+[ -f "$f" ] || exit 0
+case "$1" in
+  on)  sed -i -e 's|^NAME=.*|NAME="di.stro"|' -e 's|^PRETTY_NAME=.*|PRETTY_NAME="di.stro (Arch Linux)"|' -e 's|^LOGO=.*|LOGO=di-logo|' "$f" ;;
+  off) sed -i -e 's|^NAME=.*|NAME="Arch Linux"|' -e 's|^PRETTY_NAME=.*|PRETTY_NAME="Arch Linux"|' -e 's|^LOGO=.*|LOGO=archlinux-logo|' "$f" ;;
+  *) echo "usage: di-look-name on|off" >&2; exit 2 ;;
+esac

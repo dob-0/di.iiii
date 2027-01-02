@@ -1,0 +1,264 @@
+/* The phone's one bar (PhoneBar.jsx). Written in the spine: tokens only, square corners, and every target a finger
+   wide or more. `.has-phone-bar` is on <html> only while the bar is drawn, which is on a phone (hooks/usePhone.js):
+   nothing in this file reaches a tablet or a desktop. */
+
+:root {
+    /* What a page at the bottom of the screen must clear. 0 wherever there is no bar. */
+    --phone-bar-h: 0px;
+    /* --di-line lets the page shine through; between two cells nothing may */
+    --phone-bar-line: color-mix(in srgb, var(--di-ink) 14%, var(--di-bg));
+}
+
+:root.has-phone-bar {
+    --phone-bar-h: calc(56px + env(safe-area-inset-bottom, 0px));
+    --di-bottom-offset: var(--phone-bar-h);
+    /* its name is not on the picture: the coloured edge line still says which di.iiii this is */
+    --di-mode-mark-clearance: 0px;
+}
+
+/* A page that scrolls ends above the bar; a canvas that owns the whole window lies under it. */
+.has-phone-bar:not(.phone-bar-over) #root { height: calc(100% - var(--phone-bar-h)); }
+
+.pbar {
+    position: fixed;
+    inset: auto 0 0;
+    /* over a page's own windows, under its questions (MUI's 1300, ui.css) */
+    z-index: 1240;
+    font-family: var(--di-mono);
+    font-size: var(--di-text-4);
+    line-height: 1.2;
+    letter-spacing: normal;
+}
+
+/* While a line is being written the phone's keyboard takes half the screen: the bar steps aside until it goes. */
+@media (max-height: 460px) {
+    :root.has-phone-bar:has(:is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, [contenteditable="true"]):focus) { --phone-bar-h: 0px; }
+    :root.has-phone-bar:has(:is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, [contenteditable="true"]):focus) .pbar { display: none; }
+}
+
+.pbar-items {
+    display: flex;
+    box-sizing: border-box;
+    height: var(--phone-bar-h);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--di-bg);
+    border-top: 1px solid var(--di-cyan-border);
+}
+
+.pbar-item {
+    flex: 1 1 0;
+    min-width: var(--di-touch-target);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-top: 2px solid transparent;
+    border-radius: var(--di-radius);
+    background: none;
+    color: var(--di-text-muted);
+    font: inherit;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.pbar-item.is-on {
+    color: var(--di-cyan);
+    border-top-color: var(--di-cyan);
+}
+
+.pbar-item.is-strong {
+    flex: 0 1 64px;
+    margin: var(--di-space-1);
+    border: 0;
+    background: var(--di-cyan);
+    color: var(--di-black);
+}
+
+/* On a narrow phone each word takes the room it needs, so none runs into the next or the edge. */
+@media (max-width: 399.95px) { .pbar-item { flex: 1 1 auto; } }
+@media (max-width: 359.95px) { .pbar-items { font-size: var(--di-text-3); } }
+
+/* "+" is a sign, not a word */
+.pbar-item.is-strong[aria-label] { font-size: var(--di-text-6); }
+
+.pbar-item:disabled { opacity: 0.4; }
+
+.pbar-item:focus-visible,
+.pbar-more-item:focus-visible,
+.pbar-row :focus-visible { outline: 2px solid var(--di-cyan); outline-offset: -4px; }
+
+/* More: the other places, two in a row, and last the line that says which di.iiii this is. */
+.pbar-more {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    max-height: calc(100dvh - var(--phone-bar-h) - var(--sbar-h));
+    overflow-y: auto;
+    background: var(--phone-bar-line);
+    border-top: 1px solid var(--di-cyan-border);
+}
+
+.pbar-more-item {
+    display: flex;
+    align-items: center;
+    min-height: 52px;
+    padding: 0 var(--di-space-4);
+    border: 0;
+    border-radius: var(--di-radius);
+    background: var(--di-bg);
+    color: var(--di-text);
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.pbar-more-item.is-on { color: var(--di-cyan); }
+
+/* an odd one out takes the whole row: no empty cell */
+.pbar-more-item:nth-child(odd):has(+ .pbar-facts) { grid-column: 1 / -1; }
+
+.pbar-facts {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: var(--di-space-3) var(--di-space-4);
+    background: var(--di-bg);
+    color: var(--di-text-muted);
+    font-size: var(--di-text-2);
+    overflow-wrap: anywhere;
+}
+
+/* A page's own tools, in a row of their own right above the bar: never over the picture. */
+.pbar-row {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 1px;
+    background: var(--phone-bar-line);
+    border-top: 1px solid var(--di-cyan-border);
+}
+
+/* six would be narrower than their words: two rows of three */
+.pbar-row:has(> :nth-child(6)) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pbar-row > button,
+.pbar-row > div > button {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 48px;
+    padding: 0 var(--di-space-1);
+    border: 0;
+    border-radius: var(--di-radius);
+    background: var(--di-bg);
+    color: var(--di-text);
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.pbar-row > button[aria-pressed="true"],
+.pbar-row > div > button[aria-expanded="true"] { color: var(--di-cyan); }
+
+/* A visitor of a published room gets that row alone: the work is theirs to look at, not ours to frame. */
+:root.phone-bar-bare { --phone-bar-h: 48px; }
+
+.phone-bar-bare .pbar-row { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+/* ------ what the bar replaces on the page above it ------ */
+
+/* The top is one line: where you are. */
+.has-phone-bar .mode-mark-chip,
+.has-phone-bar .tree-chip:not(.tree-chip--inline),
+.has-phone-bar:not(.phone-bar-bare) .made-with-di--floating { display: none; }
+
+.has-phone-bar .mode-mark-corner { opacity: 1; }
+
+/* The account is behind More (accountDoor.js); what it opens stands right above the bar. */
+.has-phone-bar .account-btn-wrapper--floating { bottom: var(--phone-bar-h); visibility: hidden; }
+
+/* A visitor's row has no More: there the button itself stays, above the row. */
+.phone-bar-bare .account-btn-wrapper--floating { bottom: calc(var(--phone-bar-h) + var(--di-space-3)); visibility: visible; }
+
+/* No links beside it any more: the name of where you are has the line. */
+.has-phone-bar .sbar-where { max-width: none; }
+
+/* The line at the top is a finger high on every phone, also one with a mouse or a pen (surfaceBar.css asks the pointer):
+   what stands under it reads the same height. */
+:root.has-phone-bar { --sbar-h: calc(var(--di-touch-target) + 1px); }
+
+.has-phone-bar .sbar { box-sizing: border-box; min-height: var(--sbar-h); padding-top: 0; padding-bottom: 0; }
+
+/* The sync sign keeps its lamp in that line; its words open with a press. */
+.has-phone-bar .sbar.sbar--sync { flex-wrap: nowrap; }
+
+.has-phone-bar .sbar.sbar--sync .sbar-sync {
+    order: 0;
+    flex: none;
+    padding-bottom: 0;
+}
+
+.has-phone-bar .sbar.sbar--sync .slight {
+    justify-content: center;
+    width: var(--di-touch-target);
+    padding: 0;
+    border: 0;
+    background: none;
+}
+
+.has-phone-bar .slight-lamp { width: 12px; height: 12px; }
+
+.has-phone-bar .slight-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+/* A long project name takes a second line, never the edge or the button beside it. A longer one ends in dots there. */
+.has-phone-bar .sbar-where--project {
+    display: flex;
+    align-items: center;
+    flex: 0 1 auto;
+    min-width: 0;
+    height: var(--di-touch-target);
+    line-height: 1.2;
+    white-space: normal;
+}
+
+.has-phone-bar .sbar-where--project > span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+/* Nodes' own word in that line (WindowsMenu.jsx) looks like the others in it. */
+.has-phone-bar .sbar .raw-windows-button { border: 0; background: none; font: inherit; white-space: nowrap; }
+
+/* ------ finger sizes ------ */
+
+/* What a page draws small for a mouse is a finger high on a phone. Pages that were made for a finger say so themselves. */
+.has-phone-bar :is(.map-desk, .fe, .wiki-root, .preferences-page, .sc, .rigplot, .rigequip-inv, .rigequip-order, .rigcards, .rigscenes-page, .vis-page, .show-page, .rigbuild) :is(button:not(.monitor-card3d), select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"])) {
+    box-sizing: border-box;
+    min-height: var(--di-touch-target);
+}
+
+/* A chat: the buttons of its head, and the line being written. */
+.has-phone-bar .chat-room > :first-child { padding: var(--di-space-1) var(--di-space-2); }
+.has-phone-bar .chat-room > :first-child button { min-width: 36px; min-height: var(--di-touch-target); }
+.has-phone-bar .chat-room button[aria-label^="More for"] { min-width: var(--di-touch-target); }
+
+/* A link that stands alone on its line. */
+.has-phone-bar :is(.wiki-sidebar-link, .wiki-nav-link, .sc-aside-link) {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--di-touch-target);
+}

@@ -9,6 +9,7 @@ import LoadingScreen from '../components/LoadingScreen.jsx'
 import './legal.css'
 import './deviceLogin.css'
 import './yes.css'
+import PhonePlaces from '../components/PhonePlaces.jsx'
 
 // `/yes` — the approve tap (docs/architecture/APPROVE_TAP.md).
 //
@@ -323,6 +324,7 @@ export default function YesPage() {
             <main className="legal-content device-main yes-main">
                 {body}
             </main>
+            <PhonePlaces />
         </div>
     )
 }

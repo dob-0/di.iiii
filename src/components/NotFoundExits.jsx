@@ -2,6 +2,7 @@ import { Button, Link, Stack, Typography } from '@mui/material'
 import { appNavigate } from '../utils/appNavigate.js'
 import { buildFrontPagePath, buildWikiPath } from '../utils/spaceRouting.js'
 import { buildSpacesPath } from '../studio/utils/studioRouting.js'
+import PhonePlaces from './PhonePlaces.jsx'
 
 // The ways out of a "nothing here" card (audit F071, 2026-10-28). A wrong
 // address used to leave a visitor with one button, "Open Space", which is the
@@ -45,6 +46,7 @@ export default function NotFoundExits() {
             <ExitButton href={buildFrontPagePath()}>Go to the front page</ExitButton>
             <ExitButton href={buildSpacesPath()}>See spaces</ExitButton>
             <ExitButton href={buildWikiPath()}>Get help</ExitButton>
+            <PhonePlaces />
         </Stack>
     )
 }

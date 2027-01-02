@@ -105,7 +105,7 @@ class EngineService : Service() {
     private fun run() {
         try {
             Engine.folders(applicationInfo.nativeLibraryDir, filesDir.path)
-            if (!File(filesDir, "arch").exists()) unpack("arch", "arch", "Arch Linux")
+            if (!File(filesDir, "arch").exists()) unpack("arch", "arch", "di.stro")
             try { bringOurSide() } finally { archIsHere = true }
             newKey.startWatching()
             try { bringDi() } catch (e: IOException) {
@@ -138,7 +138,7 @@ class EngineService : Service() {
             val again = Engine.restarts()
             if (again < 0) {
                 // `di down` in Arch. It stays down until the person taps here, or types `di up`.
-                state = State.Failed("di was stopped in Arch")
+                state = State.Failed("di was stopped in di.stro")
                 if (!Engine.news(again)) throw IOException("di was stopped")
                 state = State.Starting
                 before = Engine.restarts()

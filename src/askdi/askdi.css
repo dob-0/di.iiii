@@ -32,6 +32,8 @@
 
 .askdi-input {
     flex: 1 1 260px;
+    box-sizing: border-box;
+    min-width: 0;
     min-height: 44px;
     padding: var(--di-space-3) var(--di-space-4);
     border: 1px solid var(--di-cyan-border);

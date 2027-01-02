@@ -15,14 +15,17 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * What di's page may do on the phone as in a browser: save files into Downloads/iiii, copy text.
+ * What di's page may do on the phone as in a browser: save files into Downloads/iiii, copy text. And it says whether it
+ * shows a bar of its own.
  * Only assets/phone.js in di's own page knows `pass`; a foreign page shown inside one of di's cannot call this.
  */
-class Phone(private val context: Context, private val pass: String) {
+class Phone(private val context: Context, private val pass: String, private val onBar: (Boolean) -> Unit) {
     private class Open(val at: Uri, val out: OutputStream)
 
     private val open = ConcurrentHashMap<Int, Open>()
     private val next = AtomicInteger()
+
+    @JavascriptInterface fun bar(pass: String, own: Boolean) { if (pass == this.pass) onBar(own) }
 
     @JavascriptInterface fun copy(pass: String, text: String) {
         if (pass != this.pass) return

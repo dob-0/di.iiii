@@ -326,6 +326,29 @@
     .live-scene-vert-controls--above-head-light { bottom: 236px; }
 }
 
+/* A phone (hooks/usePhone.js): a finger high, and the stack at the right edge keeps its gaps. */
+@media (max-width: 599.95px) {
+    .live-scene-exit,
+    .live-scene-sound,
+    .live-scene-fly-btn { min-height: var(--di-touch-target); }
+    .live-scene-light-btn { bottom: 192px; }
+    .live-scene-vert-controls--above-head-light { bottom: 244px; }
+}
+
+/* A low phone screen (split, or a small one on its side): the same stack starts right above the bar, clear of the top line. */
+@media (max-width: 599.95px) and (max-height: 440px) {
+    .has-phone-bar .live-scene-fly-btn { bottom: calc(var(--phone-bar-h) + var(--di-space-3)); }
+    .has-phone-bar :is(.live-scene-light-btn, .live-scene-vert-controls) { bottom: calc(var(--phone-bar-h) + 64px); }
+    .has-phone-bar .live-scene-vert-controls--above-head-light { bottom: calc(var(--phone-bar-h) + 116px); }
+    .has-phone-bar .live-scene-hint--touch {
+        bottom: calc(var(--phone-bar-h) + var(--di-space-3));
+        left: var(--di-space-3);
+        right: 144px;
+        transform: none;
+        white-space: normal;
+    }
+}
+
 /* ── First-visit movement hint (animated, fades) ───────────────────────────── */
 .ls-move-hint { position: absolute; inset: 0; z-index: 9; pointer-events: none; animation: ls-hint-in 0.6s ease both; }
 @keyframes ls-hint-in { from { opacity: 0; } to { opacity: 1; } }

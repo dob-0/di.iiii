@@ -241,5 +241,7 @@
        three facts and it is the one that costs a wrap. */
     .sc-row { grid-template-columns: minmax(0, 1fr) auto; gap: var(--di-space-3); padding: var(--di-space-3) var(--di-space-1); }
     .sc-row-when { display: none; }
+    /* a long name takes a second line: on a phone there is no hover to read the rest of it */
+    .sc-row-name { white-space: normal; overflow-wrap: anywhere; }
     .sc-list { margin-top: var(--di-space-5); }
 }
