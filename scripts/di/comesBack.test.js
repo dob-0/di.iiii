@@ -13,6 +13,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { getFreePort, MAX_ATTEMPTS } from '../../serverXR/src/testSupport/spawnServer.mjs'
+import { stopName } from './name.mjs'
+import { paths } from './paths.mjs'
 import { listensToTheRoom, start, startTerms } from './runner-node.mjs'
 
 const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), 'cli.mjs')
@@ -52,14 +54,23 @@ const pidOf = (home) => { try { return Number(fs.readFileSync(path.join(home, 'r
 const lives = (pid) => { try { process.kill(pid, 0); return true } catch { return false } }
 const starts = (home) => { try { return fs.readFileSync(path.join(home, 'data', 'started.txt'), 'utf8').trim().split('\n') } catch { return [] } }
 
+// `di up --lan` tells the whole wifi "di.local is this machine", by a program that outlives the server. A test must not say that: here the
+// announcer is a stand-in that ends at once (as the real one does when the name is taken).
+const noName = fs.mkdtempSync(path.join(os.tmpdir(), 'di-comes.back-'))
+fs.writeFileSync(path.join(noName, 'avahi-publish'), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+homes.push(noName)
+
 const others = []
 afterAll(async () => {
+    const announced = homes.filter((home) => fs.existsSync(paths(home).namePidFile))
+    for (const home of announced) await stopName(home)
     for (const other of others) other.kill('SIGKILL')
     for (const home of homes.splice(0)) {
         const pid = pidOf(home)
         if (pid && lives(pid)) { process.kill(pid, 'SIGKILL'); await until(() => !lives(pid)) }
         fs.rmSync(home, { recursive: true, force: true })
     }
+    expect(announced, 'a test announced di.local to the wifi').toEqual([])
 })
 
 const installedHome = async (opts) => {
@@ -99,12 +110,13 @@ const newBuild = (home) => {
     return file
 }
 
-const di = (home, env, ...argv) => new Promise((resolve) => {
-    execFile(process.execPath, [CLI, ...argv], { env: { ...process.env, ...env, DI_HOME: home, NO_COLOR: '1' } }, (error, stdout, stderr) => resolve({ code: error ? error.code : 0, text: stdout + stderr }))
+const di = (home, bin, ...argv) => new Promise((resolve) => {
+    const PATH = [bin, noName, process.env.PATH].filter(Boolean).join(path.delimiter)
+    execFile(process.execPath, [CLI, ...argv], { env: { ...process.env, PATH, DI_HOME: home, NO_COLOR: '1' } }, (error, stdout, stderr) => resolve({ code: error ? error.code : 0, text: stdout + stderr }))
 })
 
 const updated = async (at) => {
-    const { code, text } = await di(at.home, {}, 'update', '--from', newBuild(at.home))
+    const { code, text } = await di(at.home, '', 'update', '--from', newBuild(at.home))
     expect(code, text).toBe(0)
     expect(fs.realpathSync(path.join(at.home, 'current'))).toMatch(/2\.0\.0$/)
     return text
@@ -171,7 +183,7 @@ case "$*" in
     *" up -d"*) PORT=${at.port} HOST=0.0.0.0 DATA_ROOT='${at.home}/data' '${process.execPath}' '${at.home}/current/serverXR/src/index.js' > /dev/null 2>&1 & echo $! > '${at.home}/run/server.pid' ;;
 esac
 `, { mode: 0o755 })
-        const { code, text } = await di(at.home, { PATH: `${bin}${path.delimiter}${process.env.PATH}` }, 'update', '--from', newBuild(at.home))
+        const { code, text } = await di(at.home, bin, 'update', '--from', newBuild(at.home))
         expect(code, text).toBe(0)
         const did = fs.readFileSync(asked, 'utf8').trim().split('\n').map((line) => line.split(' ').slice(7).join(' '))
         expect(did.filter((line) => /^(up|down|stop)\b/.test(line)), text).toEqual(['down', 'up -d'])
