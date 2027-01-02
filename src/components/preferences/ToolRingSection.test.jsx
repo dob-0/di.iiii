@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import ToolRingSection, { ringDoorWords } from './ToolRingSection.jsx'
 
@@ -163,6 +163,31 @@ describe('ToolRingSection', () => {
         sessionStorage.setItem('di.toolRing.draft', JSON.stringify({ from: starting(), draft: { tools: [{}] } }))
         render(<ToolRingSection load={r.load} />)
         expect(await screen.findByLabelText('Name of Lock')).toBeTruthy()
+    })
+
+    it('the middle button, the swipe, the one key and the places are set here too, each on its own', async () => {
+        const saved = { ...starting(), place: true, open: { mouse: 'front', middle: true, swipe: true, key: 'tick', keys: true, hold_ms: 200 } }
+        const r = ring({ saved })
+        await open(r)
+        const pick = (group, words) => fireEvent.click(within(screen.getByRole('radiogroup', { name: group })).getByText(words))
+        const lit = (group) => within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { checked: true }).textContent
+        expect(lit('The one key that opens the ring when it is held')).toBe('` held')
+        pick('The middle button held opens the ring', 'Off')
+        pick('The one key that opens the ring when it is held', 'Caps Lock')
+        pick('What the ring shows over a chat, the clock or a di window', 'Always this ring')
+        await act(async () => { fireEvent.click(screen.getByText('Save')) })
+        expect(r.state.saved).toEqual({ ...saved, place: false, open: { ...saved.open, middle: false, key: 'caps' } })
+        expect(lit('A three-finger swipe opens the ring')).toBe('Three fingers')
+    })
+
+    it('a ring that does not know a setting shows no row for it', async () => {
+        const r = ring()
+        await open(r)
+        expect(screen.queryByText('One key')).toBeNull()
+        expect(screen.queryByText('Over a chat, the clock, di')).toBeNull()
+        fireEvent.click(screen.getByText('Always number 1'))
+        await act(async () => { fireEvent.click(screen.getByText('Save')) })
+        expect(r.state.saved).toEqual({ ...starting(), top: 'fixed' })
     })
 
     it('a refused settings file: the starting set on the page can be saved at once', async () => {
