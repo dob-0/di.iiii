@@ -657,11 +657,12 @@ export const ui = {
         `fetching the chat — OpenCode ${version}, MIT, about 100 MB. once.`,
         style.dim('it stays in di\'s own folder. an OpenCode of yours is not touched.')
     ].join('\n'),
+    chatComing: (seconds) => style.dim(`coming, ${seconds} s`),
     chatReady: () => `the chat is here. ${CMD} chat opens it.`,
     chatOfferKeeper: (model) => [
         'no model runs on this machine yet.',
         `get the small one? ${model.name}, ${(model.bytes / 1e6).toFixed(0)} MB, once — it answers with no internet and no account.`,
-        style.dim(`Enter = yes    n = no, chat with OpenCode's free models over the internet    later: ${CMD} keeper get`)
+        style.dim(`Enter  yes, get it\nn      no, OpenCode's free models, over the internet\nlater  ${CMD} keeper get`)
     ].join('\n'),
     chatUsage: () => [
         style.bold(`${CMD} chat`) + style.dim(' — a chat in this terminal, with the models of this machine'),

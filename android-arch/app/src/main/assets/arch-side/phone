@@ -12,16 +12,24 @@ phone pair PORT CODE   once, so that di.stro may open the shell. Put Settings be
                        Developer options, Wireless debugging, Pair device with pairing code. It shows both.`
 const SIDE = __dirname // /opt/iiii
 const RIGHT = 'pm grant xyz.distudio.iiii android.permission.WRITE_SECURE_SETTINGS'
+// Android starts an app again after a restart, and at its time, only when the battery saver leaves it alone.
+const AWAKE = 'cmd deviceidle whitelist +xyz.distudio.iiii'
 const STANDS = {
   on: 'Wi-Fi debugging is on.',
   off: 'Wi-Fi debugging is off.',
+  asks: 'Android asks on the screen whether this Wi-Fi is all right. Allow it there, with "Always allow on this network".',
   'no-wifi': 'The phone is on no Wi-Fi now. It goes on with the next one.',
-  'no-right': `The app may not turn it on yet. After "phone pair" it may; or once from a computer:\n  adb shell ${RIGHT}`,
+  'no-right': `The app may not turn it on yet. After "phone pair" it may; or once from a computer:\n  adb shell "${RIGHT}; ${AWAKE}"`,
 }
 
 const adb = (...args) => {
-  const done = spawnSync('adb', args, { encoding: 'utf8' })
-  if (done.error?.code === 'ENOENT') end('adb is not here yet. This brings it, with all of di.stro up to date:\n  pacman -Syu android-tools')
+  let done = spawnSync('adb', args, { encoding: 'utf8' })
+  // A di.stro from before 0.3.0 has no adb. Arch brings a new program only together with its other updates.
+  if (done.error?.code === 'ENOENT') {
+    const ask = `printf 'This needs one more program, adb. Enter brings it, and di.stro up to date with it. n = not now. '; read -r no; [ -z "$no" ] && pacman -Syu --noconfirm android-tools`
+    if (!process.stdin.isTTY || spawnSync('sh', ['-c', ask], { stdio: 'inherit' }).status !== 0) end('adb is not here. Later: pacman -Syu android-tools')
+    done = spawnSync('adb', args, { encoding: 'utf8' })
+  }
   return `${done.stdout}${done.stderr}`.trim()
 }
 const end = (text, code = 1) => { console[code ? 'error' : 'log'](text); process.exit(code) }
@@ -66,7 +74,7 @@ const main = async ([what, a, b]) => {
     if (!/^Successfully paired/m.test(said)) end(said || 'adb did not answer.')
     const me = await connect()
     if (!me) end('Paired. Wi-Fi debugging did not answer now; turn it on in Settings, then type: phone')
-    adb('-s', me, 'shell', RIGHT)
+    adb('-s', me, 'shell', `${RIGHT}; ${AWAKE}`)
     console.log('Paired. "phone" opens the phone\'s shell from now on.')
     return debug('on')
   }

@@ -1686,10 +1686,15 @@ const cmdChat = async () => {
 
     if (!chatInstalled(home)) {
         say(ui.chatGetting(OPENCODE))
+        // npm says nothing while it fetches: a line that moves shows it is not stuck.
+        const since = Date.now()
+        const moving = here && setInterval(() => process.stdout.write(`\r${ui.chatComing(Math.round((Date.now() - since) / 1000))}`), 1000)
         try { await getChat(home) } catch (error) {
             fail(String(error.message || error))
             process.exitCode = 1
             return
+        } finally {
+            if (moving) { clearInterval(moving); process.stdout.write('\r\x1b[K') }
         }
         if (typed[0] === 'get') say(ui.chatReady())
     }

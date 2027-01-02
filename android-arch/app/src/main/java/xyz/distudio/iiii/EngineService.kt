@@ -81,7 +81,7 @@ class EngineService : Service() {
         object : FileObserver(side, MOVED_TO) {
             override fun onEvent(event: Int, name: String?) {
                 if (name == "key") giveKey(note("key"))
-                if (name == "debug") replace(File(side, "debug-now"), Debugging.asked(this@EngineService))
+                if (name == "debug") Thread { replace(File(side, "debug-now"), Debugging.asked(this@EngineService)) }.start()
             }
         }
     }

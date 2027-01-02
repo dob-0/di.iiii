@@ -16,6 +16,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import java.io.File
 import java.io.IOException
@@ -64,7 +65,9 @@ object Debugging {
         @Suppress("DEPRECATION") val onWifi = networks.allNetworks.any { networks.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
         if (on && !onWifi) return "no-wifi"
         turn(context, on)
-        return if (on) "on" else "off"
+        if (!on) return "off"
+        Thread.sleep(1500) // on a Wi-Fi that is new to it Android turns it off again at once, and asks the person
+        return if (Settings.Global.getInt(context.contentResolver, SETTING, 0) == 1) "on" else "asks"
     }
 
     /** Every quarter of an hour, the shortest Android allows, also after a restart. */
@@ -79,8 +82,8 @@ object Debugging {
         context.getSystemService(JobScheduler::class.java).schedule(JobInfo.Builder(RESTARTED, ComponentName(context, DebuggingJob::class.java)).setOverrideDeadline(0).build())
     }
 
-    /** After a restart the Wi-Fi may take a while; later a look at what is there is enough. */
-    fun patience(job: Int) = if (job == RESTARTED) 120_000L else 2_000L
+    /** After a restart the phone may take a while to join its Wi-Fi; later a look at what is there is enough. */
+    fun patience() = if (SystemClock.elapsedRealtime() < 10 * 60_000) 120_000L else 2_000L
 }
 
 class DebuggingJob : JobService() {
@@ -89,7 +92,7 @@ class DebuggingJob : JobService() {
 
     override fun onStartJob(job: JobParameters): Boolean {
         ear = Debugging.listen(this)
-        main.postDelayed({ rest(); jobFinished(job, false) }, Debugging.patience(job.jobId))
+        main.postDelayed({ rest(); jobFinished(job, false) }, Debugging.patience())
         return true
     }
 

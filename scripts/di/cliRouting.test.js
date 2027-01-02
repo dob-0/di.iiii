@@ -159,6 +159,15 @@ describe('help for one command', () => {
         expect(result.out).toContain('di.iiii on your own machine')
     })
 
+    it('says what `di chat` is, and brings nothing for a question', () => {
+        const home = installedHome()
+        const result = di(home, ['help', 'chat'])
+        expect(result.code).toBe(0)
+        expect(result.out).toContain('di chat')
+        expect(di(home, ['chat', '--help']).out).toBe(result.out)
+        expect(fs.existsSync(path.join(home, 'chat'))).toBe(false)
+    })
+
     it('names `--version` and `help mcp` in the general usage', () => {
         const result = di(emptyHome(), ['help'])
         expect(result.out).toContain('--version')

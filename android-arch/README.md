@@ -74,7 +74,9 @@ For who develops on the phone. Android turns Wi-Fi debugging off at each restart
 
     phone pair PORT CODE     # in di.stro; Settings, Developer options, Wireless debugging, Pair device with pairing code shows both
 
-or, from a computer that already has adb: `adb shell pm grant xyz.distudio.iiii android.permission.WRITE_SECURE_SETTINGS`.
+or, from a computer that already has adb (what `phone pair` does too: the right itself, and no battery saver, which would keep the app from starting after a restart):
+
+    adb shell "pm grant xyz.distudio.iiii android.permission.WRITE_SECURE_SETTINGS; cmd deviceidle whitelist +xyz.distudio.iiii"
 
 | In di.stro | |
 |---|---|
@@ -87,7 +89,7 @@ alone until the phone joins a Wi-Fi again. Only computers that were paired get i
 every app on a phone shares 127.0.0.1, and an open adb server would hand any of them the phone's shell. After a restart it can take the app a few
 minutes: Android itself decides when an app may run again.
 
-A di.stro from before 0.3.0 does not have adb; `phone` says how to get it.
+A di.stro from before 0.3.0 does not have adb; `phone` offers to bring it.
 
 ## Limits
 
