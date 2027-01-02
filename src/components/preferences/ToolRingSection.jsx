@@ -19,7 +19,7 @@ const DOES = {
     set: 'Opens the Tool ring window'
 }
 const OWN = [['web', 'Web page'], ['program', 'Program'], ['desk', 'Desktop']]
-const MOUSE = [['front', 'Front thumb button'], ['back', 'Back thumb button'], ['none', 'No mouse button']]
+const MOUSE = [['front', 'Front thumb button'], ['back', 'Back thumb button'], ['none', 'No thumb button']]
 // the other ways to open it, each with its own row. A ring older than a row does not send the setting, so the row stays away
 const WAYS = [
     ['middle', 'Middle button', 'The middle button held opens the ring', [[true, 'Opens it'], [false, 'Off']]],
