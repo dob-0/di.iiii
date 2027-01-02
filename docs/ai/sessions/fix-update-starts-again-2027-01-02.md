@@ -18,6 +18,6 @@
 - A test of that page once saved over the real ring of the person at the computer. Saving (and "back") now refuses a page a
   program drives (`navigator.webdriver`, a headless browser) and a copy of the page served on another port than the server's;
   reading and drawing stay open, and a server with a ring folder of its own (`DI_TOOL_RING_CONFIG`) takes every save.
-- Not tried: a docker install, macOS and Windows.
+- Docker only with a stand-in `docker` that starts the small server; a real docker install, macOS and Windows were not tried.
 - Not done: the update that brings this fix is still run by the old code. The trial start of a new version picks its port
   by the clock, not a free one (`smokeTest` in `install.mjs`), as before.

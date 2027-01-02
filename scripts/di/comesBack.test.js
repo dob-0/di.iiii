@@ -99,12 +99,12 @@ const newBuild = (home) => {
     return file
 }
 
-const di = (home, ...argv) => new Promise((resolve) => {
-    execFile(process.execPath, [CLI, ...argv], { env: { ...process.env, DI_HOME: home, NO_COLOR: '1' } }, (error, stdout, stderr) => resolve({ code: error ? error.code : 0, text: stdout + stderr }))
+const di = (home, env, ...argv) => new Promise((resolve) => {
+    execFile(process.execPath, [CLI, ...argv], { env: { ...process.env, ...env, DI_HOME: home, NO_COLOR: '1' } }, (error, stdout, stderr) => resolve({ code: error ? error.code : 0, text: stdout + stderr }))
 })
 
 const updated = async (at) => {
-    const { code, text } = await di(at.home, 'update', '--from', newBuild(at.home))
+    const { code, text } = await di(at.home, {}, 'update', '--from', newBuild(at.home))
     expect(code, text).toBe(0)
     expect(fs.realpathSync(path.join(at.home, 'current'))).toMatch(/2\.0\.0$/)
     return text
@@ -153,6 +153,29 @@ describe.runIf(onUnix).concurrent('di comes back after an update', () => {
         forgetTerms(at)
         await updated(at)
         expect(starts(at.home)).toEqual(['1.0.0 0.0.0.0 guests', '2.0.0 0.0.0.0 guests'])
+    }, 90000)
+
+    // In docker the server listens to all of its box and says "open to the room" though nobody asked for it; `di up --lan` is refused there.
+    it('in docker it is started again too (a stand-in docker that writes down what it is asked)', async () => {
+        const at = await installedHome({ deaf: false })
+        fs.writeFileSync(path.join(at.home, 'state.json'), JSON.stringify({ mode: 'docker', version: '1.0.0', lastUpdateCheck: new Date().toISOString() }))
+        await startOld(at, '0.0.0.0')
+        forgetTerms(at)
+        const bin = path.join(at.home, 'bin'), asked = path.join(at.home, 'asked.txt')
+        fs.mkdirSync(bin)
+fs.writeFileSync(path.join(bin, 'docker'), `#!/bin/sh
+echo "$*" >> '${asked}'
+case "$*" in
+    *" ps "*) echo di-local-server-1 ;;
+    *" down"*) kill "$(cat '${at.home}/run/server.pid')" ;;
+    *" up -d"*) PORT=${at.port} HOST=0.0.0.0 DATA_ROOT='${at.home}/data' '${process.execPath}' '${at.home}/current/serverXR/src/index.js' > /dev/null 2>&1 & echo $! > '${at.home}/run/server.pid' ;;
+esac
+`, { mode: 0o755 })
+        const { code, text } = await di(at.home, { PATH: `${bin}${path.delimiter}${process.env.PATH}` }, 'update', '--from', newBuild(at.home))
+        expect(code, text).toBe(0)
+        const did = fs.readFileSync(asked, 'utf8').trim().split('\n').map((line) => line.split(' ').slice(7).join(' '))
+        expect(did.filter((line) => /^(up|down|stop)\b/.test(line)), text).toEqual(['down', 'up -d'])
+        expect(await until(() => starts(at.home).join() === '1.0.0 0.0.0.0,2.0.0 0.0.0.0'), starts(at.home).join()).toBe(true)
     }, 90000)
 
     it.runIf(onLinux)('started by an older di and too busy to answer: back for this machine only, and it says so', async () => {
