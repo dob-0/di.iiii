@@ -55,7 +55,7 @@ const lives = (pid) => { try { process.kill(pid, 0); return true } catch { retur
 const starts = (home) => { try { return fs.readFileSync(path.join(home, 'data', 'started.txt'), 'utf8').trim().split('\n') } catch { return [] } }
 
 // `di up --lan` tells the whole wifi "di.local is this machine", by a program that outlives the server. A test must not say that: here the
-// announcer is a stand-in that ends at once (as the real one does when the name is taken).
+// announcer is a stand-in that always fails, so di takes this machine for one without it.
 const noName = fs.mkdtempSync(path.join(os.tmpdir(), 'di-comes.back-'))
 fs.writeFileSync(path.join(noName, 'avahi-publish'), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
 homes.push(noName)
