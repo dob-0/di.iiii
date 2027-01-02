@@ -1,0 +1,20 @@
+[package]
+name = "iiii-engine"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "The engine of the iiii Android app: unpacks Arch Linux, keeps di running in it, opens terminals into it."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jni = "0.21"
+libc = "0.2"
+ruzstd = "0.8"
+tar = { version = "0.4", default-features = false }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

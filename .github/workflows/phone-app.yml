@@ -1,0 +1,37 @@
+name: Phone app
+
+# The iiii Android app in android-arch/. On a pull request that touches it, or what it uses of di's own command
+# (scripts/di): the engine's tests and the tests of what starts di inside Arch. The package itself carries a whole
+# Arch Linux and is built by hand (android-arch/build.sh).
+
+on:
+  pull_request:
+    paths:
+      - 'android-arch/**'
+      - 'scripts/di/**'
+      - '.github/workflows/phone-app.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+      - name: What starts di inside Arch
+        run: node --test android-arch/phone.test.mjs
+      - name: The engine
+        working-directory: android-arch/engine
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked

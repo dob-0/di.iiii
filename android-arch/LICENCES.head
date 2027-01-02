@@ -1,0 +1,15 @@
+What is packed in the iiii app, and under which licence
+=======================================================
+
+di, and the app itself         AGPL-3.0, source: https://github.com/dob-0/di.iiii
+Arch Linux                     thousands of programs, each with its own licence: /usr/share/licenses,
+                               sources: https://archlinux.org/packages/ and https://archlinuxarm.org/packages
+proot 5.1.107.107              GPL-2.0 or later, a program of its own, unchanged but for the names of two libraries,
+                               text: /usr/share/licenses/spdx/GPL-2.0-or-later.txt
+                               source: https://github.com/termux/proot/tree/v5.1.107.107
+libtalloc 2.6.0                LGPL-3.0 or later, a library beside the app, unchanged but for its name,
+                               texts: /usr/share/licenses/spdx/LGPL-3.0-or-later.txt and GPL-3.0-or-later.txt
+                               source: https://www.samba.org/ftp/talloc/talloc-2.6.0.tar.gz
+libandroid-shmem 0.7           BSD, source: https://github.com/termux/libandroid-shmem
+xterm.js                       MIT
+the Rust parts of the engine   MIT, each text below
