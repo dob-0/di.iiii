@@ -1,3 +1,4 @@
+/* global __APP_VERSION__ */
 // What stands on the phone's bar (PhoneBar.jsx) when a page says nothing of its own, and what waits behind More.
 // The places are the top bar's own list (SurfaceBar.jsx), handed in, so a place is never named twice.
 

@@ -300,8 +300,8 @@ export default function SurfaceBar({
     const address = spaceAddress || space
     const spaceWord = space ? spaceWordFor(spaceLabel, address) : ''
 
-    // A phone's line holds one name beside the surface's own control: in a project, the project's. The space is behind More.
-    const spaceBehind = onPhone && Boolean(space && project) && React.Children.toArray(children).length > 0
+    // A phone's line holds one name: in a project, the project's. The space is behind More.
+    const spaceBehind = onPhone && Boolean(space && project)
     const ownPhone = spaceBehind ? { ...phone, more: [...(phone?.more || []), { key: 'space', label: spaceWord, href: `/${address}` }] } : phone
 
     const linkFor = (d, className = 'sbar-link') => (

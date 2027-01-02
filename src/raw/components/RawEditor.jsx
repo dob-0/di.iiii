@@ -58,7 +58,7 @@ import MidiInputPanel from './MidiInputPanel.jsx'
 import DirectorPanelWindow from './DirectorPanelWindow.jsx'
 import VjDeckView from './vjDeck/VjDeckView.jsx'
 import PerformDesk from '../../perform/PerformDesk.jsx'
-import DeskPerformSwitch from '../../perform/DeskPerformSwitch.jsx'
+import DeskPerformSwitch, { deskPerformDoor } from '../../perform/DeskPerformSwitch.jsx'
 import WindowsMenu from './WindowsMenu.jsx'
 import useShowClock, { ShowClockContext } from '../../perform/useShowClock.js'
 import RawHelpDialog from './RawHelpDialog.jsx'
@@ -67,6 +67,7 @@ const BarAccount = lazy(() => import('./BarAccount.jsx'))
 import SurfaceBar from '../../components/SurfaceBar.jsx'
 import { useProjectLayers } from '../../project/useProjectLayers.js'
 import useLocalInstall from '../../hooks/useLocalInstall.js'
+import usePhone from '../../hooks/usePhone.js'
 import useSpaceIdentity from '../../hooks/useSpaceIdentity.js'
 import { isEmbedRequest, isPreviewRequest, signalPreviewReady } from '../../utils/previewMode.js'
 import { useProjectStore } from '../../project/state/projectStore.js'
@@ -94,7 +95,7 @@ import { buildSceneExample } from '../../project/graph/examples/sceneExample.js'
 import { STUDIO_TYPE_ID, buildStudioInterior } from '../../project/graph/studioNode.js'
 import { buildStudioProjectPath, buildSpacesPath } from '../../studio/utils/studioRouting.js'
 import { buildStudioGeoPath } from '../../studio/utils/geoScopeAddress.js'
-import { buildWikiPath } from '../../utils/spaceRouting.js'
+import { buildToolsPath, buildWikiPath } from '../../utils/spaceRouting.js'
 
 const getNodeRender = (node) => getNodeType(node?.typeId)?.render || 'hidden'
 const isPanelNode = (node) => getNodeRender(node) === 'panel-2d'
@@ -244,6 +245,8 @@ export default function RawEditor({
     spaceId = DEFAULT_PROJECT_SPACE_ID,
     localStorageKey = '',
     seedOnFirstVisit = false,
+    // a canvas with no project has its bar outside (BlankNodeWorkspaceApp); on a phone that bar is this one, with the canvas's tools
+    barOnPhone = false,
     // The Perform line (src/perform/): { preset, from } from the address.
     // Set, the editor is the Perform desk — the same project, windows and op
     // log, with the patch canvas taken away and a preset choosing the windows.
@@ -1196,6 +1199,8 @@ export default function RawEditor({
         return () => window.removeEventListener('keydown', onKeyDown)
     }, [])
 
+    const onPhone = usePhone()
+    const addNodeRef = useRef(null)
     const openPalette = (placement = null) => {
         setPaletteState({
             open: true,
@@ -3178,6 +3183,15 @@ export default function RawEditor({
     )}
         </>
     )
+    const copyProjectorLink = async () => {
+        const url = `${window.location.origin}${buildRawOutPath(projectId, resolvedSpaceId)}`
+        try {
+            if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(url)
+            else if (typeof window.prompt === 'function') window.prompt('Copy projector link', url)
+        } catch {
+            if (typeof window.prompt === 'function') window.prompt('Copy projector link', url)
+        }
+    }
     const overflowCell = (
     <div className="raw-topbar-overflow">
         <button type="button" className="raw-cell raw-cell--square raw-topbar-overflow-btn" onClick={() => setOverflowOpen((v) => !v)}>⋯</button>
@@ -3249,16 +3263,7 @@ export default function RawEditor({
                 {!isLocalWorkspace && projectId && (
                     <button
                         type="button"
-                        onClick={async () => {
-                            setOverflowOpen(false)
-                            const url = `${window.location.origin}${buildRawOutPath(projectId, resolvedSpaceId)}`
-                            try {
-                                if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(url)
-                                else if (typeof window.prompt === 'function') window.prompt('Copy projector link', url)
-                            } catch {
-                                if (typeof window.prompt === 'function') window.prompt('Copy projector link', url)
-                            }
-                        }}
+                        onClick={() => { setOverflowOpen(false); copyProjectorLink() }}
                     >
                         Copy projector link
                     </button>
@@ -3377,6 +3382,35 @@ export default function RawEditor({
             </button>
         </span>
     ) : null
+    // The + of the phone's bar: into the middle of the canvas, or onto the floor of the open scene.
+    const addNodeHere = () => {
+        if (addNodeRef.current) addNodeRef.current()
+        else openPalette({ clientX: window.innerWidth / 2, clientY: window.innerHeight / 2 })
+    }
+    // On a phone the cells above are on its one bar (components/PhoneBar.jsx): a node is added with +, the chat is beside
+    // it, and the rest of the cells and of ⋯ are behind More, each once.
+    const scales = getAvailableScales()
+    const scaleAt = Math.max(0, scales.findIndex((scale) => scale.value === nodeScale))
+    const phone = {
+        items: [
+            isLocalWorkspace ? { key: 'tools', label: 'Tools', href: buildToolsPath(), inApp: true } : { key: 'chat', label: unreadChatCount > 0 ? `Chat ${unreadChatCount > 9 ? '9+' : unreadChatCount}` : 'Chat', on: chatOpen, onPress: () => setChatOpen((v) => !v) },
+            { key: 'add', label: '+', name: 'Add a node', strong: true, onPress: addNodeHere }
+        ],
+        more: [
+            { key: 'scene', label: isWorldFullscreen ? '← Graph' : roomCount > 0 ? `Scene · ${roomCount}` : 'Scene', onPress: () => setIsWorldFullscreen((current) => !current) },
+            nodeCount + thingCount > 0 && { key: 'outliner', label: `Outliner · ${nodeCount + thingCount}`, onPress: () => setOutlinerOpen((v) => !v) },
+            projectId && deskPerformDoor({ current: 'desk', space: resolvedSpaceId, project: projectId, from: 'raw' }),
+            !isLocalWorkspace && { key: 'projects', label: 'All projects', onPress: () => navigateToRawPath(buildRawProjectsPath(resolvedSpaceId)) },
+            isLocalWorkspace && { key: 'save', label: isSavingToSpace ? 'Saving…' : `Save to ${resolvedSpaceId}`, disabled: isSavingToSpace, onPress: () => handleSaveCanvasToSpace() },
+            projectId && currentScopeNode?.typeId === 'geom.geo' && { key: 'geo', label: `${currentScopeNode.label} in Studio`, onPress: () => handleOpenGeoInStudio(currentScopeNode.id) },
+            projectId && { key: 'projector', label: 'Copy projector link', onPress: copyProjectorLink },
+            { key: 'size', label: `Size: ${scales[scaleAt].label}`, name: 'Node size', onPress: () => setNodeScale(scales[(scaleAt + 1) % scales.length].value) },
+            { key: 'example', label: 'Build an example', onPress: () => handleCreateSceneExample() },
+            { key: 'all-nodes', label: 'All Nodes Example', onPress: () => handleCreateAllNodesExample() },
+            isLocalWorkspace && { key: 'clear', label: 'Clear the canvas', onPress: () => handleResetLocalWorkspace() },
+            { key: 'help', label: 'Help', onPress: () => setHelpOpen(true) }
+        ].filter(Boolean)
+    }
     const barTools = (
         <span className="raw-bar-tools">
             {sceneCell}
@@ -3401,8 +3435,9 @@ export default function RawEditor({
                     isLocalInstall={localInstall.isLocal}
                     hidden={isEmbed}
                     layers={barLayers}
+                    phone={{ items: [{ ...deskPerformDoor({ current: 'perform', space: resolvedSpaceId, project: projectId, from: perform.from || 'raw' }) }] }}
                 >
-                    <DeskPerformSwitch current="perform" space={resolvedSpaceId} project={projectId} from={perform.from || 'raw'} />
+                    {!onPhone && <DeskPerformSwitch current="perform" space={resolvedSpaceId} project={projectId} from={perform.from || 'raw'} />}
                 </SurfaceBar>
                 {state.pendingSyncError && (
                     <div className="raw-sync-alert" role="alert">
@@ -3452,17 +3487,19 @@ export default function RawEditor({
                 hidden={!showBar}
                 layers={barLayers}
                 trail={insideTrail}
+                phone={phone}
             >
-                {barTools}
-                <DeskPerformSwitch current="desk" space={resolvedSpaceId} project={projectId} from="raw" />
-                <WindowsMenu items={windowItems} onChoose={(id) => bringWindowHere(id)} onShowAll={showAllWindows} />
+                {!onPhone && barTools}
+                {!onPhone && <DeskPerformSwitch current="desk" space={resolvedSpaceId} project={projectId} from="raw" />}
+                {(!onPhone || windowItems.length > 0) && <WindowsMenu items={windowItems} onChoose={(id) => bringWindowHere(id)} onShowAll={showAllWindows} />}
             </SurfaceBar>
+            {barOnPhone && onPhone && <SurfaceBar float here="raw" isLocalInstall={localInstall.isLocal} hidden={isEmbed} phone={phone} />}
             {state.pendingSyncError && (
                 <div className="raw-sync-alert" role="alert">
                     {state.pendingSyncError}
                 </div>
             )}
-            {!showBar && (
+            {!showBar && !(barOnPhone && onPhone) && (
             <header className={`raw-topbar${chromeVisible ? ' is-seeded' : ''}`} ref={topbarRef}>
                 {chromeVisible && (
                     <>
@@ -3606,6 +3643,7 @@ export default function RawEditor({
                     onPatchNodeValues={handlePatchNodeValues}
                     onOpenInStudio={!isLocalWorkspace && projectId ? handleOpenGeoInStudio : null}
                     onDoubleClick={(placement) => openPalette(placement)}
+                    addNodeRef={addNodeRef}
                     isNodeActive={(node) =>
                         activeMarkerTypeIds.includes(node.typeId)
                         && getActiveNodeId(node.typeId, node.parentId || null) === node.id

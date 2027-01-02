@@ -369,6 +369,33 @@
     border-left: 2px solid var(--family-color);
 }
 
+/* On a phone: under the top line, as wide as the screen, down to the bar. At the top, so the phone's keys never cover
+   the line that is typed in. */
+.raw-node-palette.is-phone {
+    display: flex;
+    flex-direction: column;
+    top: var(--sbar-h);
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    border-width: 1px 0 0;
+    box-shadow: none;
+}
+
+.raw-node-palette.is-phone .raw-node-palette-input-row { padding: 0 var(--di-space-4); }
+
+.raw-node-palette.is-phone .raw-node-palette-input { height: var(--di-touch-target); }
+
+.raw-node-palette.is-phone .raw-node-palette-list {
+    flex: 1;
+    align-content: start;
+    min-height: 0;
+    max-height: none;
+    overscroll-behavior: contain;
+}
+
+.raw-node-palette.is-phone .raw-node-palette-item { min-height: var(--di-touch-target); }
+
 /* A shell places and holds its ports but computes nothing yet — it must not
    look as alive as a node that does. */
 .raw-node-palette-item.is-shell {

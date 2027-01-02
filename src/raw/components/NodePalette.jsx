@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react
 import { listNodeTypes, NODE_FAMILIES, FAMILY_BY_TYPE } from '../../project/nodeRegistry.js'
 import { LIGHTS, PRIMITIVES } from '../../project/entityPalette.js'
 import { OBJECT_CARD_COLOR } from '../utils/objectCards.js'
+import usePhone from '../../hooks/usePhone.js'
 
 const PALETTE_WIDTH = 280
 // Must match .raw-node-palette's max-height in raw.css — they disagreed by
@@ -92,6 +93,8 @@ export default function NodePalette({
     // Shape: { id, label, hint, run }.
     commands = []
 }) {
+    // On a phone the list is a page of its own under the top line (raw.css), and the keys come up when the line is touched.
+    const onPhone = usePhone()
     const [query, setQuery] = useState('')
     const [activeIndex, setActiveIndex] = useState(0)
     const inputRef = useRef(null)
@@ -184,7 +187,7 @@ export default function NodePalette({
         if (!open) return
         setQuery('')
         setActiveIndex(firstSelectableIndex)
-        requestAnimationFrame(() => inputRef.current?.focus())
+        if (!onPhone) requestAnimationFrame(() => inputRef.current?.focus())
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open])
 
@@ -274,12 +277,12 @@ export default function NodePalette({
             }}
         >
             <div
-                className="raw-node-palette"
+                className={`raw-node-palette${onPhone ? ' is-phone' : ''}`}
                 role="dialog"
                 aria-modal="true"
                 aria-label="Create a node, or summon a panel"
                 ref={paletteRef}
-                style={{ left: pos.x, top: pos.y - measuredShift }}
+                style={onPhone ? undefined : { left: pos.x, top: pos.y - measuredShift }}
             >
                 <div className="raw-node-palette-input-row">
                     <input

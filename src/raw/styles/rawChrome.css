@@ -293,3 +293,20 @@
 }
 
 .raw-help-keys dd { margin: 0; font-family: var(--di-mono); }
+
+/* On a phone the canvas ends above the one bar (components/PhoneBar.jsx). `contain` makes the shell the frame of
+   everything pinned in it: sheets, notices and the zoom strip all stand on the bar, and none of them has to know it. */
+.has-phone-bar .raw-editor-shell {
+    box-sizing: border-box;
+    height: calc(100dvh - var(--phone-bar-h));
+    min-height: 0;
+    overflow: hidden;
+    contain: layout;
+}
+
+.has-phone-bar .raw-root-canvas-mode { bottom: var(--phone-bar-h); }
+
+.has-phone-bar .raw-surface-shell { min-height: calc(100dvh - var(--phone-bar-h)); }
+
+/* The top line names the place already. */
+.has-phone-bar .raw-surface-wordmark { display: none; }
