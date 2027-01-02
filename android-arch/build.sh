@@ -78,6 +78,7 @@ licences() {
   cat "$here/LICENCES.head"
   printf '\n\n===== libandroid-shmem =====\n\n'; cat "$work/native-$cpu/usr/share/doc/libandroid-shmem/copyright"
   printf '\n\n===== xterm.js =====\n\n'; cat "$here/../node_modules/@xterm/xterm/LICENSE"
+  printf '\n\n===== JetBrains Mono =====\n\n'; cat "$here/../public/fonts/OFL-JetBrains-Mono.txt"
   (cd "$here/engine" && cargo tree -e normal,no-proc-macro --target "$rust" --prefix none --locked --format '{p}') | sed 's/ (.*//; s/ v/-/' | sort -u | while read -r crate; do
     for text in "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/"$crate"/{LICENSE-MIT,LICENSE,LICENSE.txt,COPYRIGHT-RUST.txt}; do
       [ -f "$text" ] && { printf '\n\n===== %s (Rust, in the engine) =====\n\n' "$crate"; cat "$text"; break; }

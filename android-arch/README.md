@@ -61,7 +61,36 @@ Tests: `cd engine && cargo test`, `node --test android-arch/phone.test.mjs`.
   (`arch-side/stro*`) comes new with each app version, the prompt is part of the system, and the person's own fish settings win over both.
 - **Links opened in Arch** go through `xdg-open` (`arch/files/usr/local/bin/`): di's own open in the di tab, any other in the
   phone's browser. A link opened while another app is in front waits until iiii is looked at again. The "copy" key takes what a mouse marked, or else what is on the screen.
+- **Claude Code and di's chat come by themselves** (`arch-side/bring-tools.sh`), the first time the phone is on a network that counts no
+  megabytes and has 1.5 GB of room; what is half here when that network goes waits for the next one. Typed before that (`claude`, `diiii`) each comes at once. Claude Code is not ours to pack, so it comes from Anthropic by Anthropic's own installer. `diiii` is
+  `di chat` with the model that runs on the phone (`../docs/deploy/DI_CLI.md`). It believes only the keeper that di itself started, and what you name in
+  `DI_CHAT_MODELS`: any app on a phone can answer on 127.0.0.1, and whoever answers as the model tells the chat what to do.
+- **The command line has its own letters**, JetBrains Mono. A phone's own "monospace" differs from maker to maker, and some lost the feet of g, p and y.
 - **pacman's signing key is made on each phone** at the first start, never shipped.
+
+## Wi-Fi debugging that stays on
+
+For who develops on the phone. Android turns Wi-Fi debugging off at each restart and whenever the Wi-Fi goes; the app turns it on again
+(`Debugging.kt`), once each time the phone joins a Wi-Fi, also after a restart and with the window away. It needs no other app (no Termux, no Shizuku) and one yes from the person:
+
+    phone pair PORT CODE     # in di.stro; Settings, Developer options, Wireless debugging, Pair device with pairing code shows both
+
+or, from a computer that already has adb (what `phone pair` does too: the right itself, and no battery saver, which would keep the app from starting after a restart):
+
+    adb shell "pm grant xyz.distudio.iiii android.permission.WRITE_SECURE_SETTINGS; cmd deviceidle whitelist +xyz.distudio.iiii"
+
+| In di.stro | |
+|---|---|
+| `phone` | the phone's own shell, with adb's rights |
+| `phone debug off` / `on` | leave it off, or keep it on again |
+| `phone debug` | how it stands; changes nothing |
+
+Without that yes, or with Developer options switched off, the app does nothing here. On a Wi-Fi that is new to the phone Android asks the person first, and who turns it off in Settings is left
+alone until the phone joins a Wi-Fi again. Only computers that were paired get in. adb's own server listens in a file of di.stro and not, as usual, on a port:
+every app on a phone shares 127.0.0.1, and an open adb server would hand any of them the phone's shell. After a restart it can take the app a few
+minutes: Android itself decides when an app may run again.
+
+A di.stro from before 0.3.0 does not have adb; `phone` offers to bring it.
 
 ## Limits
 

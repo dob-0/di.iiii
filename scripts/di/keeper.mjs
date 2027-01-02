@@ -86,6 +86,10 @@ const LLAMA_ASSET = {
 // is a confusing first five minutes.
 export const KEEPER_PORT = 8099
 
+// How much it can read at once. A routing request needs a tenth of this; a chat with a file in it (`di chat`) needs
+// most of it. Measured on a phone: 16384 takes 100 MB more memory than 4096 and starts and answers as fast.
+export const KEEPER_CONTEXT = 16_384
+
 export const platformKey = () => `${process.platform}-${process.arch}`
 
 export const keeperPaths = (home) => {
@@ -98,6 +102,7 @@ export const keeperPaths = (home) => {
         models: path.join(root, 'models'),
         model: path.join(root, 'models', MODEL.file),
         pidFile: path.join(p.run, 'keeper.pid'),
+        startFile: path.join(p.run, 'keeper.start'),
         log: path.join(p.logs, 'keeper.log')
     }
 }
@@ -111,11 +116,18 @@ const sha256 = async (file) => {
 // Streamed, not buffered. install.mjs's download() reads the whole body into a
 // Buffer, which is fine for a 4 MB release and is 859 MiB of resident memory
 // here — on the kind of laptop this exists for.
-const streamTo = async (url, target, onProgress = null) => {
-    const response = await fetch(url, { redirect: 'follow' })
-    if (!response.ok || !response.body) throw new Error(`download failed (${response.status})`)
-    const total = Number(response.headers.get('content-length') || 0)
-    let seen = 0
+// A wifi that drops for a moment must not cost the whole download: it goes on from the bytes that are here, also
+// after the terminal was closed. The checksum afterwards is what says the parts fit together.
+export const streamTo = async (url, target, onProgress = null, { tries = 12, wait = 5000 } = {}) => again(async () => {
+    const have = (await fsp.stat(target).catch(() => null))?.size ?? 0
+    const response = await fetch(url, { redirect: 'follow', headers: have ? { Range: `bytes=${have}-` } : {} })
+    if (response.status === 416) return // nothing left to send: it is all here
+    if (!response.ok || !response.body) {
+        throw Object.assign(new Error(`download failed (${response.status})`), { final: response.status < 500 && response.status !== 429 })
+    }
+    const goesOn = response.status === 206
+    const total = Number(response.headers.get('content-length') || 0) + (goesOn ? have : 0)
+    let seen = goesOn ? have : 0
     const body = Readable.fromWeb(response.body)
     if (onProgress) {
         body.on('data', (chunk) => {
@@ -123,12 +135,22 @@ const streamTo = async (url, target, onProgress = null) => {
             onProgress(seen, total)
         })
     }
-    await pipeline(body, fs.createWriteStream(target))
+    await pipeline(body, fs.createWriteStream(target, { flags: goesOn ? 'a' : 'w' }))
+}, { tries, wait })
+
+/** Does it again when the network failed, not when the answer was no. */
+export const again = async (work, { tries = 12, wait = 5000 } = {}) => {
+    for (let n = 1; ; n += 1) {
+        try { return await work() } catch (error) {
+            if (error.final || n >= tries) throw error
+            await new Promise((resolve) => { setTimeout(resolve, wait) })
+        }
+    }
 }
 
 /** The weights' checksum, from HuggingFace's LFS pointer — not from the CDN. */
 const modelChecksum = async (model = MODEL) => {
-    const answer = await fetch(`https://huggingface.co/${model.repo}/raw/main/${model.file}`, { redirect: 'follow' })
+    const answer = await again(() => fetch(`https://huggingface.co/${model.repo}/raw/main/${model.file}`, { redirect: 'follow' }))
     if (!answer.ok) throw new Error(`cannot read the model index (${answer.status})`)
     const pointer = await answer.text()
     const oid = /oid sha256:([0-9a-f]{64})/.exec(pointer)
@@ -142,9 +164,9 @@ const llamaAsset = async (build = LLAMA_BUILD, key = platformKey()) => {
     const template = LLAMA_ASSET[key]
     if (!template) throw new Error(`no llama.cpp build published for ${key}`)
     const wanted = template.replace('{build}', build)
-    const answer = await fetch(`https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/${build}`, {
+    const answer = await again(() => fetch(`https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/${build}`, {
         headers: { accept: 'application/vnd.github+json' }
-    })
+    }))
     if (!answer.ok) throw new Error(`cannot read llama.cpp ${build} (${answer.status})`)
     const release = await answer.json()
     const asset = (release.assets || []).find((entry) => entry.name === wanted)
@@ -186,6 +208,14 @@ const flattenInto = async (from, into) => {
     }
 }
 
+/** The number in the pid file may belong to another program by now. Linux says which one it is; elsewhere alive is enough. */
+const keeperAlive = async (k, pid) => {
+    if (!pid) return false
+    try { process.kill(pid, 0) } catch { return false }
+    const typed = await fsp.readFile(path.join('/proc', String(pid), 'cmdline'), 'utf8').catch(() => null)
+    return typed === null || typed.includes(k.server)
+}
+
 export const keeperStatus = async (home) => {
     const k = keeperPaths(home)
     const [model, server] = await Promise.all([
@@ -195,8 +225,7 @@ export const keeperStatus = async (home) => {
     const env = readEnv(home)
     let pid = 0
     try { pid = Number(await fsp.readFile(k.pidFile, 'utf8')) } catch { pid = 0 }
-    let running = false
-    if (pid) { try { process.kill(pid, 0); running = true } catch { running = false } }
+    const running = await keeperAlive(k, pid)
     return {
         installed: Boolean(model && server),
         model: model ? MODEL.name : null,
@@ -277,7 +306,7 @@ export const getKeeper = async (home, { build = LLAMA_BUILD, onStep = () => {}, 
  * Start it, detached, with its pid beside the server's — the same shape as the
  * mDNS publisher, and for the same reason: `di down` has to end both.
  *
- * CPU only and deliberately modest: 4 threads and a 4096 context answer a
+ * CPU only and deliberately modest: 4 threads answer a
  * routing request in about two seconds on a thin laptop, and leave the machine
  * to the thing the person actually came to do.
  */
@@ -289,11 +318,13 @@ export const startKeeper = async (home, { port = KEEPER_PORT, threads = 4 } = {}
     await fsp.mkdir(paths(home).run, { recursive: true })
     await fsp.mkdir(paths(home).logs, { recursive: true })
     const log = fs.openSync(k.log, 'a')
+    const from = fs.fstatSync(log).size
     const child = spawn(k.server, [
         '-m', k.model,
+        '--alias', MODEL.name,
         '--host', '127.0.0.1',
         '--port', String(port),
-        '-c', '4096',
+        '-c', String(KEEPER_CONTEXT),
         '-ngl', '0',
         '-t', String(threads)
     ], {
@@ -304,8 +335,31 @@ export const startKeeper = async (home, { port = KEEPER_PORT, threads = 4 } = {}
     })
     child.unref()
     if (!child.pid) return null
+    await fsp.writeFile(k.startFile, `${child.pid} ${from}`) // before the pid: a second `di chat` may look in between
     await fsp.writeFile(k.pidFile, String(child.pid))
     return keeperStatus(home)
+}
+
+/**
+ * Is it OUR keeper that answers there? Another program may have taken the port first: then `/health` says yes, and ours
+ * has ended or is about to. Ours writes "listening on" into its log only when the port is its own.
+ */
+export const keeperHasItsPlace = async (home, timeoutMs = 60_000) => {
+    const k = keeperPaths(home)
+    const deadline = Date.now() + timeoutMs
+    while (Date.now() < deadline) {
+        const { running, pid } = await keeperStatus(home)
+        if (!running) return false
+        const [started, from] = (await fsp.readFile(k.startFile, 'utf8').catch(() => '')).split(' ').map(Number)
+        const size = (await fsp.stat(k.log).catch(() => null))?.size ?? 0
+        // Started by a di from before this note, or its log was emptied since: it would have ended long ago.
+        if (started !== pid || size < from) return true
+        let said = ''
+        for await (const part of fs.createReadStream(k.log, { start: from, encoding: 'utf8' })) said += part
+        if (said.includes('listening on')) return true
+        await new Promise((resolve) => { setTimeout(resolve, 250) })
+    }
+    return false
 }
 
 export const stopKeeper = async (home) => {

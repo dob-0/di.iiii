@@ -1,0 +1,4 @@
+#!/bin/sh
+# di's chat in the command line, with the model that runs on this phone: `di chat` (scripts/di/chat.mjs).
+# DI_CHAT_ASK: also from a shell that the app did not start, as one over ssh (engine/src/arch.rs says why).
+exec env DI_CHAT_ASK=keeper di chat "$@"

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://opencode.ai/v2/cli.json",
+  "theme": {
+    "name": "di",
+    "mode": "dark"
+  },
+  "animations": false,
+  "cursor": {
+    "style": "block",
+    "blinking": false
+  },
+  "session": {
+    "sidebar": "hide",
+    "scrollbar": true,
+    "submit_scroll": "bottom",
+    "thinking": "hide",
+    "grouping": "auto",
+    "tps": false,
+    "markdown": "rendered",
+    "permissions": "prompt",
+    "verbosity": "low"
+  },
+  "tabs": {
+    "mode": "off",
+    "scope": "cwd",
+    "layout": "horizontal",
+    "indicators": "status"
+  },
+  "diffs": {
+    "source": "working",
+    "wrap": "word",
+    "tree": true,
+    "single": false,
+    "view": "auto"
+  },
+  "attention": {
+    "notifications": true,
+    "sound": false
+  },
+  "terminal": {
+    "title": true,
+    "copy": "select"
+  },
+  "keybinds": {
+    "agent.cycle": "tab,shift+tab",
+    "help.show": "f1",
+    "theme.switch": "<leader>y",
+    "plugins.list": "none"
+  }
+}

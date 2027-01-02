@@ -413,6 +413,21 @@ export const WIKI_ARTICLES = [
         updated: '2026-11-10'
     },
     {
+        id: 'chat-in-the-terminal',
+        category: 'Spaces & access',
+        title: 'The chat in the terminal',
+        summary: 'di chat opens a chat in di\'s look, in any terminal, with the models that run on your own machine.',
+        body: [
+            'OPEN IT. Type di chat in the folder you want to talk about. The first time it fetches the chat program, OpenCode, into di\'s own folder (about 260 MB); after that it opens at once.',
+            'THE MODELS OF THIS MACHINE. di looks for what already answers here: its own keeper, llama.cpp, Ollama, LM Studio. When nothing answers it offers the keeper\'s small model (0.9 GB), which then works without internet and without an account. Press n to leave it; the chat then opens with OpenCode\'s free models, online.',
+            'HELPER AND BUILD. A small model gets the Helper: short answers, it reads your files and changes nothing. The tab key goes to Build, which can write files and run commands, and back.',
+            'THE ROW UNDER THE PROMPT says which agent is on and how full the model\'s memory is. Lines that start with a mark are coloured: !! needs you, ?? a question, ++ done, .. running, -> an idea, == a summary, -- a limit.',
+            'IT KEEPS TO ITSELF. Settings, talks and logins stay in the .di/chat folder in your home folder. An OpenCode you already have is neither read nor changed.'
+        ],
+        tags: ['chat', 'terminal', 'di chat', 'diiii', 'opencode', 'keeper', 'local model', 'ollama', 'offline'],
+        updated: '2027-01-02'
+    },
+    {
         id: 'vj-deck-and-clip-in',
         category: 'Editing',
         title: 'The VJ deck, and Clip In',
