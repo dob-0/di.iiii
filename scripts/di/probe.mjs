@@ -180,9 +180,10 @@ export const probeListen = async (port, host = '127.0.0.1', basePath = '/serverX
     try {
         const response = await fetch(`${scheme}://${host}:${port}${basePath}/api/config`, { signal: controller.signal })
         if (!response.ok) return null
-        const listen = (await response.json())?.config?.listen
+        const config = (await response.json())?.config
+        const listen = config?.listen
         if (!listen || typeof listen.lan !== 'boolean') return null
-        return { lan: listen.lan, addresses: Array.isArray(listen.addresses) ? listen.addresses : [] }
+        return { lan: listen.lan, guests: config.requireAuth === true, addresses: Array.isArray(listen.addresses) ? listen.addresses : [] }
     } finally {
         clearTimeout(timer)
     }

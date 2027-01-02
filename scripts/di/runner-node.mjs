@@ -50,13 +50,34 @@ const pidAlive = (pid) => {
 }
 
 /**
+ * The pid file's process, if it is still the one that file was written for. The
+ * file outlives a crash or a reboot and the number is given out again: an
+ * update then took another program for a running di, ended it, and started a di
+ * that was off. Another program = not a di server by its command line, and
+ * started after the file was written.
+ */
+const serverPid = (home) => {
+    const pid = readPid(home)
+    if (!pidAlive(pid)) return null
+    if (isWindows) return pid
+    try {
+        const [, age, args] = /^\s*(\S+)\s+(.*)$/s.exec(spawnSync('ps', ['-p', String(pid), '-o', 'etime=,args='], { encoding: 'utf8' }).stdout)
+        if (args.includes('serverXR/src/index.js')) return pid
+        // [[dd-]hh:]mm:ss
+        const [clock, days = '0'] = age.split('-').reverse()
+        const seconds = Number(days) * 86400 + clock.split(':').reduce((sum, part) => sum * 60 + Number(part), 0)
+        return Date.now() - seconds * 1000 <= fs.statSync(paths(home).pidFile).mtimeMs + 2000 ? pid : null
+    } catch { return pid }
+}
+
+/**
  * Is this install's server up — asked of the supervisor when there is one,
  * else of the pid file.
  */
 export const isRunning = (home, { systemd = null } = {}) => {
     const svc = service.activeService(home, systemd || {})
     if (svc) return service.unitStatus(svc, systemd || {}).active
-    return pidAlive(readPid(home))
+    return serverPid(home) !== null
 }
 
 /**
@@ -131,7 +152,7 @@ export const unitBaseEnv = (home) => ({
  * Wait for the server to answer, the way a browser on this machine would.
  * `gone()` says the process died while we waited; `tail()` is what it said.
  */
-const waitForHealth = async ({ home, port, host, gone, tail, pid = null }) => {
+const waitForHealth = async ({ home, port, host, gone, tail, pid = null, waitMs = 30000 }) => {
     const wildcard = host === '0.0.0.0' || host === '::'
     const cert = readCert(home)
     // A wildcard bind answers on loopback as well, and 0.0.0.0 is not an
@@ -143,7 +164,7 @@ const waitForHealth = async ({ home, port, host, gone, tail, pid = null }) => {
     // browser will.
     const probeHost = cert ? cert.name : (wildcard ? '127.0.0.1' : host)
     const scheme = cert ? 'https' : 'http'
-    const deadline = Date.now() + 30000
+    const deadline = Date.now() + waitMs
     while (Date.now() < deadline) {
         if (await probeHealth(port, probeHost, '/serverXR', scheme)) return { pid: pid ?? undefined, port, host }
         // A certificate this build cannot use (an app older than the https
@@ -177,7 +198,7 @@ const waitForHealth = async ({ home, port, host, gone, tail, pid = null }) => {
  * failed `di up` leaves nothing behind — the same promise the detached start
  * keeps — and the journal lines are the error.
  */
-const startSupervised = async ({ home, svc, port, host, guests, verbose, systemd }) => {
+const startSupervised = async ({ home, svc, port, host, guests, verbose, patient, waitMs, systemd }) => {
     const opts = systemd || {}
     const nodeBin = service.pinnedNode(home) || nodeBinary(home)
     const base = { PATH: [path.dirname(nodeBin), path.join(os.homedir(), '.local', 'bin'), '/usr/local/bin', '/usr/bin', '/bin'].join(':') }
@@ -194,17 +215,22 @@ const startSupervised = async ({ home, svc, port, host, guests, verbose, systemd
     if (verbose) process.stdout.write(`[di] ${svc.unit} (systemd), pid ${first.mainPid}, log: journalctl --user -u ${svc.unit}\n`)
     try {
         const up = await waitForHealth({
-            home, port, host,
+            home, port, host, waitMs,
             pid: first.mainPid,
             // Died while starting: systemd has either given up, or already
             // started it again — a restart counted during OUR start is a crash.
+            // `patient`: dying once on a busy machine is not the end, systemd
+            // has it up again; the third time it is the build.
             gone: () => {
                 const now = service.unitStatus(svc, opts)
-                return now.state === 'failed' || now.restarts > first.restarts
+                return now.state === 'failed' || now.restarts - first.restarts >= (patient ? 3 : 1)
             },
             tail: async () => service.journalTail(svc, 20)
         })
         if (up) return { ...up, pid: service.unitStatus(svc, opts).mainPid, supervisor: svc.unit }
+        // `patient`: a server that ran before we stopped it (an update). It has not died, the
+        // machine is only slow, and systemd watches it: stopping it now would leave di off.
+        if (patient && service.unitStatus(svc, opts).active) return { pid: service.unitStatus(svc, opts).mainPid, port, host, supervisor: svc.unit, slow: true }
         throw new Error(`the server did not answer in time — see: journalctl --user -u ${svc.unit}`)
     } catch (error) {
         try { await service.stopUnit(svc, opts) } catch { /* reported below */ }
@@ -212,7 +238,31 @@ const startSupervised = async ({ home, svc, port, host, guests, verbose, systemd
     }
 }
 
-export const start = async ({ home, port, host = '127.0.0.1', guests = false, verbose = false, systemd = null }) => {
+const isWildcard = (host) => host === '0.0.0.0' || host === '::'
+const termsFile = (home) => path.join(paths(home).run, 'server.terms.json')
+
+/**
+ * What THIS start was told: open to the room (`--lan`), visitors as guests
+ * (`--guests`). Read from what the start itself wrote, so a server too busy to
+ * answer still says it; the two go together, because open without guests hands
+ * every visitor the owner's whole estate. `null` = not written down (a server
+ * started by a di from before this file).
+ */
+export const startTerms = (home, { systemd = null } = {}) => {
+    const svc = service.activeService(home, systemd || {})
+    if (svc && service.unitStatus(svc, systemd || {}).active) {
+        let told = ''
+        try { told = fs.readFileSync(svc.startEnv, 'utf8') } catch (error) { if (error.code !== 'ENOENT') return null }
+        const says = (name) => new RegExp(`^${name}=['"]?([^'"\\n]*)`, 'm').exec(told)?.[1]
+        return { lan: isWildcard(says('HOST')), guests: says('REQUIRE_AUTH') === 'true' }
+    }
+    try {
+        const told = JSON.parse(fs.readFileSync(termsFile(home), 'utf8'))
+        return told.pid === serverPid(home) ? { lan: told.lan === true, guests: told.guests === true } : null
+    } catch { return null }
+}
+
+export const start = async ({ home, port, host = '127.0.0.1', guests = false, verbose = false, patient = false, waitMs = undefined, systemd = null }) => {
     const p = paths(home)
     const versionDir = currentVersionDir(home)
     if (!versionDir) throw new Error('not installed')
@@ -226,7 +276,7 @@ export const start = async ({ home, port, host = '127.0.0.1', guests = false, ve
     // restarts it if it dies. Otherwise the detached start below, unchanged.
     // `systemd` is only ever passed by tests: { run, usable } stand in for the machine.
     const svc = service.activeService(home, systemd || {})
-    if (svc) return startSupervised({ home, svc, port, host, guests, verbose, systemd })
+    if (svc) return startSupervised({ home, svc, port, host, guests, verbose, patient, waitMs, systemd })
 
     const logStream = fs.openSync(p.serverLog, 'a')
     // Detached on every OS, and unref'd on every OS. Windows was the exception
@@ -245,16 +295,18 @@ export const start = async ({ home, port, host = '127.0.0.1', guests = false, ve
 
     child.unref()
     await fsp.writeFile(p.pidFile, String(child.pid))
+    await fsp.writeFile(termsFile(home), JSON.stringify({ pid: child.pid, lan: isWildcard(host), guests: Boolean(guests) }))
 
     if (verbose) process.stdout.write(`[di] pid ${child.pid}, log ${p.serverLog}\n`)
 
     const up = await waitForHealth({
-        home, port, host,
+        home, port, host, waitMs,
         pid: child.pid,
         gone: () => !pidAlive(child.pid),
         tail: () => readLog(home, 20)
     })
     if (up) return up
+    if (patient && pidAlive(child.pid)) return { pid: child.pid, port, host, slow: true }
     throw new Error('the server did not answer in time — see: di logs')
 }
 
@@ -299,9 +351,9 @@ export const ownsServer = (home, { systemd = null } = {}) => isRunning(home, { s
  * where that cannot be read (macOS, Windows). `ss -p` was tried first and
  * shows no pids on some machines, /proc does not depend on it.
  */
-const listenerInodes = (port) => {
+const listeners = (port) => {
     const hex = port.toString(16).toUpperCase().padStart(4, '0')
-    const inodes = []
+    const found = []
     let read = false
     for (const file of ['/proc/net/tcp', '/proc/net/tcp6']) {
         let text
@@ -310,11 +362,12 @@ const listenerInodes = (port) => {
         for (const line of text.split('\n').slice(1)) {
             const cols = line.trim().split(/\s+/)
             // cols: sl local_address rem_address st ... inode(9); st 0A = LISTEN
-            if (cols[3] === '0A' && cols[1]?.endsWith(`:${hex}`) && cols[9]) inodes.push(cols[9])
+            if (cols[3] === '0A' && cols[1]?.endsWith(`:${hex}`) && cols[9]) found.push({ inode: cols[9], wide: /^0+:/.test(cols[1]) })
         }
     }
-    return read ? inodes : null
+    return read ? found : null
 }
+const listenerInodes = (port) => listeners(port)?.map(({ inode }) => inode) ?? null
 
 /** Does any of these pids hold one of these socket inodes. */
 const holdsSocket = (pids, inodes) => pids.some(pid => {
@@ -334,9 +387,21 @@ const holdsSocket = (pids, inodes) => pids.some(pid => {
 export const ownsPort = (home, port, opts = {}) => {
     if (!ownsServer(home, opts)) return false
     const inodes = listenerInodes(port)
-    const mine = [readPid(home), ...strayServers(home)].filter(Boolean)
+    const mine = [serverPid(home), ...strayServers(home)].filter(Boolean)
     if (!inodes || !inodes.length || !mine.length) return true
     return holdsSocket(mine, inodes)
+}
+
+/**
+ * Does this install's server listen to the room? Read from the kernel's own
+ * list, for a server that neither answers nor wrote down how it was started.
+ * Only good enough to tell the person: it cannot say whether visitors were
+ * guests, so nothing is opened on it. No such list (not Linux) = false.
+ */
+export const listensToTheRoom = (home, port) => {
+    const mine = [serverPid(home), ...strayServers(home)].filter(Boolean)
+    const wide = (listeners(port) || []).filter((one) => one.wide).map(({ inode }) => inode)
+    return mine.length > 0 && wide.length > 0 && holdsSocket(mine, wide)
 }
 
 export const stop = async ({ home, systemd = null }) => {
@@ -350,8 +415,9 @@ export const stop = async ({ home, systemd = null }) => {
 }
 
 const stopDetached = async ({ home }) => {
-    const pid = readPid(home)
+    const pid = serverPid(home)
     const strays = strayServers(home).filter(other => other !== pid)
+    await fsp.rm(termsFile(home), { force: true })
     for (const other of strays) {
         try { process.kill(other, 'SIGTERM') } catch { /* already gone */ }
     }

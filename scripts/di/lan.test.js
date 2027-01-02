@@ -146,12 +146,13 @@ describe('status and where ask the server which bind is in force', () => {
         // and nowhere else in the CLI.
         expect(helper.split('probeListen(').length - 1).toBe(2)
         expect(cli.split('probeListen(').length - 1).toBe(2)
-        // open-file, update and restore each ask before their stop; status, where and
+        // open-file, update, restore, `service install` and `service remove` ask before
+        // they stop the server, all through the one `howItStands`; status, where and
         // the already-running branch of up ask to report the reach; invite asks
-        // so the line it prints names an address the other machine can reach;
-        // `service install` and `service remove` ask before they hand the
-        // server over, so a `--lan` start comes back as one.
-        expect(cli.split('probeReach(home, ').length - 1).toBe(9)
+        // so the line it prints names an address the other machine can reach.
+        expect(cli.split('probeReach(home, ').length - 1).toBe(5)
+        expect(cli.split('= await howItStands(home, ').length - 1).toBe(4)
+        expect(cli).toContain('isInstalled(home) ? await howItStands(home, port)')
     })
 })
 
@@ -164,9 +165,9 @@ describe('a restart keeps the bind it found', () => {
             // at the file path's own comment rather than at the command.
             ['// Out of the way first, like the snapshot path above', 'const cmdUninstall']]) {
             const body = cli.slice(cli.indexOf(from), cli.indexOf(to))
-            const asked = body.indexOf('const wasLan = wasRunning ? Boolean((await probeReach(home, ')
+            const asked = body.indexOf('const was = await howItStands(home, ')
             const stopped = body.indexOf('.stop({ home })')
-            const restarted = body.indexOf("flags: { 'no-open': true, lan: wasLan }")
+            const restarted = body.indexOf('await bringBack(was)')
             expect(asked, `${from.slice(0, 40)} never asks`).toBeGreaterThan(-1)
             expect(asked, `${from.slice(0, 40)} asks after stopping`).toBeLessThan(stopped)
             expect(restarted, `${from.slice(0, 40)} restarts without the bind`).toBeGreaterThan(stopped)

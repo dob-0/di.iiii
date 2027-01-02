@@ -31,7 +31,7 @@ const RECHECK_MS = 1500
 
 export async function callRing(path = '', { method = 'GET', body } = {}) {
     try {
-        const res = await fetch(`${apiBaseUrl}/api/monitor/ring${path}`, { method, credentials: 'include', headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined })
+        const res = await fetch(`${apiBaseUrl}/api/monitor/ring${path}`, { method, credentials: 'include', headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(navigator.webdriver ? { 'x-di-driven': '1' } : {}) }, body: body ? JSON.stringify(body) : undefined })
         const json = await res.json().catch(() => ({}))
         return { ...json, status: res.status, ok: res.ok && json.ok === true }
     } catch {
@@ -266,8 +266,8 @@ export default function ToolRingSection({ load = callRing }) {
                     </dd>
                     {'place' in draft ? (
                         <>
-                            <dt>Over a chat, the clock, di</dt>
-                            <dd><Choice label="What the ring shows over a chat, the clock or a di window" options={[[true, 'Their own tools'], [false, 'Always this ring']]} value={draft.place} onPick={(place) => change({ ...draft, place })} /></dd>
+                            <dt>Over a chat, the clock, a page</dt>
+                            <dd><Choice label="What the ring shows over a chat, the clock or a page" options={[[true, 'Their own tools'], [false, 'Always this ring']]} value={draft.place} onPick={(place) => change({ ...draft, place })} /></dd>
                         </>
                     ) : null}
                     <dt>On top</dt>

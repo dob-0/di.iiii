@@ -379,6 +379,8 @@ export const ui = {
     notRunning: () => 'not running.',
 
     starting: () => style.dim('starting…'),
+    startedSlow: () => 'started. this machine is very busy, so it may take a few minutes to answer — see: di status',
+    backForThisMachineOnly: () => `this di was open to the network, but it was too busy to say on what terms. it is back for this machine only. to open it again: ${CMD} up --lan (with --guests, visitors get their own space)`,
     installing: (version) => style.dim(`installing ${version}…`),
 
     // The file menu. A space bundle is one file holding everything a piece of
