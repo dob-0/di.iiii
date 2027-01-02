@@ -224,7 +224,7 @@ const ClosedDoorCard = ({
     useDocumentTitle(uniform || !exists ? 'Not found — di.iiii' : null)
     return (
     <Box sx={cardFrameSx}>
-        <Stack spacing={2} sx={{ ...cardSx, width: '100%', maxWidth: 360, px: 3, py: 4, border: '1px solid var(--ui-border)', borderRadius: 2, background: 'var(--ui-surface)', alignItems: 'flex-start' }}>
+        <Stack spacing={2} sx={{ ...cardSx, width: '100%', maxWidth: 'min(360px, calc(100vw - 80px))', px: 3, py: 4, border: '1px solid var(--ui-border)', borderRadius: 2, background: 'var(--ui-surface)', alignItems: 'flex-start' }}>
             {/* The mark is a link to the front page (audit F071, 2026-10-28). */}
             <BrandHomeLink />
             {uniform ? (
@@ -474,7 +474,7 @@ function AuthGateInner({
             if (explainOutOfScope) {
                 return (
                     <Box sx={cardFrameSx}>
-                        <Stack spacing={2} sx={{ ...cardSx, width: '100%', maxWidth: 360, px: 3, py: 4, border: '1px solid var(--ui-border)', borderRadius: 2, background: 'var(--ui-surface)', alignItems: 'flex-start' }}>
+                        <Stack spacing={2} sx={{ ...cardSx, width: '100%', maxWidth: 'min(360px, calc(100vw - 80px))', px: 3, py: 4, border: '1px solid var(--ui-border)', borderRadius: 2, background: 'var(--ui-surface)', alignItems: 'flex-start' }}>
                             <Typography variant="h6" sx={{ color: 'var(--ui-text-primary)', fontWeight: 700, letterSpacing: '-0.02em' }}>
                                 di<span style={{ color: 'var(--ui-accent)' }}>.</span>iiii
                             </Typography>
@@ -544,7 +544,7 @@ function AuthGateInner({
                 sx={{
                     ...cardSx,
                     width: '100%',
-                    maxWidth: 360,
+                    maxWidth: 'min(360px, calc(100vw - 80px))',
                     px: 3,
                     py: 4,
                     border: '1px solid var(--ui-border)',
@@ -681,7 +681,7 @@ function SignInSurfaceInner({ onSignedIn = null }) {
 
     return (
         <Box sx={cardFrameSx}>
-            <Stack spacing={2} sx={{ ...cardSx, width: '100%', maxWidth: 360, px: 3, py: 4, border: '1px solid var(--ui-border)', borderRadius: 2, background: 'var(--ui-surface)', alignItems: 'flex-start' }}>
+            <Stack spacing={2} sx={{ ...cardSx, width: '100%', maxWidth: 'min(360px, calc(100vw - 80px))', px: 3, py: 4, border: '1px solid var(--ui-border)', borderRadius: 2, background: 'var(--ui-surface)', alignItems: 'flex-start' }}>
                 <Typography variant="h6" sx={{ color: 'var(--ui-text-primary)', fontWeight: 700, letterSpacing: '-0.02em' }}>
                     di<span style={{ color: 'var(--ui-accent)' }}>.</span>iiii
                 </Typography>

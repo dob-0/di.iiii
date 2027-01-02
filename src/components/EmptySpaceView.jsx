@@ -4,6 +4,9 @@ import { canEditSession } from '../shared/visitorChrome.js'
 import { buildSpacesPath, buildStudioHubPath } from '../studio/utils/studioRouting.js'
 import { buildFrontPagePath } from '../utils/spaceRouting.js'
 import { emptySpaceSentence } from './emptySpaceWords.js'
+import useLocalInstall from '../hooks/useLocalInstall.js'
+import usePhone from '../hooks/usePhone.js'
+import SurfaceBar from './SurfaceBar.jsx'
 
 // What a space with nothing in it opens: its name, one sentence that says it
 // is empty (not broken), the way out, and for a session that can edit here,
@@ -20,8 +23,16 @@ const linkStyle = { display: 'inline-flex', alignItems: 'center', minHeight: 44,
 const textStyle = { margin: '0.75rem 0 0', fontSize: 14, lineHeight: 1.5, opacity: 0.75 }
 const exitsStyle = { display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }
 
+// On a phone an empty space keeps the bar under the thumb; its one filled button starts the first project.
+function EmptyBar({ spaceId, title, canEdit }) {
+    const localInstall = useLocalInstall()
+    const start = canEdit ? { key: 'studio', label: 'Edit', href: buildStudioHubPath(spaceId), strong: true, inApp: true } : null
+    return <SurfaceBar phoneOnly space={spaceId} spaceLabel={title} isLocalInstall={localInstall.isLocal} phone={{ add: start }} />
+}
+
 export default function EmptySpaceView({ spaceId, title }) {
     const session = useAuthSession()
+    const onPhone = usePhone()
     const canEdit = canEditSession(session, spaceId, isSpaceInSessionScope)
     return (
         <div style={wrapStyle}>
@@ -38,6 +49,7 @@ export default function EmptySpaceView({ spaceId, title }) {
                     <a href={buildSpacesPath()} style={linkStyle}>See spaces</a>
                 </nav>
             </div>
+            {onPhone && <EmptyBar spaceId={spaceId} title={title} canEdit={canEdit} />}
         </div>
     )
 }

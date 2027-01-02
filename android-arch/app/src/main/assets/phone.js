@@ -32,15 +32,27 @@
     const link = e.target.closest?.('a[download]')
     if (link && take(link)) e.preventDefault()
   }, true)
-  const root = document.documentElement
-  let later = 0
-  const look = () => {
-    const own = root.classList.contains('has-phone-bar') && !root.classList.contains('phone-bar-bare')
-    clearTimeout(later)
-    // From one page of di to the next the bar is gone for a moment; the strip does not jump in for that.
-    later = setTimeout(() => iiiiPhone.bar(pass, own), own ? 0 : 1000)
-  }
-  new MutationObserver(look).observe(root, { attributeFilter: ['class'] })
-  look()
   if (navigator.clipboard) navigator.clipboard.writeText = async (text) => iiiiPhone.copy(pass, String(text))
+  // Android's back closes the list behind More before it leaves the page (MainActivity.kt asks first).
+  window.iiiiBack = () => {
+    if (!document.querySelector('.pbar-more')) return false
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    return true
+  }
+  const watch = () => {
+    const root = document.documentElement
+    if (!root) return false
+    let later = 0
+    const look = () => {
+      const own = root.classList.contains('has-phone-bar') && !root.classList.contains('phone-bar-bare')
+      clearTimeout(later)
+      // From one page of di to the next the bar is gone for a moment; the strip does not jump in for that.
+      later = setTimeout(() => iiiiPhone.bar(pass, own), own ? 0 : 1000)
+    }
+    new MutationObserver(look).observe(root, { attributeFilter: ['class'] })
+    look()
+    return true
+  }
+  // This may run before the page has its first element.
+  if (!watch()) new MutationObserver((_, first) => { if (watch()) first.disconnect() }).observe(document, { childList: true })
 })

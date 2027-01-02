@@ -1217,6 +1217,8 @@
 .has-phone-bar .ssh-spaces-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--di-space-3);
+    /* An opened card takes the full width; the next tile fills the half row it would leave. */
+    grid-auto-flow: dense;
 }
 
 /* Its dots open the whole card, over the whole width. */

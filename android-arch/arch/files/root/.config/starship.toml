@@ -1,12 +1,15 @@
 "$schema" = 'https://starship.rs/config-schema.json'
 
+# One short line: a phone has room for little more.
+add_newline = false
+format = "$directory$git_branch$git_status$cmd_duration$character"
 scan_timeout = 200
 continuation_prompt = "[.](bright-black) "
 
 [character]
-success_symbol = "[>](bold green)"
-error_symbol = "[x](bold red)"
-vimcmd_symbol = "[<](bold green)"
+success_symbol = "[❯](bold cyan)"
+error_symbol = "[❯](bold red)"
+vimcmd_symbol = "[<](bold cyan)"
 vimcmd_visual_symbol = "[<](bold yellow)"
 vimcmd_replace_symbol = "[<](bold purple)"
 vimcmd_replace_one_symbol = "[<](bold purple)"
@@ -79,6 +82,7 @@ format = "via [$symbol($version )(target $tfm )]($style)"
 symbol = ".NET "
 
 [directory]
+style = "white"
 read_only = " ro"
 
 [docker_context]

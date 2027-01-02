@@ -294,10 +294,12 @@ class MainActivity : Activity() {
         val web = di
         when {
             inArch -> choose(arch = false)
-            web != null && web.canGoBack() -> web.goBack()
-            else -> moveTaskToBack(true)
+            web != null && diHasBar -> web.evaluateJavascript("iiiiBack()") { closed -> if (closed != "true") leave(web) }
+            else -> leave(web)
         }
     }
+
+    private fun leave(web: WebView?) { if (web != null && web.canGoBack()) web.goBack() else moveTaskToBack(true) }
 
     override fun onDestroy() {
         if (EngineService.onState === ear) EngineService.onState = null

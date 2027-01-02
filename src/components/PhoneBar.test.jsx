@@ -58,6 +58,18 @@ describe('the phone\'s one bar', () => {
         }
     })
 
+    it('closes More on a phone\'s own back, and asks for it only while More is open', () => {
+        const open = new Set()
+        vi.stubGlobal('CloseWatcher', class { constructor() { open.add(this) } destroy() { open.delete(this) } })
+        render(<PhoneBar items={[]} more={[{ key: 'help', label: 'Help' }]} />)
+        expect(open.size).toBe(0)
+        fireEvent.click(more())
+        act(() => [...open][0].onclose())
+        expect(more()).toHaveAttribute('aria-expanded', 'false')
+        expect(open.size).toBe(0)
+        vi.unstubAllGlobals()
+    })
+
     it('a place inside di.iiii opens without leaving the page; any other is an ordinary link', () => {
         render(<PhoneBar items={[{ key: 'a', label: 'Spaces', href: '/spaces', inApp: true }, { key: 'b', label: 'Light', href: '/light/' }]} />)
         fireEvent.click(screen.getByText('Spaces'))

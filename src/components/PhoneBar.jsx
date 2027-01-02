@@ -47,7 +47,7 @@ export default function PhoneBar({ items = [], more = [], here = null, facts = n
         return () => root.classList.remove('has-phone-bar', 'phone-bar-over', 'phone-bar-bare')
     }, [over, bare])
 
-    // More closes on a choice, a press anywhere else, or Escape.
+    // More closes on a choice, a press anywhere else, Escape, or a phone's back.
     useEffect(() => {
         if (shown !== 'more') return undefined
         const away = (event) => {
@@ -56,7 +56,11 @@ export default function PhoneBar({ items = [], more = [], here = null, facts = n
         }
         window.addEventListener('pointerdown', away)
         window.addEventListener('keydown', away)
+        // A phone's own "back" closes what is open before it leaves the page (the app on a phone asks by itself: phone.js).
+        const back = typeof window.CloseWatcher === 'function' ? new window.CloseWatcher() : null
+        if (back) back.onclose = () => setOpen(firstRow)
         return () => {
+            back?.destroy()
             window.removeEventListener('pointerdown', away)
             window.removeEventListener('keydown', away)
         }

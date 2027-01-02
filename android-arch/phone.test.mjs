@@ -177,13 +177,21 @@ test('a page of di says when it has a bar of its own, and the strip does not jum
   const page = {
     window: {}, navigator: {}, setTimeout, clearTimeout,
     HTMLAnchorElement: class { click() {} },
-    MutationObserver: class { constructor(f) { changed = f } observe() {} },
-    document: { addEventListener() {}, documentElement: { classList: { contains: (n) => names.has(n) } } },
+    MutationObserver: class {
+      constructor(f) { this.changed = () => f([], this) }
+      observe(node) { assert.ok(node, 'there must be something to watch'); ({ changed } = this) }
+      disconnect() {}
+    },
+    KeyboardEvent: class { constructor(type, { key }) { Object.assign(this, { type, key }) } },
+    document: { addEventListener() {}, documentElement: null, querySelector: () => null },
     iiiiPhone: { bar: (pass, own) => said.push([pass, own]) }
   }
   const script = readFileSync(new URL('./app/src/main/assets/phone.js', import.meta.url), 'utf8').trim()
   vm.runInNewContext(`(${script.replace(/^(\/\/.*\n)+/, '')})('a-pass')`, page)
   const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+  // The app's words run before the page has its first element.
+  page.document.documentElement = { classList: { contains: (n) => names.has(n) } }
+  changed()
   await wait(1100)
   assert.deepEqual(said.splice(0), [['a-pass', false]])
   names.add('has-phone-bar'); changed()
@@ -193,6 +201,13 @@ test('a page of di says when it has a bar of its own, and the strip does not jum
   names.add('has-phone-bar'); changed()
   await wait(1100)
   assert.deepEqual(said.splice(0), [['a-pass', true], ['a-pass', true]])
+  // Android's back: the list behind More closes first, and only then the page is left.
+  assert.equal(page.window.iiiiBack(), false)
+  const pressed = []
+  page.document.querySelector = () => ({})
+  page.window.dispatchEvent = (e) => pressed.push(e.key)
+  assert.equal(page.window.iiiiBack(), true)
+  assert.deepEqual(pressed, ['Escape'])
   // A visitor's page has only the plain row, with no di.stro on it: the strip stays.
   names.add('phone-bar-bare'); changed()
   await wait(1100)
