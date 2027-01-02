@@ -9,5 +9,6 @@
 - A server that ran before and is only slow to answer after the restart is left running; before, it was stopped after
   30 seconds. A start typed by a person keeps the old rule.
 - `scripts/di/comesBack.test.js` runs a real update over a server that never answers: red on the old code, green now.
+- The row for the tool ring now says "a page" (a di window or a web page), on its settings page and in the wiki.
 - Not done: the update that brings this fix is still run by the old code. The trial start of a new version picks its port
   by the clock, not a free one (`smokeTest` in `install.mjs`), as before.

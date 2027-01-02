@@ -266,8 +266,8 @@ export default function ToolRingSection({ load = callRing }) {
                     </dd>
                     {'place' in draft ? (
                         <>
-                            <dt>Over a chat, the clock, di</dt>
-                            <dd><Choice label="What the ring shows over a chat, the clock or a di window" options={[[true, 'Their own tools'], [false, 'Always this ring']]} value={draft.place} onPick={(place) => change({ ...draft, place })} /></dd>
+                            <dt>Over a chat, the clock, a page</dt>
+                            <dd><Choice label="What the ring shows over a chat, the clock or a page" options={[[true, 'Their own tools'], [false, 'Always this ring']]} value={draft.place} onPick={(place) => change({ ...draft, place })} /></dd>
                         </>
                     ) : null}
                     <dt>On top</dt>
