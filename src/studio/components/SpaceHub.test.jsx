@@ -2,6 +2,7 @@ import React from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SpaceHub, { resetSpaceCardPosters } from './SpaceHub.jsx'
+import { PHONE_QUERY } from '../../hooks/usePhone.js'
 import { SPACE_CARD_PREVIEWS_KEY } from '../utils/spaceCardMode.js'
 import { navigateToStudioPath } from '../utils/studioRouting.js'
 import { WORKS } from '../../works/works.js'
@@ -96,8 +97,11 @@ vi.mock('../../project/services/projectsApi.js', () => ({
     updateProject: vi.fn()
 }))
 
+// The home doors are the one thing on this page that calls the client by itself.
+const apiFetch = vi.fn()
 vi.mock('../../services/apiClient.js', () => ({
     hasServerApi: false,
+    apiFetch: (...args) => apiFetch(...args),
     getApiAuthProviders: (...args) => getApiAuthProviders(...args),
     getOAuthUrl: (provider) => `/serverXR/api/auth/${provider}`
 }))
@@ -162,6 +166,8 @@ describe('SpaceHub', () => {
         getServerConfig.mockReset()
         getServerConfig.mockResolvedValue({})
         getApiAuthProviders.mockReset()
+        apiFetch.mockReset()
+        apiFetch.mockResolvedValue({ doors: [{ id: 'd1', name: 'Lamp', address: 'http://192.0.2.5:8080/' }] })
         mockAppNavigate.mockReset()
         mockEnter.mockReset()
         updateServerSpace.mockReset()
@@ -770,6 +776,45 @@ describe('SpaceHub', () => {
 
         await waitFor(() => expect(uploadServerAsset).toHaveBeenCalledWith('mine', file))
         await waitFor(() => expect(updateServerSpace).toHaveBeenCalledWith('mine', { previewImageAssetId: 'newcover' }))
+    })
+
+    it('an admin finds the home buttons first in the top row; nobody else, and not twice under the local home', async () => {
+        listServerSpaces.mockResolvedValue([{ id: 'mine', label: 'Mine', isOwner: true }])
+        const { unmount } = render(<SpaceHub />)
+        await findCard('mine')
+        expect(apiFetch).not.toHaveBeenCalled()
+        expect(screen.queryByRole('button', { name: 'Add a button' })).toBeNull()
+        unmount()
+
+        authState = { ...authState, role: 'admin' }
+        const page = render(<SpaceHub />)
+        const link = await screen.findByRole('link', { name: 'Lamp' })
+        expect(document.querySelector('.ssh-actions').firstElementChild).toBe(link)
+        fireEvent.click(screen.getByRole('button', { name: 'Add a button' }))
+        expect(screen.getByRole('region', { name: 'Add a button' })).toBeInTheDocument()
+        page.unmount()
+
+        apiFetch.mockClear()
+        render(<SpaceHub homeDoors={{ doors: [{ id: 'd1', name: 'Lamp', address: 'http://192.0.2.5:8080/' }], open: false }} />)
+        await findCard('mine')
+        expect(apiFetch).not.toHaveBeenCalled()
+        expect(screen.queryByRole('link', { name: 'Lamp' })).toBeNull()
+    })
+
+    it('on a phone the home buttons are the first rows behind More, and the top stays one line', async () => {
+        window.matchMedia = (query) => ({ matches: query === PHONE_QUERY, addEventListener() {}, removeEventListener() {} })
+        listServerSpaces.mockResolvedValue([{ id: 'mine', label: 'Mine', isOwner: true }])
+        const toggle = vi.fn()
+        render(<SpaceHub homeDoors={{ doors: [{ id: 'd1', name: 'Lamp', address: 'http://192.0.2.5:8080/' }], open: false, toggle }} />)
+        await screen.findByRole('navigation', { name: 'Phone bar' })
+        expect(screen.queryByRole('link', { name: 'Lamp' })).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'More' }))
+        const rows = [...screen.getByRole('navigation', { name: 'More' }).children]
+        expect(rows.slice(0, 2).map((row) => row.textContent)).toEqual(['Lamp', 'Add a button'])
+        expect(rows[0]).toHaveAttribute('href', 'http://192.0.2.5:8080/')
+        fireEvent.click(rows[1])
+        expect(toggle).toHaveBeenCalledTimes(1)
+        delete window.matchMedia
     })
 
     it('gives admins management everywhere, but not Set main -- that only lives in /admin now', async () => {

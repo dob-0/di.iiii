@@ -17,6 +17,7 @@ part that carries and runs it, is.
 
 ## Build
 
+    (cd .. && npm run di:pack -- --version=<number>-dev.<commit>)   # or the runtime of a release; each build has a name of its own
     ./build.sh x86 di-runtime-<version>.tar.gz     # the test phone on a computer
     ./build.sh arm di-runtime-<version>.tar.gz     # a real phone
 

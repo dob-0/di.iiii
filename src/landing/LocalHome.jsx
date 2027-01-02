@@ -8,6 +8,7 @@ import { listServerSpaces } from '../services/serverSpaces.js'
 import WifiPanel from './WifiPanel.jsx'
 import usePhone from '../hooks/usePhone.js'
 import { JOIN_MACHINE_HASH, WIFI_HASH } from '../components/phoneParts.js'
+import { HomeDoorLinks, HomeDoorsPanel, useHomeDoors } from '../components/HomeDoors.jsx'
 
 // `#join` opens the Wifi panel and `#machine` the form that joins another di.iiii, straight away: an address that can be
 // handed to a screen (di-show http://diiii.localhost/#join), a wiki link, or the phone's More.
@@ -35,6 +36,7 @@ export default function LocalHome() {
     const [joining, setJoining] = useState(() => hashIs(JOIN_MACHINE_HASH))
     const [joinOpen, setJoinOpen] = useState(() => hashIs(WIFI_HASH))
     const onPhone = usePhone()
+    const homeDoors = useHomeDoors()
 
     useEffect(() => {
         const follow = () => {
@@ -91,6 +93,7 @@ export default function LocalHome() {
                     {/* The other half of "Invite a machine": four words from another di.iiii. */}
                     <button type="button" className="lh-join" aria-expanded={joining} onClick={() => (joining ? closeJoining() : setJoining(true))}>Join</button>
                     <a href="/?tour=1">What is di.iiii?</a>
+                    <HomeDoorLinks home={homeDoors} className="lh-door-button" />
                 </span>}
             </div>
             {joining && (
@@ -103,7 +106,8 @@ export default function LocalHome() {
                     <WifiPanel onClose={closeWifi} />
                 </div>
             )}
-            <SpaceHub />
+            <HomeDoorsPanel home={homeDoors} />
+            <SpaceHub homeDoors={homeDoors} />
         </StudioThemeProvider>
     )
 }

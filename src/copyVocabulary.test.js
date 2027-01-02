@@ -124,6 +124,7 @@ const COPY_FILES = [
     'src/components/AuthGate.jsx',
     'src/components/EditorLayoutContainer.jsx',
     'src/components/EditorOverlays.jsx',
+    'src/components/HomeDoors.jsx',
     'src/components/MobileEditorShell.jsx',
     'src/components/PreferencesPage.jsx',
     'src/components/WebglContextGuard.jsx',

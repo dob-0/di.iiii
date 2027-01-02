@@ -11,7 +11,7 @@ import { useAccountDoor } from './accountDoor.js'
  * not fit a thumb's width waits behind More, never off the edge. The page's own tools may be a ROW: an item with `row`
  * opens it right above the bar, so nothing lies over the picture.
  *
- * An item: { key, label, href | onPress, on, strong, row, name }. `strong` is the one filled button, `name` what a screen
+ * An item: { key, label, href | onPress, on, strong, row, name, rel }. `strong` is the one filled button, `name` what a screen
  * reader hears when the label is a sign ("+"). `bare` leaves the row alone, with no places under it.
  */
 
@@ -75,6 +75,7 @@ export default function PhoneBar({ items = [], more = [], here = null, facts = n
                     key={item.key}
                     className={classes}
                     href={item.href}
+                    rel={item.rel}
                     aria-label={item.name}
                     aria-current={item.key === here ? 'page' : undefined}
                     onClick={(event) => {
