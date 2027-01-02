@@ -31,7 +31,7 @@ const RECHECK_MS = 1500
 
 export async function callRing(path = '', { method = 'GET', body } = {}) {
     try {
-        const res = await fetch(`${apiBaseUrl}/api/monitor/ring${path}`, { method, credentials: 'include', headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined })
+        const res = await fetch(`${apiBaseUrl}/api/monitor/ring${path}`, { method, credentials: 'include', headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(navigator.webdriver ? { 'x-di-driven': '1' } : {}) }, body: body ? JSON.stringify(body) : undefined })
         const json = await res.json().catch(() => ({}))
         return { ...json, status: res.status, ok: res.ok && json.ok === true }
     } catch {

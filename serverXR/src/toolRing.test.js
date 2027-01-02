@@ -3,10 +3,11 @@
 // touches a ring, a desktop or a settings file.
 import { createRequire } from 'node:module'
 import { EventEmitter } from 'node:events'
+import { request } from 'node:http'
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const require = createRequire(import.meta.url)
 const express = require('express')
@@ -90,6 +91,33 @@ describe('the ring\'s door: who may', () => {
             }
         }
         expect(s.calls).toEqual([])
+        await s.close()
+    })
+    // a page on another port keeps its own Host through a dev proxy: fetch cannot send one, so plain http
+    const asHost = (url, method, host, headers = {}) => new Promise((resolve, reject) => {
+        const req = request(url, { method, headers: { 'content-type': 'application/json', host, origin: `http://${host}`, ...headers } }, (res) => {
+            let body = ''
+            res.on('data', (part) => { body += part }).on('end', () => resolve({ status: res.statusCode, body: JSON.parse(body) }))
+        })
+        req.on('error', reject)
+        req.end(method === 'PUT' ? '{"settings":{}}' : method === 'POST' ? '{}' : undefined)
+    })
+    afterEach(() => { vi.unstubAllEnvs() })
+    it('a test never saves over the real ring: a driven page, a headless browser, a copy on another port; reading stays', async () => {
+        vi.stubEnv('DI_TOOL_RING_CONFIG', '')
+        const s = await serve(null)
+        const own = new URL(s.url).host
+        const tests = [[own, { 'x-di-driven': '1' }], [own, { 'user-agent': 'Mozilla/5.0 HeadlessChrome/140.0' }], ['localhost:5199', {}]]
+        for (const [host, mark] of tests) {
+            for (const [url, method] of [[s.url, 'PUT'], [`${s.url}/back`, 'POST']]) {
+                expect(await asHost(url, method, host, mark), `${method} ${host}`).toMatchObject({ status: 403, body: { error: 'a test' } })
+            }
+            expect((await asHost(s.url, 'GET', host, mark)).status).toBe(200)
+        }
+        expect(s.calls.map((c) => c.args[1])).toEqual(['get', 'get', 'get'])
+        for (const host of [own, 'diiii.localhost', 'localhost:443']) expect((await asHost(s.url, 'PUT', host)).status, host).toBe(200)
+        vi.stubEnv('DI_TOOL_RING_CONFIG', '/tmp/a-ring-of-its-own')
+        for (const [host, mark] of tests) expect((await asHost(s.url, 'PUT', host, mark)).status).toBe(200)
         await s.close()
     })
     it('is hidden on the dev and prod tiers, and refuses a person who is not an admin', async () => {
