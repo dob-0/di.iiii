@@ -428,20 +428,6 @@ export const WIKI_ARTICLES = [
         updated: '2027-01-02'
     },
     {
-        id: 'phone-tools-and-wifi-debugging',
-        category: 'Spaces & access',
-        title: 'di.stro on an Android phone: its tools and Wi-Fi debugging',
-        summary: 'The iiii app brings its command line tools by itself, and keeps Android\'s own Wi-Fi debugging on when you ask it to.',
-        body: [
-            'THE TOOLS COME BY THEMSELVES. In the app, di.stro is the command line. On Wi-Fi it fetches two chats: type diiii for di\'s own chat, with the model that runs on the phone, or claude for Claude Code, which asks you to sign in once. The greeting says what is still on the way.',
-            'WI-FI DEBUGGING, ONCE. In Android\'s Settings turn on Developer options. Put Settings beside the iiii app on the screen, open Wireless debugging and choose Pair device with pairing code. It shows a port and a code; type them in di.stro: phone pair PORT CODE. From then on phone opens the phone\'s own shell, with no other app and no cable.',
-            'AFTER THAT the app switches Wi-Fi debugging on again after each new connection and each restart. Android itself asks once for each Wi-Fi whether you allow it there.',
-            'SEE IT, END IT. phone debug says how it stands. phone debug off ends it, and the app leaves the setting alone from then on.'
-        ],
-        tags: ['android', 'phone', 'app', 'di.stro', 'wifi debugging', 'adb', 'developer', 'claude', 'diiii'],
-        updated: '2027-01-02'
-    },
-    {
         id: 'vj-deck-and-clip-in',
         category: 'Editing',
         title: 'The VJ deck, and Clip In',
