@@ -208,6 +208,14 @@ const flattenInto = async (from, into) => {
     }
 }
 
+/** The number in the pid file may belong to another program by now. Linux says which one it is; elsewhere alive is enough. */
+const keeperAlive = async (k, pid) => {
+    if (!pid) return false
+    try { process.kill(pid, 0) } catch { return false }
+    const typed = await fsp.readFile(path.join('/proc', String(pid), 'cmdline'), 'utf8').catch(() => null)
+    return typed === null || typed.includes(k.server)
+}
+
 export const keeperStatus = async (home) => {
     const k = keeperPaths(home)
     const [model, server] = await Promise.all([
@@ -217,8 +225,7 @@ export const keeperStatus = async (home) => {
     const env = readEnv(home)
     let pid = 0
     try { pid = Number(await fsp.readFile(k.pidFile, 'utf8')) } catch { pid = 0 }
-    let running = false
-    if (pid) { try { process.kill(pid, 0); running = true } catch { running = false } }
+    const running = await keeperAlive(k, pid)
     return {
         installed: Boolean(model && server),
         model: model ? MODEL.name : null,
@@ -328,8 +335,8 @@ export const startKeeper = async (home, { port = KEEPER_PORT, threads = 4 } = {}
     })
     child.unref()
     if (!child.pid) return null
+    await fsp.writeFile(k.startFile, `${child.pid} ${from}`) // before the pid: a second `di chat` may look in between
     await fsp.writeFile(k.pidFile, String(child.pid))
-    await fsp.writeFile(k.startFile, `${child.pid} ${from}`)
     return keeperStatus(home)
 }
 
@@ -344,7 +351,9 @@ export const keeperHasItsPlace = async (home, timeoutMs = 60_000) => {
         const { running, pid } = await keeperStatus(home)
         if (!running) return false
         const [started, from] = (await fsp.readFile(k.startFile, 'utf8').catch(() => '')).split(' ').map(Number)
-        if (started !== pid) return true // started by a di from before this note: it would have ended long ago
+        const size = (await fsp.stat(k.log).catch(() => null))?.size ?? 0
+        // Started by a di from before this note, or its log was emptied since: it would have ended long ago.
+        if (started !== pid || size < from) return true
         let said = ''
         for await (const part of fs.createReadStream(k.log, { start: from, encoding: 'utf8' })) said += part
         if (said.includes('listening on')) return true

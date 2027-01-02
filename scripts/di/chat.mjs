@@ -169,6 +169,8 @@ export const chatConfig = (places) => {
     return {
         $schema: 'https://opencode.ai/config.json',
         autoupdate: false,
+        // OpenCode asks these places by itself. di asked them before, and on a phone asks none but its own keeper.
+        policies: ['ollama', 'lmstudio', 'vllm'].map((resource) => ({ action: 'provider.use', resource, effect: 'deny' })),
         // With only a small model here, Build keeps OpenCode's own choice: its words do not fit into a small window.
         ...(big ? { model: big.id, small_model: big.id } : {}),
         ...(Object.keys(providers).length ? { providers } : {}),
@@ -213,6 +215,10 @@ export const openChat = (home, args = [], { env = process.env } = {}) => new Pro
         env: {
             ...env,
             ...folders,
+            // The person's own OpenCode may be told by these where its talks and settings are.
+            OPENCODE_DB: undefined,
+            OPENCODE_CONFIG: undefined,
+            OPENCODE_CONFIG_CONTENT: undefined,
             OPENCODE_CONFIG_DIR: config,
             OPENCODE_DISABLE_AUTOUPDATE: '1',
             // A project's rules for big agents would fill a small model's window before the first question.

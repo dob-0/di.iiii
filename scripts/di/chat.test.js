@@ -1,5 +1,7 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
@@ -101,19 +103,30 @@ describe('on a phone, where any app can answer on 127.0.0.1', () => {
         expect(await asked(false, { DI_CHAT_MODELS: '10.0.0.7:8090, not an address' })).toEqual(['10.0.0.7'])
     })
 
-    it('the keeper has its place only when its own log says so', async () => {
+    it.skipIf(process.platform === 'win32')('the keeper has its place only when its own log says so', async () => {
         const at = home()
         const { pidFile, startFile, log } = keeperPaths(at)
         fs.mkdirSync(path.dirname(pidFile), { recursive: true })
         fs.mkdirSync(path.dirname(log), { recursive: true })
-        fs.writeFileSync(pidFile, String(process.pid))
+        const { server } = keeperPaths(at)
+        fs.mkdirSync(path.dirname(server), { recursive: true })
+        fs.writeFileSync(server, '#!/bin/sh\nsleep 20\n', { mode: 0o755 })
+        const ours = spawn(server)
+        onTestFinished(() => { ours.kill() })
+        await once(ours, 'spawn')
+        fs.writeFileSync(pidFile, String(ours.pid))
         const before = 'srv  llama_server: listening on http://127.0.0.1:8099\n'
         fs.writeFileSync(log, before)
-        fs.writeFileSync(startFile, `${process.pid} ${before.length}`)
+        fs.writeFileSync(startFile, `${ours.pid} ${before.length}`)
         expect(await keeperHasItsPlace(at, 300)).toBe(false)
         fs.appendFileSync(log, before)
         expect(await keeperHasItsPlace(at, 300)).toBe(true)
+        fs.rmSync(log)
+        expect(await keeperHasItsPlace(at, 300)).toBe(true)
         fs.writeFileSync(pidFile, '999999999')
+        expect(await keeperHasItsPlace(at, 300)).toBe(false)
+        if (process.platform !== 'linux') return
+        fs.writeFileSync(pidFile, String(process.pid)) // alive, and not the keeper
         expect(await keeperHasItsPlace(at, 300)).toBe(false)
     })
 })
@@ -126,6 +139,10 @@ describe('what OpenCode is told', () => {
         expect(made.agents.helper.permissions[0]).toEqual({ action: '*', resource: '*', effect: 'deny' })
         expect(made.agents.helper.permissions.map((p) => p.action)).not.toContain('bash')
         expect(made.model).toBeUndefined()
+    })
+
+    it('OpenCode does not look for models by itself: di did, and on a phone it believes only its own', () => {
+        expect(chatConfig([]).policies).toContainEqual({ action: 'provider.use', resource: 'ollama', effect: 'deny' })
     })
 
     it('a model that can read it all is the one that opens', () => {

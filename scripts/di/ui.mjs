@@ -638,8 +638,8 @@ export const ui = {
     // to spend 859 MiB on a thing should be told what they get for it in the
     // same breath, and told that this small model is not the one that writes.
     keeperGetting: (model, build) => [
-        `fetching the keeper — ${model.name}, ${(model.bytes / 1e6).toFixed(0)} MB, ${model.licence}`,
-        style.dim(`and llama.cpp ${build} to run it. once. then it is yours, offline, forever.`)
+        `fetching the keeper — ${model.name}, ${(model.bytes / 1e6).toFixed(0)} MB`,
+        style.dim(`${model.licence}. llama.cpp ${build} runs it.\nonce. then it is yours, offline, forever.`)
     ].join('\n'),
 
     keeperAlreadyHere: (name, root) => `${name} is already here — ${root}`,
@@ -654,17 +654,22 @@ export const ui = {
     keeperRunning: (name, port) => style.dim(`keeper: ${name} on ${port}`),
 
     chatGetting: (version) => [
-        `fetching the chat — OpenCode ${version}, MIT, about 100 MB. once.`,
-        style.dim('it stays in di\'s own folder. an OpenCode of yours is not touched.')
+        `fetching the chat — OpenCode ${version}, once.`,
+        style.dim('MIT, about 100 MB. it stays in di\'s own folder.\nan OpenCode of yours is not touched.')
     ].join('\n'),
     chatComing: (seconds) => style.dim(`coming, ${seconds} s`),
     chatBefore: (version) => `opening the one that is here, OpenCode ${version}.`,
-    chatKeeperSilent: (port) => `the keeper did not start. maybe another program has its place (${port}). ${CMD} keeper status says more.`,
+    chatWaking: (model) => style.dim(`${model.name} wakes up…`),
+    chatKeeperSilent: (port) => [
+        'the keeper did not start.',
+        `maybe another program has its place (${port}).`,
+        style.dim('Enter  open with OpenCode\'s free models, online\nn      leave it')
+    ].join('\n'),
     chatReady: () => `the chat is here. ${CMD} chat opens it.`,
     chatOfferKeeper: (model) => [
         'no model runs on this machine yet.',
-        `get the small one? ${model.name}, ${(model.bytes / 1e6).toFixed(0)} MB, once — it answers with no internet and no account.`,
-        style.dim(`Enter  yes, get it\nn      no, OpenCode's free models, over the internet\nlater  ${CMD} keeper get`)
+        `get the small one? ${model.name}, ${(model.bytes / 1e6).toFixed(0)} MB, once.\nit answers with no internet and no account.`,
+        style.dim(`Enter  yes, get it\nn      no, OpenCode's free models, online\nlater  ${CMD} keeper get`)
     ].join('\n'),
     chatUsage: () => [
         style.bold(`${CMD} chat`) + style.dim(' — a chat in this terminal, with the models of this machine'),

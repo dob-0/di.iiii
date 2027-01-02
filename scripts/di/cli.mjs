@@ -1705,13 +1705,19 @@ const cmdChat = async () => {
     if (typed[0] === 'get') return
 
     const wake = async () => {
-        const keeper = Boolean(await startKeeper(home)) && await keeperHasItsPlace(home)
+        if (!await startKeeper(home)) return localModels()
+        const slow = setTimeout(() => say(ui.chatWaking(MODEL)), 1000)
+        const keeper = await keeperHasItsPlace(home)
+        clearTimeout(slow)
         return localModels({ keeper })
     }
     let places = await wake()
     const { declined } = chatPaths(home)
-    const installed = (await keeperStatus(home)).installed
-    if (!places.length && installed) say(ui.chatKeeperSilent(KEEPER_PORT))
+    const { installed } = await keeperStatus(home)
+    if (!places.length && installed) {
+        say(ui.chatKeeperSilent(KEEPER_PORT))
+        if (here && !await askEnter()) return
+    }
     if (!places.length && !installed && here && !fs.existsSync(declined)) {
         say(ui.chatOfferKeeper(MODEL))
         if (await askEnter()) {

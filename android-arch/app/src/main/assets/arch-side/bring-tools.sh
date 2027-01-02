@@ -4,11 +4,15 @@
 # `bring-tools.sh stand` is the greeting's line: what is here.
 claude() { [ -x /root/.local/bin/claude ] || [ -x /usr/bin/claude ]; }
 chat() { [ -n "$(ls /root/.di/chat/opencode-*/ready 2>/dev/null)" ]; }
+room() { [ "$(df -m / | awk 'END { print $4 }')" -ge 1500 ]; }
 free() { [ "$(cat /opt/iiii/net-free 2>/dev/null)" = yes ]; }
 if [ "$1" = stand ]; then
-    claude && chat && exec echo 'diiii, claude'
-    free && exec echo 'diiii, claude; on their way'
-    exec echo 'diiii, claude; they come on Wi-Fi'
+    come='on the way'
+    free || come='later, on Wi-Fi'
+    room || come='1.5 GB of room needed'
+    claude && here=claude || away=claude
+    chat && here="diiii${here:+, $here}" || away="diiii${away:+, $away}"
+    exec echo "$here${here:+${away:+; }}${away:+$away: $come}"
 fi
 
 # What was begun on a free network ends with it, and does not go on over the person's own megabytes.
@@ -26,7 +30,7 @@ tries=0
 while [ $tries -lt 5 ]; do
     if ! free; then
         claude && chat && exit
-    elif [ "$(df -m / | awk 'END { print $4 }')" -lt 1500 ]; then
+    elif ! room; then
         echo 'Less than 1.5 GB of room: Claude Code and the chat wait.'
         exit
     else
