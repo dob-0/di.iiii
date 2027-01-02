@@ -2,6 +2,7 @@ import { Box, Button, Link, Stack, ThemeProvider, Typography } from '@mui/materi
 import { diTheme } from '../styles/muiTheme.js'
 import { appNavigate } from '../utils/appNavigate.js'
 import { buildWikiPath } from '../utils/spaceRouting.js'
+import PhonePlaces from './PhonePlaces.jsx'
 
 // The card a bare reserved word gets: `/make`, `/light`, `/projects`.
 //
@@ -81,11 +82,12 @@ export default function ReservedAddressCard({ word }) {
                         variant="outlined"
                         size="small"
                         onClick={() => appNavigate('/')}
-                        sx={{ textTransform: 'none', borderColor: 'var(--ui-border)', color: 'var(--ui-text-primary)' }}
+                        sx={{ textTransform: 'none', borderColor: 'var(--ui-border)', color: 'var(--ui-text-primary)', '.has-phone-bar &': { minHeight: 'var(--di-touch-target)' } }}
                     >
                         Front door
                     </Button>
                 </Stack>
+                <PhonePlaces />
             </Box>
         </ThemeProvider>
     )

@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { useKeyboardPageScroll } from '../hooks/useKeyboardPageScroll.js'
 import useDocumentTitle from '../hooks/useDocumentTitle.js'
+import PhonePlaces from '../components/PhonePlaces.jsx'
 import './legal.css'
 
 // Written from docs/ai/privacy-data-inventory.md — a code audit, every claim
@@ -319,6 +320,7 @@ export default function PrivacyPage() {
                 <span className="legal-footer-brand">di<span className="legal-dot">.</span>iiii</span>
                 <span className="legal-footer-note">privacy · thedi.studio</span>
             </footer>
+            <PhonePlaces />
         </div>
     )
 }

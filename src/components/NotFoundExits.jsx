@@ -2,9 +2,7 @@ import { Button, Link, Stack, Typography } from '@mui/material'
 import { appNavigate } from '../utils/appNavigate.js'
 import { buildFrontPagePath, buildWikiPath } from '../utils/spaceRouting.js'
 import { buildSpacesPath } from '../studio/utils/studioRouting.js'
-import useLocalInstall from '../hooks/useLocalInstall.js'
-import usePhone from '../hooks/usePhone.js'
-import SurfaceBar from './SurfaceBar.jsx'
+import PhonePlaces from './PhonePlaces.jsx'
 
 // The ways out of a "nothing here" card (audit F071, 2026-10-28). A wrong
 // address used to leave a visitor with one button, "Open Space", which is the
@@ -42,20 +40,13 @@ export function BrandHomeLink() {
     )
 }
 
-// On a phone a lost address keeps the bar under the thumb, like every other page. Nothing of it is asked for elsewhere.
-function LostBar() {
-    const localInstall = useLocalInstall()
-    return <SurfaceBar phoneOnly isLocalInstall={localInstall.isLocal} />
-}
-
 export default function NotFoundExits() {
-    const onPhone = usePhone()
     return (
         <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }} data-testid="not-found-exits">
             <ExitButton href={buildFrontPagePath()}>Go to the front page</ExitButton>
             <ExitButton href={buildSpacesPath()}>See spaces</ExitButton>
             <ExitButton href={buildWikiPath()}>Get help</ExitButton>
-            {onPhone && <LostBar />}
+            <PhonePlaces />
         </Stack>
     )
 }

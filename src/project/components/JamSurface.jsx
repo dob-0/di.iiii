@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import LiveProjectScene from '../../components/LiveProjectScene.jsx'
 import JamSheet from './JamSheet.jsx'
+import SurfaceBar from '../../components/SurfaceBar.jsx'
+import usePhone from '../../hooks/usePhone.js'
+import useLocalInstall from '../../hooks/useLocalInstall.js'
 import JamStandingMarkers from './JamStandingMarkers.jsx'
 import { useProjectStore } from '../state/projectStore.js'
 import { useProjectDocumentSync } from '../hooks/useProjectDocumentSync.js'
@@ -78,6 +81,8 @@ export default function JamSurface({ projectId, spaceId }) {
     const [sheet, setSheet] = useState(null)
     const [busy, setBusy] = useState(false)
     const [status, setStatus] = useState('')
+    const onPhone = usePhone()
+    const localInstall = useLocalInstall()
 
     // `projectDocument`, never `document`: this file renders JSX, and a local
     // named `document` shadows the DOM global for the whole function scope —
@@ -338,7 +343,7 @@ export default function JamSurface({ projectId, spaceId }) {
                                 {mineObjects.length === 1 ? '1 of yours' : `${mineObjects.length} of yours`}
                             </button>
                         ) : null}
-                        <div className="jam-bottom-row">
+                        {onPhone ? null : <div className="jam-bottom-row">
                             <button
                                 type="button"
                                 className="jam-share"
@@ -355,10 +360,23 @@ export default function JamSurface({ projectId, spaceId }) {
                             >
                                 +
                             </button>
-                        </div>
+                        </div>}
                     </div>
                 )}
             </div>
+            {/* On a phone Share and + stand on the one bar every page has, with the way to the other spaces. */}
+            <SurfaceBar
+                phoneOnly
+                float
+                space={spaceId}
+                isLocalInstall={localInstall.isLocal}
+                phone={{
+                    items: [
+                        { key: 'share', label: 'Share', name: 'Share this jam', onPress: handleShare },
+                        { key: 'add', label: '+', name: 'Add something', strong: true, onPress: () => setSheet((now) => (now ? null : { face: 'add' })) }
+                    ]
+                }}
+            />
         </main>
     )
 }

@@ -30,6 +30,12 @@
     letter-spacing: normal;
 }
 
+/* While a line is being written the phone's keyboard takes half the screen: the bar steps aside until it goes. */
+@media (max-height: 460px) {
+    :root.has-phone-bar:has(:is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, [contenteditable="true"]):focus) { --phone-bar-h: 0px; }
+    :root.has-phone-bar:has(:is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, [contenteditable="true"]):focus) .pbar { display: none; }
+}
+
 .pbar-items {
     display: flex;
     box-sizing: border-box;
@@ -68,6 +74,12 @@
     border: 0;
     background: var(--di-cyan);
     color: var(--di-black);
+}
+
+/* The narrowest phones: each word takes the room it needs, so none runs into the next. */
+@media (max-width: 359.95px) {
+    .pbar-items { font-size: var(--di-text-3); }
+    .pbar-item { flex: 1 1 auto; }
 }
 
 /* "+" is a sign, not a word */
@@ -232,6 +244,11 @@
     box-sizing: border-box;
     min-height: var(--di-touch-target);
 }
+
+/* A chat: the buttons of its head, and the line being written. */
+.has-phone-bar .chat-room > :first-child { padding: var(--di-space-1) var(--di-space-2); }
+.has-phone-bar .chat-room > :first-child button { min-width: 36px; min-height: var(--di-touch-target); }
+.has-phone-bar .chat-room button[aria-label^="More for"] { min-width: var(--di-touch-target); }
 
 /* A link that stands alone on its line. */
 .has-phone-bar :is(.wiki-sidebar-link, .wiki-nav-link, .sc-aside-link) {

@@ -11,5 +11,8 @@
 - The iiii app carries **di.stro**, our system made on Arch Linux, in a phone edition: its name, rings, colours and command line, with no
   window programs. Inside the app the bar's last word is di.stro and opens the command line; a browser never shows that word.
 - The app's own strip (di, di.stro) is away while a page shows the bar. It stays in the command line, on a wide screen and when di does not run.
-- `/light` is the light desk's own page and keeps its own look on a phone.
+- A phone on its side is wide enough for the page as it is; only the walk buttons of a space stand in one line there, not in a column.
+- Android's back closes the list behind More before it leaves the page. The home page's own buttons (`di door`) stand first behind More.
+- While a line is being written and the phone's keyboard is up, the bar steps aside.
+- Without the bar on purpose: `/light` (the light desk's own page), `/login`, a camera scan, a shoot link for people outside, and `/algovrithm` (a work).
 - New tests: `src/components/PhoneBar.test.jsx`, and in `android-arch/phone.test.mjs` the one that holds the page and the strip together.

@@ -35,7 +35,7 @@ export default function ReplyQuote({ name, text, onOpen = null, onClear = null, 
             }}
         >
             <Box sx={{ minWidth: 0, flex: 1 }}>
-                <Typography sx={{ fontSize: 11, fontWeight: 700, color: 'var(--ui-accent)' }}>
+                <Typography sx={{ fontSize: { xs: 12, sm: 11 }, fontWeight: 700, color: 'var(--ui-accent)' }}>
                     {name || 'someone'}
                 </Typography>
                 <Typography sx={{

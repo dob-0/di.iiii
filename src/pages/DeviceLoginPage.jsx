@@ -14,6 +14,7 @@ import './legal.css'
 import './deviceLogin.css'
 import LoadingScreen from '../components/LoadingScreen.jsx'
 import ConnectedMachines from '../components/ConnectedMachines.jsx'
+import PhonePlaces from '../components/PhonePlaces.jsx'
 
 // `/device` — the browser half of `di login` (docs/architecture/CLI_LOGIN.md).
 //
@@ -713,6 +714,7 @@ export default function DeviceLoginPage() {
             <main className="legal-content device-main">
                 {body}
             </main>
+            <PhonePlaces />
         </div>
     )
 }
