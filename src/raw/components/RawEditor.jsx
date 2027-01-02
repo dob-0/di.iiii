@@ -3495,6 +3495,7 @@ export default function RawEditor({
                 {(!onPhone || windowItems.length > 0) && <WindowsMenu items={windowItems} onChoose={(id) => bringWindowHere(id)} onShowAll={showAllWindows} />}
             </SurfaceBar>
             {barOnPhone && onPhone && <SurfaceBar float here="raw" isLocalInstall={localInstall.isLocal} hidden={isEmbed} phone={phone} />}
+            {onPhone && !isEmbed && <Suspense fallback={null}><BarAccount behindMore /></Suspense>}
             {state.pendingSyncError && (
                 <div className="raw-sync-alert" role="alert">
                     {state.pendingSyncError}

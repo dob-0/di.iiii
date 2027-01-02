@@ -54,7 +54,8 @@ Tests: `cd engine && cargo test`, `node --test android-arch/phone.test.mjs`.
 - **What di saves out goes to Downloads/iiii, and its Copy buttons copy**, as in a browser (`phone.js`, `Phone.kt`).
 - **One bar.** On a phone di's pages have a bar at the thumb, and its last word is di.stro. The window tells the page that it is this app
   (`iiii-app/<version>` in the browser's name); the page's button opens `iiii-app://stro`. While a page shows that bar the app's own
-  strip (di, di.stro) is away; it comes back in the command line, on a wide screen and when di does not run.
+  strip, with the same five words, is away; it comes back in the command line, on a wide screen and when di does not run. Android's
+  back leads from the command line to the page as it was.
 - **di.stro on a phone** is the name, the rings, the colours and the command line of the computer edition, without its window
   programs. Arch's name file is written by the same pacman hook as there, so an Arch update does not take the name away. The greeting
   (`arch-side/stro*`) comes new with each app version, the prompt is part of the system, and the person's own fish settings win over both.

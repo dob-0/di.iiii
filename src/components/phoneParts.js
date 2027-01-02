@@ -3,14 +3,16 @@
 // The places are the top bar's own list (SurfaceBar.jsx), handed in, so a place is never named twice.
 
 export const ADD_SPACE_HASH = '#new'
+export const MORE_HASH = '#more'
 export const WIFI_HASH = '#join'
 export const JOIN_MACHINE_HASH = '#machine'
 
 const IN_APP = ['spaces', 'studio', 'create', 'raw', 'tools', 'wiki']
 const place = ({ key, label, href, clientSide }) => ({ key, label, href, inApp: Boolean(clientSide) || IN_APP.includes(key) })
 
-/** A new space, from any page: the Spaces page opens its "Space name" line by itself (SpaceHub.jsx). */
-export const addSpace = { key: 'add', label: '+', name: 'New space', href: `/spaces${ADD_SPACE_HASH}`, strong: true, inApp: true }
+/** A new space, from any page: the Spaces page opens its "Space name" line by itself (SpaceHub.jsx). `makesSpace`: only
+ *  for a person who may make one (PhoneBar.jsx asks). */
+export const addSpace = { key: 'add', label: '+', name: 'New space', href: `/spaces${ADD_SPACE_HASH}`, strong: true, inApp: true, makesSpace: true }
 
 // Only on a machine of your own: its wifi, joining another di.iiii, its settings and the tour (LocalHome.jsx's doors).
 const ownMachine = [

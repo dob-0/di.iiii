@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Build
@@ -19,6 +20,7 @@ import android.os.FileObserver
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import android.webkit.URLUtil
@@ -37,7 +39,7 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 
-/** The window: a start line, then di full size, with one switch to di.stro's command line (our system, made on Arch). */
+/** The window: a start line, then di full size, and di.stro's command line (our system, made on Arch) one word away. */
 @SuppressLint("SetTextI18n")
 class MainActivity : Activity() {
     private companion object {
@@ -70,8 +72,17 @@ class MainActivity : Activity() {
         }
         stage = FrameLayout(this).apply { addView(line, MATCH_PARENT, MATCH_PARENT) }
         tabs = LinearLayout(this).apply {
-            addView(tab("di") { choose(arch = false) })
-            addView(tab("di.stro") { choose(arch = true) })
+            addView(word("Spaces") { go("spaces") })
+            addView(word("Tools") { go("tools") })
+            addView(word("+") { go("spaces#new") }.apply {
+                contentDescription = "New space"
+                textSize = 20f; setTextColor(Color.BLACK)
+                background = InsetDrawable(ColorDrawable(cyan), dp(3))
+            })
+            addView(word("More") { go("spaces#more") })
+            addView(word("di.stro") { choose(arch = true) }.apply {
+                background = LayerDrawable(arrayOf(ColorDrawable(cyan))).apply { setLayerGravity(0, Gravity.TOP or Gravity.FILL_HORIZONTAL); setLayerHeight(0, dp(2)) }
+            })
         }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -171,10 +182,14 @@ class MainActivity : Activity() {
         val page = if (inArch) terminal else di.takeIf { EngineService.state !is EngineService.State.Failed }
         for (one in listOf(di, terminal)) one?.visibility = if (one === page) View.VISIBLE else View.GONE
         line.visibility = if (page == null) View.VISIBLE else View.GONE
-        for (n in 0..1) (tabs.getChildAt(n) as TextView).apply {
-            val on = inArch == (n == 1)
-            setTextColor(if (on) cyan else Color.GRAY)
-            background.alpha = if (on) 255 else 0
+        (tabs.getChildAt(4) as TextView).apply {
+            setTextColor(if (inArch) cyan else Color.GRAY)
+            background.alpha = if (inArch) 255 else 0
+        }
+        // As on di's pages: equal parts, and on a narrow phone each word takes the room it needs.
+        val width = if (resources.configuration.screenWidthDp >= 400) 0 else WRAP_CONTENT
+        for (n in listOf(0, 1, 3, 4)) tabs.getChildAt(n).run {
+            if (layoutParams.width != width) layoutParams = LinearLayout.LayoutParams(width, MATCH_PARENT, 1f)
         }
         // Sideways with the keyboard up there is no room for the switch: the lines being typed come first.
         val sideways = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -192,6 +207,16 @@ class MainActivity : Activity() {
             di?.requestFocus()
             getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(stage.windowToken, 0)
         }
+    }
+
+    /** A word of the strip: pressed on di's own page when it stands there too, else its place opens (phone.js). */
+    private fun go(path: String) {
+        choose(arch = false)
+        val web = di
+        if (web == null) {
+            wanted = EngineService.HOME + path
+            if (EngineService.state is EngineService.State.Ready) openDi()
+        } else web.evaluateJavascript("iiiiGo(${JSONObject.quote("/$path")})") { done -> if (done != "true") web.loadUrl(EngineService.HOME + path) }
     }
 
     /** Only the drawing went; the line in Arch runs on, and a new screen shows it again. */
@@ -243,11 +268,10 @@ class MainActivity : Activity() {
 
     private fun ours(url: Uri) = url.scheme == home.scheme && url.authority == home.authority
 
-    /** Looks as the bar on di's own pages (src/components/phoneBar.css): the lit word has a line over it. */
-    private fun tab(name: String, open: () -> Unit) = TextView(this).apply {
-        text = name; textSize = 14.4f; typeface = Typeface.MONOSPACE; gravity = Gravity.CENTER
-        background = LayerDrawable(arrayOf(ColorDrawable(cyan))).apply { setLayerGravity(0, Gravity.TOP or Gravity.FILL_HORIZONTAL); setLayerHeight(0, dp(2)) }
-        layoutParams = LinearLayout.LayoutParams(0, MATCH_PARENT, 1f)
+    /** The strip has the words and the look of the bar on di's own pages (src/components/phoneBar.css): the lit word has a line over it. */
+    private fun word(name: String, open: () -> Unit) = TextView(this).apply {
+        text = name; textSize = 14.4f; setTextColor(Color.GRAY); typeface = Typeface.MONOSPACE; gravity = Gravity.CENTER; maxLines = 1
+        layoutParams = LinearLayout.LayoutParams(dp(if (name == "+") 70 else 0), MATCH_PARENT, if (name == "+") 0f else 1f)
         setOnClickListener { open() }
     }
 
@@ -294,7 +318,16 @@ class MainActivity : Activity() {
         val web = di
         when {
             inArch -> choose(arch = false)
-            web != null && diHasBar -> web.evaluateJavascript("iiiiBack()") { closed -> if (closed != "true") leave(web) }
+            web != null && diHasBar -> {
+                // A page that hangs gives no answer: back leaves the app then, as from any other.
+                var open = true
+                val late = Runnable { open = false; moveTaskToBack(true) }
+                stage.postDelayed(late, 1000)
+                web.evaluateJavascript("iiiiBack()") { closed ->
+                    stage.removeCallbacks(late)
+                    if (open && closed != "true") leave(web)
+                }
+            }
             else -> leave(web)
         }
     }

@@ -786,6 +786,8 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
     )
     // Walking brings its own way out and its own stick: then there is no row, only the bar.
     const hasControls = state.status === 'ready' && ((navMode === 'orbit' && walkButtons) || (hasSound && !soundLocked))
+    // On a di with accounts a visitor sees the work alone; someone who may edit it has the phone's bar too, with Edit on it.
+    const editsOnPhone = onPhone && canEdit && !session.loading
     const phoneRow = onPhone && hasControls ? [{ key: 'move', label: 'Move', name: 'Move in the scene', row: barControls }] : []
 
     return (
@@ -1030,13 +1032,14 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                 </>
             ) : null}
 
-            {localInstall.isLocal && !isPreview && !isEmbed ? (
+            {(localInstall.isLocal || editsOnPhone) && !isPreview && !isEmbed ? (
                 <SurfaceBar
                     float
+                    phoneOnly={!localInstall.isLocal}
                     space={resolvedRouteSpaceId}
                     spaceLabel={spaceLabel}
                     spaceAddress={spaceAddress || resolvedRouteSpaceId}
-                    isLocalInstall
+                    isLocalInstall={localInstall.isLocal}
                     phone={{
                         items: [
                             ...phoneRow,

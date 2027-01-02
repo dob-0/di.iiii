@@ -9,6 +9,8 @@ import { PHONE_QUERY } from '../hooks/usePhone.js'
 import { appNavigate } from '../utils/appNavigate.js'
 
 vi.mock('../utils/appNavigate.js', () => ({ appNavigate: vi.fn(), setAppNavigate: () => {} }))
+const session = vi.hoisted(() => ({ loading: false, error: null, canCreateSpace: true }))
+vi.mock('../hooks/useAuthSession.js', () => ({ default: () => session }))
 vi.mock('../hooks/useLocalInstall.js', () => ({ default: () => ({ isLocal: true }) }))
 
 const words = (name) => [...screen.getByRole('navigation', { name }).children].map((part) => part.textContent)
@@ -94,6 +96,28 @@ describe('the phone\'s one bar', () => {
         render(<PhoneBar bare items={[{ key: 'move', label: 'Move', row: 'Walk' }]} />)
         expect(screen.queryByRole('navigation')).toBeNull()
         expect(screen.getByRole('group', { name: 'Move' })).toHaveTextContent('Walk')
+    })
+
+    it('has no + for a person who may not make a space, and keeps the last answer while the next page asks', () => {
+        const bar = () => render(<PhoneBar items={[addSpace]} more={[{ key: 'help', label: 'Help' }]} />)
+        session.canCreateSpace = false
+        bar().unmount()
+        session.loading = true
+        const { unmount } = bar()
+        expect(words('Phone bar')).toEqual(['More'])
+        unmount()
+        Object.assign(session, { loading: false, canCreateSpace: true })
+        bar()
+        expect(words('Phone bar')).toEqual(['+', 'More'])
+    })
+
+    it('opens with More open when the app\'s own strip asks for it', () => {
+        window.history.replaceState(null, '', '#more')
+        render(<PhoneBar items={[addSpace]} more={[{ key: 'help', label: 'Help' }]} />)
+        window.history.replaceState(null, '', window.location.pathname)
+        expect(more()).toHaveAttribute('aria-expanded', 'true')
+        fireEvent.keyDown(window, { key: 'Escape' })
+        expect(more()).toHaveAttribute('aria-expanded', 'false')
     })
 
     it('keeps the account button behind More while a page has one', () => {

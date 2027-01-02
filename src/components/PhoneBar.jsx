@@ -2,7 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import './phoneBar.css'
 import { appNavigate } from '../utils/appNavigate.js'
+import { MORE_HASH } from './phoneParts.js'
 import { useAccountDoor } from './accountDoor.js'
+import useAuthSession from '../hooks/useAuthSession.js'
 
 /**
  * The one bar of a phone: at the bottom, under the thumb (owner, 2027-01-02, from one sketch).
@@ -27,13 +29,24 @@ const fullScreen = () => ({
     onPress: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})
 })
 
+// A guest, or an account with all its spaces made, has no "+". The last answer stands until the next page has its own, so
+// the word does not blink from page to page.
+let mayMakeSpace = true
+function IfMayMakeSpace({ children }) {
+    const { loading, error, canCreateSpace } = useAuthSession()
+    const known = !loading && !error
+    useEffect(() => { if (known) mayMakeSpace = Boolean(canCreateSpace) }, [known, canCreateSpace])
+    return (known ? canCreateSpace : mayMakeSpace) ? children : null
+}
+
 const plainPress = (event) => event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
 
 export default function PhoneBar({ items = [], more = [], here = null, facts = null, over = false, bare = false }) {
     // what is open above the bar: 'more', an item's own row, or nothing. A page's row is open until it is closed.
     const firstRow = items.find((item) => item.row)?.key || null
-    const [open, setOpen] = useState(firstRow)
-    const [asked, setAsked] = useState(false)
+    // (the app's own strip, over di.stro, has the same words: its More opens a page with More open)
+    const [asked, setAsked] = useState(() => window.location.hash === MORE_HASH && more.length > 0)
+    const [open, setOpen] = useState(asked ? 'more' : firstRow)
     const shown = asked ? open : firstRow
     const box = useRef(null)
     const choose = (key) => { setAsked(true); setOpen(shown === key ? null : key) }
@@ -124,11 +137,12 @@ export default function PhoneBar({ items = [], more = [], here = null, facts = n
             )}
             {row && <div className="pbar-row" role="group" aria-label={row.name || row.label}>{row.row}</div>}
             {!bare && <nav className="pbar-items" aria-label="Phone bar">
-                {items.map((item) => part(item, 'pbar-item'))}
+                {items.map((item) => (item.makesSpace ? <IfMayMakeSpace key={item.key}>{part(item, 'pbar-item')}</IfMayMakeSpace> : part(item, 'pbar-item')))}
                 {behind.length > 0 && (
                     <button
                         type="button"
                         className={`pbar-item${shown === 'more' || inMore ? ' is-on' : ''}`}
+                        data-word="more"
                         aria-expanded={shown === 'more'}
                         onClick={() => choose('more')}
                     >More</button>

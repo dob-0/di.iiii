@@ -339,7 +339,7 @@ export default function SurfaceBar({
             {space && project && (
                 <>
                     <span className="sbar-sep" aria-hidden="true">·</span>
-                    <a className="sbar-where sbar-where--project" href={buildStudioProjectPath(project, space)}>{projectLabel || project}</a>
+                    <a className="sbar-where sbar-where--project" href={buildStudioProjectPath(project, space)}><span>{projectLabel || project}</span></a>
                 </>
             )}
             {trail}

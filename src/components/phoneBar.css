@@ -170,12 +170,6 @@
 
 .phone-bar-bare .pbar-row { padding-bottom: env(safe-area-inset-bottom, 0px); }
 
-/* The keyboard takes half of a phone: while it is up the bar steps aside, the lines being typed come first. */
-@media (max-height: 440px) {
-    :root.has-phone-bar { --phone-bar-h: 0px; }
-    .pbar:not(:focus-within), .pbar-items { display: none; }
-}
-
 /* ------ what the bar replaces on the page above it ------ */
 
 /* The top is one line: where you are. */
@@ -187,6 +181,9 @@
 
 /* The account is behind More (accountDoor.js); what it opens stands right above the bar. */
 .has-phone-bar .account-btn-wrapper--floating { bottom: var(--phone-bar-h); visibility: hidden; }
+
+/* A visitor's row has no More: there the button itself stays, above the row. */
+.phone-bar-bare .account-btn-wrapper--floating { bottom: calc(var(--phone-bar-h) + var(--di-space-3)); visibility: visible; }
 
 /* No links beside it any more: the name of where you are has the line. */
 .has-phone-bar .sbar-where { max-width: none; }
@@ -224,7 +221,7 @@
     clip-path: inset(50%);
 }
 
-/* A long project name takes a second line, never the edge or the button beside it. */
+/* A long project name takes a second line, never the edge or the button beside it. A longer one ends in dots there. */
 .has-phone-bar .sbar-where--project {
     display: flex;
     align-items: center;
@@ -234,6 +231,17 @@
     line-height: 1.2;
     white-space: normal;
 }
+
+.has-phone-bar .sbar-where--project > span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+/* Nodes' own word in that line (WindowsMenu.jsx) looks like the others in it. */
+.has-phone-bar .sbar .raw-windows-button { border: 0; background: none; font: inherit; white-space: nowrap; }
 
 /* ------ finger sizes ------ */
 

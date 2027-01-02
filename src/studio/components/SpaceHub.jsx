@@ -1381,7 +1381,7 @@ export default function SpaceHub({ homeDoors: handedDoors = null }) {
         destinations: surfaceDestinations({ isLocalInstall }),
         isLocalInstall,
         own: {
-            add: isAccount && canCreateSpace ? { ...addSpace, href: undefined, disabled: isBusy, onPress: () => setCreatingTitle('') } : null,
+            add: isAccount && canCreateSpace ? { ...addSpace, makesSpace: false, href: undefined, disabled: isBusy, onPress: () => setCreatingTitle('') } : null,
             more: isAccount ? [
                 ...homeDoorParts(handedDoors || ownDoors),
                 { key: 'open-file', label: openingFile ? 'Opening…' : 'Open a file', disabled: isBusy || openingFile, onPress: handlePickFile },
@@ -1441,7 +1441,7 @@ export default function SpaceHub({ homeDoors: handedDoors = null }) {
                             </>
                         )}
                         {isAccount ? (
-                            creatingTitle === null ? (
+                            creatingTitle === null || !canCreateSpace ? (
                                 onPhone && canCreateSpace ? null : canCreateSpace ? (
                                     <button
                                         className="ssh-btn-create"

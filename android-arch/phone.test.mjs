@@ -208,6 +208,14 @@ test('a page of di says when it has a bar of its own, and the strip does not jum
   page.window.dispatchEvent = (e) => pressed.push(e.key)
   assert.equal(page.window.iiiiBack(), true)
   assert.deepEqual(pressed, ['Escape'])
+  // A word of the app's strip is pressed on the page's own bar; a page without it goes there.
+  const went = []
+  page.location = { assign: (to) => went.push(to) }
+  page.document.querySelector = (what) => ({ click: () => went.push(what) })
+  for (const path of ['/spaces', '/spaces#new', '/spaces#more']) assert.equal(page.window.iiiiGo(path), true)
+  page.document.querySelector = () => null
+  page.window.iiiiGo('/tools')
+  assert.deepEqual(went, ['.pbar-items a[href="/spaces"]', '.pbar-items [aria-label="New space"]', '.pbar-items [data-word="more"][aria-expanded="false"]', '/tools'])
   // A visitor's page has only the plain row, with no di.stro on it: the strip stays.
   names.add('phone-bar-bare'); changed()
   await wait(1100)
