@@ -76,11 +76,9 @@
     color: var(--di-black);
 }
 
-/* The narrowest phones: each word takes the room it needs, so none runs into the next. */
-@media (max-width: 359.95px) {
-    .pbar-items { font-size: var(--di-text-3); }
-    .pbar-item { flex: 1 1 auto; }
-}
+/* On a narrow phone each word takes the room it needs, so none runs into the next or the edge. */
+@media (max-width: 399.95px) { .pbar-item { flex: 1 1 auto; } }
+@media (max-width: 359.95px) { .pbar-items { font-size: var(--di-text-3); } }
 
 /* "+" is a sign, not a word */
 .pbar-item.is-strong[aria-label] { font-size: var(--di-text-6); }
