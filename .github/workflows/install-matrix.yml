@@ -383,13 +383,13 @@ jobs:
       - name: are the images public yet?
         id: images
         run: |
-          token=$(curl -fsSL "https://ghcr.io/token?scope=repository:dob-0/dii-server:pull&service=ghcr.io" | jq -r .token 2>/dev/null || echo '')
+          token=$(curl -fsSL "https://ghcr.io/token?scope=repository:dob-0/di.iiii/dii-server:pull&service=ghcr.io" | jq -r .token 2>/dev/null || echo '')
           code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" \
             -H 'Accept: application/vnd.oci.image.index.v1+json' \
-            https://ghcr.io/v2/dob-0/dii-server/manifests/latest)
+            https://ghcr.io/v2/dob-0/di.iiii/dii-server/manifests/latest)
           echo "public=$([ "$code" = 200 ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
           if [ "$code" != 200 ]; then
-            echo "::notice::ghcr.io/dob-0/dii-server is not anonymously pullable ($code) — docker mode skipped. Make the package public to enable it."
+            echo "::notice::ghcr.io/dob-0/di.iiii/dii-server is not anonymously pullable ($code) — docker mode skipped. Make the package public to enable it."
           fi
 
       - name: bring the stack up

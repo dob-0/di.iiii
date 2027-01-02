@@ -25,7 +25,7 @@ services:
     # file's header documents: reboot recovery, restart after an OOM) pulled
     # production code and ran it at the dev tier (dev.diiii.xyz), silently breaking the local->dev->prod verify
     # contract. `:dev` is what the dev-tier workflow already pushes.
-    image: ghcr.io/${REGISTRY_USER:-youruser}/dii-server:${IMAGE_TAG:-dev}
+    image: ghcr.io/${REGISTRY_USER:-youruser/di.iiii}/dii-server:${IMAGE_TAG:-dev}
     environment:
       # Deliberately separate from production's secrets -- same signing
       # key across environments would let a dev-tier session cookie be
@@ -98,7 +98,7 @@ services:
 
   client:
     # Same reason as the server image above -- never fall back to prod's tag.
-    image: ghcr.io/${REGISTRY_USER:-youruser}/dii-client:${IMAGE_TAG:-dev}
+    image: ghcr.io/${REGISTRY_USER:-youruser/di.iiii}/dii-client:${IMAGE_TAG:-dev}
     # Published to the host-gateway address only, never 0.0.0.0. The base file
     # publishes `${PORT:-80}:8080` on every interface, and nothing here used to
     # narrow it: http://<vps-ip>:8081/ served the whole dev-tier SPA in cleartext,
