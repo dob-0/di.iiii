@@ -2050,7 +2050,7 @@ export const WIKI_ARTICLES = [
         title: 'Your own buttons on the home page',
         summary: 'Put a button for anything with an address on di\u2019s home page: a lamp, a radio, a page on another machine in your network.',
         body: [
-            'On the local home, press + at the end of the top row, give a name and an address, and press Add. The button stands beside Tools, Studio and Wiki from then on; pressing it opens the address in the same tab, and Back brings you home. + again lists them, each with Remove.',
+            'On the local home, press + at the end of the top row, give a name and an address, and press Add. The button stands beside Tools, Studio and Wiki from then on; pressing it opens the address in the same tab, and Back brings you home (the phone app opens it in the phone\u2019s browser). + again lists them, each with Remove.',
             'On a hosted di.iiii the same + is at the top of Spaces, for an admin. Each di.iiii keeps its own list: a button added on your own machine is not on the hosted site, and the other way round.',
             'Who sees them: on your own machine, only you, at that machine. On a hosted di.iiii, every admin, the addresses too. An address can hold a key (the part after ?), so guests and other devices on the wifi get no buttons and no list, and di never writes an address to a log. An address on your home network opens only from a device that can reach that network.',
             { list: [

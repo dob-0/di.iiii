@@ -20,4 +20,6 @@ button.home-door { min-width: var(--di-space-5); text-align: center; }
 
 .home-door-list { margin-top: var(--di-space-4); border-top: 1px solid var(--di-line); }
 .home-door-list .spanel-row { align-items: center; }
+/* A name may be one long word: it breaks, so Remove stays inside the panel. */
+.home-door-list .spanel-row > div { min-width: 0; overflow-wrap: anywhere; }
 .home-door-list .sbtn { flex: none; }
