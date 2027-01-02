@@ -114,7 +114,7 @@ describe('the phone\'s one bar', () => {
     it('opens with More open when the app\'s own strip asks for it', () => {
         window.history.replaceState(null, '', '#more')
         render(<PhoneBar items={[addSpace]} more={[{ key: 'help', label: 'Help' }]} />)
-        window.history.replaceState(null, '', window.location.pathname)
+        expect(window.location.hash).toBe('')
         expect(more()).toHaveAttribute('aria-expanded', 'true')
         fireEvent.keyDown(window, { key: 'Escape' })
         expect(more()).toHaveAttribute('aria-expanded', 'false')

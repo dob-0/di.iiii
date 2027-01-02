@@ -9,6 +9,7 @@ import {
     logoutApiSession
 } from '../services/apiClient.js'
 import { useOfferAccount } from './accountDoor.js'
+import usePhone from '../hooks/usePhone.js'
 import { startOAuth } from '../utils/oauthNavigate.js'
 import { telegramSignInUrl } from '../utils/telegramSignIn.js'
 
@@ -36,6 +37,7 @@ const GoogleIcon = () => (
 // `inline`: a cell in a bar, not a float — in the flow, 28px, square (Nodes' one bar, audit §3.3).
 export default function AccountButton({ authState, onLogout, inline = false }) {
     const [anchorEl, setAnchorEl] = useState(null)
+    const onPhone = usePhone()
     const [providers, setProviders] = useState({ github: false, google: false })
     const [loggingOut, setLoggingOut] = useState(false)
     const fetchedRef = useRef(false)
@@ -188,7 +190,8 @@ export default function AccountButton({ authState, onLogout, inline = false }) {
                 anchorEl={anchorEl}
                 onClose={handleClose}
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+                // On a phone the button stands on the bar (phoneBar.css): what it opens goes up from there.
+                transformOrigin={{ vertical: onPhone ? 'bottom' : 'top', horizontal: 'right' }}
                 PaperProps={{
                     sx: {
                         mt: 0.5,

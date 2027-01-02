@@ -41,7 +41,7 @@
   }
   // The app's own strip, under di.stro, has the words of the page's bar (MainActivity.kt): pressed there when it has one.
   window.iiiiGo = (path) => {
-    const word = { '/spaces#new': '[aria-label="New space"]', '/spaces#more': '[data-word="more"][aria-expanded="false"]' }[path] || `a[href="${path}"]`
+    const word = { '/spaces#new': '[aria-label="New space"]', '/#more': '[data-word="more"][aria-expanded="false"]' }[path] || `a[href="${path}"]`
     const own = document.querySelector(`.pbar-items ${word}`)
     if (own) own.click()
     else location.assign(path)

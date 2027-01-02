@@ -79,7 +79,7 @@ class MainActivity : Activity() {
                 textSize = 20f; setTextColor(Color.BLACK)
                 background = InsetDrawable(ColorDrawable(cyan), dp(3))
             })
-            addView(word("More") { go("spaces#more") })
+            addView(word("More") { go("#more") }) // on its side the home page has no More: everything behind it stands in its top line
             addView(word("di.stro") { choose(arch = true) }.apply {
                 background = LayerDrawable(arrayOf(ColorDrawable(cyan))).apply { setLayerGravity(0, Gravity.TOP or Gravity.FILL_HORIZONTAL); setLayerHeight(0, dp(2)) }
             })

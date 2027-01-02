@@ -52,6 +52,11 @@ export default function PhoneBar({ items = [], more = [], here = null, facts = n
     const choose = (key) => { setAsked(true); setOpen(shown === key ? null : key) }
     const close = () => { setAsked(true); setOpen(firstRow) }
 
+    // The word leaves the address once it is heard: a page loaded again does not open More by itself.
+    useEffect(() => {
+        if (asked && window.location.hash === MORE_HASH) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+    }, [asked])
+
     useLayoutEffect(() => {
         const root = document.documentElement
         root.classList.add('has-phone-bar')

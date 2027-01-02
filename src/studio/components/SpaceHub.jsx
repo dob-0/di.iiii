@@ -389,6 +389,17 @@ export default function SpaceHub({ homeDoors: handedDoors = null }) {
     const [status, setStatus] = useState('loading...')
     // "+" on a phone's bar leads here from any other page with the new space's line already open (phoneParts.js)
     const [creatingTitle, setCreatingTitle] = useState(() => (typeof window !== 'undefined' && window.location.hash === ADD_SPACE_HASH ? '' : null))
+    useEffect(() => {
+        // the word leaves the address once it is heard, so the same "+" works again after the line was closed
+        const hear = () => {
+            if (window.location.hash !== ADD_SPACE_HASH) return
+            window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+            setCreatingTitle((title) => title ?? '')
+        }
+        hear()
+        window.addEventListener('hashchange', hear)
+        return () => window.removeEventListener('hashchange', hear)
+    }, [])
     const onPhone = usePhone()
     const { isLocal: isLocalInstall } = useLocalInstall()
     const [isBusy, setIsBusy] = useState(false)

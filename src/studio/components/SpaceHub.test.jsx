@@ -206,6 +206,20 @@ describe('SpaceHub', () => {
         expect(document.title).toBe('Spaces — di.iiii')
     })
 
+    // "+" on a phone's bar and on the phone app's own strip leads here from any page, also from this one (phoneParts.js).
+    it('opens the new space\'s line for the word in the address, each time it comes', async () => {
+        listServerSpaces.mockResolvedValue([])
+        window.history.replaceState(null, '', '#new')
+        render(<SpaceHub />)
+        expect(await screen.findByPlaceholderText('Space name')).toBeTruthy()
+        expect(window.location.hash).toBe('')
+        fireEvent.keyDown(screen.getByPlaceholderText('Space name'), { key: 'Escape' })
+        await waitFor(() => expect(screen.queryByPlaceholderText('Space name')).toBeNull())
+        act(() => { window.location.hash = '#new' })
+        expect(await screen.findByPlaceholderText('Space name')).toBeTruthy()
+        window.history.replaceState(null, '', '/')
+    })
+
     // StudioApp used to wrap this view in a second main (axe
     // landmark-no-duplicate-main): the view owns the page's only main.
     it('renders exactly one main region', async () => {
