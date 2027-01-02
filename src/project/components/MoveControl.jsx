@@ -44,8 +44,11 @@ const field = {
 }
 const choice = { ...overlayButtonStyle, boxSizing: 'border-box', flex: 1, minHeight: 44, padding: '0 0.5rem', fontFamily: 'inherit', fontSize: '0.85rem', lineHeight: 1.2 }
 
+// In the phone's row (components/PhoneBar.jsx) the row gives the button its look and the card opens upwards, as wide as the phone.
+const cardInRow = { ...card, top: 'auto', bottom: '100%', left: 0, width: 'auto', maxWidth: 'none' }
+
 // `moves` is the list of named moves (moves.js); a test passes a second one. With one move: a heading line, no picker.
-export default function MoveControl({ buttonStyle = overlayButtonStyle, wrapStyle = { position: 'relative' }, moves = MOVES }) {
+export default function MoveControl({ buttonStyle = overlayButtonStyle, wrapStyle = { position: 'relative' }, inRow = false, moves = MOVES }) {
     const [open, setOpen] = useState(false)
     const wrap = useRef(null)
     const trigger = useRef(null)
@@ -72,19 +75,19 @@ export default function MoveControl({ buttonStyle = overlayButtonStyle, wrapStyl
     }, [open])
 
     return (
-        <div ref={wrap} style={wrapStyle}>
+        <div ref={wrap} style={inRow ? undefined : wrapStyle}>
             <button
                 ref={trigger}
                 type="button"
                 aria-expanded={open}
                 title={MOVE_HINT}
-                style={{ ...buttonStyle, minWidth: 104, minHeight: 44, ...(open ? lit : null) }}
+                style={inRow ? undefined : { ...buttonStyle, minWidth: 104, minHeight: 44, ...(open ? lit : null) }}
                 onClick={() => setOpen((was) => !was)}
             >
                 Move
             </button>
             {open ? (
-                <div role="group" aria-label="Move" style={card}>
+                <div role="group" aria-label="Move" style={inRow ? cardInRow : card}>
                     {moves.length < 2 ? (
                         <span style={{ ...caption, color: 'inherit' }}><strong>{current.label}</strong>{' \u00b7 '}{current.about}</span>
                     ) : (

@@ -1,5 +1,5 @@
 import { Avatar, Box, Button, CircularProgress, Divider, Popover, Stack, TextField, Tooltip, Typography } from '@mui/material'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
     connectAiKey,
     disconnectAiKey,
@@ -8,6 +8,7 @@ import {
     getOAuthUrl,
     logoutApiSession
 } from '../services/apiClient.js'
+import { useOfferAccount } from './accountDoor.js'
 import { startOAuth } from '../utils/oauthNavigate.js'
 import { telegramSignInUrl } from '../utils/telegramSignIn.js'
 
@@ -60,6 +61,8 @@ export default function AccountButton({ authState, onLogout, inline = false }) {
 
     const handleOpen = (e) => setAnchorEl(e.currentTarget)
     const handleClose = () => setAnchorEl(null)
+    const button = useRef(null)
+    useOfferAccount(useCallback(() => setAnchorEl(button.current), []), !inline)
 
     useEffect(() => {
         if (!anchorEl || isGuest) return
@@ -113,7 +116,8 @@ export default function AccountButton({ authState, onLogout, inline = false }) {
     return (
         <>
             <Box
-                className="account-btn-wrapper"
+                ref={button}
+                className={`account-btn-wrapper${inline ? '' : ' account-btn-wrapper--floating'}`}
                 onClick={handleOpen}
                 sx={inline ? {
                     position: 'static',

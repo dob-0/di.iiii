@@ -66,7 +66,7 @@
 
 @media (max-width: 700px) {
     .studio-coach {
-        bottom: calc(64px + env(safe-area-inset-bottom));
+        bottom: calc(max(var(--phone-bar-h), env(safe-area-inset-bottom)) + 16px);
     }
 }
 

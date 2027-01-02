@@ -65,6 +65,7 @@ import { resolveViews } from '../../project/viewport/smartView/viewData.js'
 import { tourDoors } from '../../project/viewport/autoFly.js'
 import BoxSelect from './BoxSelect.jsx'
 import { useViewportMode } from '../../hooks/useViewportMode.js'
+import usePhone from '../../hooks/usePhone.js'
 import { KICK_AFTER_INPUT_MS, RenderDemandProvider, useHoldFrames, useFrameloopMode, useStableDemand } from '../utils/renderDemand.jsx'
 import { handlePickClick, pickUserData } from '../utils/pickPriority.js'
 import { isPlaying } from '../../project/play/playingFlag.js'
@@ -1232,6 +1233,7 @@ export default function StudioViewport({
     // exactly what they were.
     graphRoom = null,
 }) {
+    const onPhone = usePhone()
     const viewportRef = useRef(null)
     const fovRef = useRef(cameraView?.fov || document.worldState?.savedView?.fov || 50)
     const [pointerOver, setPointerOver] = useState(false)
@@ -1511,8 +1513,9 @@ export default function StudioViewport({
                 </div>
             ) : null}
 
-            {showChrome && <FullscreenButton />}
-            {onShowHelp && (
+            {/* On a phone both are behind More on its one bar (components/PhoneBar.jsx). */}
+            {showChrome && !onPhone && <FullscreenButton />}
+            {onShowHelp && !onPhone && (
                 <button
                     type="button"
                     onClick={onShowHelp}

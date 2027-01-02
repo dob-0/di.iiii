@@ -3,6 +3,11 @@ import SpaceDomainPanel from './SpaceDomainPanel.jsx'
 import { Box, Container } from '@mui/material'
 import useAuthSession, { announceSessionChanged } from '../../hooks/useAuthSession.js'
 import useDocumentTitle from '../../hooks/useDocumentTitle.js'
+import useLocalInstall from '../../hooks/useLocalInstall.js'
+import usePhone from '../../hooks/usePhone.js'
+import PhoneBar from '../../components/PhoneBar.jsx'
+import { surfaceDestinations } from '../../components/SurfaceBar.jsx'
+import { ADD_SPACE_HASH, addSpace, phoneFacts, phoneParts } from '../../components/phoneParts.js'
 import { getApiAuthProviders, getOAuthUrl } from '../../services/apiClient.js'
 import { telegramSignInUrl } from '../../utils/telegramSignIn.js'
 import {
@@ -147,12 +152,15 @@ export const describeChangeGroup = (group) => {
 const PREVIEW_VIEWPORT_WIDTH = 1024
 const PREVIEW_VIEWPORT_HEIGHT = 576
 
+// A phone's tile with nothing to show says so; its name stands right under it.
+const NoPicture = () => <p className="ssh-card-none">no picture yet</p>
+
 // Live thumbnail of a published space: embeds the real live route in preview
 // mode (?preview=1 — static camera, no chrome, no XR offer, low-power render
 // loop). The iframe only mounts while the card is near the viewport so
 // off-screen spaces cost nothing, and unmounts again when scrolled away to
 // free its WebGL context. Boots are queued through requestPreviewBoot above.
-function SpaceCardPreview({ doorPath, label, blurb }) {
+function SpaceCardPreview({ doorPath, label, blurb, brief = false }) {
     const hostRef = useRef(null)
     const frameRef = useRef(null)
     const [visible, setVisible] = useState(false)
@@ -274,7 +282,8 @@ function SpaceCardPreview({ doorPath, label, blurb }) {
             {stub ? (
                 <p className="ssh-card-preview-empty-line">not in this copy — this piece lives on {WORKS_HOST}</p>
             ) : null}
-            {!stub && stillOnly ? (
+            {!stub && stillOnly && brief ? <NoPicture /> : null}
+            {!stub && stillOnly && !brief ? (
                 <div className="ssh-card-still" data-card-still="">
                     <span className="ssh-card-still-name">{label}</span>
                     {blurb ? <span className="ssh-card-still-blurb">{blurb}</span> : null}
@@ -376,7 +385,10 @@ export default function SpaceHub() {
     const [isPurging, setIsPurging] = useState(false)
     const [lightingHere, setLightingHere] = useState(false)
     const [status, setStatus] = useState('loading...')
-    const [creatingTitle, setCreatingTitle] = useState(null)
+    // "+" on a phone's bar leads here from any other page with the new space's line already open (phoneParts.js)
+    const [creatingTitle, setCreatingTitle] = useState(() => (typeof window !== 'undefined' && window.location.hash === ADD_SPACE_HASH ? '' : null))
+    const onPhone = usePhone()
+    const { isLocal: isLocalInstall } = useLocalInstall()
     const [isBusy, setIsBusy] = useState(false)
     const [defaultSpaceId, setDefaultSpaceId] = useState(null)
     // projectId → title map for linked projects
@@ -1361,8 +1373,22 @@ export default function SpaceHub() {
             mergedRest.length > 0 && { key: 'spaces', label: 'Your spaces', hint: null, items: mergedRest }
         ].filter(Boolean)
 
+    // On a phone the top is one line, and what it has no room for waits behind More.
+    const bar = onPhone ? phoneParts({
+        destinations: surfaceDestinations({ isLocalInstall }),
+        isLocalInstall,
+        own: {
+            add: isAccount && canCreateSpace ? { ...addSpace, href: undefined, disabled: isBusy, onPress: () => setCreatingTitle('') } : null,
+            more: isAccount ? [
+                { key: 'open-file', label: openingFile ? 'Opening…' : 'Open a file', disabled: isBusy || openingFile, onPress: handlePickFile },
+                trash.spaces.length > 0 ? { key: 'trash', label: `Trash · ${trash.spaces.length}`, on: showTrash, onPress: () => setShowTrash(v => !v) } : null
+            ] : []
+        }
+    }) : null
+
     return (
         <Box component="main" className="studio-shell-root ssh-root">
+            {bar && <PhoneBar {...bar} here="spaces" facts={phoneFacts()} />}
             <Container maxWidth="xl" sx={{ py: { xs: 3, md: 4 } }}>
                 <div className="ssh-top-row">
                     <div>
@@ -1377,7 +1403,7 @@ export default function SpaceHub() {
                                 <button type="button" className={viewMode === 'map' ? 'on' : ''} onClick={() => selectView('map')} aria-pressed={viewMode === 'map'}>Map</button>
                             </div>
                         )}
-                        {isAccount && trash.spaces.length > 0 && (
+                        {!onPhone && isAccount && trash.spaces.length > 0 && (
                             <button
                                 type="button"
                                 className={`ssh-card-btn${showTrash ? ' ssh-card-btn--active' : ''}`}
@@ -1397,19 +1423,21 @@ export default function SpaceHub() {
                                     onChange={handleFileChosen}
                                     style={{ display: 'none' }}
                                 />
-                                <button
-                                    className="ssh-card-btn"
-                                    onClick={handlePickFile}
-                                    disabled={isBusy || openingFile}
-                                    title="Open a space someone saved as a file"
-                                >
-                                    {openingFile ? 'Opening…' : 'Open a file'}
-                                </button>
+                                {!onPhone && (
+                                    <button
+                                        className="ssh-card-btn"
+                                        onClick={handlePickFile}
+                                        disabled={isBusy || openingFile}
+                                        title="Open a space someone saved as a file"
+                                    >
+                                        {openingFile ? 'Opening…' : 'Open a file'}
+                                    </button>
+                                )}
                             </>
                         )}
                         {isAccount ? (
                             creatingTitle === null ? (
-                                canCreateSpace ? (
+                                onPhone && canCreateSpace ? null : canCreateSpace ? (
                                     <button
                                         className="ssh-btn-create"
                                         onClick={() => setCreatingTitle('')}
@@ -1624,7 +1652,8 @@ export default function SpaceHub() {
                                     </span>
                                     <span className={`ssh-list-state ssh-list-state--${state}`}>{stateWord}</span>
                                     <span className="ssh-list-acts" role="presentation" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
-                                        <button type="button" className="ssh-card-btn" onClick={() => openCard(space)}>Open</button>
+                                        {/* on a phone the row itself is the button, and its two others need the width */}
+                                        {!onPhone && <button type="button" className="ssh-card-btn" onClick={() => openCard(space)}>Open</button>}
                                         {canManage(space) && (
                                             <button
                                                 type="button"
@@ -1671,11 +1700,15 @@ export default function SpaceHub() {
                                 : doorTitleForCard({ space, projectTitle: projectTitles[space.publishedProjectId], isVisitor })
                             const showViewOnly = space.isPublic && !canEnter(space) && !isVisitor
 
+                            // On a phone a space is its picture and its name; its dots open the whole card.
+                            const opened = manageId === space.id
+                            const brief = onPhone && !opened
+
                             return (
                                 <div
                                     key={space.id}
                                     data-space-id={space.id}
-                                    className="ssh-space-card"
+                                    className={`ssh-space-card${brief ? ' ssh-space-card--brief' : ''}`}
                                     role="presentation"
                                     onClick={(event) => openCard(space, event.currentTarget)}
                                 >
@@ -1686,7 +1719,7 @@ export default function SpaceHub() {
                                         The name below is the one name; the address is
                                         printed, as an address, on the live-link row. A
                                         sandbox keeps its word, which is a kind, not a name. */}
-                                    {(space.kind === 'sandbox' || isMain || space.isPublic || showViewOnly) && (
+                                    {!brief && (space.kind === 'sandbox' || isMain || space.isPublic || showViewOnly) && (
                                         <div className="ssh-card-header">
                                             {space.kind === 'sandbox' && <span className="ssh-space-id">sandbox</span>}
                                             {isMain && <span className="ssh-badge-main" title="This space is what opens at the site’s own address">Front door</span>}
@@ -1699,7 +1732,7 @@ export default function SpaceHub() {
                                         </div>
                                     )}
                                     {(() => {
-                                        const isLive = liveSpaceId === space.id
+                                        const isLive = !onPhone && liveSpaceId === space.id
                                         // isPublic alone, NOT isPublic && publishedProjectId.
                                         // SpaceCardPreview embeds the SPACE's own live route
                                         // (its door path + `?preview=1`) — it never
@@ -1712,7 +1745,10 @@ export default function SpaceHub() {
                                         // so the gate looked correct for two years of cards.
                                         // isPublic is also what makes a picture clickable: only a
                                         // public space has a live route worth making interactive.
+                                        // On a phone the picture is the way in, like the rest of the tile: a room
+                                        // running inside half a phone's width is no use to a thumb.
                                         const canGoLive = space.isPublic
+                                        const pressGoesLive = canGoLive && !isLive && !onPhone
                                         // A sandbox is never public, so it never gets a live
                                         // preview or (short of the owner uploading one, which the
                                         // card actions never offer a sandbox) a custom image — next
@@ -1726,16 +1762,18 @@ export default function SpaceHub() {
                                         // torn picture to a visitor.
                                         const coverAssetId = brokenCovers.has(space.id) ? null : space.previewImageAssetId
                                         const isEmptySandbox = space.kind === 'sandbox' && !canGoLive && !coverAssetId
-                                        if (!isLive && !canGoLive && !coverAssetId && !isEmptySandbox) return null
+                                        if (!isLive && !canGoLive && !coverAssetId && (!isEmptySandbox || brief)) {
+                                            return brief ? <div className="ssh-card-preview" aria-hidden="true"><NoPicture /></div> : null
+                                        }
                                         return (
                                             <div
                                                 className={`ssh-card-preview${isLive ? ' ssh-card-preview--live' : ''}${isEmptySandbox ? ' ssh-card-preview--empty' : ''}`}
                                                 aria-hidden={!isLive && !canGoLive && !isEmptySandbox ? 'true' : undefined}
-                                                role={!isLive && canGoLive ? 'button' : undefined}
-                                                tabIndex={!isLive && canGoLive ? 0 : undefined}
-                                                aria-label={!isLive && canGoLive ? `Make ${space.label || space.id} interactive` : undefined}
-                                                onClick={!isLive && canGoLive ? (e) => { e.stopPropagation(); setLiveSpaceId(space.id) } : undefined}
-                                                onKeyDown={!isLive && canGoLive ? (e) => { if (e.key === 'Enter') { e.stopPropagation(); setLiveSpaceId(space.id) } } : undefined}
+                                                role={pressGoesLive ? 'button' : undefined}
+                                                tabIndex={pressGoesLive ? 0 : undefined}
+                                                aria-label={pressGoesLive ? `Make ${space.label || space.id} interactive` : undefined}
+                                                onClick={pressGoesLive ? (e) => { e.stopPropagation(); setLiveSpaceId(space.id) } : undefined}
+                                                onKeyDown={pressGoesLive ? (e) => { if (e.key === 'Enter') { e.stopPropagation(); setLiveSpaceId(space.id) } } : undefined}
                                             >
                                                 {isLive ? (
                                                     <SpaceCardLive
@@ -1758,7 +1796,7 @@ export default function SpaceHub() {
                                                 ) : isEmptySandbox ? (
                                                     <p className="ssh-card-preview-empty-line">nothing in it yet — open it and put something in</p>
                                                 ) : (
-                                                    <SpaceCardPreview doorPath={buildSpaceFacePath(space)} label={space.label || space.id} blurb={space.blurb} />
+                                                    <SpaceCardPreview doorPath={buildSpaceFacePath(space)} label={space.label || space.id} blurb={space.blurb} brief={brief} />
                                                 )}
                                             </div>
                                         )
@@ -1776,7 +1814,17 @@ export default function SpaceHub() {
                                                 openCard(space, e.currentTarget.closest('.ssh-space-card'))
                                             }}
                                         >{spaceName(space)}</a>
+                                        {onPhone && (
+                                            <button
+                                                type="button"
+                                                className="ssh-card-dots"
+                                                aria-label={`${opened ? 'Close' : 'More about'} ${spaceName(space)}`}
+                                                aria-expanded={opened}
+                                                onClick={e => { e.stopPropagation(); setManageId(opened ? null : space.id) }}
+                                            >{opened ? '✕' : '⋯'}</button>
+                                        )}
                                     </p>
+                                    {!brief && <>
                                     {/* What the space is, in its owner's words. 10 of 11
                                         public cards said nothing about what was inside
                                         (audit 2026-10-21, G23). */}
@@ -1865,7 +1913,8 @@ export default function SpaceHub() {
                                         </div>
                                     )}
 
-                                    {(canManage(space) || (canEnter(space) && space.kind !== 'sandbox')) && (
+                                    </>}
+                                    {!brief && (canManage(space) || (canEnter(space) && space.kind !== 'sandbox')) && (
                                         <div className="ssh-card-manage" role="presentation" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
                                             {canEnter(space) && space.kind !== 'sandbox' && (
                                                 <button
@@ -1876,7 +1925,7 @@ export default function SpaceHub() {
                                                     Edit
                                                 </button>
                                             )}
-                                            {canManage(space) && (
+                                            {!onPhone && canManage(space) && (
                                             <button
                                                 className={`ssh-card-btn${manageId === space.id ? ' ssh-card-btn--active' : ''}`}
                                                 aria-expanded={manageId === space.id}

@@ -1,6 +1,6 @@
 /* Studio on phones (StudioShell isMobile branch): full-screen viewport with a
-   top context bar, a five-window bottom nav, and one panel at a time as a
-   bottom sheet. Same di.i vocabulary as the desktop shell. */
+   top context bar, the phone's one bar at the bottom (components/PhoneBar.jsx)
+   and one panel at a time as a sheet above it. Same di.i vocabulary as the desktop shell. */
 
 /* Not mobile-only, despite living here: the desktop's only sync indicator is a
    hover tooltip on a 10px dot, and on a phone there was nothing at all. An
@@ -139,55 +139,11 @@
     background: rgba(var(--di-cyan-rgb), 0.15);
 }
 
-/* The bottom bar's height plus the safe area, set on <html> by StudioShell
-   while the bar is drawn. Read by the Undo notice and the question box
-   (components/ui/ui.css) so nothing floats under the bar. :root.<class> so it
-   outranks ui.css's :root default whichever stylesheet the build loads last. */
-:root.has-studio-bottom-bar {
-    --di-bottom-offset: calc(48px + env(safe-area-inset-bottom));
-}
-
-.smb-nav {
-    position: fixed;
-    box-sizing: border-box;
-    min-height: calc(48px + env(safe-area-inset-bottom));
-    bottom: 0;
-    left: 0;
-    right: 0;
-    z-index: 60;
-    display: flex;
-    gap: var(--di-space-1);
-    padding: var(--di-space-2) var(--di-space-3) calc(var(--di-space-2) + env(safe-area-inset-bottom));
-    background: var(--di-scrim-strong);
-    border-top: 1px solid rgba(var(--di-cyan-rgb), 0.2);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
-}
-
-.smb-nav-btn {
-    flex: 1;
-    appearance: none;
-    border: 1px solid transparent;
-    background: none;
-    color: rgba(255, 255, 255, 0.55);
-    font-size: var(--di-text-3);
-    letter-spacing: 0.05em;
-    padding: var(--di-space-2) var(--di-space-1);
-    border-radius: var(--di-radius);
-    cursor: pointer;
-}
-
-.smb-nav-btn.is-active {
-    color: var(--di-cyan);
-    border-color: var(--di-cyan-line);
-    background: var(--di-cyan-dim);
-}
-
 .smb-sheet {
     position: fixed;
     left: 0;
     right: 0;
-    bottom: calc(48px + env(safe-area-inset-bottom));
+    bottom: var(--phone-bar-h);
     z-index: 55;
     max-height: 62dvh;
     display: flex;
@@ -246,10 +202,10 @@
     position: fixed;
     left: 0;
     right: 0;
-    /* Clear of BOTH the bottom bar (48px) and the coach pill that sits at
-       64px above it on a phone — measured: the pill covered the second cue
-       outright, so a two-cue show had one reachable cue on a phone. */
-    bottom: calc(112px + env(safe-area-inset-bottom));
+    /* Clear of BOTH the bottom bar and the coach pill that sits right above it
+       on a phone — measured: the pill covered the second cue outright, so a
+       two-cue show had one reachable cue on a phone. */
+    bottom: calc(var(--phone-bar-h) + 64px);
     z-index: 54;
     display: flex;
     flex-wrap: nowrap;
@@ -265,4 +221,62 @@
     /* A tap target, not a label: 44px is the floor a finger needs, and the
        topbar's own button height is short of it. */
     min-height: 44px;
+}
+
+/* ------ with the phone's one bar (components/PhoneBar.jsx) ------ */
+
+/* The line above says where you are, so the picture keeps one short row: undo, redo and the save line, then View | Edit. */
+.has-phone-bar .smb-topbar { flex-wrap: nowrap; }
+
+.has-phone-bar .smb-topbar > .smb-status-row {
+    flex: 1 1 0;
+    order: -1;
+}
+
+/* A phone held upright is too narrow for two views side by side: only an open split keeps its ×. */
+.has-phone-bar .svl-ctrl-btn:not(.svl-ctrl-btn--close) { display: none; }
+
+/* The sheet is read and pressed: nothing shines through it, and every button and line is a finger high. */
+.has-phone-bar .smb-sheet { background: var(--di-bg); }
+
+.has-phone-bar .smb-sheet :is(button, select, input:not([type="checkbox"], [type="radio"], [type="range"])) { min-height: var(--di-touch-target); }
+
+.has-phone-bar :is(.smb-sheet-head button, .spa-fold) { min-width: var(--di-touch-target); }
+
+.has-phone-bar .smb-sheet .spa-item { min-height: var(--di-touch-target); }
+
+.has-phone-bar .smb-sheet .spa-item:has(.spa-fold) { padding-top: 0; padding-bottom: 0; }
+
+.has-phone-bar .smb-sheet .sfp-empty { padding-left: var(--di-space-3); padding-right: var(--di-space-3); }
+
+.has-phone-bar .smb-sheet-head { padding: 0 0 0 var(--di-space-4); }
+
+.has-phone-bar .studio-coach-close {
+    min-width: var(--di-touch-target);
+    min-height: var(--di-touch-target);
+    margin: calc(-1 * var(--di-space-3)) calc(-1 * var(--di-space-3)) calc(-1 * var(--di-space-3)) 0;
+}
+
+/* The help stands above the bar, as wide as the phone. */
+.has-phone-bar .sh-help-backdrop {
+    bottom: var(--phone-bar-h);
+    padding: var(--di-space-3);
+}
+
+.has-phone-bar .sh-help-dialog {
+    box-sizing: border-box;
+    max-height: 100%;
+    padding: var(--di-space-4);
+}
+
+.has-phone-bar :is(.sh-help-mode-tabs, .sh-help-section-tabs) { flex-wrap: wrap; }
+
+.has-phone-bar :is(.sh-help-mode-tabs, .sh-help-section-tabs) button {
+    flex: 1 1 auto;
+    min-height: var(--di-touch-target);
+}
+
+.has-phone-bar .sh-help-close {
+    min-width: var(--di-touch-target);
+    min-height: var(--di-touch-target);
 }

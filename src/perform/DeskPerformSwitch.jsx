@@ -16,6 +16,14 @@ export const deskPathFor = (from, space, project) => {
     return buildRawProjectPath(project, space)
 }
 
+/** The same pair on a phone: the one you are not on, behind More on its one bar (components/PhoneBar.jsx). */
+export const deskPerformDoor = ({ current = 'desk', space, project, from = 'raw' }) => {
+    if (!space || !project) return null
+    return current === 'perform'
+        ? { key: 'desk', label: 'Desk', href: deskPathFor(from, space, project), inApp: true }
+        : { key: 'perform', label: 'Perform', href: buildPerformPath(space, project, { from }), inApp: true }
+}
+
 /**
  *   current  'desk' on Projection / Studio / Nodes, 'perform' on Perform
  *   from     on a desk: which desk this is ('map' | 'studio' | 'raw');

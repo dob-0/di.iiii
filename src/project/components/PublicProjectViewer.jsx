@@ -50,6 +50,8 @@ import DisplayChip from '../../rigbuild/DisplayChip.jsx'
 import useOutputMode from '../viewport/useOutputMode.js'
 import { renderPlan } from '../../shared/renderPlan.js'
 import useRenderMode from '../viewport/useRenderMode.js'
+import usePhone from '../../hooks/usePhone.js'
+import PhoneBar from '../../components/PhoneBar.jsx'
 import { useGraphMakesRoom } from './graphRoom.js'
 import { pageAllow, publicPageSandbox } from '../../utils/pageFramePermissions.js'
 import { createCodePageReadBridge } from '../../components/codePageReadBridge.js'
@@ -385,6 +387,10 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
     const [barH, setBarH] = useState(0)
     const btnBase = sceneBar ? barButtonStyle : overlayButtonStyle
     const abs = (o) => (sceneBar ? {} : { position: 'absolute', zIndex: 20, ...o })
+    // On a phone the room's controls leave the picture: one row above the thumb's bar (components/PhoneBar.jsx), and the
+    // row gives them their look. In a rig scene the ones behind its Display chip stay there.
+    const onPhone = usePhone() && !isPreview && !isEmbed
+    const look = (inRow, place, more) => (inRow ? undefined : { ...btnBase, ...abs(place), ...more })
     const hasFiles = Array.isArray(presentationState.codeFiles) && presentationState.codeFiles.length > 0
     const rawHtml = hasFiles ? bundleCodeFiles(presentationState.codeFiles) : (presentationState.codeHtml || '')
     // the shell's query belongs to the page it is showing — a published page
@@ -636,14 +642,12 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                         type="button"
                         aria-pressed={lockInside && !lockPaused}
                         title={lockPaused ? 'This view stands outside the building, so the camera is free here' : 'Keep the camera inside the building'}
-                        style={{
-                            ...btnBase,
-                            ...abs({ top: `calc(${topClear} + 3.4rem)`, right: '1rem', minWidth: 104 }),
+                        style={look(onPhone && !sceneBar, { top: `calc(${topClear} + 3.4rem)`, right: '1rem', minWidth: 104 }, {
                             minHeight: 44,
                             background: lockInside && !lockPaused ? 'var(--di-cyan-dim, rgba(77, 249, 255, 0.1))' : btnBase.background,
                             border: `1px solid ${lockInside && !lockPaused ? 'var(--di-cyan, #4df9ff)' : 'var(--di-cyan-border, rgba(77, 249, 255, 0.3))'}`,
                             color: lockInside && !lockPaused ? 'var(--di-cyan, #4df9ff)' : btnBase.color
-                        }}
+                        })}
                         onClick={toggleLockInside}
                     >
                         {lockInside && !lockPaused ? 'Inside' : 'Free'}
@@ -657,11 +661,7 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                         title={outputMode
                             ? 'Quality Low: beams and haze, light enough for a phone. Tap for High, the full renderer (shadows, bloom, every lamp a real light)'
                             : 'Quality High: the work renderer. Tap for Low, light enough for a phone'}
-                        style={{
-                            ...btnBase,
-                            ...abs({ top: `calc(${topClear} + ${hasBuilding ? '6.8rem' : '3.4rem'})`, right: '1rem', minWidth: 104 }),
-                            minHeight: 44
-                        }}
+                        style={look(onPhone && !sceneBar, { top: `calc(${topClear} + ${hasBuilding ? '6.8rem' : '3.4rem'})`, right: '1rem', minWidth: 104 }, { minHeight: 44 })}
                         onClick={() => setOutputMode(!outputMode)}
                     >
                         {outputMode ? 'Low' : 'High'}
@@ -699,6 +699,7 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                     <Suspense fallback={null}>
                         <MoveControl
                             buttonStyle={btnBase}
+                            inRow={onPhone && !sceneBar}
                             wrapStyle={sceneBar
                                 ? { display: 'flex', flex: '0 0 auto' }
                                 : abs({ top: `calc(${topClear} + ${hasBuilding ? '10.2rem' : '6.8rem'})`, right: '1rem' })}
@@ -716,13 +717,11 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                         data-testid="auto-fly"
                         aria-pressed={flying}
                         title="Auto fly — a flight through the room (a drone lap, or a tour of its doors); touch anything to take the controls (Esc stops)"
-                        style={{
-                            ...btnBase,
-                            ...abs({ top: `calc(${topClear} + ${hasBuilding ? '13.6rem' : '10.2rem'})`, right: '1rem', minWidth: 104 }),
+                        style={look(onPhone, { top: `calc(${topClear} + ${hasBuilding ? '13.6rem' : '10.2rem'})`, right: '1rem', minWidth: 104 }, {
                             minHeight: 44,
                             color: flying ? 'var(--di-cyan)' : btnBase.color,
                             borderColor: flying ? 'var(--di-cyan)' : btnBase.borderColor
-                        }}
+                        })}
                         onClick={() => setFlying((on) => !on)}
                     >
                         Auto fly
@@ -756,12 +755,10 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                 <button
                     type="button"
                     aria-pressed={soundOn}
-                    style={{
-                        ...btnBase,
-                        ...abs({ top: topClear, right: navMode === 'orbit' && walkButtons ? '9.5rem' : '1rem' }),
+                    style={look(onPhone, { top: topClear, right: navMode === 'orbit' && walkButtons ? '9.5rem' : '1rem' }, {
                         color: soundOn ? 'var(--di-cyan)' : undefined,
-                        borderColor: soundOn ? 'var(--di-cyan)' : undefined,
-                    }}
+                        borderColor: soundOn ? 'var(--di-cyan)' : undefined
+                    })}
                     onClick={toggleSound}
                 >
                     Sound
@@ -771,13 +768,10 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
             {state.status === 'ready' && navMode === 'orbit' && walkButtons ? (
                 <button
                     type="button"
-                    style={{
-                        ...btnBase,
-                        ...abs({ top: topClear, right: '1rem' }),
-                    }}
+                    style={look(onPhone, { top: topClear, right: '1rem' })}
                     onClick={() => setNavMode('walk')}
                 >
-                    Walk / Fly
+                    {onPhone ? 'Walk' : 'Walk / Fly'}
                 </button>
             ) : null}
             {flyButton}
@@ -787,6 +781,9 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
             {sceneBar ? null : moveButton}
         </>
     )
+    // Walking brings its own way out and its own stick: then there is no row, only the bar.
+    const hasControls = state.status === 'ready' && ((navMode === 'orbit' && walkButtons) || (hasSound && !soundLocked))
+    const phoneRow = onPhone && hasControls ? [{ key: 'move', label: 'Move', name: 'Move in the room', row: barControls }] : []
 
     return (
         <main
@@ -917,7 +914,7 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                                 bare
                             />
                         ) : null}
-                        {canEdit ? <EditInStudio spaceId={resolvedRouteSpaceId} projectId={projectId} /> : null}
+                        {canEdit && !onPhone ? <EditInStudio spaceId={resolvedRouteSpaceId} projectId={projectId} /> : null}
                     </>}
                     right={<>
                         {/* Layers, Inside / Free and Low / High: one Display chip, closed until a viewer opens it */}
@@ -950,10 +947,10 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                                 {moveButton}
                             </DisplayChip>
                         ) : null}
-                        {barControls}
+                        {onPhone ? null : barControls}
                     </>}
                 />
-            ) : barControls}
+            ) : onPhone ? null : barControls}
 
             {roomHasRig && document && !showCodeView ? (
                 <Suspense fallback={null}>
@@ -1033,7 +1030,18 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                     spaceLabel={spaceLabel}
                     spaceAddress={spaceAddress || resolvedRouteSpaceId}
                     isLocalInstall
+                    phone={{
+                        items: [
+                            ...phoneRow,
+                            canEdit ? { key: 'edit', label: 'Edit', href: studioHref(resolvedRouteSpaceId, projectId), strong: true } : null
+                        ].filter(Boolean),
+                        more: [spaceContentsCount > 1
+                            ? { key: 'inside', label: 'Everything inside', href: buildSpaceContentsPath(spaceAddress || resolvedRouteSpaceId) }
+                            : null]
+                    }}
                 />
+            ) : phoneRow.length > 0 ? (
+                <PhoneBar items={phoneRow} over bare />
             ) : null}
 
             {showRigSteps ? (

@@ -7,6 +7,9 @@ import { buildRawProjectPath, buildRawProjectsPath } from '../raw/utils/rawRouti
 import { buildMapPath } from '../map/mapRouting.js'
 import { buildCreatePath, buildFilesPath } from '../utils/spaceRouting.js'
 import { useAllTools } from '../studio/utils/jamMode.js'
+import usePhone from '../hooks/usePhone.js'
+import PhoneBar from './PhoneBar.jsx'
+import { phoneFacts, phoneParts } from './phoneParts.js'
 import SyncLight from '../sync/SyncLight.jsx'
 import { spaceWordFor } from '../utils/oneNamePerSpace.js'
 import { readLastProjectOf, rememberProject } from './lastProject.js'
@@ -51,6 +54,8 @@ const DESTINATIONS = [
     { key: 'light', label: 'Light', href: '/light/' },
     { key: 'wiki', label: 'Wiki', href: '/wiki' },
 ]
+
+const NOTHING = []
 
 // The lighting desk exists only where di.iiii runs on your own machine. On a
 // hosted tier Light still shows — hiding it meant a stranger never learned the
@@ -175,7 +180,9 @@ export default function SurfaceBar({
     layers = null,         // inside a project: which layers are open (src/project/layers.js)
     files = false,         // the viewer works in this space: show Files (src/files/)
     knownProjects = null,  // at space level: the ids of the space's projects, when the page has them (a last project not among them is not opened)
+    phone = null,          // what this surface puts on the phone's bar: { items, more } (phoneParts.js)
 }) {
+    const onPhone = usePhone()
     // "⚒ All tools", kept in this browser, brings every name back.
     const allTools = useAllTools()
     useEffect(() => { rememberProject(space, project) }, [space, project])
@@ -206,7 +213,9 @@ export default function SurfaceBar({
     const barRef = useRef(null)
     const [syncShown, setSyncShown] = useState(false)
     const [menuTop, setMenuTop] = useState(0)
-    const keys = destinations.map(d => d.key).join(' ')
+    // On a phone the places stand under the thumb (PhoneBar.jsx) and this bar only says where you are.
+    const onTop = onPhone ? NOTHING : destinations
+    const keys = onTop.map(d => d.key).join(' ')
 
     const measure = useCallback(() => {
         const links = linksRef.current
@@ -280,8 +289,8 @@ export default function SurfaceBar({
 
     if (hidden) return null
 
-    const visible = destinations.slice(0, shown)
-    const overflow = destinations.slice(shown)
+    const visible = onTop.slice(0, shown)
+    const overflow = onTop.slice(shown)
     const hereInMore = overflow.some(d => d.key === here)
 
     // One name per space (owner, 2026-09-14; docs/ai/vocabulary.md): the bar says the space's NAME, or its address when
@@ -290,6 +299,10 @@ export default function SurfaceBar({
     // (spaces/main/di-space.space.json, "Home"), so the bar reads "di.iiii · Home" and links to /di-iiii.
     const address = spaceAddress || space
     const spaceWord = space ? spaceWordFor(spaceLabel, address) : ''
+
+    // A phone's line holds one name beside the surface's own control: in a project, the project's. The space is behind More.
+    const spaceBehind = onPhone && Boolean(space && project) && React.Children.toArray(children).length > 0
+    const ownPhone = spaceBehind ? { ...phone, more: [...(phone?.more || []), { key: 'space', label: spaceWord, href: `/${address}` }] } : phone
 
     const linkFor = (d, className = 'sbar-link') => (
         <a
@@ -313,7 +326,7 @@ export default function SurfaceBar({
     return (
         <nav ref={barRef} className={`sbar${float ? ' sbar--float' : ''}${syncShown ? ' sbar--sync' : ''}`} aria-label="di.iiii">
             <a className="sbar-home" href="/spaces">di.iiii</a>
-            {space && (
+            {space && !spaceBehind && (
                 <>
                     <span className="sbar-sep" aria-hidden="true">·</span>
                     <a className="sbar-where" href={`/${address}`}>{spaceWord}</a>
@@ -341,12 +354,13 @@ export default function SurfaceBar({
                 {children && <span className="sbar-extra" ref={childrenRef}>{children}</span>}
                 <span className="sbar-measure-box" aria-hidden="true">
                     <span className="sbar-measure" ref={measureRef}>
-                        {destinations.map(d => <span key={d.key} className="sbar-measure-item">{d.label}</span>)}
+                        {onTop.map(d => <span key={d.key} className="sbar-measure-item">{d.label}</span>)}
                         <span className="sbar-measure-item">More</span>
                     </span>
                 </span>
             </div>
             {space && <SyncLight space={space} onShown={setSyncShown} />}
+            {onPhone && <PhoneBar {...phoneParts({ destinations, own: ownPhone, isLocalInstall })} here={here} over={float} facts={phoneFacts()} />}
             {menuOpen && overflow.length > 0 && typeof document !== 'undefined' && createPortal(
                 <div className="sbar-menu" style={{ top: menuTop }} role="menu" aria-label="More destinations">
                     {overflow.map(d => linkFor(d, 'sbar-link sbar-menu-link'))}

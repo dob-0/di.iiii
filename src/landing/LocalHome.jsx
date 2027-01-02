@@ -6,10 +6,14 @@ import JoinMachine from '../sync/JoinMachine.jsx'
 import StudioThemeProvider from '../studio/StudioThemeProvider.jsx'
 import { listServerSpaces } from '../services/serverSpaces.js'
 import WifiPanel from './WifiPanel.jsx'
+import usePhone from '../hooks/usePhone.js'
+import { JOIN_MACHINE_HASH, WIFI_HASH } from '../components/phoneParts.js'
 
-// `#join` opens the Wifi panel straight away, so the address can
-// be handed to a screen (di-show http://diiii.localhost/#join) or a wiki link.
-const JOIN_HASH = '#join'
+// `#join` opens the Wifi panel and `#machine` the form that joins another di.iiii, straight away: an address that can be
+// handed to a screen (di-show http://diiii.localhost/#join), a wiki link, or the phone's More.
+const hashIs = (hash) => typeof window !== 'undefined' && window.location.hash === hash
+// Closed is closed: the address lets go too, so asking for the same panel again opens it again.
+const letGoOf = (hash) => { if (hashIs(hash)) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search) }
 
 /**
  * What `di up` opens on your own machine.
@@ -28,8 +32,20 @@ const JOIN_HASH = '#join'
  */
 export default function LocalHome() {
     const [count, setCount] = useState(null)
-    const [joining, setJoining] = useState(false)
-    const [joinOpen, setJoinOpen] = useState(() => typeof window !== 'undefined' && window.location.hash === JOIN_HASH)
+    const [joining, setJoining] = useState(() => hashIs(JOIN_MACHINE_HASH))
+    const [joinOpen, setJoinOpen] = useState(() => hashIs(WIFI_HASH))
+    const onPhone = usePhone()
+
+    useEffect(() => {
+        const follow = () => {
+            if (hashIs(WIFI_HASH)) setJoinOpen(true)
+            if (hashIs(JOIN_MACHINE_HASH)) setJoining(true)
+        }
+        window.addEventListener('hashchange', follow)
+        return () => window.removeEventListener('hashchange', follow)
+    }, [])
+    const closeWifi = () => { letGoOf(WIFI_HASH); setJoinOpen(false) }
+    const closeJoining = () => { letGoOf(JOIN_MACHINE_HASH); setJoining(false) }
 
     useEffect(() => {
         let alive = true
@@ -42,24 +58,29 @@ export default function LocalHome() {
     return (
         <StudioThemeProvider>
             <div className="lh-bar">
-                <span><strong>di.iiii</strong> v{__APP_VERSION__}</span>
+                {/* On a phone the version, the address and every door stand behind More on the bar below (PhoneBar.jsx). */}
+                <span><strong>di.iiii</strong>{onPhone ? null : ` v${__APP_VERSION__}`}</span>
                 <span className="lh-sep">·</span>
                 <span className="lh-here">on this machine</span>
-                <span className="lh-sep">·</span>
-                <span>{window.location.host}</span>
+                {!onPhone && (
+                    <>
+                        <span className="lh-sep">·</span>
+                        <span>{window.location.host}</span>
+                    </>
+                )}
                 {count !== null && (
                     <>
                         <span className="lh-sep">·</span>
                         <span>{count} {count === 1 ? 'space' : 'spaces'}</span>
                     </>
                 )}
-                <span className="lh-doors">
+                {!onPhone && <span className="lh-doors">
                     <button
                         type="button"
                         className="lh-door-button"
                         aria-expanded={joinOpen}
                         aria-controls="lh-guest"
-                        onClick={() => setJoinOpen((open) => !open)}
+                        onClick={() => (joinOpen ? closeWifi() : setJoinOpen(true))}
                     >
                         Wifi
                     </button>
@@ -68,18 +89,18 @@ export default function LocalHome() {
                     <a href="/raw">Nodes</a>
                     <a href="/wiki">Wiki</a>
                     {/* The other half of "Invite a machine": four words from another di.iiii. */}
-                    <button type="button" className="lh-join" aria-expanded={joining} onClick={() => setJoining((open) => !open)}>Join</button>
+                    <button type="button" className="lh-join" aria-expanded={joining} onClick={() => (joining ? closeJoining() : setJoining(true))}>Join</button>
                     <a href="/?tour=1">What is di.iiii?</a>
-                </span>
+                </span>}
             </div>
             {joining && (
                 <div className="sjoin-wrap">
-                    <JoinMachine onClose={() => setJoining(false)} />
+                    <JoinMachine onClose={closeJoining} />
                 </div>
             )}
             {joinOpen && (
                 <div id="lh-guest">
-                    <WifiPanel onClose={() => setJoinOpen(false)} />
+                    <WifiPanel onClose={closeWifi} />
                 </div>
             )}
             <SpaceHub />
