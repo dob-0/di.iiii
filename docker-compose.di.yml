@@ -8,7 +8,7 @@
 services:
   server:
     build: !reset null
-    image: ghcr.io/${REGISTRY_USER:-dob-0}/dii-server:${IMAGE_TAG:-latest}
+    image: ghcr.io/${REGISTRY_USER:-dob-0/di.iiii}/dii-server:${IMAGE_TAG:-latest}
     environment:
       # The base file hardcodes NODE_ENV=production, which flips REQUIRE_AUTH's
       # default to true. Left implicit, an artist would be locked out of their
@@ -21,7 +21,7 @@ services:
 
   client:
     build: !reset null
-    image: ghcr.io/${REGISTRY_USER:-dob-0}/dii-client:${IMAGE_TAG:-latest}
+    image: ghcr.io/${REGISTRY_USER:-dob-0/di.iiii}/dii-client:${IMAGE_TAG:-latest}
     restart: "no"
     ports: !override
       # Loopback only. A local install on café wifi with auth off is not meant
