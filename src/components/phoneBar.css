@@ -218,3 +218,18 @@
     line-height: 1.2;
     white-space: normal;
 }
+
+/* ------ finger sizes ------ */
+
+/* What a page draws small for a mouse is a finger high on a phone. Pages that were made for a finger say so themselves. */
+.has-phone-bar :is(.map-desk, .fe, .wiki-root, .preferences-page, .sc) :is(button:not(.monitor-card3d), select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"])) {
+    box-sizing: border-box;
+    min-height: var(--di-touch-target);
+}
+
+/* A link that stands alone on its line. */
+.has-phone-bar :is(.wiki-sidebar-link, .wiki-nav-link, .sc-aside-link) {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--di-touch-target);
+}

@@ -2448,3 +2448,25 @@ button.monitor-chat:focus-visible, button.monitor-ask:focus-visible { outline: 1
 @media (max-width: 30rem) {
     .monitor-health-table th, .monitor-health-table td { padding: var(--di-space-1); font-size: var(--di-text-2); }
 }
+
+/* On a phone (components/PhoneBar.jsx) the page ends above the bar, and its head is the section's name and its two buttons. */
+.has-phone-bar .preferences-page { bottom: var(--phone-bar-h); }
+
+.has-phone-bar .preferences-topbar { gap: var(--di-space-2); }
+
+/* the name of the group over the space it is about, the fold beside them */
+.has-phone-bar .preferences-topbar-main,
+.has-phone-bar .preferences-topbar-title-row { display: block; }
+
+.has-phone-bar .preferences-topbar-main { position: relative; flex: 1 1 100%; padding-right: var(--di-touch-target); }
+
+.has-phone-bar .preferences-collapse-toggle { position: absolute; top: 0; right: 0; border-color: transparent; }
+
+.has-phone-bar .preferences-collapse-toggle { flex: none; width: var(--di-touch-target); }
+
+.has-phone-bar .preferences-collapse-toggle::before { inset: 0; }
+
+/* the camera's words in one row over the picture */
+.has-phone-bar .monitor-map-tools { left: 0; right: 0; flex-wrap: nowrap; }
+
+.has-phone-bar .monitor-map-tool { flex: 1 1 auto; min-width: 0; padding: 0 var(--di-space-1); letter-spacing: normal; }

@@ -2,6 +2,8 @@ import { Button, Link, Stack, Typography } from '@mui/material'
 import { appNavigate } from '../utils/appNavigate.js'
 import { buildFrontPagePath, buildWikiPath } from '../utils/spaceRouting.js'
 import { buildSpacesPath } from '../studio/utils/studioRouting.js'
+import useLocalInstall from '../hooks/useLocalInstall.js'
+import SurfaceBar from './SurfaceBar.jsx'
 
 // The ways out of a "nothing here" card (audit F071, 2026-10-28). A wrong
 // address used to leave a visitor with one button, "Open Space", which is the
@@ -40,11 +42,13 @@ export function BrandHomeLink() {
 }
 
 export default function NotFoundExits() {
+    const localInstall = useLocalInstall()
     return (
         <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }} data-testid="not-found-exits">
             <ExitButton href={buildFrontPagePath()}>Go to the front page</ExitButton>
             <ExitButton href={buildSpacesPath()}>See spaces</ExitButton>
             <ExitButton href={buildWikiPath()}>Get help</ExitButton>
+            <SurfaceBar phoneOnly isLocalInstall={localInstall.isLocal} />
         </Stack>
     )
 }

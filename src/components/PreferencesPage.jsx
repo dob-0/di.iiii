@@ -3,6 +3,7 @@ import useDocumentTitle from '../hooks/useDocumentTitle.js'
 import { pageTitle } from '../hooks/pageTitles.js'
 import { usePreferencesData } from '../hooks/usePreferencesData.js'
 import useAuthSession from '../hooks/useAuthSession.js'
+import useLocalInstall from '../hooks/useLocalInstall.js'
 import { getMonitor, hasServerApi } from '../services/apiClient.js'
 import { buildSpacesPath, navigateToStudioPath } from '../studio/utils/studioRouting.js'
 import {
@@ -29,6 +30,7 @@ import EstateSection from './preferences/EstateSection.jsx'
 import AppVisitorsSection from './preferences/AppVisitorsSection.jsx'
 import ToolRingSection, { callRing } from './preferences/ToolRingSection.jsx'
 import ConnectedMachines from './ConnectedMachines.jsx'
+import SurfaceBar from './SurfaceBar.jsx'
 
 const isLocalAddress = (host) => host === 'localhost' || host === '127.0.0.1' || host.endsWith('.localhost')
 
@@ -224,6 +226,7 @@ export default function PreferencesPage({ onNavigateToEditor }) {
     } = usePreferencesData({ onNavigateToEditor })
 
     const auth = useAuthSession()
+    const localInstall = useLocalInstall()
 
     const quickActions = managementButtons.filter((button) => QUICK_ACTION_KEYS.includes(button.key))
     const recentLogEntries = runtimePreviewEntries.slice(0, 5)
@@ -272,6 +275,7 @@ export default function PreferencesPage({ onNavigateToEditor }) {
 
     return (
         <div className="preferences-page">
+            <SurfaceBar phoneOnly here="admin" isLocalInstall={localInstall.isLocal} />
             <header className={`preferences-topbar${headerCollapsed ? ' is-collapsed' : ''}`}>
                 <div className="preferences-topbar-main">
                     <div className="preferences-eyebrow">{`Admin · ${SECTIONS.find((x) => x.key === activeSection)?.groupLabel || ""}`}</div>

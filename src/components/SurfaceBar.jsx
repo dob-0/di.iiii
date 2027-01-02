@@ -180,6 +180,7 @@ export default function SurfaceBar({
     layers = null,         // inside a project: which layers are open (src/project/layers.js)
     files = false,         // the viewer works in this space: show Files (src/files/)
     knownProjects = null,  // at space level: the ids of the space's projects, when the page has them (a last project not among them is not opened)
+    phoneOnly = false,     // a page with a head of its own (Admin, a lost address): only the phone's bar, nothing on a wider screen
     phone = null,          // what this surface puts on the phone's bar: { items, more } (phoneParts.js)
 }) {
     const onPhone = usePhone()
@@ -287,7 +288,7 @@ export default function SurfaceBar({
         }
     }, [menuOpen])
 
-    if (hidden) return null
+    if (hidden || (phoneOnly && !onPhone)) return null
 
     const visible = onTop.slice(0, shown)
     const overflow = onTop.slice(shown)
@@ -322,6 +323,9 @@ export default function SurfaceBar({
         setMenuTop(rect ? rect.bottom : 0)
         setMenuOpen(open => !open)
     }
+
+    const phoneBar = onPhone && <PhoneBar {...phoneParts({ destinations, own: ownPhone, isLocalInstall })} here={here} over={float} facts={phoneFacts()} />
+    if (phoneOnly) return phoneBar
 
     return (
         <nav ref={barRef} className={`sbar${float ? ' sbar--float' : ''}${syncShown ? ' sbar--sync' : ''}`} aria-label="di.iiii">
@@ -360,7 +364,7 @@ export default function SurfaceBar({
                 </span>
             </div>
             {space && <SyncLight space={space} onShown={setSyncShown} />}
-            {onPhone && <PhoneBar {...phoneParts({ destinations, own: ownPhone, isLocalInstall })} here={here} over={float} facts={phoneFacts()} />}
+            {phoneBar}
             {menuOpen && overflow.length > 0 && typeof document !== 'undefined' && createPortal(
                 <div className="sbar-menu" style={{ top: menuTop }} role="menu" aria-label="More destinations">
                     {overflow.map(d => linkFor(d, 'sbar-link sbar-menu-link'))}
