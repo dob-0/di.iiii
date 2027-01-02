@@ -29,6 +29,7 @@ import InviteAMachine from '../../sync/InviteAMachine.jsx'
 import SpaceConstellation from './SpaceConstellation.jsx'
 import { SpaceTrashPanel, useSpaceDelete } from './SpaceTrash.jsx'
 import { useAsk } from '../../components/ui/useAsk.js'
+import { HomeDoorLinks, HomeDoorsPanel, useHomeDoors } from '../../components/HomeDoors.jsx'
 import { VISIBILITY_SWITCH_LABEL, goPublicQuestion, visibilityLine } from '../utils/spaceVisibility.js'
 import { buildStudioHubPath, buildStudioOrdersPath, navigateToStudioPath } from '../utils/studioRouting.js'
 import { enterFromElement } from '../../components/entryTransition/entryTransition.js'
@@ -367,7 +368,8 @@ function SpaceCardLive({ doorPath, label, onRelease }) {
 const OPEN_SPACE_HINT = 'everyone builds here, together'
 const SANDBOX_HINT = 'private scratch — only you see it'
 
-export default function SpaceHub() {
+// `homeDoors={false}`: LocalHome has the owner's buttons in its own bar, just above.
+export default function SpaceHub({ homeDoors: drawHomeDoors = true }) {
     // /spaces — the reserved address itself, not any one space's name.
     useDocumentTitle('Spaces — di.iiii')
     const { authenticated, type, role, canCreateSpace, ownedSpaceCount, spaceLimit, spaces: sessionScopes, openSpaceId, sandboxSpaceId } = useAuthSession()
@@ -456,6 +458,7 @@ export default function SpaceHub() {
     // Guest session or signed out: the page is the public spaces, nothing else.
     const isVisitor = !isAccount
     const isAdmin = role === 'admin'
+    const homeDoors = useHomeDoors(drawHomeDoors && isAdmin)
     const canManage = (space) => space.isOwner || isAdmin
 
     const loadSpaces = useCallback(async () => {
@@ -1370,6 +1373,7 @@ export default function SpaceHub() {
                         <h1 className="ssh-title">spaces</h1>
                     </div>
                     <div className="ssh-actions">
+                        <HomeDoorLinks home={homeDoors} className="ssh-card-btn" />
                         {spaces.length > 0 && (
                             <div className="ssh-view-toggle" role="group" aria-label="Spaces view">
                                 <button type="button" className={viewMode === 'grid' ? 'on' : ''} onClick={() => selectView('grid')} aria-pressed={viewMode === 'grid'}>Grid</button>
@@ -1476,6 +1480,7 @@ export default function SpaceHub() {
                     </div>
                 </div>
 
+                <HomeDoorsPanel home={homeDoors} />
                 {isAccount && showTrash && (
                     <SpaceTrashPanel
                         trash={trash}

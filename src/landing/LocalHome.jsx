@@ -6,6 +6,7 @@ import JoinMachine from '../sync/JoinMachine.jsx'
 import StudioThemeProvider from '../studio/StudioThemeProvider.jsx'
 import { listServerSpaces } from '../services/serverSpaces.js'
 import WifiPanel from './WifiPanel.jsx'
+import { HomeDoorLinks, HomeDoorsPanel, useHomeDoors } from '../components/HomeDoors.jsx'
 
 // `#join` opens the Wifi panel straight away, so the address can
 // be handed to a screen (di-show http://diiii.localhost/#join) or a wiki link.
@@ -29,6 +30,7 @@ const JOIN_HASH = '#join'
 export default function LocalHome() {
     const [count, setCount] = useState(null)
     const [joining, setJoining] = useState(false)
+    const homeDoors = useHomeDoors()
     const [joinOpen, setJoinOpen] = useState(() => typeof window !== 'undefined' && window.location.hash === JOIN_HASH)
 
     useEffect(() => {
@@ -70,6 +72,7 @@ export default function LocalHome() {
                     {/* The other half of "Invite a machine": four words from another di.iiii. */}
                     <button type="button" className="lh-join" aria-expanded={joining} onClick={() => setJoining((open) => !open)}>Join</button>
                     <a href="/?tour=1">What is di.iiii?</a>
+                    <HomeDoorLinks home={homeDoors} className="lh-door-button" />
                 </span>
             </div>
             {joining && (
@@ -82,7 +85,8 @@ export default function LocalHome() {
                     <WifiPanel onClose={() => setJoinOpen(false)} />
                 </div>
             )}
-            <SpaceHub />
+            <HomeDoorsPanel home={homeDoors} />
+            <SpaceHub homeDoors={false} />
         </StudioThemeProvider>
     )
 }

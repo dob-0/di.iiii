@@ -138,6 +138,30 @@ module.exports = [
     note: "the person at this machine only. Nothing is deleted: the name and certificate stay."
   },
   {
+    route: "GET /api/home-doors",
+    summary: "the buttons the owner added to di's home page: { doors: [{ id, name, address }], shared } (shared: every admin of this server has the same list)",
+    reach: "read",
+    role: "admin",
+    agent: false,
+    note: "an address can hold a key. On an own install only the person at this machine, by one of its own names (403 from the network, also under di up --lan); on a hosted server an admin. Never a di.bo or terminal login."
+  },
+  {
+    route: "POST /api/home-doors",
+    summary: "add a button to di's home page: { name, address } (name 1 to 24 characters, address http or https without a password)",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the same people as GET. Answers the whole list. 400 for a bad name or address, 409 for a name already there, 500 list-damaged for a file it cannot read and keeps; none repeats the address."
+  },
+  {
+    route: "DELETE /api/home-doors/:doorId",
+    summary: "remove one button from di's home page",
+    reach: "private",
+    role: "admin",
+    agent: false,
+    note: "the same people as GET. Answers what is left; the address is not kept."
+  },
+  {
     route: "PATCH /api/config",
     summary: "change the default space and/or the global shared space every guest without one lands in",
     reach: "public",

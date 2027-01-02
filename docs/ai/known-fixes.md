@@ -3,6 +3,13 @@
 **Check here before investigating any bug.** If a symptom matches a row, use the recorded fix instead of re-investigating.
 When you solve something that took >5 min to find, add a row here and update `CURRENT.md`'s Last commit line.
 
+## A broken JSON body was quoted back in the answer and in the log (2027-01-02)
+
+Symptom: a request with a JSON body that does not parse got 400 with JSON.parse's own words, for example `Unexpected token 'x', "xyz..." is not valid JSON`; the same words went to the server log and the event list. A body can hold a password or an address with a key, so a piece of it stood in the log.
+Cause: the last error handler in `serverXR/src/index.js` passes on the message of any error that carries a `status`, and the body parser's error carries one (400) with the parser's text, which quotes what it read.
+Fix: the handler answers and logs `entity.parse.failed` with one fixed sentence, "The request body is not valid JSON.", and a new error, so the old text is not in the stack either.
+Regression test: `serverXR/src/homeDoorsContracts.test.js` "own install: add, list, remove; strangers get nothing; the secret is in no log" (sends a broken body to the real server, reads the answer and the log).
+
 ## The disk of a di that people save from fills up: every saved space left a whole copy behind (2026-12-25)
 
 Symptom: the disk of a di that people save from fills up. Its temp folder holds `di-bundle-XXXXXX` folders, each with one whole `.diiii` file (348 of them on one work laptop, from test runs).
