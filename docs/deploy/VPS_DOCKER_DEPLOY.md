@@ -137,8 +137,8 @@ every subdomain, including ones added later).
 
 ## What It Does
 
-1. Builds `ghcr.io/<owner>/dii-server` (from `serverXR/Dockerfile`) and
-   `ghcr.io/<owner>/dii-client` (from `Dockerfile`), tagged with the commit
+1. Builds `ghcr.io/<owner>/<repo>/dii-server` (from `serverXR/Dockerfile`) and
+   `ghcr.io/<owner>/<repo>/dii-client` (from `Dockerfile`), tagged with the commit
    SHA and `latest`, and pushes both to GHCR.
 2. SSHes into the VPS and, in `VPS_DEPLOY_PATH`:
    - `git fetch` + `git checkout <deployed-sha> -- docker-compose.yml
@@ -151,7 +151,7 @@ every subdomain, including ones added later).
      docker-compose.prod.yml [-f docker-compose.caddy-hardened.yml] pull`
      then `up -d`. `docker-compose.prod.yml` overrides `server`/`client` to
      pull `ghcr.io/${REGISTRY_USER}/dii-*:${IMAGE_TAG}` instead of building
-     locally (defaults: `REGISTRY_USER=youruser`, `IMAGE_TAG=latest` — see
+     locally (defaults: `REGISTRY_USER=youruser/di.iiii`, `IMAGE_TAG=latest` — see
      `.env.example`); `docker-compose.caddy-hardened.yml` is added only if
      present in the checkout.
    - Writes `IMAGE_TAG=<the tag it just ran>` into the host's `.env`, so a
@@ -183,9 +183,9 @@ Secrets (repo or `production` Environment):
 
 Variables (repo or `production` Environment):
 
-- `REGISTRY_USER` — GitHub username/org the images are pushed under (must
-  match `.env`'s `REGISTRY_USER` on the VPS so `docker-compose.prod.yml`
-  pulls the right image)
+- `REGISTRY_USER` — what the images are named under: the repository, in lower
+  case (`dob-0/di.iiii`). Must match `.env`'s `REGISTRY_USER` on the VPS so
+  `docker-compose.prod.yml` pulls the right image
 - `VPS_DEPLOY_PATH` — absolute path to the `docker-compose.yml` checkout on
   the VPS (a clone of this repo, or just the two compose files + `.env` +
   `Caddyfile`/`nginx.conf` as needed)
@@ -240,7 +240,11 @@ then disagree with the host actually running it.
 
 ### GHCR image authentication on the VPS
 
-`ghcr.io/dob-0/dii-server` and `dii-client` were public by accident until
+Since 2027-01-02 the images are `ghcr.io/dob-0/di.iiii/dii-server` and
+`dii-client`; before that they were `ghcr.io/dob-0/dii-server` and
+`dii-client` (a machine whose settings still say `REGISTRY_USER=dob-0` keeps
+asking for that old pair: change it to `dob-0/di.iiii`). The old pair was
+public by accident until
 2026-07-16 (default GHCR visibility, never explicitly set) — anyone with
 the URL could pull the compiled backend/frontend, undermining the repo
 being private. Both are now **private**. The `docker compose ... pull`

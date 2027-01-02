@@ -25,7 +25,7 @@ const execFileAsync = promisify(execFile)
 export const ONE_LOCAL_NAME = 'diiii.localhost'
 export const oneLocalUrl = (name = ONE_LOCAL_NAME) => `http://${name}/`
 
-const GHCR_IMAGE = 'dob-0/dii-server'
+const GHCR_IMAGE = 'dob-0/di.iiii/dii-server'
 const NET_TIMEOUT_MS = 3000
 
 const quiet = async (fn, fallback = null) => {

@@ -54,9 +54,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Lowercase image owner
-        id: owner
-        run: echo "name=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+      # The images are named after this repository (owner/repo/image), so each
+      # repository pushes only packages of its own: GITHUB_TOKEN may not write a
+      # package that another repository created.
+      - name: Lowercase image prefix
+        id: images
+        run: echo "prefix=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -79,8 +82,8 @@ jobs:
           file: ${{ matrix.dockerfile }}
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/${{ matrix.image }}:prod-${{ github.sha }}
-            ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/${{ matrix.image }}:latest
+            ${{ env.REGISTRY }}/${{ steps.images.outputs.prefix }}/${{ matrix.image }}:prod-${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ steps.images.outputs.prefix }}/${{ matrix.image }}:latest
           # release.json is baked in by serverXR/Dockerfile only -- the client's Dockerfile
           # doesn't declare these ARGs, so build-push-action just passes them through unused.
           build-args: |

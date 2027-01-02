@@ -19,7 +19,7 @@ docker ps --format '{{.Image}}' | while read -r ref; do
 done >> "$keep"
 
 # The N newest of each family.
-for repo in ghcr.io/dob-0/dii-client ghcr.io/dob-0/dii-server; do
+for repo in ghcr.io/dob-0/di.iiii/dii-client ghcr.io/dob-0/di.iiii/dii-server; do
   # dev-* = the dev tier's image tags. The pre-rename staging-* family (renamed
   # 2026-09-16) is deliberately NOT listed: nothing keeps it, so its leftovers go.
   for env in prod dev; do

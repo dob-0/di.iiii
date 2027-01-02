@@ -13,8 +13,8 @@
 services:
   server:
     build: !reset null
-    image: ghcr.io/${REGISTRY_USER:-youruser}/dii-server:${IMAGE_TAG:-latest}
+    image: ghcr.io/${REGISTRY_USER:-youruser/di.iiii}/dii-server:${IMAGE_TAG:-latest}
 
   client:
     build: !reset null
-    image: ghcr.io/${REGISTRY_USER:-youruser}/dii-client:${IMAGE_TAG:-latest}
+    image: ghcr.io/${REGISTRY_USER:-youruser/di.iiii}/dii-client:${IMAGE_TAG:-latest}

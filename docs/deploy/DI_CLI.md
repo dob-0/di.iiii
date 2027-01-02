@@ -283,7 +283,7 @@ never flips; this decision runs at install/doctor time only.
 
 Docker is gated on the image probe, not just on the daemon, so an install can
 never 403 halfway through. **The GHCR packages are private today** (checked
-2026-09-23: an anonymous pull token for `dob-0/dii-server` is refused), so
+2026-09-23: an anonymous pull token for `dii-server` is refused), so
 the docker branch skips itself. Making the packages public would not change
 that on its own: an install always has a node by the time the decision is
 made, so step 1 wins.
