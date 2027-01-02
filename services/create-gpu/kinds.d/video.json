@@ -1,0 +1,67 @@
+{
+  "key": "video",
+  "label": "Video",
+  "model": {
+    "id": "Wan-AI/Wan2.2-TI2V-5B",
+    "revision": "921dbaf3f1674a56f47e83fb80a34bac8a8f203e",
+    "licence": "apache-2.0",
+    "use": "public and commercial use allowed",
+    "card_url": "https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B",
+    "checked": "2026-12-07",
+    "runtime": "ComfyUI Comfy-Org/ComfyUI@237920dcce5b5c100e91789f9058c486ceeb60cc (native Wan22ImageToVideoLatent)",
+    "files_card_url": "https://huggingface.co/Comfy-Org/Wan-2.2",
+    "files_licence": "apache-2.0",
+    "files": [
+      {
+        "repo": "Comfy-Org/Wan-2.2",
+        "revision": "5df3a4a3ed0628002308022198249dbbbd045d09",
+        "path": "split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors",
+        "sha256": "456f901338bd9eadbded3828b819109a9b68e8a525ca5cf8d0049a69fcfeca1e",
+        "folder": "diffusion_models",
+        "gb": 10.0
+      },
+      {
+        "repo": "Comfy-Org/Wan-2.2",
+        "revision": "5df3a4a3ed0628002308022198249dbbbd045d09",
+        "path": "split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+        "sha256": "c3355d30191f1f066b26d93fba017ae9809dce6c627dda5f6a66eaa651204f68",
+        "folder": "text_encoders",
+        "gb": 6.74
+      },
+      {
+        "repo": "Comfy-Org/Wan-2.2",
+        "revision": "5df3a4a3ed0628002308022198249dbbbd045d09",
+        "path": "split_files/vae/wan2.2_vae.safetensors",
+        "sha256": "e40321bd36b9709991dae2530eb4ac303dd168276980d3e9bc4b6e2b75fed156",
+        "folder": "vae",
+        "gb": 1.41
+      }
+    ],
+    "use_source": "public and commercial (card: \"The models in this repository are licensed under the Apache 2.0 License. We claim no rights over the your generated contents\")"
+  },
+  "gpu": "L40S",
+  "input": "picture",
+  "input_optional": true,
+  "output": "video/mp4",
+  "prompt": "required",
+  "options": {
+    "seconds": {
+      "min": 3,
+      "max": 5,
+      "default": 5
+    },
+    "shape": {
+      "choices": [
+        "wide",
+        "tall"
+      ],
+      "default": "wide"
+    }
+  },
+  "endpoint": "di-create-video",
+  "timeout_s": 1200,
+  "order": 7,
+  "group": "3D and video",
+  "placeholder": "slow camera move through a hall full of haze and one cyan beam",
+  "rules": "Do not make or change pictures, videos or voices of a real person without their yes."
+}

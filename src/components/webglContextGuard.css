@@ -1,0 +1,30 @@
+.webgl-context-lost {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--di-space-3);
+    background: var(--di-scrim);
+    color: var(--di-text);
+    font-size: var(--di-text-3);
+    text-align: center;
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+}
+
+.webgl-context-lost button {
+    padding: var(--di-space-2) var(--di-space-4);
+    border-radius: var(--di-radius);
+    border: 1px solid var(--di-cyan-border);
+    background: var(--di-scrim-strong);
+    color: var(--di-cyan);
+    font-size: var(--di-text-3);
+    cursor: pointer;
+}
+
+.webgl-context-lost button:hover {
+    border-color: var(--di-cyan);
+}

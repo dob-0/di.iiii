@@ -1,0 +1,1895 @@
+.studio-shell-root {
+    width: 100%;
+    height: 100%;
+    min-height: 100%;
+    box-sizing: border-box;
+    background: var(--di-black);
+    color: var(--di-text);
+}
+
+.studio-editor-root {
+    overflow: hidden;
+}
+
+.studio-hub-root {
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background: var(--di-black);
+}
+
+.studio-appbar {
+    background: var(--di-surface);
+    border-bottom: 1px solid var(--di-cyan-border);
+}
+
+.studio-viewport-shell {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.studio-viewport-shell canvas {
+    display: block;
+}
+
+.studio-cursor-layer {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+}
+
+/* The sources behind the room's screens (LiveScreens.jsx): each is a real map
+   source drawn 1px wide and invisible, never display:none — a hidden video
+   stops decoding, and the texture on the plane would freeze with it. */
+.studio-live-screens {
+    pointer-events: none;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    opacity: 0;
+}
+.studio-live-screen-host {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+/* Blender-style transform readout (header) shown during a modal G/R/S op */
+.studio-transform-hud {
+    pointer-events: none;
+    position: absolute;
+    left: 12px;
+    top: calc(12px + var(--svl-top-clear));
+    z-index: 20;
+    padding: var(--di-space-1) var(--di-space-3);
+    border-radius: var(--di-radius);
+    background: var(--di-scrim);
+    border: 1px solid var(--di-cyan-border);
+    color: var(--di-text);
+    font-size: var(--di-text-3);
+    line-height: 1.4;
+    font-family: var(--di-mono);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+.studio-cursor-marker {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    padding: var(--di-space-1) var(--di-space-2);
+    border-radius: 0;
+    background: var(--di-cyan-dim);
+    border: 1px solid var(--di-cyan-border);
+    color: var(--di-text);
+    font-size: var(--di-text-2);
+    white-space: nowrap;
+}
+
+/* One name over the primary selection only (owner 2026-10-13: seven wrapped pills hid the scene).
+   One line, small, never under the pointer. */
+.studio-selection-pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 22px;
+    max-width: 320px;
+    padding: 0 var(--di-space-2);
+    border-radius: 0;
+    background: var(--di-surface);
+    border: 1px solid var(--di-cyan-border);
+    color: var(--di-text);
+    font-size: var(--di-text-3);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    opacity: 0.9;
+}
+
+.studio-overlay-card {
+    position: absolute;
+    top: 96px;
+    left: 24px;
+    z-index: 10;
+    padding: var(--di-space-3) var(--di-space-4);
+    border: 1px solid var(--di-cyan-border);
+    background: var(--di-surface);
+}
+
+.studio-overlay-error {
+    top: 160px;
+    border-color: rgba(var(--di-danger-rgb), 0.28);
+}
+
+.studio-empty-state {
+    padding: var(--di-space-4);
+    border: 1px dashed rgba(255, 255, 255, 0.14);
+    border-radius: 0;
+}
+
+/* ─── Floating shell root ─────────────────────────── */
+.sfp-root {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--di-black);
+    color: var(--di-text);
+    box-sizing: border-box;
+}
+
+/* ─── Floating Panel ──────────────────────────────── */
+.sfp-shell {
+    position: fixed;
+    top: 0;
+    left: 0;
+    background: var(--di-scrim-strong);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-radius: var(--di-radius);
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+    overflow: hidden;
+    min-width: 180px;
+}
+
+.sfp-header {
+    display: flex;
+    align-items: center;
+    padding: var(--di-space-2) var(--di-space-2) var(--di-space-2) var(--di-space-3);
+    gap: var(--di-space-2);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+    flex-shrink: 0;
+}
+
+.sfp-header:active {
+    cursor: grabbing;
+}
+
+.sfp-title {
+    flex: 1;
+    font-size: var(--di-text-2);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(var(--di-cyan-rgb), 0.85);
+}
+
+.sfp-close {
+    appearance: none;
+    background: none;
+    border: none;
+    color: var(--di-text-muted);
+    cursor: pointer;
+    font-size: var(--di-text-5);
+    padding: 0 var(--di-space-1);
+    line-height: 1;
+    border-radius: var(--di-radius);
+    transition: color 0.1s, background 0.1s;
+    /* UX audit F021/F087: a target of its own (24 px floor, WCAG 2.5.8), and a gap from the fold button. */
+    min-width: 28px;
+    min-height: 28px;
+    margin-left: var(--di-space-3);
+}
+
+.sfp-close:hover {
+    color: var(--di-text);
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.sfp-content {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    min-height: 60px;
+    max-height: 70vh;
+}
+
+/* The Code window: its body is a column, so the editor takes the height left inside the window.
+   It keeps its own scroll (overflow-y: auto from .sfp-content): when the window is too short for the
+   editor's 220 px floor plus the buttons and the library list, those stay reachable by scrolling. */
+.sfp-shell[data-window-key="files"] .sfp-content {
+    display: flex;
+    flex-direction: column;
+}
+
+.sfp-resizer {
+    position: absolute;
+    bottom: 2px;
+    right: 2px;
+    width: 14px;
+    height: 14px;
+    cursor: se-resize;
+    touch-action: none;
+    opacity: 0.35;
+    background:
+        linear-gradient(135deg, transparent 45%, rgba(255,255,255,0.5) 45%, rgba(255,255,255,0.5) 55%, transparent 55%),
+        linear-gradient(135deg, transparent 65%, rgba(255,255,255,0.5) 65%, rgba(255,255,255,0.5) 75%, transparent 75%);
+}
+
+.sfp-resizer:hover {
+    opacity: 0.7;
+}
+
+.sfp-overlay-card {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    padding: var(--di-space-4) var(--di-space-5);
+    background: var(--di-scrim-strong);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--di-radius);
+    color: var(--di-text);
+    font-size: var(--di-text-4);
+    pointer-events: none;
+}
+
+.sfp-overlay-card--error {
+    border-color: rgba(var(--di-danger-rgb), 0.4);
+    color: var(--di-danger);
+}
+
+.sfp-show-ui-btn {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 2000;
+    appearance: none;
+    background: var(--di-scrim-strong);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: rgba(var(--di-cyan-rgb), 0.8);
+    font-size: var(--di-text-5);
+    padding: var(--di-space-2) var(--di-space-3);
+    cursor: pointer;
+    border-radius: var(--di-radius);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    transition: background 0.1s;
+}
+
+.sfp-show-ui-btn:hover {
+    background: var(--di-cyan-dim);
+}
+
+/* ─── Control Cluster ─────────────────────────────── */
+.scc-wrap {
+    position: fixed;
+    top: 0;
+    left: 0;
+}
+
+.scc-cluster {
+    background: var(--di-scrim-strong);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-radius: var(--di-radius);
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+    min-width: 220px;
+    max-width: 280px;
+    overflow: hidden;
+}
+
+.scc-header {
+    display: flex;
+    align-items: center;
+    padding: var(--di-space-2) var(--di-space-3);
+    gap: var(--di-space-2);
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.scc-header:active {
+    cursor: grabbing;
+}
+
+.scc-space-name {
+    flex: 1;
+    font-size: var(--di-text-2);
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.75);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.scc-sync-dot {
+    width: 6px;
+    height: 6px;
+    /* status dot, not a control */
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: rgba(255, 255, 255, 0.25);
+}
+
+.scc-sync-dot--connected { background: var(--di-success); }
+.scc-sync-dot--degraded  { background: var(--di-warning); }
+.scc-sync-dot--error     { background: var(--di-danger); }
+
+.scc-collapse-btn {
+    appearance: none;
+    background: none;
+    border: none;
+    color: var(--di-text-muted);
+    cursor: pointer;
+    font-size: var(--di-text-2);
+    padding: var(--di-space-1) var(--di-space-1);
+    border-radius: var(--di-radius);
+    line-height: 1;
+    min-width: 28px;
+    min-height: 28px;
+}
+
+.scc-collapse-btn:hover {
+    color: var(--di-text);
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.scc-section {
+    padding: var(--di-space-2) var(--di-space-3);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.scc-section:last-child {
+    border-bottom: none;
+}
+
+.scc-section-label {
+    font-size: var(--di-text-1);
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--di-text-muted);
+    margin-bottom: var(--di-space-1);
+}
+
+.scc-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--di-space-1);
+    align-items: center;
+}
+
+.scc-keys-note {
+    flex: 1 1 140px;
+    font-size: var(--di-text-1);
+    line-height: 1.35;
+    color: var(--di-text-muted);
+}
+
+.scc-sep {
+    width: 1px;
+    height: 18px;
+    background: rgba(255, 255, 255, 0.1);
+    margin: 0 var(--di-space-1);
+}
+
+.scc-btn {
+    appearance: none;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    color: rgba(255, 255, 255, 0.7);
+    padding: var(--di-space-1) var(--di-space-2);
+    cursor: pointer;
+    font-size: var(--di-text-2);
+    font-family: inherit;
+    border-radius: var(--di-radius);
+    white-space: nowrap;
+    transition: background 0.1s, border-color 0.1s, color 0.1s;
+    line-height: 1.4;
+    min-height: 28px;
+}
+
+.scc-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.18);
+    color: var(--di-text);
+}
+
+.scc-btn.active {
+    background: var(--di-line);
+    border-color: var(--di-cyan-line);
+    color: var(--di-cyan);
+}
+
+/* Undo and Redo sit in the cluster's header, so they are there even when it is collapsed. Words, 12 px. */
+.scc-undo-btn {
+    font-size: var(--di-text-3);
+    min-height: 28px;
+}
+
+.scc-undo-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+/* "Saved 14:32" / "Saving..." / "Not saved: ...": the state in words, never only a colour. */
+.di-save-line {
+    font-size: var(--di-text-3);
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.scc-save-line {
+    padding: var(--di-space-1) var(--di-space-3);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.di-save-line--error {
+    color: var(--di-danger);
+    font-weight: 600;
+}
+
+.scc-btn--icon {
+    padding: var(--di-space-1) var(--di-space-2);
+    min-width: 28px;
+    text-align: center;
+    font-weight: 600;
+}
+
+.scc-btn--xs {
+    padding: var(--di-space-1) var(--di-space-2);
+    font-size: var(--di-text-2);
+}
+
+.spa-fold {
+    appearance: none;
+    background: none;
+    border: none;
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+    flex-shrink: 0;
+    margin-right: var(--di-space-1);
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 var(--di-space-1);
+}
+
+.scc-presence {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--di-space-1);
+    padding: var(--di-space-2) var(--di-space-3) var(--di-space-2);
+}
+
+.scc-presence-dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 0;
+    background: rgba(var(--di-cyan-rgb), 0.2);
+    border: 1px solid var(--di-cyan-line);
+    color: var(--di-cyan);
+    font-size: var(--di-text-2);
+    font-weight: 700;
+    cursor: default;
+}
+
+/* ─── Quick Insert ────────────────────────────────── */
+.sqi-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+}
+
+.sqi-popup {
+    position: fixed;
+    background: var(--di-scrim-strong);
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.22);
+    border-radius: var(--di-radius);
+    padding: var(--di-space-3);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65);
+    min-width: 240px;
+    max-width: 300px;
+    z-index: 3001;
+}
+
+.sqi-section-label {
+    font-size: var(--di-text-1);
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--di-text-muted);
+    margin-bottom: var(--di-space-2);
+}
+
+.sqi-section-label--gap {
+    margin-top: var(--di-space-3);
+}
+
+.sqi-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--di-space-1);
+    margin-bottom: var(--di-space-1);
+}
+
+.sqi-grid--assets {
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.sqi-btn {
+    appearance: none;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    color: rgba(255, 255, 255, 0.75);
+    padding: var(--di-space-2) var(--di-space-2);
+    cursor: pointer;
+    font-size: var(--di-text-2);
+    font-family: inherit;
+    border-radius: var(--di-radius);
+    text-align: center;
+    transition: background 0.1s, border-color 0.1s, color 0.1s;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sqi-btn:hover {
+    background: var(--di-cyan-dim);
+    border-color: var(--di-cyan-border);
+    color: var(--di-cyan);
+}
+
+.sqi-btn--asset {
+    font-size: var(--di-text-2);
+    font-family: var(--di-mono);
+}
+
+.sqi-btn--more {
+    width: 100%;
+    margin-top: var(--di-space-2);
+    justify-content: center;
+    color: var(--di-text-muted);
+}
+
+/* ─── Panel content shared elements ──────────────── */
+
+.sfp-empty {
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+    padding: var(--di-space-2) 0 var(--di-space-1);
+    margin: 0;
+}
+
+.sfp-link {
+    color: var(--di-cyan);
+    text-decoration: underline;
+}
+
+.spa-actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-1);
+}
+
+.spa-btn-wide {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    box-sizing: border-box;
+}
+
+.spa-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-1);
+    /* Scene panel stacks this list directly above the Inspector/Transform
+       section in one shared scroll region — an unbounded list pushes
+       Transform further down every entity you add. Capping it to its own
+       scrollable height keeps Transform's position independent of scene size. */
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.spa-item {
+    appearance: none;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    color: rgba(255, 255, 255, 0.8);
+    padding: var(--di-space-2) var(--di-space-3);
+    cursor: pointer;
+    border-radius: var(--di-radius);
+    text-align: left;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--di-space-2);
+    width: 100%;
+    font-family: inherit;
+    font-size: var(--di-text-3);
+    transition: background 0.1s, border-color 0.1s;
+    min-width: 0;
+}
+
+.spa-item:hover {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.14);
+}
+
+.spa-item.active {
+    background: var(--di-cyan-dim);
+    border-color: var(--di-cyan-border);
+    color: var(--di-cyan);
+}
+
+.spa-name {
+    flex: 1;
+    font-size: var(--di-text-3);
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+
+.spa-type {
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+/* A row shown, not clicked (made in Nodes): no hand, no hover, so it does not
+   promise a click; its Edit in Nodes button is the way in. */
+.spa-item--static,
+.spa-item--static:hover {
+    cursor: default;
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.07);
+}
+
+.spa-node-edit {
+    appearance: none;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: var(--di-radius);
+    color: inherit;
+    cursor: pointer;
+    flex-shrink: 0;
+    font-family: inherit;
+    font-size: var(--di-text-2);
+    padding: var(--di-space-1) var(--di-space-2);
+}
+
+.spa-node-edit:hover {
+    background: rgba(255, 255, 255, 0.09);
+}
+
+.spa-item--space {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+    padding: var(--di-space-1) var(--di-space-2);
+    cursor: default;
+}
+
+.spa-thumb {
+    width: 36px;
+    height: 36px;
+    object-fit: cover;
+    border-radius: var(--di-radius);
+    flex-shrink: 0;
+}
+
+.spa-copy-btn {
+    appearance: none;
+    background: rgba(var(--di-cyan-rgb), 0.08);
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.2);
+    color: var(--di-cyan);
+    font-size: var(--di-text-2);
+    padding: var(--di-space-1) var(--di-space-2);
+    border-radius: var(--di-radius);
+    cursor: pointer;
+    flex-shrink: 0;
+    font-family: inherit;
+}
+
+.spa-copy-btn:hover {
+    background: rgba(var(--di-cyan-rgb), 0.15);
+}
+
+.spa-copy-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.spa-copy-btn--danger {
+    background: rgba(var(--di-danger-rgb), 0.08);
+    border-color: rgba(var(--di-danger-rgb), 0.25);
+    color: var(--di-danger);
+}
+
+.spa-copy-btn--danger:hover {
+    background: rgba(var(--di-danger-rgb), 0.16);
+}
+
+.spa-badges {
+    display: flex;
+    gap: var(--di-space-1);
+    margin-top: var(--di-space-1);
+}
+
+.spa-badge {
+    font-size: var(--di-text-1);
+    line-height: 1.4;
+    padding: 0 var(--di-space-1);
+    border-radius: var(--di-radius);
+    background: rgba(var(--di-cyan-rgb), 0.08);
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.2);
+    color: var(--di-cyan);
+    white-space: nowrap;
+}
+
+.spa-badge--public {
+    background: rgba(var(--di-success-rgb), 0.08);
+    border-color: rgba(var(--di-success-rgb), 0.25);
+    color: var(--di-success);
+}
+
+.spa-drive-row {
+    display: flex;
+    gap: var(--di-space-1);
+}
+
+.spa-drive-row .insp-input {
+    flex: 1;
+    min-width: 0;
+}
+
+.spa-drive-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--di-space-2);
+    min-width: 0;
+}
+
+.spa-drive-status-label {
+    font-size: var(--di-text-2);
+    color: rgba(255, 255, 255, 0.55);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.spa-drive-notice {
+    font-size: var(--di-text-2);
+    padding: var(--di-space-1) 0 0;
+}
+
+.spa-drive-notice.is-ok {
+    color: var(--di-cyan);
+}
+
+.spa-drive-notice.is-error {
+    color: var(--di-danger);
+}
+
+.spa-activity {
+    display: flex;
+    flex-direction: column;
+}
+
+.spa-activity-entry {
+    padding: var(--di-space-2) 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.spa-activity-entry:last-child {
+    border-bottom: none;
+}
+
+.spa-activity-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--di-space-1);
+}
+
+.spa-activity-level {
+    font-size: var(--di-text-1);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--di-text-muted);
+}
+
+.spa-activity-level--error   { color: var(--di-danger); }
+.spa-activity-level--warning { color: var(--di-warning); }
+.spa-activity-level--info    { color: rgba(var(--di-cyan-rgb), 0.7); }
+
+.spa-activity-time {
+    font-size: var(--di-text-1);
+    color: var(--di-text-muted);
+}
+
+.spa-activity-msg {
+    font-size: var(--di-text-2);
+    color: rgba(255, 255, 255, 0.55);
+    margin: 0;
+    line-height: 1.4;
+}
+
+/* ─── MUI overrides inside floating panels ────────── */
+
+.sfp-content .MuiTypography-root {
+    font-family: inherit;
+}
+
+.sfp-content .MuiButton-root {
+    font-family: inherit;
+    font-size: var(--di-text-2);
+    text-transform: none;
+    border-radius: var(--di-radius);
+    min-width: 0;
+    letter-spacing: 0;
+    box-shadow: none;
+}
+
+.sfp-content .MuiButton-outlined {
+    border-color: rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.75);
+}
+
+.sfp-content .MuiButton-outlined:hover {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+/* These rules outrank MUI by specificity; their !important was dropped on
+   2026-10-21 after measuring each one changed nothing on screen. The border
+   keeps it: without it the contained button loses its border (solid -> none). */
+.sfp-content .MuiButton-contained {
+    background: var(--di-line);
+    border: 1px solid var(--di-cyan-border) !important;
+    color: var(--di-cyan);
+}
+
+.sfp-content .MuiButton-contained:hover {
+    background: rgba(var(--di-cyan-rgb), 0.2);
+}
+
+.sfp-content .MuiOutlinedInput-root {
+    font-size: var(--di-text-3);
+    font-family: inherit;
+    border-radius: var(--di-radius);
+}
+
+.sfp-content .MuiInputLabel-root {
+    font-size: var(--di-text-3);
+    font-family: inherit;
+}
+
+.sfp-content .MuiPaper-outlined,
+.sfp-content .MuiCard-root {
+    border-color: rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.sfp-content .MuiSelect-select,
+.sfp-content .MuiSelect-outlined {
+    font-size: var(--di-text-3);
+    font-family: inherit;
+}
+
+.sfp-content .MuiFormLabel-root {
+    font-size: var(--di-text-3);
+    font-family: inherit;
+}
+
+.sfp-content .MuiToggleButton-root {
+    font-family: inherit;
+    font-size: var(--di-text-2);
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+/* ─── Studio Inspector ────────────────────────────── */
+
+.insp-root {
+    display: flex;
+    flex-direction: column;
+}
+
+.insp-empty {
+    padding: var(--di-space-3);
+}
+
+.insp-header {
+    padding: var(--di-space-3) var(--di-space-3) var(--di-space-2);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.insp-title {
+    display: block;
+    font-size: var(--di-text-3);
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.9);
+    margin-bottom: var(--di-space-1);
+}
+
+.insp-header-action {
+    display: block;
+    margin-top: var(--di-space-2);
+}
+
+.insp-lock-btn.active {
+    /* Locked reads by fill, not shape (controls are rectangles, 0-2 px). */
+    background: rgba(255, 255, 255, 0.85);
+    color: var(--di-black);
+}
+
+.insp-lock-row {
+    margin-top: var(--di-space-2);
+}
+
+/* Blender's Select Box: the dashed rectangle while a box is dragged (BoxSelect, StudioViewport). */
+.studio-box-select {
+    position: fixed;
+    border: 1px dashed rgba(255, 255, 255, 0.9);
+    outline: 1px dashed rgba(0, 0, 0, 0.6);
+    outline-offset: -2px;
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 0;
+    pointer-events: none;
+    z-index: 2000;
+}
+
+.insp-subtitle {
+    display: block;
+    font-size: var(--di-text-1);
+    color: var(--di-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+}
+
+.insp-section {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.insp-section:last-of-type {
+    border-bottom: none;
+}
+
+.insp-section-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--di-space-2) var(--di-space-3);
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.1s;
+}
+
+.insp-section-btn:hover {
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.insp-arrow {
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+}
+
+.insp-section-body {
+    padding: var(--di-space-1) var(--di-space-3) var(--di-space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-2);
+}
+
+.insp-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-1);
+}
+
+.insp-label {
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+    letter-spacing: 0.04em;
+    cursor: default;
+}
+
+.insp-vec3-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-1);
+}
+
+.insp-vec3-row {
+    display: flex;
+    gap: var(--di-space-2);
+}
+
+.insp-vec3-row .insp-field--compact {
+    flex: 1;
+    min-width: 0;
+    gap: var(--di-space-1);
+}
+
+.insp-field--compact .insp-label {
+    text-align: center;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.insp-input,
+.insp-select,
+.insp-textarea {
+    appearance: none;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--di-radius);
+    color: rgba(255, 255, 255, 0.88);
+    font-family: inherit;
+    font-size: var(--di-text-3);
+    padding: var(--di-space-1) var(--di-space-2);
+    width: 100%;
+    box-sizing: border-box;
+    outline: none;
+    transition: border-color 0.12s;
+}
+
+.insp-input:focus,
+.insp-select:focus,
+.insp-textarea:focus {
+    border-color: rgba(var(--di-cyan-rgb), 0.45);
+}
+
+.insp-input[type="number"] {
+    font-variant-numeric: tabular-nums;
+    -moz-appearance: textfield;
+}
+
+/* Only inputs paired with .insp-num-arrows (see InspNumber) open their right edge —
+   a plain number field with no arrows next to it must keep its full border. */
+.insp-input.insp-num-input {
+    border-radius: var(--di-radius) 0 0 var(--di-radius);
+    border-right: none;
+}
+
+.insp-input[type="number"]::-webkit-inner-spin-button,
+.insp-input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.insp-num-wrap {
+    display: flex;
+    align-items: stretch;
+}
+
+.insp-num-input {
+    flex: 1;
+    min-width: 0;
+}
+
+.insp-num-arrows {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 0 var(--di-radius) var(--di-radius) 0;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.insp-num-btn {
+    appearance: none;
+    background: rgba(255, 255, 255, 0.05);
+    border: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    color: var(--di-text-muted);
+    cursor: pointer;
+    font-size: var(--di-text-1);
+    line-height: 1;
+    padding: 0 var(--di-space-2);
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.1s, color 0.1s;
+    min-width: 20px;
+}
+
+.insp-num-btn:last-child {
+    border-bottom: none;
+}
+
+.insp-num-btn:hover {
+    background: var(--di-line);
+    color: var(--di-cyan);
+}
+
+.insp-num-btn:active {
+    background: rgba(var(--di-cyan-rgb), 0.2);
+}
+
+.insp-select {
+    cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='rgba(255,255,255,0.35)'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    padding-right: var(--di-space-5);
+}
+
+.insp-select option {
+    background: var(--di-surface);
+    color: var(--di-text);
+}
+
+.insp-textarea {
+    resize: vertical;
+    min-height: 72px;
+    line-height: 1.45;
+}
+
+.insp-color {
+    appearance: none;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--di-radius);
+    height: 30px;
+    width: 100%;
+    padding: var(--di-space-1) var(--di-space-1);
+    cursor: pointer;
+    box-sizing: border-box;
+}
+
+.insp-color::-webkit-color-swatch-wrapper { padding: 0; }
+.insp-color::-webkit-color-swatch { border: none; border-radius: var(--di-radius); }
+.insp-color::-moz-color-swatch { border: none; border-radius: var(--di-radius); }
+
+/* Slider */
+.insp-slider-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+}
+
+.insp-slider-value {
+    font-size: var(--di-text-2);
+    color: rgba(255, 255, 255, 0.6);
+    font-variant-numeric: tabular-nums;
+}
+
+.insp-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    /* The input is the hit box: 24 px tall (WCAG 2.2 SC 2.5.8). The 4 px line is
+       its background, drawn in the middle; the thumb is a rectangle. */
+    height: 24px;
+    margin: 0;
+    cursor: pointer;
+    /* Set inline by InspSlider/SliderField; declared here so the gradient never
+       has to read the token with a hardcoded fallback. */
+    --insp-slider-fill: 0%;
+    background: linear-gradient(
+        to right,
+        var(--di-cyan) var(--insp-slider-fill),
+        rgba(255, 255, 255, 0.1) var(--insp-slider-fill)
+    ) center / 100% 4px no-repeat;
+}
+
+/* The thumb's dark rim keeps it apart from the filled cyan line (SC 1.4.11).
+   Controls have 0 px corners (owner, 2026-10-21). */
+.insp-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 8px;
+    height: 18px;
+    border-radius: 0;
+    background: var(--di-cyan);
+    border: 2px solid var(--di-scrim-strong);
+    box-shadow: 0 0 0 1px rgba(var(--di-cyan-rgb), 0.4);
+    cursor: pointer;
+}
+
+.insp-slider::-moz-range-thumb {
+    width: 8px;
+    height: 18px;
+    border-radius: 0;
+    background: var(--di-cyan);
+    border: 2px solid var(--di-scrim-strong);
+    box-shadow: 0 0 0 1px rgba(var(--di-cyan-rgb), 0.4);
+    cursor: pointer;
+}
+
+.insp-slider::-moz-range-track {
+    height: 4px;
+    border-radius: 0;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.insp-slider::-moz-range-progress {
+    height: 4px;
+    border-radius: 0;
+    background: var(--di-cyan);
+}
+
+/* Timeline (Scene window keyframe section) */
+.tlp-controls {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+    margin-bottom: var(--di-space-1);
+}
+
+.tlp-time {
+    margin-left: auto;
+    font-size: var(--di-text-2);
+    color: rgba(255, 255, 255, 0.6);
+    font-variant-numeric: tabular-nums;
+}
+
+.tlp-strip {
+    position: relative;
+    height: 16px;
+    margin: var(--di-space-1) var(--di-space-2) var(--di-space-2);
+    border-radius: var(--di-radius);
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.tlp-key {
+    position: absolute;
+    top: 50%;
+    width: 9px;
+    height: 9px;
+    padding: 0;
+    transform: translate(-50%, -50%) rotate(45deg);
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.5);
+    border-radius: var(--di-radius);
+    background: var(--di-scrim-strong);
+    cursor: ew-resize;
+    touch-action: none;
+}
+
+.tlp-key:hover {
+    border-color: var(--di-cyan);
+}
+
+.tlp-key--active {
+    background: var(--di-cyan);
+    border-color: var(--di-cyan);
+}
+
+/* Toggle */
+.insp-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-3);
+    cursor: pointer;
+    user-select: none;
+    padding: var(--di-space-1) 0;
+}
+
+.insp-toggle-input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+}
+
+.insp-toggle-track {
+    position: relative;
+    width: 30px;
+    height: 16px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 0;
+    flex-shrink: 0;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.insp-toggle-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 10px;
+    height: 10px;
+    background: rgba(255, 255, 255, 0.45);
+    border-radius: 0;
+    transition: transform 0.15s, background 0.15s;
+}
+
+.insp-toggle-input:checked ~ .insp-toggle-track {
+    background: rgba(var(--di-cyan-rgb), 0.2);
+    border-color: rgba(var(--di-cyan-rgb), 0.45);
+}
+
+.insp-toggle-input:checked ~ .insp-toggle-track .insp-toggle-thumb {
+    transform: translateX(14px);
+    background: var(--di-cyan);
+}
+
+.insp-toggle-label {
+    font-size: var(--di-text-3);
+    color: rgba(255, 255, 255, 0.75);
+}
+
+.insp-footer {
+    padding: var(--di-space-3) var(--di-space-3);
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.insp-delete-btn {
+    color: rgba(var(--di-danger-rgb), 0.8) !important;
+    border-color: rgba(var(--di-danger-rgb), 0.2) !important;
+}
+
+.insp-delete-btn:hover:not(:disabled) {
+    color: var(--di-danger) !important;
+    border-color: rgba(var(--di-danger-rgb), 0.4) !important;
+    background: rgba(var(--di-danger-rgb), 0.06) !important;
+}
+
+.insp-delete-btn:disabled {
+    color: rgba(255, 255, 255, 0.15) !important;
+    border-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+
+/* ─── Split Viewport Layout (svl-*) ─────────────────────── */
+
+.svl-root {
+    position: absolute;
+    inset: 0;
+    display: flex;
+}
+
+/* How far a pane's top-pinned controls sit below its own top edge. Declared
+   at the root so the viewport reads it wherever it is drawn. */
+:root { --svl-top-clear: 0px; }
+
+/* The bar floats over the room (SurfaceBar, float). What a pane pins to its
+   top edge has to clear it — but only a pane that touches the top of the
+   window: the lower half of a top/bottom split already starts below it. */
+.sfp-root.has-sbar .svl-root { --svl-top-clear: var(--sbar-h); }
+.svl-split--v > .svl-slot:last-child { --svl-top-clear: 0px; }
+
+/* Split container */
+.svl-split {
+    display: flex;
+    width: 100%;
+    height: 100%;
+}
+.svl-split--h { flex-direction: row; }
+.svl-split--v { flex-direction: column; }
+
+.svl-slot {
+    position: relative;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+/* Drag handle between panes */
+.svl-handle {
+    flex-shrink: 0;
+    background: rgba(255,255,255,0.05);
+    transition: background 0.15s;
+    z-index: 2;
+}
+.svl-handle:hover,
+.svl-handle:active {
+    background: var(--di-cyan);
+}
+.svl-handle--h { width: 2px; cursor: col-resize; }
+.svl-handle--v { height: 2px; cursor: row-resize; }
+
+/* Viewport pane */
+.svl-pane {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+/* Canvas fills the pane */
+.svl-canvas {
+    position: absolute;
+    inset: 0;
+}
+
+/* ── Gizmo (top-right like Blender) ── */
+.svl-gizmo-wrap {
+    position: absolute;
+    top: calc(10px + var(--svl-top-clear));
+    right: 10px;
+    z-index: 10;
+    opacity: 0.6;
+    transition: opacity 0.15s;
+    pointer-events: none;
+}
+.svl-pane:hover .svl-gizmo-wrap {
+    opacity: 1;
+    pointer-events: auto;
+}
+.svl-gizmo {
+    display: block;
+    filter: drop-shadow(0 2px 6px rgba(0,0,0,0.5));
+}
+
+/* ── View label (bottom-left like Blender) ── */
+.svl-view-label {
+    position: absolute;
+    bottom: 12px;
+    left: 14px;
+    z-index: 10;
+    font-size: var(--di-text-2);
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--di-text-muted);
+    pointer-events: none;
+    user-select: none;
+}
+.svl-pane:hover .svl-view-label {
+    color: rgba(255,255,255,0.6);
+}
+
+/* ── Split / close controls (top-left, appear on hover) ── */
+.svl-pane-controls {
+    position: absolute;
+    top: calc(8px + var(--svl-top-clear));
+    left: 8px;
+    z-index: 10;
+    display: flex;
+    gap: var(--di-space-1);
+    /* Quiet, never gone: at 0 opacity + pointer-events none they were reachable only AFTER the pointer
+       was already over the pane — never on touch, and elementFromPoint at their spot returned the canvas
+       (2026-10-01 MOLEN show test). The pane's hover lifts them to full. */
+    opacity: 0.6;
+    transition: opacity 0.15s;
+    pointer-events: auto;
+}
+.svl-pane:hover .svl-pane-controls {
+    opacity: 1;
+}
+/* Under the phone / tablet context bar (useMobileTopClear sets data-stacked): finger-size targets. */
+.svl-root[data-stacked] .svl-ctrl-btn {
+    min-width: 44px;
+    min-height: 44px;
+}
+
+.svl-ctrl-btn {
+    background: var(--di-scrim);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: rgba(255,255,255,0.55);
+    font-size: var(--di-text-2);
+    font-weight: 600;
+    padding: var(--di-space-1) var(--di-space-2);
+    border-radius: var(--di-radius);
+    cursor: pointer;
+    line-height: 1.6;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    transition: color 0.12s, background 0.12s, border-color 0.12s;
+}
+.svl-ctrl-btn:hover {
+    color: var(--di-text);
+    background: rgba(255,255,255,0.1);
+    border-color: rgba(255,255,255,0.2);
+}
+.svl-ctrl-btn--close:hover {
+    color: rgba(var(--di-danger-rgb), 0.9);
+    background: rgba(var(--di-danger-rgb), 0.08);
+    border-color: rgba(var(--di-danger-rgb), 0.2);
+}
+
+/* ── Node-graph pane (dev-only preview, see graphViewFlag.js) ── */
+.ssgs-root {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+.ssgs-readonly-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 10;
+    background: var(--di-scrim);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: rgba(255,255,255,0.55);
+    font-size: var(--di-text-2);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: var(--di-space-1) var(--di-space-2);
+    border-radius: var(--di-radius);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    pointer-events: none;
+}
+
+.ssgs-node-readout {
+    position: absolute;
+    bottom: 12px;
+    left: 14px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-1);
+    background: var(--di-scrim);
+    border: 1px solid rgba(255,255,255,0.1);
+    padding: var(--di-space-2) var(--di-space-3);
+    border-radius: var(--di-radius);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    pointer-events: none;
+}
+
+.ssgs-node-readout strong {
+    font-size: var(--di-text-3);
+    color: rgba(255,255,255,0.9);
+}
+
+.ssgs-node-readout span {
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+}
+
+/* ── Studio live-world 3D pane (dev-only preview, see graphViewFlag.js) ── */
+.ssws-root {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+.ssws-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--di-space-5);
+    text-align: center;
+    color: var(--di-text-muted);
+    font-size: var(--di-text-3);
+    background: var(--di-surface);
+}
+
+.ssws-readonly-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 10;
+    background: var(--di-scrim);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: rgba(255,255,255,0.55);
+    font-size: var(--di-text-2);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: var(--di-space-1) var(--di-space-2);
+    border-radius: var(--di-radius);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    pointer-events: none;
+}
+
+/* ── Projects window (spp) ─────────────────────────────────── */
+.spp-root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-2);
+    padding: var(--di-space-2);
+}
+.spp-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-1);
+    max-height: 46vh;
+    overflow-y: auto;
+}
+.spp-row {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-1);
+    border-radius: var(--di-radius);
+}
+.spp-row--current {
+    background: rgba(255, 255, 255, 0.08);
+}
+.spp-open {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+    min-width: 0;
+    appearance: none;
+    background: none;
+    border: 0;
+    color: var(--di-text);
+    font: inherit;
+    font-size: var(--di-text-3);
+    text-align: left;
+    padding: var(--di-space-2) var(--di-space-2);
+    border-radius: var(--di-radius);
+    cursor: pointer;
+}
+.spp-row:not(.spp-row--current) .spp-open:hover {
+    background: rgba(255, 255, 255, 0.06);
+}
+.spp-row--current .spp-open {
+    cursor: default;
+    font-weight: 600;
+}
+.spp-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.spp-badge {
+    flex: none;
+    font-size: var(--di-text-2);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--di-cyan);
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.4);
+    border-radius: 0;
+    padding: var(--di-space-1) var(--di-space-2);
+}
+.spp-actions {
+    flex: none;
+    display: flex;
+    gap: var(--di-space-1);
+    opacity: 0;
+}
+.spp-row:hover .spp-actions,
+.spp-row:focus-within .spp-actions {
+    opacity: 1;
+}
+.spp-icon {
+    appearance: none;
+    background: none;
+    border: 0;
+    color: var(--di-text-muted);
+    font-size: var(--di-text-3);
+    line-height: 1;
+    padding: var(--di-space-2);
+    border-radius: var(--di-radius);
+    cursor: pointer;
+}
+.spp-icon:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--di-text);
+}
+.spp-icon--danger:hover {
+    color: var(--di-danger);
+}
+.spp-rename,
+.spp-new-form {
+    flex: 1;
+    display: flex;
+    gap: var(--di-space-1);
+}
+.spp-rename input,
+.spp-new-form input {
+    flex: 1;
+    min-width: 0;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: var(--di-radius);
+    color: var(--di-text);
+    font: inherit;
+    font-size: var(--di-text-3);
+    padding: var(--di-space-2) var(--di-space-2);
+    outline: none;
+}
+.spp-new {
+    appearance: none;
+    background: none;
+    border: 1px dashed rgba(255, 255, 255, 0.22);
+    border-radius: var(--di-radius);
+    color: var(--di-text-muted);
+    font: inherit;
+    font-size: var(--di-text-3);
+    padding: var(--di-space-2) var(--di-space-2);
+    cursor: pointer;
+}
+.spp-new:hover {
+    color: var(--di-text);
+    border-color: rgba(255, 255, 255, 0.4);
+}
+.spp-status {
+    font-size: var(--di-text-3);
+    color: var(--di-text-muted);
+    padding: var(--di-space-1) var(--di-space-2);
+}
+/* A name clash is read, not missed: the danger colour, not the muted grey. */
+.spp-status-error { color: var(--di-danger); }
+
+/* The cue strip's key badge. A cue that is not up is not news, so the number
+   sits dimmer than the name it belongs to and never takes the eye off the
+   scene behind the cluster. The button itself is an ordinary .scc-btn — the
+   strip wears the cluster's chrome rather than inventing a third look. */
+.scue-key {
+    display: inline-block;
+    min-width: 8px;
+    margin-right: var(--di-space-1);
+    color: var(--di-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Laser test (LaserTest.jsx): one label per laser unit, at the centre ray's hit. Same face as the transform HUD. */
+.laser-test-label {
+    padding: var(--di-space-1) var(--di-space-3);
+    border-radius: var(--di-radius);
+    background: var(--di-scrim);
+    border: 1px solid var(--di-cyan-border);
+    color: var(--di-text);
+    font-size: var(--di-text-3);
+    line-height: 1.4;
+    font-family: var(--di-mono);
+    white-space: nowrap;
+}
+
+/* SCENE EDITOR (2026-10-15, SceneEditor.jsx): under the scene's row. Rectangles, 2 px; fields at least 28 px tall. */
+.sfp-shell.scene-picker.scene-picker--editing { width: 500px; }
+.scene-editor input[type="range"] { width: 90px; }
+.scene-picker .sfp-content { overflow-y: auto; max-height: calc(58vh - 40px); }
+/* Scene bar (2026-10-16): New / Duplicate / Delete / up / down stay pinned at the top of the scrolling list, so Delete is in view while a far-down row is in Edit. Solid panel colour so rows do not show through. */
+.scene-picker .sfp-content > .scc-section:first-child { position: sticky; top: 0; z-index: 2; background: var(--di-surface); }
+.scene-picker--editable .spa-list { display: grid; grid-template-columns: 1fr auto; gap: var(--di-space-1); align-items: stretch; }
+.scene-picker--editable .scene-editor { grid-column: 1 / -1; }
+.scene-editor { display: flex; flex-direction: column; gap: var(--di-space-1); padding: var(--di-space-2); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: var(--di-radius); margin: var(--di-space-1) 0 var(--di-space-2); font-size: var(--di-text-2); }
+.scene-editor__row { display: flex; flex-wrap: wrap; gap: var(--di-space-2); align-items: center; }
+.scene-editor__title { font-weight: 600; letter-spacing: 0.04em; margin-top: var(--di-space-1); }
+.scene-editor__input { min-height: 28px; border-radius: var(--di-radius); border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(0, 0, 0, 0.35); color: inherit; padding: 0 var(--di-space-1); font: inherit; }
+.scene-editor__name { width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene-editor__swatch { width: 18px; height: 18px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 0; }
+.scene-editor__line { color: rgba(255, 255, 255, 0.65); line-height: 1.3; }
+.scene-editor__warn { color: var(--di-warning); border: 1px solid var(--di-warning); border-radius: var(--di-radius); padding: var(--di-space-1) var(--di-space-2); }
+.scene-editor__play { font-weight: 600; }
+
+/* ─── Scenes picker (ScenePicker.jsx) ─────────────────────────────────
+   A Studio window, not a card of its own: the shell, header, title and fold button of the Objects
+   window (sfp-*, scc-collapse-btn), the cluster's buttons (scc-btn) and the Objects list's rows
+   (spa-list / spa-item). Only the geometry is new. It is docked bottom-left of the viewport, ABOVE
+   the 44 px strip every page keeps free (--di-mode-mark-clearance, modeMark.css). In that strip live
+   the view label ("Perspective", .svl-view-label: bottom 12, left 14), the mode chip and, at the
+   bottom right, the tree chip (treeChip.css), so none of them is covered at any width.
+   Rectangles (--di-radius, 2 px); every target is at least 32 px. */
+.sfp-shell.scene-picker {
+    position: absolute;
+    top: auto;
+    left: var(--di-space-3);
+    bottom: calc(var(--di-mode-mark-clearance) + var(--di-space-1));
+    z-index: 10;
+    width: 300px;
+    max-width: calc(100% - 2 * var(--di-space-3));
+    max-height: 58vh;
+    pointer-events: auto;
+}
+
+/* Docked, not draggable: the header is not a handle. */
+.scene-picker .sfp-header {
+    cursor: default;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+.scene-picker .scc-collapse-btn {
+    min-width: 32px;
+    min-height: 32px;
+    font-size: var(--di-text-3);
+}
+
+.scene-picker .scc-btn {
+    min-height: 32px;
+}
+
+/* The Objects list caps itself at 220 px; here the whole window scrolls, so the list does not. */
+.scene-picker .spa-list {
+    max-height: none;
+    overflow: visible;
+}
+
+.scene-picker .spa-item {
+    min-height: 32px;
+}
+
+.scene-picker__text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+/* The one line that says what the scene is, from the floor. May wrap to a second line. */
+.scene-picker__intent {
+    font-size: var(--di-text-2);
+    line-height: 1.3;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.scene-picker .spa-item.active .scene-picker__intent {
+    color: rgba(var(--di-cyan-rgb), 0.8);
+}
+
+/* UX audit F021 (2026-10-29): on a finger the window controls are 44 px (--di-touch-target). */
+@media (pointer: coarse) {
+    .sfp-close,
+    .scc-collapse-btn,
+    .scc-btn {
+        min-width: var(--di-touch-target);
+        min-height: var(--di-touch-target);
+    }
+}
+
+/* Scene -> Move, "Mouse in Edit" (MoveSettings.jsx): two equal buttons, 44 px on touch. */
+.move-edit-mouse .scc-btn {
+    flex: 1;
+}
+
+@media (pointer: coarse) {
+    .move-edit-mouse .scc-btn {
+        min-height: 44px;
+    }
+}
+
+/* The Studio's heading and landmark for screen readers and the tab (F125, S19).
+   The main region adds no box of its own: the shell lays out as before. */
+.studio-page-main {
+    display: contents;
+}
+
+.studio-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

@@ -1,0 +1,450 @@
+/* Self-hosted, not a CDN: the brand typefaces have to survive a laptop at a venue
+   with no network, and a font that only renders when Google is reachable is not
+   the identity — it's a system fallback wearing its name. Variable weight axis,
+   latin subset, ~48 KB and ~40 KB. See public/fonts/README.md for provenance. */
+@font-face {
+    font-family: 'Inter';
+    src: url('/fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'JetBrains Mono';
+    src: url('/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2-variations');
+    font-weight: 100 800;
+    font-style: normal;
+    font-display: swap;
+}
+
+:root {
+    /* Native controls (checkbox, range, date, select, scrollbars) draw for a
+       dark ground and take the house accent, not the browser's blue on white:
+       /perform's "Follow Light" was a UA-blue box on black. Two places must
+       NOT inherit this — an embedded page (html.dii-embed, below) and the
+       paper views (.rigplot, .rigsheet, below). */
+    color-scheme: dark;
+    accent-color: var(--di-cyan);
+
+    /* ── canonical design tokens ── */
+    --di-cyan: #4df9ff;
+    /* The front page (2026-11-29, owner-approved sketch): its sub line, its
+       quiet mono words, the rule between index rows, and the room's own blue
+       behind the still while it loads. */
+    --di-front-sub: #c9ccd2;
+    --di-front-dim: #8a8f98;
+    --di-front-rule: #1f1f1f;
+    --di-room-blue: #0000a8;
+    --di-cyan-dim: rgba(77, 249, 255, 0.1);
+    --di-cyan-border: rgba(77, 249, 255, 0.3);
+    --di-black: #000;
+    --di-surface: #0a0a0a;
+    --di-text: #fff;
+    /* 0.4 measured 3.66:1 against the black ground — below the 4.5:1 floor for
+       body text, on 54 text nodes of the landing page alone and 6 more on
+       /spaces. Every one of them was secondary copy doing real explaining: what
+       di.iiii is, what a space holds, what the guest session gives you. 0.5
+       measures 5.28:1 and still reads as muted beside --di-text. Raise this
+       token, never a single call site: it is the one place the whole dark
+       theme's secondary text is set. */
+    --di-text-muted: rgba(255, 255, 255, 0.5);
+    --di-mono: 'JetBrains Mono', 'Fira Code', monospace;
+    /* The sans stack existed 24 times as a copy-pasted literal in two
+       incompatible spellings -- 'Inter','SF Pro Text',-apple-system,Blink…
+       (preferences/wiki/legal) and 'Inter','Segoe UI' (landing/raw) -- so a
+       typeface change meant 24 edits and the two families fell back
+       differently per OS. This is their union, in preference order. Inter is
+       self-hosted (see the @font-face above), so the fallbacks fire only when
+       it genuinely fails to load. */
+    --di-sans: 'Inter', 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+    /* Motion. 0.12s and 0.15s already cover most transitions in the codebase;
+       naming them is what makes a future prefers-reduced-motion sweep a
+       one-file change instead of a 174-site one. */
+    --di-motion-fast: 0.12s;
+    --di-motion-base: 0.15s;
+    --di-danger: #f25f5c;
+    --di-success: #4df9c0;
+    --di-warning: #ffb347;
+
+    /* ── the spine (2026-09-09) ──────────────────────────────────────────────
+       Owner: "make unique our style and never do nothing out of it". Four of
+       these names were already being USED across the Spaces and Map stylesheets
+       — --di-ink, --di-dim, --di-line, --di-bg — and declared in no :root
+       anywhere, so every one of them silently ran on its hardcoded fallback and
+       formed a second, invisible palette next to this one. They are declared
+       here now, pointing at the canonical values, which is what makes the
+       fallbacks stop being fiction.
+
+       Anything a surface needs that is not in this block is a bug in the
+       surface, not a missing token. src/styles/spine.test.js enforces that on
+       the files listed in SPINE_FILES. */
+    --di-ink: var(--di-text);
+    --di-dim: var(--di-text-muted);
+    /* A third level below --di-dim: an id, a count, a hint — present, never
+       competing. 4.58:1 on black (WCAG 2.2 SC 1.4.3, 4.5:1); it was .34 = 2.9:1
+       until the 2026-10-28 UX audit (F140: faint small grey is the first thing
+       an older reader loses). The test src/styles/contrast.test.js holds every
+       text grey token at 4.5:1. */
+    --di-faint: rgba(255, 255, 255, 0.46);
+    --di-line: rgba(77, 249, 255, 0.12);
+    --di-bg: var(--di-black);
+
+    /* Corners: square. The owner, 2026-09-30: "in design we not use the round
+       things" (brand spec v2, row M17). The pill stays only until its last
+       user is gone (docs/ai/golden_rules.md, "Controls are rectangles"). */
+    --di-radius: 0;
+    --di-radius-pill: 999px;
+
+    /* The surface ladder. Four steps from the ground up, so a panel inside a
+       panel inside a modal stays legible without anyone inventing a fifth grey.
+       Each surface used to carry its own copy of this ladder in hex.
+       The ground ladder, bottom to top: --di-black #000 (the ground, --di-bg)
+       → --di-surface #0a0a0a → --di-surface-2 #111114 → --di-surface-3 #17171b
+       → --di-surface-4 #1c1c21. The --ui-* aliases below read these steps;
+       a new grey is a new step here, never a literal in a surface. */
+    --di-surface-2: #111114;
+    --di-surface-3: #17171b;
+    --di-surface-4: #1c1c21;
+
+    /* The identification card a surface wears before it has anything to show,
+       and the placeholder that says why it is empty. Deep amber on near-black:
+       a rig is two machines, so whatever an unfinished surface draws is ALREADY
+       on somebody's wall. NEVER WHITE ON A PROJECTOR is the owner's standing
+       rule, set in a club at midnight. Mirrored as CARD_* in
+       src/map/mapTestPattern.jsx, which draws the same card into a canvas and
+       cannot read a CSS variable there; a test pins the two together. */
+    --di-card-ground: #0a0704;
+    --di-card-ground-2: #120c06;
+    --di-card-frame: #5c3a0f;
+    --di-card-ink: #8f5a17;
+    /* A sentence read UNDER a field rather than on a wall — a licence line, a
+       note saying what a name is for. Warm and dim like the card above, but
+       lit enough to read on a screen, where the card's ink is deliberately
+       too dark. The link is the same warmth with the dimming taken off.
+       Never white: any of these sheets can end up on a projector. */
+    --di-note-ink: rgba(255, 196, 140, 0.62);
+    --di-note-link: rgba(255, 176, 96, 0.95);
+    /* The accent's two tints: a line you can see, and a wash you can barely
+       see. Written out by hand as rgba(77, 249, 255, …) in five stylesheets. */
+    --di-cyan-wash: rgba(77, 249, 255, 0.06);
+    --di-cyan-line: rgba(77, 249, 255, 0.35);
+    /* The accent on white or paper, where the cyan itself measures 1.3:1.
+       on-light: a mark — the wordmark's dot, a UI mark — 3.5:1 on #fff, 3.3:1
+       on #f7f7f5 (≥ 3:1, non-text). ink-on-light: accent TEXT, 5.4:1 / 5.1:1
+       (≥ 4.5:1). Brand spec v2, row M13; src/styles/brandTokens.test.js
+       measures both. */
+    --di-accent-on-light: #0097a3;
+    --di-accent-ink-on-light: #00757f;
+
+    /* The brand colours as channel triples, so a surface can pick its own alpha
+       without writing the colour's numbers out by hand. Seventeen different
+       cyan alphas were live across studio.css alone — each one a literal, each
+       one a place a palette change would miss. `rgba(var(--di-cyan-rgb), .2)`
+       is the sanctioned form; `rgba(77, 249, 255, .2)` is not, and the spine
+       test fails on it. */
+    --di-cyan-rgb: 77, 249, 255;
+    /* --di-surface and --di-surface-2 as channels, for a scrim over the scene. */
+    --di-surface-rgb: 10, 10, 10;
+    --di-surface-2-rgb: 17, 17, 20;
+    --di-danger-rgb: 242, 95, 92;
+    --di-success-rgb: 77, 249, 192;
+    --di-warning-rgb: 255, 179, 71;
+    /* The spring green the Desk uses to mark "this machine is me" and Raw
+       uses for a picture operator's primary action. */
+    --di-live-rgb: 80, 250, 123; /* quotation of Dracula's green (SYSTEM rule 8) */
+
+    /* A scrim: the dark veil laid over a live room or a 3D background so text
+       on top of it stays readable whatever moves underneath. Two weights, and
+       nothing between them. Both were hand-written near-blacks that differed
+       per stylesheet — rgba(3,7,14,.74) on the wiki, rgba(4,6,14,.74) on the
+       landing, rgba(4,6,9,.9) in Studio: the same intention, three colours. */
+    --di-scrim: rgba(4, 6, 14, 0.74);
+    --di-scrim-strong: rgba(4, 6, 14, 0.9);
+
+    /* Space: one rhythm, measured, not invented. 2026-09-10: the platform
+       carried 1,704 hand-written padding/margin/gap literals across 51
+       stylesheets against 20 uses of the old --di-space-1..5 (6/12/22/44/76 —
+       nobody's measurement, which is exactly why nothing read them). The
+       8 rungs below are the real distribution's own clusters, chosen so that
+       every literal that snaps to one moves by at most 2px; see
+       PROGRESS.md (2026-09-10) for the full mapping and the
+       values that do not snap and stayed literal instead. */
+    --di-space-1: 3px;
+    --di-space-2: 7px;
+    --di-space-3: 12px;
+    --di-space-4: 16px;
+    --di-space-5: 22px;
+    --di-space-6: 30px;
+    --di-space-7: 40px;
+    --di-space-8: 48px;
+
+    /* One value the ladder doesn't reach: the shelf/trash section-break top
+       margin in studio-hub.css (was --di-space-4/44px). 44 sits exactly
+       between rung 7 (40) and rung 8 (48) — a 4px move either way, over the
+       2px budget — and it is doing real work: a beat larger than the ladder's
+       own top rung, marking a section break, not a rhythm step. Kept as its
+       own named constant rather than forced onto the ladder or left as a
+       bare literal outside base.css. */
+    --di-space-section-break: 44px;
+
+    /* The floating account button (src/components/AccountButton.jsx) sits at a
+       fixed place in the bottom-right corner of most surfaces. Its place is
+       stated once, here, so a page can leave room for it at its end: without
+       that the last thing on a long page — the project list's live-sync row —
+       scrolled up under the button and stopped there (2026-09-27). */
+    --di-account-btn-bottom: 86px;
+    --di-account-btn-size: 30px;
+    --di-account-btn-clear: calc(var(--di-account-btn-bottom) + var(--di-account-btn-size) + var(--di-space-3));
+
+    /* The smallest thing a finger is asked to hit: 44px, Apple's Human Interface
+       Guidelines minimum (44pt) and WCAG 2.2 SC 2.5.5 "Target Size (Enhanced)".
+       Applied under (pointer: coarse), so it follows the finger, not the screen
+       width — a tablet had 13px-tall links on the bar (measured 2026-09-27). */
+    --di-touch-target: 44px;
+    /* The floor under that: no target on a screen is smaller than 24 x 24 CSS px
+       (WCAG 2.2 SC 2.5.8 Target Size (Minimum), level AA). 44 is the aim for a
+       finger; 24 is the line nothing may go under, mouse or not. */
+    --di-target-min: 24px;
+
+    /* Type: two families (above) and one scale, same measurement. 679 literal
+       font-sizes across the same stylesheets against 7 uses of the old
+       --di-text-label (the only one of the four declared type tokens anyone
+       actually read — body/title/display were declared and never consumed).
+       7 rungs, same 2026-09-10 measurement, same rule: nothing snaps here by
+       more than 1px. Large fluid headings (clamp() display type) are their
+       own thing and are not on this ladder — see the session doc. */
+    --di-text-1: 0.75rem;     /* 12px — the floor; was 8px (2026-10-28, UX audit F140) */
+    --di-text-2: 0.75rem;     /* 12px — was 10px; rungs 1-3 now sit together at the floor */
+    --di-text-3: 0.76rem;     /* 12.16px */
+    --di-text-4: 0.9rem;      /* 14.4px */
+    --di-text-5: 1.0625rem;   /* 17px */
+    --di-text-6: 1.25rem;     /* 20px */
+    --di-text-7: 1.4375rem;   /* 23px */
+    /* Small text is 12px at the least: WCAG 2.2 SC 1.4.4 asks that text can be
+       read and resized, and NN/g's research on older adults names tiny type as
+       the first barrier. The two lowest rungs keep their names so the 300 call
+       sites do not change, and read 12px. Q1 A, the UX plan's default the owner took with "ok fix
+       everything" (2026-10-28; B is the one line below set to uppercase):
+       labels are written in normal letters; capitals stay for the brand line and
+       big signs only (those set their own text-transform and tracking). */
+    --di-label-tracking: 0.02em;
+    --di-label-case: none;
+
+    /* ── aliases for legacy panel/studio CSS ── */
+    /* --ui-bg was used by AuthGate, ReservedAddressCard and the chat
+       surface and declared nowhere, so those full-screen grounds painted
+       transparent and borrowed whatever was behind them. */
+    --ui-bg: var(--di-black);
+    --ui-surface: var(--di-surface);
+    --ui-surface-raised: var(--di-surface-2);
+    --ui-surface-muted: var(--di-surface-2);
+    --ui-surface-highlight: var(--di-cyan-wash);
+    /* the edge of a control: 3:1 on the ground (WCAG 2.2 SC 1.4.11). .42 = 3.3:1;
+       the old .3 was 2.14:1. --ui-divider below stays the quiet hairline. */
+    --ui-border: rgba(77, 249, 255, 0.42);
+    --ui-border-strong: var(--di-cyan);
+    --ui-divider: var(--di-cyan-border);
+    --ui-shadow: none;
+    --ui-text-primary: var(--di-text);
+    --ui-text-muted: var(--di-text-muted);
+    --ui-accent: var(--di-cyan);
+    --ui-accent-strong: var(--di-cyan);
+    --ui-success: var(--di-success);
+    --ui-warning: var(--di-warning);
+    --ui-danger: var(--di-danger);
+    --panel-width: 205px;
+    --panel-padding: 4px;
+    --panel-gap: 4px;
+    --panel-radius: 0;
+    --panel-control-height: 24px;
+    /* quotation of Blender's axis colours (SYSTEM rule 8): x red, y green,
+       z blue, as a 3D person already reads them. Kept as quoted, not
+       re-derived from the house palette. */
+    --axis-x: #ff6b6b;
+    --axis-y: #4ae3a5;
+    --axis-z: #4db2ff;
+}
+
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(77, 249, 255, 0.35) rgba(255, 255, 255, 0.04);
+}
+
+*::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+}
+
+*::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+*::-webkit-scrollbar-thumb {
+    background: rgba(77, 249, 255, 0.3);
+    border-radius: var(--di-radius);
+    border: 2px solid transparent;
+    background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+    background: rgba(77, 249, 255, 0.5);
+    background-clip: content-box;
+}
+
+*::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+html,
+body,
+#root
+{
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--di-black);
+    cursor: default;
+    color: var(--di-text);
+    /* The document had no base font-family, so the browser default (Times)
+       was the real inherited value on every page -- each surface only looked
+       right because its own root container set a font. Anything rendering
+       outside those containers silently fell back to serif. Nothing visible
+       does today (checked live on /, /wiki and /spaces), so this changes no
+       pixels; it stops the next stray element from arriving in Times. */
+    font-family: var(--di-sans);
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+/* With a mouse the words of a page can be chosen and copied, as on any page
+   (owner 2026-12-25). A surface that is dragged keeps its own user-select: none,
+   and utils/textSelection.js stops a choice that starts with a drag, on a
+   control or on empty space. Fingers keep the rule above: a drag is a drag. */
+@media (hover: hover) and (pointer: fine) {
+    html,
+    body,
+    #root {
+        -webkit-user-select: auto;
+        user-select: auto;
+    }
+}
+
+input,
+textarea,
+[contenteditable="true"]
+{
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+/* Form controls do NOT inherit font-family -- the UA stylesheet gives them their
+   own (Arial on Chrome/Windows). Without this, every unstyled button/select on
+   a surface silently opts out of the platform font. */
+button,
+input,
+optgroup,
+select,
+textarea
+{
+    font-family: inherit;
+}
+
+/* The wordmark — di.iiii — set the same way wherever it appears, so a footer
+   can carry it on a page that has no header. `.name` holds the word as typed
+   (never upper-cased by a surrounding rule), `.dot` is the wordmark's dot,
+   `.di-name` the set word itself. Every `.dot` in src/ and spaces/ was the
+   wordmark's dot when this was written (brand spec v2, row M37). */
+.name {
+    text-transform: none;
+}
+
+.dot {
+    color: var(--di-cyan);
+}
+
+.di-name {
+    font-family: var(--di-sans);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+/* Keyboard focus. A ring that is visible on every ground the platform has, on
+   the elements a keyboard actually lands on — and only for keyboard, so a mouse
+   press does not leave a ring behind. Without this the browser default ring was
+   being erased by per-surface `outline: none` and never replaced. */
+:where(a, button, [role="button"], input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--di-cyan);
+    outline-offset: 2px;
+    border-radius: var(--di-radius);
+}
+
+/* Someone who has asked their system for less motion gets less motion,
+   everywhere, once. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* links/images are natively draggable and spawn a snapshot ghost mid-drag;
+   suppressNativeDrag() covers Firefox, this covers WebKit/Blink without JS */
+img,
+a
+{
+    -webkit-user-drag: none;
+}
+
+/* A link inside running text is told apart by more than its colour: underlined
+   (WCAG 2.2 SC 1.4.1 Use of Colour). Only a bare link — one with a class is a
+   component (a button, a nav item, a card) and styles itself. */
+p a:not([class]) {
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+}
+
+
+
+/* ?embed=1 — the page is a window inside someone else's page, so the document
+   itself must not paint. The viewer's own shell and iframes were made
+   transparent when the mode shipped, but html/body/#root kept `--di-black`
+   underneath them: measured on both tiers afterwards, an embedded page viewed
+   on its own was still a black box. br_id_ge's rite only looked right because
+   it injects this same override into the frame itself as a fallback — a
+   workaround the mode exists to retire. Set by PublicProjectViewer. */
+html.dii-embed,
+html.dii-embed body,
+html.dii-embed #root {
+    background: transparent;
+}
+
+/* …and it must not be dark-scheme either. When the scheme of an iframe element
+   and of the document inside it differ, the browser paints an opaque Canvas
+   behind the frame (CSS Color Adjust 1, §2.4), so :root's `color-scheme: dark`
+   would put an embedded page — br_id_ge's rite, ?embed=1 — back in a box on an
+   ordinary host page. `normal` matches the host. The code-view iframes in
+   PublicProjectViewer.jsx carry the same guard from the other side. */
+html.dii-embed {
+    color-scheme: normal;
+}
+
+/* Paper views — the plot and the patch sheet are drawn as white sheets — keep
+   light pickers (date, select, checkbox) and the accent that reads on paper. */
+.rigplot,
+.rigsheet {
+    color-scheme: light;
+    accent-color: var(--di-accent-on-light);
+}
+
+/* The account button keeps clear of a docked right column (Nodes' settings
+   column publishes its width). `body` out-ranks the component's own class. */
+body .account-btn-wrapper { right: calc(14px + var(--di-column-clear, 0px)); }

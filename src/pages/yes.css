@@ -1,0 +1,94 @@
+/* /yes — the approve tap. The shell is /device's (legal.css + deviceLogin.css); this file is only
+   the ask cards on top. On the spine: tokens only, corners 0 to 2 px, spacing from the rhythm ladder.
+   Phone first: the tap happens on whatever is at hand. Wide screens (>= 1100 px, the rule /device
+   uses) lift the shell to the screen and lay the cards side by side, so the width is used. */
+
+.yes-asks {
+    display: grid;
+    gap: var(--di-space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-width: 0;
+}
+
+.yes-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-3);
+}
+
+.yes-card-done {
+    border-color: var(--di-cyan-border);
+    opacity: 0.8;
+}
+
+.yes-card-eyebrow {
+    margin: 0;
+    color: var(--di-cyan);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-3);
+    letter-spacing: var(--di-label-tracking);
+    text-transform: lowercase;
+}
+
+.yes-card-done .yes-card-eyebrow {
+    color: var(--di-text-muted);
+}
+
+/* The one thing that matters on the card: what happens. Strongest type on the card. */
+.yes-card-what {
+    margin: 0;
+    font-size: var(--di-text-6);
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    color: var(--di-text);
+    overflow-wrap: anywhere;
+}
+
+.yes-facts {
+    margin: 0;
+}
+
+.yes-card-meta {
+    /* auto top margin: the asked-by line and the Yes/No row sit at the same height in cards side by side */
+    margin: auto 0 0;
+    font-size: var(--di-text-3);
+    overflow-wrap: anywhere;
+}
+
+.yes-actions {
+    padding-top: var(--di-space-2);
+}
+
+/* Big, honest targets: the yes is the wider one, the no is always beside it. */
+.yes-btn {
+    flex: 1 1 8rem;
+    font-size: var(--di-text-5);
+}
+
+.yes-btn.device-btn-primary {
+    flex-grow: 2;
+}
+
+.yes-done {
+    display: grid;
+    gap: var(--di-space-4);
+    margin-top: var(--di-space-6);
+}
+
+@media (min-width: 1100px) {
+    .yes-root .legal-nav,
+    .yes-root .legal-header,
+    .yes-root .legal-content.yes-main { max-width: min(1600px, 92vw); }
+    .yes-asks { grid-template-columns: repeat(auto-fill, minmax(min(100%, 34rem), 1fr)); gap: var(--di-space-6); }
+}
+
+/* A real phone shows ~660 px under its browser bars: while a step waits, the lede steps aside so the first
+   Yes/No sits on the first screen (every card already says "ends in N min, as a no"). */
+@media (max-width: 600px) {
+    .yes-root:has(.yes-asks[aria-label="Waiting for your yes"]) .legal-lede { display: none; }
+    .yes-root:has(.yes-asks[aria-label="Waiting for your yes"]) .legal-content { margin-top: var(--di-space-4); }
+    .yes-root .device-status:empty { display: none; }
+}

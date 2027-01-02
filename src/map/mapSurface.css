@@ -1,0 +1,601 @@
+/* The mapper. Built on the platform's own tokens (src/styles/base.css) so the
+   desk reads as di.iiii and not as a second application bolted on. */
+
+.map-desk {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--di-black);
+    color: var(--ui-text-primary);
+    font-family: var(--di-sans);
+    font-size: var(--di-text-3);
+}
+
+.map-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--di-space-3);
+    padding: var(--di-space-2) var(--di-space-3);
+    border-bottom: 1px solid var(--ui-divider);
+    background: var(--ui-surface);
+    flex: 0 0 auto;
+}
+
+.map-bar-title { display: flex; align-items: baseline; gap: var(--di-space-2); }
+.map-bar-lane { color: var(--ui-accent); font-family: var(--di-mono); text-transform: var(--di-label-case); letter-spacing: 0.12em; font-size: var(--di-text-2); }
+.map-bar-project { color: var(--ui-text-primary); font-weight: 500; }
+.map-bar-controls { display: flex; align-items: center; gap: var(--di-space-2); }
+
+.map-body {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr) 250px;
+    min-height: 0;
+}
+
+.map-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-2);
+    padding: var(--di-space-2);
+    overflow-y: auto;
+    background: var(--ui-surface);
+}
+.map-panel-left { border-right: 1px solid var(--ui-divider); }
+.map-panel-right { border-left: 1px solid var(--ui-divider); }
+
+.map-panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--di-space-2); }
+.map-panel-head h2 { margin: 0; font-size: var(--di-text-2); text-transform: var(--di-label-case); letter-spacing: 0.1em; color: var(--ui-text-muted); font-weight: 500; }
+.map-panel-actions { display: flex; gap: var(--di-space-2); margin-top: var(--di-space-2); }
+
+.map-surface-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--di-space-1); }
+.map-surface-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-1);
+    padding: var(--di-space-1) var(--di-space-2);
+    border: 1px solid transparent;
+    background: var(--ui-surface-raised);
+}
+.map-surface-row.is-selected { border-color: var(--ui-border-strong); background: var(--ui-surface-highlight); }
+.map-surface-name {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--di-space-2);
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--ui-text-primary);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.map-surface-kind { color: var(--ui-text-muted); font-family: var(--di-mono); font-size: var(--di-text-2); }
+.map-surface-row-actions { display: flex; gap: var(--di-space-1); }
+
+.map-empty { color: var(--ui-text-muted); line-height: 1.5; margin: var(--di-space-2) 0 0; }
+
+/* --- the frame ------------------------------------------------------- */
+
+.map-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--di-space-2);
+    min-width: 0;
+    min-height: 0;
+    padding: var(--di-space-3);
+    background: var(--di-surface);
+}
+
+.map-stage-holder { position: relative; flex: 0 0 auto; }
+
+.map-hint { margin: 0; color: var(--ui-text-muted); font-family: var(--di-mono); font-size: var(--di-text-2); text-align: center; }
+
+/* --- the stage: shared by the desk preview and the output ------------- */
+
+.map-stage {
+    position: relative;
+    overflow: hidden;
+}
+
+/* transform-origin is load-bearing: the corner-pin matrix in cornerPin.js is
+   solved for a box whose own origin is its top-left. Any other origin silently
+   shifts every surface. */
+.map-stage-surface {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+    overflow: hidden;
+    background: var(--di-black);
+    /* Declared here at zero so a cue only has to change the DURATION. A
+       transition introduced for the first time in the same style change as the
+       value it should animate does not always run; one that already exists and
+       merely lengthens always does. */
+    transition: opacity 0s linear;
+}
+
+/* The wall, photographed, behind the surfaces on the desk. Never on the
+   output — it is a tracing aid, not part of the show. */
+.map-reference {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+    pointer-events: none;
+    z-index: 1;
+}
+.map-stage-holder > .map-overlay { z-index: 2; }
+
+.map-guide {
+    stroke: var(--ui-warning);
+    stroke-width: 1;
+    stroke-dasharray: 6 4;
+    pointer-events: none;
+}
+
+.map-cue-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--di-space-1); }
+.map-cue-row {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+    padding: var(--di-space-1) var(--di-space-2);
+    background: var(--ui-surface-raised);
+    border: 1px solid transparent;
+}
+.map-cue-row.is-live { border-color: var(--ui-accent); background: var(--ui-surface-highlight); }
+.map-cue-key {
+    flex: 0 0 auto;
+    min-width: 16px;
+    text-align: center;
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    color: var(--ui-accent);
+}
+.map-cue-fire {
+    flex: 1 1 auto;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--ui-text-primary);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.map-cue-hold { flex: 0 0 auto; font-family: var(--di-mono); font-size: var(--di-text-2); color: var(--ui-text-muted); }
+
+.map-section { border-top: 1px solid var(--ui-divider); margin-top: var(--di-space-2); padding-top: var(--di-space-2); }
+.map-row { display: flex; gap: var(--di-space-2); flex-wrap: wrap; }
+
+.map-stage-surface > * { display: block; width: 100%; height: 100%; border: 0; }
+.map-source-fill { width: 100%; height: 100%; }
+.map-source-media { width: 100%; height: 100%; object-fit: fill; }
+/* Playing but unseen: display:none would let the browser stop decoding it. */
+.map-source-hidden-video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.map-source-frame { width: 100%; height: 100%; border: 0; background: var(--di-black); }
+.map-source-svg { width: 100%; height: 100%; display: block; }
+
+/* NEVER WHITE ON A PROJECTOR. This is the same rule, and the same palette, as
+   the identification card in mapTestPattern.jsx — deep amber on near-black,
+   nothing above ~38% luminance — and for the same reason: a rig is two
+   machines, so whatever an unfinished surface draws is ALREADY on the wall
+   while somebody is still deciding what it shows.
+
+   It was `--ui-text-primary`, which resolves to pure white, and measured
+   21,394 near-white pixels on the real /out page at 1440x900 — every state
+   this placeholder has ("no file yet", "no project chosen", "waiting to
+   start", "camera unavailable") put the surface's NAME on the projector in
+   white. The card fix of 2026-09-20 caught the bright alignment GRID and left
+   this, its neighbour, untouched. Found by the zero-near-white measurement on
+   the NDI® surface, which draws the same placeholder.
+
+   The detail line is dimmer than the name, as before — the name is what
+   somebody aiming one of several surfaces reads from a ladder. */
+.map-source-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--di-space-1);
+    background: repeating-linear-gradient(45deg, var(--di-card-ground) 0 18px, var(--di-card-ground-2) 18px 36px);
+    color: var(--di-card-ink);
+    font-family: var(--di-mono);
+    text-align: center;
+    padding: var(--di-space-2);
+}
+.map-source-placeholder-label { line-height: 1.1; }
+.map-source-placeholder-detail { color: var(--di-card-frame); overflow-wrap: anywhere; line-height: 1.3; }
+
+/* --- the handles ----------------------------------------------------- */
+
+.map-overlay { position: absolute; inset: 0; pointer-events: none; }
+.map-overlay-surface { pointer-events: none; }
+
+.map-overlay-hit { fill: transparent; pointer-events: all; cursor: move; }
+.map-overlay-outline { fill: none; stroke: rgba(255, 255, 255, 0.35); stroke-width: 1; stroke-dasharray: 4 4; pointer-events: none; }
+.map-overlay-surface.is-selected .map-overlay-outline { stroke: var(--ui-accent); stroke-width: 2; stroke-dasharray: none; }
+.map-overlay-surface.is-off .map-overlay-outline { stroke: rgba(255, 255, 255, 0.15); }
+
+.map-overlay-name { fill: rgba(255, 255, 255, 0.7); font-family: var(--di-mono); font-size: var(--di-text-2); pointer-events: none; }
+.map-overlay-surface.is-selected .map-overlay-name { fill: var(--ui-accent); }
+.map-overlay-warn { fill: var(--ui-danger); font-family: var(--di-mono); font-size: var(--di-text-2); pointer-events: none; }
+
+.map-overlay-handle circle {
+    fill: var(--di-black);
+    stroke: var(--ui-accent);
+    stroke-width: 2;
+    pointer-events: all;
+    cursor: grab;
+}
+.map-overlay-handle circle:hover { fill: var(--ui-accent); }
+.map-overlay-handle text { fill: var(--ui-accent); font-family: var(--di-mono); font-size: var(--di-text-1); pointer-events: none; }
+
+.map-overlay-mask-point {
+    fill: var(--ui-warning);
+    stroke: var(--di-black);
+    stroke-width: 1.5;
+    pointer-events: all;
+    cursor: grab;
+}
+
+/* --- controls -------------------------------------------------------- */
+
+.map-field { display: flex; flex-direction: column; gap: var(--di-space-1); color: var(--ui-text-muted); }
+.map-field > span { font-size: var(--di-text-2); text-transform: uppercase; letter-spacing: 0.08em; }
+.map-field input,
+.map-field select {
+    background: var(--di-black);
+    border: 1px solid var(--ui-border);
+    color: var(--ui-text-primary);
+    font: inherit;
+    padding: var(--di-space-1) var(--di-space-1);
+    height: var(--panel-control-height);
+    min-width: 0;
+}
+.map-field input[type='color'] { padding: var(--di-space-1); }
+.map-field-inline { flex-direction: row; align-items: center; gap: var(--di-space-1); }
+.map-field-inline > span:first-child { flex: 0 0 auto; }
+.map-field-inline input { width: 68px; }
+.map-field-slider { flex-direction: row; align-items: center; gap: var(--di-space-2); }
+.map-field-slider > span { flex: 0 0 66px; }
+.map-field-slider input[type='range'] { flex: 1 1 auto; height: auto; border: 0; padding: 0; accent-color: var(--ui-accent); }
+/* A sentence standing where a control would be — same muted prose, no lead-in
+   gap, because the row is already spaced by the field. */
+.map-field .map-empty { margin: 0; }
+.map-field-slider output { flex: 0 0 34px; font-family: var(--di-mono); font-size: var(--di-text-2); color: var(--ui-text-primary); text-align: right; }
+
+.map-action,
+.map-toggle,
+.map-mini {
+    background: var(--di-black);
+    border: 1px solid var(--ui-border);
+    color: var(--ui-text-primary);
+    font: inherit;
+    padding: var(--di-space-1) var(--di-space-2);
+    height: var(--panel-control-height);
+    cursor: pointer;
+}
+/* A link wearing the button's clothes — an anchor ignores the height a button
+   honours, so it is centred explicitly rather than sitting a pixel high. */
+a.map-action { display: inline-flex; align-items: center; text-decoration: none; }
+.map-mini { font-size: var(--di-text-2); padding: var(--di-space-1) var(--di-space-1); height: auto; }
+.map-action:hover,
+.map-toggle:hover,
+.map-mini:hover { border-color: var(--ui-border-strong); }
+.map-toggle.is-on,
+.map-mini.is-on { background: var(--ui-surface-highlight); border-color: var(--ui-accent); color: var(--ui-accent); }
+.map-mini.is-off { color: var(--ui-text-muted); }
+.map-mini.is-danger:hover { border-color: var(--ui-danger); color: var(--ui-danger); }
+.map-mini:disabled { opacity: 0.35; cursor: default; }
+
+.map-warning {
+    max-width: 460px;
+    color: var(--ui-warning);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    line-height: 1.4;
+}
+
+.map-sync { font-family: var(--di-mono); font-size: var(--di-text-2); color: var(--ui-text-muted); }
+.map-sync-error { color: var(--ui-danger); }
+.map-sync-live { color: var(--ui-success); }
+
+/* --- the signal ------------------------------------------------------ */
+
+.map-output {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--di-black);
+    overflow: hidden;
+}
+.map-output.is-idle { cursor: none; }
+
+@media (max-width: 900px) {
+    .map-body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto; }
+    .map-panel { max-height: 30vh; }
+    .map-panel-left { border-right: 0; border-bottom: 1px solid var(--ui-divider); }
+    .map-panel-right { border-left: 0; border-top: 1px solid var(--ui-divider); }
+
+    /* Nothing here is narrower than a finger below this width, so the toolbar
+       stops trying to fit on one line and wraps instead — every control stays
+       reachable with a tap rather than sliding off the right edge. */
+    .map-bar { flex-wrap: wrap; }
+    .map-bar-controls { flex-wrap: wrap; flex-basis: 100%; }
+
+    /* The last panel in the stacked layout sits flush against the viewport
+       bottom, exactly where ModeMark (src/components/modeMark.css) plants its
+       tier chip. Same offset and safe-area variable it uses for its own
+       position, plus its own footprint, so the panel's last line is never
+       under the badge. */
+    .map-panel-right { padding-bottom: calc(var(--di-space-7) + env(safe-area-inset-bottom, 0px)); }
+
+    /* With the visuals bank the desk is four stacked things, and the wall was
+       squeezed to a sliver between them. On a phone the desk scrolls instead:
+       the wall first at a real height, the visuals right under it (playing is
+       what a phone is for), then screens and the inspector. */
+    .map-desk { overflow-y: auto; }
+    .map-body { display: contents; }
+    /* As tall as the wall needs at this width, never more than half the screen. */
+    .map-frame { --map-aspect: 1.78; order: 1; flex: 0 0 auto; height: min(52vh, calc((100vw - 2 * var(--di-space-3)) / var(--map-aspect) + 96px)); }
+    .map-bank { order: 2; }
+    .map-panel-left { order: 3; }
+    .map-panel-right { order: 4; }
+    .map-panel { max-height: none; overflow: visible; flex: 0 0 auto; }
+}
+
+/* The output's only chrome. Present when the pointer moves, gone when it
+   stops — the same rule the cursor follows, because anything permanently on
+   this page is permanently on the wall. */
+.map-output-controls {
+    position: fixed;
+    left: 12px;
+    bottom: 12px;
+    display: flex;
+    gap: var(--di-space-2);
+    opacity: 1;
+    transition: opacity 0.25s ease;
+}
+.map-output.is-idle .map-output-controls { opacity: 0; pointer-events: none; }
+.map-output-controls button {
+    background: rgba(0, 0, 0, 0.75);
+    border: 1px solid var(--ui-border);
+    color: var(--ui-text-primary);
+    font: inherit;
+    font-size: var(--di-text-2);
+    padding: var(--di-space-1) var(--di-space-3);
+    cursor: pointer;
+}
+/* Target floor (UX audit F094, WCAG 2.5.8): the small map buttons and the corner buttons. */
+.map-mini, .map-toggle, .map-action, .map-output-controls button { min-height: 24px; min-width: 24px; }
+.map-output-controls button:hover { border-color: var(--ui-accent); color: var(--ui-accent); }
+
+/* Carrying a mapping between machines. Deliberately a text box and not a file
+   download: the machine that aligns a wall is often not the machine that made
+   the mapping, and text crosses a chat window, a notes app or a USB stick. */
+.map-transfer {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.7);
+    z-index: 10;
+}
+.map-transfer-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-2);
+    width: min(720px, 90vw);
+    max-height: 80vh;
+    padding: var(--di-space-3);
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-border);
+}
+.map-transfer-text {
+    flex: 1 1 auto;
+    min-height: 320px;
+    background: var(--di-black);
+    border: 1px solid var(--ui-border);
+    color: var(--ui-text-primary);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    line-height: 1.5;
+    padding: var(--di-space-2);
+    resize: vertical;
+}
+
+/* Machines on the desk: who is showing this space, and what each one has. */
+.map-machine { margin: 0 0 var(--di-space-2); display: flex; flex-direction: column; gap: var(--di-space-1); font-size: var(--di-text-2); color: var(--ui-text-muted); }
+.map-machine strong { color: var(--ui-text); font-weight: 500; }
+.map-machine.is-warning, .map-hint.is-warning { color: var(--ui-danger); text-align: left; }
+
+/* Bringing a video/image file in from this machine (MapInspector). Appended
+   at the end on purpose — another branch is editing this file's responsive
+   rules above. */
+.map-field-file { display: flex; flex-direction: column; gap: var(--di-space-1); }
+.map-field-file-input { display: none; }
+.map-field-file-notice { margin: 0; }
+.map-field-file-notice.is-error { color: var(--ui-danger); }
+.map-field-file-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--di-space-1); }
+.map-field-file-list .map-mini { display: block; width: 100%; text-align: left; }
+
+/* --- screens and the wall picture (wallScreens.js, MapCrossfade.jsx) --- */
+
+/* One visual coming up over the last. Declared at 0s so the fade only has to
+   change the DURATION — the same reason .map-stage-surface does it. */
+.map-crossfade-layer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    transition: opacity 0s linear;
+}
+
+/* The whole wall picture at output size, slid so a screen's input rectangle
+   sits at its top-left. */
+.map-wall-picture {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+}
+
+/* A visual fills its screen without stretching: a 16:9 film on a 2.2:1 wall
+   is cropped, not squashed. */
+.map-crossfade-layer .map-source-media { object-fit: cover; }
+
+/* --- the new desk parts (MapScreenParts.jsx) -------------------------- */
+
+.map-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.map-add-screens { width: 100%; }
+.map-screen-row.is-hidden .map-surface-name { color: var(--ui-text-muted); }
+.map-surface-kind.is-old { color: var(--ui-warning); }
+
+/* Folds: the things you set once and then leave alone. */
+.map-fold { border-top: 1px solid var(--ui-divider); padding-top: var(--di-space-2); }
+.map-fold > summary {
+    cursor: pointer;
+    list-style: none;
+    font-size: var(--di-text-2);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--ui-text-muted);
+}
+.map-fold > summary::-webkit-details-marker { display: none; }
+.map-fold > summary::before { content: '+ '; }
+.map-fold[open] > summary::before { content: '– '; }
+.map-fold[open] > summary { margin-bottom: var(--di-space-2); }
+.map-fold .map-section:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
+
+.map-px-row { display: flex; align-items: center; gap: var(--di-space-1); margin-top: var(--di-space-1); }
+.map-px-name { flex: 0 0 22px; color: var(--ui-text-muted); font-family: var(--di-mono); font-size: var(--di-text-2); }
+.map-px { display: flex; align-items: center; gap: var(--di-space-1); color: var(--ui-text-muted); font-family: var(--di-mono); font-size: var(--di-text-2); }
+.map-px { flex: 1 1 0; min-width: 0; }
+.map-px input { width: 100%; min-width: 0; }
+
+.map-link {
+    background: none;
+    border: 0;
+    padding: 0;
+    margin-top: var(--di-space-2);
+    color: var(--ui-text-muted);
+    font: inherit;
+    font-size: var(--di-text-2);
+    text-align: left;
+    text-decoration: underline;
+    cursor: pointer;
+}
+.map-link:hover { color: var(--ui-text-primary); }
+.map-mini.map-danger:hover { border-color: var(--ui-danger); color: var(--ui-danger); }
+
+/* The bank: one row of visuals under everything, like the clip row of a VJ
+   tool. Click plays on the wall; the cyan frame is what the wall shows. */
+.map-bank {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-2);
+    padding: var(--di-space-2) var(--di-space-3);
+    /* ModeMark (src/components/modeMark.css) plants its tier chip at the
+       bottom-left, which is where the bank now sits: keep the tiles above it. */
+    padding-bottom: calc(var(--di-space-7) + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--ui-divider);
+    background: var(--ui-surface);
+}
+.map-bank-head { display: flex; align-items: center; gap: var(--di-space-3); min-width: 0; }
+.map-bank-add { width: auto; max-width: 180px; }
+.map-bank-head h2 { margin: 0; font-size: var(--di-text-2); text-transform: uppercase; letter-spacing: 0.1em; color: var(--ui-text-muted); font-weight: 500; }
+.map-bank-notice { flex: 1 1 auto; min-width: 0; color: var(--ui-text-muted); font-size: var(--di-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-bank-notice.is-error { color: var(--ui-warning); white-space: normal; }
+
+.map-bank-tiles { display: flex; gap: var(--di-space-2); overflow-x: auto; padding-bottom: var(--di-space-1); }
+
+.map-visual {
+    position: relative;
+    flex: 0 0 auto;
+    width: 132px;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--ui-divider);
+    background: var(--ui-surface-raised);
+    color: var(--ui-text-primary);
+    font: inherit;
+    padding: 0;
+    text-align: left;
+    cursor: pointer;
+}
+.map-visual:hover { border-color: var(--ui-border-strong); }
+.map-visual.is-selected { border-style: dashed; border-color: var(--ui-border-strong); }
+.map-visual.is-playing { border-color: var(--ui-accent); box-shadow: 0 0 0 1px var(--ui-accent); }
+.map-visual.is-dragging { opacity: 0.4; }
+.map-visual-play { display: flex; flex-direction: column; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.map-visual-thumb { position: relative; display: flex; align-items: center; justify-content: center; width: 130px; height: 73px; background: var(--di-black); overflow: hidden; }
+.map-visual-thumb-media { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.map-visual-thumb-fill { position: absolute; inset: 0; }
+.map-visual-thumb-kind { color: var(--ui-text-muted); font-family: var(--di-mono); font-size: var(--di-text-2); letter-spacing: 0.1em; text-transform: uppercase; }
+.map-visual-name { display: flex; align-items: center; gap: var(--di-space-2); padding: var(--di-space-1) var(--di-space-2); font-size: var(--di-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-visual-name kbd { font-family: var(--di-mono); font-size: var(--di-text-1); color: var(--ui-text-muted); border: 1px solid var(--ui-divider); padding: 0 var(--di-space-1); }
+.map-visual.is-playing .map-visual-name kbd { color: var(--ui-accent); border-color: var(--ui-accent); }
+.map-visual-edit {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 24px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    background: rgba(0, 0, 0, 0.6);
+    color: var(--ui-text-muted);
+    font: inherit;
+    line-height: 1;
+    cursor: pointer;
+}
+.map-visual-edit:hover { color: var(--ui-text-primary); }
+.map-visual-add { border-style: dashed; }
+
+@media (max-width: 760px) {
+    .map-bank-head { flex-wrap: wrap; gap: var(--di-space-2); }
+    .map-bank-notice { flex-basis: 100%; white-space: normal; }
+    .map-visual { width: 104px; }
+    .map-visual-thumb { width: 102px; height: 57px; }
+}
+
+/* --- slice settings (MapStage.jsx, MapMeshLayer.jsx) ------------------ */
+
+.map-colour-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.map-stage-flip { position: absolute; inset: 0; transform-origin: 50% 50%; }
+/* A bent slice draws in stage space: no corner-pin on its holder, the mesh
+   itself puts every pixel where it goes. */
+.map-stage-mesh { position: absolute; top: 0; left: 0; pointer-events: none; transition: opacity 0s linear; }
+.map-stage-mesh .map-crossfade-layer { overflow: visible; }
+.map-mesh-canvas { position: absolute; display: block; }
+/* The one-canvas painter (stageBatch.js): every plain slice of the stage in
+   one picture. Hidden until it draws; it shows itself and hides the slice
+   canvases in the same frame. */
+.map-stage-canvas { position: absolute; top: 0; left: 0; display: block; pointer-events: none; visibility: hidden; }
+
+/* The frame relay's hidden pages (mediaRack.js): inside the stage, never
+   off-screen, so the browser keeps animating them. NOT opacity 0: Chrome
+   treats a fully transparent cross-origin frame as hidden and throttles its
+   animation frames (measured 12-04: 1 fps alone, 25-50 fps uneven in the
+   desk and on /out, where the same page alone ran 120). A 1 px window at 1%
+   keeps the page counted as visible and adds nothing anyone can see; the
+   pages themselves are still laid out at full size (overflow clips them).
+   Measured: 85-120 fps relayed instead of 25-50. */
+.map-relay-rack { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; pointer-events: none; opacity: 0.01; }
+/* The desk's shared rack (MapRackHost.jsx) sits outside every stage. */
+.map-relay-rack-shared { position: fixed; z-index: 0; }
+.map-relay-source { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; }

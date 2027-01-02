@@ -1,0 +1,156 @@
+/* A space's orders (SpaceOrders.jsx, OrderRow.jsx). The page, its header and the
+   switch look like the other pages of the studio; the rest is written here.
+   The list is worked through on a phone, so everything to press is 44 px high. */
+
+/* Room below the last order, so the account button does not lie on it. */
+.preferences-page.space-orders { padding-bottom: var(--di-account-btn-clear); }
+
+.space-orders > * {
+    max-width: 960px;
+    margin-inline: auto;
+}
+
+.preferences-page.space-orders button {
+    min-width: 0;
+    min-height: var(--di-touch-target);
+}
+
+.space-orders .toggle-button { padding-inline: var(--di-space-3); }
+
+.space-orders-note {
+    margin-block: 0 var(--di-space-3);
+    font-size: var(--di-text-4);
+    line-height: 1.5;
+    color: var(--ui-text-muted);
+}
+
+.space-orders-note a { color: var(--di-cyan); }
+
+/* Stays in sight: the row it is about can be far down the list. */
+.space-orders-error {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: var(--di-space-2) var(--di-space-3);
+    border: 1px solid currentColor;
+    background: var(--di-bg);
+    color: var(--di-danger);
+}
+
+.space-orders .ssh-switch { margin-block: 0 var(--di-space-3); }
+
+.order-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--di-space-2);
+}
+
+.order-list,
+.order-items {
+    margin-block: 0;
+    padding: var(--di-space-3) 0;
+    list-style: none;
+}
+
+/* ─── One order ─────────────────────────────────────────────── */
+.order-row {
+    --order-tone: var(--di-text-muted);
+    margin-bottom: var(--di-space-3);
+    padding: var(--di-space-3);
+    border: 1px solid var(--pref-border);
+    border-left: 3px solid var(--order-tone);
+    background: var(--di-surface);
+    overflow-wrap: anywhere;
+}
+
+.order-row.is-new { --order-tone: var(--di-warning); }
+.order-row.is-working { --order-tone: var(--di-cyan); }
+.order-row.is-done { --order-tone: var(--di-success); }
+
+.order-row p { margin: 0; }
+
+.order-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--di-space-3);
+}
+
+.space-orders .order-delete { color: var(--di-danger); }
+
+.order-code {
+    margin: 0;
+    font-family: var(--di-mono);
+    font-size: var(--di-text-7);
+    line-height: 1.2;
+}
+
+.order-status { color: var(--order-tone); }
+
+.order-facts {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--di-space-4);
+    font-size: var(--di-text-4);
+    line-height: 1.6;
+    color: var(--ui-text-muted);
+}
+
+.order-facts strong { color: var(--ui-text-primary); }
+
+.order-items {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+    gap: var(--di-space-3);
+}
+
+.order-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--di-space-3);
+}
+
+.order-item.has-big { grid-column: 1 / -1; }
+
+.order-pictures {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--di-space-2);
+}
+
+.order-picture {
+    width: 72px;
+    height: 72px;
+    padding: 0;
+    border: 1px solid var(--pref-border);
+    background: var(--di-surface-3);
+    cursor: zoom-in;
+}
+
+.order-picture img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.order-picture.is-big {
+    width: min(100%, 400px);
+    height: auto;
+    cursor: zoom-out;
+}
+
+.order-colors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--di-space-1);
+    padding-top: var(--di-space-2);
+}
+
+.order-colors span {
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--di-text-muted);
+}

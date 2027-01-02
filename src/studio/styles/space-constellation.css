@@ -1,0 +1,448 @@
+/* The Spaces constellation — an additive spatial lens over the card grid.
+   Reuses the platform tokens; the manage panel borrows the .insp-* field
+   vocabulary so it reads as the same system as the editor inspector. */
+
+.scon-root {
+    position: relative;
+    width: 100%;
+    height: min(72vh, 720px);
+    border: 1px solid var(--di-line);
+    border-radius: var(--di-radius);
+    overflow: hidden;
+    background: var(--di-bg);
+}
+
+.scon-canvas-wrap {
+    position: absolute;
+    inset: 0;
+}
+
+.scon-canvas-wrap canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+}
+
+/* Node labels rendered through drei <Html>. */
+.scon-label {
+    display: block;
+    max-width: min(34vw, 220px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transform: translateY(-4px);
+    font-family: var(--di-sans);
+    font-size: var(--di-text-3);
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    color: var(--di-ink);
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    opacity: 0.85;
+    transition: opacity 0.2s;
+    /* A dark plate, not `background: none` -- reprojected 3D labels have no
+       collision avoidance against each other, so clustered nodes stack
+       labels; the plate keeps a stacked label legible instead of merging
+       into illegible noise. */
+    background: rgba(0, 0, 0, 0.6);
+    border: none;
+    border-radius: var(--di-radius);
+    padding: var(--di-space-1) var(--di-space-2);
+    font: inherit;
+}
+.scon-label--on { opacity: 1; }
+.scon-label--dim { opacity: 0.4; }
+
+.scon-sat-label {
+    font-family: var(--di-mono);
+    font-size: var(--di-text-1);
+    letter-spacing: 0.08em;
+    color: var(--di-dim);
+    white-space: nowrap;
+    /* The plate under it is translucent and a live node's glow is bright: the
+       shadow keeps these small mono letters readable where the two meet. */
+    text-shadow: 0 0 8px rgba(0, 0, 0, 0.95);
+    opacity: 0.8;
+    pointer-events: none;
+    background: rgba(0, 0, 0, 0.55);
+    border-radius: var(--di-radius);
+    padding: var(--di-space-1) var(--di-space-1);
+}
+.scon-sat-label--live { color: var(--di-cyan); opacity: 1; }
+
+/* The legend and the hint sit ON the canvas, and the outer spaces reach down
+   into that band — the words were being read against a moving node. One scrim
+   under both, so the bottom of the map stays legible whatever is behind it. */
+.scon-canvas-wrap::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 84px;
+    background: linear-gradient(to top, var(--di-bg), transparent);
+    pointer-events: none;
+    z-index: 1;
+}
+
+.scon-legend {
+    z-index: 2;
+    position: absolute;
+    left: 14px;
+    bottom: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--di-space-3);
+    font-size: var(--di-text-2);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--di-dim);
+    pointer-events: none;
+}
+.scon-legend span { display: inline-flex; align-items: center; gap: var(--di-space-1); }
+/* The two notes explain what the picture is actually made of — size and glow —
+   which the legend never mentioned while both dominated the screen. */
+.scon-legend-note { color: var(--di-faint); }
+.scon-legend-note::before { content: "—"; margin-right: var(--di-space-1); opacity: 0.6; }
+.scon-legend i { width: 8px; height: 8px; border-radius: var(--di-radius); display: inline-block; }
+
+.scon-hint {
+    position: absolute;
+    z-index: 2;
+    right: 14px;
+    bottom: 12px;
+    font-size: var(--di-text-2);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--di-dim);
+    opacity: 0.7;
+    pointer-events: none;
+}
+
+/* The manage panel — slides over the right edge of the canvas. */
+.scon-panel {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: min(340px, 88%);
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-3);
+    padding: var(--di-space-4);
+    background: rgba(0, 0, 0, 0.92);
+    border: 1px solid var(--di-line);
+    border-radius: var(--di-radius);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    overflow-y: auto;
+    animation: scon-slide 0.2s ease;
+}
+@keyframes scon-slide {
+    from { transform: translateX(12px); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+
+.scon-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.scon-badge {
+    font-family: var(--di-mono);
+    font-size: var(--di-text-1);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    padding: var(--di-space-1) var(--di-space-2);
+    border-radius: var(--di-radius);
+    border: 1px solid currentColor;
+}
+.scon-badge--main { color: var(--di-warning); }
+.scon-badge--live { color: var(--di-cyan); }
+.scon-badge--public { color: var(--di-cyan); }
+.scon-badge--private { color: var(--di-dim); }
+.scon-badge--sandbox { color: var(--di-faint); }
+
+.scon-x {
+    background: none;
+    border: none;
+    color: var(--di-dim);
+    font-size: var(--di-text-4);
+    cursor: pointer;
+    padding: var(--di-space-1) var(--di-space-2);
+    line-height: 1;
+}
+.scon-x:hover { color: var(--di-ink); }
+
+.scon-static { color: var(--di-ink); font-size: var(--di-text-4); padding: var(--di-space-2) 0; }
+.scon-subid {
+    font-size: var(--di-text-1);
+    letter-spacing: 0.14em;
+    color: var(--di-dim);
+    margin-top: var(--di-space-1);
+}
+
+.scon-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--di-space-2);
+}
+.scon-btn {
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: var(--di-space-2) var(--di-space-3);
+    border-radius: var(--di-radius);
+    border: 1px solid var(--di-line);
+    background: rgba(0, 0, 0, 0.7);
+    color: var(--di-dim);
+    cursor: pointer;
+    transition: border-color 0.18s, color 0.18s, background-color 0.18s;
+}
+.scon-btn:hover { border-color: var(--di-cyan); color: var(--di-ink); }
+.scon-btn--go { border-color: var(--di-cyan); color: var(--di-cyan); }
+.scon-btn--go:hover { background: color-mix(in srgb, var(--di-cyan) 12%, transparent); }
+.scon-btn--danger:hover { border-color: var(--di-danger); color: var(--di-danger); }
+
+.scon-projects {
+    border-top: 1px solid var(--di-line);
+    padding-top: var(--di-space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-1);
+}
+.scon-projects-head {
+    font-size: var(--di-text-1);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--di-dim);
+    margin-bottom: var(--di-space-1);
+}
+.scon-muted { font-size: var(--di-text-2); color: var(--di-dim); letter-spacing: 0.08em; }
+
+.scon-prow {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+    padding: var(--di-space-1) var(--di-space-2);
+    border-radius: var(--di-radius);
+}
+.scon-prow:hover { background: rgba(255, 255, 255, 0.03); }
+.scon-prow--live { background: var(--di-cyan-wash); }
+.scon-prow-name {
+    flex: 1;
+    text-align: left;
+    background: none;
+    border: none;
+    color: var(--di-dim);
+    font-family: var(--di-sans);
+    font-size: var(--di-text-3);
+    cursor: pointer;
+    padding: var(--di-space-1) 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.scon-prow-name:hover { color: var(--di-ink); }
+.scon-prow-input { flex: 1; font-size: var(--di-text-3); }
+.scon-prow-live {
+    font-size: var(--di-text-1);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--di-cyan);
+}
+.scon-prow-set {
+    font-size: var(--di-text-1);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--di-dim);
+    background: none;
+    border: none;
+    cursor: pointer;
+}
+.scon-prow-set:hover { color: var(--di-cyan); }
+
+/* The view toggle on the Spaces header. */
+.ssh-view-toggle {
+    display: inline-flex;
+    border: 1px solid var(--di-line);
+    border-radius: var(--di-radius);
+    overflow: hidden;
+    margin-right: var(--di-space-3);
+}
+.ssh-view-toggle button {
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: var(--di-space-2) var(--di-space-3);
+    background: transparent;
+    border: none;
+    color: var(--di-dim);
+    cursor: pointer;
+    transition: background-color 0.18s, color 0.18s;
+}
+.ssh-view-toggle button.on { background: color-mix(in srgb, var(--di-cyan) 14%, transparent); color: var(--di-cyan); }
+
+@media (prefers-reduced-motion: reduce) {
+    .scon-panel { animation: none; }
+}
+
+/* ── Arrange & filter ──────────────────────────────────────────────────────
+   The Spaces page holds twenty-odd rooms now. These two controls are what turn
+   a wall of cards back into something you can steer: order them by what you are
+   looking for, and show only the ones in that state. Both remember themselves
+   per browser (see SpaceHub). */
+.ssh-arrange-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-4);
+    flex-wrap: wrap;
+    margin: var(--di-space-1) 0 var(--di-space-5);
+}
+.ssh-arrange, .ssh-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--di-space-1);
+    flex-wrap: wrap;
+}
+.ssh-arrange-label {
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--di-dim);
+    margin-right: var(--di-space-2);
+}
+.ssh-arrange button, .ssh-filter button {
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    letter-spacing: 0.08em;
+    padding: var(--di-space-2) var(--di-space-3);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--di-radius);
+    color: var(--di-dim);
+    cursor: pointer;
+    transition: background-color 0.18s, border-color 0.18s, color 0.18s;
+}
+.ssh-arrange button:hover:not(:disabled), .ssh-filter button:hover:not(:disabled) {
+    color: var(--di-ink);
+    border-color: var(--di-line);
+}
+.ssh-arrange button.on, .ssh-filter button.on {
+    background: color-mix(in srgb, var(--di-cyan) 14%, transparent);
+    border-color: color-mix(in srgb, var(--di-cyan) 40%, transparent);
+    color: var(--di-cyan);
+}
+.ssh-filter button:disabled { opacity: 0.35; cursor: default; }
+.ssh-filter-count {
+    margin-left: var(--di-space-2);
+    opacity: 0.6;
+    font-size: 0.92em;
+}
+.ssh-empty-filter {
+    font-size: var(--di-text-4);
+    color: var(--di-dim);
+    margin: 0 0 var(--di-space-5);
+}
+.ssh-link-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--di-cyan);
+    cursor: pointer;
+    font: inherit;
+    text-decoration: underline;
+}
+
+/* ── The list view ─────────────────────────────────────────────────────────
+   One row per space. Four columns on a desktop; on a phone the row folds into
+   two lines and the head is dropped, because a four-column table at 390px is
+   the thing the grid was already better at. */
+.ssh-list {
+    border: 1px solid var(--di-line);
+    border-radius: var(--di-radius);
+    overflow: hidden;
+}
+.ssh-list-head, .ssh-list-row {
+    display: grid;
+    /* The name gets the room; what opens sits beside it rather than adrift in
+       the middle of a wide screen, and the two right columns are fixed so every
+       row's state and buttons line up down the page. */
+    grid-template-columns: minmax(170px, 1.1fr) minmax(120px, 1fr) 130px 210px;
+    align-items: center;
+    gap: var(--di-space-4);
+    padding: var(--di-space-2) var(--di-space-4);
+}
+.ssh-list-head {
+    font-family: var(--di-mono);
+    font-size: var(--di-text-1);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--di-dim);
+    border-bottom: 1px solid var(--di-line);
+}
+.ssh-list-row {
+    border-bottom: 1px solid var(--di-line);
+    cursor: pointer;
+    transition: background 0.18s;
+}
+.ssh-list-row:last-child { border-bottom: none; }
+.ssh-list-row:hover, .ssh-list-row:focus-visible { background: color-mix(in srgb, var(--di-cyan) 5%, transparent); }
+.ssh-list-name b { display: block; font-size: var(--di-text-4); font-weight: 600; line-height: 1.35; }
+.ssh-list-id, .ssh-list-project, .ssh-list-state {
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    letter-spacing: 0.04em;
+    color: var(--di-dim);
+}
+.ssh-list-project { font-size: var(--di-text-3); }
+.ssh-list-none { opacity: 0.55; }
+.ssh-list-state--open { color: var(--di-cyan); }
+.ssh-list-state--nodoor { color: var(--di-warning); }
+.ssh-list-acts { display: flex; gap: var(--di-space-2); justify-content: flex-end; }
+.ssh-list-acts .ssh-card-btn { text-decoration: none; }
+/* Manage opens under its row, the same panel the card shows. */
+.ssh-list-manage {
+    padding: 0 var(--di-space-4) var(--di-space-3);
+    border-bottom: 1px solid var(--di-line);
+    background: var(--di-surface-2);
+}
+.ssh-list-manage .ssh-card-actions { margin-top: 0; border-top: none; padding-top: var(--di-space-2); }
+
+@media (max-width: 720px) {
+    .ssh-list-head { display: none; }
+    .ssh-list-row {
+        grid-template-columns: 1fr auto;
+        row-gap: var(--di-space-1);
+    }
+    .ssh-list-project { grid-column: 1 / -1; }
+    .ssh-list-state { grid-column: 1; }
+    .ssh-list-acts { grid-column: 2; grid-row: 3; }
+}
+
+/* On a phone the map is the third view, not the first — the grid and the list
+   are what a small screen is good at. Names shrink so a label centred on a node
+   near the edge stays mostly inside the frame instead of hanging off it. */
+@media (max-width: 720px) {
+    .scon-label {
+        font-size: var(--di-text-2);
+        max-width: 24vw;
+        padding: var(--di-space-1) var(--di-space-1);
+    }
+
+    .scon-legend {
+        gap: var(--di-space-2) var(--di-space-3);
+        font-size: var(--di-text-1);
+    }
+
+    /* `.scon-legend span` sets display, so the note needs the same weight to
+       turn itself off — a bare class loses to it and the notes stayed. */
+    .scon-legend .scon-legend-note { display: none; }
+
+    /* "drag to orbit · scroll to zoom" is a mouse instruction, printed over a
+       touch screen and colliding with the legend beneath it. */
+    .scon-hint { display: none; }
+}

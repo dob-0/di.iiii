@@ -1,0 +1,501 @@
+/* Studio visual help dialog (StudioHelpDialog). Same di.i vocabulary as the
+   rest of Studio: cyan accent, black glass, mono kickers. The diagrams are
+   pure CSS so they cost nothing and always match the theme. */
+
+.sh-help-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--di-space-5);
+}
+
+.sh-help-scrim {
+    position: absolute;
+    inset: 0;
+    border: none;
+    background: var(--di-scrim);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    cursor: default;
+}
+
+.sh-help-dialog {
+    position: relative;
+    width: 100%;
+    max-width: 720px;
+    max-height: min(86vh, 640px);
+    overflow-y: auto;
+    background: var(--di-surface-2);
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.25);
+    border-radius: var(--di-radius);
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.7);
+    padding: var(--di-space-5) var(--di-space-6) var(--di-space-4);
+    color: var(--di-text);
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-4);
+}
+
+.sh-help-header {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--di-space-3);
+}
+
+.sh-help-mark {
+    font-size: var(--di-text-7);
+    color: var(--di-cyan);
+    line-height: 1.2;
+}
+
+.sh-help-header-text {
+    flex: 1;
+}
+
+.sh-help-header-text h3 {
+    margin: 0 0 var(--di-space-1);
+    font-size: var(--di-text-5);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.sh-help-header-text p {
+    margin: 0;
+    font-size: var(--di-text-3);
+    color: var(--di-text-muted);
+}
+
+.sh-help-close {
+    background: none;
+    border: none;
+    color: var(--di-text-muted);
+    cursor: pointer;
+    font-size: var(--di-text-6);
+    line-height: 1;
+    padding: 0 var(--di-space-1);
+}
+
+.sh-help-close:hover { color: var(--di-text); }
+
+.sh-help-mode-tabs,
+.sh-help-section-tabs {
+    display: flex;
+    gap: var(--di-space-2);
+}
+
+.sh-help-mode-tabs button,
+.sh-help-section-tabs button {
+    appearance: none;
+    background: none;
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.2);
+    border-radius: 0;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: var(--di-text-2);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: var(--di-space-1) var(--di-space-3);
+    cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.sh-help-mode-tabs button.is-active,
+.sh-help-section-tabs button.is-active {
+    color: var(--di-cyan);
+    border-color: var(--di-cyan);
+    background: var(--di-cyan-dim);
+}
+
+.sh-help-body {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: var(--di-space-4);
+}
+
+@media (max-width: 640px) {
+    .sh-help-body { grid-template-columns: 1fr; }
+}
+
+/* ---- diagram stage ---- */
+
+.sh-help-stage {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-3);
+}
+
+.sh-help-diagram {
+    position: relative;
+    height: 150px;
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.18);
+    border-radius: var(--di-radius);
+    overflow: hidden;
+    background: var(--di-surface);
+}
+
+.sh-help-grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(var(--di-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--di-line) 1px, transparent 1px);
+    background-size: 24px 24px;
+    transform: perspective(300px) rotateX(55deg) translateY(30%) scale(2);
+    transform-origin: center 70%;
+}
+
+.sh-help-cube {
+    position: absolute;
+    left: 50%;
+    top: 52%;
+    width: 34px;
+    height: 34px;
+    transform: translate(-50%, -50%) rotate(-8deg);
+    border: 1.5px solid var(--di-cyan);
+    background: var(--di-line);
+    border-radius: var(--di-radius);
+}
+
+.sh-help-cube--small {
+    width: 22px;
+    height: 22px;
+}
+
+.sh-help-cube--selected {
+    box-shadow: 0 0 12px rgba(var(--di-cyan-rgb), 0.45);
+}
+
+.sh-help-orbit {
+    position: absolute;
+    left: 50%;
+    top: 52%;
+    width: 110px;
+    height: 64px;
+    transform: translate(-50%, -50%);
+    border: 1px dashed rgba(var(--di-cyan-rgb), 0.5);
+    border-radius: var(--di-radius);
+}
+
+.sh-help-cam {
+    position: absolute;
+    left: calc(50% + 52px);
+    top: calc(52% - 4px);
+    width: 8px;
+    height: 8px;
+    border-radius: var(--di-radius);
+    background: var(--di-cyan);
+    box-shadow: 0 0 8px rgba(var(--di-cyan-rgb), 0.8);
+    animation: sh-help-orbit-dot 6s linear infinite;
+    transform-origin: -52px 4px;
+}
+
+@keyframes sh-help-orbit-dot {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.sh-help-plus {
+    position: absolute;
+    left: calc(50% + 30px);
+    top: calc(52% - 34px);
+    color: var(--di-cyan);
+    font-size: var(--di-text-5);
+    font-weight: 600;
+    animation: sh-help-pulse 2.4s ease-in-out infinite;
+}
+
+.sh-help-chip-tray {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-1);
+    padding: var(--di-space-2);
+    border: 1px solid var(--di-cyan-border);
+    border-radius: var(--di-radius);
+    background: var(--di-surface-3);
+}
+
+.sh-help-chip-tray span {
+    width: 26px;
+    height: 7px;
+    border-radius: var(--di-radius);
+    background: var(--di-cyan-line);
+}
+
+.sh-help-chip-tray span:first-child {
+    background: var(--di-cyan);
+}
+
+.sh-help-axis {
+    position: absolute;
+    left: 50%;
+    top: 52%;
+    height: 2px;
+    width: 46px;
+    transform-origin: left center;
+}
+
+.sh-help-axis--x { background: var(--axis-x); transform: rotate(14deg); }
+.sh-help-axis--y { background: var(--axis-y); transform: rotate(-90deg); width: 40px; }
+.sh-help-axis--z { background: var(--axis-z); transform: rotate(160deg); }
+
+.sh-help-ring {
+    position: absolute;
+    left: 50%;
+    top: 52%;
+    width: 84px;
+    height: 84px;
+    transform: translate(-50%, -50%);
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.5);
+    border-radius: var(--di-radius);
+    animation: sh-help-pulse 3s ease-in-out infinite;
+}
+
+.sh-help-link-pill {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    padding: var(--di-space-1) var(--di-space-3);
+    border: 1px solid var(--di-cyan);
+    border-radius: 0;
+    color: var(--di-cyan);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+}
+
+@keyframes sh-help-pulse {
+    0%, 100% { opacity: 0.5; }
+    50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sh-help-cam, .sh-help-plus, .sh-help-ring { animation: none; }
+}
+
+/* ---- callouts + steps ---- */
+
+.sh-help-callouts {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--di-space-2);
+}
+
+.sh-help-callout {
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.15);
+    border-radius: var(--di-radius);
+    padding: var(--di-space-2) var(--di-space-3);
+    background: var(--di-surface-3);
+}
+
+.sh-help-callout-icon {
+    display: block;
+    color: var(--di-cyan);
+    font-size: var(--di-text-4);
+    margin-bottom: var(--di-space-1);
+}
+
+.sh-help-callout strong {
+    display: block;
+    font-size: var(--di-text-3);
+    margin-bottom: var(--di-space-1);
+}
+
+.sh-help-callout p {
+    margin: 0;
+    font-size: var(--di-text-2);
+    line-height: 1.4;
+    color: var(--di-text-muted);
+}
+
+.sh-help-steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-2);
+}
+
+.sh-help-steps li {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-3);
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.15);
+    border-radius: var(--di-radius);
+    padding: var(--di-space-2) var(--di-space-3);
+    background: var(--di-surface-3);
+}
+
+.sh-help-steps li span {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--di-cyan);
+    border-radius: var(--di-radius);
+    color: var(--di-cyan);
+    font-size: var(--di-text-2);
+    font-weight: 700;
+}
+
+.sh-help-steps li p {
+    margin: 0;
+    font-size: var(--di-text-3);
+}
+
+/* One line, one section (Share) — a project can leave the 3D room for a wall,
+   and this is the only place Studio says so. Same quiet tone as a callout's
+   own paragraph, set off by the hairline the shortcut rows already use. */
+.sh-help-note {
+    margin: var(--di-space-3) 0 0;
+    padding-top: var(--di-space-3);
+    border-top: 1px solid rgba(var(--di-cyan-rgb), 0.15);
+    font-size: var(--di-text-2);
+    line-height: 1.5;
+    color: var(--di-text-muted);
+}
+
+.sh-help-note a {
+    color: var(--di-cyan);
+}
+
+/* ---- shortcuts mode ---- */
+
+.sh-help-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--di-space-5) var(--di-space-6);
+}
+
+@media (max-width: 640px) {
+    .sh-help-shortcuts { grid-template-columns: 1fr; }
+}
+
+/* Mouse navigation preference (NavigationPreferenceControl) — spans the grid. */
+.sh-nav-pref {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: var(--di-space-3);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--di-radius);
+    display: grid;
+    gap: var(--di-space-2);
+}
+
+.sh-nav-pref-legend {
+    padding: 0 var(--di-space-2);
+    color: rgba(var(--di-cyan-rgb), 0.7);
+    font-size: var(--di-text-2);
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.sh-nav-pref-option {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--di-space-3);
+    color: var(--di-text);
+    font-weight: 700;
+    font-size: var(--di-text-3);
+    min-height: 44px;
+    padding: var(--di-space-2);
+    border-radius: var(--di-radius);
+    cursor: pointer;
+}
+
+.sh-nav-pref-option { --sh-nav-box: 18px; }
+
+.sh-nav-pref-option--sub { margin-left: var(--di-space-6); }
+
+/* Native inputs, drawn as rectangles (house rule: no round controls). */
+.sh-nav-pref-option input {
+    appearance: none;
+    flex: none;
+    width: var(--sh-nav-box);
+    height: var(--sh-nav-box);
+    order: -1;
+    margin: 0;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    border-radius: var(--di-radius);
+    background: transparent;
+    cursor: pointer;
+}
+
+.sh-nav-pref-option input:checked {
+    background: var(--di-cyan);
+    border-color: var(--di-cyan);
+    box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.6);
+}
+
+/* Description on its own line, aligned under the label text. */
+.sh-nav-pref-text {
+    flex-basis: 100%;
+    padding-left: calc(var(--sh-nav-box) + var(--di-space-3));
+    color: rgba(255, 255, 255, 0.8);
+    font-weight: 400;
+}
+
+.sh-nav-pref-status {
+    margin: 0;
+    min-height: 1em;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: var(--di-text-2);
+}
+
+.sh-help-shortcut-title {
+    color: rgba(var(--di-cyan-rgb), 0.7);
+    font-size: var(--di-text-2);
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: var(--di-space-3);
+}
+
+.sh-help-shortcut-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--di-space-3);
+    margin-bottom: var(--di-space-2);
+}
+
+.sh-help-shortcut-row code {
+    color: var(--di-cyan);
+    background: var(--di-cyan-dim);
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.2);
+    border-radius: var(--di-radius);
+    padding: var(--di-space-1) var(--di-space-2);
+    font-size: var(--di-text-2);
+    white-space: nowrap;
+    font-family: var(--di-mono);
+}
+
+.sh-help-shortcut-row span {
+    color: rgba(255, 255, 255, 0.8);
+    font-size: var(--di-text-3);
+    text-align: right;
+}
+
+.sh-help-footer {
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: var(--di-space-3);
+    text-align: center;
+    color: rgba(255, 255, 255, 0.3);
+    font-size: var(--di-text-2);
+}
+
+/* Keyboard choices (Shortcuts tab): a plain checkbox and a sentence, left-aligned, easy to hit. */
+.sh-help-keychoice {
+    justify-content: flex-start;
+    align-items: flex-start;
+    cursor: pointer;
+}
+.sh-help-keychoice input { margin-top: var(--di-space-1); width: 18px; height: 18px; flex: none; }
+.sh-help-keychoice span { text-align: left; }

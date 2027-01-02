@@ -1,0 +1,231 @@
+/* The bar. Written in the spine — every value here is a token from base.css,
+   and src/styles/spine.test.js keeps it that way. */
+
+:root {
+    /* What a surface under a floating bar has to clear. Read by the room's own
+       controls; changing the bar's height changes theirs in one place. It is
+       the bar's real height — padding, one 13px line, the rule under it —
+       measured, not hoped: it said 36px while the bar stood 38px (40px in
+       Studio, which lends everything a 1.5 line), so what sat under it was
+       covered by the difference. The phone's is below, with its padding. */
+    --sbar-h: 38px;
+}
+
+.sbar {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-3);
+    padding: var(--di-space-3) var(--di-space-5);
+    border-bottom: 1px solid var(--di-line);
+    background: var(--di-bg);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    /* Its own line, not the surface's: Studio's 1.5 made the bar 2px taller
+       than everywhere else, and taller than what the room below clears. */
+    line-height: 1.3;
+    letter-spacing: 0.04em;
+    /* In a column (the Tools page, the Projection desk) the bar is a row of
+       its own and never gives up height to the page below it. */
+    flex-shrink: 0;
+    /* Above a canvas, below a modal. The bar must never be the thing a dialog
+       has to fight. */
+    position: relative;
+    z-index: 20;
+}
+
+.sbar-home {
+    color: var(--di-ink);
+    text-decoration: none;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+}
+
+.sbar-sep { color: var(--di-faint); }
+
+.sbar-where {
+    color: var(--di-success);
+    text-decoration: none;
+    /* A long space name must not push the way out off the edge of a phone. */
+    max-width: 42vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    /* Clipped by its own max-width, and when the bar is full it gives way to
+       the links row's floor (More and the surface's own control) down to 3em —
+       never squeezed to nothing: on a phone the links once took every pixel and
+       the space's name read as two dots. */
+    flex-shrink: 1;
+    min-width: 3em;
+}
+
+.sbar-where:hover { text-decoration: underline; }
+
+.sbar-links {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--di-space-5);
+    /* Takes what the left side leaves and never more: SurfaceBar measures it
+       and puts whatever does not fit behind More, instead of the row running
+       off the edge (Priority+). The padding keeps the last place name from
+       touching the first destination. */
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-left: var(--di-space-3);
+    position: relative;
+}
+
+/* The hidden row every destination is measured from, visible or not. Its
+   box has no size and clips, so the row inside never widens the bar it
+   measures for (it did: a 390px phone bar scrolled to 461px). */
+.sbar-measure-box {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.sbar-measure {
+    display: flex;
+    width: max-content;
+    gap: var(--di-space-5);
+    white-space: nowrap;
+}
+
+.sbar-link { white-space: nowrap; }
+
+/* The surface's own controls (Desk | Perform, the Studio's Rig): the links' own gap. */
+.sbar-extra { display: inline-flex; align-items: center; flex-shrink: 0; gap: var(--di-space-5); }
+
+.sbar-more {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    cursor: pointer;
+}
+
+.sbar-more[aria-expanded="true"] { color: var(--di-ink); }
+
+/* The rest, one under another, under the bar's right end. Rendered on the
+   page body: the phone bar scrolls and the floating one blurs, and either
+   would clip a menu drawn inside it. */
+.sbar-menu {
+    position: fixed;
+    right: var(--di-space-3);
+    display: flex;
+    flex-direction: column;
+    min-width: 10em;
+    background: var(--di-bg);
+    border: 1px solid var(--di-line);
+    border-radius: var(--di-radius);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    letter-spacing: 0.04em;
+    z-index: 70;
+}
+
+.sbar-menu .sbar-menu-link {
+    display: flex;
+    align-items: center;
+    /* A finger's width, on the one surface that is always touched. */
+    min-height: 44px;
+    padding: 0 var(--di-space-4);
+}
+
+.sbar-menu-link + .sbar-menu-link { border-top: 1px solid var(--di-line); }
+
+.sbar-link,
+.sbar-measure-item {
+    color: var(--di-dim);
+    text-decoration: none;
+    text-transform: var(--di-label-case);
+    letter-spacing: var(--di-label-tracking);
+    transition: color var(--di-motion-base) ease;
+}
+
+.sbar-link:hover { color: var(--di-ink); }
+
+.sbar-link.is-here {
+    color: var(--di-cyan);
+    /* Where you are is stated, not clickable-looking. */
+    cursor: default;
+}
+
+/* Over a canvas that owns the whole window (the bare node workspace, a walked
+   room) the bar cannot take a row of its own — it floats on the top edge with
+   its own ground under it so it stays readable over anything. */
+.sbar--float {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    background: color-mix(in srgb, var(--di-bg) 82%, transparent);
+    backdrop-filter: blur(8px);
+    z-index: 60;
+}
+
+/* A phone: the bar scrolls sideways rather than wrapping into two rows over the
+   work, and the touch targets stay a finger wide. */
+@media (max-width: 720px) {
+    :root { --sbar-h: 42px; }
+
+    .sbar {
+        gap: var(--di-space-2);
+        padding: var(--di-space-2) var(--di-space-3);
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .sbar::-webkit-scrollbar { display: none; }
+
+    .sbar-links { gap: var(--di-space-3); padding-left: var(--di-space-2); }
+
+    .sbar-measure { gap: var(--di-space-3); }
+
+    .sbar-link,
+    .sbar-measure-item,
+    .sbar-home {
+        padding: var(--di-space-2) 0;
+        white-space: nowrap;
+    }
+
+    .sbar-where { max-width: 30vw; }
+}
+
+/* A finger, on any screen: every place on the bar is a full touch target. The
+   text stays the same size; the line is as tall as a finger. Measured 2026-09-27:
+   27px on a phone, 13px on a tablet. The bar's height follows, and so does
+   --sbar-h, which everything under the bar reads to clear it (+1px, its rule). */
+@media (pointer: coarse) {
+    :root { --sbar-h: calc(var(--di-touch-target) + 1px); }
+
+    .sbar { padding-top: 0; padding-bottom: 0; }
+
+    .sbar-home,
+    .sbar-where,
+    .sbar-link {
+        display: inline-block;
+        padding-top: 0;
+        padding-bottom: 0;
+        line-height: var(--di-touch-target);
+    }
+
+    /* a short name or word is still a finger wide */
+    .sbar-where,
+    .sbar-more { min-width: var(--di-touch-target); }
+}
+
+/* Desk | Perform (src/perform/DeskPerformSwitch.jsx): two of the bar's own
+   words and its separator, held together so the pair never wraps apart. */
+.sbar-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--di-space-2);
+    white-space: nowrap;
+}
+
+/* More stays a button when where you are is inside it. */
+.sbar-more.is-here { cursor: pointer; }

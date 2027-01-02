@@ -1,0 +1,98 @@
+/* The frame and the chip are one overlay and never take a click: this tells you
+   where you are, it does not add a control. */
+:root {
+    /* Room a page with its own bottom action bar must leave under that bar so the
+       chip (bottom-left, 10px offset + ~24px chip + 10px air) never covers a button.
+       Use as padding-bottom: calc(<own padding> + var(--di-mode-mark-clearance)). */
+    --di-mode-mark-clearance: calc(44px + env(safe-area-inset-bottom, 0px));
+}
+
+.mode-mark {
+    position: fixed;
+    inset: 0;
+    /* Above the loading screen (9999) and the auth notice (10000) on purpose:
+       "which di.iiii is this" must be answerable in the half-second a surface
+       is still black, which is exactly when someone types into the wrong one. */
+    z-index: 10001;
+    pointer-events: none;
+}
+
+.mode-mark-frame {
+    position: absolute;
+    inset: 0;
+    border: 2px solid var(--mode-color);
+    opacity: 0.45;
+}
+
+/* Collapsed state's whole footprint: a brighter, thicker stretch of the same
+   edge line, sitting exactly where the chip used to. Hidden until collapse. */
+.mode-mark-corner {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 28px;
+    height: 3px;
+    background: var(--mode-color);
+    opacity: 0;
+    transition: opacity 0.5s ease;
+}
+
+.mode-mark-chip {
+    position: absolute;
+    left: calc(10px + env(safe-area-inset-left, 0px));
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+    padding: var(--di-space-1) var(--di-space-2);
+    border: 1px solid var(--mode-color);
+    background: var(--di-scrim-strong);
+    color: var(--mode-color);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    letter-spacing: 0.12em;
+    line-height: 1;
+    white-space: nowrap;
+    backdrop-filter: blur(6px);
+    opacity: 1;
+    transition: opacity 0.5s ease;
+}
+
+/* The chip introduces where you are; after CHIP_VISIBLE_MS the frame alone
+   carries it — the whole point is that nothing is ever left sitting on top
+   of a page's own bottom-left controls. */
+.mode-mark[data-collapsed="true"] .mode-mark-chip {
+    opacity: 0;
+}
+
+.mode-mark[data-collapsed="true"] .mode-mark-corner {
+    opacity: 1;
+}
+
+.mode-mark-dot {
+    width: 6px;
+    height: 6px;
+    background: var(--mode-color);
+    flex: none;
+}
+
+.mode-mark-host {
+    color: var(--di-text-muted);
+    letter-spacing: 0.04em;
+}
+
+/* A phone has no room for the address and the frame reads as a border on a
+   small screen; the chip alone still answers the question. */
+@media (max-width: 560px) {
+    .mode-mark-host {
+        display: none;
+    }
+}
+
+/* Same collapse, same delay — just no fade to sit through. */
+@media (prefers-reduced-motion: reduce) {
+    .mode-mark-chip,
+    .mode-mark-corner {
+        transition: none;
+    }
+}

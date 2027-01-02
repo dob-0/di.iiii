@@ -1,0 +1,24 @@
+{
+  "key": "cleanvoice",
+  "label": "Clean",
+  "model": {
+    "id": "inworld/voice-isolator",
+    "revision": "9b0285b3fe8403aa8e2f1dbb2165a80a4294c970",
+    "licence": "apache-2.0",
+    "use": "public and commercial use allowed",
+    "card_url": "https://huggingface.co/inworld/voice-isolator",
+    "checked": "2026-12-07",
+    "runtime": "inworld-voice-isolation==1.0.0",
+    "source": "https://github.com/inworld-ai/voice-isolator/tree/c73b3fab81a870410cbac50d2f05f25edc4d10aa",
+    "use_source": "public and commercial (Apache-2.0; card: \"Open-license (Apache-2.0) 48 kHz voice isolation\")"
+  },
+  "gpu": "L4",
+  "input": "sound",
+  "output": "audio/flac",
+  "prompt": "none",
+  "options": {},
+  "endpoint": "di-create-cleanvoice",
+  "timeout_s": 600,
+  "order": 11,
+  "group": "Sound"
+}

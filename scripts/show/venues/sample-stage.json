@@ -1,0 +1,86 @@
+{
+  "venue": "sample-stage",
+  "production": "sample-run-2099",
+  "names": [
+    "sample stage",
+    "sample run"
+  ],
+  "about": "A made-up example venue: the shape of a real profile with no real place, date, machine or person in it. Copy it to ~/.di/data/show/venues/<id>.json on the operator's machine and fill it in there; real venue files stay out of this public repo.",
+  "confirmed": false,
+  "toConfirm": [
+    "host and user: in the operator machine's own copy of this file (~/.di/data/show/venues/), never in this public repo",
+    "the USB port plan: paths and vidpids read with lsusb -t",
+    "the laser LAN interface name",
+    "posture: the governor to hold, and no_turbo",
+    "laser: the safety officer, the operator, the zone, the stop-rate and stop-path limits",
+    "midi: the desk state path that reports heardAt",
+    "watch: the unit and its CSV"
+  ],
+  "sources": {
+    "all values": "made up for this example; a real profile cites where each value was read"
+  },
+  "host": null,
+  "user": null,
+  "api": "http://127.0.0.1:4000/serverXR",
+  "packsDir": "~/.cache/di-room-desk/look",
+  "ports": [
+    {
+      "role": "desk-midi",
+      "device": "Allen & Heath Xone:K2",
+      "path": null,
+      "vidpid": null,
+      "driver": null,
+      "speedMbps": null,
+      "note": "example row"
+    },
+    {
+      "role": "dmx",
+      "device": "CH340 USB serial (DMX dongle)",
+      "path": "1-2.1",
+      "vidpid": null,
+      "driver": null,
+      "speedMbps": null,
+      "note": "example row"
+    }
+  ],
+  "links": [
+    {
+      "role": "laser-lan",
+      "iface": null
+    }
+  ],
+  "posture": {
+    "governor": "performance",
+    "noTurbo": null,
+    "acOnline": 1,
+    "driver": null
+  },
+  "laser": {
+    "lso": null,
+    "operator": null,
+    "zone": null,
+    "stopRateMaxPerHour": null,
+    "stopPathMaxMs": null
+  },
+  "light": {},
+  "midi": {
+    "device": "Allen & Heath Xone:K2",
+    "statePath": null,
+    "field": "midi.heardAt"
+  },
+  "watch": {
+    "unit": null,
+    "csv": null
+  },
+  "crew": {
+    "group": null,
+    "people": null,
+    "note": "the crew roster per production lives outside this repo"
+  },
+  "palette": [
+    "deep red",
+    "purple",
+    "white",
+    "amber"
+  ]
+}

@@ -1,0 +1,256 @@
+name: CI
+
+# Shards: `npm run test` alone was 10.6 of the 13.5 min the PR job took (median of the
+# last 8 PR runs, 2026-10-29), so vitest runs in 3 parallel shards and the rest of
+# the job (lint, build, contracts, docs) runs beside them. `build-and-test` is the
+# summary job: branch protection requires that exact name.
+
+on:
+  # No `push` trigger for dev/main: deploy-vps.yml / deploy-vps-dev.yml
+  # call this workflow (workflow_call) as their gating `test` job, so a push
+  # to either branch already runs this suite exactly once. A `push` trigger
+  # here too would run it a SECOND, fully redundant time in parallel (found
+  # during the 2026-07-17 optimization audit — this doubled CI compute and
+  # Playwright installs on every deploy push for no benefit, since deploying
+  # was already correctly gated).
+  pull_request:
+    branches: [ dev, main ]
+  # GitHub's merge queue runs the required checks on a merge_group event, not
+  # pull_request. Ready for the queue; the repo setting is switched on separately.
+  merge_group:
+    branches: [ dev, main ]
+  # Lets deploy-vps.yml / deploy-vps-dev.yml gate their build-and-push
+  # job on this same suite passing, instead of deploying regardless of test
+  # outcome (audit 2026-07-17 — deploys previously had no test gate at all,
+  # only a post-deploy smoke check that itself silently skips if unconfigured).
+  workflow_call:
+    inputs:
+      # deploy-vps-dev.yml sets this on a push to dev. Every PR merged into
+      # dev brings its docs/ai/sessions note with it (the docs gate REQUIRES one
+      # per PR branch), so the merge commit itself always fails this suite's
+      # "sessions dir must be empty on dev" check until someone runs `npm run
+      # land` -- 60% of dev-tier deploys failed exactly there in the two weeks
+      # before 2026-09-02. With this on, the checkout is folded in place before
+      # anything is checked, so the tree under test is the one the fold
+      # produces. Default off: PRs stay strict, deploy-vps.yml is unchanged.
+      land_in_place:
+        description: 'Run scripts/session-land.mjs in the checkout before the checks (dev deploys only)'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# A newer push to the same PR branch supersedes the running suite. Only
+# pull_request runs cancel: when deploy-vps*.yml call this workflow on a push
+# to dev/main, github.event_name is that push, so cancel-in-progress is false
+# and a deploy gate is never cancelled. The `ci-` prefix keeps the group
+# distinct from the callers' own deploy groups.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # One third of the vitest suite per job (same `vitest run` as `npm run test`).
+  test:
+    name: test (shard ${{ matrix.shard }}/3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      # Local to this runner, never pushed. The fold is deterministic (same
+      # notes, same PROGRESS/CURRENT inputs, same script), so this tree equals
+      # the one deploy-vps-dev.yml's `land` job commits to dev -- only the
+      # commit sha differs -- and the checks below are honest about it whether
+      # or not that push was accepted. On a push event actions/checkout leaves
+      # us on a local `dev` branch, which is what session-land.mjs insists on.
+      - name: Fold session notes in place (dev deploys only)
+        if: inputs.land_in_place
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          node scripts/session-land.mjs
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install server dependencies
+        run: |
+          if [ -f serverXR/package-lock.json ]; then
+            npm --prefix serverXR ci
+          else
+            npm --prefix serverXR install
+          fi
+
+      # High/critical only — low/moderate advisories churn too often on
+      # transitive deps to gate a deploy on; audit-2026-07-18 confirmed 0
+      # vulnerabilities at this threshold in both package trees at the time
+      # this step was added.
+      - name: Build
+        run: npm run build
+
+      - name: Run tests (shard ${{ matrix.shard }}/3)
+        run: npx vitest run --shard=${{ matrix.shard }}/3
+
+  # Everything except the vitest run, in parallel with the shards.
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      # Local to this runner, never pushed. The fold is deterministic (same
+      # notes, same PROGRESS/CURRENT inputs, same script), so this tree equals
+      # the one deploy-vps-dev.yml's `land` job commits to dev -- only the
+      # commit sha differs -- and the checks below are honest about it whether
+      # or not that push was accepted. On a push event actions/checkout leaves
+      # us on a local `dev` branch, which is what session-land.mjs insists on.
+      - name: Fold session notes in place (dev deploys only)
+        if: inputs.land_in_place
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          node scripts/session-land.mjs
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install server dependencies
+        run: |
+          if [ -f serverXR/package-lock.json ]; then
+            npm --prefix serverXR ci
+          else
+            npm --prefix serverXR install
+          fi
+
+      # High/critical only — low/moderate advisories churn too often on
+      # transitive deps to gate a deploy on; audit-2026-07-18 confirmed 0
+      # vulnerabilities at this threshold in both package trees at the time
+      # this step was added.
+      - name: Audit dependencies (root)
+        run: npm audit --production --audit-level=high
+
+      - name: Audit dependencies (serverXR)
+        run: npm --prefix serverXR audit --production --audit-level=high
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      # Explicit guards: these suites are already covered by the test shards
+      # (the root vitest config globs serverXR/src/**). Re-running them as named
+      # steps keeps the schema-drift / prod-503 contract guard visible in CI logs
+      # and resilient to a future change to the vitest include glob.
+      - name: Server contract tests
+        run: npm run test:server-contracts
+
+      - name: Schema-sync tests
+        run: npm run test:schema-sync
+
+      - name: Check for silent hardcoded fallback patterns
+        run: npm run check:fallback-patterns
+
+      # Guards the production white-screen/TDZ class: a package that imports
+      # three but sits outside the three-vendor manualChunks group is invisible
+      # in dev and fatal in the built bundle.
+      - name: Check three-vendor chunk allowlist
+        run: npm run check:three-vendor
+
+      # docs:ai:check diffs CURRENT.md against origin/dev to enforce that only
+      # `npm run land` writes it (see docs/ai/sessions/README.md) -- needs dev's
+      # history reachable, which the default shallow checkout doesn't have on a
+      # pull_request run. Cheap (depth 50, not full history); the check itself
+      # degrades to a no-op if this fetch fails, same shallow-guard shape as its
+      # existing freshness check.
+      - name: Fetch base ref for docs checks
+        if: github.event_name == 'pull_request'
+        run: git fetch --no-tags --depth=50 origin ${{ github.base_ref }}
+
+      - name: Check AI docs
+        run: npm run docs:ai:check
+
+      # No new personal or private data in this public repo: the generic rule always, the private list when the
+      # LAYER_DENYLIST secret is set (a fork's run has no secret and says so). Added lines of the PR only.
+      - name: Check info layers
+        if: github.event_name == 'pull_request'
+        env:
+          LAYER_DENYLIST: ${{ secrets.LAYER_DENYLIST }}
+        run: node scripts/check-layers.mjs --base origin/${{ github.base_ref }}
+
+      # docs/ai/vocabulary.md as a gate by its own name (tools/lint-words.sh: node, not Vale --
+      # see its header). Also runs inside the vitest shards; this step names the rule when it fails.
+      - name: Check words (vocabulary)
+        run: npm run lint:words
+
+      - name: Check wiki / user-facing docs
+        run: npm run docs:wiki:check
+
+  # Required check by name (branch protection): fails unless the shards and the
+  # checks job both passed. always() so a skipped/cancelled need still reports.
+  build-and-test:
+    needs: [test, checks]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every shard and the checks job
+        run: |
+          echo "test=${{ needs.test.result }} checks=${{ needs.checks.result }}"
+          [ "${{ needs.test.result }}" = success ] && [ "${{ needs.checks.result }}" = success ]
+
+  # Behavioral browser checks (input-device contracts + responsive sweep) —
+  # shared with the publish workflow, which gates deploys on the same suite.
+  browser-checks:
+    uses: ./.github/workflows/browser-checks.yml
+
+  # `engines` still promises Node 22.x, and the server uses the experimental
+  # node:sqlite, whose behaviour moves between majors. .nvmrc (24, what the
+  # Docker images run) is tested above; this job runs the build and the unit
+  # and server-contract suites on the supported older line.
+  node-22-compat:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install server dependencies
+        run: npm --prefix serverXR ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Run tests
+        run: npm run test
+

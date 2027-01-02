@@ -1,0 +1,1314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060607">
+<meta name="color-scheme" content="dark">
+<title>Light</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="cuefx.css"><!-- follow times + colour effects (from the studio desk) -->
+<link rel="stylesheet" href="objects.css"><!-- stage objects (from the studio desk) -->
+<link rel="stylesheet" href="markers.css"><!-- stage labels (from the studio desk) -->
+<link rel="stylesheet" href="camera.css"><!-- the Camera page -->
+<link rel="stylesheet" href="video.css"><!-- video pixel-mapping (from the studio desk) -->
+<link rel="stylesheet" href="showfile.css"><!-- show file: export, import, snapshots (from the studio desk) -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='9' fill='%2335d2dd'/></svg>">
+</head>
+<body>
+
+<!-- ===================== top bar ===================== -->
+<header class="topbar">
+  <!-- The way out. This desk had none: no wordmark, no menu item, nothing —
+       once you were on it the only exit was the browser's Back button. It is a
+       separate app with its own skin on purpose (dense, square, legible in a
+       dark booth), but "its own skin" was never meant to mean "no door". -->
+  <a class="homelink" href="/spaces" title="Back to di.iiii — your spaces">di.iiii</a>
+  <!-- The way between the desks (owner, 2026-10-31, Projector Room: from the Show desk to the Light or Laser desk there was no way back, and the desks run in a
+       window with no address bar). The same three links sit in the top line of the Show, Light and Laser desks; this page is the current one. Plain links, same window. -->
+  <nav class="deskswitch" aria-label="Desks">
+    <a href="../show/" data-show-tab>Show</a>
+    <a href="./" aria-current="page">Light</a>
+    <a href="../laser/">Laser</a>
+  </nav>
+  <!-- The way back to the project that opened the desk, and that project in the other
+       tools. Hidden until app.js knows one (?space=&project=, kept per tab — see
+       from.js); a bare /light/ shows only the door above, as it always did. -->
+  <a class="homelink" id="fromBack" href="/spaces" hidden>←</a>
+  <nav class="pages" id="fromTools" hidden aria-label="This project in the other tools">
+    <a class="homelink" id="fromStudio" href="/spaces">Studio</a>
+    <a class="homelink" id="fromNodes" href="/spaces">Nodes</a>
+    <a class="homelink" id="fromProjection" href="/spaces">Projection</a>
+    <!-- The desk and the room side by side (RIG_BUILD.md §18). Hidden when this desk is
+         itself the visualiser's left half. -->
+    <a class="homelink" id="fromVisualise" href="/spaces" title="The desk beside the room: move a fader, watch the lamps">Visualiser</a>
+  </nav>
+  <button class="dots" id="menuBtn" title="Status">•••</button>
+  <!-- Framed in the visualiser, the page tabs step aside and this is the one door to the
+       rest of the desk (Setup, Fader, MIDI) — a full window of it. Hidden otherwise. -->
+  <a class="homelink fulldesk" id="fullDesk" href="./" target="_blank" rel="noopener" hidden>Full desk ↗</a>
+  <nav class="pages">
+    <button class="page-tab is-active" data-page="setup">Setup</button>
+    <button class="page-tab" data-page="control">Control</button>
+    <button class="page-tab" data-page="stage" title="The whole stage on one page — lights, objects, video">Stage</button>
+    <button class="page-tab" data-page="touch">Touch</button>
+    <button class="page-tab" data-page="fader">Fader</button>
+    <button class="page-tab" data-page="camera" title="The camera picture, live: drag to look around a 360 picture, or see the whole frame">Camera</button>
+    <button class="page-tab" data-page="aim" title="Correct every moving light's aim with trim faders so a line of lights points the same way">Aim</button>
+    <!-- MIDI was a separate midi.html with its own stylesheet and its own map in one
+         browser's localStorage. It is a page of this suite now: same shell, same styles,
+         and the mappings live with the show over api/midi, so the laptop and the phone
+         share one controller layout. Web MIDI itself is still only granted on localhost
+         or https - the page says so rather than showing an empty device list. -->
+    <button class="page-tab" data-page="midi" data-cap="midi" title="MIDI control surface - map a hardware controller to the desk">MIDI</button>
+  </nav>
+  <div class="title"><b>Light</b> <span id="showName" class="muted">— untitled</span> <span id="wireLine" class="muted"></span></div>
+  <!-- The pills and the panic button live outside .title because .title is hidden on a
+       narrow screen. These are the things you most need on a phone at the desk. -->
+  <div class="pills">
+    <button id="savePill" class="wirepill stale" hidden title="The show file could not be saved"></button>
+    <button id="fxPill" class="fxpill" hidden title="An effect is running on every fixture — go to the Control page to change or stop it"></button>
+    <button id="lfoPill" class="fxpill" hidden title="An LFO is riding channels on top of the look — go to the Control page to change or stop it"></button>
+    <button id="objPill" class="fxpill" hidden title="Objects on the stage are shaping the lights — go to the Control page to change them"></button>
+    <button id="heldPill" class="heldpill" hidden title="Manual faders are overriding the fixtures — go to the Fader page to release them"></button>
+    <button id="wirePill" class="wirepill" hidden title="Output"></button>
+    <!-- DMX input: is a console driving this desk right now? Said on every page, like
+         the wire pill, because "the room follows the console" is invisible otherwise. -->
+    <button id="inPill" class="wirepill" hidden title="Input — a console driving this desk"></button>
+  </div>
+  <div class="topright">
+    <button id="keysBtn" class="keysbtn" title="Keyboard mappings — click any button on the desk, then press a key" aria-label="Keyboard mappings">⌨</button>
+    <button id="showBtn" class="sfbtn sfOpen" title="Export the show, import one, snapshots">Show file</button>
+    <button id="topBlackout" class="blackout topbo" title="Blackout (B) — reaches every page">Blackout</button>
+    <button id="goBtn" class="go" title="Step to the next desk scene">Next scene</button>
+    <div class="bpm"><span>BPM</span><div class="bpmbar"><i id="bpmBar"></i></div></div>
+    <input type="number" id="bpm" aria-label="Tempo in beats per minute" class="bpmnum" value="120" min="20" max="300">
+    <button id="tapBtn" class="tap" title="Tap tempo — each tap also says WHERE the beat is, so waves start on the downbeat">Tap</button>
+    <!-- Snap: hold a press until the next beat or bar. A finger lands where it lands;
+         the music does not, and a light change that is 200ms late reads as a mistake. -->
+    <select id="snap" class="snapsel" title="Hold a scene or look until the next beat or bar of the tapped tempo, so a change lands in the track instead of near it">
+      <option value="off">snap off</option>
+      <option value="beat">on the beat</option>
+      <option value="bar">on the bar</option>
+    </select>
+    <button id="saveNow" class="savenow" title="Save what is on the wire right now as a scene">Save scene</button>
+  </div>
+  <!-- Which show this desk is running, when this page should know: opened for a space
+       while another show is loaded, a space's show on the bare desk, or the one offer a
+       space with no show of its own gets. One sentence, at most one button, hidden when
+       there is nothing to say (show.js). Inside the bar, so a phone that has scrolled
+       the page still sees it. -->
+  <div id="showNote" class="statusstrip shownote" hidden><span id="showNoteText"></span> <button class="sq accent" id="showNoteBtn" hidden></button></div>
+</header>
+
+<div id="statusStrip" class="statusstrip" hidden></div>
+<div id="renderNote" class="statusstrip bad" hidden></div>
+
+<!-- Keyboard mappings (the studio desk's panel): while this is open the desk is in learn
+     mode — click any button, press a key, that key is now that button. Bindings live in
+     this browser (localStorage), like the scene keys they extend; Export/Import move them
+     between machines as a JSON file. -->
+<aside id="keyPanel" class="keypanel" hidden aria-label="Keyboard mappings">
+  <div class="keyhead"><h2>Keyboard mappings</h2><button id="keyClose" class="sq" title="Close (Esc)">✕</button></div>
+  <div class="keytools">
+    <button id="keyNew" class="sq" title="Start again with no mappings">New</button>
+    <button id="keyImport" class="sq" title="Load mappings from a file">Import</button>
+    <input type="file" id="keyImportFile" accept="application/json,.json" hidden>
+    <button id="keyExport" class="sq" title="Save these mappings to a file">Export</button>
+  </div>
+  <div id="keyHint" class="keyhint">Click any button on the desk, then press a key.</div>
+  <div id="keyLearn" class="keylearn-line" hidden></div>
+  <div class="keylist" id="keyList"></div>
+  <p class="muted keynote">B is always blackout, and it only turns blackout on. Keys fire on every page; typing in a field keeps its letters.</p>
+</aside>
+
+<!-- ===================== SETUP ===================== -->
+<main class="page is-active" data-page="setup">
+
+  <!-- INPUT — a console (grandMA3, Eos, onPC …) driving this desk over Art-Net or sACN,
+       so the space's lamps draw what the console is doing. Off until switched on, and
+       then listening only on the interfaces ticked here (dmxin-net.js says how). The
+       summary line is the answer to "is the console reaching us?" and is never blank. -->
+  <details class="indetails" id="inDetails">
+    <summary><h2>Input</h2><i class="inlamp" id="inLamp"></i><span id="inSummary">Input off</span></summary>
+    <div class="inbox">
+      <div class="inline pad">
+        <button class="sq" id="inEnable">Input is OFF</button>
+        <label title="Art-Net 4 — ArtDmx on UDP 6454; this desk answers ArtPoll so a console lists it as a node"><input type="checkbox" id="inArtnet"> Art-Net <span class="mono">UDP 6454</span></label>
+        <label title="sACN, ANSI E1.31-2018 — multicast 239.255.x.y or unicast, UDP 5568"><input type="checkbox" id="inSacn"> sACN <span class="mono">UDP 5568</span></label>
+        <label>when the signal stops
+          <select id="inLoss">
+            <option value="release">hand the rig back to the desk</option>
+            <option value="hold">hold the console's last look</option>
+          </select></label>
+        <button class="sq" id="inRelease" hidden title="Let go of the held look — the desk has the rig until the console comes back">Release held look</button>
+      </div>
+      <div class="inline pad"><span class="muted">Listen on</span> <span id="inIfaces" class="inline"></span></div>
+      <div class="inline pad">
+        <span class="muted">Universes</span>
+        <input type="number" id="inAddUni" min="1" max="32768" placeholder="1" style="width:5em" title="The desk's universe number, as the patch shows it">
+        <button class="sq" id="inAdd">Listen</button>
+        <span class="muted">Universe 1 = Art-Net 0:0:0 = sACN 1</span>
+        <label class="muted" title="The name a console shows for this desk in its node list">name <input type="text" id="inName" maxlength="17" style="width:11em"></label>
+      </div>
+      <div id="inLines" class="inlines"></div>
+      <div id="inUnlistened" class="pad muted"></div>
+      <div id="inProblems" class="err pad"></div>
+      <div id="inWire" class="mono muted pad"></div>
+    </div>
+  </details>
+
+  <!-- THIS NODE — only when the state says caps.node: true (a hardware node serving this page).
+       The node's own settings that nothing above covers: Wi-Fi, source, Art-Net address,
+       burn-safe, peers, reboot. Every control calls the node's console route as its README
+       documents it (POST + X-Vizzz-Console: 1); facts come from GET status on the Setup
+       page's one-second tick. docs/ai/sessions/cloud-desk-node-section-2026-10-15.md -->
+  <details class="indetails nodedetails" id="ndDetails" data-cap="node">
+    <summary><h2>This node</h2><i class="inlamp" id="ndLamp"></i><span id="ndSummary">not reached yet</span></summary>
+    <div class="inbox nodegrid">
+      <section class="nodegroup" aria-label="Network">
+        <h3>Network</h3>
+        <div class="ndfacts mono" id="ndAddr"></div>
+        <div class="inline">
+          <label>Wi-Fi mode <select id="ndNetMode">
+            <option value="0">access point + Wi-Fi</option>
+            <option value="1">Wi-Fi only</option>
+            <option value="2">access point only</option>
+          </select></label>
+          <button class="sq" id="ndNetModeSet" title="The node restarts in the new mode; this page reconnects when it is back">Set and restart</button>
+        </div>
+        <div class="inline">
+          <button class="sq" id="ndScan">Scan</button>
+          <span class="muted" id="ndScanNote"></span>
+        </div>
+        <div class="ndlist" id="ndNets"></div>
+        <div class="inline">
+          <label>network <input type="text" id="ndSsid" maxlength="32" autocomplete="off" style="width:10em"></label>
+          <label>password <input type="password" id="ndPass" maxlength="63" autocomplete="new-password" style="width:9em"></label>
+          <button class="sq" id="ndJoin">Join</button>
+          <button class="sq danger" id="ndForget" title="Clears the saved Wi-Fi network; the access point stays">Forget</button>
+        </div>
+      </section>
+
+      <section class="nodegroup" aria-label="Source">
+        <h3>Source</h3>
+        <div class="inline">
+          <label>output follows <select id="ndMode">
+            <option value="0">web only</option>
+            <option value="1">network only</option>
+            <option value="2">merge (HTP)</option>
+          </select></label>
+        </div>
+        <div class="inline"><label><input type="checkbox" id="ndFallback"> fall back to web when the network goes quiet</label></div>
+        <div class="inline ndlamps" id="ndLive"></div>
+      </section>
+
+      <section class="nodegroup" aria-label="Art-Net">
+        <h3>Art-Net</h3>
+        <div class="inline">
+          <label>net <input type="number" id="ndArtNet" min="0" max="127" style="width:4em"></label>
+          <label>subnet <input type="number" id="ndArtSub" min="0" max="15" style="width:3.5em"></label>
+          <label>universe <input type="number" id="ndArtUni" min="0" max="15" style="width:3.5em"></label>
+          <button class="sq" id="ndArtSet">Set</button>
+        </div>
+        <div class="muted mono" id="ndArtNote"></div>
+        <div class="inline">
+          <label>Art-Net out goes to <select id="ndPeerTarget"><option value="">every node (broadcast)</option></select></label>
+          <button class="sq" id="ndPeerSet">Set</button>
+        </div>
+      </section>
+
+      <section class="nodegroup" aria-label="Safety">
+        <h3>Safety</h3>
+        <div class="inline">
+          <button class="sq" id="ndBurn">Burn-safe is OFF</button>
+          <span class="mono muted" id="ndBurnNums"></span>
+        </div>
+        <div class="inline">
+          <button class="sq danger" id="ndPanic" title="Master to zero, web layer black, FX and cues off, source web only">Panic</button>
+        </div>
+      </section>
+
+      <section class="nodegroup" aria-label="Fleet">
+        <h3>Fleet</h3>
+        <div class="inline">
+          <button class="sq" id="ndDiscover" title="Send a beacon now, then read the peer table again">Discover</button>
+          <span class="muted" id="ndPeerCount"></span>
+        </div>
+        <div class="ndlist mono" id="ndPeers"></div>
+      </section>
+
+      <section class="nodegroup" aria-label="Maintenance">
+        <h3>Maintenance</h3>
+        <div class="inline">
+          <label>name <input type="text" id="ndName" maxlength="31" autocomplete="off" style="width:9em"></label>
+          <label>access point <input type="text" id="ndApSsid" maxlength="31" autocomplete="off" style="width:9em"></label>
+          <label>its password <input type="password" id="ndApPass" maxlength="63" autocomplete="new-password" placeholder="unchanged" style="width:8em"></label>
+          <button class="sq" id="ndNameSet">Save</button>
+        </div>
+        <div class="ndfacts mono muted" id="ndHealth"></div>
+        <div class="inline">
+          <button class="sq" id="ndReboot">Restart</button>
+          <button class="sq danger" id="ndFactory" title="Erases every saved setting on this node and restarts it">Factory reset</button>
+        </div>
+      </section>
+    </div>
+  </details>
+
+  <section class="top-split">
+    <div class="pane library">
+      <div class="pane-head">
+        <h2>Library</h2>
+        <button class="sq small" id="oflOpen" title="Find a real fixture by make and model in the Open Fixture Library, and import its chart as a profile">Find a fixture</button>
+        <button class="sq small" id="newProfile" title="Build your own fixture type">+ New</button>
+      </div>
+      <div class="lib-body">
+        <div class="search">
+          <input type="text" id="libSearch" placeholder="search" autocomplete="off">
+          <button id="libClear" title="Clear">✕</button>
+        </div>
+        <!-- The Open Fixture Library browser. The desk's own profiles are generic by
+             design; this is where a real make and model comes from, chart and resting
+             values included, so an imported head is not dark and its shutter is open. -->
+        <div class="ofl" id="oflPane" hidden>
+          <div class="oflbar">
+            <input type="text" id="oflSearch" placeholder="make or model — chauvet, martin, mac 250" autocomplete="off">
+            <button class="sq small" id="oflClose" title="Back to this desk's own profiles">✕</button>
+          </div>
+          <div class="oflmsg muted" id="oflMsg">Loading the library&hellip;</div>
+          <div class="ofllist" id="oflList"></div>
+          <div class="oflmodes" id="oflModes" hidden></div>
+        </div>
+        <div class="combobar" id="comboBar" hidden></div>
+        <div class="tree" id="libTree" tabindex="0" role="region" aria-label="Fixture library"></div>
+        <div class="lib-form">
+          <div class="lib-sel" id="libSel">rgb (3 Channels)</div>
+          <label class="frow"><span>DMX Universe</span><select id="pUniverse"></select></label>
+          <label class="frow"><span>Starting address</span><input type="number" id="pAddress" min="1" max="512" value="1"></label>
+          <div class="frow2">
+            <label>How many <input type="number" id="pCount" min="1" max="128" value="1"></label>
+            <label>Index <input type="number" id="pIndex" min="1" value="1"></label>
+          </div>
+          <button class="patchbtn" id="patchBtn">Patch</button>
+          <div class="hint" id="patchHint"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="splitter v" data-split="setup-lib" title="Drag to resize — double-click to reset"></div>
+
+    <div class="pane patch">
+      <div class="pane-head"><h2>Patch</h2><button id="showBtnSetup" class="sq sfOpen" title="Export the show, import one, snapshots">Show file…</button></div>
+      <div class="patch-tools">
+        <select id="gridUniverse" aria-label="Universe shown in the grid"></select>
+        <button class="sq" id="uniPrev">‹</button>
+        <button class="sq" id="uniNext">›</button>
+        <span class="muted" id="patchInfo"></span>
+        <span id="gridMsg"></span>
+        <button class="sq danger" id="unpatchBtn" title="Unpatch selected">Unpatch</button>
+      </div>
+      <div class="grid" id="patchGrid"></div>
+    </div>
+  </section>
+
+  <div class="splitter h" data-split="setup-rows" title="Drag to resize — double-click to reset"></div>
+
+  <div class="groups">
+    <h2>Groups</h2>
+    <div class="grouptabs"></div>
+    <button class="sq addGroupBtn" title="New group from selection">+</button>
+  </div>
+
+  <section class="bottom-split">
+    <div class="pane stagepane">
+      <div class="stage-tools">
+        <button class="tool is-active" data-tool="select" title="Select — drag a box around lights, drag a light to move it">▭</button>
+        <button class="tool" data-tool="hand" title="Hand — drag the stage to move around it; drag a light to move it"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12h1V3.5a1.5 1.5 0 0 1 3 0V12h1V5.5a1.5 1.5 0 0 1 3 0V14h1V9.5a1.5 1.5 0 0 1 3 0V16c0 3.9-3.1 7-7 7h-1.6c-1.9 0-3.6-.8-4.9-2.1L4 15.3a1.6 1.6 0 0 1 2.3-2.3L8 14.6"/></svg></button>
+        <span class="sep"></span>
+        <button class="tool snapBtn" title="Snap to grid — lights, labels and objects land on the grid lines (not an arrange tool)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01"/></svg></button>
+        <button class="tool rowBtn" title="Arrange the selected lights in a row, evenly spaced">⇥</button>
+        <button class="tool colBtn" title="Arrange the selected lights in a column, evenly spaced">⇵</button>
+        <button class="tool gridBtn" title="Arrange the selected lights in a grid of rows and columns">⊞</button>
+        <button class="tool circleBtn" title="Arrange the selected lights in a circle">◎</button>
+        <span class="sep"></span>
+        <button class="tool nodeSmaller" title="Lights smaller on this view"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="8" height="8"/></svg></button>
+        <button class="tool nodeBigger" title="Lights bigger on this view"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16"/></svg></button>
+        <span class="sep"></span>
+        <span class="toolnote">Objects</span>
+        <button class="tool objBtn" data-obj="line" title="Line — a bar that sweeps across the lights"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M7 8l-3 4 3 4M17 8l3 4-3 4"/></svg></button>
+        <button class="tool objBtn" data-obj="radar" title="Radar — a beam turning round its centre"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 12l6.4-6.4"/><path d="M12 12V3"/></svg></button>
+        <button class="tool objBtn" data-obj="ring" title="Ring — a circle growing out of a point"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></svg></button>
+        <button class="tool objBtn" data-obj="spot" title="Spot — lights what is under it"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" fill="currentColor" fill-opacity=".35"/></svg></button>
+        <span class="sep"></span>
+        <button class="tool zoomOut" aria-label="Zoom out" title="Zoom out">⊖</button>
+        <input type="range" class="zoom" aria-label="Zoom" min="25" max="400" value="100" title="Zoom — or the wheel over the stage">
+        <button class="tool zoomIn" aria-label="Zoom in" title="Zoom in">⊕</button>
+        <button class="tool fitBtn" aria-label="Fit everything in view" title="Fit everything in view — pan with the middle button or Space + drag, zoom with the wheel">⤢</button>
+        <button class="tool" id="mapFullBtn" aria-label="Map full screen" aria-pressed="false" title="Map full screen (Shift+F) — Esc leaves">⛶</button>
+      </div>
+      <div class="stage">
+        <div class="stage-inner"></div>
+        <div class="marquee" hidden></div>
+        <p class="stage-empty">Patch some fixtures — they appear here and light up live.</p>
+      </div>
+    </div>
+
+    <!-- AIM: pick a light on the map, tune its pan / tilt trim here (aimpanel.js) -->
+    <div class="pane aimpane" id="aimPane">
+      <div class="pane-head"><h2>Aim</h2><button class="sq" id="apPatchToggle" aria-pressed="false" title="Hide the library and patch to give the map more height">Patch ▴</button></div>
+      <div class="ap-body">
+        <div class="ap-who" id="apWho">Pick a light on the map</div>
+        <div class="ap-sub" id="apSub"></div>
+        <div class="ap-step" role="group" aria-label="Nudge step"><span>Step</span><button class="sq" data-step="0.01">0.01</button><button class="sq" data-step="0.1">0.1</button><button class="sq is-active" data-step="1">1</button><button class="sq" data-step="5">5</button></div>
+        <div class="ap-axis"><span class="ap-lab">Pan trim</span><b class="ap-val" id="apPanVal">–</b><div class="ap-btns"><button class="sq" data-axis="pan" data-dir="-1" aria-label="Pan minus">−</button><button class="sq" data-axis="pan" data-dir="1" aria-label="Pan plus">+</button></div></div>
+        <div class="ap-axis"><span class="ap-lab">Tilt trim</span><b class="ap-val" id="apTiltVal">–</b><div class="ap-btns"><button class="sq" data-axis="tilt" data-dir="-1" aria-label="Tilt minus">−</button><button class="sq" data-axis="tilt" data-dir="1" aria-label="Tilt plus">+</button></div></div>
+        <div class="ap-row"><button class="sq" id="apZero" title="Pan and tilt trim back to 0">Zero</button><button class="sq" id="apLight" title="Flash this light white for ten seconds so you can see where it points">Light it 10 s</button></div>
+        <p class="ap-hint">Map focused: arrows nudge, Shift = 5. Tab = next light in the line.</p>
+      </div>
+    </div>
+
+    <div class="splitter v" data-split="setup-sel" title="Drag to resize — double-click to reset"></div>
+
+    <div class="pane selpane">
+      <div class="pane-head"><h2>Selections</h2></div>
+      <div class="sellist"></div>
+    </div>
+
+    <div class="splitter v" data-split="setup-lim" title="Drag to resize — double-click to reset"></div>
+
+    <div class="pane limitpane">
+      <div class="limitcols">
+        <div class="limitcol">
+          <div class="pane-head"><h2>Dimmer limits</h2></div>
+          <div class="vslider">
+            <span class="vval" id="dimMaxVal">100.0%</span>
+            <div class="vtrack" id="dimTrack">
+              <i class="vfill" id="dimFill"></i>
+              <button class="vhandle" id="dimMaxH" aria-label="Dimmer top limit"></button>
+              <button class="vhandle" id="dimMinH" aria-label="Dimmer bottom limit"></button>
+            </div>
+            <span class="vval" id="dimMinVal">0.0%</span>
+          </div>
+        </div>
+        <div class="limitcol wide">
+          <div class="pane-head"><h2>Movement limits</h2></div>
+          <div class="movegrid">
+            <div class="movebox" id="panBox"><i></i><span>Pan</span></div>
+            <div class="movelabels">
+              <label>Min <input type="number" id="panMin" min="0" max="255" value="0"></label>
+              <label>Max <input type="number" id="panMax" min="0" max="255" value="255"></label>
+            </div>
+            <div class="movebox" id="tiltBox"><i></i><span>Tilt</span></div>
+            <div class="movelabels">
+              <label>Min <input type="number" id="tiltMin" min="0" max="255" value="0"></label>
+              <label>Max <input type="number" id="tiltMax" min="0" max="255" value="255"></label>
+            </div>
+          </div>
+          <div class="invert">
+            <span>Invert</span>
+            <label><input type="checkbox" id="invPan"> Pan</label>
+            <label><input type="checkbox" id="invTilt"> Tilt</label>
+            <label><input type="checkbox" id="swapPT"> Swap</label>
+          </div>
+          <div class="invert trim" title="Home trim in DMX steps (-255..255), added after invert and limits, kept inside them. A light with a fine pan/tilt channel takes fractions, down to 0.01 of a step.">
+            <span>Trim</span>
+            <label>Pan <input type="number" id="panTrim" min="-255" max="255" step="1" value="0" aria-label="Pan trim"></label>
+            <label>Tilt <input type="number" id="tiltTrim" min="-255" max="255" step="1" value="0" aria-label="Tilt trim"></label>
+          </div>
+          <div class="invert trimtools">
+            <div class="trimstep" role="group" aria-label="Trim step" title="How far one arrow press moves a trim. 0.1 and 0.01 reach a light with a fine pan/tilt channel; a light without one moves in whole steps.">
+              <span>Step</span>
+              <button type="button" class="sq toggle" data-step="1">1</button>
+              <button type="button" class="sq toggle" data-step="0.1">0.1</button>
+              <button type="button" class="sq toggle" data-step="0.01">0.01</button>
+            </div>
+            <div class="testmove" role="group" aria-label="Test move" title="Swings the selected lights a little toward a higher pan or tilt and back, for 4 seconds. Turns the other way from the rest: tick Invert. Moves on the other axis: tick Swap. Nothing is saved.">
+              <button type="button" class="sq toggle" data-axis="pan">Move pan</button>
+              <button type="button" class="sq toggle" data-axis="tilt">Move tilt</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ===================== CONTROL ===================== -->
+<main class="page" data-page="control">
+
+  <section class="ctl-top">
+    <!-- Scene containers (from the studio desk): a tab row, one tile grid at a time, each
+         container with its own +. .scenearea is the grid's flex pane — the stack splitter
+         resizes against it. -->
+    <div class="pane scenearea bankpane bankcols-pane">
+      <!-- The cue list the desk plays (cuerun.js) — a project's looks on their holds, one
+           clock for every page. Shown only while the desk holds a list. -->
+      <div class="cuestrip" id="cueStrip" hidden>
+        <div class="pane-head"><h2>Cues</h2><span class="muted cuewhere" id="cueWhere"></span></div>
+        <div class="transport">
+          <button class="sq accent" id="cueGo" title="Fire the next cue">GO</button>
+          <button class="sq" id="cueBack" title="Fire the cue before">back</button>
+          <button class="sq" id="cueStop" title="Stop the list — the look stays">stop</button>
+          <button class="sq toggle" id="cueLoop" aria-pressed="false" title="Loop off — after the last cue, cue 1 again">Loop</button>
+        </div>
+      </div>
+      <!-- With no desk scenes (a show of looks and cues) the Scenes pane is empty
+           and a few cyan buttons: it gives way to one muted line (MOLEN UI audit, 2026-10-01). -->
+      <p class="muted noscenes" id="ctlNoScenes" hidden>No desk scenes in this show — looks and the cue list are on Touch.</p>
+      <div id="ctlScenes" class="ctlscenes">
+      <div class="bankbar">
+        <div class="transport">
+          <button class="sq" id="chasePause" title="Stop the chase">❚❚</button>
+          <button class="sq" id="scenePrev" title="Previous scene">|◀</button>
+          <button class="sq" id="sceneNext" title="Next scene">▶|</button>
+        </div>
+        <div class="chasebar" id="ctlChase" title="The chase steps through the scenes marked 'Add to chase' in the right-click menu">
+          <span class="muted">Chase</span><span class="muted" id="chaseCount"></span>
+          <label>Hold <input type="number" id="chaseHold" min="0.05" step="0.1" value="2">s</label>
+          <label>Fade <input type="number" id="chaseFade" min="0" step="0.1" value="0.8">s</label>
+          <button class="sq accent" id="chaseToggle">Start</button>
+        </div>
+        <!-- At a few hundred scenes the bank is unfindable without this. Filters as you type. -->
+        <div class="search scenesearch">
+          <input type="text" id="sceneFilter" placeholder="filter scenes" autocomplete="off">
+          <button id="sceneFilterClear" title="Clear">✕</button>
+        </div>
+      </div>
+      <!-- Container tabs (coloured): each container = a tile grid she fills by dragging scenes
+           onto its tab or with its own +. -->
+      <div class="banktabs bankrow-tabs" id="bankTabs"></div>
+      <div class="bankcols" id="bankList"></div>
+      </div>
+    </div>
+
+    <div class="splitter v" data-split="ctl-stack" title="Drag to resize — double-click to reset"></div>
+
+    <!-- THE STACK — layers, the look library, and the step editor, in one column.
+         A look is a list of steps; a layer is a look under a finger. They share a column
+         on purpose: a fader and the thing it is playing are one thought, and the desk
+         already learnt from Scenes/Chase what happens when they land on two screens. -->
+    <div class="pane stackpane">
+      <div class="pane-head">
+        <h2>Layers</h2><span class="muted" id="layerState"></span>
+        <button class="sq" id="layerAdd" title="Add a layer at the top of the stack — it arrives at 0%, so nothing changes in the room until you move its fader">+ Layer</button>
+      </div>
+      <div class="layerlist" id="layerList"></div>
+
+      <div class="pane-head"><h2>Looks</h2><span class="muted" id="lookState"></span></div>
+      <!-- One press builds a useful look out of whatever is patched and parks it on a
+           new layer at zero. The starter writes the look; the operator decides when. -->
+      <div class="inline pad starters">
+        <button class="sq" id="stColour" title="Two contrasting colours, snapping, walking round the rig">Colour chase</button>
+        <button class="sq" id="stSweep" title="A brightness wave travelling across the rig">Sweep</button>
+        <button class="sq" id="stStrobe" title="Two intensity steps, snapping, the whole rig together">Strobe</button>
+        <button class="sq" id="stLine" title="A line of light crossing the room left to right — drag a fixture on the stage and it moves inside the line">Line sweep</button>
+        <button class="sq" id="stRadar" title="A beam turning round the room's centre, like a radar sweep or a searchlight">Radar</button>
+        <button class="sq" id="stGrid" title="A line sweep and a radar stacked together — the two waves cross and the room reads as a moving grid">Grid</button>
+      </div>
+      <div class="inline pad recordrow">
+        <input type="text" id="lookName" placeholder="name the recording" maxlength="40">
+        <select id="lookKind" title="Which attributes to record. 'colour' records only the colour, so the heads keep whatever they were doing."></select>
+        <button class="sq accent" id="lookRecord" title="Record the stage exactly as it stands into a look">Record</button>
+      </div>
+      <div class="looklist" id="lookList"></div>
+
+      <div class="pane-head"><h2 id="stepTitle">No look selected</h2></div>
+      <div class="stepbox" id="stepBox"></div>
+    </div>
+
+    <div class="splitter v" data-split="ctl-rail" title="Drag to resize — double-click to reset"></div>
+
+    <!-- right rail -->
+    <div class="pane railpane">
+      <div class="pane-head"><h2>Master</h2></div>
+      <div class="railmaster" id="railMaster">
+        <div class="vwrap tall">
+          <input type="range" id="master" min="0" max="255" value="255">
+        </div>
+        <output id="masterOut">100%</output>
+        <!-- group faders (the K2) that are not full or have moved the beams: shown only then -->
+        <div class="subnote" id="subNote" hidden></div>
+        <button id="blackout" class="blackout">Blackout</button>
+      </div>
+
+      <!-- FX ride on top of the master: one level multiplier per fixture. -->
+      <div class="pane-head"><h2>FX</h2><span class="muted" id="fxState">Off</span></div>
+      <div class="fxbox">
+        <!-- who the pads act on: the whole rig, or only the selected lights -->
+        <div class="inline pad" id="fxTarget"></div>
+        <div class="fxpads" id="fxPads"></div>
+        <div class="inline pad" id="fxSpatial">
+          <span class="muted">Follow</span>
+          <!-- buttons are built from the server's list, like the pads above -->
+        </div>
+        <!-- chips built from the profiles in the rig: fixtures the effect leaves alone -->
+        <div class="inline pad" id="fxExclude"></div>
+        <div class="fxfader">
+          <label for="fxDepth">Depth</label>
+          <input type="range" id="fxDepth" min="0" max="255" value="255">
+          <output id="fxDepthOut">100%</output>
+        </div>
+        <p class="fxhint muted">Depth at 0% leaves the rig alone. Tempo is the BPM field at the top — Tap sets it.</p>
+      </div>
+
+      <!-- LFOs: continuous waves riding single channels on top of the look.
+           Rows are built by app.js from state.lfos, like the FX pads above. -->
+      <div class="pane-head"><h2>LFO</h2><span class="muted" id="lfoState"></span><button class="sq" id="lfoAllOff" title="Turn every LFO off in one press">All LFOs off</button></div>
+      <div class="lfobox">
+        <div id="lfoList"></div>
+        <div class="inline pad">
+          <button class="sq" id="lfoAdd">+ Add LFO</button>
+        </div>
+        <p class="fxhint muted">Each LFO rides one channel — bipolar sways around the current value (pan/tilt on beams), unipolar waves under it (dimmer on washes).</p>
+      </div>
+
+      <!-- Audio: the mic runs in THIS browser and streams levels to the desk.
+           The meters are painted from the analyser, not from state polls. -->
+      <div class="pane-head" data-cap="audio"><h2>Audio</h2><span class="muted" id="audioState">off</span></div>
+      <div class="audiobox" data-cap="audio">
+        <div class="inline pad">
+          <button class="sq" id="micBtn">Enable mic</button>
+          <span class="beatdot" id="beatDot" title="blinks on the beat"></span>
+          <span class="mono muted" id="beatBpm" title="what the mic hears — informational only; it never changes the BPM field at the top"></span>
+        </div>
+        <div class="ameters">
+          <div class="am"><span>lvl</span><div class="ambar" id="amLevel"><i></i></div></div>
+          <div class="am"><span>low</span><div class="ambar" id="amLow"><i></i></div></div>
+          <div class="am"><span>mid</span><div class="ambar" id="amMid"><i></i></div></div>
+          <div class="am"><span>hi</span><div class="ambar" id="amHigh"><i></i></div></div>
+        </div>
+        <div class="inline pad audiocfg">
+          <label title="Let the audio drive the rig"><input type="checkbox" id="audEnable"> react</label>
+          <select id="audMode" title="How the audio drives the rig">
+            <option value="level">Level — rig follows loudness</option>
+            <option value="bass">Bass — follows the low band</option>
+            <option value="beat-pump">Beat pump — hit on every beat</option>
+            <option value="bands">Bands — L/mid/R washes follow low/mid/high</option>
+          </select>
+        </div>
+        <div class="inline pad audiocfg">
+          <label title="ON: the beat-pump hits on beats the mic hears. OFF: it runs on the steady BPM clock at the top — for when the desk is far from the PA and mic beats are unreliable."><input type="checkbox" id="audUseBeats" checked> Mic beats</label>
+          <span class="muted" id="audUseBeatsHint"></span>
+        </div>
+        <div class="fxfader">
+          <label for="audAmount">Amount</label>
+          <input type="range" id="audAmount" min="0" max="255" value="255">
+          <output id="audAmountOut">100%</output>
+        </div>
+        <div class="fxfader">
+          <label for="audRelease">Release</label>
+          <input type="range" id="audRelease" min="50" max="2000" step="10" value="300">
+          <output id="audReleaseOut">300ms</output>
+        </div>
+        <p class="fxhint" id="audioNoSig" hidden>reacting is on, but no audio is reaching the desk — enable the mic here or on another device</p>
+        <p class="fxhint muted">The mic needs localhost or HTTPS — a phone on http://LAN-IP will be refused by its browser. Run the mic on this machine and the whole rig still follows.</p>
+      </div>
+
+      <details class="outdetails">
+        <summary><h2>Output</h2><span class="muted" id="outSummary"></span></summary>
+        <div class="outbox">
+        <!-- The wire switch itself. Everything below it chooses HOW to transmit; this is
+             whether anything leaves the machine at all, and it had no control on the page:
+             inside di.iiii it starts OFF on purpose, so a desk could be patched, cued and
+             run perfectly with the rig dark and nothing on screen saying why. -->
+        <div class="inline pad outswitch">
+          <button class="sq" id="outEnable">Output</button>
+          <span class="muted" id="outEnableWhat"></span>
+        </div>
+        <div class="inline pad">
+          <label><input type="radio" name="driver" value="artnet"> Art-Net</label>
+          <label><input type="radio" name="driver" value="enttec"> DMX USB PRO</label>
+          <button class="sq" id="driverSwitch" hidden></button>
+          <label class="muted" title="Frames per second on the wire. Lower it if the serial link reports skipped frames; below ~10 Hz fixtures fall back to their built-in programs.">refresh
+            <input type="number" id="refreshHz" min="1" max="44" step="1" style="width:4.5em"> Hz</label>
+        </div>
+
+        <!-- Art-Net -->
+        <div id="artnetOut">
+          <div class="inline pad">
+            <label><input type="radio" name="mode" value="broadcast"> Broadcast</label>
+            <label><input type="radio" name="mode" value="unicast"> Unicast</label>
+          </div>
+          <div class="inline pad" id="broadcastAllRow">
+            <label><input type="checkbox" id="broadcastAll"> Broadcast on every network (the old way; also onto a laser network)</label>
+          </div>
+          <div class="inline pad">
+            <label><input type="checkbox" id="strobeLimit"> Strobe limit (3 Hz): the old cap on every strobe; off = no cap</label>
+          </div>
+          <div class="inline pad">
+            <input type="text" id="targets" placeholder="192.168.1.50">
+            <button class="sq" id="saveOutput">Apply</button>
+          </div>
+          <div class="inline pad">
+            <input type="text" id="addNodeIp" placeholder="device IP — 192.168.4.1">
+            <input type="text" id="addNodeName" placeholder="name (optional)">
+            <button class="sq" id="addNode">Add device</button>
+          </div>
+          <div class="inline pad">
+            <button class="sq" id="discover">Scan for nodes</button>
+            <input type="text" id="pollAddress" placeholder="…or poll an IP directly">
+          </div>
+          <div class="muted pad mono" id="pollResult"></div>
+          <div id="nodes" class="nodes"></div>
+          <div id="ifaces" class="mono muted pad"></div>
+        </div>
+
+        <!-- ENTTEC DMX USB PRO -->
+        <div id="serialOut" hidden>
+          <div class="inline pad">
+            <select id="serialPort"></select>
+            <button class="sq" id="identify">Identify</button>
+          </div>
+          <div class="serialstat pad" id="serialStat"></div>
+          <!-- Identify's answer lives here, apart from the polled status line, so the
+               next poll cannot overwrite it while she is still reading it. -->
+          <div class="serialstat pad" id="identifyLine"></div>
+        </div>
+
+        <!-- More than one device at once. The block above is the desk's main output;
+             each row here is another device sending the same frames, with its own list of
+             universes — which is what a rig on two universes looks like when the venue
+             has a node and you brought a widget, or when a widget is all there is and a
+             widget carries exactly one DMX line. -->
+        <div class="pad sends" style="border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px">
+          <h2 style="margin-bottom: 6px">More devices <span class="muted" id="sendsWhat"></span></h2>
+          <div id="sendList"></div>
+          <div class="inline">
+            <select id="sendDriver">
+              <option value="artnet">Art-Net</option>
+              <option value="sacn">sACN</option>
+              <option value="enttec">DMX USB PRO</option>
+            </select>
+            <input type="text" id="sendWhere" placeholder="IP, or the port for a widget" style="flex:1">
+            <input type="text" id="sendUni" placeholder="universes — 2, or 2,3" style="width:9em">
+            <button class="sq" id="sendAdd">Add device</button>
+          </div>
+        </div>
+
+        <div id="err" class="err"></div>
+
+        <!-- Getting a phone onto the desk. The address changes with every network the
+             laptop joins — a hotspot deals a fresh IP — so this is computed live from the
+             server's interface list, and the QR exists so nobody types an IP on a phone
+             in the dark. -->
+        <div class="pad" id="phoneBox" style="border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px">
+          <h2 style="margin-bottom: 6px">Phone</h2>
+          <div id="phoneList" class="mono" style="line-height: 1.8"></div>
+          <div id="phoneQr" style="margin-top: 6px"></div>
+        </div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <div class="splitter h" data-split="ctl-rows" title="Drag to resize — double-click to reset"></div>
+
+  <div class="groups">
+    <h2>Groups</h2>
+    <div class="grouptabs"></div>
+    <button class="sq addGroupBtn" title="New group from selection">+</button>
+  </div>
+
+  <section class="ctl-bottom">
+    <!-- the same light imitation as SETUP -->
+    <div class="pane stagepane">
+      <div class="stage-tools">
+        <button class="tool is-active" data-tool="select" title="Select — drag a box around lights, drag a light to move it">▭</button>
+        <button class="tool" data-tool="hand" title="Hand — drag the stage to move around it; drag a light to move it"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12h1V3.5a1.5 1.5 0 0 1 3 0V12h1V5.5a1.5 1.5 0 0 1 3 0V14h1V9.5a1.5 1.5 0 0 1 3 0V16c0 3.9-3.1 7-7 7h-1.6c-1.9 0-3.6-.8-4.9-2.1L4 15.3a1.6 1.6 0 0 1 2.3-2.3L8 14.6"/></svg></button>
+        <span class="sep"></span>
+        <button class="tool snapBtn" title="Snap to grid — lights, labels and objects land on the grid lines (not an arrange tool)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01"/></svg></button>
+        <button class="tool rowBtn" title="Arrange the selected lights in a row, evenly spaced">⇥</button>
+        <button class="tool colBtn" title="Arrange the selected lights in a column, evenly spaced">⇵</button>
+        <button class="tool gridBtn" title="Arrange the selected lights in a grid of rows and columns">⊞</button>
+        <button class="tool circleBtn" title="Arrange the selected lights in a circle">◎</button>
+        <span class="sep"></span>
+        <button class="tool nodeSmaller" title="Lights smaller on this view"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="8" height="8"/></svg></button>
+        <button class="tool nodeBigger" title="Lights bigger on this view"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16"/></svg></button>
+        <span class="sep"></span>
+        <span class="toolnote">Objects</span>
+        <button class="tool objBtn" data-obj="line" title="Line — a bar that sweeps across the lights"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M7 8l-3 4 3 4M17 8l3 4-3 4"/></svg></button>
+        <button class="tool objBtn" data-obj="radar" title="Radar — a beam turning round its centre"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 12l6.4-6.4"/><path d="M12 12V3"/></svg></button>
+        <button class="tool objBtn" data-obj="ring" title="Ring — a circle growing out of a point"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></svg></button>
+        <button class="tool objBtn" data-obj="spot" title="Spot — lights what is under it"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" fill="currentColor" fill-opacity=".35"/></svg></button>
+        <span class="sep"></span>
+        <button class="tool zoomOut" aria-label="Zoom out" title="Zoom out">⊖</button>
+        <input type="range" class="zoom" aria-label="Zoom" min="25" max="400" value="100" title="Zoom — or the wheel over the stage">
+        <button class="tool zoomIn" aria-label="Zoom in" title="Zoom in">⊕</button>
+        <button class="tool fitBtn" aria-label="Fit everything in view" title="Fit everything in view — pan with the middle button or Space + drag, zoom with the wheel">⤢</button>
+      </div>
+      <div class="stage">
+        <div class="stage-inner"></div>
+        <div class="marquee" hidden></div>
+        <p class="stage-empty">Patch some fixtures on Setup — they appear here and light up live.</p>
+      </div>
+    </div>
+
+    <div class="splitter v" data-split="ctl-sel" title="Drag to resize — double-click to reset"></div>
+
+    <div class="pane selpane">
+      <div class="pane-head"><h2>Selections</h2></div>
+      <div class="sellist"></div>
+      <div class="selfoot">
+        <button class="sq" id="attrAll">All</button>
+        <button class="sq" id="attrNone">None</button>
+      </div>
+    </div>
+
+    <div class="splitter v" data-split="ctl-attr" title="Drag to resize — double-click to reset"></div>
+
+    <!-- attribute editor -->
+    <div class="pane attrpane">
+      <div class="attr-head">
+        <span class="who" id="attrWho">nothing selected</span>
+        <label class="autowhite" id="autoWhiteWrap" title="Move the shared colour onto the W channel" hidden><input type="checkbox" id="autoWhite"> Auto white</label>
+        <button class="sq" id="attrOn">On</button>
+        <button class="sq" id="attrOff">Off</button>
+      </div>
+      <div class="attr-body">
+        <div class="attr-tabs" id="attrTabs"></div>
+        <div class="attr-panels" id="attrPanels"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ===================== STAGE — the big workspace (2026-09-24) ===================== -->
+<!-- The stage view as a whole page, for designing with it: lights, objects, the video
+     layer. The small stages stay on Setup and Control. The stage here is an ordinary
+     .stagepane .stage, so app.js, objects.js (and the video layer) wire it like the others;
+     it keeps its own pan/zoom (views.stage). Code: stagepage.js. -->
+<main class="page stagepage" data-page="stage">
+  <div class="sp-body">
+    <div class="pane stagepane bigstage">
+      <div class="stage-tools sp-rail" aria-label="Stage tools">
+        <button class="tool is-active" data-tool="select" title="Select — drag a box around lights, drag a light to move it">▭</button>
+        <button class="tool" data-tool="hand" title="Hand — drag the stage to move around it; drag a light to move it"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12h1V3.5a1.5 1.5 0 0 1 3 0V12h1V5.5a1.5 1.5 0 0 1 3 0V14h1V9.5a1.5 1.5 0 0 1 3 0V16c0 3.9-3.1 7-7 7h-1.6c-1.9 0-3.6-.8-4.9-2.1L4 15.3a1.6 1.6 0 0 1 2.3-2.3L8 14.6"/></svg></button>
+        <span class="sep"></span>
+        <button class="tool snapBtn" title="Snap to grid — lights, labels and objects land on the grid lines (not an arrange tool)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01"/></svg></button>
+        <button class="tool rowBtn" title="Arrange the selected lights in a row, evenly spaced">⇥</button>
+        <button class="tool colBtn" title="Arrange the selected lights in a column, evenly spaced">⇵</button>
+        <button class="tool gridBtn" title="Arrange the selected lights in a grid of rows and columns">⊞</button>
+        <button class="tool circleBtn" title="Arrange the selected lights in a circle">◎</button>
+        <span class="sep"></span>
+        <button class="tool nodeSmaller" title="Lights smaller on this view"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="8" height="8"/></svg></button>
+        <button class="tool nodeBigger" title="Lights bigger on this view"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16"/></svg></button>
+        <span class="sep"></span>
+        <span class="toolnote">Objects</span>
+        <button class="tool objBtn" data-obj="line" title="Line — a bar that sweeps across the lights"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M7 8l-3 4 3 4M17 8l3 4-3 4"/></svg></button>
+        <button class="tool objBtn" data-obj="radar" title="Radar — a beam turning round its centre"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 12l6.4-6.4"/><path d="M12 12V3"/></svg></button>
+        <button class="tool objBtn" data-obj="ring" title="Ring — a circle growing out of a point"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></svg></button>
+        <button class="tool objBtn" data-obj="spot" title="Spot — lights what is under it"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" fill="currentColor" fill-opacity=".35"/></svg></button>
+        <span class="sep"></span>
+        <!-- VIDEO SLOT (rail): the video layer's control goes here. -->
+        <div class="sp-slot" data-slot="video-rail"></div>
+        <span class="flex"></span>
+        <button class="tool zoomIn" aria-label="Zoom in" title="Zoom in">⊕</button>
+        <input type="range" class="zoom" aria-label="Zoom" min="25" max="400" value="100" title="Zoom — or the wheel over the stage">
+        <button class="tool zoomOut" aria-label="Zoom out" title="Zoom out">⊖</button>
+        <button class="tool fitBtn" aria-label="Fit everything in view" title="Fit the rig in view (F) — pan with the hand tool, the middle button or Space + drag">⤢</button>
+        <span class="sep"></span>
+        <button class="tool spFull" title="Full screen — the stage page fills the monitor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+        <button class="tool spPop" title="Pop out — the stage in its own window, for a second monitor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>
+      </div>
+      <div class="stage">
+        <div class="stage-inner"></div>
+        <div class="marquee" hidden></div>
+        <p class="stage-empty">Patch some fixtures on Setup — they appear here and light up live.</p>
+      </div>
+    </div>
+    <div class="splitter v sp-split" data-split="sp-insp" title="Drag to resize — double-click to reset"></div>
+    <aside class="pane sp-insp" aria-label="Inspector" data-obj-keep>
+      <div class="pane-head"><h2 id="spInspTitle">Inspector</h2><span class="flex"></span><button class="sq" id="spInspClose" title="Hide the inspector — the stage gets the width">⟩</button></div>
+      <!-- The sections flow into columns when the inspector is dragged wide (style.css .sp-insp-cols). -->
+      <div class="sp-insp-cols">
+      <div class="sp-insp-body" id="spInspBody"></div>
+      <!-- Effects (her ask, 2026-09-26: "like colours, I want effects there too"): the Control
+           rail's pads — brightness effects act on the selected lights, or the whole rig when
+           none or all are selected; the colour effect (colorfxui.js mounts #spCfx) is rig-wide. -->
+      <section class="sp-sec sp-fx" id="spFx">
+        <div class="sp-fxhead"><h3>Effects</h3><span class="flex"></span><span class="sp-fxstate muted" id="spFxState">Off</span></div>
+        <div class="sp-fxtarget" id="spFxTarget"></div>
+        <div class="fxpads sp-fxpads" id="spFxPads"></div>
+        <div class="sp-slider" title="How far the effect dips the lights — the same depth for the whole rig"><span class="sp-lab">Depth</span><input type="range" id="spFxDepth" min="0" max="255"><b class="sp-v" id="spFxDepthOut"></b></div>
+        <div class="sp-fxhead"><h3>Colour effect</h3><span class="flex"></span><span class="muted sp-fxnote">whole rig</span></div>
+        <div id="spCfx"></div>
+      </section>
+      <!-- VIDEO SLOT (inspector): the video layer's properties go here. -->
+      <section class="sp-sec sp-slot" data-slot="video-inspector" hidden></section>
+      </div>
+    </aside>
+    <button class="sp-insp-open" id="spInspOpen" title="Show the inspector" hidden>⟨ Inspector</button>
+    <div class="sp-msg" id="spMsg" aria-live="polite"></div>
+  </div>
+  <div class="sp-strip">
+    <div class="sp-scenes">
+      <div class="sp-tabs" id="spTabs"></div>
+      <div class="sp-tiles" id="spTiles"></div>
+    </div>
+    <div class="sp-live">
+      <label class="sp-field" title="What drives the effects across the rig — the patch, or where the lights stand">Follow <select id="spFollow"></select></label>
+      <label class="sp-field sp-mfield" title="Master — scales every light">Master <input type="range" id="spMaster" min="0" max="255"><b id="spMasterOut">100%</b></label>
+      <label class="sp-field" title="Tempo for the effects and the chase">BPM <input type="number" id="spBpm" min="20" max="300"></label>
+      <button class="sq" id="spTap" title="Tap tempo">Tap</button>
+      <button class="blackout sp-bo" id="spBlackout" title="Blackout (B)">Blackout</button>
+    </div>
+  </div>
+</main>
+
+<!-- ===================== TOUCH ===================== -->
+<!-- The live performance desk: scene tiles + a thumb-edge LIVE STRIP with everything a
+     set needs mid-song — FX, audio-reactive, the set player, and the master — so the
+     operator never has to leave this page during a show. Blackout stays in the topbar. -->
+<main class="page" data-page="touch">
+  <div class="touchwrap">
+    <!-- same filter, same state, as the Control bank — the grid runs to hundreds of tiles -->
+    <div class="touchhead">
+    <div class="search scenesearch touchsearch">
+      <input type="text" id="tSceneFilter" placeholder="filter scenes" autocomplete="off">
+      <button id="tSceneFilterClear" title="Clear">✕</button>
+    </div>
+    <!-- same containers, same state, as the Control bank -->
+    <div class="banktabs touchtabs" id="tBankTabs"></div>
+    <!-- The same light imitation as Setup and Control, view only: a finger pans, two fingers
+         or the wheel zoom, and nothing here re-plots the rig. A 220px corner box beside the
+         filter and tabs on a wide screen, a band above the pads on a phone; folds to its
+         head row (remembered, like the live strip). Its own pan/zoom (views.touch). -->
+    <div class="pane stagepane touchstage" id="touchStage">
+      <div class="stage-tools">
+        <span class="ts-title">Stage</span>
+        <button class="tool zoomOut" aria-label="Zoom out" title="Zoom out">⊖</button>
+        <button class="tool zoomIn" aria-label="Zoom in" title="Zoom in">⊕</button>
+        <button class="tool fitBtn" aria-label="Fit every light in view" title="Fit every light in view">⤢</button>
+        <button class="tool nodeSmaller" title="Lights smaller on this view"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="8" height="8"/></svg></button>
+        <button class="tool nodeBigger" title="Lights bigger on this view"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16"/></svg></button>
+        <button class="tool tsFold" id="tsFold" title="Collapse the stage">▾</button>
+      </div>
+      <div class="stage viewonly">
+        <div class="stage-inner"></div>
+        <div class="marquee" hidden></div>
+        <p class="stage-empty">Patch some fixtures on Setup — they appear here and light up live.</p>
+      </div>
+    </div>
+    </div>
+    <div class="touchbody">
+      <!-- The cue list the desk plays (cuerun.js), for a performer with a tablet and no
+           Control page: GO, back, stop and loop go to the same routes the Control page's
+           strip uses. Shown only while the desk holds a list. -->
+      <div class="tcuebar" id="tCueBar" hidden>
+        <div class="tcuewhere"><b id="tCueNow"></b><span class="muted" id="tCueNext"></span></div>
+        <div class="tcuebtns">
+          <button class="sq accent" id="tCueGo" title="Fire the next cue">GO</button>
+          <button class="sq" id="tCueBack" title="Fire the cue before">back</button>
+          <button class="sq" id="tCueStop" title="Stop the list — the look stays">stop</button>
+          <button class="sq toggle" id="tCueLoop" aria-pressed="false" title="Loop off — after the last cue, cue 1 again">Loop</button>
+        </div>
+      </div>
+      <!-- The desk's looks (what a project's cues fire): tap one to put it on the cue layer -->
+      <section class="tlooks" id="tLooks" hidden>
+        <div class="bankhead">Looks</div>
+        <div class="touchgrid" id="touchLooks"></div>
+      </section>
+      <!-- Pixel strips: a line of live pixels per strip (the desk's /api/strips) -->
+      <section class="tstrips" id="touchStrips" hidden>
+        <div class="bankhead">Pixel strips</div>
+        <div class="touchgrid" id="touchStripGrid"></div>
+      </section>
+      <div class="touchgrid" id="touchGrid"></div>
+    </div>
+
+    <div class="livestrip" id="liveStrip">
+      <div class="ls-tabs">
+        <button class="ls-tab is-active" data-ls="fx">FX</button>
+        <button class="ls-tab" data-ls="audio" data-cap="audio">Audio</button>
+        <button class="ls-tab" data-ls="set">Set</button>
+        <button class="ls-tab" data-ls="layers">Layers</button>
+        <button class="ls-tab" data-ls="master">Master</button>
+        <button class="ls-fold" id="lsFold" title="Collapse the strip">▾</button>
+      </div>
+      <div class="ls-body">
+        <!-- FX: pads scroll sideways, depth is fat, TAP is big -->
+        <div class="ls-panel is-active" data-ls="fx">
+          <div class="ls-pads" id="tFxPads"></div>
+          <div class="ls-row">
+            <label class="ls-fader"><span>Depth</span><input type="range" id="tFxDepth" min="0" max="255" value="255"><output id="tFxDepthOut">100%</output></label>
+            <!-- Speed is the tempo under a finger. Everything in the rig runs off one BPM —
+                 every FX mode and every LFO — so this fader IS the speed of the room, and
+                 halve/double are here because that is the move you make on a drop. -->
+            <label class="ls-fader"><span>Speed</span><input type="range" id="tSpeed" min="20" max="300" value="120"><output id="tSpeedOut">120</output></label>
+            <!-- The same master as the Master tab and the Control rail, here beside Speed so a
+                 drop never needs a tab change (Emily, 2026-11-23). -->
+            <label class="ls-fader master"><span>Master</span><input type="range" id="tFxMaster" min="0" max="255" value="255"><output id="tFxMasterOut">100%</output></label>
+            <div class="ls-bigs">
+            <button class="ls-big" id="tHalf" title="Half tempo">÷2</button>
+            <button class="ls-big" id="tDouble" title="Double tempo">×2</button>
+            <div class="ls-bpm"><b id="tBpm">120</b><span>BPM</span></div>
+            <button class="ls-big" id="tTap">TAP</button>
+            <button class="ls-big danger" id="tFxOff">FX off</button>
+            </div>
+          </div>
+        </div>
+        <!-- Audio: the mic runs in this browser, same engine config as the Control rail -->
+        <div class="ls-panel" data-ls="audio" data-cap="audio">
+          <div class="ls-row wrap">
+            <button class="ls-big" id="tMicBtn">Mic</button>
+            <button class="ls-big" id="tAudReact">React</button>
+            <select id="tAudMode" title="How the audio drives the rig"></select>
+            <button class="ls-big" id="tAudBeats" title="ON: beat-pump follows mic beats. OFF: the steady BPM clock">Mic beats</button>
+          </div>
+          <div class="ls-row">
+            <label class="ls-fader"><span>Amount</span><input type="range" id="tAudAmount" min="0" max="255" value="255"><output id="tAudAmountOut">100%</output></label>
+            <div class="ambar tmeter" id="tAmLevel" title="live level"><i></i></div>
+            <span class="beatdot" id="tBeatDot" title="blinks on the beat"></span>
+          </div>
+        </div>
+        <!-- Set: the live set player — huge Prev/Next, the ordered list one tap away -->
+        <div class="ls-panel" data-ls="set">
+          <div class="sp-top">
+            <select id="setPick"></select>
+            <button class="sq" id="setEdit" title="Edit sets">Edit</button>
+            <span class="sp-prog" id="setProg"></span>
+          </div>
+          <div class="sp-main" id="setPlayerMain">
+            <button class="sp-now" id="setNow" title="Tap to open the set list and jump">
+              <b id="setNowName">—</b><span id="setNextName"></span>
+            </button>
+            <div class="sp-nav">
+              <button class="ls-big" id="setPrev">‹ Prev</button>
+              <button class="ls-big" id="setPlay" title="Run this set on its own: load it into the chase and start it">▶ Play</button>
+              <button class="ls-big accent" id="setNext">Next ›</button>
+            </div>
+            <div class="sp-nav sp-timing">
+              <label class="ls-fader"><span>Hold</span><input type="range" id="setHold" min="100" max="8000" step="50" value="1200"><output id="setHoldOut">1.2s</output></label>
+              <label class="ls-fader"><span>Fade</span><input type="range" id="setFade" min="0" max="4000" step="50" value="200"><output id="setFadeOut">0.2s</output></label>
+            </div>
+          </div>
+          <div class="sp-listwrap" id="setListWrap" hidden>
+            <div class="setlist" id="setList"></div>
+            <div class="sb-tools" id="sbTools" hidden>
+              <button class="sq" id="sbAddCur">+ add current scene</button>
+              <button class="sq" id="sbNew">New set</button>
+              <button class="sq" id="sbRen">Rename</button>
+              <button class="sq danger" id="sbDel">Delete set</button>
+            </div>
+          </div>
+          <p class="ls-note muted" id="setLocalNote" hidden>sets are saved in this browser only — the desk does not store them yet</p>
+        </div>
+        <!-- Layers: the same stack as the Control page, one fat fader per layer. This is
+             the tab a phone actually needs mid-song — the look is already built, and all
+             that is left is how much of it is in the room. -->
+        <div class="ls-panel" data-ls="layers">
+          <div class="ls-layers" id="tLayerList"></div>
+        </div>
+        <!-- Master: the fat fader plus the three "stop everything" switches -->
+        <div class="ls-panel" data-ls="master">
+          <label class="ls-fader master"><span>Master</span><input type="range" id="tMaster" min="0" max="255" value="255"><output id="tMasterOut">100%</output></label>
+          <div class="ls-row wrap">
+            <button class="ls-big danger" id="tLfoOff">LFOs off</button>
+            <button class="ls-big danger" id="tChaseStop">Chase stop</button>
+            <button class="ls-big" id="tReleaseHeld">Release held</button>
+            <button id="tBlackout" class="blackout lsbo">Blackout</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ===================== FADER ===================== -->
+<main class="page" data-page="fader">
+  <div class="fader-tools">
+    <select id="fUniverse"></select>
+    <label class="jump">Jump to <input type="number" id="fJump" min="1" max="512" placeholder="ch"></label>
+    <button class="sq danger" id="fAllZero" title="Hold every channel in this universe at 0">All to 0</button>
+    <button class="sq danger" id="fAllFull" title="Hold every channel in this universe at full">All to full</button>
+    <span class="setall">
+      <input type="number" id="fSetAllVal" min="0" max="255" placeholder="0–255" title="Level to set every channel to">
+      <button class="sq" id="fSetAll" title="Hold every channel in this universe at the level you typed">Set all</button>
+    </span>
+    <button class="sq" id="fReleaseAll" title="Hand this universe's channels back to the fixtures">Release all</button>
+    <span class="muted" id="fOverCount"></span>
+    <span class="flex"></span>
+    <span class="muted small">faders are pre-master — the number under each is what is on the wire</span>
+    <div class="fmaster">
+      <label>Master</label>
+      <input type="range" id="fMaster" min="0" max="255" value="255">
+      <output id="fMasterOut">100%</output>
+      <button id="fBlackout" class="blackout">Blackout</button>
+    </div>
+  </div>
+  <div class="faderbank" id="faderBank"></div>
+</main>
+
+<!-- ===================== AIM ===================== -->
+<!-- One column per moving light, grouped by universe, in patch order. Each fader is a
+     pan/tilt home trim (DMX steps) sent through api/fixtures/limits. -->
+<main class="page" data-page="aim">
+  <div class="fader-tools">
+    <span class="muted small">Trim each light's aim so a line of lights points the same way. DMX steps, 0 = untouched; added after invert and min/max. Move pan / Move tilt swing a row so you can see which way each light turns.</span>
+    <span class="flex"></span>
+    <span class="trimstep" role="group" aria-label="Trim step" title="How far one arrow press moves a trim. 0.1 and 0.01 reach a light with a fine pan/tilt channel; a light without one moves in whole steps.">
+      <span class="muted small">Step</span>
+      <button type="button" class="sq toggle" data-step="1">1</button>
+      <button type="button" class="sq toggle" data-step="0.1">0.1</button>
+      <button type="button" class="sq toggle" data-step="0.01">0.01</button>
+    </span>
+    <button class="sq" id="aimResetAll" title="Set every trim on this page back to 0">All to 0</button>
+  </div>
+  <div class="aimbank" id="aimBank"></div>
+</main>
+
+<!-- ===================== CAMERA ===================== -->
+<!-- The room camera, live. Frames come from api/camera/frame about once a second while this
+     page is open and the tab is visible; leaving the page stops the asking, and the desk lets
+     the camera go ~10 s later. camera.js draws them: "360" is a view you drag around inside an
+     equirectangular picture, "Flat" is the whole frame. -->
+<main class="page" data-page="camera">
+  <div class="cam-tools">
+    <span class="camview" role="group" aria-label="Camera view">
+      <button type="button" class="sq toggle on" id="camMode360" title="Drag to look around, wheel or pinch to zoom">360</button>
+      <button type="button" class="sq toggle" id="camModeFlat" title="The whole frame, as the camera sends it">Flat</button>
+    </span>
+    <button type="button" class="sq" id="camReset" title="Look straight ahead again">Centre</button>
+    <select id="camPick" title="Which camera" aria-label="Camera"></select>
+    <span class="flex"></span>
+    <span class="muted small" id="camInfo">&nbsp;</span>
+  </div>
+  <div class="cam-stage" id="camStage">
+    <canvas id="camGl" class="cam-canvas" aria-label="360 view"></canvas>
+    <canvas id="camFlat" class="cam-canvas" aria-label="Flat view" hidden></canvas>
+    <div class="cam-msg" id="camMsg"></div>
+  </div>
+</main>
+
+<!-- ===================== MIDI ===================== -->
+<!-- A hardware controller wired to the same HTTP routes every other page uses. Three
+     things stand between a knob and the rig: the ARM gate (nothing is sent while it
+     reads "safe"), soft takeover (a fader is ignored until it crosses the value the
+     desk already holds, so arming never jumps the room), and a coalescing queue that
+     merges by route and lets one request be in flight at a time. -->
+<main class="page" data-page="midi" data-cap="midi">
+  <div class="midiwrap">
+
+    <!-- the gate, and the four things you need to see while mapping -->
+    <div class="midibar">
+      <button id="miArm" class="miarm safe">Safe — not sending</button>
+      <span class="mipill" id="miMidiStat">MIDI <b>—</b></span>
+      <span class="mipill" id="miDeskStat">desk <b>—</b></span>
+      <span class="mipill" id="miMasterStat">master <b>—</b></span>
+      <span class="mipill" id="miMsgStat">msgs <b>0</b></span>
+      <span class="flex"></span>
+      <span class="muted mono" id="miSaveStat">map: —</span>
+    </div>
+
+    <section class="pane miapcpane">
+      <div class="pane-head"><h2>APC40 mkII — what each pad and button does</h2><button id="miOrderBright" class="sq" title="Put the darkest looks in the left pad column and the brightest in the right one, on every row and page. The look list itself is not reordered.">Order pads dark → bright</button><button id="miOrderDesk" class="sq" title="Pads play the looks in desk order again">Desk order</button><span class="muted mono" id="miOrderNote"></span></div>
+      <div class="midibody"><div id="miApc"></div></div>
+    </section>
+
+    <div class="midicols">
+      <div class="midicol">
+
+        <section class="pane">
+          <div class="pane-head"><h2>1 — Check the controller</h2></div>
+          <div class="midibody">
+            <div class="inline">
+              <select id="miInputs"><option value="">no MIDI access yet</option></select>
+              <button class="sq" id="miRescan">Rescan</button>
+              <button class="sq accent" id="miEnable">Enable MIDI</button>
+            </div>
+            <p class="minote" id="miCheckNote">
+              Press <b>Enable MIDI</b>, pick your controller, then move a fader and press a pad.
+              Anything it sends appears in the monitor below. If nothing appears there, the
+              desk will never see it either — fix that before mapping.
+            </p>
+          </div>
+        </section>
+
+        <section class="pane">
+          <div class="pane-head">
+            <h2>Live input monitor</h2>
+            <span class="flex"></span>
+            <button class="sq" id="miClearMon">Clear</button>
+          </div>
+          <div class="midibody">
+            <div id="miMon" class="mimon"><div class="empty">waiting for MIDI…</div></div>
+            <p class="minote muted" id="miSeen">seen: 0 controls, 0 pads</p>
+          </div>
+        </section>
+
+        <section class="pane">
+          <div class="pane-head"><h2>2 — Auto-map</h2></div>
+          <div class="midibody">
+            <p class="minote">
+              <b>Wizard:</b> press start, then move each fader/knob once and press each pad
+              once, in the order you want them assigned — each new control is bound as it
+              arrives.<br>
+              <b>By number:</b> no wiggling — takes every control seen so far and assigns
+              them in numeric order.
+            </p>
+            <div class="inline">
+              <button class="sq accent" id="miWizard">Start wizard</button>
+              <button class="sq" id="miPreset" title="Map this controller by its known layout, without wiggling anything">Map my controller</button>
+              <button class="sq" id="miByNum">Map by number</button>
+              <button class="sq danger" id="miClearMap">Clear map</button>
+            </div>
+            <p class="minote" id="miWizNote">&nbsp;</p>
+          </div>
+        </section>
+
+        <section class="pane">
+          <div class="pane-head"><h2>Notes</h2></div>
+          <div class="midibody">
+            <p class="minote">
+              <b>Soft takeover is on.</b> After arming, a fader does nothing until it passes
+              through the desk's current value — so arming with your master fader at zero
+              will not black the room out. Rows waiting to be caught read
+              <span class="mibind pickup">catch → value</span>.
+            </p>
+            <p class="minote">
+              <b>Web MIDI only works on localhost or https.</b> Open the desk on the machine
+              the controller is plugged into, at <code>localhost</code> — on a plain LAN
+              address like <code>http://192.168.…</code> the browser refuses MIDI outright
+              and the device list stays empty. Every other page of this desk works fine
+              over the LAN; only this one needs the secure origin.
+            </p>
+            <p class="minote">
+              Sends are coalesced to 25/s and issued one at a time, so a fast fader sweep
+              cannot flood the desk or fight the 40 Hz DMX loop.
+            </p>
+            <p class="minote">
+              The map is saved <b>with the show</b>, not in this browser — every surface on
+              the desk gets the same controller layout.
+              <button class="sq" id="miImport" hidden>Import from this browser</button>
+            </p>
+          </div>
+        </section>
+      </div>
+
+      <div class="midicol">
+        <section class="pane">
+          <div class="pane-head">
+            <h2>3 — Mapping</h2>
+            <span class="muted mono" id="miMapCount"></span>
+          </div>
+          <div class="midibody">
+            <p class="minote">Press <b>learn</b> on a row, then move the control you want on it.</p>
+            <div class="mitablewrap">
+              <table class="mitable">
+                <thead><tr>
+                  <th>Target</th><th>Control</th><th class="r">Value</th><th></th>
+                </tr></thead>
+                <tbody id="miMapBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="pane">
+          <div class="pane-head">
+            <h2>Scenes on pads</h2>
+            <span class="muted mono" id="miBankLabel"></span>
+            <span class="muted mono" id="miLookPage"></span>
+          </div>
+          <div class="midibody">
+            <div class="search">
+              <input type="text" id="miSceneFilter" placeholder="filter scenes" autocomplete="off">
+              <button id="miSceneFilterClear" title="Clear">✕</button>
+            </div>
+            <p class="minote" id="miSceneMsg">&nbsp;</p>
+            <div class="michips" id="miSceneGrid"></div>
+            <p class="minote muted">
+              Tap a scene → press a pad or key on the controller → that pad fires that scene
+              directly, and gets its own row in the mapping table. Tap a bound scene again
+              to clear it. The numbered pads 1–16 from the auto-map still work as a bank on
+              top of this.
+            </p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ===================== fixture builder ===================== -->
+<div id="builder" class="overlay" hidden>
+  <div class="builderbox">
+    <div class="builder-head">
+      <h2 id="builderTitle">New fixture</h2>
+      <button class="sq" id="builderClose" title="Close">✕</button>
+    </div>
+    <div class="builder-body">
+      <label class="frow"><span>Name</span><input type="text" id="builderName" maxlength="30" placeholder="e.g. Wash"></label>
+
+      <div class="bsec">Channels <span class="muted">— the order is the fixture. Channel 1 is at the top.</span></div>
+      <div class="bchans" id="builderChans"></div>
+
+      <div class="bsec">Add a channel</div>
+      <div class="chips" id="builderChips"></div>
+      <div class="brow">
+        <input type="text" id="builderCustom" placeholder="or type your own channel name" maxlength="20">
+        <button class="sq" id="builderAddCustom">Add</button>
+      </div>
+
+      <div class="berr" id="builderErr"></div>
+    </div>
+    <div class="builder-foot">
+      <button class="sq danger" id="builderDelete" hidden>Delete fixture</button>
+      <span class="flex"></span>
+      <button class="sq" id="builderCancel">Cancel</button>
+      <button class="sq accent" id="builderSave">Save fixture</button>
+    </div>
+  </div>
+</div>
+
+<!-- scene context menu — opened by right-click / long-press on a scene tile. Key
+     bindings are per-browser (localStorage) and follow the scene NAME; the other
+     actions edit the scene itself on the server. -->
+<div id="bindPop" class="bindpop" hidden>
+  <div class="bindname" id="bindName"></div>
+  <div class="popmenu" id="popMenu">
+    <button class="popitem" id="miBind">Bind key…</button>
+    <button class="popitem" id="bindRemove" hidden>Remove key</button>
+    <button class="popitem" id="miMidi" data-cap="midi">Bind MIDI pad…</button>
+    <button class="popitem" id="miMidiRemove" data-cap="midi" hidden>Remove MIDI pad</button>
+    <button class="popitem" id="miRename">Rename…</button>
+    <button class="popitem" id="miFade">Fade…</button>
+    <button class="popitem" id="miRestage">Overwrite with current look</button>
+    <button class="popitem" id="miChase">Add to chase</button>
+    <button class="popitem danger" id="miDelete">Delete scene</button>
+  </div>
+  <div class="bindhint" id="bindHint" hidden>Press a key to bind — Esc to cancel</div>
+  <div class="popedit" id="popEdit" hidden>
+    <input type="text" id="popText" maxlength="60" hidden>
+    <label class="popnum" id="popNumWrap" hidden><input type="number" id="popNum" min="0" step="100"><span>ms</span></label>
+    <button class="sq accent" id="popOk">OK</button>
+  </div>
+</div>
+
+<script src="qr.js"></script>
+<script src="from.js"></script>
+<script src="show.js"></script>
+<script src="caps.js"></script>
+<script src="outputPatch.js"></script>
+<script src="panicKeys.js"></script>
+<script src="midiCues.js"></script>
+<script src="midiPatch.js"></script>
+<script src="apc40draw.js"></script>
+<script src="colour.js"></script>
+<script src="dmxfeed.js"></script>
+<script src="ask.js"></script>
+<script src="aimpanel.js"></script><!-- Setup: the Aim panel beside the map -->
+<script src="contextmenu.js"></script><!-- the desk's own right-click menu -->
+<script src="app.js"></script>
+<script src="objcore.js"></script><!-- the stage objects' geometry: shared with the engine -->
+<script src="objects.js"></script><!-- stage objects: Line, Radar, Ring, Spot -->
+<script src="markers.js"></script><!-- stage labels: names on the stage, no DMX -->
+<script src="video.js"></script><!-- video pixel-mapping on the stage -->
+<script src="showfile.js"></script><!-- show file: export, import, snapshots -->
+<script src="cuecore.js"></script><!-- where a follow goes on to: shared with the server's cues.js -->
+<script src="cueui.js"></script><!-- follow times: the Follow… editor, badges, the running step -->
+<script src="colorfxui.js"></script><!-- colour effect pads -->
+<script src="camera.js"></script><!-- the Camera page: live frames, 360 look-around -->
+<script src="stagepage.js"></script><!-- the Stage page: stage, inspector, effects, container strip -->
+</body>
+</html>

@@ -1,0 +1,118 @@
+.confirm-backdrop {
+    position: fixed;
+    inset: 0;
+    /* Above every surface that can hold a selection: the quick-insert overlay
+       sits at 3001, the help dialogs at 1550 and 9999. */
+    z-index: 10000;
+    display: grid;
+    place-items: center;
+    padding: var(--di-space-5);
+    background: var(--di-scrim);
+}
+
+.confirm-scrim {
+    position: absolute;
+    inset: 0;
+    -webkit-appearance: none;
+    appearance: none;
+    border: 0;
+    background: transparent;
+    cursor: default;
+}
+
+.confirm-dialog {
+    position: relative;
+    width: min(420px, calc(100vw - 48px));
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-3);
+    padding: var(--di-space-5);
+    background: var(--di-surface);
+    border: 1px solid var(--di-cyan-border);
+    color: var(--di-text);
+    font-family: var(--di-mono);
+}
+
+.confirm-dialog.is-someone-elses {
+    border-color: var(--di-warning);
+}
+
+.confirm-title {
+    margin: 0;
+    font-size: var(--di-text-5);
+    font-weight: 500;
+    letter-spacing: 0.01em;
+}
+
+.confirm-names,
+.confirm-body,
+.confirm-warning {
+    margin: 0;
+    font-size: var(--di-text-3);
+    line-height: 1.5;
+}
+
+.confirm-names,
+.confirm-body {
+    color: var(--di-text-muted);
+}
+
+.confirm-warning {
+    color: var(--di-warning);
+}
+
+.confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--di-space-3);
+    margin-top: var(--di-space-2);
+}
+
+.confirm-action {
+    /* 44px is the one-finger floor this project holds every control to. */
+    min-height: 44px;
+    min-width: 96px;
+    padding: var(--di-space-3) var(--di-space-4);
+    border: 1px solid var(--di-cyan-border);
+    border-radius: 0;
+    background: var(--di-surface);
+    color: var(--di-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.confirm-action:hover {
+    border-color: var(--di-cyan);
+    background: var(--di-cyan-dim);
+}
+
+.confirm-action.is-danger {
+    border-color: var(--di-danger);
+    color: var(--di-danger);
+}
+
+.confirm-action.is-danger:hover {
+    background: rgba(var(--di-danger-rgb), 0.12);
+}
+
+.confirm-action:focus-visible {
+    outline: 1px solid var(--di-cyan);
+    outline-offset: 2px;
+}
+
+/* On a phone the dialog drops to the bottom edge so both buttons land in
+   thumb reach rather than mid-screen. */
+@media (max-width: 600px) {
+    .confirm-backdrop {
+        align-items: end;
+        padding: var(--di-space-4);
+    }
+
+    .confirm-dialog {
+        width: 100%;
+    }
+
+    .confirm-action {
+        flex: 1;
+    }
+}

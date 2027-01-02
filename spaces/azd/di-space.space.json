@@ -1,0 +1,24 @@
+{
+  "$schema": "https://diiii.xyz/schemas/di-space.space.schema.json",
+  "spaceId": "azd",
+  "label": "azd",
+  "isPublic": true,
+  "minEngine": 7,
+  "note": "Authored in Studio.",
+  "tiers": {
+    "prod": {
+      "url": "https://diiii.xyz/serverXR",
+      "tokenEnv": "PROD_API_TOKEN"
+    },
+    "dev": {
+      "url": "https://dev.diiii.xyz/serverXR",
+      "tokenEnv": "LIVE_API_TOKEN"
+    },
+    "local": {
+      "url": "http://localhost:4000/serverXR",
+      "tokenEnv": "API_TOKEN",
+      "governed": false
+    }
+  },
+  "projects": []
+}

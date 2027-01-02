@@ -1,0 +1,477 @@
+/* Split layout: the piece above, the editing stack below, neither on top of
+   the other.
+   The panel used to float over the bottom ~45% of a full-window canvas, which
+   meant the half of the piece you were working on was the half you could not
+   see. A flex column gives each one its own space, and because the stack is
+   only rendered when the panel is open (see usePanelToggle.js), the closed
+   state is still a single full-bleed row — the audience layout, unchanged and
+   at the aspect ratio they actually get. */
+.algo-vrithm-root {
+    position: fixed;
+    inset: 0;
+    background: #05060f;
+    overflow: hidden;
+}
+
+/* Mounted inside another surface — Studio's director page — instead of owning
+   the window. Fixed positioning ignores every ancestor, so the piece would sit
+   on top of whatever it was placed under, including the header naming the space
+   you are editing. Absolute makes it fill the box it is given.
+   The host must be a positioned element; StudioCodeSpaceDirector's page body is.
+
+   The split arithmetic follows: SplitHandle measures its own offsetParent
+   rather than the window, so the seam tracks the cursor here too. */
+.algo-vrithm-root.is-embedded {
+    position: absolute;
+}
+
+/* The piece's half of the split, and the Canvas's positioning context.
+   An explicit fraction rather than a flex row that sizes to the panel's
+   content: the panel's height would then change with the number of clips, so
+   adding a sequence would resize the stage and move the framing you were in the
+   middle of judging. A fixed share means the picture never moves for a reason
+   that has nothing to do with the picture. */
+.algo-vrithm-stagearea {
+    position: absolute;
+    inset: 0;
+}
+
+/* Open the split. The piece keeps the larger share BY DEFAULT: it is the thing
+   being made, and the panel is a timeline that needs width far more than
+   height. The author can move the seam from there — see splitLayout.js for why
+   a dragged divider does not contradict the fixed-share note above. */
+.algo-vrithm-root.is-split .algo-vrithm-stagearea {
+    bottom: var(--di-split, 45%);
+}
+
+/* One bar across the top: the words on the left, the buttons on the right, and
+   a gap between them that cannot be crossed.
+   They used to be two absolutely-positioned corners that knew nothing about
+   each other, so a subtitle long enough to reach the right-hand corner ran
+   underneath the Full screen pill — grey text on a translucent button, and
+   invisible to any test that only asks whether the words are in the DOM. */
+.algo-vrithm-chrome {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 22px;
+    pointer-events: none;
+    z-index: 2;
+}
+
+/* Shrinkable, and the one that gives way: the buttons are fixed-size targets
+   and the sentence is the thing that can wrap. `min-width: 0` because a flex
+   item refuses to shrink below its content otherwise, which would push the
+   buttons off the right edge instead of wrapping the text. */
+.algo-vrithm-chrome-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.algo-vrithm-title {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #4df9ff;
+}
+
+.algo-vrithm-sub {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.45);
+}
+
+/* In the flow of the bar now, not floating over it. `flex-shrink: 0` is what
+   holds the guarantee: the buttons keep their size and the sentence beside them
+   wraps, rather than the pills squashing into two-line circles — which is
+   exactly what a phone did when a long author-only message was in here. */
+.algo-vrithm-actions {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 6px;
+    pointer-events: auto;
+}
+
+.algo-vrithm-actions button {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #4df9ff;
+    background: rgba(5, 6, 15, 0.72);
+    border: 1px solid #4df9ff;
+    border-radius: 999px;
+    padding: 6px 13px;
+    cursor: pointer;
+    transition: color 120ms ease, background 120ms ease;
+}
+
+/* Phones and anything else driven by a fingertip.
+   Smaller again — on a 9:16 screen held up to look around, the controls are
+   the only thing competing with the piece, and there are at most two of them.
+   `min-height` holds the tap target at a usable size while the type and the
+   padding come down: shrinking a button you have to hit with a thumb is the
+   one place where "smaller" and "unusable" are the same edit, and the pill can
+   look small without being small to hit. */
+@media (pointer: coarse), (max-width: 640px) {
+    .algo-vrithm-chrome {
+        padding: 12px 14px;
+        gap: 10px;
+    }
+
+    .algo-vrithm-actions {
+        gap: 5px;
+    }
+
+    .algo-vrithm-actions button {
+        font-size: 10px;
+        letter-spacing: 0.04em;
+        padding: 4px 11px;
+        min-height: 34px;
+        display: inline-flex;
+        align-items: center;
+    }
+
+}
+
+
+/* The one trace the director panel leaves when it is closed. Author-only and
+   deliberately quiet — it sits in the header line the audience also sees. */
+.algo-vrithm-panel-hint {
+    font-style: normal;
+    opacity: 0.5;
+}
+
+/* No keyboard, no keyboard hint.
+   usePanelToggle is explicit that the absence of a keyboard IS the device
+   check — a phone therefore cannot open the director at all, by design. Which
+   makes this line, on a phone, an instruction that cannot be followed AND the
+   longest string in the header, wrapping the subtitle onto a second row for
+   nothing. `pointer: coarse` rather than a width test, for the same reason the
+   hook gives: a tablet with a case keyboard must keep it. */
+@media (pointer: coarse) and (hover: none) {
+    .algo-vrithm-panel-hint {
+        display: none;
+    }
+
+}
+
+
+.algo-vrithm-actions button:hover {
+    color: #05060f;
+    background: #4df9ff;
+}
+
+.algo-vrithm-actions button:focus-visible {
+    outline: 2px solid #80ffff;
+    outline-offset: 2px;
+}
+
+/* Idle fade. The piece's rule is that there is nothing to operate, so the
+   chrome that has to exist gets out of the way and returns on the first
+   pointer move. Kept in the layout (not display:none) so it fades.
+   One rule now the buttons live inside the bar — they fade with it. */
+.algo-vrithm-chrome {
+    opacity: 1;
+    transition: opacity 420ms ease;
+}
+
+.algo-vrithm-chrome.is-hidden {
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* The buttons are the only interactive thing inside a bar that is otherwise
+   pass-through, so they have to be switched off explicitly when it fades —
+   `pointer-events: none` on the parent is overridden by the `auto` that makes
+   them clickable in the first place, and an invisible button that still takes
+   taps is worse than a visible one. */
+.algo-vrithm-chrome.is-hidden .algo-vrithm-actions {
+    pointer-events: none;
+}
+
+/* ── Stage view (author-only) ─────────────────────────────────────────────
+   The bottom stack: the "see whole installation" toggle sitting directly on
+   top of the director panel. One flow column rather than two things fighting
+   over bottom:0 — the panel's height changes with the number of clips, so a
+   floating button offset by a fixed amount would drift onto it. */
+/* The editing half. Owns the bottom 45% outright rather than floating over the
+   canvas, so the piece is never behind the controls being used on it. A fixed
+   share rather than content height: a panel that grew with the number of clips
+   would shrink the stage every time a sequence was added, and the framing you
+   were judging would move under you. Long panels scroll inside it instead. */
+.algo-vrithm-stage {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--di-split, 45%);
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    /* A hairline, not a border-box: the split should read as two regions
+       rather than as a panel sitting on the picture. */
+    border-top: 1px solid rgba(77, 249, 255, 0.22);
+}
+
+.algo-vrithm-stage-view {
+    display: flex;
+    justify-content: center;
+    padding-bottom: 12px;
+    /* The column spans the window, so without this it would swallow pointer
+       events across the whole width above the panel — including drags meant
+       for the canvas. */
+    pointer-events: none;
+}
+
+.algo-vrithm-stage-view button {
+    pointer-events: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #4df9ff;
+    background: rgba(5, 6, 15, 0.82);
+    border: 1px solid rgba(77, 249, 255, 0.55);
+    border-radius: 999px;
+    padding: 8px 20px;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
+}
+
+.algo-vrithm-stage-view button:hover {
+    color: #05060f;
+    background: #4df9ff;
+    border-color: #4df9ff;
+}
+
+/* Filled while outside, so the author can tell at a glance that what they are
+   looking at is not the piece. */
+.algo-vrithm-stage-view button.is-outside {
+    color: #05060f;
+    background: rgba(77, 249, 255, 0.85);
+    border-color: #4df9ff;
+}
+
+.algo-vrithm-stage-view button:focus-visible {
+    outline: 2px solid #80ffff;
+    outline-offset: 2px;
+}
+
+/* Selection + gizmo mode row, above the view toggle. Author-only, outside
+   view only. */
+.algo-vrithm-stage-select {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-bottom: 8px;
+    pointer-events: none;
+}
+
+.algo-vrithm-stage-select button,
+.algo-vrithm-stage-empty {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.algo-vrithm-stage-empty {
+    color: rgba(255, 255, 255, 0.4);
+    background: rgba(5, 6, 15, 0.8);
+    border-radius: 999px;
+    padding: 6px 14px;
+    backdrop-filter: blur(6px);
+}
+
+.algo-vrithm-stage-select button {
+    pointer-events: auto;
+    color: rgba(255, 255, 255, 0.72);
+    background: rgba(5, 6, 15, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    padding: 6px 14px;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
+}
+
+.algo-vrithm-stage-select button:hover {
+    color: #4df9ff;
+    border-color: rgba(77, 249, 255, 0.6);
+}
+
+.algo-vrithm-stage-select button.is-selected {
+    color: #05060f;
+    background: #4df9ff;
+    border-color: #4df9ff;
+}
+
+/* The move/turn/size group reads as one control, set apart from the clip
+   chips by a divider rather than by more chrome. */
+.algo-vrithm-stage-modes {
+    display: inline-flex;
+    gap: 4px;
+    margin-left: 6px;
+    padding-left: 10px;
+    border-left: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.algo-vrithm-stage-modes button.is-active {
+    color: #05060f;
+    background: rgba(77, 249, 255, 0.85);
+    border-color: #4df9ff;
+}
+
+.algo-vrithm-stage-select button:focus-visible {
+    outline: 2px solid #80ffff;
+    outline-offset: 2px;
+}
+
+/* ---- author-only headset read-outs ----
+ *
+ * In the bottom authoring stack, above the stage-view toggle. They were in the
+ * top-right actions cluster until a phone showed what that costs: the reason
+ * text is a paragraph, and a paragraph in a flex row pinned to the right corner
+ * grows leftwards until it is lying across the title. See XrDiagnostics.
+ *
+ * Left-aligned here, unlike in the corner they came from — they are read as
+ * text now rather than as a label hanging off a button.
+ */
+.algo-vrithm-diagnostics {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 0 18px 8px;
+    pointer-events: none;
+}
+
+/* Shown in place of Enter VR when WebXR is unavailable, because an absent
+   button is indistinguishable from a broken one. Deliberately styled DOWN from
+   the real actions — it is a diagnosis, not something to press for its own
+   sake. */
+.algo-vrithm-diagnostics .algo-vrithm-xr-unavailable {
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    /* Wraps inside the stack instead of pushing it wide. The stack is the full
+       width of the window, so there is room for the sentence to simply be a
+       sentence. */
+    max-width: min(420px, 100%);
+    text-align: left;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    border-radius: 14px;
+    padding: 8px 14px;
+    cursor: pointer;
+    color: rgba(255, 255, 255, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(5, 6, 15, 0.6);
+    transition: color 120ms ease, background 120ms ease;
+}
+
+.algo-vrithm-diagnostics .algo-vrithm-xr-unavailable:hover {
+    color: #05060f;
+    background: rgba(255, 255, 255, 0.7);
+}
+
+.algo-vrithm-diagnostics .algo-vrithm-xr-unavailable strong {
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+/* The reason, rendered rather than hidden in a tooltip — a headset browser has
+   no hover, and that is exactly where this needs reading. */
+.algo-vrithm-diagnostics .algo-vrithm-xr-unavailable em {
+    font-style: normal;
+    font-size: 10px;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    line-height: 1.35;
+    color: rgba(255, 255, 255, 0.45);
+    white-space: normal;
+}
+
+/* Floor reading from the last headset session. Sits with the other author-only
+   diagnostics, quieter than a button because there is nothing to press. */
+.algo-vrithm-diagnostics .algo-vrithm-xr-eye {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    letter-spacing: 0.02em;
+    line-height: 1.35;
+    color: rgba(255, 255, 255, 0.45);
+    white-space: nowrap;
+}
+
+
+/* How the director looks when it is mounted INSIDE this piece's stage.
+ * The panel itself is the platform's (src/raw/director/director.css); these
+ * rules are this piece's opinion about it in its own room, so they live here.
+ */
+
+
+/* The panel positions itself for the standalone case; inside the stack it
+   flows instead — and scrolls within its own row rather than growing the row,
+   which is what keeps the stage's half of the split from being squeezed away
+   by a piece with a lot of clips. */
+.algo-vrithm-stage .di-director {
+    position: relative;
+    z-index: auto;
+    overflow-y: auto;
+    /* Somewhere to scroll TO. Without it the last control sits flush against
+       the window edge and reads as the end of the panel even when it is not. */
+    padding-bottom: 24px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(77, 249, 255, 0.45) transparent;
+}
+
+/* A scrollbar you can see and grab. The default overlay bar on Windows is
+   nearly invisible against this panel, so a list that scrolls looks like a list
+   that is simply cut off. */
+.algo-vrithm-stage .di-director::-webkit-scrollbar {
+    width: 10px;
+}
+
+.algo-vrithm-stage .di-director::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.algo-vrithm-stage .di-director::-webkit-scrollbar-thumb {
+    background: rgba(77, 249, 255, 0.35);
+    border-radius: 5px;
+}
+
+.algo-vrithm-stage .di-director::-webkit-scrollbar-thumb:hover {
+    background: rgba(77, 249, 255, 0.62);
+}
+
+/* ONE scroll region, not two nested ones.
+   The 34vh cap on the row list dates from when this list held EVERY row stacked
+   and the panel floated over a full-window canvas. Inside the split neither
+   condition holds: the stage is a fixed fraction of the window, the panel above
+   already scrolls within it, and the inspector shows a single clip. All the cap
+   does now is add a second scrollbar that hides that clip's world and lights
+   disclosures below an invisible inner fold.
+   The standalone case keeps its cap — see the note on the base rule. */
+.algo-vrithm-stage .di-director-rows {
+    max-height: none;
+    overflow-y: visible;
+}

@@ -1,0 +1,5983 @@
+@import "./rawChrome.css";
+
+/* The knobs a component hands this stylesheet, given their resting values HERE
+   rather than as a var() fallback at each call site. A fallback is a second
+   palette nobody chose: the same token wore three different neutrals in three
+   rules. An inline style set by the component still wins over every one of
+   these. */
+:root {
+    --card-scale: 1;
+    --card-family: var(--di-cyan);
+    --family-color: transparent;
+    --window-accent: rgba(255, 255, 255, 0.5); /* 4.5:1 on #0a0a0a (audit 2026-10-21 NR-07) */
+    --raw-scaffold-top: 64px;
+    --raw-bottom-chrome: 0px;
+    --raw-sheet-inset: 0px;
+}
+
+.raw-editor-shell {
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: var(--di-black);
+    color: var(--di-text);
+    font-family: var(--di-sans);
+}
+
+/* ── Blank root canvas (entry state) ── */
+
+.raw-root-canvas-mode {
+    position: fixed;
+    inset: 0;
+    background: var(--di-black);
+    overflow: hidden;
+    min-height: unset;
+}
+
+.raw-root-canvas {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    padding-top: var(--di-space-8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: crosshair;
+}
+
+.raw-root-canvas-hint {
+    text-align: center;
+    color: rgba(255, 255, 255, 0.2);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-3);
+    letter-spacing: 0.18em;
+    text-transform: lowercase;
+    -webkit-user-select: none;
+    user-select: none;
+    pointer-events: none;
+}
+
+.raw-root-canvas-hint p {
+    margin: 0;
+}
+
+/* ── World node cards on root canvas ── */
+
+.raw-world-node-layer {
+    position: absolute;
+    inset: 0;
+}
+
+.raw-world-node-card {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(5px * var(--card-scale));
+    width: calc(160px * var(--card-scale));
+    padding: calc(16px * var(--card-scale)) calc(16px * var(--card-scale)) calc(14px * var(--card-scale));
+    background: var(--di-surface);
+    border: 1px solid var(--di-cyan-border);
+    border-radius: 0;
+    cursor: grab;
+    transition: border-color 0.14s, background 0.14s;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.raw-world-node-card:hover {
+    border-color: var(--di-cyan);
+    background: var(--di-cyan-dim);
+
+}
+
+.raw-world-node-card:active {
+    cursor: grabbing;
+}
+
+.raw-world-node-icon {
+    font-size: calc(24px * var(--card-scale));
+    line-height: 1;
+    color: rgba(255, 255, 255, 0.35);
+}
+
+.raw-world-node-title {
+    font-size: calc(13px * var(--card-scale));
+    font-weight: 600;
+    color: var(--di-text);
+    text-align: center;
+    line-height: 1.2;
+}
+
+.raw-world-node-type {
+    font-size: calc(10px * var(--card-scale));
+    color: rgba(255, 255, 255, 0.38);
+    font-family: var(--di-mono);
+    letter-spacing: 0.05em;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.raw-world-node-enter {
+    margin-top: calc(6px * var(--card-scale));
+    -webkit-appearance: none;
+    appearance: none;
+    border: 1px solid var(--di-cyan-border);
+    border-radius: 0;
+    background: var(--di-line);
+    color: var(--di-cyan);
+    padding: calc(5px * var(--card-scale)) calc(12px * var(--card-scale));
+    font-size: calc(11px * var(--card-scale));
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: background 0.14s, border-color 0.14s;
+    width: 100%;
+    text-align: center;
+}
+
+.raw-world-node-enter:hover {
+    background: rgba(var(--di-cyan-rgb), 0.24);
+    border-color: rgba(var(--di-cyan-rgb), 0.6);
+}
+
+.raw-printer-profile-actions {
+    margin-top: var(--di-space-3);
+    padding: var(--di-space-3);
+    border-radius: 0;
+    border: 1px solid var(--di-cyan-border);
+    background: var(--di-surface);
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-2);
+}
+
+.raw-printer-profile-actions button {
+    -webkit-appearance: none;
+    appearance: none;
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.4);
+    background: var(--di-line);
+    color: var(--di-text);
+    border-radius: 0;
+    padding: var(--di-space-2) var(--di-space-3);
+    font-size: var(--di-text-3);
+    cursor: pointer;
+}
+
+.raw-printer-profile-actions button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.raw-printer-profile-actions span {
+    font-size: var(--di-text-2);
+    color: rgba(255, 255, 255, 0.5);
+    font-family: var(--di-mono);
+}
+
+/* ── Node palette (minimalist double-click command input) ── */
+
+.raw-node-palette-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1800;
+}
+
+/* Furniture, like the windows: the palette is summoned, used and dismissed —
+   it is never the work. Its family accent bars on the rows carry the colour
+   here, so its frame does not need to. */
+.raw-node-palette {
+    position: fixed;
+    width: 280px;
+    border-radius: 0;
+    background: var(--di-surface-2);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.9);
+
+    overflow: hidden;
+    z-index: 1801;
+}
+
+.raw-node-palette-input-row {
+    padding: var(--di-space-3) var(--di-space-3);
+    border-bottom: 1px solid var(--di-cyan-border);
+}
+
+.raw-node-palette-input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--di-text);
+    font-size: var(--di-text-4);
+    font-family: var(--di-mono);
+    letter-spacing: 0.03em;
+    caret-color: var(--di-cyan);
+}
+
+.raw-node-palette-input::placeholder {
+    color: rgba(255, 255, 255, 0.28);
+}
+
+.raw-node-palette-list {
+    list-style: none;
+    margin: 0;
+    padding: var(--di-space-2);
+    display: grid;
+    gap: var(--di-space-1);
+    max-height: 280px;
+    overflow-y: auto;
+    /* The graph surface behind the palette claims touch-action: none; the
+       list is its own scroller, so it must SAY pan-y or a fingertip can't
+       scroll the results while the phone keyboard is up (phone audit). */
+    touch-action: pan-y;
+}
+
+/* The rows are flex children of the list, so their default `min-width: auto`
+   let them grow to min-content — 301px inside a 268px content box — and the
+   right-hand tag rode past the palette's edge. Pre-existing; only visible once
+   a tag was wide enough to reach it. */
+.raw-node-palette-list li {
+    min-width: 0;
+    width: 100%;
+}
+
+.raw-node-palette-item {
+    width: 100%;
+    box-sizing: border-box;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--di-space-3);
+    padding: var(--di-space-2) var(--di-space-3);
+    border: none;
+    background: transparent;
+    border-radius: 0;
+    color: var(--di-text);
+    cursor: pointer;
+    text-align: left;
+    font-size: var(--di-text-3);
+    transition: background 0.08s;
+}
+
+.raw-node-palette-item-title {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-3);
+    min-width: 0;
+    /* The row is 280px wide. Without this the title pushed the tag past the
+       palette's right edge and "PANEL" rendered as "PAN" — the hint truncates
+       instead, since the tag is the part that says what the row DOES. */
+    flex: 1 1 auto;
+    overflow: hidden;
+}
+
+.raw-node-palette-item-title > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.raw-node-palette-item strong {
+    font-weight: 600;
+}
+
+.raw-node-palette-item-title span {
+    /* 0.5: 4.5:1 on the row (#111114) and the active row (#17282c); 0.36 was
+       3.33 (audit 2026-10-21 NR-07). */
+    color: rgba(255, 255, 255, 0.5);
+    font-size: var(--di-text-2);
+    font-family: var(--di-mono);
+    white-space: nowrap;
+}
+
+.raw-node-palette-item.has-note {
+    flex-wrap: wrap;
+}
+
+/* The line under a row that has a neighbour doing a nearby job. */
+.raw-node-palette-item-note {
+    flex: 0 0 100%;
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+    text-align: left;
+    line-height: 1.35;
+}
+
+.raw-node-palette-item.is-active,
+.raw-node-palette-item:hover {
+    background: var(--di-cyan-dim);
+}
+
+/* Commands sit above node types in the same list; the tag is what tells you a
+   row summons something rather than creating it. */
+.raw-node-palette-tag.is-command {
+    background: rgba(var(--di-cyan-rgb), 0.14);
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.raw-node-palette-tag {
+    flex-shrink: 0;
+    padding: var(--di-space-1) var(--di-space-2);
+    border-radius: var(--di-radius);
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--di-text-muted);
+    font-size: var(--di-text-2);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.raw-node-palette-empty {
+    padding: var(--di-space-3) var(--di-space-3);
+    color: rgba(255, 255, 255, 0.32);
+    font-size: var(--di-text-3);
+    font-family: var(--di-mono);
+    letter-spacing: 0.08em;
+}
+
+/* Family headers exist only in browse mode (empty query) — sticky so the
+   family you are scrolling through stays named. Any typed character removes
+   them entirely. */
+.raw-node-palette-group {
+    position: sticky;
+    top: -6px; /* cancels the list's own padding so the header pins flush */
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--di-space-2) var(--di-space-3) var(--di-space-1);
+    background: var(--di-surface);
+    color: rgba(255, 255, 255, 0.55);
+    font-size: var(--di-text-2);
+    font-family: var(--di-mono);
+    letter-spacing: 0.15em;
+    text-transform: lowercase;
+    border-left: 2px solid var(--family-color);
+}
+
+.raw-node-palette-group-count {
+    color: rgba(255, 255, 255, 0.5); /* was 0.28, 2.41:1 (audit 2026-10-21 NR-07) */
+    letter-spacing: 0;
+}
+
+/* The same color the family header carries, on every row — one vocabulary
+   between palette and canvas. */
+.raw-node-palette-item {
+    border-left: 2px solid var(--family-color);
+}
+
+/* A shell places and holds its ports but computes nothing yet — it must not
+   look as alive as a node that does. */
+.raw-node-palette-item.is-shell {
+    opacity: 0.55;
+}
+
+
+
+.raw-world-type-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.72);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+    gap: var(--di-space-5);
+}
+
+.raw-world-type-label {
+    font-size: var(--di-text-3);
+    font-family: var(--di-mono);
+    letter-spacing: 0.16em;
+    text-transform: lowercase;
+    color: rgba(255, 255, 255, 0.3);
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.raw-world-type-cards {
+    display: flex;
+    gap: var(--di-space-4);
+    padding: 0;
+    align-items: stretch;
+}
+
+.raw-world-type-card {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 220px;
+    min-height: 200px;
+    padding: var(--di-space-6) var(--di-space-5);
+    background: var(--di-surface);
+    border: 1px solid var(--di-cyan-border);
+    border-radius: 0;
+    color: var(--di-text);
+    cursor: pointer;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-3);
+    transition: border-color 0.15s, background 0.15s;
+    font-family: var(--di-sans);
+
+}
+
+.raw-world-type-card:hover {
+    border-color: var(--di-cyan);
+    background: var(--di-cyan-dim);
+}
+
+.raw-world-type-icon {
+    font-size: var(--di-text-7);
+    line-height: 1;
+    opacity: 0.7;
+}
+
+.raw-world-type-card strong {
+    display: block;
+    font-size: var(--di-text-4);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+.raw-world-type-card p {
+    color: rgba(255, 255, 255, 0.44);
+    font-size: var(--di-text-3);
+    margin: 0;
+    line-height: 1.55;
+}
+
+/* Styles src/components/SpaceSyncPanel.jsx (shared, not Nodes-only) — it lives
+   here because the Nodes copy of a space's project list (RawApp.jsx) is its
+   only mounted consumer. It used to hang off the bottom of the old list box and
+   borrowed that box's edge; under the shared list it stands on its own. */
+.space-sync-row {
+    display: flex;
+    align-items: center;
+    margin-top: var(--di-space-5);
+    border: 1px solid var(--di-cyan-border);
+    background: var(--di-surface);
+}
+
+.space-sync-msg {
+    flex: 1;
+    padding: var(--di-space-3) var(--di-space-3);
+    font-size: var(--di-text-2);
+    font-family: var(--di-mono);
+    color: var(--di-text-muted);
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Two sides, each unbreakable. The row shows both local and live now, and on
+   a phone that string is wider than the column it sits in — it truncated to
+   "local v0 · 0 …", hiding the live side entirely, which is the one thing the
+   row exists to show. */
+.space-sync-side {
+    white-space: nowrap;
+}
+
+.space-sync-side + .space-sync-side {
+    margin-left: var(--di-space-3);
+}
+
+@media (max-width: 560px) {
+    .space-sync-row {
+        flex-wrap: wrap;
+    }
+    .space-sync-msg {
+        flex: 1 0 100%;
+        white-space: normal;
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--di-space-1) var(--di-space-3);
+        border-bottom: 1px solid var(--di-cyan-border);
+    }
+    .space-sync-side + .space-sync-side {
+        margin-left: 0;
+    }
+    .space-sync-btn {
+        flex: 1;
+    }
+    .space-sync-btn:first-of-type {
+        border-left: none;
+    }
+}
+
+.space-sync-msg--ok { color: var(--di-cyan); }
+.space-sync-msg--err { color: var(--di-danger); }
+
+.space-sync-btn {
+    -webkit-appearance: none;
+    appearance: none;
+    border: none;
+    border-left: 1px solid var(--di-cyan-border);
+    background: transparent;
+    color: var(--di-text-muted);
+    padding: var(--di-space-3) var(--di-space-3);
+    font-size: var(--di-text-2);
+    font-family: var(--di-mono);
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: color 0.1s, background 0.1s;
+    white-space: nowrap;
+}
+
+.space-sync-btn:hover:not(:disabled) {
+    color: var(--di-cyan);
+    background: var(--di-cyan-dim);
+}
+
+.space-sync-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.raw-chip,
+.raw-status-pill,
+.raw-user-pill,
+.raw-selection-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--di-space-2);
+    padding: var(--di-space-2) var(--di-space-3);
+    border-radius: 0;
+    font-size: var(--di-text-3);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-family: var(--di-mono);
+}
+
+.raw-chip,
+.raw-status-pill,
+.raw-user-pill {
+    background: var(--di-scrim-strong);
+    color: var(--di-text);
+}
+
+.raw-status-pill.is-connected {
+    background: rgba(var(--di-success-rgb), 0.3);
+}
+
+.raw-status-pill.is-connecting,
+.raw-status-pill.is-idle {
+    background: var(--di-surface-4);
+}
+
+.raw-status-pill.is-degraded,
+.raw-status-pill.is-disconnected {
+    background: rgba(var(--di-danger-rgb), 0.3);
+}
+
+.raw-hub-actions,
+.raw-topbar-actions,
+.raw-primitive-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--di-space-3);
+}
+
+.raw-hub-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--di-space-4);
+}
+
+.raw-inline-list,
+.raw-outliner {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: var(--di-space-3);
+}
+
+.raw-outliner button,
+.raw-asset-row {
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: 1px solid var(--di-cyan-border);
+    border-radius: 0;
+    padding: var(--di-space-3) var(--di-space-3);
+    color: var(--di-text);
+    transition: border-color 0.1s, background 0.1s;
+    display: grid;
+    grid-template-columns: 8px 1fr;
+    grid-template-rows: auto auto;
+    column-gap: var(--di-space-3);
+    align-items: center;
+}
+
+.raw-outliner-dot {
+    grid-row: 1 / 3;
+    width: 6px;
+    height: 6px;
+    border-radius: 0;
+    flex-shrink: 0;
+}
+
+.raw-outliner button strong,
+.raw-outliner button span:not(.raw-outliner-dot) {
+    grid-column: 2;
+}
+
+.raw-outliner button:hover {
+    border-color: var(--di-cyan);
+    background: var(--di-cyan-dim);
+}
+
+.raw-outliner button.is-selected {
+    border-color: var(--di-cyan);
+    background: rgba(var(--di-cyan-rgb), 0.16);
+    color: var(--di-text);
+}
+
+.raw-file-button,
+.raw-topbar-actions button,
+.raw-hub-actions button,
+.raw-primitive-row button,
+.raw-assets-list button {
+    -webkit-appearance: none;
+    appearance: none;
+    border: 1px solid var(--di-cyan-border);
+    border-radius: 0;
+    background: transparent;
+    color: var(--di-text);
+    padding: var(--di-space-3) var(--di-space-3);
+    cursor: pointer;
+    font-weight: 600;
+    transition: border-color 0.1s, background 0.1s, color 0.1s;
+}
+
+.raw-file-button:hover,
+.raw-topbar-actions button:hover,
+.raw-hub-actions button:hover,
+.raw-primitive-row button:hover,
+.raw-assets-list button:hover {
+    border-color: var(--di-cyan);
+    background: var(--di-cyan-dim);
+    color: var(--di-cyan);
+}
+
+/* Window controls are NOT in the bordered-button family above, and that was
+   most of why a window read as a card containing four smaller cards: every
+   button repeated the frame's own edge. They are the window's furniture —
+   quiet until touched. They also declared no font, so they rendered in the
+   browser's default Arial while every other word in the lane is Inter, and
+   sat at 37px against the 44px floor the rest of the lane keeps. */
+.raw-window-actions button {
+    -webkit-appearance: none;
+    appearance: none;
+    border: 1px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.42);
+    font-family: inherit;
+    font-size: var(--di-text-3);
+    font-weight: 500;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 var(--di-space-3);
+    cursor: pointer;
+    transition: color 0.1s, background 0.1s;
+}
+
+.raw-window-actions button:hover,
+.raw-window-actions button:focus-visible {
+    color: var(--di-text);
+    background: rgba(255, 255, 255, 0.08);
+}
+
+/* Close is the one that cannot be undone; it should not look like Pin. */
+.raw-window-actions button:last-child:hover,
+.raw-window-actions button:last-child:focus-visible {
+    color: var(--di-danger);
+    background: rgba(var(--di-danger-rgb), 0.12);
+}
+
+.raw-topbar-actions button.is-active {
+    border-color: var(--di-cyan);
+    background: var(--di-cyan-dim);
+    color: var(--di-cyan);
+}
+
+.raw-file-button input {
+    display: none;
+}
+
+/* Above the topbar's own z-index and outside the zen gate: this is the one message
+   in the lane whose absence costs work rather than convenience. Full width so it
+   cannot be mistaken for a chip, and it stays until the sync layer clears it. */
+.raw-sync-alert {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1600;
+    padding: var(--di-space-3) var(--di-space-4);
+    font-size: var(--di-text-3);
+    font-weight: 600;
+    color: var(--di-black);
+    background: var(--di-warning);
+    text-align: center;
+}
+
+/* Both are fixed at top:0, so without this the alert sits ON the toolbar and
+   takes away "← Projects" at the exact moment someone needs to leave and sign
+   back in. Adjacent-sibling, because the alert renders immediately before the
+   header — no JS, and it cannot get out of step with the condition. */
+.raw-sync-alert + .raw-topbar {
+    top: 40px;
+}
+
+.raw-topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1400;
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+    height: 0;
+    padding: 0;
+    overflow: hidden;
+    background: var(--di-black);
+    border-bottom: none;
+    pointer-events: none;
+    cursor: default;
+    user-select: none;
+}
+
+.raw-topbar.is-seeded {
+    height: 48px;
+    padding: 0 var(--di-space-4);
+    /* Furniture (see the window rule). */
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    pointer-events: auto;
+    overflow: visible;
+    animation: rawTopbarReveal 0.35s ease both;
+}
+
+/* A project's canvas carries the one bar (SurfaceBar, float) at the top edge;
+   the topbar sits under it. The sync alert still wins: it covers the bar, and
+   the topbar sits under the alert. */
+.raw-topbar.is-under-sbar {
+    top: var(--sbar-h);
+}
+
+.raw-sync-alert + .raw-topbar.is-under-sbar {
+    top: 40px;
+}
+
+@keyframes rawTopbarReveal {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+
+.raw-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-3);
+    min-width: 0;
+    flex-shrink: 0;
+}
+
+.raw-topbar-back {
+    -webkit-appearance: none;
+    appearance: none;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.52);
+    padding: var(--di-space-2) var(--di-space-3);
+    cursor: pointer;
+    font-size: var(--di-text-3);
+    font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.raw-topbar-back:hover {
+    background: var(--di-cyan-dim);
+    color: var(--di-cyan);
+}
+
+.raw-topbar-name {
+    font-size: var(--di-text-3);
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.72);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 180px;
+}
+
+.raw-topbar-name.is-project-only {
+    max-width: 240px;
+}
+
+.raw-topbar-center {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-3);
+    min-width: 0;
+    flex: 1;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.raw-topbar-location {
+    display: inline-flex;
+    align-items: center;
+    height: 28px;
+    padding: 0 var(--di-space-3);
+    border: 1px solid var(--di-cyan-border);
+    background: rgba(var(--di-cyan-rgb), 0.04);
+    color: rgba(255, 255, 255, 0.74);
+    font-size: var(--di-text-2);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-family: var(--di-mono);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex-shrink: 1;
+}
+
+/* Below this, Help/Chat/⋯ alone leave the pill ~40px of usable content width
+   (measured on iPhone SE, 320px) — too tight for any hint text to read as
+   more than a few ellipsis-truncated letters, short variant or not. The
+   canvas-center empty-state message (RawGraphSurface's emptyHint) has the
+   whole viewport to work with and already reads fine at this width, so the
+   topbar copy is redundant clutter here rather than useful chrome — same
+   "shed before truncating unreadably" call as raw-topbar-name/scale-control. */
+@media (max-width: 400px) {
+    .raw-topbar-location {
+        display: none;
+    }
+}
+
+.raw-topbar-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-1);
+    min-width: 0;
+    overflow: hidden;
+}
+
+.raw-topbar-crumb-group {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-1);
+    min-width: 0;
+}
+
+.raw-topbar-crumb-sep {
+    color: rgba(255, 255, 255, 0.25);
+    font-size: var(--di-text-4);
+    line-height: 1;
+    padding: 0 var(--di-space-1);
+}
+
+.raw-topbar-crumb {
+    -webkit-appearance: none;
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--di-text-muted);
+    font-size: var(--di-text-3);
+    font-family: var(--di-mono);
+    padding: var(--di-space-1) var(--di-space-2);
+    border-radius: var(--di-radius);
+    cursor: pointer;
+    white-space: nowrap;
+    line-height: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 140px;
+}
+
+.raw-topbar-crumb:hover {
+    background: rgba(var(--di-cyan-rgb), 0.08);
+    color: var(--di-cyan);
+}
+
+.raw-topbar-crumb.is-current {
+    color: rgba(255, 255, 255, 0.9);
+    font-weight: 600;
+    background: var(--di-cyan-wash);
+    border: 1px solid var(--di-cyan-border);
+}
+
+/* Depth indicator — subtle inset when inside a node */
+.raw-surface-shell.is-inside-node {
+    box-shadow: inset 0 0 0 2px rgba(var(--di-cyan-rgb), 0.08);
+}
+
+
+.raw-topbar-surfaces {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-1);
+    flex: 1;
+    justify-content: center;
+}
+
+.raw-topbar-surfaces button {
+    -webkit-appearance: none;
+    appearance: none;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: var(--di-text-muted);
+    padding: var(--di-space-2) var(--di-space-3);
+    cursor: pointer;
+    font-size: var(--di-text-3);
+    font-weight: 500;
+    transition: color 0.1s;
+}
+
+.raw-topbar-surfaces button:hover {
+    color: var(--di-text);
+}
+
+.raw-topbar-surfaces button.is-active {
+    color: var(--di-cyan);
+    border-bottom: 2px solid var(--di-cyan);
+}
+
+.raw-topbar-right {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+.raw-topbar-primary-action {
+    -webkit-appearance: none;
+    appearance: none;
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.38);
+    border-radius: 0;
+    background: var(--di-cyan-dim);
+    color: var(--di-text);
+    padding: var(--di-space-2) var(--di-space-3);
+    font-size: var(--di-text-3);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.raw-topbar-primary-action:hover {
+    background: rgba(var(--di-cyan-rgb), 0.18);
+    border-color: var(--di-cyan);
+    color: var(--di-cyan);
+}
+
+/* ── Node 0 shortcut — the root entry point ── */
+.raw-topbar-node0-action {
+    -webkit-appearance: none;
+    appearance: none;
+    border: 1px solid var(--di-cyan-border);
+    border-radius: 0;
+    background: transparent;
+    color: var(--di-cyan);
+    padding: var(--di-space-2) var(--di-space-3);
+    font-size: var(--di-text-3);
+    font-weight: 600;
+    font-family: var(--di-mono);
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+}
+
+.raw-topbar-node0-action:hover {
+    background: var(--di-cyan-dim);
+    border-color: var(--di-cyan);
+}
+
+.raw-topbar-scale-control {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+    padding: var(--di-space-2) var(--di-space-3);
+    border-radius: 0;
+    background: rgba(var(--di-cyan-rgb), 0.04);
+}
+
+.raw-topbar-scale-control label {
+    font-size: var(--di-text-3);
+    color: rgba(255, 255, 255, 0.56);
+    font-family: var(--di-mono);
+    letter-spacing: 0.02em;
+}
+
+.raw-topbar-scale-control select {
+    -webkit-appearance: none;
+    appearance: none;
+    border: none;
+    border-radius: 0;
+    /* Was a blue-violet nobody else in the lane uses — a hue with no job. */
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--di-text);
+    padding: var(--di-space-1) var(--di-space-2);
+    font-size: var(--di-text-2);
+    font-family: var(--di-mono);
+    cursor: pointer;
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.28);
+    min-width: 50px;
+}
+
+.raw-topbar-scale-control select:hover {
+    background: rgba(var(--di-cyan-rgb), 0.18);
+    border-color: rgba(var(--di-cyan-rgb), 0.48);
+}
+
+.raw-topbar-node-count {
+    -webkit-appearance: none;
+    appearance: none;
+    border: none;
+    background: transparent;
+    padding: 0 var(--di-space-1);
+    cursor: pointer;
+    font-size: var(--di-text-2);
+    color: rgba(255, 255, 255, 0.36);
+    font-family: var(--di-mono);
+    letter-spacing: 0.04em;
+    transition: color 0.1s;
+}
+
+.raw-topbar-count-compact {
+    display: none;
+}
+
+.raw-topbar-node-count:hover,
+.raw-topbar-node-count.is-active {
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.raw-topbar-overflow {
+    position: relative;
+}
+
+/* ── Graph / World surface toggles ── */
+.raw-topbar-windows {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-1);
+    flex: 1;
+    justify-content: center;
+}
+
+.raw-topbar-windows button {
+    -webkit-appearance: none;
+    appearance: none;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: var(--di-text-muted);
+    padding: var(--di-space-2) var(--di-space-3);
+    cursor: pointer;
+    font-size: var(--di-text-3);
+    font-weight: 500;
+    transition: color 0.1s, background 0.1s;
+    height: 48px;
+}
+
+.raw-topbar-windows button:hover {
+    color: var(--di-text);
+    background: var(--di-cyan-dim);
+}
+
+.raw-topbar-windows button.is-active {
+    color: var(--di-cyan);
+    border-bottom: 2px solid var(--di-cyan);
+}
+
+/* ── Overflow button ── */
+.raw-topbar-overflow-btn {
+    -webkit-appearance: none;
+    appearance: none;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.48);
+    padding: var(--di-space-2) var(--di-space-3);
+    cursor: pointer;
+    font-size: var(--di-text-5);
+    line-height: 1;
+}
+
+.raw-topbar-overflow-btn:hover {
+    background: var(--di-cyan-dim);
+    color: var(--di-text);
+}
+
+/* ── Overflow dropdown menu ── */
+.raw-topbar-overflow-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    min-width: 180px;
+    border-radius: 0;
+    background: var(--di-surface);
+    border: 1px solid var(--di-cyan-border);
+    padding: var(--di-space-2);
+    display: grid;
+    gap: var(--di-space-1);
+    z-index: 1500;
+}
+
+.raw-topbar-overflow-menu button {
+    -webkit-appearance: none;
+    appearance: none;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.72);
+    padding: var(--di-space-2) var(--di-space-3);
+    cursor: pointer;
+    font-size: var(--di-text-3);
+    font-weight: 500;
+    text-align: left;
+    width: 100%;
+}
+
+.raw-topbar-overflow-menu button:hover {
+    background: var(--di-cyan-dim);
+    color: var(--di-cyan);
+}
+
+/* At phone widths the seeded topbar becomes a horizontal scroller
+   (overflow-x:auto below), and an absolutely-positioned menu inside a
+   scroller is CLIPPED by it: measured at 390x844, the ⋯ menu's own centre
+   hit-tested to <html> — Home, Spaces, Wiki, Save to space, Clear the canvas
+   and node scale were all unreachable on a phone. Fixed to the viewport, it
+   escapes the scroller; the top is the topbar's height plus the gap. */
+@media (max-width: 640px) {
+    .raw-topbar-overflow-menu {
+        position: fixed;
+        top: 56px;
+        right: 8px;
+        max-height: calc(100dvh - 72px);
+        overflow-y: auto;
+    }
+}
+
+/* ONE JOB PER COLOUR (2026-08-18). A window and a graph card used to be the
+   same rectangle — the same cyan hairline, the same square corner, the same
+   near-black fill, neither casting a shadow — so nothing in the picture said
+   which one lay on the canvas and which floated above it. The fix is not a
+   nicer frame, it is giving each colour a single job:
+     neutral   — furniture (this window, the palette, the topbar, the HUD)
+     family    — what a node IS (its card's edge and icon; the stripe below)
+     cyan      — interaction only (selected, hover, focus)
+     port hue  — data type (wires, unchanged)
+   A shadow cannot carry depth here: black on black is invisible (measured).
+   Depth comes from the lifted fill plus the one-pixel top highlight.
+   `--window-accent` is set per window by DesktopWindow from its node's family,
+   so a window and its card are visibly the same node. Windows with no node
+   behind them (Outliner, Chat) fall back to the neutral edge, which is honest:
+   they are tools, not nodes. */
+.raw-window {
+    position: fixed;
+    top: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--di-surface-2);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-top: 2px solid var(--window-accent);
+    border-radius: 0;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 24px 60px rgba(0, 0, 0, 0.9);
+    overflow: hidden;
+}
+
+.raw-window-header {
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--di-space-3);
+    padding: var(--di-space-2) var(--di-space-3) var(--di-space-2) var(--di-space-3);
+    cursor: grab;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.025);
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* Both classes have been on the markup since windows existed and neither had
+   a single rule, so a pinned window looked exactly like an unpinned one and a
+   minimized one kept a divider under a body that was no longer there. */
+.raw-window.is-pinned .raw-window-header::after {
+    content: 'pinned';
+    font-family: var(--di-mono);
+    font-size: var(--di-text-1);
+    letter-spacing: 0.16em;
+    color: rgba(255, 255, 255, 0.3);
+    order: 3;
+    flex: 0 0 auto;
+}
+
+.raw-window.is-minimized .raw-window-header {
+    border-bottom-color: transparent;
+}
+
+/* A maximised window is holding the whole workspace, so its edge stops being
+   furniture and becomes the frame of what you are working on: the shadow that
+   lifted it off the canvas has nothing left to lift it off. */
+.raw-window.is-maximized {
+    box-shadow: none;
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+.raw-window.is-maximized .raw-window-header::after {
+    content: none;
+}
+
+/* A window placed in the world is scaled with the canvas — the whole window,
+   from its own top-left, so it shrinks toward where it stands rather than
+   toward the page corner. */
+.raw-window.is-world {
+    transform-origin: 0 0;
+}
+
+/* The window title used to be nothing but this zero margin, which left its
+   size and weight to the browser's built-in h3 — 18.72px, louder than any
+   authored label in the lane and the reason a window shouted while its card
+   whispered at 12px. */
+.raw-window-header h3 {
+    margin: 0;
+    font-size: var(--di-text-3);
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 1.25;
+}
+
+.raw-property-sheet-header h4 {
+    margin: 0;
+}
+
+/* Rename lives on the title itself: the button IS the title, visually —
+   no chrome until it is touched. */
+.raw-property-title-button {
+    all: unset;
+    cursor: text;
+    display: inline-block;
+    min-width: 40px;
+    border-bottom: 1px dashed transparent;
+}
+.raw-property-title-button:hover,
+.raw-property-title-button:focus-visible {
+    border-bottom-color: rgba(var(--di-cyan-rgb), 0.55);
+}
+.raw-property-title-input {
+    font: inherit;
+    font-weight: 600;
+    width: 100%;
+    box-sizing: border-box;
+    background: var(--di-cyan-wash);
+    color: inherit;
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.45);
+    border-radius: var(--di-radius);
+    padding: var(--di-space-1) var(--di-space-2);
+}
+
+/* Says the family, in the family's colour — "the room", not UNIVERSE.WORLD.
+   The cards started speaking plainly when families landed; the windows were
+   the half left behind, still showing the code's internal type id. Lowercase,
+   because that is how the palette and the cards write these words. */
+.raw-window-kicker {
+    display: block;
+    font-size: var(--di-text-2);
+    letter-spacing: 0.14em;
+    color: var(--window-accent);
+    font-family: var(--di-mono);
+}
+
+.raw-window-actions {
+    /* Above the resize handles (z 12): the top-right corner handle is 14px square
+       and used to lie over the Close button, so Close could not be clicked. */
+    position: relative;
+    z-index: 13;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--di-space-2);
+    justify-content: flex-end;
+}
+
+.raw-window-body {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.raw-window-resizer {
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    width: 22px;
+    height: 22px;
+    cursor: nwse-resize;
+    z-index: 3;
+    border-radius: 0;
+    /* A button now (it takes the keyboard); none of a button's furniture. */
+    appearance: none;
+    border: 0;
+    padding: 0;
+    min-width: 0;
+    min-height: 0;
+    /* Two visible corner strokes: the handle existed for weeks as a 16px
+       4%-alpha square nobody could find, wedged against the window's own
+       corner buttons over a pointer-hungry canvas ("i can't change size",
+       2026-08-20). An affordance that cannot be seen is not an affordance. */
+    background:
+        linear-gradient(135deg,
+            transparent 52%, rgba(var(--di-cyan-rgb), 0.45) 52%, rgba(var(--di-cyan-rgb), 0.45) 60%,
+            transparent 60%, transparent 70%,
+            rgba(var(--di-cyan-rgb), 0.45) 70%, rgba(var(--di-cyan-rgb), 0.45) 78%, transparent 78%);
+    opacity: 0.75;
+    /* Above every panel's own corner chrome — the handle owns this corner. */
+    z-index: 12;
+    touch-action: none;
+    -webkit-user-select: none;
+}
+
+.raw-window-resizer:hover {
+    opacity: 1;
+}
+
+/* Eight resize handles — every edge and every corner, inside the frame so
+   overflow:hidden cannot clip them. Thin along the edges, 14px in the
+   corners; the painted SE grip above stays the one visible affordance and
+   doubles as the SE corner. */
+.raw-window-handle {
+    position: absolute;
+    z-index: 12;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    background: transparent;
+}
+.raw-window-handle.n,
+.raw-window-handle.s {
+    left: 14px;
+    right: 14px;
+    height: 6px;
+    cursor: ns-resize;
+}
+.raw-window-handle.e,
+.raw-window-handle.w {
+    top: 14px;
+    bottom: 14px;
+    width: 6px;
+    cursor: ew-resize;
+}
+.raw-window-handle.n { top: 0; }
+.raw-window-handle.s { bottom: 0; }
+.raw-window-handle.e { right: 0; }
+.raw-window-handle.w { left: 0; }
+.raw-window-handle.ne,
+.raw-window-handle.nw,
+.raw-window-handle.sw {
+    width: 14px;
+    height: 14px;
+}
+.raw-window-handle.ne { top: 0; right: 0; cursor: nesw-resize; }
+.raw-window-handle.nw { top: 0; left: 0; cursor: nwse-resize; }
+.raw-window-handle.sw { bottom: 0; left: 0; cursor: nesw-resize; }
+/* A finger needs more than 6px. */
+@media (pointer: coarse) {
+    .raw-window-handle.n,
+    .raw-window-handle.s { height: 14px; }
+    .raw-window-handle.e,
+    .raw-window-handle.w { width: 14px; }
+    .raw-window-handle.ne,
+    .raw-window-handle.nw,
+    .raw-window-handle.sw { width: 28px; height: 28px; }
+    .raw-window-resizer { width: 32px; height: 32px; }
+}
+
+/* ── World panel window ── */
+
+.raw-world-panel {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+.raw-world-panel-actions {
+    position: absolute;
+    bottom: 10px;
+    /* Clear of the window's resize corner: at right:10 the ⤢/● cluster sat
+       exactly ON the resize handle and swallowed its pointer — the literal
+       "i can't change size" of the room window (2026-08-20). */
+    right: 34px;
+    display: flex;
+    gap: var(--di-space-2);
+    z-index: 10;
+}
+
+/* Controls sitting ON the live 3D content: furniture at rest (see the window
+   rule), cyan only under the pointer. Three permanently-cyan buttons over a
+   scene pull the eye away from the scene. */
+.raw-world-panel-btn {
+    -webkit-appearance: none;
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: var(--di-scrim);
+    color: rgba(255, 255, 255, 0.62);
+    width: 28px;
+    height: 28px;
+    cursor: pointer;
+    font-size: var(--di-text-4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    transition: background 0.1s;
+}
+
+.raw-world-panel-btn:hover,
+.raw-world-panel-btn:focus-visible {
+    background: var(--di-cyan-dim);
+    border-color: var(--di-cyan);
+    color: var(--di-cyan);
+}
+
+.raw-world-panel-btn.is-live {
+    color: var(--di-danger);
+    border-color: var(--di-danger);
+    background: rgba(var(--di-danger-rgb), 0.12);
+}
+
+/* ── World fullscreen mode ── */
+
+.raw-world-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+}
+
+
+.raw-viewport-shell,
+.raw-cursor-layer {
+    position: absolute;
+    inset: 0;
+}
+
+.raw-viewport-shell {
+    background: var(--di-surface);
+}
+
+.raw-viewport-empty-hint {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+}
+
+.raw-viewport-empty-stage {
+    position: absolute;
+    inset: 32px;
+    border: 1px dashed rgba(var(--di-cyan-rgb), 0.16);
+    background: radial-gradient(circle at center, rgba(var(--di-cyan-rgb), 0.05), transparent 54%);
+}
+
+.raw-viewport-empty-grid {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(0deg, rgba(var(--di-cyan-rgb), 0.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(var(--di-cyan-rgb), 0.07) 1px, transparent 1px);
+    background-size: 36px 36px;
+}
+
+.raw-viewport-empty-crosshair {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 84px;
+    height: 84px;
+    transform: translate(-50%, -50%);
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.24);
+}
+
+.raw-viewport-empty-crosshair::before,
+.raw-viewport-empty-crosshair::after {
+    content: '';
+    position: absolute;
+    background: rgba(var(--di-cyan-rgb), 0.24);
+}
+
+.raw-viewport-empty-crosshair::before {
+    left: 50%;
+    top: -20px;
+    width: 1px;
+    height: 124px;
+}
+
+.raw-viewport-empty-crosshair::after {
+    top: 50%;
+    left: -20px;
+    width: 124px;
+    height: 1px;
+}
+
+.raw-viewport-empty-panel {
+    position: relative;
+    z-index: 1;
+    justify-self: center;
+    align-self: center;
+    display: grid;
+    gap: var(--di-space-3);
+    width: min(320px, calc(100vw - 80px));
+    padding: var(--di-space-4);
+    border: 1px solid var(--di-cyan-border);
+    background: var(--di-scrim-strong);
+    box-shadow: 0 0 0 1px var(--di-cyan-wash);
+    text-align: center;
+}
+
+.raw-viewport-empty-panel strong {
+    font-size: var(--di-text-6);
+    line-height: 1.2;
+    color: var(--di-text);
+}
+
+.raw-viewport-empty-panel p {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.62);
+    line-height: 1.5;
+}
+
+.raw-viewport-empty-panel button {
+    -webkit-appearance: none;
+    appearance: none;
+    justify-self: center;
+    border: 1px solid var(--di-cyan-border);
+    background: rgba(var(--di-cyan-rgb), 0.08);
+    color: var(--di-text);
+    padding: var(--di-space-3) var(--di-space-3);
+    cursor: pointer;
+}
+
+.raw-viewport-empty-panel button:hover {
+    background: rgba(var(--di-cyan-rgb), 0.16);
+    border-color: var(--di-cyan);
+    color: var(--di-cyan);
+}
+
+.raw-cursor-layer {
+    pointer-events: none;
+}
+
+.raw-cursor-marker {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 14px;
+    height: 14px;
+    border-radius: 0;
+    background: var(--di-warning);
+    box-shadow: 0 0 0 3px rgba(var(--di-warning-rgb), 0.2);
+}
+
+.raw-cursor-marker span,
+.raw-selection-pill {
+    position: absolute;
+    top: 16px;
+    left: 0;
+    white-space: nowrap;
+    background: var(--di-surface);
+    color: var(--di-text);
+    border-radius: 0;
+    padding: var(--di-space-1) var(--di-space-3);
+    font-size: var(--di-text-2);
+}
+
+.raw-selection-pill {
+    position: static;
+}
+
+.raw-property-sheet,
+.raw-window-stack,
+.raw-activity-list {
+    height: 100%;
+    overflow: auto;
+    padding: 0;
+}
+
+.raw-property-sheet {
+    display: flex;
+    flex-direction: column;
+}
+
+.raw-property-empty {
+    margin: 0;
+    padding: 0 var(--di-space-4) var(--di-space-4);
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+}
+
+.raw-property-sheet-header {
+    padding: var(--di-space-4) var(--di-space-4) var(--di-space-3);
+    border-bottom: 1px solid var(--di-cyan-border);
+    flex-shrink: 0;
+}
+
+.raw-property-sheet-header h4 {
+    font-size: var(--di-text-4);
+    font-weight: 600;
+    color: var(--di-text);
+    margin: 0 0 var(--di-space-1);
+}
+
+.raw-property-sheet-header p {
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+    font-family: var(--di-mono);
+    letter-spacing: 0.04em;
+    margin: 0;
+}
+
+.raw-property-open {
+    -webkit-appearance: none;
+    appearance: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    width: 100%;
+    min-height: 28px;
+    padding: 0 var(--di-space-4);
+    border: 0;
+    border-bottom: 1px solid var(--di-cyan-border);
+    border-radius: 0;
+    background: transparent;
+    color: var(--di-cyan);
+    font-family: inherit;
+    font-size: var(--di-text-3);
+    text-align: left;
+    cursor: pointer;
+}
+
+.raw-property-open kbd {
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+}
+
+.raw-property-open:hover,
+.raw-property-open:focus-visible {
+    background: rgba(var(--di-cyan-rgb), 0.12);
+}
+
+/* A finger has no double-click, so on a coarse pointer the sheet's first row
+   is a full 44px Open. */
+@media (hover: none), (pointer: coarse) {
+    .raw-property-open {
+        min-height: 44px;
+    }
+}
+
+.raw-property-sections-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: var(--di-space-3) var(--di-space-4) var(--di-space-4);
+}
+
+.raw-property-section {
+    padding-top: var(--di-space-3);
+    border-top: 1px solid var(--di-cyan-border);
+    margin-top: var(--di-space-3);
+}
+
+.raw-property-section:first-child {
+    border-top: none;
+    margin-top: 0;
+    padding-top: 0;
+}
+
+.raw-property-section h5 {
+    font-size: var(--di-text-2);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: rgba(255, 255, 255, 0.5); /* was 0.36, 3.24:1 (audit 2026-10-21 NR-07) */
+    font-family: var(--di-mono);
+    margin: 0 0 var(--di-space-3);
+}
+
+.raw-property-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--di-space-2);
+}
+
+.raw-property-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-1);
+    font-size: var(--di-text-3);
+}
+
+.raw-property-field > span {
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+    letter-spacing: 0.02em;
+    font-family: var(--di-mono);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* A port with a wire into it: the box stays, greyed, and the label says why.
+   Hiding the field instead made a landed wire look like a lost setting. */
+.raw-property-wired {
+    margin-left: var(--di-space-2);
+    font-style: normal;
+    font-size: var(--di-text-1);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--di-cyan);
+}
+
+.raw-property-field.is-wired > span {
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.raw-property-field input:disabled,
+.raw-property-field textarea:disabled,
+.raw-property-field select:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.raw-checkbox-field {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    grid-column: 1 / -1;
+}
+
+.raw-property-field input[type='text'],
+.raw-property-field input[type='number'],
+.raw-property-field textarea,
+.raw-property-field select,
+.raw-hub-actions input {
+    width: 100%;
+    border-radius: 0;
+    border: 1px solid var(--di-cyan-border);
+    background: rgba(var(--di-cyan-rgb), 0.04);
+    color: var(--di-text);
+    padding: var(--di-space-2) var(--di-space-3);
+    font-size: var(--di-text-3);
+    font-family: inherit;
+    -webkit-appearance: none;
+    appearance: none;
+    -moz-appearance: textfield;
+    box-sizing: border-box;
+    transition: border-color 0.12s, background 0.12s;
+}
+
+.raw-property-field input[type='text']:focus,
+.raw-property-field input[type='number']:focus,
+.raw-property-field textarea:focus,
+.raw-property-field select:focus {
+    outline: none;
+    border-color: var(--di-cyan);
+    background: var(--di-cyan-dim);
+}
+
+.raw-property-field input[type='number']::-webkit-inner-spin-button,
+.raw-property-field input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.raw-property-field input[type='color'] {
+    width: 100%;
+    height: 34px;
+    border-radius: 0;
+    border: 1px solid var(--di-cyan-border);
+    background: rgba(var(--di-cyan-rgb), 0.04);
+    padding: var(--di-space-1) var(--di-space-2);
+    cursor: pointer;
+}
+
+.raw-property-field input[type='checkbox'] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--di-cyan);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.raw-full-width-field {
+    grid-column: 1 / -1;
+}
+
+/* A sentence a field is read with (PropertyInspector's FieldNote). Dim and
+   warm — the first one is a licence line, and it must stay legible without
+   shouting. Never white: this sheet can be on a projector. */
+.raw-property-connection {
+    color: var(--di-text-muted);
+    font-size: var(--di-text-3);
+    line-height: 1.4;
+}
+
+.raw-property-note {
+    margin: 0;
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    line-height: 1.5;
+    color: var(--di-note-ink);
+}
+
+.raw-property-note a {
+    color: var(--di-note-link);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.raw-window-stack {
+    /* height 100% WITH padding: content-box made the pane 32px taller than
+       the body (overflow hidden), and a List's last row could never be
+       scrolled into view (Nodes audit F5). */
+    box-sizing: border-box;
+    height: 100%;
+    overflow: auto;
+    padding: var(--di-space-4);
+}
+
+/* view.library — Studio's Create window as a panel node. */
+.raw-create-section + .raw-create-section {
+    margin-top: var(--di-space-4);
+}
+
+.raw-create-label {
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--di-text-muted);
+    margin-bottom: var(--di-space-2);
+}
+
+.raw-create-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: var(--di-space-2);
+}
+
+.raw-create-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--di-space-1);
+    /* 44px is the one-finger floor this project holds every control to; a
+       shape grid is exactly where a phone visitor taps first. */
+    min-height: 56px;
+    padding: var(--di-space-2) var(--di-space-1);
+    background: transparent;
+    /* Neutral at rest, cyan under the pointer — the same rule the windows, the
+       zoom cluster and the viewport buttons follow. Fifteen permanently-cyan
+       boxes would out-shout the scene they are for putting things into. */
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 0;
+    color: rgba(255, 255, 255, 0.78);
+    font-size: var(--di-text-2);
+    cursor: pointer;
+    transition: border-color 0.1s, background 0.1s, color 0.1s;
+}
+
+.raw-create-btn:hover,
+.raw-create-btn:focus-visible {
+    background: rgba(var(--di-cyan-rgb), 0.08);
+    border-color: var(--di-cyan);
+    color: var(--di-cyan);
+}
+
+.raw-create-icon {
+    font-size: var(--di-text-5);
+    line-height: 1;
+}
+
+/* view.publish — what a visitor to the public page gets. Same rules as the
+   Create panel: neutral at rest, cyan only for the chosen state, 44px floor on
+   anything a finger lands on, radius 0. */
+.raw-publish-section + .raw-publish-section {
+    margin-top: var(--di-space-5);
+    padding-top: var(--di-space-4);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.raw-publish-heading {
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--di-text-muted);
+    margin: 0 0 var(--di-space-2);
+}
+
+.raw-publish-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--di-space-2);
+}
+
+.raw-publish-choice {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding: var(--di-space-2) var(--di-space-3);
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 0;
+    color: rgba(255, 255, 255, 0.78);
+    font-family: inherit;
+    font-size: var(--di-text-3);
+    cursor: pointer;
+    transition: border-color 0.1s, background 0.1s, color 0.1s;
+}
+
+.raw-publish-choice:hover,
+.raw-publish-choice:focus-visible {
+    background: rgba(var(--di-cyan-rgb), 0.08);
+    border-color: var(--di-cyan);
+    color: var(--di-cyan);
+}
+
+.raw-publish-choice.is-on {
+    border-color: var(--di-cyan);
+    color: var(--di-cyan);
+    background: var(--di-line);
+}
+
+.raw-publish-hint {
+    margin: var(--di-space-2) 0 0;
+    font-size: var(--di-text-2);
+    line-height: 1.5;
+    color: var(--di-text-muted);
+}
+
+.raw-publish-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-3);
+    min-height: 44px;
+    color: rgba(255, 255, 255, 0.82);
+    font-size: var(--di-text-3);
+    cursor: pointer;
+}
+
+.raw-publish-toggle input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--di-cyan);
+    cursor: pointer;
+}
+
+.raw-publish-url {
+    margin: 0 0 var(--di-space-2);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    color: rgba(255, 255, 255, 0.82);
+    word-break: break-all;
+}
+
+.raw-publish-copy {
+    min-height: 44px;
+    padding: var(--di-space-2) var(--di-space-3);
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 0;
+    color: rgba(255, 255, 255, 0.78);
+    font-family: inherit;
+    font-size: var(--di-text-3);
+    cursor: pointer;
+    transition: border-color 0.1s, background 0.1s, color 0.1s;
+}
+
+.raw-publish-copy:hover,
+.raw-publish-copy:focus-visible {
+    background: rgba(var(--di-cyan-rgb), 0.08);
+    border-color: var(--di-cyan);
+    color: var(--di-cyan);
+}
+
+.raw-publish-status {
+    margin: var(--di-space-3) 0 0;
+    font-size: var(--di-text-2);
+    line-height: 1.5;
+    color: var(--di-text-muted);
+}
+
+.raw-publish-status.is-warn {
+    color: var(--di-warning);
+}
+
+.raw-text-panel {
+    display: flex;
+    align-items: flex-start;
+}
+
+.raw-text-panel-content {
+    margin: 0;
+    font-size: var(--raw-text-body);
+    line-height: 20px;
+    color: var(--di-text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+}
+
+/* The editable Text panel. `align-items: flex-start` on the parent would
+   shrink-wrap the box to its content, so the writing area is stretched back
+   to the window: a note is written by clicking anywhere in it, not by
+   hunting the last line of text. */
+.raw-text-panel-input {
+    align-self: stretch;
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    resize: none;
+    font: inherit;
+    font-size: var(--raw-text-body);
+    line-height: 20px;
+    color: var(--di-text);
+    overflow-wrap: anywhere;
+}
+
+.raw-text-panel-input::placeholder {
+    color: rgba(255, 255, 255, 0.35);
+}
+
+.raw-text-panel-input:focus-visible {
+    outline: 1px solid rgba(var(--di-cyan-rgb), 0.85);
+    outline-offset: 4px;
+}
+
+.raw-text-panel-driven {
+    margin: var(--di-space-3) 0 0;
+    font-size: var(--di-text-3);
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.raw-chat-panel {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    height: 100%;
+}
+
+.raw-chat-tabs {
+    display: flex;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--di-cyan-border);
+}
+
+.raw-chat-tab {
+    flex: 1;
+    background: transparent;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    /* 40px+ of height on a phone: this is the control that decides which room
+       you are talking into, and a mis-tap sends a private line to the wrong
+       four people. */
+    padding: var(--di-space-3) var(--di-space-2);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--di-text-muted);
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.raw-chat-tab.is-active {
+    color: var(--di-cyan);
+    border-bottom-color: var(--di-cyan);
+}
+
+.raw-chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: var(--di-space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-3);
+}
+
+.raw-chat-message {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-1);
+}
+
+.raw-chat-message-author {
+    font-size: var(--di-text-2);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--di-text-muted);
+    font-family: var(--di-mono);
+}
+
+.raw-chat-message-author {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+}
+
+.raw-chat-message.is-self .raw-chat-message-author {
+    color: var(--di-cyan);
+}
+
+/* What an answer cost, under it: quieter than the author line, never louder than the words. */
+.raw-chat-message-usage {
+    display: block;
+    margin-top: var(--di-space-1);
+    font-size: var(--di-text-1);
+    letter-spacing: 0.04em;
+    color: var(--di-text-muted);
+    font-family: var(--di-mono);
+}
+
+/* Only ever rendered for an admin, in the space room. Deliberately quiet: it
+   is an adult's eraser, not a control the children are invited to press. */
+.raw-chat-message-remove {
+    background: transparent;
+    border: 0;
+    color: var(--di-text-muted);
+    cursor: pointer;
+    font-size: var(--di-text-4);
+    line-height: 1;
+    padding: var(--di-space-1) var(--di-space-2);
+    margin: -4px 0;
+}
+
+.raw-chat-message-remove:hover {
+    color: var(--di-danger);
+}
+
+.raw-chat-message-text {
+    margin: 0;
+    font-size: var(--di-text-4);
+    line-height: 1.4;
+    color: var(--di-text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.raw-chat-input-row {
+    display: flex;
+    gap: var(--di-space-2);
+    /* right padding clears the 16px window resize handle at bottom-right —
+       it paints and hit-tests over the Send button's corner otherwise */
+    padding: var(--di-space-3) var(--di-space-6) var(--di-space-3) var(--di-space-3);
+    border-top: 1px solid var(--di-cyan-border);
+}
+
+.raw-chat-input {
+    flex: 1;
+    /* A flex item will not shrink below its intrinsic width without this, and a
+       bare <input> is ~258px wide by default. In a 280px window at 390px that
+       pushed the whole row to 325px: Send sat outside the window, and the
+       horizontal scroll it created shifted the tabs and everybody's messages
+       off the left edge as soon as anyone touched the field. Measured on the
+       phone profile 2026-08-26 — it predates space chat. */
+    min-width: 0;
+    background: transparent;
+    border: 1px solid var(--di-cyan-border);
+    outline: none;
+    color: var(--di-text);
+    padding: var(--di-space-2) var(--di-space-3);
+    font-size: var(--di-text-3);
+    font-family: var(--di-mono);
+}
+
+.raw-chat-input::placeholder {
+    color: rgba(255, 255, 255, 0.28);
+}
+
+.raw-chat-input-row button {
+    flex-shrink: 0;
+}
+
+.raw-image-panel {
+    width: 100%;
+    height: 100%;
+    background: var(--di-surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.raw-image-panel-empty {
+    align-items: center;
+    justify-content: center;
+}
+
+.raw-image-panel-empty p {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.52);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-3);
+}
+
+.raw-image-panel-media {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: var(--di-surface);
+}
+
+.raw-assets-list,
+.raw-activity-list {
+    display: grid;
+    gap: var(--di-space-3);
+}
+
+.raw-asset-row,
+.raw-activity-row {
+    display: grid;
+    gap: var(--di-space-1);
+}
+
+.raw-activity-row strong,
+.raw-asset-row strong,
+.raw-outliner strong {
+    font-family: var(--di-mono);
+    font-size: var(--di-text-3);
+    text-transform: uppercase;
+}
+
+.raw-empty-state,
+.raw-overlay-message {
+    padding: var(--di-space-4);
+    border-radius: 0;
+    background: var(--di-surface);
+    color: rgba(255, 255, 255, 0.48);
+}
+
+/* The blank canvas is where a beginner lands, and it opens in zen — no topbar,
+   no menu, nothing to press. So the one offer that matters lives here — in the
+   LOWER band, because the hint says "double-click", the centre is where people
+   double-click, and the audit watched a double-click land on the button and
+   inject a demo scene into somebody's node. */
+.raw-empty-state {
+    position: absolute;
+    top: auto;
+    bottom: 14%;
+    left: 50%;
+    transform: translate(-50%, 0);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--di-space-3);
+    text-align: center;
+    font-family: var(--di-sans);
+}
+
+.raw-empty-state p {
+    margin: 0;
+    font-size: var(--di-text-3);
+}
+
+.raw-empty-state button {
+    -webkit-appearance: none;
+    appearance: none;
+    min-height: 44px;
+    padding: 0 var(--di-space-5);
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.5);
+    border-radius: 0;
+    background: var(--di-line);
+    color: var(--di-cyan);
+    font-family: inherit;
+    font-size: var(--di-text-4);
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.raw-empty-state button:hover {
+    background: rgba(var(--di-cyan-rgb), 0.26);
+}
+
+.raw-overlay-message {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 1300;
+}
+
+.raw-overlay-message.is-error,
+.raw-activity-row.is-error {
+    background: rgba(var(--di-danger-rgb), 0.28);
+    color: var(--di-danger);
+}
+
+.raw-activity-row.is-warning {
+    background: rgba(var(--di-warning-rgb), 0.26);
+    color: var(--di-warning);
+}
+
+.raw-view-surface {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--di-surface);
+    overflow: hidden;
+    cursor: grab;
+}
+
+.raw-view-canvas-stage {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+}
+
+.raw-view-zoom-controls {
+    position: absolute;
+    bottom: 16px;
+    right: 16px;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+    padding: var(--di-space-2) var(--di-space-2);
+    border: 1px solid var(--di-cyan-border);
+    background: var(--di-scrim-strong);
+}
+
+.raw-view-zoom-controls button {
+    min-width: 28px;
+    height: 28px;
+    border: 1px solid var(--di-cyan-border);
+    background: var(--di-black);
+    color: var(--di-text);
+    cursor: pointer;
+    font-size: var(--di-text-5);
+}
+
+.raw-view-zoom-controls span {
+    min-width: 44px;
+    text-align: center;
+    font-size: var(--di-text-3);
+    color: var(--di-text);
+}
+
+.raw-empty-view-state,
+.raw-graph-surface-header {
+    max-width: 34rem;
+    margin: var(--di-space-6);
+    padding: var(--di-space-5);
+    border-radius: 0;
+    border: 1px solid var(--di-cyan-border);
+    background: var(--di-surface);
+
+}
+
+.raw-empty-view-state h2,
+.raw-graph-surface-header h2 {
+    margin: 0 0 var(--di-space-2);
+}
+
+.raw-empty-view-state p,
+.raw-graph-surface-header p {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.50);
+}
+
+.raw-surface-shell {
+    position: relative;
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+
+.raw-surface-workflow {
+    margin: var(--di-space-3) var(--di-space-4) 0;
+    z-index: 4;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--di-space-4);
+    padding: var(--di-space-3) var(--di-space-4);
+    border: 1px solid var(--di-cyan-border);
+    background: var(--di-scrim-strong);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+
+.raw-surface-workflow-copy {
+    max-width: 44rem;
+}
+
+.raw-surface-workflow-copy strong {
+    display: block;
+    margin: 0 0 var(--di-space-1);
+    font-size: var(--di-text-3);
+    color: var(--di-text);
+    letter-spacing: 0.02em;
+}
+
+.raw-surface-workflow-copy p {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.62);
+    font-size: var(--di-text-3);
+    line-height: 1.45;
+}
+
+.raw-surface-workflow-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--di-space-2);
+}
+
+.raw-surface-workflow-actions button {
+    -webkit-appearance: none;
+    appearance: none;
+    border: 1px solid var(--di-cyan-border);
+    border-radius: 0;
+    background: rgba(var(--di-cyan-rgb), 0.08);
+    color: var(--di-text);
+    padding: var(--di-space-2) var(--di-space-3);
+    font-size: var(--di-text-3);
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.raw-surface-workflow-actions button:hover {
+    background: rgba(var(--di-cyan-rgb), 0.16);
+    border-color: var(--di-cyan);
+    color: var(--di-cyan);
+}
+
+.raw-topbar-help-action {
+    -webkit-appearance: none;
+    appearance: none;
+    /* Furniture at rest, cyan only under the pointer (see the window rule):
+       a topbar button that is permanently accent-coloured competes with the
+       selected node for the eye and wins, which is exactly backwards. */
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(255, 255, 255, 0.72);
+    padding: var(--di-space-3) var(--di-space-3);
+    font-size: var(--di-text-3);
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.raw-topbar-help-action:hover {
+    background: rgba(var(--di-cyan-rgb), 0.16);
+    border-color: var(--di-cyan);
+    color: var(--di-cyan);
+}
+
+@media (max-width: 900px) {
+    .raw-surface-workflow {
+        flex-direction: column;
+    }
+
+    .raw-surface-workflow-actions {
+        justify-content: flex-start;
+    }
+}
+
+.raw-topbar h1 {
+    margin: var(--di-space-2) 0 var(--di-space-1);
+    font-size: 30px;
+}
+
+.raw-topbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--di-space-3);
+    justify-content: flex-end;
+}
+
+/* The settings column (owner, 2026-10-05): a fixed column on the right, in the
+   page's layout beside the canvas. The canvas gives the width up and re-fits;
+   no card is ever behind it. */
+.raw-workbench {
+    position: relative;
+    /* The column's default width (settingsColumn.js COLUMN_DEFAULT_WIDTH);
+       RawEditor sets the remembered one inline on the column. */
+    --raw-column-w: 320px;
+}
+
+.raw-workbench.has-column {
+    display: flex;
+    align-items: flex-start;
+}
+
+.raw-workbench.has-column > .raw-surface-shell {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.raw-selection-scaffold {
+    position: sticky;
+    top: 0;
+    flex: 0 0 var(--raw-column-w);
+    width: var(--raw-column-w);
+    box-sizing: border-box;
+    /* Starts BELOW the bar, which RawEditor measures and publishes as a
+       custom property (an inline `top` would beat the phone rule below). It
+       used to start at 0 with the bar's height as padding: z 1350 over the
+       bar (z 60), so with the one bar (#778) it covered Chat, ?, ⋯ and the
+       account cell (measured 2026-10-07, 1920x1080, Help open). */
+    margin-top: var(--raw-scaffold-top);
+    height: calc(100vh - var(--raw-scaffold-top));
+    height: calc(100dvh - var(--raw-scaffold-top));
+    z-index: 1350;
+    border-radius: 0;
+    background: var(--di-surface);
+    border: 1px solid var(--di-cyan-border);
+    border-top: none;
+    border-bottom: none;
+    border-right: none;
+
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.raw-selection-scaffold:focus { outline: none }
+.raw-selection-scaffold:focus-visible { outline: 2px solid var(--di-cyan); outline-offset: 2px }
+
+/* Drag handle on the column's left edge; arrows resize it from the keyboard. */
+.raw-column-resize {
+    position: absolute;
+    left: -3px;
+    top: 0;
+    bottom: 0;
+    width: 7px;
+    cursor: col-resize;
+    z-index: 2;
+    touch-action: none;
+}
+.raw-column-resize:hover,
+.raw-column-resize:focus-visible { background: var(--di-cyan-border); outline: none }
+
+.raw-property-close {
+    all: unset;
+    box-sizing: border-box;
+    float: right;
+    width: 28px;
+    height: 28px;
+    line-height: 26px;
+    text-align: center;
+    font-size: var(--di-text-5);
+    cursor: pointer;
+    border: 1px solid transparent;
+    border-radius: 0;
+    color: var(--di-text-muted);
+}
+.raw-property-close:hover,
+.raw-property-close:focus-visible { color: var(--di-text); border-color: var(--di-cyan-border) }
+
+.raw-graph-surface {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    cursor: crosshair;
+    touch-action: none;
+    user-select: none;
+    background:
+        linear-gradient(0deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+        var(--di-surface);
+    background-size: 36px 36px;
+}
+
+.raw-graph-stage-shell {
+    position: relative;
+}
+
+.raw-graph-stage {
+    position: relative;
+    /* The cards are the core: they paint over the wordmark and the zoom strip
+       (both z 0), never under them. */
+    z-index: 1;
+    transform-origin: 0 0;
+}
+
+/* Zen: the zoom controls stop being resident, but are never removed.
+   On a fine pointer the wheel already zooms, so they can go entirely — the
+   palette brings the chrome back. On a coarse pointer there IS no wheel, so
+   they are the only way to zoom: they idle at low opacity and come back the
+   moment a finger or the keyboard reaches them. Removing them there would
+   undo a real touch fix (see known-fixes: zoom buttons vs double-tap). */
+.raw-graph-zoom-controls.is-chromeless {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease;
+}
+
+@media (pointer: coarse) {
+    .raw-graph-zoom-controls.is-chromeless {
+        opacity: 0.28;
+        pointer-events: auto;
+    }
+    .raw-graph-zoom-controls.is-chromeless:hover,
+    .raw-graph-zoom-controls.is-chromeless:focus-within,
+    .raw-graph-zoom-controls.is-chromeless:active {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .raw-graph-zoom-controls.is-chromeless { transition: none; }
+}
+
+/* The zoom strip's own rules live in rawChrome.css (one cell style, tokens). */
+
+.raw-graph-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--di-space-4);
+    padding: 0 var(--di-space-6) var(--di-space-6);
+}
+
+/* The card's edge is its FAMILY, not the lane's accent. `--card-family` is set
+   per card by RawGraphSurface; the plain cyan declaration above it is the
+   fallback for engines without color-mix() and for a node whose type has no
+   family yet. Before this, every card in every family wore the same cyan edge
+   and the family was a 10px word on the right — unreadable at arm's length,
+   invisible at half zoom, and identical to the chrome around it. */
+.raw-graph-node-card {
+    background: var(--di-black);
+    border: 1px solid var(--di-cyan-border);
+    border-color: color-mix(in srgb, var(--card-family) 46%, transparent);
+    border-radius: 0;
+    color: var(--di-text);
+    cursor: pointer;
+    font-size: var(--di-text-3);
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    overflow: visible;
+    transition: border-color 0.1s;
+}
+
+.raw-graph-node-card:hover {
+    border-color: rgba(var(--di-cyan-rgb), 0.55);
+}
+
+/* --raw-zoom is set inline on .raw-graph-stage (RawGraphSurface.jsx). Registered
+   with an initial value of 1, so a card drawn outside the stage still gets a
+   handle, without a var() fallback (spine: a fallback is a second palette). */
+@property --raw-zoom {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 1;
+}
+
+.raw-graph-node-resize {
+    /* The hit area is a rectangle of at least 24 screen px (44 on touch),
+       whatever the zoom: the canvas is scaled by --raw-zoom, so the size is
+       divided by it. Capped at 45 % of the card so it never swallows the
+       card's own drag. The visible mark is the small ::after. */
+    --resize-hit: 24px;
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: min(calc(var(--resize-hit) / var(--raw-zoom)), 45%);
+    height: min(calc(var(--resize-hit) / var(--raw-zoom)), 45%);
+    border-radius: 0;
+    cursor: nwse-resize;
+    z-index: 3;
+    touch-action: none;
+}
+
+@media (pointer: coarse) {
+    .raw-graph-node-resize { --resize-hit: 44px; }
+}
+
+.raw-graph-node-resize::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 14px;
+    height: 14px;
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 0;
+    background: linear-gradient(135deg, transparent 0 55%, var(--card-family) 55% 70%, transparent 70% 80%, var(--card-family) 80% 95%, transparent 95%);
+    opacity: 0.55;
+}
+
+.raw-graph-node-card:hover .raw-graph-node-resize::after,
+.raw-graph-node-resize:hover::after {
+    opacity: 1;
+}
+
+.raw-graph-node-card.is-held {
+    /* The card in the hand is on top of every card it passes over. Held only:
+       on release it goes back to its place in the document's order. */
+    z-index: 20;
+}
+
+.raw-graph-node-card:active {
+    cursor: grabbing;
+}
+
+.raw-graph-node-card.is-selected {
+    /* The card you just moved stays selected, so it stays above the cards it was
+       dropped on; below is-held (20), which is the card in the hand. */
+    z-index: 10;
+    border-color: var(--di-cyan);
+    box-shadow: 0 0 0 1px var(--di-cyan), 0 0 18px rgba(var(--di-cyan-rgb), 0.15);
+}
+
+/* di.i hollow-square icon — the brand node motif, now in the node's own family
+   colour so the swatch says what the card is. Cyan remains the fallback for a
+   type with no family. */
+.raw-graph-node-icon {
+    width: 14px;
+    height: 14px;
+    border: 3px solid var(--card-family);
+    background: transparent;
+    flex-shrink: 0;
+}
+
+.raw-graph-node-card.is-selected .raw-graph-node-icon {
+    background: var(--di-cyan-dim);
+}
+
+/* Kantan Mapper-style active marker — which sibling of a scope-repeatable
+   type (Light/Background/Grid) is the one actually in effect. */
+.raw-graph-node-active-toggle {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.22);
+    font-size: var(--di-text-2);
+    line-height: 16px;
+    text-align: center;
+    cursor: pointer;
+}
+
+.raw-graph-node-active-toggle:hover {
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.raw-graph-node-active-toggle.is-active {
+    color: var(--di-cyan);
+}
+
+.raw-graph-node-header {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+    padding: var(--di-space-2) var(--di-space-3);
+    border-bottom: 1px solid var(--di-cyan-border);
+    height: 44px;
+    box-sizing: border-box;
+}
+
+.raw-graph-node-label {
+    font-weight: 700;
+    font-size: var(--di-text-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    /* Sized from its content, shrinking only after the family tag has: the
+       name is what a person looks for, the tag is the quieter of the two. */
+    flex: 1 1 auto;
+    min-width: 0;
+    letter-spacing: 0.01em;
+}
+
+.raw-graph-node-category {
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 0 1000 auto;
+    min-width: 0;
+    font-family: var(--di-mono);
+}
+
+/* A container's card says how much is inside, as plain meta text in the
+   header (audit 2026-10-05 section 3.4). The way in is double-click, Enter or
+   Open in the settings: the card carries no control for it. */
+.raw-graph-node-child-count {
+    margin-left: auto;
+    font-size: var(--di-text-2);
+    font-family: var(--di-mono);
+    line-height: 1;
+    color: var(--di-text-muted);
+    white-space: nowrap;
+}
+
+.raw-graph-port-row {
+    position: absolute;
+    height: 22px;
+    width: 50%;
+    display: flex;
+    align-items: center;
+}
+
+.raw-graph-port-row--in {
+    left: 0;
+    padding-left: var(--di-space-3);
+}
+
+.raw-graph-port-row--out {
+    right: 0;
+    justify-content: flex-end;
+    padding-right: var(--di-space-3);
+}
+
+.raw-graph-port-dot {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 0;
+    border: 1px solid var(--di-black);
+    pointer-events: auto;
+    touch-action: none;
+}
+
+/* The dot stays 8px because the graph should read as a diagram, but 8px is
+   unhittable with a finger. This pseudo-element widens the HIT box to 44px
+   horizontally without changing anything visible or shifting layout. Vertical
+   growth is capped at the 22px port-row pitch so adjacent ports never overlap
+   each other's targets — the remaining slack is covered by the nearest-port
+   drop resolution in RawGraphSurface.jsx (PORT_DROP_RADIUS_PX). */
+.raw-graph-port-dot::after {
+    content: '';
+    position: absolute;
+    top: -7px;
+    bottom: -7px;
+    left: -18px;
+    right: -18px;
+}
+
+.raw-graph-port-dot--out { cursor: crosshair; }
+.raw-graph-port-dot--in  { cursor: pointer; }
+
+/* Live feedback while a wire is being dragged: an input that can take it
+   glows, one that cannot goes quiet. Before this, an incompatible drop was
+   pure silence. */
+.raw-graph-port-dot--in.is-compatible {
+    box-shadow: 0 0 0 3px var(--di-cyan-line);
+    transform: scale(1.3);
+}
+
+.raw-graph-port-dot--in.is-incompatible {
+    opacity: 0.18;
+}
+
+/* touch-action is NOT inherited — it applies to whichever element the touch
+   hit-tests to. `.raw-graph-surface` sets `none`, but a finger landing on a
+   wire path or a node card hit those elements' own default `auto`, so the
+   browser claimed the gesture as a page pan/zoom and cancelled the pointer
+   stream. The effect: pinch-to-zoom worked perfectly on bare canvas and did
+   nothing at all over an actual graph — which is to say, it did nothing
+   whenever it mattered. Every descendant of the stage is part of the canvas
+   and its gestures are ours to interpret. */
+.raw-graph-stage,
+.raw-graph-stage * {
+    touch-action: none;
+}
+
+/* Semantic zoom. Below ~0.34 a port row cannot be read or hit, but the wires
+   still terminate at exactly those coordinates — so mark them. A tick, not a
+   dot: it reads as "a wire lands here", not as "aim at this". */
+.raw-graph-port-tick {
+    position: absolute;
+    width: 6px;
+    height: 2px;
+    pointer-events: none;
+}
+
+.raw-graph-port-tick--in  { left: -3px; }
+.raw-graph-port-tick--out { right: -3px; }
+
+/* At the smallest tier the card is a solid block: position and topology only.
+   The whole card stays one large select target, which is the point — a tap at
+   this zoom should always do something useful rather than miss three controls. */
+.raw-graph-node-card.is-lod-block .raw-graph-node-header {
+    border-bottom: none;
+}
+
+/* Far out (farTitleLayout, RawGraphSurface.jsx): the title keeps 11px on screen by
+   lying over the card's top, one line, cut with an ellipsis (owner N8821). */
+.raw-graph-node-card.raw-graph-node-card .raw-graph-node-label.is-far {
+    position: absolute;
+    top: 2px;
+    left: var(--di-space-2);
+    right: var(--di-space-2);
+    z-index: 1;
+    text-overflow: ellipsis;
+}
+.raw-graph-node-card.is-lod-header .raw-graph-node-label,
+.raw-graph-node-card.is-lod-summary .raw-graph-node-label {
+    overflow: hidden;
+    text-overflow: ellipsis; /* a cut title says so (was clip; review N8821 S5) */
+    white-space: nowrap;
+}
+
+/* Says how much of the graph is on screen when fitting all of it would have
+   been illegible. Reuses the overlay-message look rather than inventing chrome. */
+.raw-graph-fit-notice {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    /* Top, not bottom. The bottom-left corner already holds the zoom cluster
+       and the bottom-right the delete action; a centred notice down there
+       collided with both on a 393px screen. The surface is already offset
+       below the topbar, so 12px here sits just under it. */
+    top: 12px;
+    max-width: calc(100% - 24px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    z-index: 3;
+    -webkit-appearance: none;
+    appearance: none;
+    border: 1px solid var(--di-cyan-border);
+    border-radius: 0;
+    background: var(--di-scrim-strong);
+    color: var(--di-text-muted);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    min-height: 32px;
+    padding: 0 var(--di-space-3);
+    cursor: pointer;
+}
+
+.raw-graph-fit-notice:hover,
+.raw-graph-fit-notice:focus-visible {
+    color: var(--di-cyan);
+}
+
+@media (hover: none) {
+    .raw-graph-fit-notice { min-height: 44px; }
+    /* The palette is the way every node is made; its rows sat at 33px —
+       under the same 44px minimum this file enforces on doors and dots. */
+    .raw-node-palette-item { min-height: 44px; }
+}
+
+.raw-graph-port-label {
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: var(--di-mono);
+}
+
+.raw-op-create-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1500;
+    display: grid;
+    place-items: center;
+    padding: var(--di-space-5);
+    background: rgba(0, 0, 0, 0.5);
+}
+
+.raw-op-create-scrim {
+    position: absolute;
+    inset: 0;
+    -webkit-appearance: none;
+    appearance: none;
+    border: 0;
+    background: transparent;
+    cursor: default;
+}
+
+.raw-op-create-dialog {
+    position: relative;
+    width: min(1080px, calc(100vw - 48px));
+    max-height: calc(100vh - 48px);
+    max-height: calc(100dvh - 48px);
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+    overflow: hidden;
+    border-radius: 0;
+    background: var(--di-surface);
+    border: 1px solid var(--di-cyan-border);
+
+}
+
+.raw-op-create-header,
+.raw-op-create-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--di-space-3);
+    padding: var(--di-space-4) var(--di-space-5);
+    border-bottom: 1px solid var(--di-cyan-border);
+}
+
+.raw-op-create-footer {
+    border-top: 1px solid var(--di-cyan-border);
+    border-bottom: 0;
+}
+
+.raw-op-create-toolbar {
+    display: grid;
+    gap: var(--di-space-3);
+    padding: var(--di-space-4) var(--di-space-5) 0;
+}
+
+.raw-op-search {
+    width: 100%;
+    border-radius: 0;
+    border: 1px solid var(--di-cyan-border);
+    background: rgba(var(--di-cyan-rgb), 0.04);
+    color: var(--di-text);
+    padding: var(--di-space-3) var(--di-space-3);
+}
+
+.raw-op-family-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--di-space-2);
+}
+
+.raw-op-family-tabs button,
+.raw-op-create-footer button,
+.raw-op-create-header button,
+.raw-op-list button,
+.raw-help-header button {
+    -webkit-appearance: none;
+    appearance: none;
+    border: none;
+    cursor: pointer;
+    border-radius: 0;
+    background: rgba(var(--di-cyan-rgb), 0.04);
+    padding: var(--di-space-3) var(--di-space-3);
+    color: var(--di-text);
+    font-weight: 600;
+}
+
+.raw-op-family-tabs button.is-active,
+.raw-op-create-footer button:last-child,
+.raw-op-list button.is-selected {
+    background: rgba(var(--di-cyan-rgb), 0.16);
+    color: var(--di-text);
+}
+
+.raw-op-create-body {
+    display: grid;
+    grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+    gap: var(--di-space-5);
+    padding: var(--di-space-5);
+    overflow: auto;
+}
+
+.raw-op-list {
+    display: grid;
+    gap: var(--di-space-3);
+    align-content: start;
+}
+
+.raw-op-list button {
+    display: grid;
+    gap: var(--di-space-1);
+    text-align: left;
+}
+
+.raw-op-list button span,
+.raw-op-preview-browser-bar code {
+    color: rgba(255, 255, 255, 0.44);
+    font-size: var(--di-text-3);
+}
+
+.raw-help-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1550;
+    display: grid;
+    place-items: center;
+    padding: var(--di-space-5);
+    background: rgba(0, 0, 0, 0.56);
+}
+
+.raw-help-scrim {
+    position: absolute;
+    inset: 0;
+    -webkit-appearance: none;
+    appearance: none;
+    border: 0;
+    background: transparent;
+    cursor: default;
+}
+
+/* Help is one sheet; its rules are in rawChrome.css (tokens only). */
+
+.raw-op-details {
+    display: grid;
+    gap: var(--di-space-4);
+    align-content: start;
+}
+
+.raw-op-preview-card,
+.raw-op-preview-browser-shell {
+    border-radius: 0;
+    border: 1px solid var(--di-cyan-border);
+    background: var(--di-surface);
+
+    overflow: hidden;
+}
+
+.raw-op-preview-card {
+    min-height: 220px;
+    display: grid;
+    place-items: center;
+    gap: var(--di-space-3);
+    padding: var(--di-space-4);
+}
+
+.raw-op-preview-cube-shell {
+    background: linear-gradient(180deg, var(--di-surface-2) 0%, var(--di-surface) 100%);
+}
+
+.raw-op-preview-cube {
+    width: 96px;
+    height: 96px;
+    border-radius: 0;
+
+}
+
+.raw-op-preview-browser-shell {
+    min-height: 260px;
+    display: grid;
+    grid-template-rows: auto 1fr;
+}
+
+.raw-op-preview-browser-shell iframe,
+.raw-browser-panel-window iframe,
+.raw-world-browser-node iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: var(--di-text);
+}
+
+.raw-op-preview-browser-bar,
+.raw-browser-panel-bar,
+.raw-world-browser-node-bar {
+    display: grid;
+    gap: var(--di-space-1);
+    padding: var(--di-space-3) var(--di-space-3);
+    border-bottom: 1px solid var(--di-cyan-border);
+    background: rgba(var(--di-cyan-rgb), 0.04);
+}
+
+.raw-op-param-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--di-space-3);
+}
+
+.raw-browser-panel-window,
+.raw-world-browser-node {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    background: var(--di-surface);
+}
+
+.raw-world-browser-node {
+    border-radius: 0;
+    overflow: hidden;
+
+}
+
+.raw-webcam-panel {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: var(--di-surface);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+}
+
+.raw-webcam-panel-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+}
+
+.raw-webcam-panel-status,
+.raw-mic-panel-status {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: var(--di-space-4);
+    text-align: center;
+    font-size: var(--di-text-3);
+    line-height: 1.4;
+    /* was var(--di-cyan-dim, #9fd7ff): the token is declared as cyan at 0.1
+       alpha, so this label has been ~invisible on its near-black panel since
+       the token landed. The author meant a pale cyan; this is it. */
+    color: var(--di-cyan);
+    background: var(--di-scrim-strong);
+}
+
+.raw-mic-panel {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: var(--di-surface);
+    display: grid;
+    place-items: center;
+    padding: 0 var(--di-space-5);
+}
+
+.raw-mic-panel-meter {
+    width: 100%;
+    height: 10px;
+    border-radius: 0;
+    overflow: hidden;
+    background: rgba(var(--di-cyan-rgb), 0.08);
+    border: 1px solid var(--di-cyan-border);
+}
+
+.raw-mic-panel-meter-fill {
+    width: 100%;
+    height: 100%;
+    transform-origin: left center;
+    transform: scaleX(0);
+    background: var(--di-cyan);
+    /* volume updates go straight to this transform every animation frame
+       (see MicSourcePanel) — a transition here would fight that and lag. */
+}
+
+/* MIDI In — same panel language as the keeper and the capture family. */
+.raw-midi-panel {
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    background: var(--di-surface);
+    padding: var(--di-space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-2);
+    overflow-y: auto;
+    font-size: var(--di-text-3);
+    line-height: 1.45;
+    /* was var(--di-cyan-dim, #9fd7ff): the token is declared as cyan at 0.1
+       alpha, so this label has been ~invisible on its near-black panel since
+       the token landed. The author meant a pale cyan; this is it. */
+    color: var(--di-cyan);
+}
+
+.raw-midi-panel-status {
+    padding: var(--di-space-2) var(--di-space-3);
+    border-radius: var(--di-radius);
+    background: rgba(var(--di-cyan-rgb), 0.07);
+    border: 1px solid var(--di-cyan-border);
+}
+
+.raw-midi-panel-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-1);
+}
+
+.raw-midi-panel-label {
+    font-size: var(--di-text-2);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.7;
+}
+
+.raw-midi-panel-select {
+    width: 100%;
+    box-sizing: border-box;
+    /* Touch target — one finger has to be able to change the channel. */
+    min-height: 34px;
+    padding: var(--di-space-2) var(--di-space-2);
+    font: inherit;
+    color: var(--di-text);
+    background: var(--di-cyan-wash);
+    border: 1px solid var(--di-cyan-border);
+    border-radius: var(--di-radius);
+}
+
+.raw-midi-panel-select:focus-visible {
+    outline: 2px solid var(--di-cyan);
+    outline-offset: 1px;
+}
+
+.raw-midi-panel-last {
+    margin-top: auto;
+    padding: var(--di-space-2) var(--di-space-3);
+    color: var(--di-text);
+    background: var(--di-scrim);
+    border: 1px solid var(--di-cyan-border);
+    border-radius: var(--di-radius);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+/* Keeper — reuses the capture family's ground and cyan accents rather than
+   introducing a second panel language. */
+.raw-keeper-panel {
+    width: 100%;
+    height: 100%;
+    /* This sheet sets box-sizing per rule rather than globally, so width:100%
+       plus padding overflowed the window by exactly the padding — 398px of
+       content in a 368px window, clipped at the right edge on a phone. */
+    box-sizing: border-box;
+    background: var(--di-surface);
+    padding: var(--di-space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-2);
+    overflow-y: auto;
+    font-size: var(--di-text-3);
+    line-height: 1.45;
+    /* was var(--di-cyan-dim, #9fd7ff): the token is declared as cyan at 0.1
+       alpha, so this label has been ~invisible on its near-black panel since
+       the token landed. The author meant a pale cyan; this is it. */
+    color: var(--di-cyan);
+}
+
+.raw-keeper-panel-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-1);
+}
+
+.raw-keeper-panel-setup {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-2);
+}
+
+.raw-keeper-panel-label {
+    font-size: var(--di-text-2);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.7;
+}
+
+.raw-keeper-panel-input {
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+    padding: var(--di-space-2) var(--di-space-2);
+    font: inherit;
+    color: var(--di-text);
+    background: var(--di-cyan-wash);
+    border: 1px solid var(--di-cyan-border);
+    border-radius: var(--di-radius);
+}
+
+.raw-keeper-panel-input:focus-visible {
+    outline: 2px solid var(--di-cyan);
+    outline-offset: 1px;
+}
+
+.raw-keeper-panel-input[readonly] {
+    opacity: 0.75;
+    cursor: default;
+}
+
+.raw-keeper-panel-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-3);
+}
+
+.raw-keeper-panel-ask {
+    padding: var(--di-space-2) var(--di-space-3);
+    font: inherit;
+    color: var(--di-black);
+    background: var(--di-cyan);
+    border: none;
+    border-radius: var(--di-radius);
+    cursor: pointer;
+    /* Touch target — a workspace node has to be usable with one finger.
+       See docs/architecture/RAW_WORKSPACE.md §8 q4. */
+    min-height: 34px;
+}
+
+.raw-keeper-panel-ask:disabled {
+    background: rgba(var(--di-cyan-rgb), 0.22);
+    color: rgba(255, 255, 255, 0.55);
+    cursor: not-allowed;
+}
+
+.raw-keeper-panel-ask:focus-visible {
+    outline: 2px solid var(--di-text);
+    outline-offset: 2px;
+}
+
+.raw-keeper-panel-state {
+    font-size: var(--di-text-2);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 0.75;
+}
+
+.raw-keeper-panel-state-unreachable,
+.raw-keeper-panel-state-error {
+    color: var(--di-danger);
+    opacity: 1;
+}
+
+.raw-keeper-panel-state-answered {
+    color: var(--di-success);
+    opacity: 1;
+}
+
+/* Not absolutely positioned like the capture family's overlay: the keeper's
+   messages sit in the flow so a reply and an error can be read together. */
+.raw-keeper-panel-status {
+    padding: var(--di-space-2) var(--di-space-3);
+    border-radius: var(--di-radius);
+    background: rgba(var(--di-cyan-rgb), 0.07);
+    border: 1px solid var(--di-cyan-border);
+}
+
+.raw-keeper-panel-status-error {
+    color: var(--di-danger);
+    background: rgba(var(--di-danger-rgb), 0.1);
+    border-color: rgba(var(--di-danger-rgb), 0.35);
+}
+
+.raw-keeper-panel-status code {
+    font-size: var(--di-text-3);
+    padding: var(--di-space-1) var(--di-space-1);
+    border-radius: var(--di-radius);
+    background: var(--di-scrim);
+    /* A URL is one unbreakable token and the panel is narrow — without this it
+       runs past the edge of its own box. */
+    overflow-wrap: anywhere;
+}
+
+.raw-keeper-panel-reply {
+    flex: 1;
+    min-height: 0;
+    padding: var(--di-space-2) var(--di-space-3);
+    color: var(--di-text);
+    background: var(--di-scrim);
+    border: 1px solid var(--di-cyan-border);
+    border-radius: var(--di-radius);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.raw-keeper-panel-note {
+    font-size: var(--di-text-2);
+    opacity: 0.65;
+}
+
+@media (max-width: 1200px) {
+    .raw-hub-grid {
+        grid-template-columns: 1fr;
+    }
+
+    /* Keep the SPACE below 1200px, drop the project title. The bar used to hide
+       both, so on every phone and most laptops nothing on screen said which space
+       you were editing in — recoverable only from the URL. A space id is short
+       enough to afford; a project title is not. */
+    .raw-topbar-name {
+        max-width: 88px;
+    }
+
+    .raw-topbar-name-project {
+        display: none;
+    }
+
+    /* The project alone (the bar above names the space): it is the only word
+       here, so it gets the room the space id had and a little more. */
+    .raw-topbar-name.is-project-only {
+        max-width: 160px;
+    }
+}
+
+/* A phone's topbar has room for the project's first words, not all of them
+   (check:toolbar-overlap at 390px: 415px of content at 160px). */
+@media (max-width: 640px) {
+    .raw-topbar-name.is-project-only {
+        max-width: 112px;
+        min-width: 0;
+    }
+
+    /* …and gives way first: the left group shrinks (the title ellipsizes)
+       before anything on the right is pushed off the screen. */
+    .raw-topbar-left:has(.is-project-only) {
+        flex: 0 1 auto;
+        min-width: 0;
+    }
+}
+
+@media (max-width: 900px) {
+    .raw-topbar-scale-control label {
+        display: none;
+    }
+
+    .raw-topbar-right {
+        gap: var(--di-space-1);
+    }
+}
+
+@media (max-width: 700px) {
+    .raw-op-create-body {
+        grid-template-columns: 1fr;
+    }
+
+    .raw-topbar-location {
+        max-width: 38vw;
+    }
+
+    .raw-topbar-scale-control {
+        display: none;
+    }
+}
+
+/* DMX Out — the keeper's ground and accents: both panels exist to say
+   whether a box on the network is answering. */
+.raw-dmx-panel {
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    background: var(--di-surface);
+    padding: var(--di-space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-2);
+    overflow-y: auto;
+    font-size: var(--di-text-3);
+    line-height: 1.45;
+    /* was var(--di-cyan-dim, #9fd7ff): the token is declared as cyan at 0.1
+       alpha, so this label has been ~invisible on its near-black panel since
+       the token landed. The author meant a pale cyan; this is it. */
+    color: var(--di-cyan);
+}
+
+.raw-dmx-panel-setup {
+    padding: var(--di-space-2) var(--di-space-3);
+    border-radius: var(--di-radius);
+    background: rgba(var(--di-cyan-rgb), 0.07);
+    border: 1px solid var(--di-cyan-border);
+}
+
+.raw-dmx-panel-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-1);
+}
+
+.raw-dmx-panel-label {
+    font-size: var(--di-text-2);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.7;
+}
+
+.raw-dmx-panel-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: var(--di-space-2) var(--di-space-2);
+    font: inherit;
+    color: var(--di-text);
+    background: var(--di-cyan-wash);
+    border: 1px solid var(--di-cyan-border);
+    border-radius: var(--di-radius);
+}
+
+.raw-dmx-panel-input:focus-visible {
+    outline: 2px solid var(--di-cyan);
+    outline-offset: 1px;
+}
+
+/* The way out to the desk itself: the panel's own ink, not the browser's link blue,
+   on a ground built for cyan. */
+.raw-dmx-panel-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+}
+.raw-dmx-panel-link:hover { text-decoration: underline; }
+
+.raw-dmx-panel-status {
+    padding: var(--di-space-2) var(--di-space-3);
+    border-radius: var(--di-radius);
+    background: var(--di-scrim);
+    border: 1px solid var(--di-cyan-border);
+    /* A host is one unbreakable token and the panel is narrow. */
+    overflow-wrap: anywhere;
+}
+
+/* Recorder and Still — a preview of what will be kept, the button that keeps
+   it, and one line that says what happened. */
+.raw-take-panel {
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    background: var(--di-surface);
+    padding: var(--di-space-2);
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-2);
+    font-size: var(--di-text-3);
+    color: var(--di-text);
+}
+
+.raw-take-preview {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--di-radius);
+    background: var(--di-scrim);
+    overflow: hidden;
+}
+
+.raw-take-media {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.raw-take-empty {
+    margin: 0;
+    padding: var(--di-space-3);
+    text-align: center;
+    color: var(--di-text-muted);
+    font-family: var(--di-mono);
+}
+
+.raw-take-controls {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+}
+
+.raw-take-button {
+    padding: var(--di-space-1) var(--di-space-3);
+    font: inherit;
+    color: var(--di-text);
+    background: var(--di-cyan-wash);
+    border: 1px solid var(--di-cyan-border);
+    border-radius: var(--di-radius);
+    cursor: pointer;
+}
+
+.raw-take-button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.raw-take-button:focus-visible {
+    outline: 2px solid var(--di-cyan);
+    outline-offset: 1px;
+}
+
+.raw-take-time {
+    margin-left: auto;
+    font-family: var(--di-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.raw-take-status {
+    margin: 0;
+    color: var(--di-text-muted);
+    overflow-wrap: anywhere;
+}
+
+/* Laser Out reuses the DMX panel's frame; these are only its own two things:
+   the square the shape is drawn in, and the armed/disarmed badge. */
+.raw-laser-panel-budget {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--di-space-1) var(--di-space-2);
+    font-size: 11px;
+}
+
+.raw-laser-panel-budget label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--di-space-1);
+}
+
+.raw-laser-panel-budget input[type='range'] {
+    width: 120px;
+}
+
+.raw-laser-panel-budget-text {
+    flex-basis: 100%;
+    opacity: 0.75;
+}
+
+.raw-laser-panel-canvas {
+    align-self: center;
+    width: 100%;
+    max-width: 240px;
+    aspect-ratio: 1 / 1;
+    background: var(--di-black);
+    border: 1px solid var(--di-cyan-border);
+    border-radius: var(--di-radius);
+}
+
+.raw-laser-panel-armed {
+    font-weight: 700;
+    letter-spacing: 0.08em;
+}
+
+/* One line a cube: what it is doing, then what it said about itself. */
+.raw-laser-panel-cubes {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-1);
+    overflow-wrap: anywhere;
+}
+
+.raw-laser-panel-cube-about {
+    opacity: 0.75;
+}
+
+.raw-laser-panel-cube-warn {
+    color: var(--di-danger);
+}
+
+.raw-laser-panel-armed.is-armed {
+    color: var(--di-danger);
+}
+
+/* Arm / Disarm and Find cubes (2026-10-14). Disarm is the biggest thing in the panel and is
+   always there; arming is a typed phrase, never a hint. Rectangles only. */
+.raw-laser-panel-arm,
+.raw-laser-panel-find,
+.raw-laser-panel-arm-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-1);
+}
+
+.raw-laser-panel-disarm {
+    min-height: 44px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--di-black);
+    background: var(--di-danger);
+    border: 1px solid var(--di-danger);
+    border-radius: 0;
+    cursor: pointer;
+}
+
+.raw-laser-panel-button,
+.raw-laser-panel-input {
+    min-height: 32px;
+    border: 1px solid var(--di-cyan-border);
+    border-radius: 0;
+    background: var(--di-scrim);
+    color: inherit;
+    font: inherit;
+}
+
+.raw-laser-panel-button {
+    cursor: pointer;
+}
+
+.raw-laser-panel-button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.raw-laser-panel-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0 var(--di-space-1);
+}
+
+.raw-laser-panel-label,
+.raw-laser-panel-note {
+    overflow-wrap: anywhere;
+}
+
+.raw-laser-panel-found {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-1);
+    overflow-wrap: anywhere;
+}
+
+/* Phones. The topbar is a fixed-height single flex row holding the back button,
+   breadcrumb, surface toggles, window list, scale select, node count, chat and
+   overflow — at 390px that overflowed with no wrap and no collapse, and
+   `overflow: hidden` on the seeded state made the overflowing controls
+   unreachable rather than merely cramped. Nothing is removed here (the same
+   controls stay available); the row is simply allowed to scroll, and the fixed
+   chrome is pulled clear of the notch and the home indicator. */
+@media (max-width: 640px) {
+    /* below 16px, mobile Safari auto-zooms the page on input focus — with
+       fixed-position windows that strands the user mid-window after every
+       message. 16px is the no-zoom floor, not a style choice. */
+    .raw-chat-input,
+    .raw-node-palette-input {
+        /* Exception: locked to exactly 16px, not the nearest rung (17px) —
+           the no-zoom floor is a browser threshold, not a rhythm choice. */
+        font-size: 16px;
+    }
+
+    /* breadcrumbs live inside a horizontal scroller here — a ~20px target
+       loses most taps to the scroll gesture. Grow them to a finger size. */
+    .raw-topbar-crumb {
+        padding: var(--di-space-3) var(--di-space-3);
+    }
+
+    .raw-topbar.is-seeded {
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+        justify-content: flex-start;
+        padding-left: calc(var(--di-space-3) + env(safe-area-inset-left));
+        padding-right: calc(var(--di-space-3) + env(safe-area-inset-right));
+    }
+
+    .raw-topbar.is-seeded::-webkit-scrollbar {
+        display: none;
+    }
+
+    /* Every cluster keeps its intrinsic width so the row scrolls as one strip
+       instead of squashing the controls into unreadable slivers.
+       .raw-topbar-center needs the full `flex` shorthand, not just
+       flex-shrink: its base rule is `flex: 1`, i.e. flex-basis 0 — with the
+       right-hand cluster already 279px wide on a 393px screen there is no free
+       space to grow into, so the centre collapsed to width 0 while its 299px
+       location chip kept its intrinsic size and spilled to x:-51, painting on
+       top of the back button on one side and the Help/Size controls on the
+       other. Overflow scrolling cannot fix a child escaping a zero-width
+       parent; the parent has to be allowed to measure its content. */
+    .raw-topbar-left,
+    .raw-topbar-right {
+        flex-shrink: 0;
+    }
+
+    .raw-topbar-center {
+        flex: 0 0 auto;
+        justify-content: flex-start;
+    }
+
+    .raw-topbar-location {
+        max-width: 60vw;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+}
+
+/* System windows — full-coverage fixed overlays for Graph and World */
+.raw-system-window {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    z-index: 100;
+    background: var(--di-surface);
+}
+
+.raw-system-window-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 var(--di-space-3);
+    background: var(--di-surface-2);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    flex-shrink: 0;
+    height: 36px;
+}
+
+.raw-system-window-title {
+    font-size: var(--di-text-3);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--di-text-muted);
+    text-transform: uppercase;
+}
+
+.raw-system-window-close {
+    -webkit-appearance: none;
+    appearance: none;
+    background: none;
+    border: none;
+    color: var(--di-text-muted);
+    cursor: pointer;
+    font-size: var(--di-text-6);
+    line-height: 1;
+    padding: 0 var(--di-space-1);
+    opacity: 0.6;
+    transition: opacity 0.1s;
+}
+
+.raw-system-window-close:hover {
+    opacity: 1;
+    color: var(--di-text);
+}
+
+.raw-system-window > :last-child {
+    flex: 1;
+    min-height: 0;
+}
+
+/* --- work.status / work.agent panels --------------------------------- */
+
+.raw-work-status-panel {
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    background: var(--di-surface);
+    padding: var(--di-space-3) var(--di-space-4);
+    font-size: var(--di-text-3);
+    color: var(--di-text);
+}
+
+.raw-work-status-panel-loading,
+.raw-work-status-panel-error {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    padding: var(--di-space-4);
+    text-align: center;
+    /* was var(--di-cyan-dim, #9fd7ff): the token is declared as cyan at 0.1
+       alpha, so this label has been ~invisible on its near-black panel since
+       the token landed. The author meant a pale cyan; this is it. */
+    color: var(--di-cyan);
+}
+
+.raw-work-status-section {
+    margin-bottom: var(--di-space-3);
+}
+
+.raw-work-status-section h4 {
+    margin: 0 0 var(--di-space-1);
+    font-size: var(--di-text-2);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--di-text-muted);
+}
+
+.raw-work-status-section ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-1);
+}
+
+.raw-work-status-empty {
+    margin: 0;
+    color: var(--di-text-muted);
+}
+
+.raw-work-status-tree-branch {
+    color: var(--di-cyan);
+    font-weight: 600;
+}
+
+.raw-work-status-dirty {
+    color: var(--di-warning);
+}
+
+.raw-agent-run-panel {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-2);
+    padding: var(--di-space-3) var(--di-space-4);
+    background: var(--di-surface);
+}
+
+.raw-agent-run-panel-input {
+    flex: 1;
+    min-height: 48px;
+    resize: none;
+    background: rgba(var(--di-cyan-rgb), 0.05);
+    border: 1px solid var(--di-cyan-border);
+    border-radius: var(--di-radius);
+    color: var(--di-text);
+    font: inherit;
+    padding: var(--di-space-2);
+}
+
+.raw-agent-run-panel-controls {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+}
+
+.raw-agent-run-panel-status {
+    font-size: var(--di-text-2);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--di-text-muted);
+}
+
+.raw-agent-run-panel-status-running {
+    color: var(--di-cyan);
+}
+
+.raw-agent-run-panel-status-done {
+    color: var(--di-success);
+}
+
+.raw-agent-run-panel-status-failed,
+.raw-agent-run-panel-status-stopped {
+    color: var(--di-danger);
+}
+
+.raw-agent-run-panel-error {
+    color: var(--di-danger);
+    font-size: var(--di-text-3);
+}
+
+.raw-agent-run-panel-output {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-2);
+}
+
+.raw-agent-run-panel-message {
+    margin: 0;
+    padding: var(--di-space-2) var(--di-space-2);
+    background: rgba(var(--di-cyan-rgb), 0.04);
+    border-radius: var(--di-radius);
+    font-size: var(--di-text-3);
+    line-height: 1.4;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.raw-agent-run-panel-result {
+    margin: 0;
+    padding: var(--di-space-2) var(--di-space-2);
+    border-radius: var(--di-radius);
+    font-size: var(--di-text-3);
+    line-height: 1.4;
+    font-weight: 600;
+    color: var(--di-success);
+    background: rgba(var(--di-success-rgb), 0.08);
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.raw-agent-run-panel-result-error {
+    color: var(--di-danger);
+    background: rgba(var(--di-danger-rgb), 0.08);
+}
+
+.raw-agent-run-panel-cost {
+    font-weight: 400;
+    opacity: 0.6;
+}
+
+.raw-agent-run-panel-raw {
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+}
+
+.raw-agent-run-panel-raw summary {
+    cursor: pointer;
+    padding: var(--di-space-1) 0;
+}
+
+.raw-agent-run-panel-tail {
+    margin: 0;
+    padding: var(--di-space-2);
+    max-height: 200px;
+    overflow: auto;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: var(--di-radius);
+    font-size: var(--di-text-2);
+    line-height: 1.4;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+/* --- Timeline panel (view.timeline) --- */
+
+.raw-timeline-panel {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--di-surface);
+    color: var(--di-text);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    overflow: hidden;
+}
+
+.raw-timeline-bar {
+    display: flex;
+    align-items: baseline;
+    gap: var(--di-space-3);
+    padding: var(--di-space-2) var(--di-space-3) var(--di-space-2);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.raw-timeline-title {
+    font-weight: 600;
+    letter-spacing: 0.04em;
+}
+
+.raw-timeline-transport {
+    background: none;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: var(--di-radius);
+    color: var(--di-cyan);
+    cursor: pointer;
+    font-size: var(--di-text-2);
+    line-height: 1;
+    padding: var(--di-space-1) var(--di-space-2);
+}
+
+.raw-timeline-transport:hover {
+    border-color: var(--di-cyan);
+}
+
+.raw-timeline-readout {
+    color: var(--di-cyan);
+    font-variant-numeric: tabular-nums;
+}
+
+.raw-timeline-meta {
+    margin-left: auto;
+    color: rgba(255, 255, 255, 0.52);
+}
+
+.raw-timeline-ruler {
+    position: relative;
+    height: 16px;
+    flex: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.raw-timeline-tick {
+    position: absolute;
+    top: 2px;
+    transform: translateX(-50%);
+    color: rgba(255, 255, 255, 0.38);
+    font-size: var(--di-text-1);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+/* The zero tick has nothing to its left to be centred against. */
+.raw-timeline-tick:first-child {
+    transform: none;
+    left: 3px !important;
+}
+
+.raw-timeline-lane {
+    position: relative;
+    flex: 1;
+    min-height: 56px;
+    margin: var(--di-space-3) 0;
+    background: var(--di-surface);
+    cursor: text;
+    touch-action: none;
+}
+
+.raw-timeline-clip {
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    padding: 0 var(--di-space-2);
+    background: rgba(var(--di-cyan-rgb), 0.16);
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.5);
+    border-radius: var(--di-radius);
+    cursor: grab;
+    overflow: hidden;
+}
+
+.raw-timeline-clip--selected {
+    background: rgba(var(--di-cyan-rgb), 0.32);
+    border-color: var(--di-cyan);
+}
+
+.raw-timeline-clip-label {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+    font-size: var(--di-text-2);
+}
+
+.raw-timeline-handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    /* 6px was measurably hard to hit when driving this with a pointer; a trim
+       handle you miss drags the whole clip instead, which is a destructive
+       edit standing in for a precise one. */
+    width: 9px;
+    cursor: ew-resize;
+}
+
+.raw-timeline-handle--start { left: 0; }
+.raw-timeline-handle--end { right: 0; }
+
+.raw-timeline-handle:hover {
+    background: var(--di-cyan);
+}
+
+/* A gap is the piece playing to an empty room — invisible in the numbers,
+   obvious as a red band. */
+.raw-timeline-gap {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: repeating-linear-gradient(
+        45deg,
+        rgba(var(--di-danger-rgb), 0.16) 0 6px,
+        transparent 6px 12px
+    );
+    border-left: 1px solid rgba(var(--di-danger-rgb), 0.5);
+    border-right: 1px solid rgba(var(--di-danger-rgb), 0.5);
+    pointer-events: none;
+}
+
+/* An overlap is a deliberate cross-fade, not an error. */
+.raw-timeline-overlap {
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    background: rgba(var(--di-warning-rgb), 0.22);
+    border-left: 1px solid var(--di-warning);
+    border-right: 1px solid var(--di-warning);
+    pointer-events: none;
+}
+
+.raw-timeline-playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--di-danger);
+    pointer-events: none;
+}
+
+.raw-timeline-playhead::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -4px;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid var(--di-danger);
+}
+
+.raw-timeline-tools {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+    padding: var(--di-space-2) var(--di-space-3) var(--di-space-3);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    flex-wrap: wrap;
+}
+
+.raw-timeline-tool {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--di-text);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: var(--di-radius);
+    padding: var(--di-space-1) var(--di-space-2);
+    font-family: inherit;
+    font-size: var(--di-text-2);
+    cursor: pointer;
+}
+
+.raw-timeline-tool:hover:not(:disabled) {
+    border-color: var(--di-cyan);
+    color: var(--di-cyan);
+}
+
+.raw-timeline-tool:disabled {
+    opacity: 0.32;
+    cursor: default;
+}
+
+.raw-timeline-tool--danger:hover:not(:disabled) {
+    border-color: var(--di-danger);
+    color: var(--di-danger);
+}
+
+.raw-timeline-speed {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+    color: rgba(255, 255, 255, 0.62);
+    font-size: var(--di-text-2);
+}
+
+.raw-timeline-speed input {
+    width: 84px;
+    accent-color: var(--di-cyan);
+}
+
+.raw-timeline-speed-value {
+    font-variant-numeric: tabular-nums;
+    color: var(--di-text);
+    min-width: 34px;
+}
+
+.raw-timeline-status {
+    margin-left: auto;
+    color: rgba(255, 255, 255, 0.52);
+    font-size: var(--di-text-2);
+}
+
+/* --- Director window (view.director) — hosts the algovrithm editor --- */
+
+.raw-director-window {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--di-surface);
+    overflow: auto;
+}
+
+.raw-director-note {
+    flex: none;
+    padding: var(--di-space-2) var(--di-space-3);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.52);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    line-height: 1.5;
+}
+
+.raw-director-note strong { color: var(--di-text); font-weight: 600; }
+.raw-director-note code { color: var(--di-cyan); }
+
+/* The director was authored to sit at the bottom of the piece's viewport
+   (position:absolute; bottom:0 in algoVrithm.css). Inside a Raw window there
+   is no viewport to hang off — it has to be a normal block in the flow, or it
+   floats over the window's own header. Scoped here so the artwork's own
+   stylesheet stays exactly as she wrote it. */
+.raw-director-window .di-director {
+    position: static;
+    flex: 1;
+    min-height: 0;
+    border-top: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: transparent;
+}
+
+/* Zen's third resident — the wordmark, ambient on the workspace surface.
+   Fixed so it neither pans with the graph nor collides with the windows;
+   bottom-centre keeps it clear of the zoom cluster (left), the account
+   button and delete FAB (right). Since the 2026-08-21 doors audit it is
+   the way home — a link wearing the same ambient clothes. */
+.raw-surface-wordmark {
+    position: fixed;
+    /* 24px of target (WCAG 2.5.8): the bare text was 33x17, measured at
+       820x1180 (audit 2026-10-21 NR-04). The line box is pinned at the 17px
+       Chromium measured for it, so 14.5px + (24 - 17) / 2 puts the letters
+       exactly where they sat at bottom 18px; at 14px they moved 0.5px down. */
+    bottom: 14.5px;
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    line-height: 17px;
+    /* Bottom-left, beside the zoom cluster. At bottom-centre it was drawn over
+       the cards (Bar, Studio, owner 2026-10-05); under them it vanished behind
+       the opaque canvas. The corner is the one place no fit puts a card. */
+    left: 300px;
+    font-family: var(--di-sans);
+    font-weight: 700;
+    font-size: var(--di-text-4);
+    letter-spacing: -0.02em;
+    color: var(--di-text-muted);
+    user-select: none;
+    /* Chrome sits BEHIND the cards (the owner's screenshot of a production project: the
+       mark drew over a card). 0 = above the canvas ground, below .raw-graph-stage
+       (z 1). The windows and bars keep their own, higher layers. */
+    z-index: 0;
+    text-decoration: none;
+}
+
+.raw-surface-wordmark:hover {
+    color: var(--di-text);
+}
+
+.raw-surface-wordmark:focus-visible {
+    outline: 1px solid var(--di-cyan);
+    outline-offset: 4px;
+    color: var(--di-text);
+}
+
+.raw-surface-wordmark .dot {
+    color: var(--di-cyan);
+    opacity: 0.75;
+}
+
+/* Phone. At the bottom centre it sat on top of the cards (measured in the
+   2026-08-21 audit), and it was hidden outright for that — which left a phone
+   canvas under zen with NO way out at all, because zen hides the topbar and
+   this is the only other door. So it moves rather than disappears: the top-left
+   corner is empty on a phone (measured at 390×844), it is where a way home is
+   looked for, and it is clear of the zoom cluster bottom-left and the account
+   button bottom-right.
+
+   This block must stay AFTER the base rule above — it overrides `bottom`,
+   `left` and `transform`, and at equal specificity the later rule is the one
+   that wins. Placed before it, the phone kept the desktop position and grew to
+   full height from having both `top` and `bottom` set. */
+@media (max-width: 640px) {
+    .raw-surface-wordmark {
+        bottom: auto;
+        top: calc(env(safe-area-inset-top, 0px) + 12px);
+        left: calc(env(safe-area-inset-left, 0px) + 14px);
+        transform: none;
+        font-size: var(--di-text-4);
+        /* It can still pass over a card up here, so it carries just enough
+           ground to stay readable when it does — and a real finger's worth of
+           target, which the bare text (29px tall) was not. */
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 var(--di-space-3);
+        border-radius: var(--di-radius);
+        background: var(--di-scrim);
+        color: rgba(255, 255, 255, 0.44);
+    }
+
+    /* Under the one bar its corner is the bar's own "di.iiii", the same way
+       home. It was never seen there anyway: the topbar (z 1400) covered it
+       until the topbar moved down to make room for the bar. */
+    .raw-surface-wordmark.is-under-sbar {
+        display: none;
+    }
+}
+
+/* Dropping a file in. The veil is the only thing that tells someone mid-drag
+   that this surface will take what they are carrying — without it a drop that
+   works and a drop that does nothing look identical until they let go. */
+.raw-drop-veil {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--di-scrim);
+    border: 2px dashed var(--di-cyan);
+    pointer-events: none;
+    z-index: 1250;
+}
+
+.raw-drop-veil span {
+    font-family: var(--di-sans);
+    font-weight: 700;
+    font-size: var(--di-text-4);
+    letter-spacing: 0.02em;
+    color: var(--di-text);
+    background: var(--di-scrim-strong);
+    border: 1px solid var(--di-cyan);
+    border-radius: 0;
+    padding: var(--di-space-3) var(--di-space-4);
+}
+
+.raw-drop-notice {
+    position: fixed;
+    left: 50%;
+    bottom: 52px;
+    transform: translateX(-50%);
+    max-width: min(520px, calc(100vw - 32px));
+    font-family: var(--di-sans);
+    font-size: var(--di-text-3);
+    line-height: 1.45;
+    text-align: center;
+    color: rgba(255, 255, 255, 0.92);
+    background: var(--di-scrim-strong);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: var(--di-radius);
+    padding: var(--di-space-3) var(--di-space-4);
+    pointer-events: none;
+    z-index: 1260;
+}
+
+.raw-drop-notice.is-warning {
+    border-color: var(--di-warning);
+}
+
+.raw-inspector-asset-field {
+    display: flex;
+    align-items: stretch;
+    gap: var(--di-space-2);
+    min-width: 0;
+}
+
+.raw-inspector-asset-field select {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* 44px so it is a real one-finger target on a phone, where this button is the
+   ONLY way in — there is no dragging a file onto a touch screen. */
+.raw-inspector-asset-add {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    cursor: pointer;
+    color: var(--di-cyan);
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: var(--di-radius);
+    font-size: var(--di-text-5);
+    line-height: 1;
+}
+
+.raw-inspector-asset-add:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.raw-inspector-asset-add input[type="file"] {
+    display: none;
+}
+
+.raw-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* The port menu. A sibling of .raw-graph-stage, so it does not inherit the
+   pan/zoom transform. z-index deliberately under 1300: .raw-topbar owns that
+   band, and a menu that covers the topbar is worse than one that is covered. */
+.raw-graph-port-menu {
+    position: fixed;
+    z-index: 1250;
+    min-width: 208px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-1);
+    padding: var(--di-space-2);
+    background: var(--di-scrim-strong);
+    border: 1px solid var(--di-cyan-line);
+    border-radius: var(--di-radius);
+    font-family: var(--di-sans);
+}
+
+.raw-graph-port-menu-title {
+    margin: 0;
+    padding: var(--di-space-1) var(--di-space-3) var(--di-space-2);
+    font-size: var(--di-text-2);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.raw-graph-port-menu button {
+    -webkit-appearance: none;
+    appearance: none;
+    /* A finger's target: this menu is opened by a long press, which is a touch
+       gesture before it is anything else. */
+    min-height: 44px;
+    padding: 0 var(--di-space-3);
+    text-align: left;
+    border: none;
+    border-radius: var(--di-radius);
+    background: transparent;
+    color: rgba(255, 255, 255, 0.92);
+    font-family: inherit;
+    font-size: var(--di-text-3);
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.raw-graph-port-menu button:hover,
+.raw-graph-port-menu button:focus-visible {
+    background: rgba(var(--di-cyan-rgb), 0.16);
+    color: var(--di-cyan);
+}
+
+/* The socket a promote just made is one scope up and off screen. Bottom-centre,
+   clear of the zoom cluster (bottom-left), the delete FAB (bottom-right) and
+   the scope marker (top-left, below the topbar). */
+.raw-promoted-notice {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1350;
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+    max-width: min(520px, calc(100vw - 32px));
+    padding: var(--di-space-1) var(--di-space-1) var(--di-space-1) var(--di-space-3);
+    font-family: var(--di-sans);
+    font-size: var(--di-text-3);
+    color: rgba(255, 255, 255, 0.9);
+    background: var(--di-scrim-strong);
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.4);
+    border-radius: 0;
+}
+
+.raw-promoted-notice strong {
+    color: var(--di-cyan);
+    font-weight: 600;
+}
+
+.raw-promoted-notice button {
+    -webkit-appearance: none;
+    appearance: none;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 var(--di-space-3);
+    border: none;
+    border-radius: 0;
+    background: rgba(var(--di-cyan-rgb), 0.16);
+    color: var(--di-cyan);
+    font-family: inherit;
+    font-size: var(--di-text-3);
+    white-space: nowrap;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.raw-promoted-notice button:hover {
+    background: var(--di-cyan-border);
+}
+
+.raw-promoted-notice-close {
+    font-size: var(--di-text-5);
+    padding: 0 !important;
+    background: transparent !important;
+    color: rgba(255, 255, 255, 0.55) !important;
+}
+
+/* WHAT A NODE IS MADE OF — the anatomy sheet.
+   Lives inside a DesktopWindow, so the furniture (square corners, #101418
+   fill, neutral edge, the 2px family stripe) is inherited and this only owns
+   the reading. Cyan stays on interaction: the one button here is the only
+   thing that gets it, and only on hover or focus. */
+.raw-anatomy {
+    /* The window body is `overflow: hidden` so its children can scroll; four
+       sections of prose is the first thing in this lane that reliably needs to.
+       It is a window, NOT a child of .raw-graph-stage — the graph surface sets
+       touch-action: none on every descendant and calls preventDefault on wheel,
+       so a scroll region rendered there is dead to both a finger and a wheel. */
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding: var(--di-space-3) var(--di-space-4) var(--di-space-5);
+    font-family: var(--di-sans);
+    font-size: var(--di-text-3);
+    line-height: 1.55;
+    color: rgba(255, 255, 255, 0.72);
+}
+
+.raw-anatomy-banner {
+    margin: 0 0 var(--di-space-3);
+    padding: var(--di-space-2) var(--di-space-3);
+    border-left: 2px solid var(--di-warning);
+    background: rgba(var(--di-warning-rgb), 0.08);
+    color: rgba(var(--di-warning-rgb), 0.92);
+}
+
+.raw-anatomy-lede {
+    margin: 0 0 var(--di-space-4);
+    color: rgba(255, 255, 255, 0.86);
+}
+
+.raw-anatomy-lede strong { color: var(--di-text); }
+
+.raw-anatomy-slot {
+    padding: var(--di-space-3) 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.raw-anatomy-slot h4 {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--di-space-3);
+    margin: 0 0 var(--di-space-2);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+/* The badge carries the ANSWER, not decoration — "a door", "its own window",
+   "nothing". It is the one word a person can scan four of and learn the shape
+   of a node from, so it gets the node's own family hue rather than a neutral. */
+.raw-anatomy-badge {
+    flex: 0 0 auto;
+    font-size: var(--di-text-2);
+    letter-spacing: 0.08em;
+    text-transform: none;
+    color: var(--window-accent);
+}
+
+.raw-anatomy-slot h5 {
+    margin: var(--di-space-3) 0 var(--di-space-2);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    font-weight: 400;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.34);
+}
+
+.raw-anatomy-slot p { margin: 0; }
+
+.raw-anatomy-ports {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.raw-anatomy-port {
+    padding: var(--di-space-2) 0 var(--di-space-2) var(--di-space-3);
+    border-left: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.raw-anatomy-port + .raw-anatomy-port { margin-top: var(--di-space-1); }
+
+.raw-anatomy-port-head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--di-space-2);
+}
+
+.raw-anatomy-port-head strong {
+    font-size: var(--di-text-3);
+    font-weight: 600;
+    color: var(--di-text);
+}
+
+.raw-anatomy-port-head em {
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    font-style: normal;
+    letter-spacing: 0.06em;
+    color: rgba(255, 255, 255, 0.36);
+}
+
+.raw-anatomy-value {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+    margin-top: var(--di-space-1);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-3);
+    color: var(--di-text);
+    /* A vector or a long string must not push the window wider than the screen;
+       it wraps, because a horizontal scrollbar on a value is worse than a
+       second line. */
+    overflow-wrap: anywhere;
+}
+
+/* An empty port is a fact, not a missing one. It is dimmed and italic so a
+   glance down the column separates "nothing" from a value that reads as a
+   word — and it is never blank, which would read as a rendering failure. */
+.raw-anatomy-value.is-empty {
+    font-style: italic;
+    color: rgba(255, 255, 255, 0.38);
+}
+
+.raw-anatomy-swatch {
+    width: 12px;
+    height: 12px;
+    flex: 0 0 auto;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.raw-anatomy-origin,
+.raw-anatomy-door {
+    display: block;
+    margin-top: var(--di-space-1);
+    font-size: var(--di-text-2);
+    color: rgba(255, 255, 255, 0.46);
+}
+
+.raw-anatomy-door { color: rgba(255, 255, 255, 0.38); }
+
+.raw-anatomy-goto {
+    -webkit-appearance: none;
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-left: var(--di-space-2);
+    padding: 0 var(--di-space-2);
+    border: 0;
+    background: none;
+    color: rgba(255, 255, 255, 0.6);
+    font-family: inherit;
+    font-size: var(--di-text-2);
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.raw-anatomy-goto:hover,
+.raw-anatomy-goto:focus-visible { color: var(--di-cyan); }
+
+.raw-anatomy-none,
+.raw-anatomy-foot {
+    margin: 0;
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+}
+
+.raw-anatomy-foot { margin-top: var(--di-space-3); }
+
+.raw-anatomy-close {
+    margin: var(--di-space-4) 0 0;
+    padding-top: var(--di-space-3);
+    border-top: 1px solid rgba(255, 255, 255, 0.09);
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+}
+
+/* Two buttons where there was one. Stacked rather than side by side: at the
+   empty state's centred position a row of two pills is wider than a 320px
+   phone, and the offer that answers the question the person is standing in
+   front of goes first. */
+.raw-empty-state-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--di-space-3);
+}
+
+@media (max-width: 640px) {
+    .raw-anatomy { padding: var(--di-space-3) var(--di-space-3) var(--di-space-4); }
+    /* The window is the full width of the phone here, so the value column has
+       nowhere to overflow to; the port block loses its indent to buy the text
+       back the ten pixels. */
+    .raw-anatomy-port { padding-left: var(--di-space-2); }
+}
+
+/* The empty state had no max-width and had never carried more than one short
+   sentence; the "made of code" line ran the full 1440px of the canvas as a
+   single stretched row. Capped at a readable measure, and the cap belongs to
+   the block rather than to the paragraph so the two buttons centre under it. */
+.raw-empty-state { max-width: min(520px, calc(100vw - 48px)); }
+.raw-empty-state p { line-height: 1.55; }
+
+/* Where the code lives, and — behind one press — the lines themselves. */
+.raw-anatomy-place { margin-top: var(--di-space-2); }
+
+.raw-anatomy-loc {
+    display: inline-block;
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.raw-anatomy-disclosure {
+    -webkit-appearance: none;
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-left: var(--di-space-1);
+    padding: 0 var(--di-space-3);
+    border: 0;
+    background: none;
+    color: rgba(255, 255, 255, 0.6);
+    font-family: inherit;
+    font-size: var(--di-text-2);
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.raw-anatomy-disclosure:hover,
+.raw-anatomy-disclosure:focus-visible { color: var(--di-cyan); }
+
+.raw-anatomy-code-note {
+    margin: var(--di-space-1) 0 0;
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+}
+
+.raw-anatomy-code-note.is-refusal { color: var(--di-warning); }
+
+.raw-anatomy-code {
+    margin: var(--di-space-2) 0 0;
+    padding: var(--di-space-3) var(--di-space-3);
+    background: var(--di-surface);
+    border-left: 2px solid rgba(255, 255, 255, 0.14);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    line-height: 1.5;
+    color: rgba(255, 255, 255, 0.78);
+    /* Sideways inside its own box, never wrapped: wrapped code lies about
+       where its lines end, and the window body must not scroll horizontally. */
+    overflow-x: auto;
+    white-space: pre;
+}
+
+/* The permanent backdrop: the current scope's room, drawn behind the graph.
+   Non-interactive on purpose (for now): the graph owns every pointer, and the
+   room is consequences, not controls — arranging happens in fullscreen. The
+   old opt-in overlay let its canvas take pointer events and painted OVER the
+   graph (later positioned sibling), which is why cards went unreachable the
+   moment it was on; mounting it as the shell's first child and refusing all
+   events removes both failure modes at once. */
+/* The way OUT of the fullscreen room. This button had no base rule at all
+   and rendered as a 21px default-HTML button — invisible against the room on
+   a phone in zen, which made fullscreen a trap (audit 08-21). Same visual
+   family as the topbar-back / zoom controls. */
+.raw-room-exit {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    z-index: 5;
+    min-height: 44px;
+    padding: var(--di-space-2) var(--di-space-4);
+    background: var(--di-scrim);
+    color: rgba(var(--di-cyan-rgb), 0.92);
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.45);
+    border-radius: var(--di-radius);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-3);
+    letter-spacing: 0.06em;
+    cursor: pointer;
+}
+.raw-room-exit:hover { background: rgba(var(--di-cyan-rgb), 0.14); }
+.raw-room-exit:focus-visible { outline: 2px solid rgba(var(--di-cyan-rgb), 0.7); outline-offset: 2px; }
+
+/* The projector cable: /out is a room and nothing else. Fixed and black so a
+   reload flashes dark, not white, on a projector; the viewport shell inside
+   paints its own room. */
+.raw-out-surface {
+    position: fixed;
+    inset: 0;
+    background: var(--di-surface);
+}
+
+.raw-out-message {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: var(--di-text-4);
+}
+
+/* The Monitor: a window that watches a texture wire. The canvas letterboxes
+   inside whatever frame the window is dragged to. */
+/* The desk: machines and their devices (DeskPanelWindow). */
+.raw-desk-panel {
+    position: absolute;
+    inset: 0;
+    overflow: auto;
+    padding: var(--di-space-3);
+    display: grid;
+    gap: var(--di-space-3);
+    align-content: start;
+    /* One column that may shrink: a long device name wraps, it never widens
+       the grid past its window or pushes the buttons out of sight. */
+    grid-template-columns: minmax(0, 1fr);
+    background: var(--di-surface);
+    box-sizing: border-box;
+}
+
+.raw-desk-hint {
+    margin: 0;
+}
+
+/* One card per machine, side by side while each keeps 280 px, one under the
+   other below that; inside a card the kinds of things flow into as many
+   columns as its width holds, so a wide window is used, not left empty. */
+.raw-desk-machines {
+    display: grid;
+    gap: var(--di-space-3);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    /* Not stretched: a card made taller than its content by its neighbour
+       spills its columns sideways, out of the window (seen 2026-12-04). */
+    align-items: start;
+}
+
+.raw-desk-groups {
+    columns: 240px auto;
+    column-gap: var(--di-space-4);
+}
+
+.raw-desk-groups .raw-desk-group {
+    break-inside: avoid;
+}
+
+.raw-desk-panel.is-empty,
+.raw-desk-hint {
+    color: var(--di-text-muted);
+    font-size: var(--di-text-3);
+}
+
+.raw-desk-machine {
+    min-width: 0;
+    box-sizing: border-box;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    padding: var(--di-space-2) var(--di-space-3);
+}
+
+.raw-desk-machine.is-self {
+    border-color: rgba(var(--di-live-rgb), 0.45);
+}
+
+.raw-desk-machine header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--di-space-2);
+}
+
+.raw-desk-machine header strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.raw-desk-machine header span {
+    flex: 0 0 auto;
+}
+
+.raw-desk-machine header span,
+.raw-desk-group h4 {
+    color: rgba(255, 255, 255, 0.5);
+    font-size: var(--di-text-2);
+    font-weight: normal;
+    margin: 0;
+}
+
+.raw-desk-group {
+    margin-top: var(--di-space-2);
+}
+
+/* A heading that carries the machine's one Picture Out button. */
+.raw-desk-group h4 {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--di-space-2);
+}
+
+.raw-desk-group h4 button {
+    font-size: var(--di-text-3);
+    color: var(--di-text);
+}
+
+.raw-desk-group ul {
+    list-style: none;
+    margin: var(--di-space-1) 0 0;
+    padding: 0;
+    display: grid;
+    gap: var(--di-space-1);
+}
+
+.raw-desk-group li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--di-space-2);
+    font-size: var(--di-text-3);
+}
+
+.raw-desk-group li span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.raw-desk-group button {
+    flex: 0 0 auto;
+    min-height: 32px;
+    padding: 0 var(--di-space-2);
+    background: transparent;
+    color: inherit;
+    border: 1px solid rgba(var(--di-live-rgb), 0.5);
+    cursor: pointer;
+}
+
+.raw-monitor-panel {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: var(--di-surface);
+}
+
+.raw-monitor-panel canvas {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+.raw-monitor-panel.is-empty p {
+    color: var(--di-text-muted);
+    font-size: var(--di-text-3);
+    padding: 0 var(--di-space-4);
+    text-align: center;
+}
+
+/* The view owns its gestures. R3F writes an inline touch-action: auto on
+   the canvas element itself (measured on the phone, 2026-08-20 — a class
+   rule loses to it, hence !important), while its wrapper div carries an
+   inline none. Effective touch-action is the intersection down the
+   ancestor chain, so browser pan/zoom is already blocked; this rule makes
+   the shell and the canvas SAY so too, as defence in depth against R3F
+   changing its inline styles. The drag itself was revived by riding the
+   grabbed object's own pointer capture, not by CSS. */
+.raw-viewport-shell {
+    touch-action: none;
+}
+
+.raw-viewport-shell canvas {
+    touch-action: none !important;
+}
+
+/* The desk's Go button — one big pressable surface, thumb-sized on
+   anything, the press state visible from across a booth. */
+.raw-button-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-2);
+    height: 100%;
+    padding: var(--di-space-3);
+    box-sizing: border-box;
+}
+
+.raw-button-panel-go {
+    flex: 1;
+    min-height: 64px;
+    border: 1px solid rgba(var(--di-success-rgb), 0.4);
+    border-radius: var(--di-radius);
+    background: rgba(var(--di-success-rgb), 0.1);
+    color: var(--di-success);
+    font-size: var(--di-text-5);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    touch-action: none;
+}
+
+.raw-button-panel-go:active {
+    background: rgba(var(--di-success-rgb), 0.3);
+    color: var(--di-success);
+}
+
+.raw-button-panel-count {
+    color: rgba(255, 255, 255, 0.55);
+    font-size: var(--di-text-2);
+    text-align: center;
+}
+
+/* The thumb controls (Slider, Pad): every touch target is at least 64px on
+   its short side, and touch-action: none keeps a drag from scrolling the
+   page under the finger on a phone. */
+.raw-slider-panel,
+.raw-pad-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--di-space-2);
+    height: 100%;
+    padding: var(--di-space-3);
+    box-sizing: border-box;
+}
+
+.raw-slider-panel-title,
+.raw-pad-panel-title,
+.raw-slider-panel-value,
+.raw-pad-panel-value {
+    color: rgba(255, 255, 255, 0.55);
+    font-size: var(--di-text-2);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.raw-slider-panel-track {
+    position: relative;
+    flex: 1;
+    align-self: center;
+    width: 100%;
+    max-width: 96px;
+    min-width: 64px;
+    min-height: 120px;
+    overflow: hidden;
+    border: 1px solid rgba(var(--di-success-rgb), 0.4);
+    border-radius: var(--di-radius);
+    background: rgba(var(--di-success-rgb), 0.08);
+    cursor: ns-resize;
+    touch-action: none;
+}
+
+.raw-slider-panel.is-horizontal .raw-slider-panel-track {
+    flex: 0 0 auto;
+    align-self: stretch;
+    max-width: none;
+    min-height: 64px;
+    height: 64px;
+    margin: auto 0;
+    cursor: ew-resize;
+}
+
+.raw-slider-panel-fill {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(var(--di-success-rgb), 0.35);
+    pointer-events: none;
+}
+
+.raw-slider-panel.is-horizontal .raw-slider-panel-fill {
+    top: 0;
+    right: auto;
+    height: auto;
+}
+
+.raw-slider-panel-track.is-held,
+.raw-pad-panel-area.is-held {
+    border-color: var(--di-success);
+}
+
+.raw-pad-panel-area {
+    position: relative;
+    flex: 1;
+    min-height: 160px;
+    border: 1px solid rgba(var(--di-success-rgb), 0.4);
+    border-radius: var(--di-radius);
+    background:
+        linear-gradient(rgba(var(--di-success-rgb), 0.25), rgba(var(--di-success-rgb), 0.25)) center / 1px 100% no-repeat,
+        linear-gradient(rgba(var(--di-success-rgb), 0.25), rgba(var(--di-success-rgb), 0.25)) center / 100% 1px no-repeat,
+        rgba(var(--di-success-rgb), 0.08);
+    cursor: crosshair;
+    touch-action: none;
+}
+
+.raw-pad-panel-dot {
+    position: absolute;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--di-radius);
+    transform: translate(-50%, -50%);
+    background: rgba(var(--di-success-rgb), 0.45);
+    border: 2px solid var(--di-success);
+    pointer-events: none;
+}
+
+/* A wire that died on release says why, where it died. */
+.raw-wire-remove {
+    position: fixed;
+    transform: translate(-50%, -140%);
+    min-height: 44px;
+    padding: var(--di-space-2) var(--di-space-3);
+    background: var(--di-scrim-strong);
+    border: 1px solid rgba(var(--di-danger-rgb), 0.7);
+    border-radius: var(--di-radius);
+    color: var(--di-danger);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-3);
+    cursor: pointer;
+    z-index: 61;
+}
+
+.raw-wire-remove:hover,
+.raw-wire-remove:focus-visible {
+    background: rgba(var(--di-danger-rgb), 0.18);
+}
+
+.raw-wire-notice {
+    position: fixed;
+    transform: translate(-50%, -130%);
+    background: var(--di-scrim-strong);
+    border: 1px solid rgba(var(--di-danger-rgb), 0.55);
+    color: var(--di-danger);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-3);
+    padding: var(--di-space-2) var(--di-space-3);
+    border-radius: var(--di-radius);
+    pointer-events: none;
+    z-index: 60;
+    max-width: 260px;
+}
+
+/* A fingertip is not a cursor: on coarse pointers every port dot carries an
+   invisible touch halo (~44px total target, Android's minimum), without
+   changing what the eye sees. */
+@media (pointer: coarse) {
+    .raw-graph-port-dot {
+        position: relative;
+    }
+    .raw-graph-port-dot::after {
+        content: '';
+        position: absolute;
+        inset: -14px;
+    }
+}
+
+/* view.list — a list somebody maintains. Rows are controls, not prose, so
+   every target clears the 44px floor the touch audit set: on a phone these
+   are thumbs, and a 24px × next to a 24px ↑ is a coin toss. */
+.raw-list-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-5);
+}
+
+.raw-list-group-head {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-3);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    padding-bottom: var(--di-space-2);
+    margin-bottom: var(--di-space-3);
+}
+
+.raw-list-group-name {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: var(--di-space-1) 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: var(--di-text-3);
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.72);
+}
+
+.raw-list-count {
+    font-size: var(--di-text-3);
+    font-variant-numeric: tabular-nums;
+    color: var(--di-text-muted);
+}
+
+.raw-list-rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-2);
+}
+
+.raw-list-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--di-space-2);
+    min-height: 44px;
+}
+
+.raw-list-text {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    /* The autosize sets height = scrollHeight, which already includes the
+       padding; content-box would add the padding a second time. */
+    box-sizing: border-box;
+    resize: none;
+    overflow: hidden;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding: var(--di-space-2) var(--di-space-3);
+    border: 1px solid transparent;
+    border-radius: 0;
+    background: rgba(255, 255, 255, 0.04);
+    font: inherit;
+    /* One piece of data, one size (audit §3.2): a row is 13px on the card at
+       100 %, in the inside view's table and in the column — it was 17. */
+    font-size: var(--raw-text-body);
+    line-height: 18px;
+    color: var(--di-text);
+}
+
+.raw-list-text:focus-visible {
+    outline: none;
+    border-color: rgba(var(--di-cyan-rgb), 0.85);
+}
+
+/* The row's actions, behind its one ⋯ button. They open on their own line
+   under the text, so opening them never squeezes what you are reading. */
+.raw-list-row-controls {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-1);
+    flex: 1 0 100%;
+    padding-left: var(--di-space-3);
+}
+.raw-list-more { flex: none; border-color: transparent; color: var(--di-text-muted) }
+.raw-list-row:hover .raw-list-more,
+.raw-list-row.is-menu-open .raw-list-more { border-color: rgba(255, 255, 255, 0.16); color: var(--di-text) }
+
+.raw-list-btn {
+    width: 44px;
+    height: 44px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 0;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.78);
+    font-size: var(--di-text-4);
+    line-height: 1;
+    cursor: pointer;
+}
+
+.raw-list-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08) }
+.raw-list-btn:disabled { opacity: 0.3; cursor: default }
+.raw-list-btn.is-danger:hover { border-color: var(--di-danger); color: var(--di-danger) }
+
+.raw-list-move {
+    height: 44px;
+    max-width: 118px;
+    padding: 0 var(--di-space-2);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 0;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.78);
+    font: inherit;
+    font-size: var(--di-text-3);
+}
+
+.raw-list-move option { background: var(--di-surface); color: var(--di-text) }
+
+.raw-list-add {
+    align-self: flex-start;
+    margin-top: var(--di-space-2);
+    min-height: 44px;
+    padding: 0 var(--di-space-3);
+    border: 1px dashed rgba(255, 255, 255, 0.24);
+    border-radius: 0;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.62);
+    font: inherit;
+    font-size: var(--di-text-4);
+    cursor: pointer;
+}
+
+/* Removing a heading is rarer and more consequential than removing a row, so
+   it must not compete with the row controls for the eye. It keeps the full
+   44px hit area — it just stops wearing a box until you reach for it. */
+.raw-list-group-head .raw-list-btn {
+    border-color: transparent;
+    color: var(--di-text-muted);
+}
+
+.raw-list-group-head .raw-list-btn:hover {
+    border-color: var(--di-danger);
+    color: var(--di-danger);
+}
+
+.raw-list-add:hover { border-style: solid; color: var(--di-text) }
+.raw-list-add.is-group { border-color: rgba(var(--di-cyan-rgb), 0.4); color: rgba(var(--di-cyan-rgb), 0.9) }
+
+/* The controls stack under the text on a phone rather than squeezing a
+   44px row into 90px of leftover width. */
+@media (max-width: 520px) {
+    .raw-list-move { flex: 1; max-width: none }
+}
+
+/* The one line a portless card can afford. Clipped rather than wrapped: the
+   body is a single 22px row and its height is the geometry the wires are
+   drawn from, so this must never push it taller. */
+/* A picture operator's live picture, under its port rows (TopThumbnail). */
+.raw-top-picture {
+    position: absolute;
+    left: 8px;
+    box-sizing: border-box;
+    background: var(--di-black);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    pointer-events: none;
+}
+
+/* Why a Camera In shows nothing, over its black picture (TopThumbnail.jsx). */
+.raw-top-picture-refusal {
+    position: absolute;
+    left: 8px;
+    margin: 0;
+    padding: var(--di-space-2);
+    box-sizing: border-box;
+    overflow: hidden;
+    color: rgba(255, 255, 255, 0.78);
+    font-size: var(--di-text-2);
+    line-height: 1.35;
+    pointer-events: none;
+}
+
+.raw-graph-node-summary {
+    position: absolute;
+    inset: 0 10px auto 10px;
+    top: 4px;
+    font-size: var(--di-text-2);
+    line-height: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: rgba(255, 255, 255, 0.5);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+
+/* A List's rows and a Text's lines on the card itself, under the ports.
+   Height per line is set inline from CARD_CONTENT_LINE_HEIGHT — the card's
+   box (cardContentHeight) is computed from the same number, so nothing here
+   may add vertical margin or padding. */
+.raw-graph-node-content {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    margin: 0;
+    padding: var(--di-space-1) 0 0;
+    list-style: none;
+    pointer-events: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.raw-graph-node-content-line {
+    font-size: 13px; /* = CARD_BODY_FONT_PX (cardGeometry.js): geometry and drawing agree */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: rgba(255, 255, 255, 0.82);
+}
+.raw-graph-node-content-line.is-group {
+    font-family: var(--di-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--card-family);
+}
+.raw-graph-node-content-line.is-row { padding-left: 8px } /* = ROW_INDENT */
+/* Rows and Text lines WRAP (up to 6 lines) to the count cardContentLayout measured (owner
+   2026-10-02: To do rows were cut to one line). -webkit-line-clamp (set inline
+   to that count) is the guard: a longer row ends in an ellipsis inside its
+   box and reads in full in its window. Groups and "+ N more" stay one line. */
+.raw-graph-node-content-line.is-row,
+.raw-graph-node-content-line.is-line {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    box-sizing: border-box;
+    padding-bottom: var(--di-space-1); /* = CARD_CONTENT_ROW_GAP (cardGeometry.js) */
+}
+.raw-graph-node-content-line.is-more { color: var(--di-text-muted) }
+/* Zoomed out (summary tier, N8725): each row, heading and Text line is ONE
+   line, drawn larger in graph units so it stays 11px on screen; the full row
+   reads on zoom-in or in its window. Height and size are set inline from
+   summaryPreviewLayout (cardGeometry.js). */
+/* Each line is a row: the text takes what is left and ends in an ellipsis, the
+   "+N" of what did not fit stays whole at its end. */
+.raw-graph-node-content.is-summary .raw-graph-node-content-line {
+    display: flex;
+    gap: var(--di-space-2);
+    white-space: nowrap;
+    padding-bottom: 0;
+}
+.raw-graph-node-content.is-summary .raw-graph-node-content-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.raw-graph-node-content.is-summary .raw-graph-node-content-count {
+    flex: none;
+    color: var(--di-text-muted);
+}
+
+/* The Raw topbar overflowed a 390px phone BEFORE the room count was added:
+   measured at 433px of content in a 390px bar, which pushed the ⋯ button clean
+   off the right edge — and ⋯ is the only route on a phone to "Save to <space>",
+   Spaces, Wiki and Home. A canvas you cannot save from is a canvas that loses
+   your work, and nothing failed: check:toolbar-overlap tests sibling overlap,
+   not scrollWidth, so a row that simply ends past the edge passes.
+   Both words drop, never the controls: the arrow still navigates (aria-label
+   carries "Back to projects"), the number still toggles the outliner and still
+   announces "N nodes". Buys 83px, which the row spends on staying whole. */
+@media (max-width: 640px) {
+    .raw-topbar-word {
+        display: none;
+    }
+
+    /* One number, not two, once the count names both kinds (nodes · things):
+       "3 · 12" plus its separator measured 393px of content in this 390px bar
+       (branch worktree-connect-graph-walk, 438c2842), which pushed ⋯ — the
+       only way to Save on a phone — off the edge. The aria-label still reads
+       "N nodes, M things". */
+    .raw-topbar-count-full {
+        display: none;
+    }
+
+    .raw-topbar-count-compact {
+        display: inline;
+    }
+}
+
+/* ContextMenu (src/raw/components/ContextMenu.jsx): the one right-click menu.
+   Rectangles only; rows are a finger target under (hover: none). */
+/* Solid, not the translucent scrim: a card's text and port dots showed through the
+   menu (seen 2026-10-02 at 2560x1340). */
+.raw-ctx { position: fixed; z-index: 1300; min-width: 208px; max-width: min(320px, calc(100vw - 16px)); overflow-y: auto; display: flex; flex-direction: column; gap: 1px; padding: var(--di-space-2); background: var(--di-surface-2); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6); border: 1px solid var(--di-cyan-line); border-radius: var(--di-radius); font-family: var(--di-sans); outline: none; }
+.raw-ctx-title, .raw-ctx-heading { padding: var(--di-space-1) var(--di-space-3) var(--di-space-2); font-size: var(--di-text-2); letter-spacing: 0.04em; text-transform: uppercase; color: var(--di-text-muted); }
+.raw-ctx-sep { height: 1px; margin: var(--di-space-1) 0; background: var(--di-cyan-line); opacity: 0.5; }
+.raw-ctx-row { position: relative; }
+.raw-ctx-item { -webkit-appearance: none; appearance: none; width: 100%; min-height: 28px; display: flex; align-items: center; justify-content: space-between; gap: var(--di-space-3); padding: 0 var(--di-space-3); text-align: left; border: none; border-radius: var(--di-radius); background: transparent; color: rgba(255, 255, 255, 0.92); font-family: inherit; font-size: 13px; cursor: pointer; }
+.raw-ctx-item:hover, .raw-ctx-item:focus-visible, .raw-ctx-item.is-active { background: rgba(var(--di-cyan-rgb), 0.16); color: var(--di-cyan); outline: none; }
+.raw-ctx-item.is-danger { color: var(--di-danger); }
+.raw-ctx-item.is-danger:hover, .raw-ctx-item.is-danger:focus-visible, .raw-ctx-item.is-danger.is-active { background: rgba(var(--di-danger-rgb), 0.16); color: var(--di-danger); }
+.raw-ctx-item.is-disabled { opacity: 0.4; cursor: default; }
+.raw-ctx-item.is-disabled:hover { background: transparent; color: rgba(255, 255, 255, 0.92); }
+.raw-ctx-kb { margin-left: auto; font-family: var(--di-mono); font-size: var(--di-text-2); color: var(--di-text-muted); white-space: nowrap; }
+.raw-ctx-sub { position: fixed; max-height: none; overflow: visible; z-index: 1301; }
+@media (hover: none) { .raw-ctx-item { min-height: 44px; } }
+
+/* In-card editing of a card's main field (a Text's content). Same slot, same
+   rule line and type size as the lines it replaces; rectangles only. */
+.raw-graph-node-edit {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    box-sizing: border-box;
+    margin: 0;
+    padding: var(--di-space-1) var(--di-space-1);
+    resize: none;
+    overflow-y: auto;
+    border: 1px solid var(--di-cyan-border);
+    border-radius: 0;
+    background: var(--di-black);
+    color: var(--di-text);
+    font: inherit;
+    font-size: var(--di-text-2);
+    line-height: 14px;
+    cursor: text;
+    user-select: text;
+    z-index: 2;
+}
+.raw-graph-node-edit:focus { outline: 1px solid var(--di-cyan-border); outline-offset: 0 }
+
+/* Phone width (< 700px, settingsColumn.js PHONE_MAX_WIDTH): the column becomes a bottom sheet. */
+@media (max-width: 699px) {
+    /* Bottom sheet, not a floating panel. At 320-412px `width: min(320px,
+       100vw - 48px)` is effectively the whole screen and the panel is pinned
+       to the top, so selecting a node covered the node it was inspecting —
+       its header, its enter control and its ports all sat underneath, and the
+       panel swallowed the taps aimed at them. Selecting something must not
+       hide the thing you selected. Same shape Studio already uses for phones
+       (studio-mobile.css), so this is the existing pattern, not new chrome. */
+    .raw-selection-scaffold {
+        position: fixed;
+        margin-top: 0;
+        padding-top: 0;
+        height: auto;
+        top: auto;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        width: auto;
+        max-height: 38dvh;
+        border-left: none;
+        border-right: none;
+        border-bottom: none;
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+}
+
+/* ── The right region and the inside view (audit 2026-10-05 §3.5, §3.6) ──
+   Rectangles only: every rule below is radius 0 (raw-shape.test.js reads
+   this block). One spacing scale, 4 · 8 · 12 · 16 · 24. */
+
+/* The column's footer: Delete, pinned to the bottom, never over content. */
+.raw-property-footer {
+    flex-shrink: 0;
+    padding: var(--di-space-2) var(--di-space-4);
+    border-top: 1px solid var(--di-cyan-border);
+    border-radius: 0;
+}
+
+.raw-column-delete {
+    -webkit-appearance: none;
+    appearance: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 28px;
+    padding: 0 var(--di-space-3);
+    border: 1px solid rgba(var(--di-danger-rgb), 0.5);
+    border-radius: 0;
+    background: transparent;
+    color: var(--di-danger);
+    font-family: inherit;
+    font-size: var(--di-text-3);
+    cursor: pointer;
+}
+
+.raw-column-delete kbd {
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+}
+
+.raw-column-delete:hover,
+.raw-column-delete:focus-visible { background: rgba(var(--di-danger-rgb), 0.12); }
+
+@media (hover: none), (pointer: coarse) {
+    .raw-column-delete { min-height: 44px; }
+}
+
+/* Ports with what is in them now. */
+.raw-column-ports { padding: var(--di-space-2) var(--di-space-4); }
+
+.raw-port-list h5 {
+    margin: var(--di-space-2) 0 var(--di-space-1);
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+    font-weight: 600;
+}
+
+.raw-port-list ul { list-style: none; margin: 0; padding: 0; }
+
+.raw-port-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--di-space-2);
+    padding: var(--di-space-1) 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 0;
+    font-size: var(--di-text-3);
+}
+
+.raw-port-name { color: var(--di-text); }
+.raw-port-type { color: var(--di-text-muted); font-size: var(--di-text-2); }
+.raw-port-value { grid-column: 1 / -1; font-family: var(--di-mono); font-size: var(--di-text-2); color: var(--di-cyan); overflow-wrap: anywhere; }
+.raw-port-value.is-empty { color: var(--di-text-muted); }
+.raw-port-swatch { display: inline-block; width: 8px; height: 8px; margin-right: var(--di-space-1); border-radius: 0; vertical-align: middle; }
+.raw-port-where { grid-column: 1 / -1; color: var(--di-text-muted); font-size: var(--di-text-2); }
+.raw-port-none { margin: 0; color: var(--di-text-muted); font-size: var(--di-text-2); }
+
+/* Outliner and chat, when they hold the region. */
+.raw-region-panel { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+
+.raw-region-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    padding: 0 var(--di-space-4);
+    border-bottom: 1px solid var(--di-cyan-border);
+    border-radius: 0;
+}
+
+.raw-region-head h4 { margin: 0; font-size: var(--di-text-4); }
+.raw-region-body { flex: 1; min-height: 0; overflow: auto; }
+
+/* Help, in the region: the one sheet (rawChrome.css) without its backdrop,
+   at the column's width. */
+.raw-help-inline { flex: 1; min-height: 0; overflow: auto; }
+.raw-help-inline .raw-help-dialog {
+    position: static;
+    width: auto;
+    max-width: none;
+    max-height: none;
+    transform: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+/* The strip under the bar while inside a node: Back · crumb · meta. */
+.raw-inside-bar {
+    position: fixed;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+    min-height: 28px;
+    padding: 0 var(--di-space-2);
+    font-family: var(--di-sans);
+    font-size: var(--di-text-3);
+    color: var(--di-text);
+    background: var(--di-surface);
+    border: 1px solid var(--di-cyan-border);
+    border-left: 0;
+    border-radius: 0;
+    z-index: 1400;
+}
+
+.raw-inside-back,
+.raw-inside-root {
+    -webkit-appearance: none;
+    appearance: none;
+    min-height: 28px;
+    padding: 0 var(--di-space-2);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--di-cyan);
+    font-family: inherit;
+    font-size: var(--di-text-3);
+    cursor: pointer;
+}
+
+.raw-inside-back:hover,
+.raw-inside-root:hover { background: rgba(var(--di-cyan-rgb), 0.12); }
+
+.raw-inside-crumb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.raw-inside-crumb strong { font-weight: 600; }
+.raw-inside-meta { font-size: var(--di-text-2); color: var(--di-text-muted); white-space: nowrap; }
+
+@media (hover: none), (pointer: coarse) {
+    .raw-inside-back,
+    .raw-inside-root { min-height: 44px; min-width: 44px; }
+}
+
+/* The inside view fills the canvas. */
+.raw-inside-view {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    padding-top: calc(var(--di-space-8) + var(--di-space-5));
+    box-sizing: border-box;
+    background: var(--di-bg);
+    border-radius: 0;
+    overflow: hidden;
+}
+
+.raw-inside-split { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+.raw-inside-split-graph { position: relative; overflow: hidden; min-height: 0; }
+.raw-inside-split > .raw-inside-view { position: relative; inset: auto; padding-top: 0; border-top: 1px solid var(--di-cyan-border); }
+
+.raw-inside-body { flex: 1; min-width: 0; overflow: auto; padding: var(--di-space-4); }
+.raw-inside-view.is-text .raw-inside-body > * { max-width: 72ch; }
+.raw-inside-view.is-tool .raw-inside-body { padding: 0; }
+
+.raw-inside-rail {
+    flex: 0 0 220px;
+    overflow: auto;
+    padding: 0 var(--di-space-3) var(--di-space-3);
+    border-radius: 0;
+}
+
+.raw-inside-rail.is-in { border-right: 1px solid var(--di-cyan-border); }
+.raw-inside-rail.is-out { border-left: 1px solid var(--di-cyan-border); }
+
+.raw-inside-codeview { display: flex; flex: 1; min-width: 0; }
+.raw-inside-centre { flex: 1; min-width: 0; overflow: auto; padding: 0 var(--di-space-4) var(--di-space-4); }
+/* The settings sit on top of the code at their own height — the sheet's
+   column layout (flex: 1, end-justified) pushed the code to the bottom edge. */
+.raw-inside-centre .raw-property-sheet { height: auto; flex: none; }
+.raw-inside-centre .raw-property-sections-scroll { flex: none; justify-content: flex-start; overflow: visible; }
+.raw-inside-centre .raw-inside-code { margin-top: var(--di-space-4); }
+
+.raw-inside-code-label {
+    margin: 0 0 var(--di-space-1);
+    font-size: var(--di-text-2);
+    color: var(--di-text-muted);
+    text-transform: none;
+}
+
+.raw-inside-code-loc { margin: 0 0 var(--di-space-2); font-family: var(--di-mono); font-size: var(--di-text-2); }
+.raw-inside-code-note { margin: 0; font-size: var(--di-text-2); color: var(--di-text-muted); }
+
+.raw-inside-code-lines {
+    margin: 0;
+    padding: var(--di-space-3);
+    border: 1px solid var(--di-cyan-border);
+    border-radius: 0;
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    line-height: 1.6;
+    overflow: auto;
+    white-space: pre;
+}
+
+@media (max-width: 699px) {
+    .raw-inside-view, .raw-inside-codeview { flex-direction: column; overflow: auto; }
+    .raw-inside-rail { flex: 0 0 auto; border: 0; border-bottom: 1px solid var(--di-cyan-border); }
+}
+
+/* The scene beside the settings (a thing or a spatial node is selected). */
+.raw-column-scene {
+    position: relative;
+    flex: 0 0 240px;
+    height: 240px;
+    border-bottom: 1px solid var(--di-cyan-border);
+    border-radius: 0;
+    overflow: hidden;
+    background: var(--di-surface);
+}

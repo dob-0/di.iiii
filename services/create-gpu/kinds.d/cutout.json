@@ -1,0 +1,35 @@
+{
+  "key": "cutout",
+  "label": "Cut out",
+  "model": {
+    "id": "ZhengPeng7/BiRefNet",
+    "revision": "e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4",
+    "licence": "mit",
+    "use": "public and commercial use allowed",
+    "card_url": "https://huggingface.co/ZhengPeng7/BiRefNet",
+    "checked": "2026-12-07",
+    "runtime": "ComfyUI Comfy-Org/ComfyUI@237920dcce5b5c100e91789f9058c486ceeb60cc",
+    "files_card_url": "https://huggingface.co/Comfy-Org/BiRefNet",
+    "files_licence": "mit",
+    "files": [
+      {
+        "repo": "Comfy-Org/BiRefNet",
+        "revision": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+        "path": "background_removal/birefnet.safetensors",
+        "sha256": "9ab37426bf4de0567af6b5d21b16151357149139362e6e8992021b8ce356a154",
+        "folder": "background_removal",
+        "gb": 0.44
+      }
+    ],
+    "use_source": "public and commercial (MIT; card metadata \"license: mit\")"
+  },
+  "gpu": "T4",
+  "input": "picture",
+  "output": "image/png",
+  "prompt": "none",
+  "options": {},
+  "endpoint": "di-create-cutout",
+  "timeout_s": 60,
+  "order": 4,
+  "group": "Pictures"
+}

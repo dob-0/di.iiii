@@ -1,0 +1,117 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bash scripts/capture-rule.sh *)",
+      "Bash(bash scripts/golden-rules-check.sh)",
+      "Bash(npm run *)",
+      "Bash(npm install)",
+      "Bash(npm install *)",
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git switch *)",
+      "Bash(git checkout *)",
+      "Bash(git pull *)",
+      "Bash(git branch *)",
+      "Bash(git merge --no-edit *)",
+      "Bash(bash scripts/*)",
+      "Bash(node scripts/*)",
+      "Bash(curl -s http://localhost:*)",
+      "Bash(curl http://localhost:*)",
+      "Bash(docker compose *)",
+      "Bash(docker ps)",
+      "Bash(docker logs *)",
+      "Bash(docker images)",
+      "Bash(find . *)",
+      "Bash(grep *)",
+      "Bash(grep -r *)",
+      "Bash(ls *)",
+      "Bash(wc *)",
+      "Bash(gh run list *)",
+      "Bash(gh run view *)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr view *)",
+      "Bash(gh issue list *)",
+      "Bash(gh issue view *)",
+      "Bash(git show *)",
+      "Bash(npm test)",
+      "Bash(npm test *)",
+      "Bash(npm info *)",
+      "Bash(npm audit)"
+    ],
+    "defaultMode": "auto"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash -c 'printf \"\\n  \u25cf di.iiii session started\\n  CURRENT.md:\\n\\n\"; cat CURRENT.md 2>/dev/null || printf \"  (CURRENT.md not found \u2014 run git pull)\\n\"; printf \"\\n\"; timeout 25 node \"${CLAUDE_PROJECT_DIR:-.}/scripts/start-check.mjs\" 2>/dev/null || node \"${CLAUDE_PROJECT_DIR:-.}/scripts/repo-state.mjs\" --brief 2>/dev/null'",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/scripts/golden-rules-check.sh\""
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/scripts/pre-push-gate.sh\"",
+            "timeout": 180,
+            "statusMessage": "Pre-push gate (lint + schema-sync + wiki + AI docs)..."
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR:-.}/scripts/edit-checks.mjs\" before",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR:-.}/scripts/edit-checks.mjs\" after",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "bash scripts/claude-statusline.sh"
+  },
+  "enabledPlugins": {
+    "frontend-design@claude-plugins-official": true,
+    "security-guidance@claude-plugins-official": true,
+    "typescript-lsp@claude-plugins-official": true
+  },
+  "disabledMcpjsonServers": [
+    "context7",
+    "playwright"
+  ]
+}

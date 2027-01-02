@@ -1,0 +1,363 @@
+.live-scene-chrome {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--di-space-4);
+    padding: var(--di-space-5) clamp(18px, 4vw, 48px);
+    pointer-events: none;
+    z-index: 5;
+}
+
+.live-scene-chrome > * {
+    pointer-events: auto;
+}
+
+.live-scene-exit {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    background: rgba(0, 0, 0, 0.35);
+    color: var(--di-text);
+    font: inherit;
+    font-size: var(--di-text-3);
+    letter-spacing: 0.04em;
+    padding: var(--di-space-2) var(--di-space-4);
+    border-radius: var(--di-radius);
+    cursor: pointer;
+    transition: background-color var(--di-motion-base) ease, border-color var(--di-motion-base) ease;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
+.live-scene-exit:hover {
+    background: var(--di-danger);
+    border-color: var(--di-danger);
+}
+
+/* The room's own right-hand corner: the sound switch, then the badge. The
+   switch is only here when the room actually holds a sound (LiveProjectScene
+   asks the entities), so its presence is itself the notice that there is
+   something to hear. Off is the resting state and reads as the quieter of the
+   two. */
+.live-scene-chrome-right {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-3);
+}
+
+.live-scene-sound {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: rgba(0, 0, 0, 0.35);
+    color: rgba(255, 255, 255, 0.72);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+    letter-spacing: var(--di-label-tracking);
+    text-transform: var(--di-label-case);
+    padding: var(--di-space-2) var(--di-space-3);
+    border-radius: var(--di-radius);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color var(--di-motion-base) ease, border-color var(--di-motion-base) ease, background-color var(--di-motion-base) ease;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
+.live-scene-sound:hover {
+    color: var(--di-text);
+    border-color: var(--di-cyan-line);
+}
+
+.live-scene-sound.is-on {
+    color: var(--di-cyan);
+    border-color: var(--di-cyan);
+    background: var(--di-cyan-wash);
+}
+
+.live-scene-title {
+    font-size: var(--di-text-3);
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    opacity: 0.7;
+    white-space: nowrap;
+    color: var(--di-text);
+}
+
+.live-scene-nearest {
+    opacity: 0.55;
+    font-weight: 400;
+}
+
+.live-scene-hint {
+    position: absolute;
+    bottom: 26px;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    font-size: var(--di-text-2);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    opacity: 0.4;
+    pointer-events: none;
+    text-align: center;
+    color: var(--di-text);
+    white-space: nowrap;
+    transition: opacity var(--di-motion-base);
+}
+
+.live-scene-hint--lock {
+    opacity: 0.65;
+    font-size: var(--di-text-3);
+    letter-spacing: 0.08em;
+    animation: hint-pulse 2.2s ease-in-out infinite;
+}
+
+.live-scene-hint--touch {
+    opacity: 0.55;
+    letter-spacing: 0.08em;
+}
+
+.live-scene-hint--vr {
+    position: static;
+    max-width: 220px;
+    padding: var(--di-space-2) var(--di-space-3);
+    font-size: var(--di-text-2);
+    line-height: 1.4;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    text-align: right;
+    opacity: 0.8;
+    background: rgba(0, 0, 0, 0.35);
+    border-radius: var(--di-radius);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    white-space: normal;
+}
+
+@keyframes hint-pulse {
+    0%, 100% { opacity: 0.65; }
+    50% { opacity: 0.3; }
+}
+
+/* Loading overlay */
+.live-scene-loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--di-surface);
+    z-index: 20;
+    transition: opacity var(--di-motion-base) ease;
+}
+
+/* a drawing, not a control: stays round (owner, 2026-10-21). */
+.live-scene-loading-ring {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 2px solid rgba(var(--di-cyan-rgb), 0.18);
+    border-top-color: var(--di-cyan);
+    animation: ring-spin 0.75s linear infinite;
+}
+
+@keyframes ring-spin {
+    to { transform: rotate(360deg); }
+}
+
+.live-scene-loading-error {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--di-space-3);
+    color: var(--di-text);
+    font-size: var(--di-text-4);
+    text-align: center;
+}
+
+/* Handheld AR's WebXR dom-overlay root composites *only* this element (and
+   its descendants) on top of the camera passthrough during a session --
+   it's the actual touch target Walker attaches to, invisible by design. */
+.live-scene-ar-touch-capture {
+    position: absolute;
+    inset: 0;
+    touch-action: none;
+    pointer-events: auto;
+    background: transparent;
+}
+
+/* Mobile joystick — floating: spawns wherever the left half of the screen is
+   touched (Walker positions it via inline style), so there's no fixed dead zone. */
+.live-scene-joystick {
+    position: absolute;
+    width: 90px;
+    height: 90px;
+    border-radius: var(--di-radius);
+    border: 1px solid rgba(var(--di-cyan-rgb), 0.45);
+    background: rgba(0, 0, 0, 0.28);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+    z-index: 10;
+    pointer-events: none;
+    user-select: none;
+    /* Resting place: a faint ring bottom-left. Walker moves it under the thumb on touch. */
+    left: 52px;
+    bottom: 124px;
+    opacity: 0.35;
+    transition: opacity var(--di-motion-fast) ease;
+}
+
+.live-scene-joystick-thumb {
+    width: 34px;
+    height: 34px;
+    border-radius: var(--di-radius);
+    background: rgba(255, 255, 255, 0.75);
+    pointer-events: none;
+    will-change: transform;
+}
+
+/* Fly mode toggle */
+.live-scene-fly-btn {
+    position: absolute;
+    bottom: 40px;
+    right: 40px;
+    padding: var(--di-space-2) var(--di-space-4);
+    border: 1px solid var(--di-cyan-line);
+    border-radius: var(--di-radius);
+    background: rgba(0, 0, 0, 0.4);
+    color: rgba(255, 255, 255, 0.6);
+    font-family: var(--di-sans);
+    font-size: var(--di-text-2);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    cursor: pointer;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    z-index: 11;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: color var(--di-motion-base) ease, border-color var(--di-motion-base) ease;
+}
+
+.live-scene-fly-btn.active {
+    color: var(--di-cyan);
+    border-color: var(--di-cyan);
+}
+
+/* Head light toggle: same square control as Fly, left of it (no round corners). On a phone it stacks on Fly (media query below). */
+.live-scene-light-btn {
+    position: absolute;
+    bottom: 40px;
+    right: 130px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: var(--di-space-2) var(--di-space-4);
+    border: 1px solid var(--di-cyan-line);
+    border-radius: 0;
+    background: rgba(0, 0, 0, 0.4);
+    color: rgba(255, 255, 255, 0.6);
+    font-family: var(--di-sans);
+    font-size: var(--di-text-2);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    cursor: pointer;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    z-index: 11;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.live-scene-light-btn.active {
+    color: var(--di-cyan);
+    border-color: var(--di-cyan);
+}
+
+/* Fly mode altitude buttons (mobile only -- Space/E/C/Q have no touch
+   equivalent). Stacked above the Fly toggle so neither overlaps. */
+.live-scene-vert-controls {
+    position: absolute;
+    bottom: 100px;
+    right: 40px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-2);
+    z-index: 11;
+}
+
+.live-scene-vert-btn {
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--di-cyan-line);
+    border-radius: var(--di-radius);
+    background: rgba(0, 0, 0, 0.4);
+    color: rgba(255, 255, 255, 0.75);
+    font-size: var(--di-text-5);
+    cursor: pointer;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+}
+
+.live-scene-vert-btn:active {
+    color: var(--di-cyan);
+    border-color: var(--di-cyan);
+    background: var(--di-cyan-dim);
+}
+
+@media (max-width: 720px) {
+    .live-scene-title { display: none; }
+    /* The hint has a line of its own, under every control. At 390 px the touch hint ran under the joystick (76 px of it)
+       and under the Fly button (28 px), and the Head light button covered 71 px more; the Head light button now stacks on
+       Fly at the right edge. Measured, every size: scripts/head-light/phone-layout.cjs (PR #1170, round 2). */
+    .live-scene-hint { font-size: var(--di-text-2); bottom: 96px; }
+    .live-scene-fly-btn { bottom: 140px; }
+    .live-scene-light-btn { bottom: 180px; right: 40px; }
+    .live-scene-vert-controls { bottom: 200px; }
+    .live-scene-vert-controls--above-head-light { bottom: 236px; }
+}
+
+/* ── First-visit movement hint (animated, fades) ───────────────────────────── */
+.ls-move-hint { position: absolute; inset: 0; z-index: 9; pointer-events: none; animation: ls-hint-in 0.6s ease both; }
+@keyframes ls-hint-in { from { opacity: 0; } to { opacity: 1; } }
+.ls-hint-label {
+    position: absolute; font-family: var(--di-sans); font-size: var(--di-text-2);
+    letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255,255,255,0.5); white-space: nowrap;
+}
+/* Ghost joystick (mobile) */
+.ls-ghost-joy {
+    position: absolute; bottom: 124px; left: 52px; width: 96px; height: 96px; border-radius: var(--di-radius);
+    border: 1px solid rgba(var(--di-cyan-rgb),0.45); background: rgba(0,0,0,0.22);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center; animation: ls-ring-pulse 2.4s ease-in-out infinite;
+}
+.ls-ghost-thumb { width: 36px; height: 36px; border-radius: var(--di-radius); background: rgba(255,255,255,0.75); animation: ls-thumb-demo 2.4s ease-in-out infinite; }
+.ls-hint-label--joy { bottom: 100px; left: 56px; }
+@keyframes ls-ring-pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(var(--di-cyan-rgb),0); } 50% { box-shadow: 0 0 0 9px rgba(var(--di-cyan-rgb),0.12); } }
+@keyframes ls-thumb-demo {
+    0% { transform: translate(0,0); } 20% { transform: translate(22px,-13px); } 40% { transform: translate(-18px,15px); }
+    60% { transform: translate(19px,17px); } 80% { transform: translate(-17px,-17px); } 100% { transform: translate(0,0); }
+}
+/* Swipe-to-look (mobile) */
+.ls-ghost-swipe { position: absolute; bottom: 212px; right: 56px; width: 92px; height: 18px; border-radius: var(--di-radius); border: 1px dashed rgba(255,255,255,0.18); }
+.ls-ghost-swipe::after { content: ""; position: absolute; top: 1px; left: 1px; width: 14px; height: 14px; border-radius: var(--di-radius); background: rgba(255,255,255,0.6); animation: ls-swipe 2.2s ease-in-out infinite; }
+.ls-hint-label--look { bottom: 236px; right: 56px; }
+@keyframes ls-swipe { 0%,100% { transform: translateX(0); opacity: 0.25; } 50% { transform: translateX(74px); opacity: 0.85; } }
+/* Desktop WASD keys */
+.ls-keys { position: absolute; bottom: 64px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: var(--di-space-1); }
+.ls-keys-row { display: flex; gap: var(--di-space-1); }
+.ls-key { width: 28px; height: 28px; border-radius: var(--di-radius); border: 1px solid rgba(255,255,255,0.25); display: flex; align-items: center; justify-content: center; font-size: var(--di-text-3); color: rgba(255,255,255,0.55); font-family: var(--di-sans); }
+.ls-key--w { animation: ls-key-glow 1.8s ease-in-out infinite; }
+.ls-key--a { animation: ls-key-glow 1.8s ease-in-out infinite 0.18s; }
+.ls-key--s { animation: ls-key-glow 1.8s ease-in-out infinite 0.36s; }
+.ls-key--d { animation: ls-key-glow 1.8s ease-in-out infinite 0.54s; }
+@keyframes ls-key-glow { 0%,100% { border-color: rgba(255,255,255,0.22); color: rgba(255,255,255,0.5); } 50% { border-color: rgba(var(--di-cyan-rgb),0.85); color: var(--di-text); } }

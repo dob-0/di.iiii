@@ -1,0 +1,101 @@
+/* The presented page is PAPER, and stays paper: the cream ground, the white
+   sheet and the brown ink below are what a slide looks like projected in a
+   room, not a surface that forgot the dark theme. Listed in
+   src/styles/spine.test.js under BY_DESIGN. The two toasts that float over it
+   ARE platform chrome and do carry the spine. */
+.presentation-canvas-shell {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    background:
+        radial-gradient(circle at top left, rgba(255,255,255,0.12), transparent 28%),
+        linear-gradient(180deg, #f4efe3 0%, #e9dfca 100%);
+    display: flex;
+    flex-direction: column;
+}
+
+.presentation-frame {
+    flex: 1;
+    width: 100%;
+    border: none;
+    background: #ffffff;
+}
+
+.presentation-frame-note-stack {
+    position: absolute;
+    left: 20px;
+    bottom: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-3);
+}
+
+.presentation-frame-note,
+.presentation-frame-status {
+    max-width: 320px;
+    padding: var(--di-space-3) var(--di-space-3);
+    border-radius: var(--di-radius);
+    background: var(--di-scrim-strong);
+    color: rgba(255,255,255,0.82);
+    font-size: var(--di-text-3);
+    line-height: 1.45;
+    box-shadow: 0 14px 30px rgba(0,0,0,0.18);
+}
+
+.presentation-frame-status {
+    background: rgba(var(--di-warning-rgb), 0.16);
+    border: 1px solid rgba(var(--di-warning-rgb), 0.35);
+    color: var(--di-warning);
+}
+
+.presentation-empty-state {
+    max-width: 540px;
+    margin: auto;
+    padding: var(--di-space-6) var(--di-space-6);
+    border-radius: var(--di-radius);
+    background: rgba(255,255,255,0.84);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    color: #23180a;
+}
+
+.presentation-empty-eyebrow {
+    font-size: var(--di-text-3);
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #8a6a2b;
+    margin-bottom: var(--di-space-3);
+}
+
+.presentation-empty-state h2 {
+    margin: 0 0 var(--di-space-3);
+    font-size: clamp(26px, 4vw, 42px);
+    line-height: 1.05;
+}
+
+.presentation-empty-state p {
+    margin: 0;
+    font-size: var(--di-text-4);
+    line-height: 1.65;
+    color: #5f4930;
+}
+
+@media (max-width: 720px) {
+    .presentation-empty-state {
+        margin: auto var(--di-space-4) var(--di-space-5);
+        padding: var(--di-space-5) var(--di-space-5);
+        border-radius: var(--di-radius);
+    }
+
+    .presentation-frame-note {
+        max-width: none;
+    }
+
+    .presentation-frame-note-stack {
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+    }
+}

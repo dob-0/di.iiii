@@ -1,0 +1,268 @@
+/* Studio on phones (StudioShell isMobile branch): full-screen viewport with a
+   top context bar, a five-window bottom nav, and one panel at a time as a
+   bottom sheet. Same di.i vocabulary as the desktop shell. */
+
+/* Not mobile-only, despite living here: the desktop's only sync indicator is a
+   hover tooltip on a 10px dot, and on a phone there was nothing at all. An
+   expired session halts retries while the editor keeps taking edits that a
+   reload drops — the one message in Studio whose absence costs work. Rendered
+   outside the uiHidden gate for the same reason. */
+.studio-sync-alert {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 2600;
+    padding: var(--di-space-3) var(--di-space-4);
+    font-size: var(--di-text-3);
+    font-weight: 600;
+    color: var(--di-black);
+    background: var(--di-warning);
+    text-align: center;
+}
+
+/* Same reason as Raw's: the phone's context bar is fixed at the top, so the
+   alert would cover the ← and the project name. */
+.studio-sync-alert + .smb-topbar {
+    top: 40px;
+}
+
+/* Under the one bar (SurfaceBar), which floats at the top edge. The alert
+   still wins: it covers the bar, and the context bar sits under the alert. */
+.sfp-root.has-sbar .smb-topbar {
+    top: var(--sbar-h);
+}
+
+.sfp-root.has-sbar .studio-sync-alert + .smb-topbar {
+    top: 40px;
+}
+
+.smb-topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 60;
+    display: flex;
+    /* Five items (←, title, Nodes, Projection, Edit) no longer all fit a
+       390px phone without crushing the title to a sliver — wrap lets
+       whichever button doesn't fit drop to its own row instead of eating
+       the title's space or squeezing a button's own text. Every button
+       keeps its real size and a clear tap target either way. */
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--di-space-3);
+    padding: calc(var(--di-space-2) + env(safe-area-inset-top)) var(--di-space-3) var(--di-space-2);
+    background: linear-gradient(var(--di-scrim-strong), rgba(0, 0, 0, 0));
+    pointer-events: none;
+}
+
+.smb-topbar > * {
+    pointer-events: auto;
+}
+
+.smb-title {
+    flex: 1;
+    /* Without a floor, flex-basis:0 (from flex:1) lets this shrink to
+       whatever's left over — as little as 89px once Projection joined the
+       row, truncating almost every real project title. A floor forces the
+       row's own total past the container width first, which is what
+       actually triggers the wrap above. */
+    min-width: 120px;
+    text-align: center;
+    color: rgba(255, 255, 255, 0.75);
+    font-size: var(--di-text-3);
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.smb-top-btn {
+    appearance: none;
+    border: 1px solid var(--di-cyan-border);
+    background: var(--di-scrim);
+    color: rgba(255, 255, 255, 0.8);
+    border-radius: 0;
+    font-size: var(--di-text-3);
+    padding: var(--di-space-2) var(--di-space-3);
+    cursor: pointer;
+}
+
+/* Row two of the bar: Undo, Redo and the save line. flex-basis 100% puts it on its own row at 390 px, so the
+   bar is at most two rows (plus the title row) whatever the save state says; the text wraps beside the buttons. */
+.smb-status-row {
+    flex: 1 0 100%;
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+    min-width: 0;
+}
+
+/* The row is the bar's full width but holds two buttons and a short line: its empty part must let a
+   touch through to the scene, like the rest of the bar (.smb-topbar is pointer-events: none). */
+.smb-topbar > .smb-status-row {
+    pointer-events: none;
+}
+
+.smb-status-row > * {
+    pointer-events: auto;
+}
+
+.smb-undo-redo {
+    display: inline-flex;
+    gap: var(--di-space-1);
+}
+
+.smb-undo-redo .smb-top-btn {
+    /* A finger of 74 years: 44 px, not the bar's 31 (WCAG 2.5.5 target size, the aim; 2.5.8 minimum is 24). */
+    min-height: 44px;
+    min-width: 44px;
+}
+
+.smb-undo-redo .smb-top-btn:disabled {
+    opacity: 0.4;
+}
+
+.smb-save-line {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: rgba(255, 255, 255, 0.75);
+    padding: var(--di-space-1) var(--di-space-2);
+    background: var(--di-scrim);
+}
+
+.smb-top-btn.is-active {
+    color: var(--di-cyan);
+    border-color: var(--di-cyan);
+    background: rgba(var(--di-cyan-rgb), 0.15);
+}
+
+/* The bottom bar's height plus the safe area, set on <html> by StudioShell
+   while the bar is drawn. Read by the Undo notice and the question box
+   (components/ui/ui.css) so nothing floats under the bar. :root.<class> so it
+   outranks ui.css's :root default whichever stylesheet the build loads last. */
+:root.has-studio-bottom-bar {
+    --di-bottom-offset: calc(48px + env(safe-area-inset-bottom));
+}
+
+.smb-nav {
+    position: fixed;
+    box-sizing: border-box;
+    min-height: calc(48px + env(safe-area-inset-bottom));
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 60;
+    display: flex;
+    gap: var(--di-space-1);
+    padding: var(--di-space-2) var(--di-space-3) calc(var(--di-space-2) + env(safe-area-inset-bottom));
+    background: var(--di-scrim-strong);
+    border-top: 1px solid rgba(var(--di-cyan-rgb), 0.2);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+.smb-nav-btn {
+    flex: 1;
+    appearance: none;
+    border: 1px solid transparent;
+    background: none;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: var(--di-text-3);
+    letter-spacing: 0.05em;
+    padding: var(--di-space-2) var(--di-space-1);
+    border-radius: var(--di-radius);
+    cursor: pointer;
+}
+
+.smb-nav-btn.is-active {
+    color: var(--di-cyan);
+    border-color: var(--di-cyan-line);
+    background: var(--di-cyan-dim);
+}
+
+.smb-sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(48px + env(safe-area-inset-bottom));
+    z-index: 55;
+    max-height: 62dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--di-scrim-strong);
+    border-top: 1px solid rgba(var(--di-cyan-rgb), 0.25);
+    border-radius: var(--di-radius) var(--di-radius) 0 0;
+    box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.6);
+}
+
+.smb-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--di-space-3) var(--di-space-4) var(--di-space-2);
+    color: var(--di-cyan);
+    font-size: var(--di-text-3);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--di-line);
+}
+
+.smb-sheet-head button {
+    appearance: none;
+    background: none;
+    border: none;
+    color: rgba(255, 255, 255, 0.5);
+    font-size: var(--di-text-6);
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 var(--di-space-1);
+}
+
+/* The Code sheet: its body is a column, so the editor takes the height left inside the sheet.
+   It keeps the sheet's own scroll (.smb-sheet-body), so the templates, buttons and library list
+   below the editor stay reachable on a short screen. */
+.smb-sheet[data-sheet="files"] .smb-sheet-body {
+    display: flex;
+    flex-direction: column;
+}
+
+.smb-sheet-body {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: var(--di-space-2);
+}
+
+/* The cue strip on a phone. The control cluster is not drawn here at all, so
+   the cues ride in the one band of a 390px screen a thumb reaches without
+   regripping: directly above the bottom bar, under the panel sheet's z-index
+   so the sheet is never fought for the same space (the shell also stops
+   drawing the strip while a sheet is open). One row that scrolls sideways,
+   not a wrapping block — a show with nine cues must not eat half the scene. */
+.smb-cues {
+    position: fixed;
+    left: 0;
+    right: 0;
+    /* Clear of BOTH the bottom bar (48px) and the coach pill that sits at
+       64px above it on a phone — measured: the pill covered the second cue
+       outright, so a two-cue show had one reachable cue on a phone. */
+    bottom: calc(112px + env(safe-area-inset-bottom));
+    z-index: 54;
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: var(--di-space-2);
+    padding: var(--di-space-2) var(--di-space-3);
+    pointer-events: none;
+}
+
+.smb-cues > * {
+    pointer-events: auto;
+    flex: none;
+    /* A tap target, not a label: 44px is the floor a finger needs, and the
+       topbar's own button height is short of it. */
+    min-height: 44px;
+}

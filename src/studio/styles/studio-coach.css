@@ -1,0 +1,84 @@
+/* Guest first-run coach pill (StudioCoachMarks): one action-completed hint
+   at a time, bottom-center, above the mobile bottom nav when present. */
+
+.studio-coach {
+    position: fixed;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    z-index: 70;
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-3);
+    padding: var(--di-space-2) var(--di-space-3);
+    background: var(--di-scrim-strong);
+    border: 1px solid var(--di-cyan-border);
+    border-radius: var(--di-radius);
+    color: var(--di-text);
+    font-size: var(--di-text-3);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    max-width: calc(100vw - 24px);
+}
+
+.studio-coach-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.studio-coach-dots {
+    display: flex;
+    gap: var(--di-space-1);
+    flex-shrink: 0;
+}
+
+.studio-coach-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: var(--di-radius);
+    background: rgba(var(--di-cyan-rgb), 0.25);
+}
+
+.studio-coach-dot.is-done {
+    background: var(--di-cyan);
+}
+
+.studio-coach-dot.is-active {
+    background: rgba(var(--di-cyan-rgb), 0.6);
+    box-shadow: 0 0 6px rgba(var(--di-cyan-rgb), 0.5);
+}
+
+.studio-coach-close {
+    appearance: none;
+    background: none;
+    border: none;
+    color: var(--di-text-muted);
+    font-size: var(--di-text-3);
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 var(--di-space-1);
+    flex-shrink: 0;
+}
+
+.studio-coach-close:hover {
+    color: rgba(255, 255, 255, 0.8);
+}
+
+@media (max-width: 700px) {
+    .studio-coach {
+        bottom: calc(64px + env(safe-area-inset-bottom));
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .studio-coach {
+        animation: studio-coach-in 0.3s ease;
+    }
+
+    @keyframes studio-coach-in {
+        from {
+            opacity: 0;
+            translate: 0 6px;
+        }
+    }
+}

@@ -1,0 +1,101 @@
+.spaces-panel .spaces-panel-content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-3);
+}
+.spaces-panel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--di-space-2);
+}
+.space-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-2);
+    max-height: 320px;
+    overflow-y: auto;
+}
+.space-row {
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: var(--di-radius);
+    padding: var(--di-space-3);
+    background: var(--di-scrim);
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-2);
+}
+.space-row.current-space {
+    border-color: var(--ui-accent);
+    box-shadow: 0 0 12px rgba(var(--di-cyan-rgb), 0.25);
+}
+.space-row-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.space-row-name {
+    font-weight: 600;
+    letter-spacing: 0.03em;
+}
+.space-row-badge {
+    font-size: var(--di-text-2);
+    padding: var(--di-space-1) var(--di-space-2);
+    border-radius: var(--di-radius);
+    border: 1px solid rgba(255,255,255,0.12);
+}
+.space-row-badge.badge-permanent {
+    color: var(--ui-accent);
+    border-color: rgba(var(--di-cyan-rgb), 0.45);
+}
+.space-row-badge.badge-temp {
+    color: rgba(255,255,255,0.65);
+}
+.space-row-badges {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+}
+.space-row-badge.badge-live {
+    color: var(--ui-accent);
+    border-color: rgba(var(--di-cyan-rgb), 0.45);
+    background: var(--di-line);
+}
+.space-row-live-link {
+    font-size: var(--di-text-2);
+    font-family: var(--di-mono);
+    color: var(--ui-accent);
+    word-break: break-all;
+    user-select: all;
+}
+.space-row-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: var(--di-text-2);
+    color: rgba(255,255,255,0.65);
+}
+.space-row-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+    gap: var(--di-space-2);
+}
+.space-row-actions button {
+    padding: var(--di-space-1) var(--di-space-2);
+    font-size: var(--di-text-2);
+    border-radius: var(--di-radius);
+    border: 1px solid rgba(255,255,255,0.1);
+    background: linear-gradient(140deg, rgba(255,255,255,0.03), rgba(0,0,0,0.25));
+    color: var(--ui-text-primary);
+    cursor: pointer;
+}
+.space-row-actions button.danger {
+    background: rgba(var(--di-danger-rgb), 0.28);
+    border-color: rgba(255,255,255,0.12);
+}
+.space-row-actions button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.groups-section .space-row {
+    margin-bottom: var(--di-space-2);
+}

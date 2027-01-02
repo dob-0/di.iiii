@@ -1,0 +1,254 @@
+/* --- Top-Right Controls --- */
+.top-right-controls {
+    position: fixed;
+    top: 18px;
+    right: 18px;
+    z-index: 100;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--di-space-3);
+    max-width: 320px;
+    justify-content: flex-end;
+}
+
+.control-cluster {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--di-space-1);
+    min-width: 100%;
+}
+
+.cluster-label {
+    font-size: var(--di-text-1);
+    letter-spacing: var(--di-label-tracking);
+    text-transform: var(--di-label-case);
+    color: rgba(255,255,255,0.75);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 -1px 2px rgba(0,0,0,0.25);
+}
+
+.control-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--di-space-2);
+    width: 100%;
+    justify-content: flex-end;
+}
+
+.control-buttons .toggle-button {
+    min-width: 82px;
+    padding: var(--di-space-1) var(--di-space-2);
+}
+
+.toggle-button .button-hint {
+    display: inline-flex;
+    margin-left: var(--di-space-2);
+    font-size: var(--di-text-1);
+    letter-spacing: var(--di-label-tracking);
+    color: rgba(255,255,255,0.65);
+}
+
+.toggle-button.active {
+    background: linear-gradient(135deg, var(--ui-accent-strong), var(--ui-accent));
+    border-color: rgba(255,255,255,0.35);
+    color: var(--di-text);
+    box-shadow: 0 8px 18px rgba(var(--di-cyan-rgb), 0.35);
+}
+
+.slider-cluster .slider-row {
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+    min-width: 200px;
+}
+
+.slider-cluster input[type="range"] {
+    flex: 1;
+    accent-color: var(--ui-accent);
+}
+
+.slider-cluster span {
+    font-size: var(--di-text-3);
+    color: var(--ui-text-primary);
+}
+
+@media (max-width: 560px) {
+    .top-right-controls {
+        max-width: calc(100vw - 20px);
+    }
+    .control-cluster {
+        min-width: 100%;
+    }
+    .control-buttons .toggle-button {
+        min-width: 70px;
+    }
+}
+
+.toggle-button {
+    position: relative;
+    top: auto;
+    right: auto;
+    padding: var(--di-space-2) var(--di-space-3);
+    min-width: 92px;
+    font-family: var(--di-sans);
+    font-size: var(--di-text-3);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--ui-text-primary);
+    background: var(--ui-surface-muted);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--di-radius);
+    cursor: pointer;
+    outline: none;
+    box-shadow: var(--ui-shadow);
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease, color 0.15s ease;
+}
+.toggle-button:hover {
+    background: var(--ui-surface-highlight);
+    border-color: var(--ui-border-strong);
+    transform: translateY(-1px);
+}
+.toggle-button.success-button {
+    background: rgba(var(--di-success-rgb), 0.16);
+    border-color: rgba(var(--di-success-rgb), 0.45);
+    color: var(--di-success);
+}
+.toggle-button.success-button:hover {
+    background: rgba(var(--di-success-rgb), 0.28);
+    border-color: rgba(var(--di-success-rgb), 0.9);
+}
+.toggle-button.warning-button {
+    background: rgba(var(--di-warning-rgb), 0.16);
+    border-color: rgba(var(--di-warning-rgb), 0.5);
+    color: var(--di-warning);
+}
+.toggle-button.warning-button:hover {
+    background: rgba(var(--di-warning-rgb), 0.28);
+    border-color: rgba(var(--di-warning-rgb), 0.9);
+}
+.toggle-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    border-color: var(--ui-border);
+}
+.admin-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--di-space-2);
+}
+
+.hidden-ui-xr-controls {
+    position: fixed;
+    top: 18px;
+    right: 18px;
+    z-index: 105;
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--di-space-2);
+    pointer-events: auto;
+}
+
+.scene-canvas-shell {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+}
+
+.scene-canvas-shell canvas {
+    display: block;
+}
+
+.hidden-ui-xr-button {
+    min-width: 96px;
+    padding: var(--di-space-2) var(--di-space-3);
+    border-radius: var(--di-radius);
+    background: var(--di-surface-3);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.86);
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.18);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    text-shadow: none;
+}
+
+.hidden-ui-xr-button:hover {
+    background: var(--di-surface-4);
+    border-color: rgba(255, 255, 255, 0.18);
+}
+
+.hidden-ui-xr-button:disabled {
+    opacity: 0.46;
+    transform: none;
+}
+
+.collaboration-cursor-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+    pointer-events: none;
+}
+
+.collaboration-cursor {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    gap: var(--di-space-2);
+}
+
+/* status dot, not a control: square like every light (owner rule, rectangles only). */
+.collaboration-cursor-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: var(--di-radius);
+    border: 2px solid rgba(255,255,255,0.92);
+    background: linear-gradient(135deg, var(--ui-accent), var(--ui-success));
+    box-shadow: 0 0 0 4px rgba(var(--di-cyan-rgb), 0.16);
+}
+
+.collaboration-cursor-label {
+    padding: var(--di-space-1) var(--di-space-2);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: var(--di-radius);
+    background: var(--di-scrim-strong);
+    color: var(--ui-text-primary);
+    font-size: var(--di-text-2);
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+}
+
+
+/* --- Style for the Clear All button --- */
+.top-right-controls .clear-button {
+    background-color: var(--di-danger);
+    color: white;
+    border-color: var(--di-danger);
+}
+.top-right-controls .clear-button:hover {
+    background-color: var(--di-danger);
+    border-color: var(--di-danger);
+}
+
+/* --- Editor Toolbar --- */
+.editor-toolbar {
+    position: fixed;
+    top: 18px;
+    left: 18px;
+    right: 18px;
+    z-index: 100;
+    display: flex;
+    justify-content: flex-end;
+    pointer-events: none;
+}
+
+
+@media (max-width: 560px) {
+    .editor-toolbar {
+        left: 12px;
+        right: 12px;
+        top: 12px;
+    }
+}
