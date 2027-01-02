@@ -94,6 +94,9 @@
 
 /* A finger on the folded row: back, the step and next are each a full target. */
 @media (pointer: coarse) {
+    .rigbar .rigsteps .rigsteps-back,
+    .rigbar .rigsteps .rigsteps-next,
+    .rigbar .rigsteps .rigsteps-pick,
     .rigsteps-back,
     .rigsteps-next,
     .rigsteps-pick {
@@ -153,3 +156,16 @@
     min-width: 24px;
 }
 .rigbar .sbar-link { display: inline-flex; align-items: center; }
+
+/* ------ on a phone, with the one bar at the thumb (components/phoneBar.css) ------ */
+
+/* Pages fixed to the window end where the bar begins: the plot's sheet of pieces lay behind it. */
+.has-phone-bar :is(.rigplot, .rigbuild, .vis-page) { bottom: var(--phone-bar-h); }
+.has-phone-bar .rigbuild .rigbuild-sheet.rigplot { bottom: 0; }
+
+.has-phone-bar .rigplot .rigplot-zoom button { min-width: var(--di-touch-target); }
+
+/* The totals over the room keep off the edge. */
+.has-phone-bar .rigbuild.is-phone .rigbuild-totals { left: auto; max-width: calc(100vw - 2 * var(--di-space-3)); box-sizing: border-box; }
+.has-phone-bar .rigsheet .actions > * { display: inline-flex; align-items: center; min-height: var(--di-touch-target); box-sizing: border-box; }
+.has-phone-bar .rigplot a.rigcards-btn { min-height: var(--di-touch-target); }

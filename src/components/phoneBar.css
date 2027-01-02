@@ -222,7 +222,7 @@
 /* ------ finger sizes ------ */
 
 /* What a page draws small for a mouse is a finger high on a phone. Pages that were made for a finger say so themselves. */
-.has-phone-bar :is(.map-desk, .fe, .wiki-root, .preferences-page, .sc) :is(button:not(.monitor-card3d), select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"])) {
+.has-phone-bar :is(.map-desk, .fe, .wiki-root, .preferences-page, .sc, .rigplot, .rigequip-inv, .rigequip-order, .rigcards, .rigscenes-page, .vis-page, .show-page, .rigbuild) :is(button:not(.monitor-card3d), select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"])) {
     box-sizing: border-box;
     min-height: var(--di-touch-target);
 }

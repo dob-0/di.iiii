@@ -270,7 +270,7 @@ const ClosedDoorCard = ({
                     variant="outlined"
                     size="small"
                     onClick={() => appNavigate(buildAppSpacePath(authSession.openSpaceId))}
-                    sx={{ textTransform: 'none', borderColor: 'var(--ui-border)', color: 'var(--ui-text-primary)' }}
+                    sx={{ textTransform: 'none', borderColor: 'var(--ui-border)', color: 'var(--ui-text-primary)', '.has-phone-bar &': { minHeight: 'var(--di-touch-target)' } }}
                 >
                     Open Space
                 </Button>
@@ -280,7 +280,7 @@ const ClosedDoorCard = ({
                     variant="outlined"
                     size="small"
                     onClick={() => appNavigate(buildAppSpacePath(authSession.sandboxSpaceId))}
-                    sx={{ textTransform: 'none', borderColor: 'var(--ui-border)', color: 'var(--ui-text-primary)' }}
+                    sx={{ textTransform: 'none', borderColor: 'var(--ui-border)', color: 'var(--ui-text-primary)', '.has-phone-bar &': { minHeight: 'var(--di-touch-target)' } }}
                 >
                     Your private sandbox
                 </Button>
@@ -414,7 +414,7 @@ function AuthGateInner({
             // the state where waiting will never end. It has to say so, and it
             // has to offer the retry.
             <div className="loading-screen">
-                <Stack spacing={2} sx={{ width: '100%', maxWidth: 360, px: 3, alignItems: 'flex-start' }}>
+                <Stack spacing={2} sx={{ width: '100%', maxWidth: 'min(360px, calc(100vw - 48px))', px: 3, alignItems: 'flex-start' }}>
                     <Typography variant="h6" sx={{ color: 'var(--di-text)', fontWeight: 700, letterSpacing: '-0.02em' }}>
                         di<span style={{ color: 'var(--ui-accent)' }}>.</span>iiii
                     </Typography>
@@ -430,7 +430,8 @@ function AuthGateInner({
                         sx={{
                             textTransform: 'none',
                             borderColor: 'var(--di-text-muted)',
-                            color: 'var(--di-text)'
+                            color: 'var(--di-text)',
+                            '@media (max-width: 600px)': { minHeight: 'var(--di-touch-target)' }
                         }}
                     >
                         Retry
@@ -488,7 +489,7 @@ function AuthGateInner({
                                 variant="outlined"
                                 size="small"
                                 onClick={() => appNavigate(buildAppSpacePath(requiredSpaceId))}
-                                sx={{ textTransform: 'none', borderColor: 'var(--ui-border)', color: 'var(--ui-text-primary)' }}
+                                sx={{ textTransform: 'none', borderColor: 'var(--ui-border)', color: 'var(--ui-text-primary)', '.has-phone-bar &': { minHeight: 'var(--di-touch-target)' } }}
                             >
                                 Open the public view
                             </Button>
@@ -693,7 +694,7 @@ function SignInSurfaceInner({ onSignedIn = null }) {
                             variant="outlined"
                             size="small"
                             onClick={() => appNavigate('/')}
-                            sx={{ textTransform: 'none', borderColor: 'var(--ui-border)', color: 'var(--ui-text-primary)' }}
+                            sx={{ textTransform: 'none', borderColor: 'var(--ui-border)', color: 'var(--ui-text-primary)', '.has-phone-bar &': { minHeight: 'var(--di-touch-target)' } }}
                         >
                             Go in
                         </Button>

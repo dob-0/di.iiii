@@ -9,6 +9,7 @@ import { basename, dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import vm from 'node:vm'
 import { takeBrought } from './app/src/main/assets/arch-side/take-brought.mjs'
 
 // A folder like /opt/iiii on the phone, and a program started in Arch's way.
@@ -167,4 +168,33 @@ test('the di an app update brings goes in by di\'s own steps, and never over a n
   assert.equal(await takeBrought(home), null) // nothing brought: nothing changes, and di never offers the half copy
   assert.deepEqual([snapshots().length, snapshots().includes(half)], [2, false])
   assert.deepEqual(versions(), ['3', '4'])
+})
+
+test('a page of di says when it has a bar of its own, and the strip does not jump in between two pages', async () => {
+  const said = []
+  let changed
+  const names = new Set()
+  const page = {
+    window: {}, navigator: {}, setTimeout, clearTimeout,
+    HTMLAnchorElement: class { click() {} },
+    MutationObserver: class { constructor(f) { changed = f } observe() {} },
+    document: { addEventListener() {}, documentElement: { classList: { contains: (n) => names.has(n) } } },
+    iiiiPhone: { bar: (pass, own) => said.push([pass, own]) }
+  }
+  const script = readFileSync(new URL('./app/src/main/assets/phone.js', import.meta.url), 'utf8').trim()
+  vm.runInNewContext(`(${script.replace(/^(\/\/.*\n)+/, '')})('a-pass')`, page)
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+  await wait(1100)
+  assert.deepEqual(said.splice(0), [['a-pass', false]])
+  names.add('has-phone-bar'); changed()
+  await wait(50)
+  names.delete('has-phone-bar'); changed()
+  await wait(300)
+  names.add('has-phone-bar'); changed()
+  await wait(1100)
+  assert.deepEqual(said.splice(0), [['a-pass', true], ['a-pass', true]])
+  // A visitor's page has only the plain row, with no di.stro on it: the strip stays.
+  names.add('phone-bar-bare'); changed()
+  await wait(1100)
+  assert.deepEqual(said, [['a-pass', false]])
 })

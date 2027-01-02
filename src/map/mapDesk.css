@@ -715,8 +715,8 @@
 .has-phone-bar .map-desk :is(.map-fx-fold, .map-fx-bypass, .map-fx-group-head > span, .map-fx-item-grip, .map-tempo-bpm small, .map-clip-badge, .map-clip-fx, .map-clip-name kbd) { font-size: var(--di-text-1); }
 
 .has-phone-bar .map-to-mapping { display: none; }
-.has-phone-bar .map-drawer-head { flex-wrap: wrap; }
-.has-phone-bar .map-drawer-head > :first-child { flex: 1 0 100%; }
+.has-phone-bar .map-drawer .map-tabs { padding: 0; gap: 0; }
+.has-phone-bar .map-drawer .map-tab { padding: 0 var(--di-space-2); letter-spacing: normal; text-transform: none; font-size: var(--di-text-2); }
 .has-phone-bar .map-deck-add { max-width: none; border: 1px solid var(--ui-border-strong); border-radius: 0; background: var(--di-black); color: var(--ui-text-primary); }
 .has-phone-bar .map-clip-label { white-space: normal; overflow-wrap: anywhere; }
 .has-phone-bar .map-clip-name { min-height: var(--di-touch-target); }

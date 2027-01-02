@@ -9,6 +9,9 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -34,7 +37,7 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 
-/** The window: a start line, then di full size, with one switch to Arch's command line. */
+/** The window: a start line, then di full size, with one switch to di.stro's command line (our system, made on Arch). */
 @SuppressLint("SetTextI18n")
 class MainActivity : Activity() {
     private companion object {
@@ -50,6 +53,8 @@ class MainActivity : Activity() {
     private var di: WebView? = null
     private var terminal: Terminal? = null
     private var inArch = false
+    /** di's page has the phone's bar with "di.stro" on it: then the strip here would be a second one. */
+    private var diHasBar = false
     private var files: ValueCallback<Array<Uri>>? = null
     private var media: PermissionRequest? = null
 
@@ -66,13 +71,13 @@ class MainActivity : Activity() {
         stage = FrameLayout(this).apply { addView(line, MATCH_PARENT, MATCH_PARENT) }
         tabs = LinearLayout(this).apply {
             addView(tab("di") { choose(arch = false) })
-            addView(tab("Arch") { choose(arch = true) })
+            addView(tab("di.stro") { choose(arch = true) })
         }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.BLACK)
             addView(stage, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-            addView(tabs, LinearLayout.LayoutParams(MATCH_PARENT, dp(48)))
+            addView(tabs, LinearLayout.LayoutParams(MATCH_PARENT, dp(56)))
             setOnApplyWindowInsetsListener { v, insets ->
                 if (Build.VERSION.SDK_INT >= 30) {
                     val edge = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
@@ -112,10 +117,11 @@ class MainActivity : Activity() {
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
             allowFileAccess = false
+            userAgentString += " iiii-app/${packageManager.getPackageInfo(packageName, 0).versionName}"
         }
         val pass = UUID.randomUUID().toString()
         val ready = "(${assets.open("phone.js").use { it.reader().readText() }.trim()})('$pass')"
-        web.addJavascriptInterface(Phone(this, pass), "iiiiPhone")
+        web.addJavascriptInterface(Phone(this, pass) { own -> mainExecutor.execute { diHasBar = own; arrange() } }, "iiiiPhone")
         web.setDownloadListener { url, _, disposition, type, _ ->
             web.evaluateJavascript("iiiiSave(${JSONObject.quote(url)}, ${JSONObject.quote(URLUtil.guessFileName(url, disposition, type))})", null)
         }
@@ -123,6 +129,10 @@ class MainActivity : Activity() {
             override fun onPageStarted(view: WebView, url: String, icon: Bitmap?) = view.evaluateJavascript(ready, null)
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (ours(request.url)) return false
+                if (request.url.scheme == "iiii-app") {
+                    if (request.isForMainFrame && request.url.host == "stro") choose(arch = true)
+                    return true
+                }
                 outside(request.url)
                 return true
             }
@@ -131,6 +141,7 @@ class MainActivity : Activity() {
                 stage.removeView(view)
                 view.destroy()
                 di = null
+                diHasBar = false
                 line.text = "Android ended di's page, the phone was short of memory.\nYour work is in di.\n\ntap to open it again"
                 arrange()
                 return true
@@ -160,12 +171,16 @@ class MainActivity : Activity() {
         val page = if (inArch) terminal else di.takeIf { EngineService.state !is EngineService.State.Failed }
         for (one in listOf(di, terminal)) one?.visibility = if (one === page) View.VISIBLE else View.GONE
         line.visibility = if (page == null) View.VISIBLE else View.GONE
-        (tabs.getChildAt(0) as TextView).setTextColor(if (inArch) Color.GRAY else cyan)
-        (tabs.getChildAt(1) as TextView).setTextColor(if (inArch) cyan else Color.GRAY)
+        for (n in 0..1) (tabs.getChildAt(n) as TextView).apply {
+            val on = inArch == (n == 1)
+            setTextColor(if (on) cyan else Color.GRAY)
+            background.alpha = if (on) 255 else 0
+        }
         // Sideways with the keyboard up there is no room for the switch: the lines being typed come first.
         val sideways = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val typing = Build.VERSION.SDK_INT >= 30 && tabs.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
-        tabs.visibility = if (!EngineService.archIsHere || typing && sideways) View.GONE else View.VISIBLE
+        val diShowsIt = diHasBar && page != null && page === di
+        tabs.visibility = if (!EngineService.archIsHere || diShowsIt || typing && sideways) View.GONE else View.VISIBLE
     }
 
     private fun choose(arch: Boolean) {
@@ -228,8 +243,10 @@ class MainActivity : Activity() {
 
     private fun ours(url: Uri) = url.scheme == home.scheme && url.authority == home.authority
 
+    /** Looks as the bar on di's own pages (src/components/phoneBar.css): the lit word has a line over it. */
     private fun tab(name: String, open: () -> Unit) = TextView(this).apply {
-        text = name; textSize = 16f; gravity = Gravity.CENTER
+        text = name; textSize = 14.4f; typeface = Typeface.MONOSPACE; gravity = Gravity.CENTER
+        background = LayerDrawable(arrayOf(ColorDrawable(cyan))).apply { setLayerGravity(0, Gravity.TOP or Gravity.FILL_HORIZONTAL); setLayerHeight(0, dp(2)) }
         layoutParams = LinearLayout.LayoutParams(0, MATCH_PARENT, 1f)
         setOnClickListener { open() }
     }

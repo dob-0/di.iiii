@@ -35,7 +35,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Runs the person's own di and Arch Linux on the phone while they work in other apps" />
+                android:value="Runs the person's own di and di.stro (Arch Linux) on the phone while they work in other apps" />
         </service>
     </application>
 </manifest>

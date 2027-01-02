@@ -1,5 +1,6 @@
 // In di's page: a browser saves files into Downloads and lets a page copy text; Android's built-in page view does
 // neither. So every "download" link is read here and handed to the app in pieces, and copied text too (Phone.kt).
+// And a page of di with a phone's bar of its own (di.stro is on it) says so: then the app's strip makes room.
 ((pass) => {
   if (window.iiiiSave) return
   const piece = 768 * 1024
@@ -31,5 +32,15 @@
     const link = e.target.closest?.('a[download]')
     if (link && take(link)) e.preventDefault()
   }, true)
+  const root = document.documentElement
+  let later = 0
+  const look = () => {
+    const own = root.classList.contains('has-phone-bar') && !root.classList.contains('phone-bar-bare')
+    clearTimeout(later)
+    // From one page of di to the next the bar is gone for a moment; the strip does not jump in for that.
+    later = setTimeout(() => iiiiPhone.bar(pass, own), own ? 0 : 1000)
+  }
+  new MutationObserver(look).observe(root, { attributeFilter: ['class'] })
+  look()
   if (navigator.clipboard) navigator.clipboard.writeText = async (text) => iiiiPhone.copy(pass, String(text))
 })
