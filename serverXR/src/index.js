@@ -166,6 +166,7 @@ const { getSpaceBlobPaths } = require('./blobStore')
 const { describeListen } = require('./listenInfo')
 const { certificateNames, registerGuestAddressRoute } = require('./guestAddress')
 const { createWifiDoor } = require('./wifiDoor')
+const { registerHomeDoorRoutes } = require('./homeDoors')
 const { registerShareRoutes } = require('./routes/shareRoutes')
 const { startLocalName } = require('./localName')
 const { getMachine } = require('./machineIdentity')
@@ -3698,6 +3699,16 @@ const setWifiGuests = (on) => {
 }
 registerWifiDoorRoutes(router, { door: wifiDoor })
 
+// The buttons the owner adds to the home page (serverXR/src/homeDoors.js). requireAuth is read per
+// request: the wifi door above turns it on while it is open.
+registerHomeDoorRoutes(router, {
+  dataDir: config.directories.dataDir,
+  logger,
+  requiresAuth: () => config.requireAuth,
+  requireAdminAlways,
+  certificateNames: () => servedCertificate?.names || []
+})
+
 // /llms.txt and /ai/*.md, read from the public bundle (aiPublic.js). Last on
 // the router so nothing above can be shadowed by its /ai catch-all.
 registerAiPublicRoutes(router, { logger })
@@ -3801,6 +3812,10 @@ if (CLIENT_DIR) {
 }
 
 app.use((err, req, res, next) => {
+  // JSON.parse quotes the body in its message, and a body can hold a password or an address with a key.
+  if (err?.type === 'entity.parse.failed') {
+    err = Object.assign(new Error('The request body is not valid JSON.'), { status: 400 })
+  }
   pushEvent('error', { message: err.message })
   logger.error(err)
   if (err?.code === 'LIMIT_FILE_SIZE') {

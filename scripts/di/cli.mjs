@@ -71,6 +71,7 @@ import { runAgentMail } from './agentMail.mjs'
 import { runMonitor } from './monitorReport.mjs'
 import { runAgents } from './agentsRemote.mjs'
 import { runWifi } from './wifiCmd.mjs'
+import { runDoor } from './doorCmd.mjs'
 import {
     isStageMachine, joinPlan, joinStage, leaveStage, readManifest,
     restartSupervisor, runSupervisor, stageStatus, startSupervisor
@@ -1310,15 +1311,32 @@ const cmdSync = async (args) => {
     if (audit.refusals.length) process.exitCode = 1
 }
 
-const promptSecret = (question) => new Promise((resolve) => {
+// A terminal hands over one line at a time. `pasteMs` waits that long for the rest of a paste, so a
+// second line is read here and does not run in the shell afterwards. Ctrl-D answers with nothing.
+const promptSecret = (question, { pasteMs = 0 } = {}) => new Promise((resolve) => {
     process.stdout.write(question)
     const chunks = []
-    process.stdin.resume()
-    process.stdin.once('data', (data) => {
-        chunks.push(data)
+    let timer = null
+    const finish = () => {
+        process.stdin.off('data', take)
+        process.stdin.off('end', ended)
         process.stdin.pause()
         resolve(String(Buffer.concat(chunks)).trim())
-    })
+    }
+    const take = (data) => {
+        chunks.push(data)
+        clearTimeout(timer)
+        if (pasteMs) timer = setTimeout(finish, pasteMs)
+        else finish()
+    }
+    const ended = () => {
+        clearTimeout(timer)
+        process.stdout.write('\n')
+        finish()
+    }
+    process.stdin.on('data', take)
+    process.stdin.once('end', ended)
+    process.stdin.resume()
 })
 
 // `di version` prints the label: the base version plus +<id> per overlay in the live release's PATCHES (hot swaps,
@@ -1528,6 +1546,24 @@ const cmdWifi = async (args) => {
     const home = HOME()
     if (!requireInstalled(home)) return
     const result = await runWifi({ flags: args.flags, home, base: apiBase(home, resolvePort(home)) })
+    for (const line of result.lines) (result.code ? fail : say)(line)
+    process.exitCode = result.code
+}
+
+/** `di door` / `add NAME` / `rm NAME` — the buttons on this install's home page. */
+const cmdDoor = async (args) => {
+    const home = HOME()
+    if (!requireInstalled(home)) return
+    const asked = Boolean(process.stdin.isTTY)
+    const { dataDir } = runnerFor(home).describe(home)
+    const result = await runDoor({
+        words: args._.slice(1),
+        home,
+        base: apiBase(home, resolvePort(home)),
+        asked,
+        readAddress: () => (asked ? promptSecret('Address (http or https): ', { pasteMs: 80 }) : readStdin()),
+        listFile: path.isAbsolute(dataDir) ? path.join(dataDir, 'home-doors.json') : `home-doors.json in the ${dataDir}`
+    })
     for (const line of result.lines) (result.code ? fail : say)(line)
     process.exitCode = result.code
 }
@@ -1989,6 +2025,7 @@ const COMMANDS = {
     ),
     follows: cmdFollows,
     wifi: cmdWifi,
+    door: cmdDoor,
     post: cmdPost,
     tell: async (args) => { process.exitCode = await runAgentMail(args, { say, fail }) },
     inbox: async (args) => { process.exitCode = await runAgentMail(args, { say, fail }) },

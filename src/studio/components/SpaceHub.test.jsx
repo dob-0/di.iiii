@@ -96,7 +96,10 @@ vi.mock('../../project/services/projectsApi.js', () => ({
     updateProject: vi.fn()
 }))
 
+// The home doors are the one thing on this page that calls the client by itself.
+const apiFetch = vi.fn()
 vi.mock('../../services/apiClient.js', () => ({
+    apiFetch: (...args) => apiFetch(...args),
     getApiAuthProviders: (...args) => getApiAuthProviders(...args),
     getOAuthUrl: (provider) => `/serverXR/api/auth/${provider}`
 }))
@@ -161,6 +164,8 @@ describe('SpaceHub', () => {
         getServerConfig.mockReset()
         getServerConfig.mockResolvedValue({})
         getApiAuthProviders.mockReset()
+        apiFetch.mockReset()
+        apiFetch.mockResolvedValue({ doors: [{ id: 'd1', name: 'Lamp', address: 'http://192.0.2.5:8080/' }] })
         mockAppNavigate.mockReset()
         mockEnter.mockReset()
         updateServerSpace.mockReset()
@@ -769,6 +774,28 @@ describe('SpaceHub', () => {
 
         await waitFor(() => expect(uploadServerAsset).toHaveBeenCalledWith('mine', file))
         await waitFor(() => expect(updateServerSpace).toHaveBeenCalledWith('mine', { previewImageAssetId: 'newcover' }))
+    })
+
+    it('an admin finds the home buttons first in the top row; nobody else, and not twice under the local home', async () => {
+        listServerSpaces.mockResolvedValue([{ id: 'mine', label: 'Mine', isOwner: true }])
+        const { unmount } = render(<SpaceHub />)
+        await findCard('mine')
+        expect(apiFetch).not.toHaveBeenCalled()
+        expect(screen.queryByRole('button', { name: 'Add a button' })).toBeNull()
+        unmount()
+
+        authState = { ...authState, role: 'admin' }
+        const page = render(<SpaceHub />)
+        const link = await screen.findByRole('link', { name: 'Lamp' })
+        expect(document.querySelector('.ssh-actions').firstElementChild).toBe(link)
+        fireEvent.click(screen.getByRole('button', { name: 'Add a button' }))
+        expect(screen.getByRole('region', { name: 'Add a button' })).toBeInTheDocument()
+        page.unmount()
+
+        apiFetch.mockClear()
+        render(<SpaceHub homeDoors={false} />)
+        await findCard('mine')
+        expect(apiFetch).not.toHaveBeenCalled()
     })
 
     it('gives admins management everywhere, but not Set main -- that only lives in /admin now', async () => {

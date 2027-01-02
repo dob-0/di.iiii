@@ -10,6 +10,8 @@
 
 import process from 'node:process'
 
+import { doorUsage } from './doorCmd.mjs'
+
 const canColor = () => {
     if (process.env.NO_COLOR) return false
     if (process.env.DI_NO_COLOR) return false
@@ -1068,7 +1070,7 @@ export const ui = {
         '90 days unused (a year at most). DI_TOKEN, when set, still wins — for CI.'
     ].join('\n'),
 
-    usageFor: (name) => ({ mcp: () => ui.mcpUsage(), keeper: () => ui.keeperUsage(), ndi: () => ui.ndiUsage(), follow: () => ui.followUsage(), stage: () => ui.stageUsage(), show: () => 'di show <command>: the show tools, read from a venue profile. Full help: di show help', service: () => ui.serviceUsage(), login: () => ui.loginUsage(), connect: () => ui.connectUsage(), disconnect: () => ui.connectUsage(), logout: () => ui.loginUsage(), whoami: () => ui.loginUsage() })[name]?.() || null,
+    usageFor: (name) => ({ mcp: () => ui.mcpUsage(), keeper: () => ui.keeperUsage(), ndi: () => ui.ndiUsage(), follow: () => ui.followUsage(), stage: () => ui.stageUsage(), show: () => 'di show <command>: the show tools, read from a venue profile. Full help: di show help', service: () => ui.serviceUsage(), door: () => doorUsage(), login: () => ui.loginUsage(), connect: () => ui.connectUsage(), disconnect: () => ui.connectUsage(), logout: () => ui.loginUsage(), whoami: () => ui.loginUsage() })[name]?.() || null,
 
     help: () => [
         style.bold(CMD) + style.dim(' — di.iiii on your own machine'),
@@ -1083,6 +1085,7 @@ export const ui = {
         `  ${CMD} open FILE     open a file someone saved (or ${CMD} open, for di.iiii itself)`,
         `  ${CMD} open FILE --to URL   open it on another di.iiii, with your login there (--as ID names it)`,
         `  ${CMD} spaces        what is in this di.iiii`,
+        `  ${CMD} door add NAME   put a button on your home page, the address on standard input (${CMD} door, ${CMD} door rm NAME)`,
         `  ${CMD} tell USER "TEXT"   message another person's agent (${CMD} inbox, ${CMD} contacts; ${CMD} agents remote on|off)`,
         `  ${CMD} monitor report [--once]   send this machine to the overview (${CMD} monitor install-timer: every 30 s)`,
         `  ${CMD} monitor feed add chats --command "..."   set where this machine's chats come from (${CMD} monitor feed remove chats: undo)`,

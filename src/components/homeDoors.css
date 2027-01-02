@@ -1,0 +1,23 @@
+/* The buttons a person adds to di's home page (HomeDoors.jsx). Their look is the
+   row they stand in (.lh-doors a, .ssh-card-btn) and the panel is the join
+   form's (.sjoin); here is only what neither of those says. */
+.home-door { text-decoration: none; }
+/* A button centres its text in its box and a link does not: level them. */
+a.home-door.ssh-card-btn { display: inline-flex; align-items: center; line-height: normal; }
+/* One thin character is too little to aim at, with a mouse too. */
+button.home-door { min-width: var(--di-space-5); text-align: center; }
+
+@media (pointer: coarse) {
+    .home-door,
+    button.home-door {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: var(--di-touch-target);
+        min-height: var(--di-touch-target);
+    }
+}
+
+.home-door-list { margin-top: var(--di-space-4); border-top: 1px solid var(--di-line); }
+.home-door-list .spanel-row { align-items: center; }
+.home-door-list .sbtn { flex: none; }
