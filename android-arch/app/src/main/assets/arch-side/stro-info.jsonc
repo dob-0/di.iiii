@@ -5,6 +5,7 @@
   "modules": [
     { "type": "os", "key": "system" },
     { "type": "command", "key": "di", "text": "p=/root/.di/run/server.pid; [ -s $p ] && kill -0 $(cat $p) 2>/dev/null && echo running on this phone || echo 'stopped; di up starts it'" },
+    { "type": "command", "key": "chat", "text": "[ -x /root/.local/bin/claude ] && [ -f /root/.di/chat/ready ] && echo 'diiii, claude' || echo 'diiii, claude; on their way'" },
     { "type": "packages", "key": "packages" },
     { "type": "memory", "key": "memory", "format": "{used} of {total}" },
     { "type": "disk", "key": "room", "folders": "/", "format": "{size-used} of {size-total}" },

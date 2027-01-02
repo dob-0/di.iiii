@@ -1,0 +1,3 @@
+#!/bin/sh
+# di's chat in the command line, with the model that runs on this phone: `di chat` (scripts/di/chat.mjs).
+exec di chat "$@"

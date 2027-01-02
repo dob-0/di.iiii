@@ -116,6 +116,8 @@ impl Arch {
             "DI_HOME=/root/.di",
             "PATH=/root/.local/bin:/usr/local/bin:/usr/bin",
             "STARSHIP_LOG=error",
+            // adb's usual place, 127.0.0.1:5037, is open to every app on the phone, and with it the phone's shell.
+            "ADB_SERVER_SOCKET=localfilesystem:/tmp/adb.sock",
             "NODE_OPTIONS=--require=/opt/iiii/phone.cjs",
         ]);
         c.args(program);

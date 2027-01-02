@@ -1,0 +1,14 @@
+#!/bin/sh
+# Stands in for Claude Code until it is here; then the real one comes first on the PATH and answers to this name.
+# The app does not carry it: it may only come from Anthropic itself, by Anthropic's own installer.
+real=/root/.local/bin/claude
+if [ ! -x $real ]; then
+    echo "Claude Code comes from Anthropic now, once."
+    # One at a time: it also comes by itself (bring-tools.sh).
+    flock /tmp/claude.coming sh -c '
+        [ -x '$real' ] && exit
+        curl -fsSL --retry 12 --retry-all-errors -o /tmp/claude-install.sh https://claude.ai/install.sh && bash /tmp/claude-install.sh </dev/null
+        rm -f /tmp/claude-install.sh'
+    [ -x $real ] || { echo "It did not come. Type claude again when the network is better." >&2; exit 1; }
+fi
+exec $real "$@"

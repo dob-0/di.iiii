@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.FileObserver
 import android.os.IBinder
@@ -68,14 +69,20 @@ class EngineService : Service() {
     private var worker: Thread? = null
     private val network = object : ConnectivityManager.NetworkCallback() {
         override fun onLinkPropertiesChanged(network: Network, link: LinkProperties) = writeNetwork(link)
-        override fun onLost(network: Network) = writeNetwork(null)
+        override fun onCapabilitiesChanged(network: Network, can: NetworkCapabilities) = writeFree(can.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
+        override fun onLost(network: Network) { writeNetwork(null); writeFree(false) }
     }
     private var listening = false
+    /** The network counts no megabytes: big things may come by themselves (bring-tools.sh). */
+    private var free: Boolean? = null
     private val side by lazy { File(filesDir, "arch/opt/iiii") }
-    /** A di started by hand in Arch may take the place of another between two looks: its key reaches the window at once. */
-    private val newKey by lazy {
+    /** A di started by hand in Arch may take the place of another between two looks: its key reaches the window at once. So does what `phone debug` asks. */
+    private val newNote by lazy {
         object : FileObserver(side, MOVED_TO) {
-            override fun onEvent(event: Int, name: String?) { if (name == "key") giveKey(note("key")) }
+            override fun onEvent(event: Int, name: String?) {
+                if (name == "key") giveKey(note("key"))
+                if (name == "debug") replace(File(side, "debug-now"), Debugging.asked(this@EngineService))
+            }
         }
     }
 
@@ -107,7 +114,7 @@ class EngineService : Service() {
             Engine.folders(applicationInfo.nativeLibraryDir, filesDir.path)
             if (!File(filesDir, "arch").exists()) unpack("arch", "arch", "di.stro")
             try { bringOurSide() } finally { archIsHere = true }
-            newKey.startWatching()
+            newNote.startWatching()
             try { bringDi() } catch (e: IOException) {
                 // No room for the newer di of an app update: the one the person has starts.
                 if (!Files.isSymbolicLink(File(filesDir, "arch/root/.di/current").toPath())) throw e
@@ -115,6 +122,7 @@ class EngineService : Service() {
                 mainExecutor.execute { Toast.makeText(this, why, Toast.LENGTH_LONG).show() }
             }
             if (!listening) getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
+            if (!listening) Debugging.keep(this)
             listening = true
             if (!File(side, "net.json").exists()) writeNetwork(null)
             Engine.startDi(PORT)
@@ -243,6 +251,11 @@ class EngineService : Service() {
         replace(File(side, "net.json"), interfaces.toString())
     } catch (_: IOException) {
         // A card that went away while it was read, or a full phone: the notes of before stay until the next change.
+    }
+
+    private fun writeFree(now: Boolean) {
+        if (now == free) return
+        try { replace(File(side, "net-free"), if (now) "yes" else "no"); free = now } catch (_: IOException) { } // a full phone: nothing big comes
     }
 
     private fun mask(bits: Int, four: Boolean): String {

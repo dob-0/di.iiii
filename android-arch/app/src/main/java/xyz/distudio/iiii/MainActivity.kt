@@ -268,9 +268,11 @@ class MainActivity : Activity() {
 
     private fun ours(url: Uri) = url.scheme == home.scheme && url.authority == home.authority
 
+    private val letters by lazy { Typeface.createFromAsset(assets, "fonts/JetBrainsMono-Regular.ttf") }
+
     /** The strip has the words and the look of the bar on di's own pages (src/components/phoneBar.css): the lit word has a line over it. */
     private fun word(name: String, open: () -> Unit) = TextView(this).apply {
-        text = name; textSize = 14.4f; setTextColor(Color.GRAY); typeface = Typeface.MONOSPACE; gravity = Gravity.CENTER; maxLines = 1
+        text = name; textSize = 14.4f; setTextColor(Color.GRAY); typeface = letters; gravity = Gravity.CENTER; maxLines = 1
         layoutParams = LinearLayout.LayoutParams(dp(if (name == "+") 70 else 0), MATCH_PARENT, if (name == "+") 0f else 1f)
         setOnClickListener { open() }
     }

@@ -1,0 +1,78 @@
+#!/usr/bin/env node
+// This phone, from its own di.stro: Wi-Fi debugging that stays on, and the phone's own shell. No other app is needed.
+const { spawnSync } = require('node:child_process')
+const fs = require('node:fs')
+const net = require('node:net')
+
+const USAGE = `phone                  open this phone's own shell
+phone debug on         keep Wi-Fi debugging on: the app turns it on again after a restart and on each Wi-Fi
+phone debug off        turn it off and leave it off
+phone debug            say how it stands
+phone pair PORT CODE   once, so that di.stro may open the shell. Put Settings beside iiii on the screen:
+                       Developer options, Wireless debugging, Pair device with pairing code. It shows both.`
+const SIDE = __dirname // /opt/iiii
+const RIGHT = 'pm grant xyz.distudio.iiii android.permission.WRITE_SECURE_SETTINGS'
+const STANDS = {
+  on: 'Wi-Fi debugging is on.',
+  off: 'Wi-Fi debugging is off.',
+  'no-wifi': 'The phone is on no Wi-Fi now. It goes on with the next one.',
+  'no-right': `The app may not turn it on yet. After "phone pair" it may; or once from a computer:\n  adb shell ${RIGHT}`,
+}
+
+const adb = (...args) => {
+  const done = spawnSync('adb', args, { encoding: 'utf8' })
+  if (done.error?.code === 'ENOENT') end('adb is not here yet. This brings it, with all of di.stro up to date:\n  pacman -Syu android-tools')
+  return `${done.stdout}${done.stderr}`.trim()
+}
+const end = (text, code = 1) => { console[code ? 'error' : 'log'](text); process.exit(code) }
+
+const open = (port) => new Promise((resolve) => {
+  const s = net.connect({ host: '127.0.0.1', port })
+  s.once('connect', () => { s.destroy(); resolve(true) }).once('error', () => resolve(false))
+})
+// Android gives Wi-Fi debugging another port each time, somewhere in here.
+const ports = async () => {
+  const found = []
+  for (let from = 30000; from < 50000; from += 500) {
+    const some = Array.from({ length: 500 }, (_, n) => from + n)
+    found.push(...(await Promise.all(some.map(open))).flatMap((yes, n) => (yes ? [some[n]] : [])))
+  }
+  return found
+}
+const connect = async () => {
+  const here = /^(127\.0\.0\.1:\d+)\s+device$/m.exec(adb('devices'))
+  if (here) return here[1]
+  for (const port of await ports()) {
+    if (/^(already )?connected to/.test(adb('connect', `127.0.0.1:${port}`))) return `127.0.0.1:${port}`
+    adb('disconnect', `127.0.0.1:${port}`)
+  }
+  return null
+}
+
+const debug = async (want) => {
+  const now = () => { try { return fs.readFileSync(`${SIDE}/debug-now`, 'utf8').trim() } catch { return '' } }
+  fs.rmSync(`${SIDE}/debug-now`, { force: true })
+  // The app sees the note when it takes its place, does it, and says how it stands.
+  fs.writeFileSync(`${SIDE}/debug.new`, `${want ?? (fs.existsSync(`${SIDE}/debug`) ? fs.readFileSync(`${SIDE}/debug`, 'utf8').trim() : 'on')}\n`)
+  fs.renameSync(`${SIDE}/debug.new`, `${SIDE}/debug`)
+  for (let n = 0; n < 50 && !now(); n++) await new Promise((r) => { setTimeout(r, 100) })
+  end(STANDS[now()] ?? 'The iiii app did not answer.', now() in STANDS && now() !== 'no-right' ? 0 : 1)
+}
+
+const main = async ([what, a, b]) => {
+  if (what === 'debug' && [undefined, 'on', 'off'].includes(a)) return debug(a)
+  if (what === 'pair' && /^\d+$/.test(a) && /^\d{6}$/.test(b)) {
+    const said = adb('pair', `127.0.0.1:${a}`, b)
+    if (!/^Successfully paired/m.test(said)) end(said || 'adb did not answer.')
+    const me = await connect()
+    if (!me) end('Paired. Wi-Fi debugging did not answer now; turn it on in Settings, then type: phone')
+    adb('-s', me, 'shell', RIGHT)
+    console.log('Paired. "phone" opens the phone\'s shell from now on.')
+    return debug('on')
+  }
+  if (what !== undefined) end(USAGE, what === 'help' || what === '--help' ? 0 : 1)
+  const me = await connect()
+  if (!me) end(`The phone did not let di.stro in.\n\n${USAGE}`)
+  process.exitCode = spawnSync('adb', ['-s', me, 'shell'], { stdio: 'inherit' }).status ?? 1
+}
+main(process.argv.slice(2))

@@ -653,6 +653,34 @@ export const ui = {
 
     keeperRunning: (name, port) => style.dim(`keeper: ${name} on ${port}`),
 
+    chatGetting: (version) => [
+        `fetching the chat — OpenCode ${version}, MIT, about 100 MB. once.`,
+        style.dim('it stays in di\'s own folder. an OpenCode of yours is not touched.')
+    ].join('\n'),
+    chatReady: () => `the chat is here. ${CMD} chat opens it.`,
+    chatOfferKeeper: (model) => [
+        'no model runs on this machine yet.',
+        `get the small one? ${model.name}, ${(model.bytes / 1e6).toFixed(0)} MB, once — it answers with no internet and no account.`,
+        style.dim(`Enter = yes    n = no, chat with OpenCode's free models over the internet    later: ${CMD} keeper get`)
+    ].join('\n'),
+    chatUsage: () => [
+        style.bold(`${CMD} chat`) + style.dim(' — a chat in this terminal, with the models of this machine'),
+        '',
+        'OpenCode in di\'s look. it finds what already answers here: the keeper, llama.cpp,',
+        'Ollama, LM Studio. a small model gets the helper, which reads your files and',
+        'changes nothing. Tab goes to Build, which can change them.',
+        '',
+        `  ${CMD} chat              open it here`,
+        `  ${CMD} chat FOLDER       open it in a folder`,
+        `  ${CMD} chat --continue   go on with the last talk`,
+        `  ${CMD} chat run "..."    one question, one answer`,
+        `  ${CMD} chat get          fetch it now (about 100 MB, once) and open nothing`,
+        '',
+        'a model on another computer of yours: DI_CHAT_MODELS=http://ADDRESS:PORT',
+        'OpenCode\'s own free models are in its list too. they run on its servers: what you',
+        'type to them leaves this machine.'
+    ].join('\n'),
+
     keeperRemoved: () => 'the keeper is gone. your work is untouched.',
 
     keeperStatus: (status, model) => {
@@ -1070,7 +1098,7 @@ export const ui = {
         '90 days unused (a year at most). DI_TOKEN, when set, still wins — for CI.'
     ].join('\n'),
 
-    usageFor: (name) => ({ mcp: () => ui.mcpUsage(), keeper: () => ui.keeperUsage(), ndi: () => ui.ndiUsage(), follow: () => ui.followUsage(), stage: () => ui.stageUsage(), show: () => 'di show <command>: the show tools, read from a venue profile. Full help: di show help', service: () => ui.serviceUsage(), door: () => doorUsage(), login: () => ui.loginUsage(), connect: () => ui.connectUsage(), disconnect: () => ui.connectUsage(), logout: () => ui.loginUsage(), whoami: () => ui.loginUsage() })[name]?.() || null,
+    usageFor: (name) => ({ mcp: () => ui.mcpUsage(), keeper: () => ui.keeperUsage(), chat: () => ui.chatUsage(), ndi: () => ui.ndiUsage(), follow: () => ui.followUsage(), stage: () => ui.stageUsage(), show: () => 'di show <command>: the show tools, read from a venue profile. Full help: di show help', service: () => ui.serviceUsage(), door: () => doorUsage(), login: () => ui.loginUsage(), connect: () => ui.connectUsage(), disconnect: () => ui.connectUsage(), logout: () => ui.loginUsage(), whoami: () => ui.loginUsage() })[name]?.() || null,
 
     help: () => [
         style.bold(CMD) + style.dim(' — di.iiii on your own machine'),
@@ -1096,6 +1124,7 @@ export const ui = {
         '',
         `  ${CMD} mcp           hand this di.iiii to Claude, or any agent that speaks MCP`,
         `  ${CMD} keeper get    a small model on this machine — works with no internet`,
+        `  ${CMD} chat          talk to it in this terminal, in di's look (${CMD} help chat)`,
         `  ${CMD} ndi get       video in and out over the network — OBS, Resolume, a projector`,
         '',
         `  ${CMD} login         sign in from the terminal, once — then ${CMD} and Claude act as you`,

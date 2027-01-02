@@ -49,7 +49,8 @@ import { isWindows, paths } from './paths.mjs'
 import { probeAll, probeCanPublishName, probeHealth, probeLanAddresses, probeListen, probePrettyLocalName, probeRig } from './probe.mjs'
 import { publishName, stopName, updateRoomName } from './name.mjs'
 import { maybeRenewName, runName, statusLine as nameStatusLine } from './networkName.mjs'
-import { getKeeper, keeperPaths, keeperStatus, removeKeeper, startKeeper, stopKeeper, KEEPER_PORT, LLAMA_BUILD, MODEL } from './keeper.mjs'
+import { chatInstalled, chatPaths, getChat, localModels, openChat, writeChat, OPENCODE } from './chat.mjs'
+import { getKeeper, keeperPaths, keeperReady, keeperStatus, removeKeeper, startKeeper, stopKeeper, KEEPER_PORT, LLAMA_BUILD, MODEL } from './keeper.mjs'
 import { getNdi, ndiDownloadFor, ndiPaths, ndiStatus, readNdiScan, removeNdi, verifyNdi, watchNdiScanFeed } from './ndi.mjs'
 import * as docker from './runner-docker.mjs'
 import * as node from './runner-node.mjs'
@@ -1009,7 +1010,7 @@ const cmdUninstall = async (args) => {
     // The keeper goes with it: a fetched model is a component like the node
     // runtime, not the artist's work, and leaving 859 MiB behind after an
     // uninstall is not a kindness.
-    for (const target of [p.versions, p.current, p.previous, p.bin, p.runtime, p.run, p.state, p.env, p.credentials, keeperPaths(home).root, ndiPaths(home).root]) {
+    for (const target of [p.versions, p.current, p.previous, p.bin, p.runtime, p.run, p.state, p.env, p.credentials, keeperPaths(home).root, chatPaths(home).root, ndiPaths(home).root]) {
         await fsp.rm(target, { recursive: true, force: true })
     }
     if (args.flags['with-data']) {
@@ -1675,6 +1676,45 @@ const cmdKeeper = async (args) => {
 }
 
 /**
+ * A chat in this terminal: OpenCode in di's look, the models of this machine first (chat.mjs).
+ * Everything after `chat` but `get` goes to OpenCode as it was typed, so it is read from the line itself, not from `args`.
+ */
+const cmdChat = async () => {
+    const home = HOME()
+    const typed = process.argv.slice(process.argv.indexOf('chat') + 1)
+    const here = process.stdin.isTTY && process.stdout.isTTY
+
+    if (!chatInstalled(home)) {
+        say(ui.chatGetting(OPENCODE))
+        try { await getChat(home) } catch (error) {
+            fail(String(error.message || error))
+            process.exitCode = 1
+            return
+        }
+        if (typed[0] === 'get') say(ui.chatReady())
+    }
+    if (typed[0] === 'get') return
+
+    const wake = async () => { if ((await startKeeper(home))?.running) await keeperReady() }
+    await wake()
+    let places = await localModels()
+    const { declined } = chatPaths(home)
+    if (!places.length && here && !fs.existsSync(declined)) {
+        say(ui.chatOfferKeeper(MODEL))
+        if (await askEnter()) {
+            await cmdKeeper({ _: ['keeper', 'get'], flags: {} })
+            if (process.exitCode) return
+            await wake()
+            places = await localModels()
+        } else {
+            await fsp.writeFile(declined, '')
+        }
+    }
+    writeChat(home, places)
+    process.exitCode = await openChat(home, typed)
+}
+
+/**
  * The NDI runtime — the library that lets di.iiii be a video source on the
  * network, and take one in.
  *
@@ -2052,6 +2092,7 @@ const COMMANDS = {
     uninstall: cmdUninstall,
     version: cmdVersion,
     keeper: cmdKeeper,
+    chat: cmdChat,
     ndi: cmdNdi,
     mcp: cmdMcp,
     name: (args) => runName(args, { home: HOME() }),

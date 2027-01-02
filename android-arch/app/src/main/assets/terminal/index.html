@@ -4,11 +4,13 @@
 <title>di.stro</title>
 <link rel="stylesheet" href="xterm.css">
 <style>
+  @font-face { font-family: 'JetBrains Mono'; src: url(../fonts/JetBrainsMono-Regular.ttf) }
+  @font-face { font-family: 'JetBrains Mono'; src: url(../fonts/JetBrainsMono-Bold.ttf); font-weight: bold }
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden }
   body { display: flex; flex-direction: column }
   #screen { flex: 1; min-height: 0; padding: 4px 4px 0 }
   #keys { display: flex }
-  #keys button { flex: 1 1 auto; padding: 0; height: 48px; border: 0; background: #000; color: #4df9ff; font: 15px monospace }
+  #keys button { flex: 1 1 auto; padding: 0; height: 48px; border: 0; background: #000; color: #4df9ff; font: 15px "JetBrains Mono", monospace }
   @media (max-height: 240px) { #keys button { height: 36px } }
   #keys button.held { background: #4df9ff; color: #000 }
 </style>
@@ -20,7 +22,9 @@
 <script src="xterm.js"></script>
 <script src="addon-fit.js"></script>
 <script>
-  const term = new Terminal({ fontSize: 13, cursorBlink: true, scrollback: 5000, theme: { background: '#000000', foreground: '#e6ffff', cursor: '#4df9ff', cyan: '#4df9ff', brightCyan: '#4df9ff' } })
+  // di's own letters. A phone's own "monospace" is another one on each make, and some lose the feet of g, p and y here.
+  const LETTERS = '"JetBrains Mono", monospace'
+  const term = new Terminal({ fontSize: 13, fontFamily: LETTERS, cursorBlink: true, scrollback: 5000, theme: { background: '#000000', foreground: '#e6ffff', cursor: '#4df9ff', cyan: '#4df9ff', brightCyan: '#4df9ff' } })
   const fit = new FitAddon.FitAddon()
   const ctrl = document.getElementById('ctrl')
   const holdCtrl = (on) => ctrl.classList.toggle('held', on)
@@ -75,5 +79,11 @@
     else if (text) send(text)
     term.focus()
   })
-  phone.open(term.cols, term.rows)
+  // The letters are measured when they are here, so the line opens once, at its right width.
+  Promise.allSettled([`13px ${LETTERS}`, `bold 13px ${LETTERS}`].map((font) => document.fonts.load(font))).then(() => {
+    term.options.fontFamily = 'monospace' // xterm measures again only when the name changes
+    term.options.fontFamily = LETTERS
+    fit.fit()
+    phone.open(term.cols, term.rows)
+  })
 </script>
