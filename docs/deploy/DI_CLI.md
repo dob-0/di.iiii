@@ -136,6 +136,32 @@ than following the tip — that project cuts several releases a day, and an
 install nobody can reproduce is not one you want at a venue. `--build TAG`
 overrides it.
 
+`-c 16384` is its window (`KEEPER_CONTEXT`): enough for the chat below to read a file or two. Measured on a phone with
+12 GB, going from 4096 to 16384 costs 100 MB of memory. Both downloads go on from where they were when the network drops.
+
+## The chat — `di chat`
+
+A chat in the command line, in di's look: OpenCode (MIT) with our theme and our screen (`scripts/di/chat/`), and with the models that run on this
+machine already in its list. The first `di chat` fetches OpenCode, one pinned version and only the build this machine can run (262 MB unpacked on a PC), into
+`~/.di/chat/`; `di chat get` does only that. Words after `di chat` go to OpenCode as they are: `di chat run "…"`.
+
+| What it finds by itself | Where |
+| --- | --- |
+| the keeper | 8099 |
+| llama.cpp | 8090 |
+| Ollama, without the ones Ollama runs online | 11434 |
+| LM Studio | 1234 |
+| models on another computer | `DI_CHAT_MODELS=http://<address>:<port>[,…]` |
+
+With none of them it offers the keeper, once. What it does with a model depends on how much that model can read at a time:
+
+- **32768 tokens or more:** the chat opens with it, in OpenCode's own Build agent. It can change files.
+- **less, the keeper too:** it opens as **Helper**, which reads and searches files and changes nothing. OpenCode's own instructions alone
+  would fill a small model's window. Build stays one `shift+tab` away, with the model OpenCode picks. That one is **online**: what you type there leaves the machine.
+
+It has its own settings folder. An OpenCode you already have, with its settings, logins and agents, is neither read nor changed.
+`di uninstall` takes it away with the app.
+
 ## Work as files
 
 The model is Blender: you install the app, and your work is files you open, save,
@@ -215,6 +241,7 @@ venue with no wifi runs exactly the same as one at a desk.
   previous -> versions/<v>   what --rollback returns to
   data/                      YOUR WORK — di.db, spaces/, uploads/
   keeper/                    the small model and llama.cpp, if `di keeper get` ran
+  chat/                      OpenCode in di's look, if `di chat` ran
   ndi/                       the NDI runtime, if `di ndi get` ran
   di.env  state.json  logs/  run/
 ```

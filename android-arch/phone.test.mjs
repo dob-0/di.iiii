@@ -221,3 +221,67 @@ test('a page of di says when it has a bar of its own, and the strip does not jum
   await wait(1100)
   assert.deepEqual(said, [['a-pass', false]])
 })
+
+// `phone` with a phone that is not there: an adb that says what it was asked, and one open port in Android's range.
+const wifiDebugging = (t, { lets = true } = {}) => {
+  const side = mkdtempSync(join(tmpdir(), 'iiii-wifi-'))
+  t.after(() => rmSync(side, { recursive: true }))
+  copyFileSync(fileURLToPath(new URL('./app/src/main/assets/arch-side/phone', import.meta.url)), join(side, 'phone'))
+  writeFileSync(join(side, 'adb'), `#!/bin/sh
+echo "$*" >> ${side}/asked
+case "$1" in
+  devices) echo "List of devices attached" ;;
+  pair) [ "$3" = 123456 ] && echo "Successfully paired to $2" || echo "Failed: wrong code" ;;
+  connect) ${lets ? '[ "$2" = 127.0.0.1:41234 ] && echo "connected to $2" || echo "failed to connect to $2"' : 'echo "failed to authenticate to $2"'} ;;
+esac
+`, { mode: 0o755 })
+  const type = (...words) => new Promise((resolve) => {
+    const child = spawn(process.execPath, [join(side, 'phone'), ...words], { env: { ...process.env, PATH: `${side}:${process.env.PATH}` } })
+    let said = ''
+    for (const from of [child.stdout, child.stderr]) from.on('data', (d) => { said += d })
+    child.on('exit', (code) => resolve([code, said.trim()]))
+  })
+  const asked = () => readFileSync(join(side, 'asked'), 'utf8').trim().split('\n')
+  // The app's ear: it hears the note when it takes its place.
+  const app = (answer) => {
+    const ear = setInterval(() => { if (existsSync(join(side, 'debug')) && !existsSync(join(side, 'debug-now'))) writeFileSync(join(side, 'debug-now'), answer) }, 20)
+    t.after(() => clearInterval(ear))
+  }
+  return { side, type, asked, app }
+}
+const androidPort = (t) => new Promise((resolve, reject) => {
+  const s = http.createServer().on('error', reject).listen(41234, '127.0.0.1', () => resolve(41234))
+  t.after(() => s.close())
+})
+
+test('phone debug off is noted for the app, and it says how it stands', async (t) => {
+  const { side, type, app } = wifiDebugging(t)
+  app('off')
+  assert.deepEqual(await type('debug', 'off'), [0, 'Wi-Fi debugging is off.'])
+  assert.equal(readFileSync(join(side, 'debug'), 'utf8'), 'off\n')
+  assert.deepEqual(await type('debug'), [0, 'Wi-Fi debugging is off.'])
+  assert.equal(readFileSync(join(side, 'debug'), 'utf8'), 'off\n', 'asking how it stands changes nothing')
+})
+
+test('phone pair lets di.stro in and gives the app the right, once', async (t) => {
+  const { type, asked, app } = wifiDebugging(t)
+  const port = await androidPort(t)
+  app('on')
+  const [code, said] = await type('pair', '37000', '123456')
+  assert.equal(code, 0, said)
+  assert.match(said, /Wi-Fi debugging is on\.$/)
+  assert(asked().includes(`connect 127.0.0.1:${port}`))
+  assert(asked().some((line) => line.startsWith(`-s 127.0.0.1:${port} shell pm grant xyz.distudio.iiii`)))
+})
+
+test('phone says what to do when Android does not let it in, and takes no half a code', async (t) => {
+  const { type, asked } = wifiDebugging(t, { lets: false })
+  await androidPort(t)
+  assert.deepEqual((await type('pair', '37000', '000000')), [1, 'Failed: wrong code'])
+  const [code, said] = await type()
+  assert.equal(code, 1)
+  assert.match(said, /did not let di\.stro in[\s\S]*Pair device with pairing code/)
+  const before = asked().length
+  assert.equal((await type('pair', '37000', '12'))[0], 1)
+  assert.equal(asked().length, before)
+})
