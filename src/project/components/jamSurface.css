@@ -105,7 +105,7 @@
 /* On a phone Share and + are on the bar (components/PhoneBar.jsx): the chip and the sheet stand on top of it. */
 .has-phone-bar .jam-add-bar { bottom: calc(var(--phone-bar-h) + var(--di-space-3)); }
 .has-phone-bar :is(.jam-mine-chip, .jam-exit, .jam-sheet-close) { box-sizing: border-box; min-height: var(--di-touch-target); }
-.has-phone-bar .jam-sheet-close { margin: -11px 0; }
+.has-phone-bar .jam-sheet-close { margin: calc(-1 * var(--di-space-3)) 0; }
 .has-phone-bar .jam-exit { display: inline-flex; align-items: center; }
 .has-phone-bar .jam-sheet { bottom: var(--phone-bar-h); }
 

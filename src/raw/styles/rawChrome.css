@@ -310,3 +310,5 @@
 
 /* The top line names the place already. */
 .has-phone-bar .raw-surface-wordmark { display: none; }
+
+.has-phone-bar .raw-graph-zoom-controls button.raw-zoom-fit { font-size: var(--raw-text-body); }
