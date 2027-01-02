@@ -4,7 +4,7 @@
   "display": { "separator": "  ", "key": { "width": 10 }, "color": { "keys": "cyan" }, "percent": { "color": { "green": "white", "yellow": "white", "red": "white" } } },
   "modules": [
     { "type": "os", "key": "system" },
-    { "type": "command", "key": "di", "text": "kill -0 \"$(cat /root/.di/run/server.pid)\" 2>/dev/null && echo running on this phone || echo 'stopped; di up starts it'" },
+    { "type": "command", "key": "di", "text": "p=/root/.di/run/server.pid; [ -s $p ] && kill -0 $(cat $p) 2>/dev/null && echo running on this phone || echo 'stopped; di up starts it'" },
     { "type": "packages", "key": "packages" },
     { "type": "memory", "key": "memory", "format": "{used} of {total}" },
     { "type": "disk", "key": "room", "folders": "/", "format": "{size-used} of {size-total}" },

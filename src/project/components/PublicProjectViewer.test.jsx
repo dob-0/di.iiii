@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LOW_QUERY } from '../../hooks/usePhone.js'
 import PublicProjectViewer from './PublicProjectViewer.jsx'
 import { PREVIEW_ENTER_EXHIBITION_KIND, PREVIEW_HOST_MESSAGE_TYPE, PREVIEW_PAINT_CONFIRMED_KIND } from '../../utils/presentationPreviewDocument.js'
 import { getSpeedPreference, getTurnPreference, resetNavigationPreferenceMemory } from '../../studio/navigation/preference.js'
@@ -650,6 +651,21 @@ describe('PublicProjectViewer', () => {
         expect(await screen.findByText('viewer-scene:scene')).toBeInTheDocument()
         expect(screen.getByTestId('viewport-flags').textContent).toBe('nav:true chrome:true low:false')
         expect(await screen.findByRole('button', { name: 'Walk / Fly' })).toBeInTheDocument()
+    })
+
+    it('a phone on its side has the room\'s buttons in one line, not in a column that runs off the picture', async () => {
+        window.matchMedia = (query) => ({ matches: query === LOW_QUERY, addEventListener() {}, removeEventListener() {} })
+        getProjectDocumentMock.mockResolvedValue(sceneDocumentResponse)
+        listProjectOpsMock.mockResolvedValue({ ops: [], latestVersion: 1 })
+
+        render(<PublicProjectViewer spaceId="main" projectId="live-project" spaceLabel="Main Space" />)
+
+        const fly = await screen.findByRole('button', { name: 'Auto fly' })
+        const line = fly.parentElement
+        expect(line.style.display).toBe('flex')
+        expect(line).toContainElement(screen.getByRole('button', { name: 'Walk / Fly' }))
+        expect(fly.style.position).toBe('')
+        delete window.matchMedia
     })
 
     // Auto fly (viewport/autoFly.js): a button beside Walk / Fly; ?fly=1 starts the flight on open.

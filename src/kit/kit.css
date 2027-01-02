@@ -365,7 +365,7 @@
     .kit-nav { gap: 0 var(--di-space-3); }
     /* Tall AND wide: a short word like "zod" or "cors" is still a finger's
        square to press (measured 2026-09-28 on 390×844: 39 links 18–43px wide). */
-    .kit-nav a { display: inline-flex; align-items: center; justify-content: center; min-height: var(--di-touch-target); min-width: var(--di-touch-target); }
+    .kit-nav a { display: inline-flex; align-items: center; min-height: var(--di-touch-target); min-width: var(--di-touch-target); }
     .kit-fact dd { gap: var(--di-space-2); }
     .kit-fact dd a { min-height: var(--di-touch-target); min-width: var(--di-touch-target); justify-content: center; padding: 0 var(--di-space-3); }
     .kit-where a, .kit-needs a { display: inline-flex; align-items: center; justify-content: center; min-height: var(--di-touch-target); min-width: var(--di-touch-target); }

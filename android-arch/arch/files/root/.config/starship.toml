@@ -6,6 +6,11 @@ format = "$directory$git_branch$git_status$cmd_duration$character"
 scan_timeout = 200
 continuation_prompt = "[.](bright-black) "
 
+[cmd_duration]
+min_time = 10_000
+format = "[$duration]($style) "
+style = "bright-black"
+
 [character]
 success_symbol = "[❯](bold cyan)"
 error_symbol = "[❯](bold red)"

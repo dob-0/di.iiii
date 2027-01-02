@@ -57,7 +57,7 @@ Tests: `cd engine && cargo test`, `node --test android-arch/phone.test.mjs`.
   strip (di, di.stro) is away; it comes back in the command line, on a wide screen and when di does not run.
 - **di.stro on a phone** is the name, the rings, the colours and the command line of the computer edition, without its window
   programs. Arch's name file is written by the same pacman hook as there, so an Arch update does not take the name away. The greeting
-  and the prompt (`arch-side/stro*`) come new with each app version; the person's own fish settings win over them.
+  (`arch-side/stro*`) comes new with each app version, the prompt is part of the system, and the person's own fish settings win over both.
 - **Links opened in Arch** go through `xdg-open` (`arch/files/usr/local/bin/`): di's own open in the di tab, any other in the
   phone's browser. A link opened while another app is in front waits until iiii is looked at again. The "copy" key takes what a mouse marked, or else what is on the screen.
 - **pacman's signing key is made on each phone** at the first start, never shipped.

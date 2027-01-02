@@ -181,6 +181,12 @@
 /* No links beside it any more: the name of where you are has the line. */
 .has-phone-bar .sbar-where { max-width: none; }
 
+/* The line at the top is a finger high on every phone, also one with a mouse or a pen (surfaceBar.css asks the pointer):
+   what stands under it reads the same height. */
+:root.has-phone-bar { --sbar-h: calc(var(--di-touch-target) + 1px); }
+
+.has-phone-bar .sbar { box-sizing: border-box; min-height: var(--sbar-h); padding-top: 0; padding-bottom: 0; }
+
 /* The sync sign keeps its lamp in that line; its words open with a press. */
 .has-phone-bar .sbar.sbar--sync { flex-wrap: nowrap; }
 

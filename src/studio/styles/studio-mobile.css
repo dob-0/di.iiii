@@ -239,7 +239,10 @@
 /* The sheet is read and pressed: nothing shines through it, and every button and line is a finger high. */
 .has-phone-bar .smb-sheet { background: var(--di-bg); }
 
-.has-phone-bar .smb-sheet :is(button, select, input:not([type="checkbox"], [type="radio"], [type="range"])) { min-height: var(--di-touch-target); }
+.has-phone-bar .smb-sheet :is(button, .scc-btn, select, input:not([type="checkbox"], [type="radio"], [type="range"])) { min-height: var(--di-touch-target); }
+
+/* "Import files" is a label, which does not centre its word by itself. */
+.has-phone-bar .smb-sheet label.scc-btn { display: flex; align-items: center; justify-content: center; }
 
 .has-phone-bar :is(.smb-sheet-head button, .spa-fold) { min-width: var(--di-touch-target); }
 

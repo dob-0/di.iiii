@@ -50,7 +50,7 @@ import DisplayChip from '../../rigbuild/DisplayChip.jsx'
 import useOutputMode from '../viewport/useOutputMode.js'
 import { renderPlan } from '../../shared/renderPlan.js'
 import useRenderMode from '../viewport/useRenderMode.js'
-import usePhone from '../../hooks/usePhone.js'
+import usePhone, { useLowScreen } from '../../hooks/usePhone.js'
 import PhoneBar from '../../components/PhoneBar.jsx'
 import { useGraphMakesRoom } from './graphRoom.js'
 import { pageAllow, publicPageSandbox } from '../../utils/pageFramePermissions.js'
@@ -386,10 +386,12 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
     // The bar's measured height: in walk mode the room's own header (exit, title) sits under it, never behind it.
     const [barH, setBarH] = useState(0)
     const btnBase = sceneBar ? barButtonStyle : overlayButtonStyle
-    const abs = (o) => (sceneBar ? {} : { position: 'absolute', zIndex: 20, ...o })
     // On a phone the room's controls leave the picture: one row above the thumb's bar (components/PhoneBar.jsx), and the
     // row gives them their look. In a rig scene the ones behind its Display chip stay there.
     const onPhone = usePhone() && !isPreview && !isEmbed
+    // A phone on its side is too low for a column of them: there they are one line under the top bar.
+    const inLine = useLowScreen() && !onPhone && !sceneBar && !isPreview && !isEmbed
+    const abs = (o) => (sceneBar || inLine ? {} : { position: 'absolute', zIndex: 20, ...o })
     const look = (inRow, place, more) => (inRow ? undefined : { ...btnBase, ...abs(place), ...more })
     const hasFiles = Array.isArray(presentationState.codeFiles) && presentationState.codeFiles.length > 0
     const rawHtml = hasFiles ? bundleCodeFiles(presentationState.codeFiles) : (presentationState.codeHtml || '')
@@ -700,6 +702,7 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                         <MoveControl
                             buttonStyle={btnBase}
                             inRow={onPhone && !sceneBar}
+                            inLine={inLine}
                             wrapStyle={sceneBar
                                 ? { display: 'flex', flex: '0 0 auto' }
                                 : abs({ top: `calc(${topClear} + ${hasBuilding ? '10.2rem' : '6.8rem'})`, right: '1rem' })}
@@ -950,6 +953,10 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
                         {onPhone ? null : barControls}
                     </>}
                 />
+            ) : inLine && hasControls ? (
+                <div style={{ position: 'absolute', zIndex: 20, top: topClear, right: '1rem', maxWidth: 'calc(100vw - 2rem)', display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                    {barControls}
+                </div>
             ) : onPhone ? null : barControls}
 
             {roomHasRig && document && !showCodeView ? (
