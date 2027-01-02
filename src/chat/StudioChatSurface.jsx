@@ -17,6 +17,7 @@ import ReplyQuote from './ReplyQuote.jsx'
 import { markRoomSeen } from './privateChatIndex.js'
 import MessageActions, { copyAction, linkAction, pinAction, removeAction, replyAction, useLongPress } from './MessageActions.jsx'
 import { claimManifest } from './claimManifest.js'
+import PhonePlaces from '../components/PhonePlaces.jsx'
 
 // `iiii` — the room, at its own address, with nothing else on the screen.
 // Named for the platform, not for a function: it is not "the studio chat", it is
@@ -338,9 +339,9 @@ export default function StudioChatSurface({ spaceId = 'main' }) {
 
     return (
         <ThemeProvider theme={diTheme}>
-            <Box sx={{
+            <Box className="chat-room" sx={{
                 position: 'fixed',
-                inset: 0,
+                inset: '0 0 var(--phone-bar-h, 0px)',
                 display: 'flex',
                 flexDirection: 'column',
                 background: 'var(--ui-bg)',
@@ -393,7 +394,7 @@ export default function StudioChatSurface({ spaceId = 'main' }) {
                                     onClick={() => goToChannel(key)}
                                     sx={{
                                         px: 1.25, py: 0.5, border: 0, cursor: 'pointer',
-                                        fontSize: 11, fontFamily: 'inherit',
+                                        fontSize: { xs: 12, sm: 11 }, fontFamily: 'inherit',
                                         background: channel === key ? 'var(--ui-accent)' : 'transparent',
                                         color: channel === key ? 'var(--ui-bg)' : 'var(--ui-text-muted)'
                                     }}
@@ -449,7 +450,7 @@ export default function StudioChatSurface({ spaceId = 'main' }) {
                     >
                         <PushPinIcon sx={{ fontSize: 14, color: 'var(--ui-accent)', flexShrink: 0 }} />
                         <Box sx={{ minWidth: 0, flex: 1 }}>
-                            <Typography sx={{ fontSize: 10, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ui-text-muted)' }}>
+                            <Typography sx={{ fontSize: { xs: 12, sm: 10 }, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ui-text-muted)' }}>
                                 Pinned
                             </Typography>
                             <Typography sx={{
@@ -540,7 +541,7 @@ export default function StudioChatSurface({ spaceId = 'main' }) {
                             <Box key={block.key}>
                                 {(index === 0 || blocks[index - 1].day !== block.day) && (
                                     <Typography sx={{
-                                        fontSize: 11,
+                                        fontSize: { xs: 12, sm: 11 },
                                         color: 'var(--ui-text-muted)',
                                         textAlign: 'center',
                                         mb: 2,
@@ -558,7 +559,7 @@ export default function StudioChatSurface({ spaceId = 'main' }) {
                                     }}>
                                         {block.userName}
                                     </Typography>
-                                    <Typography sx={{ fontSize: 11, color: 'var(--ui-text-muted)' }}>
+                                    <Typography sx={{ fontSize: { xs: 12, sm: 11 }, color: 'var(--ui-text-muted)' }}>
                                         {TIME.format(new Date(block.firstAt))}
                                     </Typography>
                                 </Stack>
@@ -621,7 +622,7 @@ export default function StudioChatSurface({ spaceId = 'main' }) {
                                 position: 'absolute',
                                 right: 16,
                                 bottom: 16,
-                                '& .MuiBadge-badge': { background: 'var(--ui-accent)', color: 'var(--ui-bg)', fontSize: 11 }
+                                '& .MuiBadge-badge': { background: 'var(--ui-accent)', color: 'var(--ui-bg)', fontSize: { xs: 12, sm: 11 } }
                             }}
                         >
                             <IconButton
@@ -653,7 +654,7 @@ export default function StudioChatSurface({ spaceId = 'main' }) {
                     {/* Reserved whether or not anybody is typing: a line that
                         appears and disappears would push the whole composer up
                         and down under the thumb. */}
-                    <Typography sx={{ fontSize: 11, color: 'var(--ui-text-muted)', height: 14, mb: 0.25 }}>
+                    <Typography sx={{ fontSize: { xs: 12, sm: 11 }, color: 'var(--ui-text-muted)', height: 14, mb: 0.25 }}>
                         {typing}
                     </Typography>
                     {replyTo && (
@@ -790,6 +791,7 @@ export default function StudioChatSurface({ spaceId = 'main' }) {
                     anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
                     sx={{ '& .MuiSnackbarContent-root': { fontSize: 13 } }}
                 />
+                <PhonePlaces />
             </Box>
         </ThemeProvider>
     )

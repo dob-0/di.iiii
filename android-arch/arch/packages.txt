@@ -1,2 +1,2 @@
 base base-devel nodejs-lts-krypton npm git github-cli openssh python less which
-neovim tmux fish starship ripgrep fd bat eza zoxide
+neovim tmux fish starship ripgrep fd bat eza zoxide fastfetch

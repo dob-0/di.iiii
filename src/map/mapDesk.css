@@ -699,3 +699,51 @@
 .map-deck-tiles.is-small .map-clip-name { gap: 3px; padding: 2px 4px; font-size: var(--di-text-1); }
 .map-deck-tiles.is-small .map-clip-name kbd { padding: 0 2px; font-size: 7px; }
 .map-deck-tiles.is-small .map-clip-kind { font-size: var(--di-text-1); }
+
+/* --- on a phone -------------------------------------------------------------
+   The head's buttons are on the one bar (components/PhoneBar.jsx) and the
+   wall's size is in Mapping, so the wall comes straight under the top line.
+   What is left is for fingers, not a mouse: every control 44px (phoneBar.css
+   gives the height, here are the width and the rows that hold it). */
+.has-phone-bar .map-desk { bottom: var(--phone-bar-h); }
+.has-phone-bar .map-bar-title,
+.has-phone-bar .map-bar-controls > :is(.map-action, .map-toggle, .map-field) { display: none; }
+.has-phone-bar .map-bar-controls:not(:has(> :not(.map-action, .map-toggle, .map-field))) { display: none; }
+.has-phone-bar .map-bar { padding: 0 var(--di-space-3); border-bottom: 0; }
+.has-phone-bar .map-drawer { position: fixed; inset: calc(var(--sbar-h) + 1px) 0 var(--phone-bar-h); width: auto; }
+.has-phone-bar .map-desk button { min-width: var(--di-touch-target); }
+.has-phone-bar .map-desk :is(.map-fx-fold, .map-fx-bypass, .map-fx-group-head > span, .map-fx-item-grip, .map-tempo-bpm small, .map-clip-badge, .map-clip-fx, .map-clip-name kbd) { font-size: var(--di-text-1); }
+
+.has-phone-bar .map-to-mapping { display: none; }
+.has-phone-bar .map-drawer .map-tabs { padding: 0; gap: 0; }
+.has-phone-bar .map-drawer .map-tab { padding: 0 var(--di-space-2); letter-spacing: normal; text-transform: none; font-size: var(--di-text-2); }
+.has-phone-bar .map-deck-add { max-width: none; border: 1px solid var(--ui-border-strong); border-radius: 0; background: var(--di-black); color: var(--ui-text-primary); }
+.has-phone-bar .map-clip-label { white-space: normal; overflow-wrap: anywhere; }
+.has-phone-bar .map-clip-name { min-height: var(--di-touch-target); }
+
+/* An effect is moved with its two arrows; the grip is a mouse's. */
+.has-phone-bar .map-fx-card-head { height: auto; }
+.has-phone-bar .map-fx-grip { display: none; }
+.has-phone-bar .map-fx-card-head > button:not(.map-fx-bypass, .map-fx-card-name) { min-width: 36px; }
+.has-phone-bar .map-fx-card-name { white-space: normal; line-height: 1.2; text-align: left; }
+.has-phone-bar .map-fx-opacity { flex: 1 1 100%; }
+.has-phone-bar .map-fx-opacity > .map-param-value { flex: 1 1 auto; }
+.has-phone-bar .map-fx-item { height: var(--di-touch-target); }
+
+/* A value: its name and what it can do on one line, the slider over the whole width under it. */
+.has-phone-bar .map-param,
+.has-phone-bar .map-param.has-lfo { grid-template-columns: minmax(0, 1fr) var(--di-touch-target) var(--di-touch-target); gap: 0; }
+.has-phone-bar .map-param > :nth-child(2) { grid-area: 2 / 1 / 3 / -1; }
+.has-phone-bar .map-param > :is(.map-param-lfo, .map-param-lfo-none) { grid-area: 1 / 2; }
+.has-phone-bar .map-param > .map-param-reset { grid-area: 1 / 3; opacity: 1; }
+.has-phone-bar .map-param > .map-param-reset:disabled { opacity: 0.3; }
+.has-phone-bar .map-param-track { height: var(--di-touch-target); }
+.has-phone-bar .map-param-num { grid-template-columns: minmax(0, 1fr) 64px; }
+
+/* The Mapping window: its strip of view tools and its device list stay inside the screen. */
+.has-phone-bar .map-mo-view { right: 12px; }
+.has-phone-bar .map-mo-view select { flex: 1 1 0; min-width: 0; }
+.has-phone-bar .map-mo-view-sep { display: none; }
+.has-phone-bar .map-mo-wall > * { min-width: 0; max-width: 100%; }
+.has-phone-bar .map-mo-device select { min-width: 0; }
+.has-phone-bar .map-mo :is(small, kbd, span, p, label, summary) { font-size: var(--di-text-1); }

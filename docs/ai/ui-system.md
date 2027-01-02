@@ -170,6 +170,20 @@ Gap between buttons: 4px (48−14−30 = 4, 86−48−30 = 8).
 
 ---
 
+## On a phone: one bar at the thumb (2027-01-02)
+
+At 600 px and narrower every page has one bar at the bottom (`src/components/PhoneBar.jsx`, `phoneBar.css`) instead of the links at the
+top and of loose buttons in the corners. Spaces is first, More is last; between them stand the page's own two or three words.
+
+- A page gives its words to `SurfaceBar` as `phone={{ items, more }}`. At most one item is `strong: true` (the filled one).
+- Whatever does not fit the bar goes under More, in words. Nothing floats over the page beside the bar.
+- `:root.has-phone-bar` is there only while the bar is drawn. Keep the page's own things above `var(--phone-bar-h)`.
+- Every button is `var(--di-touch-target)` tall, no text under 12 px, no word cut: wrap it or give it a line of its own.
+- Do not offer what a finger cannot do (drag a grip, a keyboard shortcut, a second window).
+- Inside the iiii app the last word is di.stro (`inPhoneApp()`); a browser never shows it.
+
+---
+
 ## Panel Internal Anatomy
 
 ```

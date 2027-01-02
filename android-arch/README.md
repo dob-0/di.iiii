@@ -1,14 +1,14 @@
 # The iiii app: a whole di on the phone
 
 One Android package. Tap the icon: di opens full size, from a di that runs on the phone itself, inside a
-full Arch Linux that the app carries. No Termux, no root, no internet needed. Undo: uninstall it. Android asks
+full Linux that the app carries: **di.stro**, our system, made on Arch Linux, in a phone edition. No Termux, no root, no internet needed. Undo: uninstall it. Android asks
 then whether to keep what you made inside; files you saved are in Downloads/iiii and stay.
 
 | Part | What it is | Where |
 |---|---|---|
-| Window | Kotlin: start line, di, camera and microphone questions, and Arch's command line, drawn by xterm.js | `app/` |
+| Window | Kotlin: start line, di, camera and microphone questions, and di.stro's command line, drawn by xterm.js | `app/` |
 | Engine | Rust: unpacks Arch, keeps di running (starts it again when it ends), opens terminals | `engine/` |
-| Arch | Arch Linux packages from `arch/packages.txt`, our settings on top from `arch/files/` | `arch/` |
+| di.stro | Arch Linux packages from `arch/packages.txt`, our name and settings on top from `arch/files/` | `arch/` |
 | di | the same runtime package every machine gets, `di-runtime-<version>.tar.gz` | from the release |
 | proot | runs Arch without root rights. Termux's build, GPL-2.0, a separate program | `proot.sha256` |
 
@@ -17,6 +17,7 @@ part that carries and runs it, is.
 
 ## Build
 
+    (cd .. && npm run di:pack -- --version=<number>-dev.<commit>)   # or the runtime of a release; each build has a name of its own
     ./build.sh x86 di-runtime-<version>.tar.gz     # the test phone on a computer
     ./build.sh arm di-runtime-<version>.tar.gz     # a real phone
 
@@ -51,6 +52,13 @@ Tests: `cd engine && cargo test`, `node --test android-arch/phone.test.mjs`.
   Arch work as on a laptop: the engine keeps out of the way. After three failed starts, or two minutes without an answer, the
   window shows what di said and a tap tries again.
 - **What di saves out goes to Downloads/iiii, and its Copy buttons copy**, as in a browser (`phone.js`, `Phone.kt`).
+- **One bar.** On a phone di's pages have a bar at the thumb, and its last word is di.stro. The window tells the page that it is this app
+  (`iiii-app/<version>` in the browser's name); the page's button opens `iiii-app://stro`. While a page shows that bar the app's own
+  strip, with the same five words, is away; it comes back in the command line, on a wide screen and when di does not run. Android's
+  back leads from the command line to the page as it was.
+- **di.stro on a phone** is the name, the rings, the colours and the command line of the computer edition, without its window
+  programs. Arch's name file is written by the same pacman hook as there, so an Arch update does not take the name away. The greeting
+  (`arch-side/stro*`) comes new with each app version, the prompt is part of the system, and the person's own fish settings win over both.
 - **Links opened in Arch** go through `xdg-open` (`arch/files/usr/local/bin/`): di's own open in the di tab, any other in the
   phone's browser. A link opened while another app is in front waits until iiii is looked at again. The "copy" key takes what a mouse marked, or else what is on the screen.
 - **pacman's signing key is made on each phone** at the first start, never shipped.

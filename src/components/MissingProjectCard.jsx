@@ -33,7 +33,7 @@ export default function MissingProjectCard({ spaceId, projectSegment }) {
                 <Stack
                     spacing={2}
                     data-testid="missing-project-card"
-                    sx={{ m: 'auto', width: '100%', maxWidth: 400, px: 3, py: 4, border: '1px solid var(--ui-border)', borderRadius: 0, background: 'var(--ui-surface)', alignItems: 'flex-start' }}
+                    sx={{ m: 'auto', width: '100%', maxWidth: 'min(400px, calc(100vw - 80px))', px: 3, py: 4, border: '1px solid var(--ui-border)', borderRadius: 0, background: 'var(--ui-surface)', alignItems: 'flex-start' }}
                 >
                     <BrandHomeLink />
                     <Typography component="h1" variant="body1" sx={{ color: 'var(--ui-text-primary)', fontWeight: 600 }}>

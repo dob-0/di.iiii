@@ -39,7 +39,7 @@ if ! cmp -s "$here/packages.txt" "$side/made"; then
   # What goes behind the folder's name goes to pacman: a longer list only brings what is missing or newer.
   xargs -a "$here/packages.txt" pacstrap -N -G -C "$side/build.conf" "$root" -u --needed
   # pacstrap answers "fine" even when pacman failed, so look at the result itself.
-  [ -x "$root/usr/bin/zoxide" ] && [ -x "$root/usr/bin/node" ] && [ -x "$root/usr/bin/gcc" ] || { echo "the Arch packages did not go in" >&2; exit 1; }
+  [ -x "$root/usr/bin/zoxide" ] && [ -x "$root/usr/bin/node" ] && [ -x "$root/usr/bin/gcc" ] && [ -x "$root/usr/bin/fastfetch" ] || { echo "the Arch packages did not go in" >&2; exit 1; }
   cp "$here/packages.txt" "$side/made"
 fi
 
@@ -59,6 +59,10 @@ mkdir -p "$root/root/.local/bin"
 install -m755 "$here/../../scripts/di/shim/di" "$root/root/.local/bin/di"
 sed -i 's#^\(root:.*:\)[^:]*$#\1/usr/bin/fish#' "$root/etc/passwd"
 echo iiii > "$root/etc/hostname"
+# The name di.stro; the hook beside it writes it again when Arch's own package brings a new os-release.
+DI_OS_RELEASE=$root/usr/lib/os-release "$root/usr/share/libalpm/scripts/di-look-name" on
+mkdir -p "$root/etc/xdg/fastfetch"
+ln -sfn /opt/iiii/stro-info.jsonc "$root/etc/xdg/fastfetch/config.jsonc"
 printf '127.0.0.1 localhost iiii diiii.localhost\n::1 localhost\n' > "$root/etc/hosts"
 rm -f "$root/etc/resolv.conf"; : > "$root/etc/resolv.conf"
 if [ -f "$side/iiii-creat.so" ]; then

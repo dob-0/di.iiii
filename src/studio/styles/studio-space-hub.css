@@ -1156,3 +1156,119 @@
 @media (pointer: coarse) {
     .ssh-card-btn, .ssh-space-inside a, .ssh-live-url, .ssh-space-open { min-height: 44px; display: inline-flex; align-items: center; }
 }
+
+/* ─── ON A PHONE ────────────────────────────────────────────── */
+/* `.has-phone-bar` is there only while the phone's bar is (components/phoneBar.css). Spaces come first: one line on
+   top, one line of filters, then the spaces, two in a row. */
+.has-phone-bar .ssh-root > .MuiContainer-root { padding: var(--di-space-3) var(--di-space-3) var(--di-space-5); }
+
+.has-phone-bar .ssh-eyebrow { display: none; }
+
+.has-phone-bar .ssh-top-row {
+    align-items: center;
+    margin-bottom: var(--di-space-2);
+    padding-bottom: 0;
+    border: 0;
+}
+
+.has-phone-bar .ssh-view-toggle button,
+.has-phone-bar .ssh-btn-signin,
+.has-phone-bar .ssh-arrange-bar button { min-height: var(--di-touch-target); }
+
+.has-phone-bar .ssh-view-toggle button { min-width: var(--di-touch-target); }
+
+/* The new space's line: the name has the width, its three buttons stand under it. */
+.has-phone-bar .ssh-actions:has(.ssh-new-form) { width: 100%; }
+
+.has-phone-bar .ssh-new-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--di-space-2);
+    width: 100%;
+}
+
+.has-phone-bar .ssh-new-form .ssh-new-input { flex: 1 1 100%; width: auto; font-size: 1rem; }
+
+.has-phone-bar .ssh-new-form button { flex: 1 1 auto; }
+
+.has-phone-bar .ssh-new-form > * { box-sizing: border-box; min-height: var(--di-touch-target); }
+
+/* Filters and the order, in one line that scrolls sideways. */
+.has-phone-bar .ssh-arrange-bar {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    margin: 0 calc(-1 * var(--di-space-3)) var(--di-space-3);
+    padding: 0 var(--di-space-3);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.has-phone-bar .ssh-filter,
+.has-phone-bar .ssh-arrange { flex: none; flex-wrap: nowrap; }
+
+.has-phone-bar .ssh-filter { order: -1; }
+
+.has-phone-bar .ssh-arrange-bar button { white-space: nowrap; }
+
+.has-phone-bar .ssh-filter button:disabled { display: none; }
+
+.has-phone-bar .ssh-filter button * { font-size: var(--di-text-1); }
+
+.has-phone-bar .ssh-spaces-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--di-space-3);
+    /* An opened card takes the full width; the next tile fills the half row it would leave. */
+    grid-auto-flow: dense;
+}
+
+/* Its dots open the whole card, over the whole width. */
+.has-phone-bar .ssh-space-card:not(.ssh-space-card--brief) { grid-column: 1 / -1; padding: var(--di-space-3); }
+
+.ssh-space-card--brief { min-width: 0; padding: 0; border: 0; background: none; }
+
+.ssh-space-card--brief .ssh-card-preview { margin: 0; aspect-ratio: 4 / 3; }
+
+.ssh-card-none {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    margin: 0;
+    color: var(--di-text-muted);
+    font-family: var(--di-mono);
+    font-size: var(--di-text-2);
+}
+
+.has-phone-bar .ssh-space-label {
+    display: flex;
+    align-items: center;
+    min-height: var(--di-touch-target);
+    margin: 0;
+}
+
+.has-phone-bar .ssh-space-open {
+    flex: 1;
+    min-width: 0;
+    /* the whole name, in as many lines as it needs */
+    padding: var(--di-space-2) 0;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.ssh-card-dots {
+    flex: none;
+    width: var(--di-touch-target);
+    height: var(--di-touch-target);
+    margin-right: calc(-1 * var(--di-space-3));
+    padding: 0;
+    border: 0;
+    border-radius: var(--di-radius);
+    background: none;
+    color: var(--di-text-muted);
+    font: inherit;
+    font-size: var(--di-text-6);
+    line-height: 1;
+    cursor: pointer;
+}
+
+.has-phone-bar .ssh-space-card:not(.ssh-space-card--brief) .ssh-card-btn,
+.has-phone-bar .ssh-list-row .ssh-card-btn { min-height: var(--di-touch-target); }

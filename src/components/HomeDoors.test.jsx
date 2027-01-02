@@ -4,7 +4,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../studio/components/SpaceHub.jsx', () => ({ default: ({ homeDoors }) => <div data-testid="space-hub">{String(homeDoors)}</div> }))
+vi.mock('../studio/components/SpaceHub.jsx', () => ({ default: ({ homeDoors }) => <div data-testid="space-hub">{homeDoors.doors?.map((door) => door.name)}</div> }))
 vi.mock('../services/serverSpaces.js', () => ({ listServerSpaces: () => Promise.resolve([]) }))
 const apiFetch = vi.hoisted(() => vi.fn())
 vi.mock('../services/apiClient.js', () => ({ apiFetch }))
@@ -121,6 +121,7 @@ describe('on the local home', () => {
         const bar = document.querySelector('.lh-doors')
         expect(bar).toContainElement(link)
         expect([...bar.children].slice(-3).map((el) => el.textContent)).toEqual(['What is di.iiii?', 'Lamp', '+'])
-        expect(screen.getByTestId('space-hub')).toHaveTextContent('false')
+        // handed over, so Spaces asks for nothing itself and a phone can have them behind More
+        expect(screen.getByTestId('space-hub')).toHaveTextContent('Lamp')
     })
 })

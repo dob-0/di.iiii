@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>Arch</title>
+<title>di.stro</title>
 <link rel="stylesheet" href="xterm.css">
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden }
@@ -20,7 +20,7 @@
 <script src="xterm.js"></script>
 <script src="addon-fit.js"></script>
 <script>
-  const term = new Terminal({ fontSize: 13, cursorBlink: true, scrollback: 5000, theme: { background: '#000000', foreground: '#e6ffff', cursor: '#4df9ff' } })
+  const term = new Terminal({ fontSize: 13, cursorBlink: true, scrollback: 5000, theme: { background: '#000000', foreground: '#e6ffff', cursor: '#4df9ff', cyan: '#4df9ff', brightCyan: '#4df9ff' } })
   const fit = new FitAddon.FitAddon()
   const ctrl = document.getElementById('ctrl')
   const holdCtrl = (on) => ctrl.classList.toggle('held', on)
@@ -39,7 +39,7 @@
     term.write(bytes(answered), () => { replaying = false })
     term.write(bytes(missed))
   }
-  window.shellEnded = () => { ended = true; term.write('\r\n\x1b[36mArch closed this line. Press any key for a new one.\x1b[0m\r\n') }
+  window.shellEnded = () => { ended = true; term.write('\r\n\x1b[36mdi.stro closed this line. Press any key for a new one.\x1b[0m\r\n') }
 
   const send = (text) => {
     if (ended) { ended = false; term.reset(); return phone.open(term.cols, term.rows) }

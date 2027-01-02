@@ -58,6 +58,9 @@
     }
 }
 
+/* On a phone the line says where you are and nothing else; its doors are on the bar below. */
+.has-phone-bar .lh-bar { min-height: 40px; box-sizing: border-box; }
+
 /* "Join" opens the form that takes four words from another di.iiii
    (src/sync/JoinMachine.jsx). A button that reads as the links beside it. */
 .lh-doors .lh-join {

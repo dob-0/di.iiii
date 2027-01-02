@@ -9,6 +9,7 @@ import { basename, dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import vm from 'node:vm'
 import { takeBrought } from './app/src/main/assets/arch-side/take-brought.mjs'
 
 // A folder like /opt/iiii on the phone, and a program started in Arch's way.
@@ -167,4 +168,56 @@ test('the di an app update brings goes in by di\'s own steps, and never over a n
   assert.equal(await takeBrought(home), null) // nothing brought: nothing changes, and di never offers the half copy
   assert.deepEqual([snapshots().length, snapshots().includes(half)], [2, false])
   assert.deepEqual(versions(), ['3', '4'])
+})
+
+test('a page of di says when it has a bar of its own, and the strip does not jump in between two pages', async () => {
+  const said = []
+  let changed
+  const names = new Set()
+  const page = {
+    window: {}, navigator: {}, setTimeout, clearTimeout,
+    HTMLAnchorElement: class { click() {} },
+    MutationObserver: class {
+      constructor(f) { this.changed = () => f([], this) }
+      observe(node) { assert.ok(node, 'there must be something to watch'); ({ changed } = this) }
+      disconnect() {}
+    },
+    KeyboardEvent: class { constructor(type, { key }) { Object.assign(this, { type, key }) } },
+    document: { addEventListener() {}, documentElement: null, querySelector: () => null },
+    iiiiPhone: { bar: (pass, own) => said.push([pass, own]) }
+  }
+  const script = readFileSync(new URL('./app/src/main/assets/phone.js', import.meta.url), 'utf8').trim()
+  vm.runInNewContext(`(${script.replace(/^(\/\/.*\n)+/, '')})('a-pass')`, page)
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+  // The app's words run before the page has its first element.
+  page.document.documentElement = { classList: { contains: (n) => names.has(n) } }
+  changed()
+  await wait(1100)
+  assert.deepEqual(said.splice(0), [['a-pass', false]])
+  names.add('has-phone-bar'); changed()
+  await wait(50)
+  names.delete('has-phone-bar'); changed()
+  await wait(300)
+  names.add('has-phone-bar'); changed()
+  await wait(1100)
+  assert.deepEqual(said.splice(0), [['a-pass', true], ['a-pass', true]])
+  // Android's back: the list behind More closes first, and only then the page is left.
+  assert.equal(page.window.iiiiBack(), false)
+  const pressed = []
+  page.document.querySelector = () => ({})
+  page.window.dispatchEvent = (e) => pressed.push(e.key)
+  assert.equal(page.window.iiiiBack(), true)
+  assert.deepEqual(pressed, ['Escape'])
+  // A word of the app's strip is pressed on the page's own bar; a page without it goes there.
+  const went = []
+  page.location = { assign: (to) => went.push(to) }
+  page.document.querySelector = (what) => ({ click: () => went.push(what) })
+  for (const path of ['/spaces', '/spaces#new', '/#more']) assert.equal(page.window.iiiiGo(path), true)
+  page.document.querySelector = () => null
+  page.window.iiiiGo('/tools')
+  assert.deepEqual(went, ['.pbar-items a[href="/spaces"]', '.pbar-items [aria-label="New space"]', '.pbar-items [data-word="more"][aria-expanded="false"]', '/tools'])
+  // A visitor's page has only the plain row, with no di.stro on it: the strip stays.
+  names.add('phone-bar-bare'); changed()
+  await wait(1100)
+  assert.deepEqual(said, [['a-pass', false]])
 })

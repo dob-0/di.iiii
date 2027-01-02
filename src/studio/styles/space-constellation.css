@@ -271,6 +271,13 @@
     overflow: hidden;
     margin-right: var(--di-space-3);
 }
+.has-phone-bar .ssh-view-toggle { margin-right: 0; }
+
+/* On a phone the legend is a line under the map: no name is read through it. */
+.has-phone-bar .scon-canvas-wrap { margin-bottom: var(--di-space-6); }
+.has-phone-bar .scon-canvas-wrap::after { content: none; }
+.has-phone-bar .scon-legend { top: 100%; bottom: auto; left: 0; flex-wrap: nowrap; padding-top: var(--di-space-2); letter-spacing: 0; }
+
 .ssh-view-toggle button {
     font-family: var(--di-mono);
     font-size: var(--di-text-2);

@@ -16,7 +16,9 @@ import { isSpaceInSessionScope } from '../../utils/sessionScope.js'
 import StudioCoachMarks from './StudioCoachMarks.jsx'
 import RigMirrorHint from './RigMirrorHint.jsx'
 import SurfaceBar, { layerReached } from '../../components/SurfaceBar.jsx'
-import DeskPerformSwitch from '../../perform/DeskPerformSwitch.jsx'
+import PhoneBar from '../../components/PhoneBar.jsx'
+import usePhone from '../../hooks/usePhone.js'
+import DeskPerformSwitch, { deskPerformDoor } from '../../perform/DeskPerformSwitch.jsx'
 import { hasRig } from '../../rigbuild/hasRigLamps.js'
 import { rigEntryPath } from '../../rigbuild/rigTools.js'
 import useLocalInstall from '../../hooks/useLocalInstall.js'
@@ -452,6 +454,37 @@ export default function StudioShell({
     const [isEmbed] = useState(() => isEmbedRequest() || isPreviewRequest())
     const showBar = !uiHidden && !isEmbed && !xrState?.isXrPresenting && !jamMinimal
 
+    // Desk | Perform, once the project has something to perform: a connection (a deck, a picture) or a wall. A bare
+    // project opens bare (the layers decision, 2026-09-23); "All tools" and a project still loading show it, as they
+    // show every name.
+    const canPerform = !isJam && Boolean(allTools || !layers?.open || layers.open.connections || layers.open.wall || hasDeckNode)
+
+    // A phone has one bar, under the thumb (components/PhoneBar.jsx). Studio's own windows stand on it, the first three;
+    // the rest, and the places the top bar names on a desk, are behind More. Where the top bar is not drawn (the jam, an
+    // embedded window) or does not see a phone (a narrow frame on a desk), Studio draws that bar itself.
+    const onPhone = usePhone()
+    const phoneWindows = [
+        ...mobilePanels.map(([id, label]) => ({
+            key: `window-${id}`,
+            label,
+            on: mobileSheet === id,
+            onPress: () => setMobileSheet((current) => (current === id ? null : id))
+        })),
+        ...(pageOnly ? [{ key: 'add-scene', label: 'Add a scene', onPress: handleAddScene }] : [])
+    ]
+    const phone = {
+        full: phoneWindows.length > 2,
+        items: phoneWindows.slice(0, 3),
+        more: [
+            ...phoneWindows.slice(3),
+            canPerform && deskPerformDoor({ current: 'desk', space: liveProjectState?.spaceId, project: document?.projectMeta?.id, from: 'studio' }),
+            !isJam && rigHref && { key: 'rig', label: 'Rig', href: rigHref },
+            onBackToHub && { key: 'projects', label: 'All projects', onPress: onBackToHub },
+            { key: 'help', label: 'Help', onPress: () => setShowHelp(true) }
+        ].filter(Boolean)
+    }
+    const barHasPhone = showBar && onPhone
+
     // Guest first-run guidance is the action-completed coach pill
     // (StudioCoachMarks, rendered below) — the help dialog no longer
     // auto-opens over the scene; it stays behind ?.
@@ -464,16 +497,6 @@ export default function StudioShell({
 
     const openRef = useRef(open)
     useEffect(() => { openRef.current = open }, [open])
-
-    // While the phone's bottom bar is drawn, tell the floating notices and
-    // questions how much of the screen it takes (--di-bottom-offset, ui.css).
-    const bottomBarDrawn = !uiHidden && Boolean(isMobile)
-    useEffect(() => {
-        if (!bottomBarDrawn) return undefined
-        const root = window.document.documentElement
-        root.classList.add('has-studio-bottom-bar')
-        return () => root.classList.remove('has-studio-bottom-bar')
-    }, [bottomBarDrawn])
 
     const resetLayout = useCallback(() => {
         setPositions(DEFAULT_POSITIONS())
@@ -903,18 +926,15 @@ export default function StudioShell({
                 isLocalInstall={localInstall.isLocal}
                 hidden={!showBar}
                 layers={isJam ? null : layers?.open}
+                phone={phone}
             >
-                {/* Desk | Perform, once the project has something to perform:
-                    a connection (a deck, a picture) or a wall. A bare project
-                    opens bare (the layers decision, 2026-09-23); "All tools"
-                    and a project still loading show it, as they show every name. */}
-                {!isJam && (allTools || !layers?.open || layers.open.connections || layers.open.wall || hasDeckNode) ? (
+                {canPerform && !onPhone ? (
                     <DeskPerformSwitch current="desk" space={liveProjectState?.spaceId} project={document?.projectMeta?.id} from="studio" />
                 ) : null}
                 {/* Rig, when the project holds one (a typed lamp or a rental list): the
                     plot of this project, and from there every step of the rig
                     (src/rigbuild/RigSteps.jsx). One of the bar's own words. */}
-                {!isJam && rigHref ? (
+                {!isJam && rigHref && !onPhone ? (
                     <a className="sbar-link studio-rig-link" href={rigHref} title="The rig of this project: equipment, build, plot, cards, patch sheet, crew link">Rig</a>
                 ) : null}
                 {!isJam && document?.projectMeta?.id ? <PlayButton onPlay={play.start} /> : null}
@@ -1035,15 +1055,17 @@ export default function StudioShell({
             {!uiHidden && isMobile && (
                 <>
                     <div className="smb-topbar">
-                        {!jamMinimal && !bare && (
+                        {/* On a phone's own bar the way back, Nodes and Projection are behind More, and the line
+                            above already says the project's name: this row is the picture's, not theirs. */}
+                        {!jamMinimal && !bare && !barHasPhone && (
                             <button type="button" className="smb-top-btn" onClick={onBackToHub} aria-label="Back to projects">←</button>
                         )}
-                        <span className="smb-title">{document?.projectMeta?.title || liveProjectState?.spaceLabel || 'Project'}</span>
+                        {!barHasPhone && <span className="smb-title">{document?.projectMeta?.title || liveProjectState?.spaceLabel || 'Project'}</span>}
                         {/* The way across, on a phone. The node editor has carried its
                             "Open in Studio" since the doors audit, but only the desktop
                             control cluster had the return trip — so on a phone the two
                             building tools were connected in one direction only. */}
-                        {!jamMinimal && !bare && offerNodes && onOpenNodeEditor && (
+                        {!jamMinimal && !bare && !barHasPhone && offerNodes && onOpenNodeEditor && (
                             <button
                                 type="button"
                                 className="smb-top-btn"
@@ -1054,7 +1076,7 @@ export default function StudioShell({
                                 Nodes
                             </button>
                         )}
-                        {!jamMinimal && !bare && offerProjection && onOpenProjection && (
+                        {!jamMinimal && !bare && !barHasPhone && offerProjection && onOpenProjection && (
                             <button
                                 type="button"
                                 className="smb-top-btn"
@@ -1107,21 +1129,7 @@ export default function StudioShell({
                             buttonClassName="smb-top-btn"
                         />
                     )}
-                    <nav className="smb-nav" aria-label="Studio windows">
-                        {mobilePanels.map(([id, label]) => (
-                            <button
-                                key={id}
-                                type="button"
-                                className={`smb-nav-btn${mobileSheet === id ? ' is-active' : ''}`}
-                                onClick={() => setMobileSheet((current) => (current === id ? null : id))}
-                            >
-                                {label}
-                            </button>
-                        ))}
-                        {pageOnly && (
-                            <button type="button" className="smb-nav-btn" onClick={handleAddScene}>Add a scene</button>
-                        )}
-                    </nav>
+                    {!barHasPhone && <PhoneBar items={phone.items} more={phone.more} over />}
                 </>
             )}
 

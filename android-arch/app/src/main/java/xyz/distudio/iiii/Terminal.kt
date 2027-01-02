@@ -91,7 +91,7 @@ class Terminal(context: Context, private val onLost: () -> Unit) : WebView(conte
                 Shell.attach(this@Terminal, cols, rows)
                 if (closed) Shell.detach(this@Terminal)
             } catch (e: IOException) {
-                draw("Arch did not open: ${e.message}\r\n".toByteArray())
+                draw("di.stro did not open: ${e.message}\r\n".toByteArray())
                 ended()
             }
         }
@@ -102,7 +102,7 @@ class Terminal(context: Context, private val onLost: () -> Unit) : WebView(conte
 
         @JavascriptInterface fun size(cols: Int, rows: Int) = Shell.resize(cols, rows)
 
-        @JavascriptInterface fun copy(text: String) = clipboard.setPrimaryClip(ClipData.newPlainText("Arch", text))
+        @JavascriptInterface fun copy(text: String) = clipboard.setPrimaryClip(ClipData.newPlainText("di.stro", text))
 
         @JavascriptInterface fun copied(): String =
             clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()

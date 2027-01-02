@@ -27,6 +27,8 @@ const SPINE_FILES = [
     'studio/styles/space-constellation.css',
     'kit/kit.css',
     'components/surfaceBar.css',
+    // The phone's one bar: in the spine from its first line.
+    'components/phoneBar.css',
     // The rig's steps row: a second row of the bar, written in the spine from its first line.
     'rigbuild/rigSteps.css',
     // An empty rig page's next step (NextStep.jsx, F038): in the spine from its first line.
@@ -182,6 +184,8 @@ const SPACING_PROP_SRC = '(?:padding|margin)(?:-(?:top|right|bottom|left|inline(
 const FONT_PROP_SRC = 'font-size'
 
 const SPACE_EXCEPTIONS = {
+    // the hairline between two cells of the phone's bar
+    'components/phoneBar.css': ['1px'],
     'components/loadingScreen.css': ['-1px'],
     'components/liveProjectScene.css': ['18px', '48px'],
     'landing/landing.css': ['96px', '56px', '120px', '64px'],

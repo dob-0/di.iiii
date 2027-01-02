@@ -7,6 +7,9 @@ import { importLegacySceneFile } from '../../project/import/importLegacyScene.js
 import GridFloorBackground from '../../components/GridFloorBackground.jsx'
 import useAuthSession from '../../hooks/useAuthSession.js'
 import useLocalInstall from '../../hooks/useLocalInstall.js'
+import usePhone from '../../hooks/usePhone.js'
+import PhoneBar from '../../components/PhoneBar.jsx'
+import { addSpace, phoneFacts, phoneParts } from '../../components/phoneParts.js'
 import { useAllTools } from '../utils/jamMode.js'
 import {
     DEFAULT_PROJECT_SPACE_ID,
@@ -29,7 +32,7 @@ import { buildStudioHubPath, buildStudioProjectPath, buildSpacesPath, navigateTo
 import { getCodeSpace } from '../utils/codeSpaces.js'
 import { describeProjectLayers } from '../../project/layers.js'
 import { doorsForListRow } from '../../project/doors.js'
-import { navigateInApp } from '../../components/SurfaceBar.jsx'
+import { navigateInApp, surfaceDestinations } from '../../components/SurfaceBar.jsx'
 import { groupByShelf } from '../../project/shelves.js'
 import '../styles/studio-hub.css'
 import LoadingScreen from '../../components/LoadingScreen.jsx'
@@ -106,6 +109,9 @@ export default function StudioHub({ spaceId = DEFAULT_PROJECT_SPACE_ID, openIn =
     const [creatingTitle, setCreatingTitle] = useState(null)
     const [createError, setCreateError] = useState('')
     const [renamingId, setRenamingId] = useState(null)
+    const onPhone = usePhone()
+    const [openedId, setOpenedId] = useState(null)
+    const importRef = useRef(null)
     const [renameValue, setRenameValue] = useState('')
     const [showArchived, setShowArchived] = useState(false)
     // Shelves inside this space, the trash, and which card has its shelf menu
@@ -405,10 +411,13 @@ export default function StudioHub({ spaceId = DEFAULT_PROJECT_SPACE_ID, openIn =
             }).filter(door => door.key !== tool.own)
         // The project this space opens on: the same mark the space page uses.
         const isWayIn = !codeSpace && Boolean(project.id) && spaceMeta?.publishedProjectId === project.id
+        // On a phone a project is its name and one line of facts; its dots open the whole card.
+        const opened = openedId === project.id
+        const brief = onPhone && !opened && !isRenaming
         return (
             <div
                 key={project.id}
-                className="sh-project-card"
+                className={`sh-project-card${brief ? ' sh-project-card--brief' : ''}`}
                 role="presentation"
                 onClick={() => !isRenaming && openProject(project.id)}
             >
@@ -451,7 +460,16 @@ export default function StudioHub({ spaceId = DEFAULT_PROJECT_SPACE_ID, openIn =
                             >{project.title}</button>
                         </p>
                     )}
-                    {!isRenaming && (
+                    {onPhone && !isRenaming && (
+                        <button
+                            type="button"
+                            className="sh-card-dots"
+                            aria-label={`${opened ? 'Close' : 'More about'} ${project.title || project.id}`}
+                            aria-expanded={opened}
+                            onClick={e => { e.stopPropagation(); setOpenedId(opened ? null : project.id) }}
+                        >{opened ? '✕' : '⋯'}</button>
+                    )}
+                    {!isRenaming && !brief && (
                         <div className="sh-project-tools">
                             <button
                                 className="sh-btn-rename"
@@ -466,7 +484,7 @@ export default function StudioHub({ spaceId = DEFAULT_PROJECT_SPACE_ID, openIn =
                         </div>
                     )}
                 </div>
-                {doors.length > 0 && (
+                {!brief && doors.length > 0 && (
                     // The doors are links, not buttons: a middle click opens a new
                     // tab, and a click on one never reaches the card. A group with a
                     // name is a non-interactive role, so this is the rule that fires.
@@ -492,7 +510,7 @@ export default function StudioHub({ spaceId = DEFAULT_PROJECT_SPACE_ID, openIn =
                     1 surface · 1 lamp", or "empty" — worked out by the server
                     from the document (src/project/layers.js), never stored. A
                     server too old to send it leaves the card as it was. */}
-                {project.layers && (
+                {!brief && project.layers && (
                     <p className="sh-code-blurb">{describeProjectLayers(project.layers)}</p>
                 )}
                 <div className="sh-project-meta">
@@ -514,7 +532,7 @@ export default function StudioHub({ spaceId = DEFAULT_PROJECT_SPACE_ID, openIn =
                         </span>
                     )}
                 </div>
-                {!isRenaming && (
+                {!isRenaming && !brief && (
                     <>
                         {/* Where it sits and what it is. Two selects rather than
                             a menu: both are one-tap on a phone, and both say
@@ -571,8 +589,25 @@ export default function StudioHub({ spaceId = DEFAULT_PROJECT_SPACE_ID, openIn =
         )
     }
 
+    // On a phone the page's own doors stand behind More, and "+" makes a project here.
+    const ownDoors = [
+        { key: tool.own === 'raw' ? 'studio' : 'raw', label: tool.other.label, onPress: () => appNavigate(tool.other.path(spaceId)) },
+        { key: 'live', label: 'View live', onPress: () => appNavigate(buildAppSpacePath(spaceId)) },
+        mostRecentProject && { key: 'latest', label: 'Latest', onPress: () => openProject(mostRecentProject.id) },
+        { key: 'import', label: 'Import', disabled: isBusy, onPress: () => importRef.current?.click() },
+        { key: 'shelf', label: '+ Shelf', onPress: () => setCreatingShelf('') },
+        archivedProjects.length > 0 && { key: 'archived', label: showArchived ? 'Hide archived' : `${archivedProjects.length} archived`, on: showArchived, onPress: () => setShowArchived(v => !v) },
+        role === 'admin' && { key: 'admin', label: 'Admin', onPress: () => appNavigate(buildPreferencesPath(spaceId)) }
+    ]
+    const bar = onPhone ? phoneParts({
+        destinations: surfaceDestinations({ isLocalInstall, space: spaceId }).filter(d => d.key !== tool.own),
+        isLocalInstall,
+        own: { add: { ...addSpace, name: 'New project', href: undefined, disabled: isBusy, onPress: handleNew }, more: ownDoors }
+    }) : null
+
     return (
         <Box component="main" className="studio-shell-root studio-hub-root">
+            {bar && <PhoneBar {...bar} facts={phoneFacts()} />}
             <GridFloorBackground
                 opacity={0.25}
                 showNodes={false}
@@ -594,7 +629,7 @@ export default function StudioHub({ spaceId = DEFAULT_PROJECT_SPACE_ID, openIn =
                             </p>
                         )}
                     </div>
-                    {creatingTitle === null ? (
+                    {creatingTitle === null ? !onPhone && (
                         <div className="sh-top-actions">
                             <button
                                 className="sh-btn-outline"
@@ -632,7 +667,7 @@ export default function StudioHub({ spaceId = DEFAULT_PROJECT_SPACE_ID, openIn =
                 )}
 
                 {/* Secondary actions */}
-                <div className="sh-secondary-row">
+                <div className={`sh-secondary-row${creatingShelf === null ? '' : ' is-naming'}`}>
                     <button className="sh-link" onClick={() => appNavigate(buildSpacesPath())}>Spaces</button>
                     <span className="sh-sep">·</span>
                     {creatingShelf === null ? (
@@ -655,6 +690,7 @@ export default function StudioHub({ spaceId = DEFAULT_PROJECT_SPACE_ID, openIn =
                     <label className={`sh-link${isBusy ? ' sh-link-disabled' : ''}`}>
                         Import
                         <input
+                            ref={importRef}
                             hidden type="file"
                             accept=".zip,.json,application/zip,application/json"
                             onChange={handleImport}

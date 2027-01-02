@@ -150,10 +150,19 @@ describe('StudioShell transform shortcuts', () => {
 
 // Regression guard: Studio computed isMobile and ignored it — phones got the
 // desktop drag-panel UI (UX audit 2026-07-10, mobile finding #1).
+// What waits behind More on the phone's bar. Opens it, reads it and closes it again.
+const behindMore = () => {
+    const more = () => screen.getByRole('button', { name: 'More' })
+    fireEvent.click(more())
+    const words = [...screen.getByRole('navigation', { name: 'More' }).children].map((part) => part.textContent)
+    fireEvent.click(more())
+    return words
+}
+
 describe('StudioShell mobile chrome', () => {
     it('replaces floating panels and the control cluster with a bottom nav on phones', () => {
         renderShell({ isMobile: true })
-        expect(screen.getByRole('navigation', { name: 'Studio windows' })).toBeInTheDocument()
+        expect(screen.getByRole('navigation', { name: 'Phone bar' })).toBeInTheDocument()
         expect(screen.queryByTestId('gizmo-mode')).not.toBeInTheDocument()
     })
 
@@ -189,16 +198,16 @@ describe('StudioShell mobile chrome', () => {
     it('tells floating notices how tall the bottom bar is, only while it is drawn', () => {
         const root = document.documentElement
         const { unmount } = renderShell({ isMobile: true })
-        expect(root.classList.contains('has-studio-bottom-bar')).toBe(true)
+        expect(root.classList.contains('has-phone-bar')).toBe(true)
         unmount()
-        expect(root.classList.contains('has-studio-bottom-bar')).toBe(false)
+        expect(root.classList.contains('has-phone-bar')).toBe(false)
         renderShell({ isMobile: false })
-        expect(root.classList.contains('has-studio-bottom-bar')).toBe(false)
+        expect(root.classList.contains('has-phone-bar')).toBe(false)
     })
 
     it('keeps the desktop chrome unchanged off phones', () => {
         renderShell({})
-        expect(screen.queryByRole('navigation', { name: 'Studio windows' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('navigation', { name: 'Phone bar' })).not.toBeInTheDocument()
         expect(screen.getByTestId('gizmo-mode')).toBeInTheDocument()
     })
 })
@@ -335,8 +344,8 @@ describe('StudioShell — a new project opens bare', () => {
 
     it('on a phone: Create alone until the first thing, then the full phone bar', () => {
         const { rerender } = renderShell({ ...inProject, layers: NEW, isMobile: true })
-        const nav = () => [...screen.getByRole('navigation', { name: 'Studio windows' }).querySelectorAll('button')].map((b) => b.textContent)
-        expect(nav()).toEqual(['Create'])
+        const nav = () => [...screen.getByRole('navigation', { name: 'Phone bar' }).querySelectorAll('button')].map((b) => b.textContent)
+        expect(nav()).toEqual(['Create', 'More'])
         expect(screen.queryByRole('radio', { name: 'Edit' })).toBeNull()
         expect(screen.queryByLabelText('Back to projects')).toBeNull()
         expect(screen.queryByLabelText('Open this project in the node editor')).toBeNull()
@@ -346,7 +355,9 @@ describe('StudioShell — a new project opens bare', () => {
                 selectedEntity={null} selectedEntityIds={[]} entities={[]} inspectorSections={[]} inspectorValues={{}} assetOptions={[]}
             />
         )
-        expect(nav()).toEqual(['Create', 'Objects', 'Scene', 'Share', 'Code'])
+        // three windows stand on the bar, the rest of them wait behind More
+        expect(nav()).toEqual(['Create', 'Objects', 'Scene', 'More'])
+        expect(behindMore()).toEqual(expect.arrayContaining(['Share', 'Code']))
         expect(screen.getByRole('radio', { name: 'Edit' })).toBeInTheDocument()
     })
 
@@ -687,11 +698,12 @@ describe('StudioShell — a page project shows page tools only', () => {
 
     it('on a phone: Share and Code in the bar, no View | Edit, and "Add a scene" opens Create', () => {
         renderShell({ document: pageDoc('s16-e'), layers: PAGE, isMobile: true })
-        const bar = () => [...screen.getByRole('navigation', { name: 'Studio windows' }).querySelectorAll('button')].map((b) => b.textContent)
-        expect(bar()).toEqual(['Share', 'Code', 'Add a scene'])
+        const bar = () => [...screen.getByRole('navigation', { name: 'Phone bar' }).querySelectorAll('button')].map((b) => b.textContent)
+        expect(bar()).toEqual(['Share', 'Code', 'Add a scene', 'More'])
         expect(screen.queryByRole('radiogroup', { name: 'View or Edit' })).toBeNull()
         fireEvent.click(screen.getByRole('button', { name: 'Add a scene' }))
-        expect(bar()).toEqual(['Create', 'Objects', 'Scene', 'Share', 'Code'])
+        expect(bar()).toEqual(['Create', 'Objects', 'Scene', 'More'])
+        expect(behindMore()).toEqual(expect.arrayContaining(['Share', 'Code']))
         expect(document.querySelector('.smb-sheet-head')?.textContent).toContain('Create')
     })
 

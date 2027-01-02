@@ -2,6 +2,7 @@ import React from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SpaceHub, { resetSpaceCardPosters } from './SpaceHub.jsx'
+import { PHONE_QUERY } from '../../hooks/usePhone.js'
 import { SPACE_CARD_PREVIEWS_KEY } from '../utils/spaceCardMode.js'
 import { navigateToStudioPath } from '../utils/studioRouting.js'
 import { WORKS } from '../../works/works.js'
@@ -99,6 +100,7 @@ vi.mock('../../project/services/projectsApi.js', () => ({
 // The home doors are the one thing on this page that calls the client by itself.
 const apiFetch = vi.fn()
 vi.mock('../../services/apiClient.js', () => ({
+    hasServerApi: false,
     apiFetch: (...args) => apiFetch(...args),
     getApiAuthProviders: (...args) => getApiAuthProviders(...args),
     getOAuthUrl: (provider) => `/serverXR/api/auth/${provider}`
@@ -202,6 +204,20 @@ describe('SpaceHub', () => {
         render(<SpaceHub />)
         await screen.findByRole('heading', { name: 'spaces' })
         expect(document.title).toBe('Spaces — di.iiii')
+    })
+
+    // "+" on a phone's bar and on the phone app's own strip leads here from any page, also from this one (phoneParts.js).
+    it('opens the new space\'s line for the word in the address, each time it comes', async () => {
+        listServerSpaces.mockResolvedValue([])
+        window.history.replaceState(null, '', '#new')
+        render(<SpaceHub />)
+        expect(await screen.findByPlaceholderText('Space name')).toBeTruthy()
+        expect(window.location.hash).toBe('')
+        fireEvent.keyDown(screen.getByPlaceholderText('Space name'), { key: 'Escape' })
+        await waitFor(() => expect(screen.queryByPlaceholderText('Space name')).toBeNull())
+        act(() => { window.location.hash = '#new' })
+        expect(await screen.findByPlaceholderText('Space name')).toBeTruthy()
+        window.history.replaceState(null, '', '/')
     })
 
     // StudioApp used to wrap this view in a second main (axe
@@ -793,9 +809,26 @@ describe('SpaceHub', () => {
         page.unmount()
 
         apiFetch.mockClear()
-        render(<SpaceHub homeDoors={false} />)
+        render(<SpaceHub homeDoors={{ doors: [{ id: 'd1', name: 'Lamp', address: 'http://192.0.2.5:8080/' }], open: false }} />)
         await findCard('mine')
         expect(apiFetch).not.toHaveBeenCalled()
+        expect(screen.queryByRole('link', { name: 'Lamp' })).toBeNull()
+    })
+
+    it('on a phone the home buttons are the first rows behind More, and the top stays one line', async () => {
+        window.matchMedia = (query) => ({ matches: query === PHONE_QUERY, addEventListener() {}, removeEventListener() {} })
+        listServerSpaces.mockResolvedValue([{ id: 'mine', label: 'Mine', isOwner: true }])
+        const toggle = vi.fn()
+        render(<SpaceHub homeDoors={{ doors: [{ id: 'd1', name: 'Lamp', address: 'http://192.0.2.5:8080/' }], open: false, toggle }} />)
+        await screen.findByRole('navigation', { name: 'Phone bar' })
+        expect(screen.queryByRole('link', { name: 'Lamp' })).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'More' }))
+        const rows = [...screen.getByRole('navigation', { name: 'More' }).children]
+        expect(rows.slice(0, 2).map((row) => row.textContent)).toEqual(['Lamp', 'Add a button'])
+        expect(rows[0]).toHaveAttribute('href', 'http://192.0.2.5:8080/')
+        fireEvent.click(rows[1])
+        expect(toggle).toHaveBeenCalledTimes(1)
+        delete window.matchMedia
     })
 
     it('gives admins management everywhere, but not Set main -- that only lives in /admin now', async () => {

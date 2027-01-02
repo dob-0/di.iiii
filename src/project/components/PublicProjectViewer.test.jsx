@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LOW_QUERY, PHONE_QUERY } from '../../hooks/usePhone.js'
 import PublicProjectViewer from './PublicProjectViewer.jsx'
 import { PREVIEW_ENTER_EXHIBITION_KIND, PREVIEW_HOST_MESSAGE_TYPE, PREVIEW_PAINT_CONFIRMED_KIND } from '../../utils/presentationPreviewDocument.js'
 import { getSpeedPreference, getTurnPreference, resetNavigationPreferenceMemory } from '../../studio/navigation/preference.js'
@@ -652,6 +653,21 @@ describe('PublicProjectViewer', () => {
         expect(await screen.findByRole('button', { name: 'Walk / Fly' })).toBeInTheDocument()
     })
 
+    it('a phone on its side has the room\'s buttons in one line, not in a column that runs off the picture', async () => {
+        window.matchMedia = (query) => ({ matches: query === LOW_QUERY, addEventListener() {}, removeEventListener() {} })
+        getProjectDocumentMock.mockResolvedValue(sceneDocumentResponse)
+        listProjectOpsMock.mockResolvedValue({ ops: [], latestVersion: 1 })
+
+        render(<PublicProjectViewer spaceId="main" projectId="live-project" spaceLabel="Main Space" />)
+
+        const fly = await screen.findByRole('button', { name: 'Auto fly' })
+        const line = fly.parentElement
+        expect(line.style.display).toBe('flex')
+        expect(line).toContainElement(screen.getByRole('button', { name: 'Walk / Fly' }))
+        expect(fly.style.position).toBe('')
+        delete window.matchMedia
+    })
+
     // Auto fly (viewport/autoFly.js): a button beside Walk / Fly; ?fly=1 starts the flight on open.
     it('offers Auto fly beside Walk / Fly, and the button starts and stops the flight', async () => {
         getProjectDocumentMock.mockResolvedValue(sceneDocumentResponse)
@@ -818,6 +834,21 @@ describe('PublicProjectViewer', () => {
             await screen.findByTestId('rig-versions-chip')
             expect(screen.queryByRole('button', { name: 'Walk / Fly' })).toBeNull()
             expect(screen.queryByRole('button', { name: /^(Low|High)$/ })).toBeNull()
+        })
+        it('on a phone, a di with accounts gives the one who may edit the bar with Edit, and a visitor the work alone', async () => {
+            window.matchMedia = (query) => ({ matches: query === PHONE_QUERY, addEventListener() {}, removeEventListener() {} })
+            authState.session = { requireAuth: true, authenticated: true, role: 'editor', spaces: ['main'] }
+            await visit()
+            const bar = await screen.findByRole('navigation', { name: 'Phone bar' })
+            expect([...bar.children].map((word) => word.textContent)).toEqual(['Spaces', 'Move', 'Edit', 'More'])
+            expect(screen.queryByRole('navigation', { name: 'di.iiii' })).toBeNull()
+            cleanup()
+            authState.session = { requireAuth: true, authenticated: false, role: null, spaces: null }
+            await visit()
+            await screen.findByRole('button', { name: 'Walk' })
+            expect(screen.queryByRole('navigation', { name: 'Phone bar' })).toBeNull()
+            authState.session = { requireAuth: false, authenticated: false, role: null, spaces: null }
+            delete window.matchMedia
         })
         it('Edit in Studio is offered to a session that can edit, and not to one that cannot', async () => {
             authState.session = { requireAuth: true, authenticated: true, role: 'editor', spaces: ['main'] }
