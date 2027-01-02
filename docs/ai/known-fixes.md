@@ -3,6 +3,13 @@
 **Check here before investigating any bug.** If a symptom matches a row, use the recorded fix instead of re-investigating.
 When you solve something that took >5 min to find, add a row here and update `CURRENT.md`'s Last commit line.
 
+## `di update` stopped a running di and did not start it again (2027-01-02)
+
+Symptom: after an update di was off: the address gave no answer until somebody typed `di up`. Seen once, on a laptop at 99 C.
+Cause: update, `di open --force`, `di restore` and `di service install`/`remove` asked only the health check whether di runs, and that gives up after 2 seconds. A server too busy to answer read as "not running"; the stop ran all the same, the start did not.
+Fix: `howItStands` in `scripts/di/cli.mjs` also asks systemd and the process table, and reads from `/proc` whether the server was open to the room when it is too busy to say so. A server that ran before and is only slow to come up is left running (`patient` in `runner-node.mjs`), not stopped after 30 seconds.
+Regression test: `scripts/di/comesBack.test.js` (a real `di update --from` over a server that takes every request and never answers).
+
 ## A broken JSON body was quoted back in the answer and in the log (2027-01-02)
 
 Symptom: a request with a JSON body that does not parse got 400 with JSON.parse's own words, for example `Unexpected token 'x', "xyz..." is not valid JSON`; the same words went to the server log and the event list. A body can hold a password or an address with a key, so a piece of it stood in the log.

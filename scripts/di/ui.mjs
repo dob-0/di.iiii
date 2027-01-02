@@ -379,6 +379,7 @@ export const ui = {
     notRunning: () => 'not running.',
 
     starting: () => style.dim('starting…'),
+    startedSlow: () => 'started. this machine is very busy, so it may take a few minutes to answer — see: di status',
     installing: (version) => style.dim(`installing ${version}…`),
 
     // The file menu. A space bundle is one file holding everything a piece of

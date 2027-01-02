@@ -88,7 +88,7 @@ describe('opening a file is not a server-management task', () => {
         expect(open).toContain('say(ui.forceStops())')
         const importAt = open.indexOf("const toolArgs = ['import', resolved]")
         const stop = open.indexOf('if (wasRunning) { try { await runnerFor(home).stop({ home }) }')
-        const restart = open.indexOf("if (wasRunning) await cmdUp({ _: [], flags: { 'no-open': true, lan: wasLan } })\n    if (code !== 0)")
+        const restart = open.indexOf('if (wasRunning) await bringBack(wasLan)\n    if (code !== 0)')
         expect(importAt).toBeGreaterThan(stop)
         expect(restart).toBeGreaterThan(importAt)
     })

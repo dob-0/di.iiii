@@ -324,7 +324,7 @@ describe('`di update` swaps the version under the unit', () => {
         const body = source.slice(source.indexOf('const cmdUpdateLocked = async'), source.indexOf('\n}\n', source.indexOf('const cmdUpdateLocked = async')))
         const stopAt = body.indexOf('await runner.stop({ home })')
         const flipAt = body.indexOf('await activate(')
-        const startAt = body.lastIndexOf('await cmdUp(')
+        const startAt = body.lastIndexOf('await bringBack(wasLan)')
         expect(stopAt).toBeGreaterThan(-1)
         expect(flipAt).toBeGreaterThan(stopAt)
         expect(startAt).toBeGreaterThan(flipAt)
