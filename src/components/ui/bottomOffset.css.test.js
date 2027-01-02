@@ -8,25 +8,26 @@ import { describe, expect, it } from 'vitest'
 // offset, --di-bottom-offset, is read by the notice and the question box.
 const here = dirname(fileURLToPath(import.meta.url))
 const ui = readFileSync(resolve(here, 'ui.css'), 'utf8')
-const mobile = readFileSync(resolve(here, '../../studio/styles/studio-mobile.css'), 'utf8')
+const bar = readFileSync(resolve(here, '../phoneBar.css'), 'utf8')
 const rule = (source, selector) => {
     const at = source.indexOf(`${selector} {`)
     return at < 0 ? '' : source.slice(at, source.indexOf('}', at))
 }
 
 describe('the bottom offset shared by notices and questions', () => {
-    it('defaults to the safe area and is raised by the Studio bottom bar', () => {
+    it('defaults to the safe area and is raised by the phone bar', () => {
         expect(rule(ui, ':root')).toMatch(/--di-bottom-offset:\s*env\(safe-area-inset-bottom\)/)
-        expect(rule(mobile, ':root.has-studio-bottom-bar')).toMatch(/--di-bottom-offset:\s*calc\(48px \+ env\(safe-area-inset-bottom\)\)/)
+        expect(rule(bar, ':root.has-phone-bar')).toMatch(/--di-bottom-offset:\s*var\(--phone-bar-h\)/)
+        expect(rule(bar, ':root.has-phone-bar')).toMatch(/--phone-bar-h:\s*calc\(56px \+ env\(safe-area-inset-bottom, 0px\)\)/)
     })
 
     it('outranks the :root default whatever order the stylesheets load in', () => {
         // :root and a lone class tie (0,1,0); a lazily loaded ui.css would win.
-        expect(mobile).toMatch(/:root\.has-studio-bottom-bar\s*\{/)
+        expect(bar).toMatch(/:root\.has-phone-bar\s*\{/)
     })
 
-    it('the bar is at least as tall as the offset it announces', () => {
-        expect(rule(mobile, '.smb-nav')).toMatch(/min-height:\s*calc\(48px \+ env\(safe-area-inset-bottom\)\)/)
+    it('the bar is as tall as the offset it announces', () => {
+        expect(rule(bar, '.pbar-items')).toMatch(/height:\s*var\(--phone-bar-h\)/)
     })
 
     it('the Undo notice sits above the offset', () => {

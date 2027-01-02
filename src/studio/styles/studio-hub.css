@@ -620,7 +620,7 @@
 
 .has-phone-bar .sh-new-form { display: flex; flex-wrap: wrap; gap: var(--di-space-2); width: 100%; }
 
-.has-phone-bar .sh-new-input { flex: 1 1 100%; box-sizing: border-box; width: auto; min-height: var(--di-touch-target); font-size: 1rem; }
+.has-phone-bar .sh-new-input { flex: 1 1 100%; box-sizing: border-box; width: auto; min-height: var(--di-touch-target); font-size: var(--di-text-5); }
 
 .has-phone-bar .sh-new-form .sh-btn-new { flex: 1; min-height: var(--di-touch-target); }
 

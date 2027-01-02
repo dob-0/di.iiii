@@ -1748,7 +1748,7 @@ export default function SpaceHub() {
                                         // On a phone the picture is the way in, like the rest of the tile: a room
                                         // running inside half a phone's width is no use to a thumb.
                                         const canGoLive = space.isPublic
-                                        const pressGoesLive = canGoLive && !isLive && !onPhone
+                                        const canPress = canGoLive && !onPhone
                                         // A sandbox is never public, so it never gets a live
                                         // preview or (short of the owner uploading one, which the
                                         // card actions never offer a sandbox) a custom image — next
@@ -1769,11 +1769,11 @@ export default function SpaceHub() {
                                             <div
                                                 className={`ssh-card-preview${isLive ? ' ssh-card-preview--live' : ''}${isEmptySandbox ? ' ssh-card-preview--empty' : ''}`}
                                                 aria-hidden={!isLive && !canGoLive && !isEmptySandbox ? 'true' : undefined}
-                                                role={pressGoesLive ? 'button' : undefined}
-                                                tabIndex={pressGoesLive ? 0 : undefined}
-                                                aria-label={pressGoesLive ? `Make ${space.label || space.id} interactive` : undefined}
-                                                onClick={pressGoesLive ? (e) => { e.stopPropagation(); setLiveSpaceId(space.id) } : undefined}
-                                                onKeyDown={pressGoesLive ? (e) => { if (e.key === 'Enter') { e.stopPropagation(); setLiveSpaceId(space.id) } } : undefined}
+                                                role={!isLive && canPress ? 'button' : undefined}
+                                                tabIndex={!isLive && canPress ? 0 : undefined}
+                                                aria-label={!isLive && canPress ? `Make ${space.label || space.id} interactive` : undefined}
+                                                onClick={!isLive && canPress ? (e) => { e.stopPropagation(); setLiveSpaceId(space.id) } : undefined}
+                                                onKeyDown={!isLive && canPress ? (e) => { if (e.key === 'Enter') { e.stopPropagation(); setLiveSpaceId(space.id) } } : undefined}
                                             >
                                                 {isLive ? (
                                                     <SpaceCardLive

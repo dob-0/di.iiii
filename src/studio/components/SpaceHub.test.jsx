@@ -97,6 +97,7 @@ vi.mock('../../project/services/projectsApi.js', () => ({
 }))
 
 vi.mock('../../services/apiClient.js', () => ({
+    hasServerApi: false,
     getApiAuthProviders: (...args) => getApiAuthProviders(...args),
     getOAuthUrl: (provider) => `/serverXR/api/auth/${provider}`
 }))

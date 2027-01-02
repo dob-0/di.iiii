@@ -64,7 +64,7 @@
 
 .pbar-item.is-strong {
     flex: 0 1 64px;
-    margin: 5px var(--di-space-1);
+    margin: var(--di-space-1);
     border: 0;
     background: var(--di-cyan);
     color: var(--di-black);

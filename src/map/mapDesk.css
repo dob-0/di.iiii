@@ -714,6 +714,9 @@
 .has-phone-bar .map-desk button { min-width: var(--di-touch-target); }
 .has-phone-bar .map-desk :is(.map-fx-fold, .map-fx-bypass, .map-fx-group-head > span, .map-fx-item-grip, .map-tempo-bpm small, .map-clip-badge, .map-clip-fx, .map-clip-name kbd) { font-size: var(--di-text-1); }
 
+.has-phone-bar .map-to-mapping { display: none; }
+.has-phone-bar .map-drawer-head { flex-wrap: wrap; }
+.has-phone-bar .map-drawer-head > :first-child { flex: 1 0 100%; }
 .has-phone-bar .map-deck-add { max-width: none; border: 1px solid var(--ui-border-strong); border-radius: 0; background: var(--di-black); color: var(--ui-text-primary); }
 .has-phone-bar .map-clip-label { white-space: normal; overflow-wrap: anywhere; }
 .has-phone-bar .map-clip-name { min-height: var(--di-touch-target); }
@@ -724,6 +727,7 @@
 .has-phone-bar .map-fx-card-head > button:not(.map-fx-bypass, .map-fx-card-name) { min-width: 36px; }
 .has-phone-bar .map-fx-card-name { white-space: normal; line-height: 1.2; text-align: left; }
 .has-phone-bar .map-fx-opacity { flex: 1 1 100%; }
+.has-phone-bar .map-fx-opacity > .map-param-value { flex: 1 1 auto; }
 .has-phone-bar .map-fx-item { height: var(--di-touch-target); }
 
 /* A value: its name and what it can do on one line, the slider over the whole width under it. */

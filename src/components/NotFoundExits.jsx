@@ -3,6 +3,7 @@ import { appNavigate } from '../utils/appNavigate.js'
 import { buildFrontPagePath, buildWikiPath } from '../utils/spaceRouting.js'
 import { buildSpacesPath } from '../studio/utils/studioRouting.js'
 import useLocalInstall from '../hooks/useLocalInstall.js'
+import usePhone from '../hooks/usePhone.js'
 import SurfaceBar from './SurfaceBar.jsx'
 
 // The ways out of a "nothing here" card (audit F071, 2026-10-28). A wrong
@@ -41,14 +42,20 @@ export function BrandHomeLink() {
     )
 }
 
-export default function NotFoundExits() {
+// On a phone a lost address keeps the bar under the thumb, like every other page. Nothing of it is asked for elsewhere.
+function LostBar() {
     const localInstall = useLocalInstall()
+    return <SurfaceBar phoneOnly isLocalInstall={localInstall.isLocal} />
+}
+
+export default function NotFoundExits() {
+    const onPhone = usePhone()
     return (
         <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }} data-testid="not-found-exits">
             <ExitButton href={buildFrontPagePath()}>Go to the front page</ExitButton>
             <ExitButton href={buildSpacesPath()}>See spaces</ExitButton>
             <ExitButton href={buildWikiPath()}>Get help</ExitButton>
-            <SurfaceBar phoneOnly isLocalInstall={localInstall.isLocal} />
+            {onPhone && <LostBar />}
         </Stack>
     )
 }

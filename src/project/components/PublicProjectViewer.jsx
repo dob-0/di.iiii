@@ -783,7 +783,7 @@ export default function PublicProjectViewer({ spaceId, projectId, spaceLabel = '
     )
     // Walking brings its own way out and its own stick: then there is no row, only the bar.
     const hasControls = state.status === 'ready' && ((navMode === 'orbit' && walkButtons) || (hasSound && !soundLocked))
-    const phoneRow = onPhone && hasControls ? [{ key: 'move', label: 'Move', name: 'Move in the room', row: barControls }] : []
+    const phoneRow = onPhone && hasControls ? [{ key: 'move', label: 'Move', name: 'Move in the scene', row: barControls }] : []
 
     return (
         <main

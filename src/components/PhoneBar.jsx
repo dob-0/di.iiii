@@ -118,7 +118,7 @@ export default function PhoneBar({ items = [], more = [], here = null, facts = n
                 </nav>
             )}
             {row && <div className="pbar-row" role="group" aria-label={row.name || row.label}>{row.row}</div>}
-            {!bare && <nav className="pbar-items" aria-label="di.iiii">
+            {!bare && <nav className="pbar-items" aria-label="Phone bar">
                 {items.map((item) => part(item, 'pbar-item'))}
                 {behind.length > 0 && (
                     <button

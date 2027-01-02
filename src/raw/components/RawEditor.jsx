@@ -2863,12 +2863,13 @@ export default function RawEditor({
         windowItems.filter((item) => !item.open).forEach((item, index) => bringWindowHere(item.id, index))
     }
     const paletteCommands = [
-        {
+        // a phone has the one bar, there is nothing more to hide
+        ...(onPhone ? [] : [{
             id: 'chrome',
             label: zen ? 'Show the toolbar' : 'Hide the toolbar',
             hint: zen ? 'topbar, controls' : 'zen — surface and nodes only',
             run: () => setZenPreference(!zen)
-        },
+        }]),
         // The room must stay one keystroke away everywhere — with the
         // backdrop retired (the desk is clear, always) this is the zen
         // route in; the audit called its absence critical back when the
